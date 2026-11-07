@@ -1,5 +1,6 @@
 import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
+import { holdsJson } from '../../entries/shared'
 import { hasDataSource, registerDataSource, unregisterDataSource, type DataSource } from './sources'
 
 declare module '../../../kernel/plugins/define' {
@@ -19,6 +20,8 @@ registerManifestPart({
     for (const source of plugin.dataSources ?? []) {
       const problem = namespaceProblem(plugin.name, 'data source', source.name, 'dot')
       if (problem) problems.push(problem)
+      // A json field's check runs when an entry is saved, never on a source's parameters (decision 0005).
+      if (holdsJson(source.parameters ?? [])) problems.push(`data source "${source.name}": its parameters may not hold a json field`)
     }
     problems.push(...repeatProblems('data source', (plugin.dataSources ?? []).map(source => source.name)))
   },

@@ -269,6 +269,10 @@ What changed from the old records:
       of the plugin's own actor (old 0059 made it grantable to plugins: [0008](0008-one-capabilities-declaration.md)).
     - **what its collections' trees may hold**: `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions`
       ([0014](0014-pages-are-a-typed-node-tree.md)).
+    - **the checks of json fields** (`fieldChecks`, 7 November 2026): a plugin decides the value of a json field that
+      names one of its checks, at every save and publish ([0005](0005-collections-fields-languages-and-media.md) point
+      6a). The first step of moving the website editor's engine out of core: the plugin's trees move onto it next,
+      and the tree field leaves core; until then the tree field above stays.
     - smaller manifest parts: `saveChecks` (checks on saving a collection's entries, in the save's transaction, called
       as the plugin's code like `publishChecks`); `publishPrechecks` (a publish check's slow work, before the publish's
       transaction, on the version being published; its result reaches the check as `entry.prechecked`, and core refuses
@@ -408,3 +412,5 @@ can't be written the plugin is off without them, and the hook's error goes to th
   plugins.
 - 30 October 2026: headers and footers are trees in `website-parts`, with the menu and footer kept as content.
 - 31 October 2026: the account starters; `account` is no longer a reserved slug.
+- 7 November 2026: core keeps the json field and its plugins' checks (`fieldChecks`, point 14), the first step of
+  moving the website editor's engine out of core.

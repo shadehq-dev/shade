@@ -230,6 +230,8 @@ export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound'
 export { callService } from '../features/services/server/calls'
 export type { ServiceRequest } from '../features/services/shared/services'
 export type { SaveCheck } from '../features/entries/server/save-checks'
+// A json field's check (decision 0005): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
+export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks'
 export type { TreeComponents, TreeInteractions } from '../features/entries/server/tree-components'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'

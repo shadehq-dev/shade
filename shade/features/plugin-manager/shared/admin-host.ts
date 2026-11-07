@@ -47,7 +47,7 @@ export const ADMIN_HOST_IMPORTS = [
  */
 export const ADMIN_HOST_COMPONENTS = [
   'FieldForm', 'FieldRenderer',
-  'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
+  'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
   'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle', 'FieldTree'
 ] as const
 

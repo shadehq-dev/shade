@@ -9,7 +9,7 @@ import type { DbOrTx } from '../../../kernel/db'
 import { fromZodError, INVALID_INPUT, validation } from '../../../kernel/errors'
 import { can as checkCan } from '../../../kernel/permissions'
 import { findVisitorRoute } from '../../../kernel/plugins/loader'
-import type { FieldDescriptor } from '../../../fields'
+import { holdsJson, type FieldDescriptor } from '../../../fields'
 import { readLanguages } from '../../settings/server'
 import type { Data } from './mapping'
 import { idColumn, type Key } from './entry-rows'
@@ -18,11 +18,12 @@ import { collectReferences, missingReferenceIssues } from './refs'
 import { saveCheckIssues } from './save-checks'
 import { treeComponentsOf, treeEmbedsActionOf, treeInteractionsOf, treeRolesOf } from './tree-components'
 import { treeDataChecks, treeForms } from './outside'
+import { runFieldCheck, type FieldCheckContext } from './field-checks'
 import { column } from './model'
 
 /*
- * What an entry's data must satisfy before it is saved or published: the collection's schema, every tree field, the
- * owner's save checks, the references that must exist and a published slug that is free.
+ * What an entry's data must satisfy before it is saved or published: the collection's schema, every tree field, every
+ * json field's check, the owner's save checks, the references that must exist and a published slug that is free.
  */
 
 /** A Zod error's issues with their paths under `data.`, as they appear in the request body; keys carried (decision 0029). */
@@ -53,6 +54,8 @@ export interface TreeRights {
   stored?: unknown
   /** The entry's id, whose interactions its trees may play (C7); absent or null: a new entry, which has none. */
   entryId?: string | null
+  /** The entry's data as it is stored, which a json field's check may read (absent: a new entry, or a publish). */
+  storedData?: () => Promise<unknown>
 }
 
 /**
@@ -91,10 +94,11 @@ function embedsIn(value: unknown): Map<string, string> {
 
 /**
  * Validates entry data: the collection's Zod schema in `mode`, then every tree field with `validateTree` (decision
- * 0014): the tree it gives back replaces the input. Tree fields hold the embeds `embeds` lets them. Throws VALIDATION
- * with every issue.
+ * 0014) and every json field with its plugin's check (decision 0005): the value each gives back replaces the input.
+ * Tree fields hold the embeds `embeds` lets them. `ctx` is the caller's; `db` is where to read (a publish's
+ * transaction). Throws VALIDATION with every issue.
  */
-export async function validateData(db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish', rights: TreeRights = {}): Promise<Data> {
+export async function validateData(ctx: ServiceContext, db: DbOrTx, model: Model, data: unknown, mode: 'draft' | 'publish', rights: TreeRights = {}): Promise<Data> {
   const { embeds } = rights
   const parsed = buildEntrySchema(model.config, mode).safeParse(data)
   if (!parsed.success) throw validation(INVALID_INPUT, 'Invalid input', underData(parsed.error))
@@ -124,6 +128,14 @@ export async function validateData(db: DbOrTx, model: Model, data: unknown, mode
       }
     : {}
   const issues = validateTrees(model.fields, value, 'data', trees)
+  if (holdsJson(model.fields)) {
+    // A publish (no stored data given) checks the version going live again; anything else is someone's change.
+    const read = rights.storedData
+    let stored: Promise<unknown> | undefined
+    const storedData = read ? () => (stored ??= read()) : async () => undefined
+    const context = { ctx, db, collection: model.slug, entryId: rights.entryId ?? null, mode, stage: read ? 'save' as const : 'publish' as const }
+    issues.push(...await checkJsonFields(model.fields, value, 'data', context, storedData))
+  }
   if (issues.length) throw validation({ key: 'entries.errors.invalidContent' }, 'Invalid content', issues)
   return value
 }
@@ -175,6 +187,35 @@ function validateTrees(fields: readonly FieldDescriptor[], data: Data, base: str
     } else if (field.kind === 'repeater' && Array.isArray(value)) {
       const items = storedField(trees.stored, field.name)
       value.forEach((item, index) => issues.push(...validateTrees(field.fields, item as Data, `${at}.${index}`, { ...trees, stored: Array.isArray(items) ? items[index] : undefined })))
+    }
+  }
+  return issues
+}
+
+/**
+ * The entry's json fields, in groups and repeaters too: each value through its plugin's check (`field-checks.ts`), the
+ * value it gives back in its place. `stored` reads the stored value of the same place (`storedField`).
+ */
+async function checkJsonFields(fields: readonly FieldDescriptor[], data: Data, base: string, context: Omit<FieldCheckContext, 'path'>, stored: () => Promise<unknown>): Promise<ValidationIssue[]> {
+  const issues: ValidationIssue[] = []
+  for (const field of fields) {
+    const value = data[field.name]
+    const at = `${base}.${field.name}`
+    const storedHere = async () => storedField(await stored(), field.name)
+    if (field.kind === 'json') {
+      const result = await runFieldCheck(field.check, value, { ...context, path: at }, storedHere)
+      if (result.ok) data[field.name] = result.value
+      else issues.push(...result.issues)
+    } else if (field.kind === 'group' && value) {
+      issues.push(...await checkJsonFields(field.fields, value as Data, at, context, storedHere))
+    } else if (field.kind === 'repeater' && Array.isArray(value)) {
+      for (const [index, item] of value.entries()) {
+        const storedItem = async () => {
+          const items = await storedHere()
+          return Array.isArray(items) ? items[index] : undefined
+        }
+        issues.push(...await checkJsonFields(field.fields, item as Data, `${at}.${index}`, context, storedItem))
+      }
     }
   }
   return issues

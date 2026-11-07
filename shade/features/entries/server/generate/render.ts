@@ -40,7 +40,8 @@ function section(title: string): string {
  *   between generated tables use `(): AnyPgColumn => table.id`, so declaration order never matters (relations
  *   can be circular).
  * - Check constraints for select options and link kinds on the main side; indexes as planned.
- * - JSON columns typed with `.$type<RichTextValue>()` / `.$type<NodeTree>()`.
+ * - JSON columns typed with `.$type<RichTextValue>()` / `.$type<NodeTree>()`, and a json field's with its declared
+ *   `valueType`, imported from the module it names.
  * - Finally `collectionTables`, the lookup the generic collection service uses (by slug and field path).
  * - Deterministic: the same plans always produce byte-identical output (golden test against the committed file).
  */
@@ -49,7 +50,7 @@ export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: {
   const used = {
     pgCore: new Set<string>(['pgTable']),
     helpers: new Set<string>(),
-    tsTypes: new Set<string>(),
+    tsTypes: new Map<string, string | undefined>(),
     coreTables: new Set<string>(),
     sql: false
   }
@@ -66,8 +67,9 @@ export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: {
   const imports: string[] = []
   const typesByPath = new Map<string, string[]>()
   // A plugin's file (`shade-plugin collections`) takes the same helpers and types from the plugin SDK.
-  const typePath = (name: string) => (plugin ? '@shadestack/plugin-sdk/shared' : TS_TYPES[name]!)
-  for (const name of [...used.tsTypes].sort()) typesByPath.set(typePath(name), [...typesByPath.get(typePath(name)) ?? [], name])
+  // A json field's declared type (`valueType`) comes from the module it names.
+  const typePath = (name: string) => used.tsTypes.get(name) ?? (plugin ? '@shadestack/plugin-sdk/shared' : TS_TYPES[name]!)
+  for (const name of [...used.tsTypes.keys()].sort()) typesByPath.set(typePath(name), [...typesByPath.get(typePath(name)) ?? [], name])
   for (const [path, names] of [...typesByPath].sort()) imports.push(`import type { ${names.join(', ')} } from '${path}'`)
   if (used.sql) imports.push(`import { sql } from 'drizzle-orm'`)
   const pgCore = [...used.pgCore].sort()
@@ -103,7 +105,8 @@ function tablesOf(plan: CollectionPlan): TablePlan[] {
 type Used = {
   pgCore: Set<string>
   helpers: Set<string>
-  tsTypes: Set<string>
+  /** Each type a JSON column names, with the module a json field declared it from (else SHADE's own). */
+  tsTypes: Map<string, string | undefined>
   coreTables: Set<string>
   sql: boolean
 }
@@ -193,7 +196,9 @@ function renderTable(plan: CollectionPlan, table: TablePlan, used: Used): string
 function renderColumn(column: ColumnPlan, used: Used): string {
   let out = `${camel(column.name)}: ${builder(column.name, column.type, used)}`
   if (column.type.kind === 'jsonb' && column.type.tsType !== 'unknown') {
-    used.tsTypes.add(column.type.tsType)
+    const from = 'from' in column.type ? column.type.from : undefined
+    if (used.tsTypes.has(column.type.tsType) && used.tsTypes.get(column.type.tsType) !== from) throw new Error(`Two JSON columns name the type ${column.type.tsType} from different modules`)
+    used.tsTypes.set(column.type.tsType, from)
     out += `.$type<${column.type.tsType}>()`
   }
   if (column.references) {

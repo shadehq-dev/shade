@@ -187,6 +187,22 @@ describe('planCollection — system columns and versions', () => {
 
 // The golden test (the generated schema matches the whole content model, plugins' collections included) lives in
 // apps/api/src/console/collections.test.ts: core never imports plugins (decision 0004).
+describe('planCollection: a json field', () => {
+  it('is one nullable jsonb column, typed with its valueType, imported from its module', () => {
+    const cards = collection([
+      { kind: 'json', name: 'card', label: 'Card', check: 'cards:card', valueType: { name: 'Card', from: '../shared/card' } },
+      { kind: 'json', name: 'loose', label: 'Loose', check: 'cards:card' }
+    ])
+    const main = planCollection(cards).main
+    expect(column(main, 'card')).toMatchObject({ type: { kind: 'jsonb', tsType: 'Card', from: '../shared/card' }, notNull: false })
+    expect(column(main, 'loose').type).toEqual({ kind: 'jsonb', tsType: 'unknown' })
+    const file = renderDrizzleSchema([planCollection(cards)], { for: 'plugin' })
+    expect(file).toContain(`import type { Card } from '../shared/card'`)
+    expect(file).toContain(`card: jsonb('card').$type<Card>()`)
+    expect(file).toContain(`loose: jsonb('loose'),`)
+  })
+})
+
 describe('renderDrizzleSchema', () => {
   const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, formsCollection].map(planCollection))
 

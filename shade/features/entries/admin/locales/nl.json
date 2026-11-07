@@ -28,6 +28,9 @@
       "invalidSort": "Ongeldige sortering",
       "invalidContent": "Ongeldige inhoud",
       "embedRight": "Alleen wie HTML mag insluiten, voegt ingesloten HTML toe of wijzigt die",
+      "fieldCheckMissing": "Geen plug-in controleert dit veld ({check}): opslaan kan pas als die plug-in is geïnstalleerd",
+      "fieldCheckOff": "De plug-in {plugin} controleert dit veld en staat uit: zet die aan om op te slaan",
+      "fieldCheckAnswer": "De plug-in {plugin} gaf geen antwoord toen die dit veld controleerde",
       "referencesGone": "Sommige gekoppelde items bestaan niet meer",
       "savedWhileChecked": "Dit is opnieuw bewaard terwijl het werd gecontroleerd: publiceer het opnieuw",
       "cannotPublishYet": "Deze versie kan nog niet worden gepubliceerd",
@@ -198,6 +201,10 @@
       },
       "more": "En nog {count} wijzigingen.",
       "treeNote": "Stijlen en animaties horen bij de site, niet bij versies: publiceren zet hun laatste stand live."
+    },
+    "json": {
+      "summary": "{kb} kB, beheerd door de plug-in {plugin}",
+      "empty": "Nog leeg. De plug-in {plugin} vult dit in."
     },
     "tree": {
       "summary": "{count} onderdeel, gebouwd in de visuele editor | {count} onderdelen, gebouwd in de visuele editor",

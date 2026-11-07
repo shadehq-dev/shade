@@ -1,10 +1,11 @@
 import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names'
 import { sharedUseProblems } from '../../../kernel/plugins/requires'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import type { CollectionConfig } from '../shared'
+import type { CollectionConfig, FieldDescriptor } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
 import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks'
+import { hasFieldCheck, registerFieldCheck, unregisterFieldChecks, type FieldChecks } from './field-checks'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
 import { registerTreeComponents, registerTreeEmbeds, registerTreeInteractions, registerTreeRoles, unregisterTreeComponents, unregisterTreeEmbeds, unregisterTreeInteractions, unregisterTreeRoles, type TreeComponents, type TreeInteractions, type TreeRoleActions } from './tree-components'
 
@@ -37,6 +38,13 @@ declare module '../../../kernel/plugins/define' {
      * refuse the save with VALIDATION.
      */
     saveChecks?: Record<string, SaveCheck>
+    /**
+     * The checks of json fields (decision 0005), by name: a json field names one as `<plugin>:<name>` (`check`), in any
+     * collection. Each `{ check(value, context, stored), empty() }` decides the field's value at every save and publish
+     * and gives back the value to store; its issues refuse it. A field whose check is gone, or whose plugin is off,
+     * can't be saved.
+     */
+    fieldChecks?: FieldChecks
     /**
      * The components the tree fields of one of the plugin's collections may hold, by collection slug (decision 0014,
      * editor plan C5): read at each save (`(db) => lookup`). Without it, a tree field refuses every component instance.
@@ -73,6 +81,7 @@ let embedCollections: string[] = []
 let roleCollections: string[] = []
 let interactionCollections: string[] = []
 let prechecked: string[] = []
+let fieldChecked: string[] = []
 
 registerManifestPart({
   key: 'collections',
@@ -260,6 +269,42 @@ registerManifestPart({
     for (const [collection, check] of Object.entries(plugin.saveChecks ?? {})) {
       registerSaveCheck(collection, check, plugin.name)
       saveChecked.push(collection)
+    }
+  }
+})
+
+registerManifestPart({
+  key: 'fieldChecks',
+  validate: (plugin, problems) => {
+    for (const [name, check] of Object.entries(plugin.fieldChecks ?? {})) {
+      if (!/^[a-z][a-zA-Z0-9]*$/.test(name)) problems.push(`field check "${name}" must have a camelCase name`)
+      if (typeof check?.check !== 'function' || typeof check?.empty !== 'function') problems.push(`field check "${name}" must be { check(value, context, stored), empty() }`)
+    }
+  },
+  // A json field of the plugin's own collections that names one of its own checks names one it has: a typo fails the
+  // load, not every save. Another plugin's check is looked up at each save (deny by default when it is missing).
+  validateAll: (plugins, problems) => {
+    for (const plugin of plugins) {
+      const visit = (fields: readonly FieldDescriptor[], where: string) => {
+        for (const field of fields) {
+          if (field.kind === 'json' && field.check.startsWith(`${plugin.name}:`) && !Object.hasOwn(plugin.fieldChecks ?? {}, field.check.slice(plugin.name.length + 1))) {
+            problems.push(`${plugin.name}: ${where}, field "${field.name}" names the check "${field.check}", which its fieldChecks don't have`)
+          }
+          if (field.kind === 'group' || field.kind === 'repeater') visit(field.fields, where)
+        }
+      }
+      for (const collection of plugin.collections ?? []) visit(collection.fields, `collection "${collection.slug}"`)
+    }
+  },
+  conflicts: plugin => Object.keys(plugin.fieldChecks ?? {}).map(name => `${plugin.name}:${name}`).filter(name => hasFieldCheck(name) && !fieldChecked.includes(name)).map(name => `field check "${name}" is already registered`),
+  reset: () => {
+    unregisterFieldChecks(fieldChecked)
+    fieldChecked = []
+  },
+  register: (plugin) => {
+    for (const [name, check] of Object.entries(plugin.fieldChecks ?? {})) {
+      registerFieldCheck(plugin.name, name, check)
+      fieldChecked.push(`${plugin.name}:${name}`)
     }
   }
 })

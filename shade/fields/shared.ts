@@ -4,6 +4,7 @@ import { emailField } from './email/shared'
 import { emailsField } from './emails/shared'
 import { fileField } from './file/shared'
 import { groupField } from './group/shared'
+import { jsonField } from './json/shared'
 import { imageField } from './image/shared'
 import { linkField } from './link/shared'
 import { numberField } from './number/shared'
@@ -38,7 +39,8 @@ export const FIELD_TYPES: { readonly [K in FieldKind]: SharedFieldType<FieldOf<K
   relation: relationField,
   group: groupField,
   repeater: repeaterField,
-  tree: treeField
+  tree: treeField,
+  json: jsonField
 }
 
 /** The type of `field`, without narrowing (the engine treats every field alike). */
