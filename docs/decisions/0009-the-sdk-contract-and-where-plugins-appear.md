@@ -51,6 +51,12 @@ trees, for a json field's check: `findDataSource` and `dataSourceParameterIssues
 settings refuse), `findPublishedForms` (published forms by id) and `findMediaTypes` (each media library file's type),
 so a plugin no longer reads core's media table.
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 5; Dimitri, 7 November 2026): removed directly in `contract.json` with a release note, from the shared,
+server and site entries: `PublishedPage`, `PublishedPart`, `PublishedLayout` and `PublishedComponent` (now
+`@shadestack/render`'s), `sourceItemValue` (now `@shadestack/render`'s), `ThemeTokens`, `WebFont` and
+`DEFAULT_THEME` (the website plugin's own), and `themeToCss`, `themeToCssVariables` and `fontFacesCss` (now
+`@shadestack/styles`'). `PublishedSiteData` stays, without `theme` and `fontFaces`. Nothing is added.
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used

@@ -1,5 +1,4 @@
 import * as z from 'zod'
-import { NodeId } from '@shadestack/tree'
 
 /*
  * The canvas protocol (decision 0021): `postMessage` between the website editor in the admin and the frontend's edit
@@ -28,6 +27,15 @@ const envelope = {
   source: z.literal('shade'),
   v: z.literal(CANVAS_PROTOCOL_VERSION)
 }
+
+/** The names every object has from `Object.prototype` (`constructor`, `__proto__`…), and `prototype`: never a node's id. */
+const OBJECT_MEMBERS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
+
+/**
+ * A node's id, as the tree's own `NodeId` (`@shadestack/tree`) takes it: 1–64 url-safe characters, no object member.
+ * Written here so core's protocol needs no tree package; the tree's operations check every id again as they apply it.
+ */
+const NodeId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/).refine(id => !OBJECT_MEMBERS.has(id), 'This name is reserved (constructor, prototype, toString and the like)')
 
 /** The component instances around a node, outermost first (`hero/button`), as the renderer marks them. */
 const Instance = z.string().min(1).max(64 * 8 + 7).regex(/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/)

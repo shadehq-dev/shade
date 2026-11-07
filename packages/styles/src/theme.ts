@@ -1,5 +1,6 @@
 import { emptyStyleSheet, type BreakpointBase, type StyleSheet, type Variable, type VariableCollection } from './model'
 import { LIMITS } from './limits'
+import { MODE_ATTRIBUTE } from './serialize'
 import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type StyleValue } from './values'
 
 /*
@@ -9,8 +10,9 @@ import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type Styl
  * `--space-4`, `--radius`, `--container`), so the old blocks' CSS reads the same values while both exist. A test
  * compares the two against `themeToCssVariables`, so they can't drift apart.
  *
- * The shape is written here rather than imported, so this package depends on nothing; it is the settings'
- * `ThemeTokens` (`shade/features/settings/shared/theme.ts`), already validated by its schema.
+ * The shape is written here rather than imported, so this package depends on nothing; it is the website plugin's
+ * `ThemeTokens` (its `shared/theme.ts`), which keeps the theme and checks it with its schema (decision 0013). Core
+ * keeps no theme: a frontend without the website plugin brings its own styling.
  *
  * Two things don't carry over, and `themeWarnings` says so for a theme: its web fonts (`webFonts`: their `@font-face`
  * rules stay the theme's, written by `fontFacesCss`, as the compiler writes no at-rule but `@media` and `@container`),
@@ -43,9 +45,9 @@ export interface ThemeInput {
   webFonts?: readonly { family: string }[] | undefined
 }
 
-/** The type scale's steps and their power of the ratio. Core's theme CSS (`themeToCssVariables`) reads this scale too. */
+/** The type scale's steps and their power of the ratio. The theme's CSS (`themeToCssVariables`) reads this scale too. */
 export const THEME_TEXT_STEPS = { 'xs': -2, 'sm': -1, 'base': 0, 'lg': 1, 'xl': 2, '2xl': 3, '3xl': 4, '4xl': 5, '5xl': 6 } as const
-/** The spacing steps: `--space-N` is N spacing units. Core's theme CSS reads these too. */
+/** The spacing steps: `--space-N` is N spacing units. The theme's CSS reads these too. */
 export const THEME_SPACE_STEPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32] as const
 
 const round = (value: number, decimals = 4) => Math.round(value * 10 ** decimals) / 10 ** decimals
@@ -102,7 +104,7 @@ export function themeWarnings(theme: ThemeInput): ThemeWarning[] {
 /**
  * A type scale step in px: `base × ratio^exponent`. From `3xl` up (exponent 4) the size is fluid and `min` is the
  * smallest it shrinks to on small screens: 75 % of the size, never below `2xl`'s; `null` for the plain steps. The one
- * formula behind these variables and core's theme CSS.
+ * formula behind these variables and the theme's CSS.
  */
 export function textStepSize(typeScale: { base: number, ratio: number }, exponent: number): { size: number, min: number | null } {
   const size = typeScale.base * typeScale.ratio ** exponent
@@ -112,7 +114,7 @@ export function textStepSize(typeScale: { base: number, ratio: number }, exponen
 /**
  * A text step's size: plain from `xs` to `2xl`; from `3xl` up a fluid size that shrinks on small screens, from 75 % of
  * the size (never below `2xl`) to the full size. The viewport range is chosen so the `clamp()` is the one
- * `themeToCssVariables` writes today (`0.6 × size + 2vw` between the two).
+ * `themeToCssVariables` writes (`0.6 × size + 2vw` between the two).
  */
 function textSize(theme: ThemeInput, exponent: number): StyleValue {
   const { size, min } = textStepSize(theme.typeScale, exponent)
@@ -159,4 +161,108 @@ export function themeVariables(theme: ThemeInput): VariableCollection {
 /** A new site's styles: the usual breakpoints (mobile-first unless `base` says otherwise) and the theme's tokens as its default variables. */
 export function themeStyleSheet(theme: ThemeInput, base: BreakpointBase = 'mobile-first'): StyleSheet {
   return { ...emptyStyleSheet(base), variables: [themeVariables(theme)] }
+}
+
+/** The theme a new site starts with (the website plugin's default): blue on white, system fonts, no dark colours. */
+export const DEFAULT_THEME: ThemeInput = {
+  colors: {
+    primary: '#2563eb',
+    primaryContrast: '#ffffff',
+    secondary: '#0f172a',
+    accent: '#f59e0b',
+    background: '#ffffff',
+    surface: '#f8fafc',
+    text: '#0f172a',
+    muted: '#64748b',
+    border: '#e2e8f0'
+  },
+  darkColors: null,
+  fonts: {
+    heading: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    body: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    mono: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
+  },
+  typeScale: { base: 16, ratio: 1.25 },
+  spacingUnit: 4,
+  radius: 8,
+  containerWidth: 1200,
+  webFonts: []
+}
+
+// ─── the theme as CSS (core's until the theme moved fully to the website plugin) ───────────────────────────────────
+
+/**
+ * Maps a theme's tokens to CSS custom properties, which a site's styles read (`themeVariables` gives the styles the
+ * same variables; a test holds the two together).
+ *
+ * Variables (values as they should be emitted):
+ * - Colours: `--color-primary`, `--color-primary-contrast`, `--color-secondary`, `--color-accent`,
+ *   `--color-background`, `--color-surface`, `--color-text`, `--color-muted`, `--color-border`: hex as stored.
+ * - Fonts: `--font-heading`, `--font-body`, `--font-mono`: the font stacks.
+ * - Type scale: `--text-xs` to `--text-5xl`: `base × ratio^step` (steps in `THEME_TEXT_STEPS`), in `rem`, rounded to 4
+ *   decimals; from `3xl` up a `clamp()`, so large headings shrink on small screens.
+ * - Spacing: `--space-N` for each N in `THEME_SPACE_STEPS`: `N × spacingUnit` px, in `rem`.
+ * - `--radius` and `--container`: px values, e.g. `8px`, `1200px`.
+ *
+ * The values are already checked by the website plugin's `ThemeTokens` schema (hex and font patterns), which is what
+ * keeps this CSS injection-safe; a theme from anywhere else must be checked the same way first.
+ */
+export function themeToCssVariables(theme: ThemeInput): Record<`--${string}`, string> {
+  const remText = (px: number) => `${round(px / 16)}rem`
+  const out: Record<`--${string}`, string> = {
+    ...colorCssVariables(theme.colors),
+    '--font-heading': theme.fonts.heading,
+    '--font-body': theme.fonts.body,
+    '--font-mono': theme.fonts.mono
+  }
+  for (const [step, exponent] of Object.entries(THEME_TEXT_STEPS)) {
+    const { size, min } = textStepSize(theme.typeScale, exponent)
+    // Large headings shrink on small screens: from 75 % of their size (never below 2xl's) to full size.
+    out[`--text-${step}`] = min === null ? remText(size) : `clamp(${remText(min)}, ${round((size / 16) * 0.6)}rem + 2vw, ${remText(size)})`
+  }
+  for (const step of THEME_SPACE_STEPS) out[`--space-${step}`] = remText(step * theme.spacingUnit)
+  out['--radius'] = `${theme.radius}px`
+  out['--container'] = `${theme.containerWidth}px`
+  return out
+}
+
+/** The colour variables of one set of colours. */
+function colorCssVariables(colors: ThemeColorsInput): Record<`--${string}`, string> {
+  return Object.fromEntries(COLOR_TOKENS.map(([name, token]) => [`--color-${name}`, colors[token]]))
+}
+
+const declarationsOf = (variables: Record<string, string>) => Object.entries(variables).map(([name, value]) => `${name}:${value}`).join(';')
+
+/**
+ * The theme's variables as CSS, e.g. `:root{--color-primary:#2563eb;…}`. With dark colours, as the compiled styles
+ * write modes (`variablesCss`): the dark colours for a visitor whose setting is dark and who chose no mode, and each
+ * set under `[data-shade-mode=…]`, which the mode switch sets on `<html>`. Only on `:root`: under a selector of its
+ * own the theme gives its light colours alone.
+ */
+export function themeToCss(theme: ThemeInput, selector = ':root'): string {
+  const css = `${selector}{${declarationsOf(themeToCssVariables(theme))}}`
+  if (!theme.darkColors || selector !== ':root') return css
+  const dark = declarationsOf(colorCssVariables(theme.darkColors))
+  return `${css}@media (prefers-color-scheme:dark){:root:not([${MODE_ATTRIBUTE}]){${dark}}}`
+    + `[${MODE_ATTRIBUTE}=light]{${declarationsOf(colorCssVariables(theme.colors))}}[${MODE_ATTRIBUTE}=dark]{${dark}}`
+}
+
+/** A self-hosted web font as a site writes it: its family and where its WOFF2 file is. */
+export interface FontFace {
+  family: string
+  url: string
+  weight: 'variable' | 'normal' | 'bold'
+  style: 'normal' | 'italic'
+}
+
+/**
+ * `@font-face` rules for the theme's web fonts. A variable font covers weights 100–900. `font-display: swap` shows
+ * text at once in a fallback font. URLs with a quote, parenthesis or backslash are left out (they would end the rule).
+ */
+export function fontFacesCss(faces: readonly FontFace[]): string {
+  const weights = { variable: '100 900', normal: '400', bold: '700' } as const
+  return faces
+    .filter(face => /^[\w -]+$/.test(face.family) && !/["'()\\\s]/.test(face.url))
+    .map(face => `@font-face{font-family:"${face.family}";src:url("${face.url}") format("woff2");font-weight:${weights[face.weight]};font-style:${face.style};font-display:swap}`)
+    .join('')
 }
