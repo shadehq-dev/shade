@@ -1,0 +1,69 @@
+import { describe, expect, it, vi } from 'vitest'
+import { loadServerIslands } from '../../src/dom/server-islands'
+
+/** A placeholder as the loader sees it: its attribute, whether it is on the page, what it was filled with. */
+function wrapper(token: string) {
+  const attributes = new Map([['data-shade-defer', token]])
+  const filled: string[] = []
+  const element = {
+    isConnected: true,
+    getAttribute: (name: string) => attributes.get(name) ?? null,
+    setAttribute: (name: string, value: string) => void attributes.set(name, value),
+    ownerDocument: {
+      createElement: () => {
+        const template = { innerHTML: '', get content() {
+          return template.innerHTML
+        } }
+        return template
+      }
+    },
+    replaceChildren: (content: string) => void filled.push(content)
+  }
+  return { element, filled }
+}
+
+const root = (...elements: unknown[]) => ({ querySelectorAll: vi.fn(() => elements) }) as unknown as ParentNode
+const answer = (html: string, status = 200, type = 'text/html; charset=utf-8') => vi.fn(async () => new Response(html, { status, headers: { 'content-type': type } }))
+
+describe('loadServerIslands (decision 0017)', () => {
+  it('asks the site\'s own island route for each placeholder, with the visitor\'s cookie, and puts the answer in it', async () => {
+    const one = wrapper('tok-1')
+    const two = wrapper('tok-2')
+    const fetcher = answer('<p>Welcome back, Sam</p>')
+    const page = root(one.element, two.element)
+    await loadServerIslands(page, fetcher as unknown as typeof fetch)
+    expect(page.querySelectorAll).toHaveBeenCalledWith('shade-island[data-shade-defer]')
+    expect(fetcher).toHaveBeenCalledWith('/shade-island?island=tok-1', { credentials: 'same-origin', headers: { accept: 'text/html' } })
+    expect(fetcher).toHaveBeenCalledWith('/shade-island?island=tok-2', expect.anything())
+    expect(one.filled).toEqual(['<p>Welcome back, Sam</p>'])
+    expect(two.filled).toEqual(['<p>Welcome back, Sam</p>'])
+  })
+
+  it('asks once per payload, again only for a new one', async () => {
+    const one = wrapper('tok-1')
+    const fetcher = answer('<p>Hi</p>')
+    await loadServerIslands(root(one.element), fetcher as unknown as typeof fetch)
+    await loadServerIslands(root(one.element), fetcher as unknown as typeof fetch)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    one.element.setAttribute('data-shade-defer', 'tok-new')
+    await loadServerIslands(root(one.element), fetcher as unknown as typeof fetch)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves the placeholder empty for a refusal, an answer that is not HTML, a failed request, or a wrapper gone meanwhile', async () => {
+    for (const fetcher of [answer('', 400), answer('{"a":1}', 200, 'application/json'), vi.fn(async () => {
+      throw new Error('offline')
+    })]) {
+      const one = wrapper('tok')
+      await loadServerIslands(root(one.element), fetcher as unknown as typeof fetch)
+      expect(one.filled).toEqual([])
+    }
+    const gone = wrapper('tok')
+    const late = vi.fn(async () => {
+      gone.element.isConnected = false
+      return new Response('<p>Hi</p>', { headers: { 'content-type': 'text/html' } })
+    })
+    await loadServerIslands(root(gone.element), late as unknown as typeof fetch)
+    expect(gone.filled).toEqual([])
+  })
+})

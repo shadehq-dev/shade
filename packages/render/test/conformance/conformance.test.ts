@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { attributesHtml, escapeText, type HtmlOptions } from '../../src/html'
 import { pageHtml } from '../../src/page'
-import { resolvePage } from '../../src/resolve'
-import { FIXTURES, normalizeHtml } from '../../src/conformance/index'
+import { renderServerIsland, resolvePage } from '../../src/resolve'
+import { CONFORMANCE_ISLAND_SECRET, DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '../../src/conformance/index'
+import { deferredIslands } from '../../src/defer'
+import { toHtml } from '../../src/html'
+import { openServerIsland, sealServerIslands } from '../../src/seal'
 
 /** The suite's code component `badge` (decision 0021), as the core writes it. */
 const code: HtmlOptions['code'] = (node, html) => node.name === 'badge'
@@ -35,4 +38,18 @@ describe('the conformance suite: the core (decision 0017)', () => {
     expect(normalizeHtml('<p>a</p>')).not.toBe(normalizeHtml('<p>b</p>'))
     expect(normalizeHtml('<a href="/x">a</a>')).not.toBe(normalizeHtml('<a href="/y">a</a>'))
   })
+})
+
+describe('the conformance suite: deferred server islands, the core (decision 0017)', () => {
+  for (const fixture of DEFERRED_FIXTURES) {
+    it(`${fixture.name}: ${fixture.checks}`, async () => {
+      const result = await sealServerIslands(resolvePage(fixture.input), CONFORMANCE_ISLAND_SECRET)
+      const html = pageHtml(result, { code })
+      expect(normalizeHtml(withoutTokens(html))).toBe(fixture.html)
+      // Neither branch is on the page, readable or not.
+      for (const piece of fixture.answers.flatMap(answer => answer.html).filter(Boolean)) expect(html).not.toContain(piece)
+      const payloads = await Promise.all(deferredIslands(result.nodes).map(token => openServerIsland(token, CONFORMANCE_ISLAND_SECRET)))
+      expect(fixture.answers.map(({ visitor }) => ({ visitor, html: payloads.map(payload => normalizeHtml(toHtml(renderServerIsland(payload!, { visitor }).nodes))) }))).toEqual(fixture.answers)
+    })
+  }
 })

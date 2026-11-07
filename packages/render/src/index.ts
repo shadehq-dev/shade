@@ -8,7 +8,8 @@
  *   the client islands' data, the style classes used and the issues out (resolve.ts, resolved.ts).
  * - `renderServerIsland(payload, { visitor })`: a deferred server island for one request, its payload read with
  *   `serverIslandPayload(result, key)` (never part of the result's data); `cacheHeaders(result)` for a page that is
- *   the visitor's own (`personal`).
+ *   the visitor's own (`personal`). Outside Astro, `sealServerIslands(result, secret)` seals each payload into its
+ *   placeholder for a static page and `openServerIsland(token, secret)` opens it on the site's own route.
  * - `createIsland(data)`, `listenIsland(root, island)`: the client islands' runtime: state, view, events and actions;
  *   `@shadestack/render/island` is that runtime alone, for the browser.
  * - `sanitizeEmbed(html)`: a raw HTML embed as elements, from a strict allow-list.
@@ -38,3 +39,5 @@ export * from './head'
 export * from './sources'
 export * from './sitemap'
 export * from './page'
+export * from './defer'
+export * from './seal'

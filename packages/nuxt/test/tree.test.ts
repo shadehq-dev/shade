@@ -3,13 +3,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, type PropType } from 'vue'
 import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type RenderResult, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
-import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
+import { DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
+import { serverIslandRoute } from '@shadestack/client/render'
+import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred'
+import { deferServerIslands } from '../src/index'
 import { el, literal, show, tree } from '@shadestack/tree/build'
 import { shadeCustomElements } from '../src/module'
 import { shadeHead, ShadeTree } from '../src/tree'
 
 vi.mock('@nuxt/kit', () => ({
   addComponent: vi.fn(),
+  addServerHandler: vi.fn(),
   createResolver: () => ({ resolve: (path: string) => path }),
   defineNuxtModule: (definition: unknown) => definition
 }))
@@ -31,6 +35,19 @@ async function renderPage(result: Pick<RenderResult, 'nodes'> & Partial<Pick<Ren
   return { html, warnings }
 }
 
+// The module's island route (`runtime/island-route.ts`) is this handler on Nitro's `defineEventHandler`.
+describe('ShadeTree for Vue and Nuxt: the conformance suite, deferred server islands (decision 0017)', () => {
+  for (const fixture of DEFERRED_FIXTURES) {
+    it(`${fixture.name}: ${fixture.checks}`, async () => {
+      // As the page's server route sends it: through JSON, which the sealed payloads survive.
+      const result = JSON.parse(JSON.stringify(await deferServerIslands(resolvePage(fixture.input), DEFERRED_ENV))) as RenderResult
+      const { html, warnings } = await renderPage(result)
+      expect(normalizeHtml(withoutTokens(html))).toBe(fixture.html)
+      expect(warnings).toEqual([])
+      expect(await deferredAnswers(fixture, result, serverIslandRoute(DEFERRED_ENV))).toEqual(fixture.answers)
+    })
+  }
+})
 describe('ShadeTree for Vue and Nuxt: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, async () => {
@@ -95,6 +112,13 @@ describe('the Nuxt module', () => {
     definition.setup({ css: true }, nuxt)
     const configured = nuxt.options.vue.compilerOptions.isCustomElement
     expect([configured('shade-island'), configured('x-map'), configured('shade-blocks')]).toEqual([true, true, false])
+  })
+
+  it('adds the island route for a static page\'s deferred server islands, GET only', async () => {
+    const kit = await import('@nuxt/kit')
+    const definition = (await import('../src/module')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
+    definition.setup({ css: false }, { options: { css: [], vue: { compilerOptions: {} }, build: { transpile: [] } } })
+    expect(kit.addServerHandler).toHaveBeenCalledWith({ route: '/shade-island', method: 'get', handler: './runtime/island-route' })
   })
 })
 

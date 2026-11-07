@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { deferredIslands, resolvePage } from '@shadestack/render'
+import { DEFERRED_FIXTURES } from '@shadestack/render/conformance'
+import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred'
+import { answerServerIsland, deferServerIslands, islandSecret, serverIslandRoute } from '../src/islands'
+
+const fixture = DEFERRED_FIXTURES[0]!
+const sealed = () => deferServerIslands(resolvePage(fixture.input), DEFERRED_ENV)
+const options = { secret: DEFERRED_ENV.SHADE_ISLAND_SECRET, userApi: { SHADE_API_URL: DEFERRED_ENV.SHADE_API_URL } }
+
+describe('the island route (decision 0017)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('answers each placeholder for a signed-in visitor and for nobody, and refuses a changed payload: the conformance suite', async () => {
+    expect(await deferredAnswers(fixture, await sealed(), serverIslandRoute(DEFERRED_ENV))).toEqual(fixture.answers)
+  })
+
+  it('asks the user API for the session with the visitor\'s cookie, projected to the fields the island reads', async () => {
+    const [token] = deferredIslands((await sealed()).nodes)
+    const fetcher = vi.fn(async () => Response.json({ user: { id: 'u1', name: 'Sam', email: 'sam@example.com' } }))
+    const request = new Request(`https://site.example/shade-island?island=${token}`, { headers: { cookie: 'shade_user.session_token=s; other=1' } })
+    const response = await answerServerIsland(request, { ...options, userApi: { SHADE_API_URL: 'https://api.example', SHADE_USER_URL: 'https://users.example' }, fetcher: fetcher as unknown as typeof fetch })
+    expect(await response.text()).toBe('<p>Welcome back, Sam</p>')
+    expect(fetcher).toHaveBeenCalledWith('https://users.example/api/v1/user/auth/get-session', { headers: { cookie: 'shade_user.session_token=s; other=1' } })
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it('denies by default: GET only, never for another site, no payload or a long one refused, all with an empty body', async () => {
+    const [token] = deferredIslands((await sealed()).nodes)
+    const url = `https://site.example/shade-island?island=${token}`
+    const cases: [Request, number][] = [
+      [new Request(url, { method: 'POST' }), 405],
+      [new Request(url, { headers: { 'sec-fetch-site': 'cross-site' } }), 403],
+      [new Request(url, { headers: { 'sec-fetch-site': 'same-site' } }), 403],
+      [new Request('https://site.example/shade-island'), 400],
+      [new Request(`https://site.example/shade-island?island=${'A'.repeat(8_001)}`), 400],
+      [new Request('https://site.example/shade-island?island=made-up'), 400]
+    ]
+    for (const [request, status] of cases) {
+      const response = await answerServerIsland(request, options)
+      expect(response.status, `${request.method} ${request.headers.get('sec-fetch-site')}`).toBe(status)
+      expect(await response.text()).toBe('')
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+    }
+    expect((await answerServerIsland(new Request(url, { method: 'POST' }), options)).headers.get('allow')).toBe('GET')
+  })
+
+  it('answers 500 with nothing of why when the site isn\'t set up, and says why in its log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const [token] = deferredIslands((await sealed()).nodes)
+    for (const env of [{}, { SHADE_API_URL: 'https://admin.example' }, { SHADE_API_URL: 'https://admin.example', SHADE_ISLAND_SECRET: 'short' }, { SHADE_ISLAND_SECRET: DEFERRED_ENV.SHADE_ISLAND_SECRET }]) {
+      const response = await serverIslandRoute(env)(new Request(`https://site.example/shade-island?island=${token}`))
+      expect(response.status).toBe(500)
+      expect(await response.text()).toBe('')
+    }
+    expect(log).toHaveBeenCalledWith('[shade] server island:', expect.stringMatching(/SHADE_ISLAND_SECRET|SHADE_API_URL/))
+  })
+
+  it('renders for nobody when the user API is away, rather than not at all', async () => {
+    const [token] = deferredIslands((await sealed()).nodes)
+    const down = vi.fn(async () => {
+      throw new Error('down')
+    })
+    const response = await answerServerIsland(new Request(`https://site.example/shade-island?island=${token}`, { headers: { cookie: 'shade_user.session_token=s' } }), { ...options, fetcher: down as unknown as typeof fetch })
+    expect(await response.text()).toBe('<a href="/account">Sign in</a>')
+  })
+})
+
+describe('islandSecret', () => {
+  it('reads SHADE_ISLAND_SECRET, and refuses one missing or shorter than 32 characters', () => {
+    expect(islandSecret(DEFERRED_ENV)).toBe(DEFERRED_ENV.SHADE_ISLAND_SECRET)
+    expect(() => islandSecret({})).toThrow(/SHADE_ISLAND_SECRET/)
+    expect(() => islandSecret({ SHADE_ISLAND_SECRET: 'x'.repeat(31) })).toThrow(/at least 32/)
+  })
+})

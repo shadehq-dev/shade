@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
-import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
+import { DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
+import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred'
+import { deferServerIslands, serverIslandRoute } from '../src/index'
 import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
 import { reactProps } from '../src/nodes'
 import { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from '../src/tree'
@@ -26,6 +28,16 @@ describe('ShadeTree for Next.js: the conformance suite (decision 0017)', () => {
     it(`${fixture.name}: ${fixture.checks}`, () => {
       const html = renderToStaticMarkup(<ShadeTree result={resolvePage(fixture.input)} code={{ badge: Badge }} />)
       expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
+    })
+  }
+})
+
+describe('ShadeTree for Next.js: the conformance suite, deferred server islands (decision 0017)', () => {
+  for (const fixture of DEFERRED_FIXTURES) {
+    it(`${fixture.name}: ${fixture.checks}`, async () => {
+      const result = await deferServerIslands(resolvePage(fixture.input), DEFERRED_ENV)
+      expect(normalizeHtml(withoutTokens(renderToStaticMarkup(<ShadeTree result={result} />)))).toBe(fixture.html)
+      expect(await deferredAnswers(fixture, result, serverIslandRoute(DEFERRED_ENV))).toEqual(fixture.answers)
     })
   }
 })
