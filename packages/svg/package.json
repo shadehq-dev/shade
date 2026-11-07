@@ -1,0 +1,26 @@
+{
+  "name": "@shadestack/svg",
+  "license": "Apache-2.0",
+  "homepage": "https://docs.shadehq.dev",
+  "bugs": {
+    "url": "https://github.com/shadehq-dev/shade/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadehq-dev/shade.git",
+    "directory": "packages/svg"
+  },
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The SVG an uploaded image may be: an allow-list of elements, each with the attributes it takes, that core's upload check reads. No dependencies.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
