@@ -51,6 +51,7 @@ Run them before you open the pull request (Node 26 or later, pnpm and Docker; se
 pnpm lint         # style and the folder rules
 pnpm typecheck
 pnpm test         # unit and Postgres tests (starts a test Postgres in Docker)
+pnpm test:affected  # only the packages changed since origin/main and those that depend on them
 pnpm test:e2e     # builds the admin and the API, then the browser tests
 ```
 

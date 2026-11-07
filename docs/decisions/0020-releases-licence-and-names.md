@@ -46,17 +46,21 @@ What changed against the old records:
    - **Packages to npm under `@shadestack`** (owned): the plugin SDK, `@shadestack/core` and the framework packages with
      what they use (`@shadestack/client`, `astro`, `next`, `nuxt`, `sveltekit`, `render`, `tree`, `expressions`,
      `styles`, `interactions`, `a11y`): every package whose `package.json` has `publishConfig`. They carry SHADE's
-     version and move with it ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
+     version and move with it, but for the framework adapters (`next`, `nuxt`, `sveltekit`), which have version lines
+     of their own and are released alone (amended 7 November 2026, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)
+     point 7).
    - **`pnpm release:packages`** (`scripts/release-packages.mjs`, old 0057 point 5) stages each package as its folder
      with exactly the files its entry points reach, its dependencies at their versions (`workspace:` becomes that
-     package's version), packs it with pnpm and checks the tarball: SHADE's version, no `workspace:` left, every
+     package's version), packs it with pnpm and checks the tarball: SHADE's version (an adapter's own, with a range of
+     SHADE versions that holds SHADE's and a changelog section for it), no `workspace:` left, every
      relative import inside the package, every other import declared, the licence (point 3). The SDK depends on
      `@shadestack/core` at SHADE's exact version and imports core through it (`@shadestack/core/internal/<path>`, which
      core has only as published), never carrying core's files. Every package is `publishConfig.access: 'public'` (the
      script refuses another): frontends and plugins install them from npm, and each one's `@shadestack` dependencies
      must be installable too. The registry is npm's public one unless `--registry` names another (https only); the
      token comes from the release runner's npm configuration, never the repository. It is a dry run unless given
-     `--publish`. The packages stay `private` in the workspace, so a stray `pnpm publish` refuses them.
+     `--publish`, which publishes SHADE's packages; `--publish --adapter <name>` publishes only that adapter. The
+     packages stay `private` in the workspace, so a stray `pnpm publish` refuses them.
    - **`shade-plugin init`** writes a plugin that depends on the workspace's SDK (`workspace:^`), where plugins are
      developed; outside the workspace a plugin depends on the published SDK from npm, with no `.npmrc`.
    - **To be built for npm:** the release job on GitHub's runners with npm's token, and `init` depending on the
@@ -64,9 +68,13 @@ What changed against the old records:
    - **Images to GitHub Container Registry**, built once per release by CI, tagged by version (`1.4.0`) and channel
      (`stable`) (old 0017); instances pull them. Waves, pinning and backups before migrations are in
      [0002](0002-an-instance-anywhere-docker-runs.md). Pushing to GHCR is to be built.
-   - **CI and builds on GitHub's runners**, free for public repositories. Pull requests: typecheck, lint, the unit tests
-     and the security checks of [0019](0019-errors-alerts-and-security-testing.md); merges to `main`: the full suite and
-     Playwright; a release tag (`v1.4.0`): build the image once, push it, publish the packages. Until the repositories
+   - **CI and builds on GitHub's runners**, free for public repositories. Pull requests: lint, the security checks of
+     [0019](0019-errors-alerts-and-security-testing.md), and the typecheck and tests of only the packages they change
+     and those that depend on them (`pnpm test:affected`: each package's own `test` script under pnpm's filter
+     `...[origin/main]`, no other tool; a change at the root runs everything); merges to `main` and every night: the
+     full typecheck and suite and Playwright, by area side by side; every night: the framework matrix
+     ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7); a release tag (`v1.4.0`): build the image
+     once, push it, publish the packages (amended 7 November 2026). Until the repositories
      are public, CI is off: the full suite and Playwright run locally before merging, and the release steps are run by
      hand.
    - **Release gates:** before each release, Better Auth's advisories are checked against the pinned version
@@ -246,3 +254,6 @@ What changed against the old records:
 - 6 November 2026: `shade-site`, `shade-plugin-website` and `shade-host` go public at the first stable release too.
 - 6 November 2026: every package `access: 'public'` on npm, the release script's registry npm's public one by
   default (`SHADE_REGISTRY_URL` gone), and `shade-plugin init` without `--registry` and its `.npmrc`.
+- 7 November 2026: the framework adapters have version lines of their own and are released alone (`--adapter`,
+  [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7); pull requests run only the packages they change
+  and their dependents, main and the nightly run everything, the browser tests by area.

@@ -19,7 +19,8 @@
     "./build": "./src/build.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"

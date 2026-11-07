@@ -28,7 +28,8 @@
     "shade-plugin": "./bin/shade-plugin.mjs"
   },
   "scripts": {
-    "changelog": "tsx tools/changelog.ts"
+    "changelog": "tsx tools/changelog.ts",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"

@@ -11,6 +11,7 @@
     "directory": "packages/sveltekit"
   },
   "version": "0.1.0",
+  "versioning": "own",
   "private": true,
   "type": "module",
   "description": "SHADE for a SvelteKit site: the tree renderer and the read client (decision 0017).",
@@ -21,20 +22,22 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {
-    "@shadestack/client": "workspace:*",
-    "@shadestack/interactions": "workspace:*",
-    "@shadestack/render": "workspace:*"
-  },
   "peerDependencies": {
-    "svelte": ">=5 <6"
+    "@shadestack/client": "^0.1.0",
+    "@shadestack/interactions": "^0.1.0",
+    "@shadestack/render": "^0.1.0",
+    "svelte": "^5.0.0"
   },
   "devDependencies": {
+    "@shadestack/client": "workspace:*",
+    "@shadestack/interactions": "workspace:*",
+    "@shadestack/render": "workspace:*",
     "@shadestack/tree": "workspace:*",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "svelte": "^5.57.3"

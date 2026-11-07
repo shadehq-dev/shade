@@ -29,6 +29,14 @@ It stays the plugin's own markup, where its package's stylesheet applies.
 plugins hand each other data with `contributes` and `accepts`, never a requirement; untrusted plugins may contribute
 (point 20). The website editor takes components from other plugins this way ([0013](0013-website-editing-is-an-official-plugin.md)).
 
+*Amended* on 7 November 2026 (framework adapters versioned on their own, Dimitri, 7 November 2026): point 7. The
+framework adapters, `@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit`, have version lines of their own,
+so a new Next.js, Nuxt or SvelteKit major can ship as an adapter release without a SHADE release; every other package
+keeps SHADE's version. Each adapter says which SHADE versions it supports as peers on SHADE's packages, one range for
+all of them, and which framework versions as explicit peer ranges; it has a changelog of its own; `pnpm
+release:packages --publish --adapter <name>` publishes it alone; and a test matrix runs it against its framework's
+current major and the next one (`pnpm test:frameworks`).
+
 ## Context
 Every plugin, official or a client's own, is built on one package: `@shadestack/plugin-sdk`. It began (old 0031) as one
 entry point so plugins stopped importing core's internal files by relative path; commerce and appointments then used
@@ -116,8 +124,36 @@ What changed with this rewrite:
 
    Types and namespace imports are invisible to the API; the `@deprecated` tag covers them when the plugin is
    type-checked. Comparing with the last release tag's contract waits for the first release.
-7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the framework packages carry SHADE's version and
-   move with it (`compat.test.ts` and the release script check it).
+7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
+   (`@shadestack/client`, `astro`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`) carry SHADE's
+   version and move with it (`compat.test.ts` and the release script check it). The framework adapters do not
+   (amended 7 November 2026):
+   - **`@shadestack/next`, `@shadestack/nuxt` and `@shadestack/sveltekit` have version lines of their own**
+     (`versioning: 'own'` in their package.json), so a new major of their framework ships as an adapter release, with
+     no SHADE release, and a SHADE release needs no adapter release while the adapters' ranges hold it. `@shadestack/astro`
+     stays on SHADE's line: SHADE's own site and the plugins' site parts build on it, and the SDK depends on it at
+     SHADE's exact version (point 9).
+   - **An adapter supports a range of SHADE versions:** it takes `@shadestack/client`, `@shadestack/render` and
+     `@shadestack/interactions` as peers (never as dependencies), all with one range (`^0.1.0`), within one major as
+     point 10's ranges are; the release script refuses a range that leaves out the SHADE version in the workspace, the
+     one its tests ran against. So a SHADE release that an adapter's range leaves out (before 1.0, a new minor) stops
+     until that adapter has a release whose range takes it.
+   - **Its framework by explicit ranges**, one caret per major it is tested on: Next.js `^15.0.0 || ^16.0.0` with React
+     `^19.0.0`, Nuxt and `@nuxt/kit` `^4.0.0` with Vue `^3.5.0`, Svelte `^5.0.0`. A major joins the range once the
+     framework matrix passes on it (below), in an adapter release.
+   - **A changelog per adapter** (`packages/<adapter>/CHANGELOG.md`, written by hand: a `## <version>` section per
+     release, saying the SHADE and framework versions it supports); the release script refuses a version without its
+     section. The SDK's changelog (point 8) keeps the SDK's names only.
+   - **Released alone:** `pnpm release:packages --publish` publishes SHADE's packages; `--publish --adapter <name>`
+     (`next`, `nuxt`, `sveltekit`; more than once for several) publishes only those adapters, at their own versions.
+     Every run packs and checks every package, the adapters too.
+   - **The framework matrix** (`pnpm test:frameworks`, `scripts/framework-matrix.mjs`): each adapter's typecheck, its
+     tests (the rendering core's conformance suite) and the render bundles' browser tests
+     (`e2e/tests/render-frameworks.spec.ts`, `render-deferred.spec.ts`), against the framework version the lockfile
+     installs (`current`) and against the newest version of its next major that pnpm may install, a release or else a
+     pre-release, at least `minimumReleaseAge` old (`next`, none while there is no such version), or an exact version.
+     Another version is installed into the adapter's folder in CI only, on a checkout that is thrown away, never in the
+     lockfile; CI runs the lines nightly and one by hand ([0020](0020-releases-licence-and-names.md)).
    - From 1.0, removing or changing a name is a major version: the test allows a removal only in an `x.0.0`, and only a
      whole minor version after its deprecation. A plugin's `shade` range (`^1.4.0`) then promises every 1.x from 1.4.
    - Before 1.0 (now, 0.1.0), a minor version may still break plugins, and `^0.1.0` means 0.1.x only. Already true:
@@ -290,6 +326,7 @@ What changed with this rewrite:
 | A SHADE update silently dropping an SDK name, type, manifest part, host name or entry point | The contract; removals only after a released deprecation and a minor version (from 1.0, in a major) | `contract.test.ts`: "refuses a name it doesn't list, one listed of another kind, and one removed or renamed without a deprecation", "keeps a deprecated name for at least one minor version …", "from SHADE 1.0, removes a name only in a major version", "counts an entry point that is gone as every name of it gone", "refuses a deprecation dated before the name was added, and a removal whose deprecation never shipped"; `sdk.test.ts`: "is kept: …", "offers exactly the entry points the contract lists …", "exports at runtime exactly the values the contract lists …" |
 | A plugin author not noticing a deprecation | Warnings naming the plugin at load and at build | `plugin-packages.test.ts` (API): "warns about each, naming the plugin …"; `package.test.ts`: "warns, naming the plugin, about each deprecated name it uses …"; `contract.test.ts`: "says which are deprecated, with a warning …" |
 | A changelog that says something else than what changed | Written from the contract and checked | `sdk.test.ts`: "has a changelog that says what the contract says"; `contract.test.ts`: "lists per version, newest first, …" |
+| A site's adapter running on a SHADE version, or a framework major, it was never tested with | An adapter's SHADE packages are peers with one range, which the release script refuses when it leaves out the SHADE it was tested on; its framework peers are explicit ranges, a major joining once the framework matrix passes on it | `release-packages.test.ts`: "refuses an adapter that depends on SHADE's packages, gives them different ranges, leaves out SHADE's version, or has no changelog section for its version"; `compat.test.ts`: "is not the framework adapters' version: …"; `framework-matrix.test.ts` |
 | Publishing what the packages don't use (tests, `.env`, fixtures) or something broken | Staged with only the files the entry points reach; the tarball checked | `release-packages.test.ts`: "takes exactly the files its entry points reach …", "stages the SDK as its folder: core through core's package at SHADE's exact version, no core file in it", "refuses an SDK tarball that holds core's files, …", "stages SHADE's own SDK without core's files …", "refuses a version other than SHADE's, a dependency that is not published, …" |
 | Publishing by mistake, over plain http, or a token in a repository | `private` packages; only the script publishes, only with `--publish`, only to an https registry it is given | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names" |
 | A new plugin installing someone else's `@shadestack/plugin-sdk` (dependency confusion) | Today `init` writes a range only with a registry it is given, else the workspace's SDK; once the scope is published on npm ([0020](0020-releases-licence-and-names.md)), the scope is SHADE's own | `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, never on the public npm registry …"; the npm form: to be built |
@@ -325,6 +362,9 @@ What changed with this rewrite:
   lists is left out at start, not fatal; the Plugins screen says why. Deprecation warnings go to the API's log and the
   build, not yet to the Plugins screen.
 - Packages built before scoping keep an unscoped stylesheet until built again.
+- A site on Next.js, Nuxt or SvelteKit installs the adapter and SHADE's packages at versions of their own: the adapter's
+  peer range says which SHADE versions go with it, and its changelog says what changed. A SHADE release whose version an
+  adapter's range leaves out waits for that adapter's release (point 7).
 - The fixtures `shelf`, `reader`, `needs-probe` (`e2e/fixtures/make-requires-packages.ts`) and `slot-probe` test this.
 - The SDK exports the admin parts' types from the plugin manager's shared part: `PluginAdmin`, `PluginWidget`,
   `PluginPanel`, `PluginSettingsSection`, `PluginSidebarGroup`, `PluginWidgetSize`, `PluginPanelProps` and
@@ -352,4 +392,6 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - Plugins without a site part mind installing `@shadestack/astro`: make it an optional peer dependency.
 - The Settings screen outgrows one "Site" tab: reorganise it in a record of its own.
 - A panel is wanted beside a required plugin's shared collection: allow it (point 12), as old 0056 foresaw.
+- An adapter must support two SHADE majors at once, or `@shadestack/astro` a new Astro major without a SHADE release:
+  widen the adapters' range rule, or give Astro its own line too (point 7).
 - A plugin needs a type deprecation the API can see, or the Plugins screen should show deprecation warnings.
