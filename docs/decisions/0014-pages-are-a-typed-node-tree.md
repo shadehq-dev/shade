@@ -157,6 +157,8 @@ What changed from the old records:
    every language ([0005](0005-collections-fields-languages-and-media.md)). When an entry is saved, created, restored
    or published, the collection service runs `validateTree` with the site's languages and what the collection's owner
    gives (point 9), so every route goes through it; the content API gives the tree as saved (`PublishedPage.tree`).
+   Core's json field ([0005](0005-collections-fields-languages-and-media.md) point 6a, 7 November 2026) runs a plugin's
+   check in the same places; the website plugin's trees move onto it, with `validateTree`, before the tree field goes.
    A stored value is read as a tree with `asNodeTree`, `isNodeTree` and `emptyNodeTree`; the scanners for links and
    media in stored JSON are `findEntryLinks` and `findMediaReferences` (`shade/fields/references.ts`). Field kinds
    describe their values and entries plan the tables ([0005](0005-collections-fields-languages-and-media.md)).
@@ -430,3 +432,5 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
 - 31 October 2026: the `account` action and password fields.
 - 7 November 2026: video, audio, sources and tracks from the media library (the `media` attribute kind), posters as
   images (point 5).
+- 7 November 2026: point 8 names the json field, which runs a plugin's check where the tree field runs
+  `validateTree`; the trees move onto it next.

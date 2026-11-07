@@ -55,9 +55,9 @@ What changed against the old records:
    | relation, many | a join table |
    | repeater | a child table |
    | group, link | prefixed columns |
-   | rich text, tree | JSON (`jsonb`), validated before saving |
+   | rich text, tree, json | JSON (`jsonb`), validated before saving |
 
-   JSON only where the value is a document: rich text and node trees. Everything else is real columns, indexes, foreign
+   JSON only where the value is a document: rich text, node trees and a plugin's documents (json fields, point 6a). Everything else is real columns, indexes, foreign
    keys and join tables, as in an application written for the data.
 3. **Drafts and history.** The main table is the working copy. `<collection>_versions`, with the same typed columns,
    holds immutable snapshots; `published_version_id` points at the live one.
@@ -76,8 +76,9 @@ What changed against the old records:
    - A field kind's checks see other collections only as `{ singleton? }`, which is all the relation field asks. The
      relation picker describes the little it shows of an entry (title, status) itself.
    - Field kinds are a fixed, typed table, `FIELD_TYPES` (`shade/fields/shared.ts`): text, textarea, email, emails,
-     url, slug, number, toggle, date, select, richtext, link, image, file, relation, group, repeater, tree. Plugins
-     cannot add field kinds; that would be a decision of its own.
+     url, slug, number, toggle, date, select, richtext, link, image, file, relation, group, repeater, tree, json.
+     Plugins cannot add field kinds; that would be a decision of its own. What they can do is check a json field's
+     value (point 6a).
 6. **The tree field** (`shade/fields/tree`) holds a node tree (`{ version, nodes }`) of HTML elements, text and
    components, in one `jsonb` column of its collection. The tree, its gate and its operations are in
    [0014](0014-pages-are-a-typed-node-tree.md).
@@ -95,6 +96,24 @@ What changed against the old records:
      video's `poster` and an image property, a video, audio or WebVTT file for a video's, an audio's, a source's or a
      track's `src`; [0014](0014-pages-are-a-typed-node-tree.md) point 5).
    - A tree keeps every language in its own texts (point 7), so it has no column in `_locales`.
+6a. **The json field** (`shade/fields/json`; Dimitri, 7 November 2026, the first step of moving the website editor's
+   engine out of core) holds a JSON value that a plugin decides: `{ kind: 'json', name, check: '<plugin>:<name>' }`
+   names a check the plugin registers in its manifest's `fieldChecks`, `{ check(value, context, stored), empty() }`.
+   Core knows nothing of the value's shape; it is the way a plugin keeps a document of its own in a collection (the
+   website plugin's node trees, once the tree field goes).
+   - When an entry is created, saved, restored or published, the collection service runs the check of every json
+     field it holds, in groups and repeaters too, where it runs `validateTree` (point 6); a value that is missing is
+     the check's `empty()`. The check gets where it runs (the plugin's context, the database, the collection, the
+     entry, the field's path, the mode and whether it is a save or a publish) and can read the field's stored value;
+     the value it gives back is stored, and any issue refuses the save, under the field's path.
+   - Deny by default: a field whose check no installed plugin registers, or whose plugin is switched off, can't be
+     saved or published. A plugin's own collection that names a check of that plugin it doesn't have fails the load.
+   - Its media and links to entries are found anywhere in it, as in a tree (`findMediaReferences`, `findEntryLinks`);
+     a file may be of any kind there, since only the check knows what each place takes.
+   - It has no `required` or `defaultValue` (its check decides what is empty and what may be published), is never
+     translated, and is for collections only: settings and data source parameters may not hold one. Its column is a
+     nullable `jsonb`; `valueType: { name, from }` types it in the generated tables. The admin shows how much it
+     holds and which plugin checks it, read only: the plugin edits it in a screen of its own.
 7. **Every collection is multi-language.**
    - **Languages are a site setting**: `languages: { default, others: [{ code, visible }] }`. A code is a language with
      an optional region (`nl`, `en`, `de`, `nl-BE`) and is also the address prefix. The default language is chosen when
@@ -253,6 +272,7 @@ What changed against the old records:
 | Deleting media that is still used | Usage from the usage registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Changing the default language under existing content | Settings refuse it once there is content | `shade/features/settings/server/languages.test.ts`: "fixes the default language once there is content" |
 | A translation changing structure, or two entries with one slug in a language | Other languages write translatable text only; translated slugs unique per language | `shade/features/entries/server/translations.test.ts`: "only changes translatable text and refuses anything else", "keeps translated slugs unique per language" |
+| A json field's value that no plugin checked: its plugin removed or switched off, or a check that gives no answer | Refused with the field's path, never stored unchecked | `shade/test/features/entries/server/field-checks.test.ts`: "refuses a field whose check no plugin registers", "refuses a field whose check is a plugin's that is switched off" |
 
 What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014](0014-pages-are-a-typed-node-tree.md).
 
@@ -287,3 +307,5 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - 29 October 2026: blocks removed (editor plan C9): the blocks field, the block registry and data blocks; the fixture
   collections' blocks fields became tree fields.
 - 7 November 2026: video, audio and captions in the media library (point 8), each of its kind in a tree (point 6).
+- 7 November 2026: the json field, checked by the plugin that registers its check (point 6a; points 2 and 5 list
+  it), the first step of moving the website editor's engine out of core.

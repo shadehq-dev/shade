@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../kernel/context'
 import type { ShadePlugin } from '../../../kernel/plugins/define'
 import { repeatProblems } from '../../../kernel/plugins/names'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { builtinCollections, type FieldDescriptor } from '../../entries/shared'
+import { builtinCollections, holdsJson, type FieldDescriptor } from '../../entries/shared'
 import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts'
 // The capabilities without a provider of their own, and those carried from the core parts (decision 0008).
 import { adminPlaceLines } from './capability-definitions'
@@ -52,6 +52,8 @@ registerManifestPart({
       if (names.has(field.name)) problems.push(`setting "${field.name}" is declared twice`)
       names.add(field.name)
     }
+    // A json field's check runs when an entry is saved, never on settings (decision 0005).
+    if (holdsJson(plugin.settings?.fields ?? [])) problems.push('settings may not hold a json field: only collections run its check')
     const secrets = new Set<string>(plugin.settings?.secrets ?? [])
     for (const secret of secrets) {
       const field = plugin.settings?.fields.find(candidate => candidate.name === secret)

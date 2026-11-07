@@ -22,6 +22,7 @@ import type { RelationField } from './relation/shared'
 import type { GroupField } from './group/shared'
 import type { RepeaterField } from './repeater/shared'
 import type { TreeField } from './tree/shared'
+import type { JsonField } from './json/shared'
 
 export const FIELD_KINDS = [
   'text',
@@ -41,14 +42,15 @@ export const FIELD_KINDS = [
   'relation',
   'group',
   'repeater',
-  'tree'
+  'tree',
+  'json'
 ] as const
 export type FieldKind = (typeof FIELD_KINDS)[number]
 
 // Each field type's descriptor lives in its folder (shade/fields/<kind>/shared.ts); re-exported here with the union.
 export type { BaseField } from './base'
 export { fieldShown } from './base'
-export type { TextField, TextareaField, EmailField, EmailsField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, TreeField, SelectOption, RichTextFeature }
+export type { TextField, TextareaField, EmailField, EmailsField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, TreeField, JsonField, SelectOption, RichTextFeature }
 
 export type FieldDescriptor<N extends string = string>
   = | TextField<N>
@@ -69,6 +71,7 @@ export type FieldDescriptor<N extends string = string>
     | GroupField<N>
     | RepeaterField<N>
     | TreeField<N>
+    | JsonField<N>
 
 /** Narrow a descriptor by kind: `FieldOf<'select'>` is `SelectField`. */
 export type FieldOf<K extends FieldKind> = Extract<FieldDescriptor, { kind: K }>

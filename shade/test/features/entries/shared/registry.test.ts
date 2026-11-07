@@ -108,6 +108,20 @@ describe('validateCollections', () => {
     expect(message).toContain('publicApi.fields references unknown field "missing"')
   })
 
+  it('checks a json field: a check named <plugin>:<name>, no required or default, a valueType of a name and a module', () => {
+    const message = problems([make('cards', [
+      { kind: 'json', name: 'good', label: 'x', check: 'cards-plugin:card', valueType: { name: 'Card', from: '../shared/card' } },
+      { kind: 'json', name: 'nameless', label: 'x', check: 'card' },
+      { kind: 'json', name: 'demanding', label: 'x', check: 'cards-plugin:card', required: true, defaultValue: {} },
+      { kind: 'json', name: 'typed', label: 'x', check: 'cards-plugin:card', valueType: { name: 'Card; import x', from: 'x' } }
+    ])])
+    expect(message).not.toContain('field "good"')
+    expect(message).toContain('field "nameless": check must name a plugin\'s field check, as <plugin>:<name>')
+    expect(message).toContain('field "demanding": required has no effect on a json field')
+    expect(message).toContain('field "demanding": a json field has no defaultValue')
+    expect(message).toContain('field "typed": valueType is { name, from }')
+  })
+
   it('checks the visual editor and AI writes', () => {
     const message = problems([make('landing', [
       { kind: 'tree', name: 'content', label: 'x' }

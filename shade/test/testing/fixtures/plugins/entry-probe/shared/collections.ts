@@ -3,7 +3,7 @@ import { defineCollection } from '@shadestack/plugin-sdk/shared'
 /*
  * The collections core's content tests run on (decision 0013): since the built-in collections are forms only, the
  * tests of entries, versions, translations, links, releases, reviews, schedules, media use and the AI's collection
- * tools need collections with a tree, a slug, a singleton and item pages. These are those, with tables of their own
+ * tools need collections with a tree, a slug, a singleton and item pages, and the json field's tests one it checks. These are those, with tables of their own
  * (`shade-plugin collections`, then the fixture's migrations). Test only: no instance has them.
  */
 
@@ -98,9 +98,25 @@ export const probeSections = defineCollection({
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'] }
 })
 
+/** Entries with json fields (decision 0005): a card the fixture's check (`entry-probe:card`) decides, alone and in a list. */
+export const probeCards = defineCollection({
+  slug: 'entry-probe-cards',
+  labels: { singular: 'Card', plural: 'Cards' },
+  titleField: 'title',
+  fields: [
+    { kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 200 },
+    { kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card', valueType: { name: 'ProbeCard', from: '../shared/cards' } },
+    { kind: 'repeater', name: 'extras', label: 'Extras', fields: [{ kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card' }] }
+  ],
+  admin: { group: 'Entry probe', icon: 'i-lucide-square', listColumns: ['title', 'status', 'updatedAt'] },
+  publicApi: {},
+  access: { editor: ['read', 'create', 'update', 'publish', 'delete'] }
+})
+
 export const PAGES = probePages.slug
 export const MENU = probeMenu.slug
 export const POSTS = probePosts.slug
 export const SECTIONS = probeSections.slug
+export const CARDS = probeCards.slug
 
-export const probeCollections = [probePages, probeMenu, probePosts, probeSections]
+export const probeCollections = [probePages, probeMenu, probePosts, probeSections, probeCards]

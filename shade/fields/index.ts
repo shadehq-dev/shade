@@ -7,5 +7,7 @@ export type { SharedFieldType } from './shared'
 export * from './plan'
 // A tree field's value as a node tree (decision 0014).
 export { asNodeTree, emptyNodeTree, isNodeTree } from './tree/shared'
+// A json field's check name, and whether fields hold one (collections only; decision 0005).
+export { FIELD_CHECK_NAME, holdsJson } from './json/shared'
 // Links to entries and media inside stored JSON values (trees, layout, SEO).
 export { findEntryLinks, findMediaReferences } from './references'

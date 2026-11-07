@@ -238,7 +238,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
   if (model.singleton) throw validation({ key: 'entries.errors.singletonSave', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: save it instead`)
-  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', await treeRights(ctx, model, async () => null))
+  const data = await validateData(ctx, ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { ...await treeRights(ctx, model, async () => null), storedData: async () => undefined })
 
   const entry = await ctx.db.transaction(async (tx) => {
     await assertSaveChecks(ctx, tx, model, null, data)
@@ -278,7 +278,8 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
   const { data: raw, baseVersionId, note, locale: requested } = parseInput(SaveEntryInput, input)
   const locale = await languageOf(ctx.db, requested)
   if (locale) return saveLanguage(ctx, model, key, locale, raw, baseVersionId, note ?? null, hooks)
-  const data = await validateData(ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { ...await treeRights(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data), entryId: String(key) })
+  const stored = async () => (await readEntry(ctx.db, model, key))?.data
+  const data = await validateData(ctx, ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { ...await treeRights(ctx, model, stored), entryId: String(key), storedData: stored })
   return saveData(ctx, model, key, data, baseVersionId, note ?? null, 'update', {}, hooks)
 }
 
@@ -398,7 +399,7 @@ export async function publishEntry(ctx: ServiceContext, slug: string, id: string
  * The version a publish puts live (`requested`, else the latest), with its data validated for publishing. `lock`: the
  * entry's row is read `FOR UPDATE`, in the publish's transaction; without, it is read as it is (the prechecks).
  */
-async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: string | undefined, lock: boolean): Promise<{ versionId: string, data: Data }> {
+async function versionToPublish(ctx: ServiceContext, db: DbOrTx, model: Model, key: Key, requested: string | undefined, lock: boolean): Promise<{ versionId: string, data: Data }> {
   const versions = model.versions!
   const row = lock ? await lockRow(db, model, key) : (await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[])[0]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
@@ -409,7 +410,7 @@ async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: s
   if (!versionRows[0]) throw notFound({ key: 'common.errors.versionNotFound' }, 'Version not found')
   const [snapshot] = await loadData(db, versions, model.fields, versionRows)
   // Its embeds were allowed when it was saved.
-  return { versionId, data: await validateData(db, model, snapshot, 'publish', { ...(treeEmbedsActionOf(model.slug) ? { embeds: 'any' as const } : {}), entryId: String(key) }) }
+  return { versionId, data: await validateData(ctx, db, model, snapshot, 'publish', { ...(treeEmbedsActionOf(model.slug) ? { embeds: 'any' as const } : {}), entryId: String(key) }) }
 }
 
 /**
@@ -426,7 +427,7 @@ async function precheck(ctx: ServiceContext, model: Model, id: string, input: z.
   if (!model.versions || !hasPublishPrechecks(model.slug)) return null
   const key = keyOf(model, id)
   const { versionId: requested } = parseInput(PublishEntryInput, input)
-  const { versionId, data } = await versionToPublish(ctx.db, model, key, requested, false)
+  const { versionId, data } = await versionToPublish(ctx, ctx.db, model, key, requested, false)
   return runPublishPrechecks(model.slug, { id: String(key), versionId, data }, ctx)
 }
 
@@ -455,7 +456,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
 
   let title = ''
   const entry = await ctx.db.transaction(async (tx) => {
-    const { versionId, data } = await versionToPublish(tx, model, key, requested, true)
+    const { versionId, data } = await versionToPublish(ctx, tx, model, key, requested, true)
     if (prechecked && prechecked.versionId !== versionId) {
       throw conflict({ key: 'entries.errors.savedWhileChecked' }, 'This was saved again while it was being checked: publish it again')
     }
@@ -594,7 +595,8 @@ export async function restoreEntryVersion(
 async function restore(ctx: ServiceContext, model: Model, id: string, versionId: string, input: { baseVersionId: string | null }, hooks: boolean): Promise<Entry> {
   const key = keyOf(model, id)
   const version = await readVersion(ctx.db, model, key, versionId)
-  const data = await validateData(ctx.db, model, version.data, 'draft', { ...await treeRights(ctx, model, async () => (await readEntry(ctx.db, model, key))?.data), entryId: String(key) })
+  const stored = async () => (await readEntry(ctx.db, model, key))?.data
+  const data = await validateData(ctx, ctx.db, model, version.data, 'draft', { ...await treeRights(ctx, model, stored), entryId: String(key), storedData: stored })
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
   return saveData(ctx, model, key, data, input.baseVersionId, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)

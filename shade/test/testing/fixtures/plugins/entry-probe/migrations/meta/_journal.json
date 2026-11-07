@@ -15,6 +15,13 @@
       "when": 1793148277269,
       "tag": "0001_entry_probe_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794065689892,
+      "tag": "0002_entry_probe_cards",
+      "breakpoints": true
     }
   ]
 }

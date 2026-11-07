@@ -13,7 +13,10 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   Interfaces: `shade/fields/types.ts`, `shade/fields/server-types.ts`; what a field produces (columns, tables,
   schema modes) in `shade/fields/plan.ts` (decision 0005). The tree field (`shade/fields/tree`) stores a node tree
   (decision 0014), checked with `validateTree` when an entry is saved; `asNodeTree`, `isNodeTree` and `emptyNodeTree`
-  read a stored value as one, and `shade/fields/references.ts` finds the links and media inside it. The blocks field
+  read a stored value as one, and `shade/fields/references.ts` finds the links and media inside it. The json field
+  (`shade/fields/json`, decision 0005 point 6a) holds a JSON value that the plugin registering its `check` decides
+  (`features/entries/server/field-checks.ts`); its links and media are found the same way, and `holdsJson` keeps it
+  out of settings and data source parameters. The blocks field
   was removed in editor plan C9.
 - Field kinds: `shade/fields/descriptor.ts` (`FIELD_KINDS`, `FieldDescriptor`; the fields part's front door is `shade/fields/index.ts`), `zod.ts`
   (`buildEntrySchema` in `publish`/`draft`/`patch` mode), `plan.ts` (`planCollection`, tables and columns),
@@ -33,8 +36,8 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   mode, unknown keys, trimming, repeater limits, duplicate relation ids, patch mode, an empty required rich text or
   slug (and the home page's empty slug).
 - `shade/features/entries/shared/registry.test.ts`: names and clashes, relations, which kinds may be translatable,
-  title/slug fields, the visual editor's tree field, `required` on groups and toggles, invalid defaults.
-- `shade/features/entries/server/generate/plan.test.ts`: the column mapping of every kind, child and join tables,
+  title/slug fields, the visual editor's tree field, a json field's check name, `required`, default and `valueType`, `required` on groups and toggles, invalid defaults.
+- `shade/features/entries/server/generate/plan.test.ts`: the column mapping of every kind, a json field's column and declared type, child and join tables,
   versions tables, identifier lengths.
 - `shade/features/entries/server/mapping.test.ts`: row ↔ data round trips per kind (numeric as string, timestamps).
 - `shade/features/entries/server/collections.test.ts` (Postgres): drafts vs publish, trees (checked and stored as

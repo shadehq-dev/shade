@@ -19,11 +19,15 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     (`listEntryVersions`, `getEntryVersion`).
   - Public: `listPublicEntries`, `getPublicEntry` (`published.ts`, which also has `populate`, the relations `depth`).
   - Shared by the three: `entry-rows.ts` (permission check, route id → key, an entry from its row, the language to
-    read in, the row lock) and `validate.ts` (entry data, tree fields, save checks, references, a free published slug).
+    read in, the row lock) and `validate.ts` (entry data, tree fields, json fields, save checks, references, a free published slug).
   - `uncheckedEntries` (for the layout facade, without the collection permission check).
   - Save checks: `registerSaveCheck` (`save-checks.ts`), rules a collection's owner adds for every write (pages:
     reserved paths, item templates); core events `entry.saved`, `entry.published`, `entry.unpublished`,
     `entry.deleted` (`events.ts`).
+  - Field checks: `registerFieldCheck` (`field-checks.ts`, the manifest's `fieldChecks`, decision 0005 point 6a): a
+    plugin's check of a json field (`check: '<plugin>:<name>'`), run by `validate.ts` on every create, save, restore and
+    publish (`runFieldCheck`); the value it gives back is stored. An unknown check or one of a plugin that is off
+    refuses the save.
   - Links (`outside.ts`, `setEntryLinks`): publishing registers which collections can be linked (those with
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable, and
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, trees by text).
@@ -68,6 +72,10 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - reference and alt-text checks
   - select options
   - permissions: ai FORBIDDEN, anonymous UNAUTHORIZED, unknown collection or id NOT_FOUND
+- `shade/test/features/entries/server/field-checks.test.ts` (Postgres) covers json fields: the fixture's check on
+  create, save, restore and publish (normalised values stored, in a repeater too, the stored value it reads), issues
+  refused under the field's path, media inside the value, an unknown check and a switched-off plugin's refused, and
+  the `fieldChecks` part's own checks (settings and data source parameters hold none).
 - `shade/features/entries/server/translations.test.ts` and `mapping.test.ts` (Postgres) cover per-language
   saves and row mapping.
 - Unit tests:
