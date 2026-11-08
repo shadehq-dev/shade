@@ -40,8 +40,8 @@ function subjectFor(kept: 'user' | 'person', email: string, accountIds: readonly
 
 /** The host, or CONFLICT naming the service whose personal data no host can reach. */
 function hostFor(ctx: ServiceContext, name: string): ServiceHost {
-  if (!ctx.host) throw conflict({ key: 'services.errors.personalDataNoHost', params: { name } }, `The service ${name} keeps personal data, and no host is set up to reach it: set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN`)
-  return ctx.host
+  if (!ctx.serviceHost) throw conflict({ key: 'services.errors.personalDataNoHost', params: { name } }, `The service ${name} keeps personal data, and no host is set up to reach it: set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN`)
+  return ctx.serviceHost
 }
 
 registerPersonalData({

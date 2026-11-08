@@ -50,7 +50,7 @@ export interface ServiceContext {
    * The host of the client's services (decision 0024): `shade-services`, set by the API when `SHADE_SERVICES_URL` and
    * `SHADE_SERVICES_TOKEN` are; without it services can be approved, never run or called.
    */
-  host?: ServiceHost
+  serviceHost?: ServiceHost
   /**
    * Trusted plugins' thread tasks, each in a worker thread with a time and a memory budget (decision 0010 point 26).
    * The API sets it; without it (scripts, tests, a process's thread) a task runs in this thread (`runThreadTask`).

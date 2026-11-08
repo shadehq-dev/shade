@@ -217,8 +217,8 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
 export type FakeServiceAnswer = (call: ServiceHostCall) => { status?: number, headers?: Record<string, string>, body?: string | Uint8Array }
 
 export interface FakeServiceHost {
-  /** The host to give the context: `testInstance(plugins, { context: () => ({ host: fake.host }) })`. */
-  host: ServiceHost
+  /** The host to give the context: `testInstance(plugins, { context: () => ({ host: fake.serviceHost }) })`. */
+  serviceHost: ServiceHost
   /** Every call it got, in order, with the service's name. */
   calls: (ServiceHostCall & { name: string })[]
 }
@@ -228,7 +228,7 @@ export interface FakeServiceHost {
  * each service named is approved in the test database and running on the host, and answers what its function says (an
  * echo of the method and path by default). The plugin's `services` capability still decides what it may call.
  * `const fake = await fakeServiceHost(shop.db, { 'price-model': () => ({ body: '{"price":12}' }) })`, then
- * `shop.ctx('admin', { extra: { host: fake.host } })`.
+ * `shop.ctx('admin', { extra: { host: fake.serviceHost } })`.
  */
 export async function fakeServiceHost(db: Database, answers: Readonly<Record<string, FakeServiceAnswer | undefined>>): Promise<FakeServiceHost> {
   const memory = memoryServiceHost()
@@ -242,12 +242,12 @@ export async function fakeServiceHost(db: Database, answers: Readonly<Record<str
     })
     await db.insert(servicesTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
       .onConflictDoUpdate({ target: servicesTable.name, set: { declaration, status: 'approved' } })
-    await memory.host.register(declaration, true)
-    await memory.host.start(name, 'shd_a-stand-in-token-for-tests')
+    await memory.serviceHost.register(declaration, true)
+    await memory.serviceHost.start(name, 'shd_a-stand-in-token-for-tests')
   }
   memory.answer = (name, call) => {
     const answer = answers[name]?.(call) ?? { headers: { 'content-type': 'text/plain' }, body: `${call.method} ${call.path}` }
     return { status: answer.status ?? 200, headers: answer.headers ?? {}, body: typeof answer.body === 'string' ? new TextEncoder().encode(answer.body) : answer.body ?? new Uint8Array() }
   }
-  return { host: memory.host, calls: memory.calls }
+  return { serviceHost: memory.serviceHost, calls: memory.calls }
 }

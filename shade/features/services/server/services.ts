@@ -22,7 +22,7 @@ import { services } from './services.sql'
  * (`service.json`), approves it after signing in again, and may revoke it. Approving gives the service a token of its
  * own (`api_tokens`, kind `service`), which acts as the service with exactly the actions its declaration uses
  * (`serviceActor`, `can`), never one a plugin may not hold (`isForbiddenToPlugins`). Revoking deletes the token. With
- * a host (`ctx.host`, step H5: host.ts), approving also registers the declaration there, to be started from the
+ * a host (`ctx.serviceHost`, step H5: host.ts), approving also registers the declaration there, to be started from the
  * Services screen, and revoking takes it off the host; every start gives the service a new token through the host
  * (step H6), so the approval shows a token only on an instance without a host.
  *
@@ -243,10 +243,10 @@ export async function approveService(ctx: ServiceContext, identity: ServiceIdent
     })
     return token.raw
   })
-  if (!ctx.host) return { service: await viewOf(ctx.db, name), token: raw }
+  if (!ctx.serviceHost) return { service: await viewOf(ctx.db, name), token: raw }
   let hostError: string | undefined
   try {
-    await registerOnHost(ctx.host, row.declaration)
+    await registerOnHost(ctx.serviceHost, row.declaration)
   } catch (error) {
     hostError = error instanceof Error ? error.message : String(error)
   }
@@ -267,7 +267,7 @@ export async function revokeService(ctx: ServiceContext, name: string): Promise<
     await lockServices(tx)
     const [current] = ServiceName.safeParse(name).success ? await tx.select().from(services).where(eq(services.name, name)) : []
     if (!current) throw notFound({ key: 'services.errors.notFound', params: { name } }, `There is no service ${name}`)
-    if (current.status === 'revoked' && ctx.host) return false
+    if (current.status === 'revoked' && ctx.serviceHost) return false
     if (current.status !== 'approved') throw conflict({ key: 'services.errors.notApproved', params: { name } }, `${name} is not approved`)
     if (current.tokenId) await deleteServiceToken(tx, current.tokenId)
     await tx.update(services)
@@ -282,9 +282,9 @@ export async function revokeService(ctx: ServiceContext, name: string): Promise<
     })
     return true
   })
-  if (ctx.host) {
+  if (ctx.serviceHost) {
     try {
-      await ctx.host.remove(name)
+      await ctx.serviceHost.remove(name)
     } catch (error) {
       // Revoked earlier and no longer on the host: there was nothing left to do.
       if (!notOnHost(error)) throw hostRefusal(error, name)
