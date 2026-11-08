@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { createHostAdapter } from '../../src/orchestrators/host'
 
 /*
- * The adapter `host` (decision 0024; shade-host plan steps H5 and H6): shade-host's API with its token, its refusals kept, and
- * a host that cannot be reached, refuses the token or is not shade-host told apart.
+ * The adapter `host` (decision 0024; shade-services plan steps H5 and H6): shade-services' API with its token, its
+ * refusals kept, and a host that cannot be reached, refuses the token or is not shade-services told apart.
  */
 
 const TOKEN = 't'.repeat(40)
 const SERVICE_TOKEN = `shd_${'s'.repeat(40)}`
 const sample = { at: '2026-11-04T10:00:00.000Z', cpuPercent: 1.5, memoryBytes: 1024, memoryLimitBytes: 4096, pids: 3, netRxBytes: 10, netTxBytes: 20, blockReadBytes: 0, blockWriteBytes: 0 }
 
-/** A stand-in for shade-host: records each request and answers `answer`. */
+/** A stand-in for shade-services: records each request and answers `answer`. */
 function fakeHost(answer: (url: URL, init: RequestInit) => Response | Promise<Response>) {
   const asked: { url: URL, init: RequestInit, body: unknown }[] = []
   const fetchImpl = (async (input: string, init: RequestInit) => {
@@ -18,14 +18,14 @@ function fakeHost(answer: (url: URL, init: RequestInit) => Response | Promise<Re
     asked.push({ url, init, body: init.body ? JSON.parse(init.body as string) : undefined })
     return answer(url, init)
   }) as unknown as typeof fetch
-  return { host: createHostAdapter({ url: 'http://shade-host:8090/', token: TOKEN, fetchImpl }), asked }
+  return { host: createHostAdapter({ url: 'http://shade-services:8090/', token: TOKEN, fetchImpl }), asked }
 }
 
 const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
 const service = { name: 'model', status: 'running', desired: 'running', isolation: 'container', restarts: 0 }
 
 describe('the host adapter (decision 0024)', () => {
-  it('speaks shade-host\'s API with the token on every request', async () => {
+  it('speaks shade-services\' API with the token on every request', async () => {
     const { host, asked } = fakeHost((url) => {
       if (url.pathname === '/v1/services') return json(asked.at(-1)!.init.method === 'POST' ? 201 : 200, asked.at(-1)!.init.method === 'POST' ? { service } : { services: [service] })
       if (url.pathname.endsWith('/call')) return json(200, { status: 201, headers: { 'content-type': 'text/plain' }, body: Buffer.from('made').toString('base64') })
@@ -71,9 +71,9 @@ describe('the host adapter (decision 0024)', () => {
     await expect(timeout.host.call('model', { method: 'GET', path: '/' })).rejects.toMatchObject({ code: 'TIMEOUT' })
 
     const wrongToken = fakeHost(() => json(401, { error: { code: 'UNAUTHORIZED', message: 'Unauthorized' } }))
-    await expect(wrongToken.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'it refused SHADE_HOST_TOKEN' })
+    await expect(wrongToken.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'it refused SHADE_SERVICES_TOKEN' })
     const down = fakeHost(() => Promise.reject(new TypeError('fetch failed')))
-    await expect(down.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'shade-host:8090 did not answer' })
+    await expect(down.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'shade-services:8090 did not answer' })
     const notHost = fakeHost(() => new Response('<html>', { status: 200 }))
     await expect(notHost.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: expect.stringContaining('without JSON') })
     const odd = fakeHost(() => json(500, { error: { code: 'INTERNAL', message: 'boom' } }))

@@ -3,11 +3,11 @@ import type { TableColumn } from '@nuxt/ui'
 import type { HostedService, ServiceHostState, ServiceView } from '../../shared/services'
 
 /**
- * The client's services (decision 0024; shade-host plan step H2): an admin pastes a service's declaration
+ * The client's services (decision 0024; shade-services plan step H2): an admin pastes a service's declaration
  * (`service.json`), reviews what it asks for, approves it after signing in again, and, without a host, copies its token,
- * shown once. Revoking takes the token away at once and takes the service off the host. With a host (shade-host plan
- * steps H5 and H6), each service's state there, Start (which gives it a new token through the host) and Stop, and its
- * log and use (**Logs**, `services.read`). Admins only (`services.read`, `services.manage`).
+ * shown once. Revoking takes the token away at once and takes the service off the host. With a host (shade-services
+ * plan steps H5 and H6), each service's state there, Start (which gives it a new token through the host) and Stop, and
+ * its log and use (**Logs**, `services.read`). Admins only (`services.read`, `services.manage`).
  */
 
 definePageMeta({ can: 'services.read' })

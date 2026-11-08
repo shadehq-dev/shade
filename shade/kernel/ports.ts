@@ -288,7 +288,7 @@ export interface Orchestrator {
 }
 
 /*
- * The client's services (decision 0024): the host that runs them beside the instance, `shade-host`, reached through
+ * The client's services (decision 0024): the host that runs them beside the instance, `shade-services`, reached through
  * this port. Its adapter lives in `apps/api/src/orchestrators/host.ts`, so core never names a host; tests use
  * `memoryServiceHost` (features/services). An instance without a host has no port: services can be approved there,
  * never run or called.
@@ -362,7 +362,7 @@ export class ServiceHostError extends Error {
   }
 }
 
-/** The host of the client's services (decision 0024; shade-host's API). Every method throws `ServiceHostError`. */
+/** The host of the client's services (decision 0024; shade-services' API). Every method throws `ServiceHostError`. */
 export interface ServiceHost {
   list(): Promise<HostedService[]>
   /** Registers an approved declaration; a stopped or failed service takes it, a running one is a CONFLICT. */

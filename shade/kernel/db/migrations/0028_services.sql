@@ -1,6 +1,6 @@
--- The client's services (decision 0024, shade-host plan step H2): `services` holds each service's declaration and its
--- approval, and an approved service gets a token of its own: the token kind `service`, whose actions are kept in the
--- new `api_tokens.actions` (`[]` for every other kind).
+-- The client's services (decision 0024, shade-services plan step H2): `services` holds each service's declaration and
+-- its approval, and an approved service gets a token of its own: the token kind `service`, whose actions are kept in
+-- the new `api_tokens.actions` (`[]` for every other kind).
 CREATE TYPE "public"."service_status" AS ENUM('pending', 'approved', 'revoked');--> statement-breakpoint
 ALTER TYPE "public"."api_token_kind" ADD VALUE 'service';--> statement-breakpoint
 CREATE TABLE "services" (

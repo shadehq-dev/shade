@@ -15,7 +15,7 @@ roles), as [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) poi
 *Amended* on 4 November 2026 by [0027](0027-a-system-actor.md) (a system actor): point 10's `Role` gains `system`,
 the actor of core's own work, holding only `SYSTEM_ACTIONS`; core's own email needs `email.send`.
 
-*Amended* on 4 November 2026 (the services pull request, shade-host plan step H2,
+*Amended* on 4 November 2026 (the services pull request, shade-services plan step H2,
 [0024](0024-a-host-for-client-code.md)): point 12 gains the token kind **`service`**, made only when an admin approves
 one of the client's services, never on the API tokens screen. It is accepted where a read or data token is (never on
 MCP) and acts as the service (`Role` `service`, `serviceActor`, `service:<name>` in the audit log) with exactly the

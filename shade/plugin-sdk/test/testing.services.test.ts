@@ -5,9 +5,9 @@ import { callService } from '../server'
 import { fakeServiceHost, testInstance, type TestInstance } from '../testing'
 
 /*
- * The testing entry's `fakeServiceHost` (decision 0024, shade-host plan step H6): a plugin's tests call the client's
- * services through a stand-in host, with the answers they choose, and the plugin's `services` capability still decides
- * what it may call.
+ * The testing entry's `fakeServiceHost` (decision 0024, shade-services plan step H6): a plugin's tests call the
+ * client's services through a stand-in host, with the answers they choose, and the plugin's `services` capability still
+ * decides what it may call.
  */
 
 const plugin = definePlugin({

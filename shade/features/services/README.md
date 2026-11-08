@@ -8,7 +8,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
 ## Code
 
 - `shade/features/services/shared/services.ts`: `ServiceDeclaration`, the schema of `service.json`, mirroring
-  shade-host's `src/declaration.ts` (keep both in step): `ServiceName`, `PinnedImage`, `limits`, `ports`,
+  shade-services' `src/declaration.ts` (keep both in step): `ServiceName`, `PinnedImage`, `limits`, `ports`,
   `capabilities` (`network.hosts`, `uses`, `personalData`). Also `ServiceStatus` (`pending`, `approved`, `revoked`),
   `ServiceView`, `RegisterServiceInput`, `ApproveServiceInput` (the typed name, the password, and a code or a passkey
   assertion, exactly one) and `ApprovedService` (the view, and the raw token only without a host), `ServiceLogsQuery` (`lines`, 1 to 1000,
@@ -74,13 +74,13 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
 - The port, in the kernel (`kernel/ports.ts`): `ServiceHost` (`list`, `register`, `start(name, token)`, `stop`,
   `remove`, `logs`, `metrics`, `call`, `personalData`), `HostedService`, `ServiceMetricSample`, `ServiceHostCall`, `ServiceHostAnswer`, `PersonalDataSubject`, `ServiceHostError`
   with its codes; `ctx.host` (`kernel/context.ts`).
-- The adapter `host`: `apps/api/src/orchestrators/host.ts` (`createHostAdapter({ url, token })`): shade-host's API with
-  `Authorization: Bearer <SHADE_HOST_TOKEN>` (the service's token in the start's body `{ token }`, never the address;
-  `GET …/logs?lines=N` and `…/metrics?since=…`), 15 seconds per request beyond a call's own time; no answer, a refused
-  token or an answer without JSON is UNREACHABLE, the host's own refusals keep their code and message. Made once in
-  `bootstrap/runtime.ts` (`runtime.serviceHost`) and put on every context (`http/context.ts`). Its settings,
-  `SHADE_HOST_URL` (http or https) and `SHADE_HOST_TOKEN` (at least 32 characters), both or neither, are read only in
-  `apps/api/src/config.ts` (`config.serviceHost`); `.env.example` and `deploy/compose.yml` pass them to every
+- The adapter `host`: `apps/api/src/orchestrators/host.ts` (`createHostAdapter({ url, token })`): shade-services' API
+  with `Authorization: Bearer <SHADE_SERVICES_TOKEN>` (the service's token in the start's body `{ token }`, never the
+  address; `GET …/logs?lines=N` and `…/metrics?since=…`), 15 seconds per request beyond a call's own time; no answer, a
+  refused token or an answer without JSON is UNREACHABLE, the host's own refusals keep their code and message. Made once
+  in `bootstrap/runtime.ts` (`runtime.serviceHost`) and put on every context (`http/context.ts`). Its settings,
+  `SHADE_SERVICES_URL` (http or https) and `SHADE_SERVICES_TOKEN` (at least 32 characters), both or neither, are read
+  only in `apps/api/src/config.ts` (`config.serviceHost`); `.env.example` and `deploy/compose.yml` pass them to every
   container role.
 - `shade/features/services/server/alerts.ts`: the security alert rule `services` (`services.approve`,
   `services.revoke`).
@@ -137,7 +137,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   capability still in charge, and an echo by default.
 - `apps/api/src/orchestrators/host.test.ts`: the adapter's requests with the token (the service's token in the
   start's body only), logs and metrics, and its errors.
-- `apps/api/src/config.test.ts`: `SHADE_HOST_URL` and `SHADE_HOST_TOKEN`, both or neither.
+- `apps/api/src/config.test.ts`: `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN`, both or neither.
 - `apps/api/test/sweep/access-table.ts`: the eleven routes, admins only.
 - `shade/test/contract/service-access.ts`: each service checks its permission first.
 - `shade/features/errors/server/alerts.test.ts`: the `services` rule, throttled like the others.

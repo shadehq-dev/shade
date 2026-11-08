@@ -26,11 +26,11 @@ import { registerService, revokeService } from '../../../../features/services/se
 import { services } from '../../../../features/services/server/services.sql'
 
 /*
- * The client's services on the host (decision 0024; shade-host plan step H5): an approved service is registered with
- * the host, started and stopped from the Services screen and taken off when revoked; plugins and core call it through
- * the host only, a plugin only what its services capability names; and what it keeps about people takes part in the
- * privacy tools (decision 0018). Every start gives the service a new token through the host, and the screen reads its
- * logs and metrics there (step H6). The host is the memory one; approval itself is services.test.ts's.
+ * The client's services on the host (decision 0024; shade-services plan step H5): an approved service is registered
+ * with the host, started and stopped from the Services screen and taken off when revoked; plugins and core call it
+ * through the host only, a plugin only what its services capability names; and what it keeps about people takes part in
+ * the privacy tools (decision 0018). Every start gives the service a new token through the host, and the screen reads
+ * its logs and metrics there (step H6). The host is the memory one; approval itself is services.test.ts's.
  */
 
 const DIGEST = 'a'.repeat(64)
@@ -104,9 +104,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
     expect((await listAudit(system(), { targetId: 'model' })).items.map(item => item.action)).toEqual(['services.stop', 'services.start', 'services.register'])
 
     // A host that cannot be reached is a state on the screen, and UNAVAILABLE for a change.
-    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
-    expect(await serviceHostState(asAnn())).toEqual({ configured: true, reachable: false, error: 'shade-host:8090 did not answer' })
-    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
+    expect(await serviceHostState(asAnn())).toEqual({ configured: true, reachable: false, error: 'shade-services:8090 did not answer' })
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
     await expect(startService(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'services.errors.hostUnreachable' })
 
     // Only approved services, only for admins.
@@ -144,7 +144,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
 
     // A start the host refuses (it runs already) or that cannot reach it: the new token goes, the service's stays.
     await expect(startService(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'services.errors.hostRefused' })
-    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
     await expect(startService(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE' })
     expect(await resolveApiToken(system(), second, 'read')).not.toBeNull()
     expect(await serviceTokens()).toHaveLength(1)
@@ -192,7 +192,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
     await expect(serviceLogs(asAnn(), 'nothing')).rejects.toMatchObject({ code: 'NOT_FOUND' })
 
     // A host that is down, or that does not have it.
-    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
     await expect(serviceLogs(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'services.errors.hostUnreachable' })
     memory.failNext(new ServiceHostError('NOT_FOUND', 'No service is registered as model'))
     await expect(serviceMetrics(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'services.errors.notOnHost' })
@@ -208,7 +208,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
   it('takes a revoked service off the host, and takes it off later when the host could not then', async () => {
     await approved()
     await startService(asAnn(), 'model')
-    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
     // Revoked all the same: the token is gone; the host still has it, and says so.
     await expect(revokeService(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'services.errors.hostUnreachable' })
     expect((await test.db.select().from(services))[0]).toMatchObject({ status: 'revoked', tokenId: null })
@@ -362,7 +362,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
       const jobs = await test.db.select().from(queueOutbox).where(eq(queueOutbox.queue, 'services.erase-accounts'))
       expect(jobs.map(job => job.payload)).toEqual([{ userIds: [user!.id] }])
       // The worker runs it: the host is down the first time (tried again), then it erases.
-      memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+      memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
       const run = () => serviceAccountErasures.handle(system(), { userIds: [user!.id] }, { attempt: 1, last: false, signal: new AbortController().signal })
       await expect(run()).rejects.toMatchObject({ code: 'UNAVAILABLE' })
       await run()

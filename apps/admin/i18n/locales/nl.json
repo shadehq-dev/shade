@@ -212,7 +212,7 @@
       "noFileReceived": "Geen bestand ontvangen (verwacht het multipart-veld \"file\")",
       "bodyNotJson": "De inhoud van het verzoek is geen geldige JSON",
       "otherSitesRefused": "Verzoeken van andere sites worden geweigerd",
-      "hostUrlAndToken": "SHADE_HOST_URL en SHADE_HOST_TOKEN horen bij elkaar: stel ze allebei in om diensten te draaien, of geen van beide",
+      "hostUrlAndToken": "SHADE_SERVICES_URL en SHADE_SERVICES_TOKEN horen bij elkaar: stel ze allebei in om diensten te draaien, of geen van beide",
       "idempotencyKeyFormat": "Stuur een Idempotency-Key-header van 8–128 leesbare tekens",
       "sendEmailAddress": "Stuur een e-mailadres mee",
       "pluginNotRunning": "De plugin draait niet",
