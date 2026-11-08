@@ -16,7 +16,7 @@
 }
 
 :root {
-  --ui-radius: 0.5rem;
+  --ui-radius: 0.25rem; /* the SHADE design system: cards 8px (rounded-lg), controls 6px (rounded-md) */
   --ui-primary: black;
 }
 
