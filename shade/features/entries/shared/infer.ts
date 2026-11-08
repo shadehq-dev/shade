@@ -1,5 +1,4 @@
-import type { NodeTree } from '@shadestack/tree'
-import type { FieldDescriptor, ImageValue, LinkValue, RichTextValue } from '../../../fields'
+import type { FieldDescriptor, ImageValue, JsonValueType, LinkValue, RichTextValue } from '../../../fields'
 import type { CollectionConfig } from './define'
 
 /*
@@ -21,13 +20,13 @@ type ScalarValue<F>
                     : F extends { kind: 'relation' } ? string
                       : F extends { kind: 'group', fields: infer G extends readonly FieldDescriptor[] } ? InferFields<G>
                         : F extends { kind: 'repeater', fields: infer G extends readonly FieldDescriptor[] } ? InferFields<G>[]
-                          : F extends { kind: 'tree' } ? NodeTree
+                          : F extends { kind: 'json', valueType: JsonValueType<infer V> } ? V
                             : F extends { kind: 'emails' } ? string[]
                               : unknown
 
 /** Optional scalars are nullable; lists (repeater, many relation) are empty arrays instead; toggles default false. */
 type FieldValue<F>
-  = F extends { kind: 'repeater' | 'group' | 'toggle' | 'tree' | 'emails' } | { kind: 'relation', many: true } ? ScalarValue<F>
+  = F extends { kind: 'repeater' | 'group' | 'toggle' | 'emails' } | { kind: 'relation', many: true } ? ScalarValue<F>
     : F extends { required: true } ? ScalarValue<F>
       : ScalarValue<F> | null
 

@@ -9,7 +9,7 @@
  * - `validateStyles`: the gate before styles are stored; `compileStyles`: one ordered, minified CSS file at publish.
  * - **The cascade** (`cascade.ts`): the one order rules are written and read in; **origins** (`origin.ts`): where a
  *   value comes from, for the editor's indicators.
- * - **The theme** (`theme.ts`): today's theme tokens as the default variables.
+ * - **The theme** (`theme.ts`): a theme's tokens as the default variables, and as CSS (`themeToCss`, `fontFacesCss`).
  * - **Contrast** (`contrast.ts`): WCAG contrast of two colours in every mode, for the accessibility checker (B6).
  * - **References** (`references.ts`): what the styles and the trees disagree on.
  *

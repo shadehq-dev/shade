@@ -17,12 +17,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./html": "./src/html.ts",
-    "./svg": "./src/svg.ts",
     "./build": "./src/build.ts",
+    "./canvas": "./src/canvas.ts",
     "./jitless": "./src/jitless.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"

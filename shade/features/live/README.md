@@ -19,8 +19,10 @@ How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/
 - `apps/api/src/http/live.ts`: `wantsLiveUpdates` and `liveStream` (Hono's `streamSSE`: a `ready` event with
   `retry: 5000`, then `changed` events). `apps/api/src/http/controllers/plugins.ts` streams instead of answering when a
   live route is asked for `text/event-stream` and its plugin's optional `live` capability is not skipped.
-- `@shadestack/tree` (`events.ts`): `repeat.live` on a `callRoute` action. `@shadestack/render` (`island.ts`):
-  `IslandOptions.listen`, by default `listenForChanges` (also in `@shadestack/render/island`).
+- On the website plugin's pages (the website editor's packages, which core doesn't use): `@shadestack/tree`
+  (`events.ts`): `repeat.live` on a `callRoute` action. `@shadestack/render` (`island.ts`): `IslandOptions.listen`, by
+  default `listenForChanges` (also in `@shadestack/render/island`). A frontend of its own listens with
+  `text/event-stream` on the same route.
 - The plugin SDK's server entry exports `sendLiveUpdate`.
 
 ## Tests

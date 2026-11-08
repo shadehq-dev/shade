@@ -19,14 +19,19 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     (`listEntryVersions`, `getEntryVersion`).
   - Public: `listPublicEntries`, `getPublicEntry` (`published.ts`, which also has `populate`, the relations `depth`).
   - Shared by the three: `entry-rows.ts` (permission check, route id → key, an entry from its row, the language to
-    read in, the row lock) and `validate.ts` (entry data, tree fields, save checks, references, a free published slug).
+    read in, the row lock) and `validate.ts` (entry data, json fields, save checks, references, a free published slug).
   - `uncheckedEntries` (for the layout facade, without the collection permission check).
   - Save checks: `registerSaveCheck` (`save-checks.ts`), rules a collection's owner adds for every write (pages:
     reserved paths, item templates); core events `entry.saved`, `entry.published`, `entry.unpublished`,
     `entry.deleted` (`events.ts`).
+  - Field checks: `registerFieldCheck` (`field-checks.ts`, the manifest's `fieldChecks`, decision 0005 point 6a): a
+    plugin's check of a json field (`check: '<plugin>:<name>'`), run by `validate.ts` on every create, save, restore and
+    publish (`runFieldCheck`), with the entry's other values (`data`); the value it gives back is stored. An unknown
+    check or one of a plugin that is off refuses the save. The website plugin's `website:tree` holds what core
+    checked in tree fields until 7 November 2026 (components, embeds, roles, interactions, media types).
   - Links (`outside.ts`, `setEntryLinks`): publishing registers which collections can be linked (those with
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable, and
-    `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, trees by text).
+    `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
   - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort/search → SQL),
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
 - **Tables:** generated per collection in `collections.generated.sql.ts` (`pnpm db:collections`). They are the
@@ -37,7 +42,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - `GET /:slug/singleton`
   - `GET`, `PUT` and `DELETE /:slug/:id`
   - `POST /:slug/:id/publish` and `POST /:slug/:id/unpublish`
-  - `GET /:slug/:id/versions`, `GET /:slug/:id/versions/:versionId` and
+  - `GET /:slug/:id/versions`, `GET /:slug/:id/versions/:versionId`, `GET /:slug/:id/versions/:versionId/changes` and
     `POST /:slug/:id/versions/:versionId/restore`
 - **Content API** (`apps/api/src/routes/content.ts`, handlers in `apps/api/src/http/controllers/content.ts`, read-scope
   token): `GET /api/v1/content/collections/:slug` and
@@ -58,7 +63,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 ### Tests
 
 - `shade/features/entries/server/collections.test.ts` (Postgres) covers:
-  - drafts vs publish validation and tree validation
+  - drafts vs publish validation, and a json field stored as its check gives it back
   - the concurrent-edit guard and skipping snapshots for unchanged saves
   - drafts staying off the public API, and restores
   - unique CONFLICT messages
@@ -68,13 +73,17 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - reference and alt-text checks
   - select options
   - permissions: ai FORBIDDEN, anonymous UNAUTHORIZED, unknown collection or id NOT_FOUND
+- `shade/test/features/entries/server/field-checks.test.ts` (Postgres) covers json fields: the fixture's check on
+  create, save, restore and publish (normalised values stored, in a repeater too, the stored value it reads), issues
+  refused under the field's path, media inside the value, an unknown check and a switched-off plugin's refused, and
+  the `fieldChecks` part's own checks (settings and data source parameters hold none).
 - `shade/features/entries/server/translations.test.ts` and `mapping.test.ts` (Postgres) cover per-language
   saves and row mapping.
 - Unit tests:
   - `shared/registry.test.ts` checks the definition rules.
   - `shared/zod.test.ts` covers draft and publish schemas.
-  - `shared/infer.test.ts`, `diff.test.ts`, `translation.test.ts` and `server/generate/plan.test.ts` cover table
-    planning.
+  - `shared/infer.test.ts`, `translation.test.ts` and `server/generate/plan.test.ts` cover table planning;
+    `server/diff.test.ts` the comparison of versions.
 - The website plugin's `server/items.test.ts` covers item pages: addresses in every language, the item's SEO,
   data source paths, template preview and one template per collection.
 - `shade/features/ai/server/mcp/tools.test.ts` covers the MCP collection tools and the `ai` option.
@@ -82,7 +91,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - `e2e/tests/entries.spec.ts` edits and publishes the footer; the editor's title bar with a long title between 576
     and 896 px of editor (labels give way, the title keeps 160 px) and the status placed from the first render.
   - `languages.spec.ts` translates the footer.
-  - `history.spec.ts` compares post versions.
+  - `history.spec.ts` compares page and card versions.
   - `forms.spec.ts` and `commerce's `e2e/commerce.spec.ts`` create entries through the API.
 - Built site: `site/e2e/site.spec.ts`, "gives every post its own page from the template".
 
@@ -103,19 +112,21 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 
 - **Collection service** `shade/features/entries/server/collections.ts`: `saveEntry` (→ `save`, `saveLanguage`,
   `saveData`), `publishEntry`, `unpublishEntry`, `restoreEntryVersion`; `versions.ts`: `listEntryVersions`,
-  `getEntryVersion` (with `locale`). Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives the same functions
+  `getEntryVersion` (with `locale`), `compareEntryVersions` (with `since` and `locale`). Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives the same functions
   without the `collections.*` check, for the layout facade.
 - **Pages** are the website plugin's collection (decision 0013): its `server/pages.ts` has typed views over the same
   checked collection service.
 - **Schemas**: `SaveEntryInput`, `PublishEntryInput`, `EntryVersion`, `EntryVersionSummary`
   (`shade/features/entries/shared/entries.ts`).
-- **Comparison**: `diffEntryData` (`shade/features/entries/shared/diff.ts`, field
-  by field, groups descended; a tree field node by node with `summarizeChanges`, editor plan C8, shown by
-  `TreeChangeList.vue` in the history, reviews and AI changes).
-  Both run in the browser.
+- **Comparison**: `diffEntryData` (`shade/features/entries/server/diff.ts`, field by field, groups descended), run on
+  the server by `compareEntryVersions`. A json field lists its changes as the plugin checking it describes them (its
+  check's `changes`, `describeValueChanges` in `field-checks.ts`; the website plugin's pages node by node): plain
+  data (`ValueChanges`, `shade/features/entries/shared/diff.ts`) that `ValueChangeList.vue` shows in the history,
+  reviews and AI changes. A field whose check has no `changes`, or whose plugin is off, changes as a whole. Core never
+  reads the value's shape.
 - **Admin**: `shade/features/entries/admin/pages/collections/[slug]/[id].vue`,
-  `shade/features/entries/admin/components/EditorVersionHistory.vue` and `BlockChangeList.vue` (also used by the AI
-  change review). Texts: `entries.history.*`, `entries.changes.*`, `entries.edit.*`.
+  `shade/features/entries/admin/components/EditorVersionHistory.vue`, `FieldChangeList.vue` and `ValueChangeList.vue`
+  (also used by the reviews and the AI change review). Texts: `entries.history.*`, `entries.changes.*`, `entries.edit.*`.
 - **API routes** (`apps/api/src/http/controllers/collections.ts`):
 
 | Method and path | Service |
@@ -123,6 +134,7 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 | `PUT /api/collections/:slug/:id` | `saveEntry` (with `locale`: one language) |
 | `POST /api/collections/:slug/:id/publish`, `/unpublish` | `publishEntry`, `unpublishEntry` |
 | `GET /api/collections/:slug/:id/versions`, `/versions/:versionId?locale=` | `listEntryVersions`, `getEntryVersion` |
+| `GET /api/collections/:slug/:id/versions/:versionId/changes?since=&locale=` | `compareEntryVersions` |
 | `POST /api/collections/:slug/:id/versions/:versionId/restore` | `restoreEntryVersion` |
 
 - **Tables**: per collection with drafts, `<slug>` (`latest_version_id`, `published_version_id`, `status`,
@@ -143,16 +155,19 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 
 - `shade/features/entries/server/collections.test.ts` (Postgres): incomplete drafts but complete publishes; the
   conflict guard and no snapshot for unchanged saves; drafts kept off the public API until published; restore as a
-  new version with a "Restored from" note; unpublish idempotent with one rebuild.
+  new version with a "Restored from" note; what changed between two versions, and from nothing; unpublish
+  idempotent with one rebuild.
 - The collection tests run on the `entry-probe` fixture's pages and posts (decision 0013: the built-in collections
   are forms only).
 - `shade/features/entries/server/translations.test.ts` (Postgres): snapshots hold every language, and restoring
   brings them all back.
 - `shade/features/ai/server/ai-changes.test.ts` (Postgres): AI versions listed and reverted as a new version.
-- `packages/tree/src/diff.test.ts`, `shade/features/entries/shared/diff.test.ts` (unit): the tree and field
-  comparisons.
+- `shade/features/entries/server/diff.test.ts` (unit): the field comparison, and a json field's as its check describes
+  it (as a whole without one, or when its plugin is off; a description in another shape fails). The website plugin's
+  `test/server/changes.test.ts`: a page's tree node by node.
 - `e2e/tests/history.spec.ts` (Playwright): "Changes since this version" for an entry (field by field, "SEO › SEO
-  title") and a page (node by node; the newest version has no comparison).
+  title") and the fixture's card as its check describes it (the newest version has no comparison and outlines
+  what its card holds).
 - The website plugin's `e2e/editor-arranging.spec.ts` (Playwright): a save reaches "Page saved as a new draft" and the draft
   is stored; `e2e/editor-canvas.spec.ts`: publish refused with the problem element shown, then published.
 - Not covered by an e2e test: the conflict dialogs, Restore in the panel, unpublish.
@@ -182,8 +197,8 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
 - **Storage**: every table with translatable columns (main, versions, repeater item tables) has a
   `<table>_locales` table (`parent_id`, `locale`, one nullable column per translatable field), generated in
   `shade/features/entries/server/collections.generated.sql.ts` (for example `pages_locales`,
-  `pages_versions_locales`, `navigation_items_locales`). A tree keeps every language in its own texts, so a tree
-  field has no `_locales` column. Media: `media_locales` in
+  `pages_versions_locales`, `navigation_items_locales`). A json field is one value (a website page's tree keeps every
+  language in its own texts), so it has no `_locales` column. Media: `media_locales` in
   `shade/features/media/server/media.sql.ts`.
 - **Reading and writing**: `shade/features/entries/server/translations.ts` (`loadTranslations`,
   `writeTranslations`, `applyTranslation` with the `missing` paths, `translationSchema`, `cleanTranslation`).

@@ -5,9 +5,9 @@ import { callService } from '../server'
 import { fakeServiceHost, testInstance, type TestInstance } from '../testing'
 
 /*
- * The testing entry's `fakeServiceHost` (decision 0024, shade-host plan step H6): a plugin's tests call the client's
- * services through a stand-in host, with the answers they choose, and the plugin's `services` capability still decides
- * what it may call.
+ * The testing entry's `fakeServiceHost` (decision 0024, shade-services plan step H6): a plugin's tests call the
+ * client's services through a stand-in host, with the answers they choose, and the plugin's `services` capability still
+ * decides what it may call.
  */
 
 const plugin = definePlugin({
@@ -29,7 +29,7 @@ describe.skipIf(!TEST_DATABASE_URL)('fakeServiceHost', () => {
       'price-model': call => ({ status: 201, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: call.path, price: 12 }) }),
       'other-model': undefined
     })
-    const ctx = shop.ctx('admin', { extra: { host: fake.host } })
+    const ctx = shop.ctx('admin', { extra: { serviceHost: fake.serviceHost } })
     const answer = await callService(ctx, 'price-model', { method: 'POST', path: '/price?item=1', headers: { 'content-type': 'application/json' }, body: '{"item":1}' })
     expect(answer.status).toBe(201)
     expect(await answer.json()).toEqual({ path: '/price?item=1', price: 12 })
@@ -43,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('fakeServiceHost', () => {
 
   it('echoes the method and path when the test gives no answer', async () => {
     const fake = await fakeServiceHost(shop.db, { 'price-model': undefined })
-    const answer = await callService(shop.ctx('admin', { extra: { host: fake.host } }), 'price-model', { path: '/hello' })
+    const answer = await callService(shop.ctx('admin', { extra: { serviceHost: fake.serviceHost } }), 'price-model', { path: '/hello' })
     expect(await answer.text()).toBe('GET /hello')
   })
 })

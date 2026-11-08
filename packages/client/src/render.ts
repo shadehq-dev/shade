@@ -1,7 +1,12 @@
 import { pageInteractionNodes, readPageInteractions } from '@shadestack/interactions'
-import { pageSources, resolvePage, sourceKey, type RenderInput, type RenderResult } from '@shadestack/render'
-import { sourceItemValue, type DataItem, type PublishedMedia, type PublishedPage, type PublishedPart, type PublishedSiteData } from '@shadestack/core/schema'
+import { pageSources, resolvePage, sourceItemValue, sourceKey, type PageMedia, type PublishedPage, type PublishedPart, type RenderInput, type RenderResult } from '@shadestack/render'
+import type { DataItem, PublishedSiteData } from '@shadestack/core/schema'
 import type { ShadeClient } from '@shadestack/core/sdk'
+import type { SiteReads } from './pages'
+
+export { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteClient, type SiteClientOptions, type SiteData, type SiteReads } from './pages'
+// The site's page shapes (the website plugin's read models) and the theme as CSS, as `@shadestack/render` gives them.
+export { fontFacesCss, hasMainHeading, themeToCss, type FontFace, type PageMedia, type PublishedComponent, type PublishedLayout, type PublishedPage, type PublishedPart, type PublishedSeo, type PublishedTheme } from '@shadestack/render'
 
 export { userSessionUrl, visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor'
 export { answerServerIsland, deferServerIslands, ISLAND_SECRET_ENV, islandSecret, serverIslandRoute, type IslandEnv, type ServerIslandRouteOptions } from './islands'
@@ -21,7 +26,7 @@ type PlainValue = NonNullable<RenderInput['entry']>[string]
 type Components = NonNullable<RenderInput['components']>
 
 /** A media library item as the renderer reads it (`MediaFile`): its address, size, alt text and other formats. */
-export function mediaFile(media: PublishedMedia) {
+export function mediaFile(media: PageMedia) {
   return {
     url: media.url,
     width: media.width,
@@ -123,7 +128,7 @@ export function renderInputFor(page: PublishedPage, data: { site: PublishedSiteD
   // On the canvas, a component or a header or footer previewed alone: its tree is keyed by its own tree id.
   const treeId = page.part ?? (page.component ? `component-${page.component.name}` : page.id)
   const items = [...data.sources.values()].flat()
-  const media = Object.assign({}, ...items.map(item => item.media), page.media) as Record<string, PublishedMedia>
+  const media = Object.assign({}, ...items.map(item => item.media), page.media) as Record<string, PageMedia>
   const links = Object.assign({}, ...items.map(item => item.links), page.links) as Record<string, string>
   const settings = data.site.settings
   return {
@@ -209,7 +214,7 @@ export type Layout = Pick<PublishedPage, 'id' | 'locale' | 'components' | 'media
 }
 
 /** The default header and footer in a language, for a site's own pages; none when the website plugin gives none. */
-export async function defaultLayout(client: Pick<ShadeClient, 'layout'>, locale: string, alternates: Record<string, string> = {}): Promise<Layout> {
+export async function defaultLayout(client: Pick<SiteReads, 'layout'>, locale: string, alternates: Record<string, string> = {}): Promise<Layout> {
   const layout = await client.layout(locale).catch(() => null)
   return { id: '', locale, entry: {}, alternates, components: layout?.components ?? {}, media: layout?.media ?? {}, links: layout?.links ?? {}, header: layout?.header ?? null, footer: layout?.footer ?? null }
 }

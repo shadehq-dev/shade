@@ -21,6 +21,8 @@ export type ColumnType
     | { kind: 'timestamptz' }
     | { kind: 'uuid' }
     | { kind: 'jsonb', tsType: 'RichTextValue' | 'NodeTree' | 'unknown' }
+    /** A json field's declared type (`valueType`): its name, imported from `from` in the generated file. */
+    | { kind: 'jsonb', tsType: string, from: string }
 
 export interface ColumnPlan {
   /** snake_case column name, e.g. `seo_title`. */

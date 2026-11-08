@@ -3,11 +3,11 @@ import { defineCollection } from '@shadestack/plugin-sdk/shared'
 /*
  * The collections core's content tests run on (decision 0013): since the built-in collections are forms only, the
  * tests of entries, versions, translations, links, releases, reviews, schedules, media use and the AI's collection
- * tools need collections with a tree, a slug, a singleton and item pages. These are those, with tables of their own
+ * tools need collections with a slug, a singleton and item pages, and json fields it checks itself. These are those, with tables of their own
  * (`shade-plugin collections`, then the fixture's migrations). Test only: no instance has them.
  */
 
-/** Entries with an address of their own and a tree field: what core's tests call pages. */
+/** Entries with an address of their own and content the fixture checks (`entry-probe:content`): what core's tests call pages. */
 export const probePages = defineCollection({
   slug: 'entry-probe-pages',
   labels: { singular: 'Page', plural: 'Pages' },
@@ -27,7 +27,7 @@ export const probePages = defineCollection({
         { kind: 'toggle', name: 'noindex', label: 'Hide from search engines' }
       ]
     },
-    { kind: 'tree', name: 'content', label: 'Content' }
+    { kind: 'json', name: 'content', label: 'Content', check: 'entry-probe:content' }
   ],
   admin: { group: 'Entry probe', icon: 'i-lucide-file-text', listColumns: ['title', 'slug', 'status', 'updatedAt'] },
   publicApi: {},
@@ -84,16 +84,17 @@ export const probePosts = defineCollection({
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'create', 'update'] }
 })
 
-/** Entries with a tree field (editor plan C3): elements and text, checked with the site's languages when saved. */
-export const probeSections = defineCollection({
-  slug: 'entry-probe-sections',
-  labels: { singular: 'Section', plural: 'Sections' },
+/** Entries with json fields (decision 0005): a card the fixture's check (`entry-probe:card`) decides, alone and in a list. */
+export const probeCards = defineCollection({
+  slug: 'entry-probe-cards',
+  labels: { singular: 'Card', plural: 'Cards' },
   titleField: 'title',
   fields: [
     { kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 200 },
-    { kind: 'tree', name: 'body', label: 'Body' }
+    { kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card', valueType: { name: 'ProbeCard', from: '../shared/cards' } },
+    { kind: 'repeater', name: 'extras', label: 'Extras', fields: [{ kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card' }] }
   ],
-  admin: { group: 'Entry probe', icon: 'i-lucide-layout-template', listColumns: ['title', 'status', 'updatedAt'] },
+  admin: { group: 'Entry probe', icon: 'i-lucide-square', listColumns: ['title', 'status', 'updatedAt'] },
   publicApi: {},
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'] }
 })
@@ -101,6 +102,6 @@ export const probeSections = defineCollection({
 export const PAGES = probePages.slug
 export const MENU = probeMenu.slug
 export const POSTS = probePosts.slug
-export const SECTIONS = probeSections.slug
+export const CARDS = probeCards.slug
 
-export const probeCollections = [probePages, probeMenu, probePosts, probeSections]
+export const probeCollections = [probePages, probeMenu, probePosts, probeCards]

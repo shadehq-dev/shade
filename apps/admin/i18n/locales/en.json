@@ -212,7 +212,7 @@
       "noFileReceived": "No file received (expected multipart field \"file\")",
       "bodyNotJson": "Request body is not valid JSON",
       "otherSitesRefused": "Requests from other sites are refused",
-      "hostUrlAndToken": "SHADE_HOST_URL and SHADE_HOST_TOKEN go together: set both to run services, or neither",
+      "hostUrlAndToken": "SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither",
       "idempotencyKeyFormat": "Send an Idempotency-Key header of 8–128 printable characters",
       "sendEmailAddress": "Send an email address",
       "pluginNotRunning": "The plugin is not running",

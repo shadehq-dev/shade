@@ -2,7 +2,7 @@ import { PgTransaction } from 'drizzle-orm/pg-core'
 import { pluginActor, systemActor, type Actor, type Via } from './actor'
 import type { Database, DbOrTx } from './db'
 import type { HookRunner } from './hooks'
-import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadChecks, WorkQueue } from './ports'
+import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadTasks, WorkQueue } from './ports'
 import type { Vault } from './vault'
 
 /**
@@ -47,15 +47,15 @@ export interface ServiceContext {
   /** Signs and reads preview tokens with the instance's secret (decision 0013); the API sets it. */
   previews?: PreviewTokens
   /**
-   * The host of the client's services (decision 0024): `shade-host`, set by the API when `SHADE_HOST_URL` and
-   * `SHADE_HOST_TOKEN` are; without it services can be approved, never run or called.
+   * The host of the client's services (decision 0024): `shade-services`, set by the API when `SHADE_SERVICES_URL` and
+   * `SHADE_SERVICES_TOKEN` are; without it services can be approved, never run or called.
    */
-  host?: ServiceHost
+  serviceHost?: ServiceHost
   /**
-   * Checks in a worker thread with a time budget (decision 0013): the accessibility check on publish. The API sets it;
-   * without it (scripts, tests) a check runs in this thread.
+   * Trusted plugins' thread tasks, each in a worker thread with a time and a memory budget (decision 0010 point 26).
+   * The API sets it; without it (scripts, tests, a process's thread) a task runs in this thread (`runThreadTask`).
    */
-  checks?: ThreadChecks
+  threadTasks?: ThreadTasks
   /*
    * The ports for work in flight (decision 0003 point 3), made by the API's Redis driver (`apps/api/src/redis/`) or,
    * in tests, `memoryCoordination`. The API sets them. The worker container role's `Scheduler` takes schedules' leases

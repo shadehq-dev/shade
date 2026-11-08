@@ -2,7 +2,7 @@
  * The website editor's canvas (decision 0021), for a frontend in any framework: its edit route renders the draft with
  * `@shadestack/render` in edit mode (every element marked with `data-shade-node`) and starts `connectCanvas` in the
  * browser; its render route takes the draft from the canvas (`readCanvasRequest`) and answers with the same page's
- * HTML. The protocol is `EditorToCanvasMessage` / `CanvasToEditorMessage` (`@shadestack/core/schema`).
+ * HTML. The protocol is `EditorToCanvasMessage` / `CanvasToEditorMessage` (`@shadestack/tree/canvas`).
  *
  * The canvas keeps a copy of the editor's tree: the whole draft once, then each change as tree operations on the
  * revision it has (`applyEditorMessage`, which asks for the tree again when it can't apply them). After each change
@@ -15,7 +15,7 @@
  * which a policy without `'unsafe-eval'` refuses.
  */
 import '@shadestack/tree/jitless'
-import { CANVAS_PROTOCOL_VERSION, CanvasRenderBody, EditorToCanvasMessage, type BridgePayload, type CanvasOperation, type CanvasToEditorMessage } from '@shadestack/core/schema'
+import { CANVAS_PROTOCOL_VERSION, CanvasRenderBody, EditorToCanvasMessage, type BridgePayload, type CanvasOperation, type CanvasToEditorMessage } from '@shadestack/tree/canvas'
 import { startInteractions, type InteractionsRuntime } from '@shadestack/interactions/runtime'
 import { insertNode, migrateTree, moveNode, NodeTree, removeNode, updateNode, type NodePatch, type TreeNode } from '@shadestack/tree'
 

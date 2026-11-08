@@ -4,7 +4,7 @@ import type { ComponentLookup } from '../src/components'
 import { createExpressionChecker } from '../src/expression'
 import v1 from './testing/fixtures/v1.json'
 import v2 from './testing/fixtures/v2.json'
-import { expressionsToAst, migrateTree, migrationChainProblem, MIGRATIONS, readTree, type Migration } from '../src/migrations'
+import { asNodeTree, expressionsToAst, isNodeTree, migrateTree, migrationChainProblem, MIGRATIONS, readTree, type Migration } from '../src/migrations'
 import { SCHEMA_VERSION } from '../src/nodes'
 import { pathChecker } from './testing/helpers'
 import type { ValidateTreeOptions } from '../src/validate'
@@ -168,5 +168,20 @@ describe('readTree', () => {
     expect(readTree({ ...v1, nodes: [{ id: 'x', type: 'element', tag: 'script' }] }, options())).toMatchObject({ ok: false, issues: [{ code: 'tag' }] })
     // Version 1's `entry.products` is a list of products, and their price is money: the real checker refuses it as text.
     expect(readTree(v1, options())).toMatchObject({ ok: false, issues: [{ code: 'expression', nodeId: 'price', message: expect.stringMatching(/formatMoney/) }] })
+  })
+})
+
+describe('asNodeTree', () => {
+  it('migrates a stored tree of an older version, keeps one it can\'t, and makes anything else an empty tree', () => {
+    expect(isNodeTree(v1)).toBe(true)
+    expect(asNodeTree(v1)).toMatchObject({ version: SCHEMA_VERSION })
+    const current = { version: SCHEMA_VERSION, nodes: [] }
+    expect(asNodeTree(current)).toBe(current)
+    const broken = { version: 0, nodes: [] }
+    expect(asNodeTree(broken)).toBe(broken)
+    for (const value of [null, undefined, 'tree', { nodes: [] }, { version: 2, nodes: {} }]) {
+      expect(isNodeTree(value)).toBe(false)
+      expect(asNodeTree(value)).toEqual({ version: SCHEMA_VERSION, nodes: [] })
+    }
   })
 })

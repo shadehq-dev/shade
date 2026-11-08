@@ -27,10 +27,10 @@ import { memoryServiceHost } from '../../../../features/services/server/memory-h
 import { cookiesOf, totp } from '../../../testing/team-auth'
 
 /*
- * The client's services (decision 0024; shade-host plan step H2): an admin registers a declaration, approves it after
- * signing in again with the password and two-factor, and the service gets a token of its own that does exactly what
- * its declaration uses, audited as `service:<name>`; revoking takes the token away. Real team sign-in (Better Auth) and
- * real two-factor codes, as the plugin approvals' test.
+ * The client's services (decision 0024; shade-services plan step H2): an admin registers a declaration, approves it
+ * after signing in again with the password and two-factor, and the service gets a token of its own that does exactly
+ * what its declaration uses, audited as `service:<name>`; revoking takes the token away. Real team sign-in (Better
+ * Auth) and real two-factor codes, as the plugin approvals' test.
  */
 
 const PASSWORD = 'a long enough password'
@@ -250,7 +250,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
 
   it('hands an approved declaration to the host, as trusted; a host that is down does not undo the approval (step H5)', async () => {
     const memory = memoryServiceHost()
-    const withHost = () => ({ ...as(ann), host: memory.host })
+    const withHost = () => ({ ...as(ann), serviceHost: memory.serviceHost })
     await registerService(as(ann), { declaration: declaration() })
     const { hostError, token } = await approveService(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
     expect(hostError).toBeUndefined()
@@ -262,9 +262,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
     expect(memory.services.has('model')).toBe(false)
 
     await registerService(as(ann), { declaration: declaration() })
-    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-host:8090 did not answer'))
+    memory.failNext(new ServiceHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
     const again = await approveService(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
-    expect(again).toMatchObject({ service: { status: 'approved' }, hostError: 'shade-host:8090 did not answer' })
+    expect(again).toMatchObject({ service: { status: 'approved' }, hostError: 'shade-services:8090 did not answer' })
     expect(memory.services.has('model')).toBe(false)
   })
 

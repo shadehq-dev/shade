@@ -12,11 +12,12 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     size limits (`maxUploadBytes`, `MAX_SVG_BYTES`), variant widths, the SVG policy (`SVG_CSP`) and
     refusal reasons (`SVG_REFUSALS`), `Media`, `MediaListQuery`, `UpdateMediaInput`, `MediaUsage`.
   - `server/svg.ts`: `checkSvg`, the strict XML reader an SVG upload passes (refused, never rewritten), against the
-    allow-list of SVG elements and attributes in `@shadestack/tree/svg` (`packages/tree/src/svg.ts`, beside the HTML
-    allow-list of element nodes); `looksLikeXml`, which keeps SVG and other XML away from sharp.
+    allow-list of SVG elements and attributes in `@shadestack/svg` (`packages/svg/src/index.ts`, a package of its
+    own without dependencies); `looksLikeXml`, which keeps SVG and other XML away from sharp.
   - `server/media.ts`: `listMedia`, `getMedia`, `uploadMedia` (images and, via `uploadDocument`, PDFs, fonts, video,
     audio, captions and checked SVGs, refused by key `media.errors.svg.<reason>` with the name and line),
-    `updateMedia`, `getMediaUsage`, `deleteMedia`.
+    `updateMedia`, `getMediaUsage`, `deleteMedia`; `findMediaTypes(db, ids)` (each file's type, without permission:
+    for a plugin's json field check, which holds for whoever saves; the website plugin's images).
   - `server/images.ts`: sharp (`readImageInfo`, `stripMetadata`, `createVariants`); never given an SVG.
   - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
     checked before anything else: kept as uploaded, metadata and all (decision 0005, 7 November 2026).

@@ -8,8 +8,8 @@ const fields: FieldDescriptor[] = [
   { kind: 'group', name: 'seo', label: 'SEO', fields: [{ kind: 'text', name: 'title', label: 'Title' }, { kind: 'url', name: 'canonical', label: 'Canonical' }] },
   { kind: 'group', name: 'place', label: 'Place', fields: [{ kind: 'number', name: 'lat', label: 'Lat' }] },
   { kind: 'repeater', name: 'faq', label: 'FAQ', fields: [{ kind: 'text', name: 'question', label: 'Question' }, { kind: 'toggle', name: 'open', label: 'Open' }] },
-  // A tree holds every language itself: it is never part of a translation.
-  { kind: 'tree', name: 'content', label: 'Content' }
+  // A json value (a website page's tree holds every language itself) is never part of a translation.
+  { kind: 'json', name: 'content', label: 'Content', check: 'website:tree' }
 ]
 
 const loaded = {

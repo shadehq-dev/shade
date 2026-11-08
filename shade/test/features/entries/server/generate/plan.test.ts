@@ -38,7 +38,7 @@ const pagesCollection = defineCollection({
   fields: [
     { kind: 'text', name: 'title', label: 'Title', required: true },
     { kind: 'slug', name: 'slug', label: 'Slug', unique: true },
-    { kind: 'tree', name: 'content', label: 'Content' }
+    { kind: 'json', name: 'content', label: 'Content', check: 'website:tree' }
   ]
 })
 
@@ -80,13 +80,9 @@ describe('planCollection — field mapping', () => {
     expect(column(plan.versions!, 'size').allowedValues).toBeUndefined()
   })
 
-  it('maps richtext and trees to jsonb', () => {
-    const main = mainOf([
-      { kind: 'richtext', name: 'body', label: 'Body' },
-      { kind: 'tree', name: 'content', label: 'Content' }
-    ])
+  it('maps richtext to jsonb', () => {
+    const main = mainOf([{ kind: 'richtext', name: 'body', label: 'Body' }])
     expect(column(main, 'body').type).toEqual({ kind: 'jsonb', tsType: 'RichTextValue' })
-    expect(column(main, 'content')).toMatchObject({ type: { kind: 'jsonb', tsType: 'NodeTree' }, notNull: true, default: `'{"version":2,"nodes":[]}'::jsonb` })
   })
 
   it('maps image/file to <name>_id referencing media (restrict; set null from versions)', () => {
@@ -187,6 +183,22 @@ describe('planCollection — system columns and versions', () => {
 
 // The golden test (the generated schema matches the whole content model, plugins' collections included) lives in
 // apps/api/src/console/collections.test.ts: core never imports plugins (decision 0004).
+describe('planCollection: a json field', () => {
+  it('is one nullable jsonb column, typed with its valueType, imported from its module', () => {
+    const cards = collection([
+      { kind: 'json', name: 'card', label: 'Card', check: 'cards:card', valueType: { name: 'Card', from: '../shared/card' } },
+      { kind: 'json', name: 'loose', label: 'Loose', check: 'cards:card' }
+    ])
+    const main = planCollection(cards).main
+    expect(column(main, 'card')).toMatchObject({ type: { kind: 'jsonb', tsType: 'Card', from: '../shared/card' }, notNull: false })
+    expect(column(main, 'loose').type).toEqual({ kind: 'jsonb', tsType: 'unknown' })
+    const file = renderDrizzleSchema([planCollection(cards)], { for: 'plugin' })
+    expect(file).toContain(`import type { Card } from '../shared/card'`)
+    expect(file).toContain(`card: jsonb('card').$type<Card>()`)
+    expect(file).toContain(`loose: jsonb('loose'),`)
+  })
+})
+
 describe('renderDrizzleSchema', () => {
   const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, formsCollection].map(planCollection))
 

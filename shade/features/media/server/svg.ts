@@ -8,7 +8,7 @@ import {
   XLINK_NAMESPACE,
   svgAnimatableAttribute,
   svgAttributeAllowed
-} from '@shadestack/tree/svg'
+} from '@shadestack/svg'
 import { MAX_SVG_BYTES, SVG_REFUSALS, type SvgRefusal } from '../shared/media'
 
 /*
@@ -22,7 +22,7 @@ import { MAX_SVG_BYTES, SVG_REFUSALS, type SvgRefusal } from '../shared/media'
  *   order; one root, `svg` in the SVG namespace.
  * - Namespaces resolved as XML does: every element in the SVG namespace, attributes in no namespace, `xml:` or XLink;
  *   another namespace declared anywhere is refused.
- * - Elements and attributes from the allow-list (`@shadestack/tree/svg`), case-sensitive as XML is; `on…` attributes,
+ * - Elements and attributes from the allow-list (`@shadestack/svg`), case-sensitive as XML is; `on…` attributes,
  *   `script`, `foreignObject`, `iframe`, `embed` and `object` refused with their own reason.
  * - Values: `href` and `xlink:href` only to a `#fragment` (or a PNG, JPEG or WebP `data:` picture on `image` and
  *   `feImage`, checked by its first bytes); `url()` only to a `#fragment`; no `javascript:`, `vbscript:` or other

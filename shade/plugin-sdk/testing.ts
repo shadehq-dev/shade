@@ -6,10 +6,7 @@
 import { asPlugin, type ServiceContext } from '../kernel/context'
 import type { ShadePlugin } from '../kernel/plugins/define'
 import { notFound } from '../kernel/errors'
-import { emptyStyleSheet, themeVariables } from '@shadestack/styles'
-import { treeTypes } from '../features/data/server'
-import { DEFAULT_THEME } from '../features/settings/shared/theme'
-import { findVisitorRoute, loadPlugins } from '../kernel/plugins/loader'
+import { loadPlugins } from '../kernel/plugins/loader'
 import { SYSTEM_ACTOR_ID } from '../kernel/actor'
 import { forPlugin } from '../kernel/context'
 import type { Database } from '../kernel/db'
@@ -25,7 +22,6 @@ import { memoryServiceHost } from '../features/services/server/memory-host'
 import { services as servicesTable } from '../features/services/server/services.sql'
 import { ServiceDeclaration } from '../features/services/shared/services'
 import type { ServiceHost, ServiceHostCall } from '../kernel/ports'
-import { checkComponent as checkComponentInCode, type CheckComponentOptions, type ComponentInCode } from './tools/components'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
@@ -47,12 +43,12 @@ export { createVault } from '../kernel/vault'
 // Stand-ins for the network under `pluginFetch` (a resolver, the connection): plugin tests never call the internet.
 export { stubPluginNetwork } from '../features/plugin-manager/server/network'
 export type { OutboundRequest, OutboundSeams } from '../kernel/outbound'
-export { registerCollectionActions, resetPermissions } from '../kernel/permissions'
+// The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a plugin lets each role do; `resetPermissions` forgets them.
+export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts'
-export type { CheckComponentOptions, ComponentInCode } from './tools/components'
 export type { EmailDriver } from '../features/email/server/drivers/types'
 export type { PaymentProvider } from '../features/payments/server/providers/types'
 
@@ -94,7 +90,7 @@ export {
 
 // What the read API's manifest part and the paths registry need in a plugin's tests (decision 0013): where entries live, the
 // moves that follow a publish, preview tokens and worker checks as the API makes them.
-export { createPreviewTokens, createThreadChecks, followPublicPaths, getPublicSite, inThreadChecks, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core'
+export { createPreviewTokens, followPublicPaths, getPublicSite, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core'
 
 /** How a process ended in `runProcessOnce`. */
 export interface ProcessRunOnce {
@@ -141,18 +137,6 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
   const ended = await Promise.race([result, timeout])
   clearTimeout(waited)
   return ended
-}
-
-/**
- * What is wrong with a component written in code (a starter a plugin gives the website editor), as the editor would
- * refuse it when an admin adds it (review rendering 3): `expect(checkComponent(starter, { uses: STARTERS })).toEqual([])`.
- * It reads what the loaded plugins give, as the editor does: their data sources' items and their visitor routes'
- * answers, with the page's and the site's fields, so load the plugin first (`loadPlugins([plugin])`); its styles read
- * the default theme's variables, as a new site has them.
- */
-export function checkComponent(component: ComponentInCode, options: CheckComponentOptions = {}): string[] {
-  const styles = { ...emptyStyleSheet(), variables: [themeVariables(DEFAULT_THEME)] }
-  return checkComponentInCode(component, { types: treeTypes([]), visitorRoutes: findVisitorRoute, styles, ...options })
 }
 
 export interface TestInstanceOptions {
@@ -233,8 +217,8 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
 export type FakeServiceAnswer = (call: ServiceHostCall) => { status?: number, headers?: Record<string, string>, body?: string | Uint8Array }
 
 export interface FakeServiceHost {
-  /** The host to give the context: `testInstance(plugins, { context: () => ({ host: fake.host }) })`. */
-  host: ServiceHost
+  /** The host to give the context: `testInstance(plugins, { context: () => ({ host: fake.serviceHost }) })`. */
+  serviceHost: ServiceHost
   /** Every call it got, in order, with the service's name. */
   calls: (ServiceHostCall & { name: string })[]
 }
@@ -244,7 +228,7 @@ export interface FakeServiceHost {
  * each service named is approved in the test database and running on the host, and answers what its function says (an
  * echo of the method and path by default). The plugin's `services` capability still decides what it may call.
  * `const fake = await fakeServiceHost(shop.db, { 'price-model': () => ({ body: '{"price":12}' }) })`, then
- * `shop.ctx('admin', { extra: { host: fake.host } })`.
+ * `shop.ctx('admin', { extra: { host: fake.serviceHost } })`.
  */
 export async function fakeServiceHost(db: Database, answers: Readonly<Record<string, FakeServiceAnswer | undefined>>): Promise<FakeServiceHost> {
   const memory = memoryServiceHost()
@@ -258,12 +242,12 @@ export async function fakeServiceHost(db: Database, answers: Readonly<Record<str
     })
     await db.insert(servicesTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
       .onConflictDoUpdate({ target: servicesTable.name, set: { declaration, status: 'approved' } })
-    await memory.host.register(declaration, true)
-    await memory.host.start(name, 'shd_a-stand-in-token-for-tests')
+    await memory.serviceHost.register(declaration, true)
+    await memory.serviceHost.start(name, 'shd_a-stand-in-token-for-tests')
   }
   memory.answer = (name, call) => {
     const answer = answers[name]?.(call) ?? { headers: { 'content-type': 'text/plain' }, body: `${call.method} ${call.path}` }
     return { status: answer.status ?? 200, headers: answer.headers ?? {}, body: typeof answer.body === 'string' ? new TextEncoder().encode(answer.body) : answer.body ?? new Uint8Array() }
   }
-  return { host: memory.host, calls: memory.calls }
+  return { serviceHost: memory.serviceHost, calls: memory.calls }
 }

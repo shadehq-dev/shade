@@ -20,7 +20,7 @@ import { createFilesFor } from '../bootstrap/files'
 
 /*
  * The worker thread entry of a plugin's process (decision 0010 point 16; plugin platform design §4.4), built next to
- * `accessibility-thread.mjs` (scripts/build.mjs). The supervisor's thread factory (threads/thread-factory.ts) starts one per
+ * `task-thread.mjs` (scripts/build.mjs). The supervisor's thread factory (threads/thread-factory.ts) starts one per
  * process, on the worker container role only. `config.ts` stays the only reader of the environment: the thread gets
  * its config values in `workerData`, and no environment at all.
  *

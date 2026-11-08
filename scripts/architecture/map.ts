@@ -60,14 +60,14 @@ export const PARTS: Record<string, Part> = {
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors'], role: 'users: accounts on the frontends and their user roles' },
 
   'fields': { layer: 'content', role: 'field types' },
-  // Entries store node trees and validate them with the tree field (the content model).
+  // Entries store json values and run the checks plugins give for them (fieldChecks; the content model).
   'entries': { layer: 'content', uses: ['fields'], role: 'the collections engine' },
   'data': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'data sources' },
   'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },
-  'preview': { layer: 'content', role: 'the canvas protocol (the website editor\'s messages), preview links and signing and reading preview tokens' },
+  'preview': { layer: 'content', role: 'preview links and signing and reading preview tokens' },
   'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: the address sources and item paths plugins give, where they were (moves)' },
 
-  'publishing': { layer: 'publishing', role: 'delivery: the read API and its manifest part, the accessibility check on publish, rebuilds, frontends, schedules, reviews, releases' },
+  'publishing': { layer: 'publishing', role: 'delivery: the read API and its manifest part, rebuilds, frontends, schedules, reviews, releases' },
 
   'ai': { layer: 'management', role: 'MCP tools and AI changes' },
   // Payments it delivers missed statuses of; the calendars and the user roles' memberships (decision 0011)

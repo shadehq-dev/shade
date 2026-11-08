@@ -25,7 +25,8 @@ Everything else reads this tree: the styles and interactions attach to its nodes
 ([0015](0015-styles-and-interactions.md)), the rendering core resolves it
 ([0017](0017-frontends-and-the-rendering-core.md)), the accessibility checker walks it
 ([0016](0016-accessibility-blocks-only-wcag-failures.md)), the editor changes it
-([0013](0013-website-editing-is-an-official-plugin.md)), and core's tree field stores it.
+([0013](0013-website-editing-is-an-official-plugin.md)), and the website plugin keeps it in a json field it checks itself
+(point 8).
 
 What changed from the old records:
 - Old 0060's expression placeholder (`{ expr }`) and its deferral of island actions were replaced by old 0061 (schema
@@ -111,7 +112,7 @@ What changed from the old records:
      so is a video's `poster`. Amended 7 November 2026: a video's, an audio's, a source's and a track's `src` is a file
      of the media library (`{ mediaId }`, the attribute kind `media` with the types it takes: video, audio, either for a
      source, WebVTT for a track) or an address on the site or over https (another host's video). The renderer writes
-     the file's address (no `srcset`) and leaves out a file of another type; the tree field refuses one on save
+     the file's address (no `srcset`) and leaves out a file of another type; the website plugin's check refuses one on save
      ([0005](0005-collections-fields-languages-and-media.md) point 6);
      The URL rules live in `@shadestack/expressions` (`urls.ts`); the tree re-exports them;
    - ids and form names that would clobber the DOM: none may be the name of a property of Document, HTMLFormElement or
@@ -150,35 +151,43 @@ What changed from the old records:
    as `validateTree` before its schema reads it, the tree's limits refuse an insert, move or duplicate past them
    (`too-large`), and every walk is iterative, so no input overflows the stack. **Comparison per node** (`diffTrees`)
    reports nodes added, removed, moved and changed, with the changed fields down to the attribute, property and
-   language. Reviews and AI changes compare versions with it ([0012](0012-drafts-schedules-reviews-and-releases.md)).
+   language. Reviews, AI changes and the version history compare versions with it, through the website plugin's
+   field check (its `changes`, `server/changes.ts`; [0012](0012-drafts-schedules-reviews-and-releases.md)): core
+   shows what the plugin describes and never reads a tree itself.
 
-### Core keeps the tree
-8. **The tree field** (`shade/fields/tree`, field kind `tree`) stores a tree as one `jsonb` value, its text holding
-   every language ([0005](0005-collections-fields-languages-and-media.md)). When an entry is saved, created, restored
-   or published, the collection service runs `validateTree` with the site's languages and what the collection's owner
-   gives (point 9), so every route goes through it; the content API gives the tree as saved (`PublishedPage.tree`).
-   A stored value is read as a tree with `asNodeTree`, `isNodeTree` and `emptyNodeTree`; the scanners for links and
-   media in stored JSON are `findEntryLinks` and `findMediaReferences` (`shade/fields/references.ts`). Field kinds
-   describe their values and entries plan the tables ([0005](0005-collections-fields-languages-and-media.md)).
-9. **What a collection's owner gives its trees**, through the manifest, per collection. Without a part, what it would
-   allow is refused (deny by default).
-   - `treeComponents` (`(db) => lookup`, `TreeComponents`): the components its trees' instances may name, checked
-     against each component's properties, slots and variants when an entry is saved and published. A component's own
-     tree is checked as one (`kind: 'component'`, its properties as `props`), and may not hold itself.
-   - `treeEmbeds`: the action (one of the owner's own) whoever adds or changes a raw HTML embed needs. Someone without
-     it may save the entry with its embeds unchanged (by node id, with the same HTML), and a publish takes the embeds
-     its version was saved with.
-   - `treeRoles`: the actions of a designer and a builder. When a tree field is saved, created or restored, core
-     compares it with the stored version (`editProblems` in `rights.ts`, on `diffTrees`) for whoever isn't a designer:
-     a content editor changes literal texts, attributes and properties, a builder also places, moves and removes
+### The plugin keeping the site checks its trees
+8. **A tree is a json field's value** ([0005](0005-collections-fields-languages-and-media.md) point 6a): one `jsonb`
+   value, its text holding every language, that the plugin keeping the site checks with its own field check (the
+   website plugin's pages and headers and footers: `{ kind: 'json', check: 'website:tree' }`). Core runs the check
+   when an entry is created, saved, restored or published (in the publish's precheck and again in its transaction), so
+   every route goes through it, and stores the tree it gives back; the content API gives the tree as saved
+   (`PublishedPage.tree`). The check migrates an older schema version and validates (`readTree`) with the site's
+   languages and what point 9 lists, and refuses media of a type its place doesn't take (an image for an image's
+   `src`, a video's `poster` and a component's image property; a video, audio or WebVTT file where the attribute
+   takes one): core takes a file of any type in a json field and only checks that it exists. Being run twice on a
+   publish, it does nothing slow (the accessibility check stays the publish check's). A stored value is read as a tree
+   with `@shadestack/tree`'s `asNodeTree` and `isNodeTree`; the scanners for links and media in stored JSON are
+   core's `findEntryLinks` and `findMediaReferences` (`shade/fields/references.ts`). Core's tree field, which did
+   all this until 7 November 2026, is gone.
+9. **What the check holds a tree to**, from the plugin's own data. What it can't look up is refused (deny by default).
+   - Components: its library's, checked against each component's properties, slots and variants when an entry is saved
+     and published. A component's own tree is checked as one (`kind: 'component'`, its properties as `props`), and may
+     not hold itself.
+   - Embeds: whoever adds or changes a raw HTML embed needs the plugin's `website.embeds.manage`. Someone without it
+     may save the entry with its embeds unchanged (by node id, with the same HTML, against the stored version), and a
+     publish takes the embeds its version was saved with.
+   - Roles: whoever holds neither `website.pages.design` nor `website.pages.build` is a content editor, and the check
+     compares a create, save or restore with the stored version (`editProblems` in `rights.ts`, on `diffTrees`): a
+     content editor changes literal texts, attributes and properties, a builder also places, moves and removes
      component instances, and both are held to the stored version's locks
-     ([0022](0022-what-each-editor-role-may-change.md)).
-   - `treeInteractions` (`(db, entryId) => lookup`, `interactionLookup`): the entry's own `action` interactions an
-     island's `playInteraction` may play ([0015](0015-styles-and-interactions.md)), given when an entry is saved,
-     restored and published. A new entry has none.
-10. **Bindings, loops and island actions are checked when saved**, against what core knows:
-    - a `TypeEnvironment` (`treeTypes`, with `fieldsExpressionType` and `sourceItemType`) made from the entry's own
-      fields (`entry`; files, relations and trees are not read), the site (`site`: its name and address), the page
+     ([0022](0022-what-each-editor-role-may-change.md)). A publish puts a version someone saved, so it isn't compared.
+   - Interactions: the entry's own `action` interactions an island's `playInteraction` may play
+     ([0015](0015-styles-and-interactions.md)), at every save and publish. A new entry has none.
+10. **Bindings, loops and island actions are checked when saved**, by the plugin's check (the website plugin's
+    `server/bindings.ts`), against what core knows, read through lookups that are not about trees:
+    - a `TypeEnvironment` (the plugin's `treeTypes`, with its `fieldsExpressionType` and `sourceItemType`) made from the entry's own
+      fields (`entry`, or in an item template the item it is shown for: the check reads the entry's other values;
+      files, relations and json fields are not read), the site (`site`: its name and address), the page
       (`page.language`, the code of the page's own language, and `page.languages`, the page in each language it has
       an address in: code, name in that language, address, whether it is the page's own) and each data source's items
       (an item's fields with its `id` and its own page's `path`). Inside a server island the visitor is
@@ -186,12 +195,13 @@ What changed from the old records:
       for nobody) and the allow-listed `name` and `email`, nothing else of the account. `lang` and `hreflang` may be
       bound, checked as a language code when rendered;
     - Each nodes over a data source, and a component's `source` property (`ComponentProperty.source`, the one source it
-      takes, whose item fields its tree reads), against the registry of data sources (`eachSourceIssues`): the source
-      exists and takes those settings;
+      takes, whose item fields its tree reads), against the registry of data sources (`findDataSource`,
+      `dataSourceParameterIssues`): the source exists and takes those settings;
     - route calls against the routes of plugins that are on (`visitorRoutes`, from `findVisitorRoute`: a `user` or
       `public` route, with the type of what it answers, point 12);
-    - `sendForm` against what each published form of the form builder takes (`forms`,
-      [0010](0010-services-shade-gives-plugins.md)).
+    - `sendForm` against what each published form of the form builder takes (`forms`, from `findPublishedForms`,
+      [0010](0010-services-shade-gives-plugins.md));
+    - media of the type each place takes (`findMediaTypes`).
 
     The editor's `fx` bar and data picker check with the same types (the website plugin's `/data`).
 11. **What a published page gives a frontend**: its tree as saved, its own field values for the renderer's `entry`
@@ -355,12 +365,12 @@ with a crafted tree, and data (an entry, a plugin's answer, a user's projection)
 | Personal data reaching the browser, or every visitor | `visitor` is in scope only in server islands; client islands get their own state only | `packages/tree/src/validate.test.ts`: "lets visitor be read only inside a server island, and state only inside a client island that declares it"; `packages/tree/src/bindings.test.ts`: "reads the visitor only inside a server island…" |
 | Tracking and mixed content | Images and posters from the media library or the site; other media from the media library, the site or https only | `packages/tree/test/validate.rules.test.ts`: "takes addresses of audio, video, sources and tracks from the site or https only, and posters from the site", "takes an image from the media library or the site, never another host", "takes video, audio, sources, tracks and posters from the media library too, of the type each takes"; `packages/render/test/resolve.test.ts`: "resolves media library video, audio and captions to their address, of the type each place takes" |
 | Privilege: embeds, bindings or instances slipped in without what allows them | Deny by default: without the expression checker every binding is refused, without the components every instance, without the permission every embed | `packages/tree/src/validate.test.ts`: "refuses every binding when no expression checker is given", "refuses bindings on literal-only properties, and every instance when the components are not given" |
-| Locks lifted by an editor who shouldn't | Locks stored per node and checked for shape; enforced by the API when saving | `packages/tree/src/rules.test.ts`: "accepts locks on fields the node has", "refuses locks on fields the node does not have"; `packages/tree/src/rights.test.ts`: "keeps locked fields and the locks themselves, even lifted in the same save"; `shade/features/entries/server/tree-field.test.ts`: "holds builders and content editors to their role and the locks, against what is stored (C6)" |
+| Locks lifted by an editor who shouldn't | Locks stored per node and checked for shape; enforced by the API when saving | `packages/tree/src/rules.test.ts`: "accepts locks on fields the node has", "refuses locks on fields the node does not have"; `packages/tree/src/rights.test.ts`: "keeps locked fields and the locks themselves, even lifted in the same save"; `plugins/website/test/server/trees.test.ts`: "holds builders and content editors to their role and the locks, against what is stored, on headers and footers too" |
 | A format that can't be migrated, leaving sites to be rebuilt by hand | A versioned schema, a migration per version, a fixture of every version that must keep reading | `packages/tree/src/migrations.test.ts`: "have one unbroken chain of migrations up to the current version", "read every stored version's fixture as a valid tree of the current version, with the real expression checker", "notice a version raised without a migration" |
 | A stored version 1 expression read as something it didn't say | The migration parses it with the same grammar and stops with the reason when it can't, or when it isn't exactly `{ expr: text }` | `packages/tree/src/migrations.test.ts`: "refuses a version 1 tree whose expression doesn't parse…", "refuses a version 1 expression that isn't exactly { expr: text }…" |
-| A stored tree that skipped validation (written into the database past the gate) | Publishing checks the version being published with `validateTree` again; the renderers sanitise embeds and check every URL when rendering ([0017](0017-frontends-and-the-rendering-core.md)) | `shade/features/entries/server/tree-field.test.ts`: "saves elements and text in the site's languages, and publishes the tree as it was checked" |
+| A stored tree that skipped validation (written into the database past the gate) | Publishing runs the website plugin's content check on the version being published again; the renderers sanitise embeds and check every URL when rendering ([0017](0017-frontends-and-the-rendering-core.md)) | `plugins/website/test/server/trees.test.ts`: "saves elements and text in the site's languages, and publishes the tree as it was checked" |
 | A component, plugin or code component taking the name of one of SHADE's widgets | Widgets are named with a colon (`shade:<name>`) that no library, plugin or code component can use | `packages/tree/src/nodes.test.ts`: "name SHADE's widgets with a colon no library, plugin or code component can use (decision 0017)" |
-| An AI change smuggling an embed, a script or a changed component past review | The tree field's gate and the owner's lookups refuse it as for a person (the AI holds no embed action); the comparison names every changed field, down to the attribute, property and language; the page tools draft only | `packages/tree/src/diff.test.ts`: "names the fields that changed, per attribute and per language", "reports component properties by name and language, and ignores the child lists"; `plugins/website/test/server/mcp.test.ts`: "adds, updates, moves and removes nodes as new draft versions, never publishing", "creates an unpublished page, from elements and text only" |
+| An AI change smuggling an embed, a script or a changed component past review | The website plugin's content check refuses it as for a person (the AI holds no embed action); the comparison names every changed field, down to the attribute, property and language; the page tools draft only | `packages/tree/src/diff.test.ts`: "names the fields that changed, per attribute and per language", "reports component properties by name and language, and ignores the child lists"; `plugins/website/test/server/mcp.test.ts`: "adds, updates, moves and removes nodes as new draft versions, never publishing", "creates an unpublished page, from elements and text only" |
 | A loop over a data source that doesn't exist, or with parameters it refuses | Core checks an Each's literal source, and a component's `source` property, against the registry of data sources | `shade/features/data/server/sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decision 0014)" |
 | Running code from a field (`eval`, `new Function`, a script in a formula) | No code path from text to code: the grammar has no such syntax, the AST no such node | `packages/expressions/src/security.test.ts`: "never evaluates text as code, builds a function from text, or reaches a constructor", and a fuzz run of 5,000 formulas and 5,000 trees with `eval` and `Function` replaced by traps ("never reaches eval, the Function constructor or a prototype, from random formulas", "… from random trees and random JSON") |
 | Reaching a prototype through a name in an expression (`entry.__proto__`, `constructor.constructor`), or a `__proto__` key in a stored expression | `readExpression` refuses every `Object.prototype` member and `prototype`, and a stored tree with a `__proto__` key is refused before parsing; the registry is a `Map`; lookups use `Object.hasOwn` | `packages/expressions/src/ast.test.ts`: "refuses names that reach a prototype, everywhere a name stands", "refuses a class instance or an object with another prototype as a node"; `packages/tree/src/migrations.test.ts`: "refuses an oversized or __proto__-holding input before migrating it" |
@@ -388,9 +398,12 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
 ([0011](0011-visitors-routes-and-groups.md)).
 
 ## Consequences
-- `@shadestack/core` depends on `@shadestack/tree`, which depends on `@shadestack/expressions`; both are published with
-  SHADE. No outside dependency was added.
-- Core's services and admin API give tree fields as node trees (`getEntry(…).data.content`, a version's `content`),
+- `@shadestack/tree` depends on `@shadestack/expressions`; both are published with SHADE. No outside dependency was
+  added. Core uses neither since 7 November 2026: the website plugin does
+  ([0013](0013-website-editing-is-an-official-plugin.md) point 14), and plugins that give it starter components build
+  them with its SDK (`@shadestack/plugin-website/sdk`), taking it as an optional peer (point 13 there). The tree also
+  carries the canvas protocol (`@shadestack/tree/canvas`, [0021](0021-editing-over-the-real-frontend.md)).
+- Core's services and admin API give the website plugin's json fields as node trees (`getEntry(…).data.content`, a version's `content`),
   and so do what is built on them: the admin routes and the website plugin's `website_get_page`. Plugins that read
   content through the SDK read a node tree.
 - The column's default is the empty tree at the current schema version; a later version raises it with a migration.
@@ -430,3 +443,12 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
 - 31 October 2026: the `account` action and password fields.
 - 7 November 2026: video, audio, sources and tracks from the media library (the `media` attribute kind), posters as
   images (point 5).
+- 7 November 2026: point 8 names the json field, which runs a plugin's check where the tree field runs
+  `validateTree`; the trees move onto it next.
+- 7 November 2026 (the website editor's engine moves out of core, step 2): points 8 to 10: trees are json fields the
+  website plugin checks (`website:tree`), with the components, embeds, roles, interactions and media types its check
+  brings; core's tree field and the manifest parts `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions`
+  are gone.
+- 7 November 2026 (the website editor's engine moves out of core, step 7): core no longer depends on the tree; the
+  binding types and the builders are the website plugin's SDK, which plugins giving starters take as an optional peer;
+  the canvas protocol is `@shadestack/tree/canvas`.

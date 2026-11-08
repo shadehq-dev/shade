@@ -11,10 +11,13 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   value, list cell), `server.ts` (row mapping, filter, references), `admin/` (component). Registries:
   `shade/fields/shared.ts` (`FIELD_TYPES`, `isTranslatable`, `emptyValue`) and `shade/fields/server.ts`.
   Interfaces: `shade/fields/types.ts`, `shade/fields/server-types.ts`; what a field produces (columns, tables,
-  schema modes) in `shade/fields/plan.ts` (decision 0005). The tree field (`shade/fields/tree`) stores a node tree
-  (decision 0014), checked with `validateTree` when an entry is saved; `asNodeTree`, `isNodeTree` and `emptyNodeTree`
-  read a stored value as one, and `shade/fields/references.ts` finds the links and media inside it. The blocks field
-  was removed in editor plan C9.
+  schema modes) in `shade/fields/plan.ts` (decision 0005). The json field (`shade/fields/json`, decision 0005
+  point 6a) holds a JSON value that the plugin registering its `check` decides
+  (`features/entries/server/field-checks.ts`): the website plugin's pages hold their node trees in one, checked by
+  `website:tree`. `shade/fields/references.ts` finds the links and media inside it (media of any type: its check
+  decides what each place takes), `holdsJson` keeps it out of settings and data source parameters, and
+  `jsonValueType<V>(name, from)` types its value for the generated tables and `EntryData`. The blocks field was
+  removed in editor plan C9, the tree field on 7 November 2026 (the website editor's engine moves out of core).
 - Field kinds: `shade/fields/descriptor.ts` (`FIELD_KINDS`, `FieldDescriptor`; the fields part's front door is `shade/fields/index.ts`), `zod.ts`
   (`buildEntrySchema` in `publish`/`draft`/`patch` mode), `plan.ts` (`planCollection`, tables and columns),
   `registry.ts` (`validateCollections`), `translation.ts`; server side `mapping.ts`, `filters.ts`, `refs.ts`,
@@ -33,14 +36,16 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   mode, unknown keys, trimming, repeater limits, duplicate relation ids, patch mode, an empty required rich text or
   slug (and the home page's empty slug).
 - `shade/features/entries/shared/registry.test.ts`: names and clashes, relations, which kinds may be translatable,
-  title/slug fields, the visual editor's tree field, `required` on groups and toggles, invalid defaults.
-- `shade/features/entries/server/generate/plan.test.ts`: the column mapping of every kind, child and join tables,
+  title/slug fields, a json field's check name, `required`, default and `valueType`, `required` on groups and toggles, invalid defaults.
+- `shade/features/entries/server/generate/plan.test.ts`: the column mapping of every kind, a json field's column and declared type, child and join tables,
   versions tables, identifier lengths.
 - `shade/features/entries/server/mapping.test.ts`: row ↔ data round trips per kind (numeric as string, timestamps).
-- `shade/features/entries/server/collections.test.ts` (Postgres): drafts vs publish, trees (checked and stored as
-  sent), unique
-  conflicts, filters, nested repeaters and links, references and alt text, media of the wrong kind (fields and
-  trees), select options.
+- `shade/features/entries/server/collections.test.ts` (Postgres): drafts vs publish, a json field stored as its check
+  gives it back, unique conflicts, filters, nested repeaters and links, references and alt text, media of the wrong
+  kind (fields; a json field takes any), select options.
+- `shade/features/entries/server/field-checks.test.ts` (Postgres): the json field's checks at every save and
+  publish; item templates and the visual editor need one the plugin checks itself.
+- `shade/features/entries/shared/infer.test.ts`: entry data typed from the fields, a json field's by its `valueType`.
 - `shade/features/entries/shared/translation.test.ts`, `shade/features/entries/server/translations.test.ts`:
   translatable fields and repeater items per language.
 - Playwright: `e2e/tests/entries.spec.ts` (footer entry form), `e2e/tests/media.spec.ts` (a PDF kept as a document), `e2e/tests/forms.spec.ts` (`showIf` in a repeater item, removing below `min`).

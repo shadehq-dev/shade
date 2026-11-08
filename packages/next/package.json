@@ -11,6 +11,7 @@
     "directory": "packages/next"
   },
   "version": "0.1.0",
+  "versioning": "own",
   "private": true,
   "type": "module",
   "description": "SHADE for a Next.js site: the tree renderer and the read client (decision 0017).",
@@ -18,25 +19,27 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {
-    "@shadestack/client": "workspace:*",
-    "@shadestack/interactions": "workspace:*",
-    "@shadestack/render": "workspace:*"
+  "peerDependencies": {
+    "@shadestack/client": "^0.1.0",
+    "@shadestack/interactions": "^0.1.0",
+    "@shadestack/render": "^0.1.0",
+    "next": "^15.0.0 || ^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@shadestack/client": "workspace:*",
+    "@shadestack/interactions": "workspace:*",
+    "@shadestack/render": "workspace:*",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
-  },
-  "peerDependencies": {
-    "next": ">=15 <17",
-    "react": ">=19 <20",
-    "react-dom": ">=19 <20"
   }
 }

@@ -9,7 +9,7 @@ import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
-import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeLiveProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type ShadePlugin } from './define'
+import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeLiveProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { manifestParts } from './manifest-parts'
 import { capabilityProblems, settingsOfCapabilities } from './capabilities'
@@ -148,6 +148,15 @@ export function pluginContributions<T = unknown>(receiver: string, key: string):
 /** The contributions to `receiver` under `key` left out because they don't fit its schema, with why. */
 export function contributionIssues(receiver: string, key: string): ContributionIssue[] {
   return contributionsAmong(installedPlugins().filter(plugin => isPluginOn(plugin.name)), receiver, key).issues
+}
+
+/**
+ * A thread task of a plugin loaded at start (decision 0010 point 26): those are the trusted plugins, so an untrusted
+ * plugin's name finds none. Undefined when the plugin or its task isn't there.
+ */
+export function loadedThreadTask(plugin: string, task: string): PluginThreadTask | undefined {
+  const tasks = startPlugins.find(candidate => candidate.name === plugin)?.threadTasks
+  return tasks && Object.hasOwn(tasks, task) ? tasks[task] : undefined
 }
 
 /** True for an untrusted plugin (it runs in the sandbox). */
@@ -324,6 +333,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   }
   problems.push(...repeatProblems('schedule', (plugin.schedules ?? []).map(schedule => schedule.name)))
   problems.push(...processProblems(plugin, trust))
+  problems.push(...threadTaskProblems(plugin, trust))
   if (plugin.health !== undefined && typeof plugin.health !== 'function') problems.push('health must be a function (ctx, signal) => Promise<{ ok, note? }>')
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
     // A plugin's actor holds its own plugin's `uses` only (decision 0008): no plugin grants to every plugin.
@@ -604,6 +614,24 @@ export function processProblems(plugin: ShadePlugin, trust: PluginTrustLevel): s
   }
   for (const name of Object.keys(declared)) {
     if (!names.includes(name)) problems.push(`capabilities.process.processes names "${name}", which is not one of the manifest's processes`)
+  }
+  return problems
+}
+
+/**
+ * What is wrong with a plugin's thread tasks (decision 0010 point 26): trusted plugins only; a record of functions,
+ * each under a short name.
+ */
+export function threadTaskProblems(plugin: ShadePlugin, trust: PluginTrustLevel): string[] {
+  const tasks = (plugin as { threadTasks?: unknown }).threadTasks
+  if (tasks === undefined) return []
+  if (trust !== 'trusted') return ['threadTasks are for trusted plugins only: an untrusted plugin runs in the sandbox']
+  if (!isPlainObject(tasks)) return ['threadTasks must be a record of functions: { <name>: (input) => result }']
+  const problems: string[] = []
+  for (const [name, task] of Object.entries(tasks)) {
+    const problem = shortKeyProblem('thread task', name)
+    if (problem) problems.push(problem)
+    if (typeof task !== 'function') problems.push(`thread task "${name}" must be a function (input) => result`)
   }
   return problems
 }

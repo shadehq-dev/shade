@@ -8,7 +8,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
 ## Code
 
 - `shade/features/services/shared/services.ts`: `ServiceDeclaration`, the schema of `service.json`, mirroring
-  shade-host's `src/declaration.ts` (keep both in step): `ServiceName`, `PinnedImage`, `limits`, `ports`,
+  shade-services' `src/declaration.ts` (keep both in step): `ServiceName`, `PinnedImage`, `limits`, `ports`,
   `capabilities` (`network.hosts`, `uses`, `personalData`). Also `ServiceStatus` (`pending`, `approved`, `revoked`),
   `ServiceView`, `RegisterServiceInput`, `ApproveServiceInput` (the typed name, the password, and a code or a passkey
   assertion, exactly one) and `ApprovedService` (the view, and the raw token only without a host), `ServiceLogsQuery` (`lines`, 1 to 1000,
@@ -30,7 +30,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
     token's prefix. A refusal is audited `services.approve-failed`. CONFLICT when it is not pending, or a new
     declaration came in since it was read.
   - `revokeService` (`services.manage`): deletes the token (`deleteServiceToken`), the row revoked, audited
-    `services.revoke`; then, with a host, `ctx.host.remove`. When the host cannot take it off, the revocation stands
+    `services.revoke`; then, with a host, `ctx.serviceHost.remove`. When the host cannot take it off, the revocation stands
     and the error is the host's (`hostRefusal`); revoking a revoked service still on the host takes it off.
   - `approveService` registers the declaration with the host after the commit (`registerOnHost`, trusted); a failure
     is the answer's `hostError`, never a rollback. With a host the answer has no `token` (step H6): every start
@@ -41,10 +41,10 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   (`services.manage`, approved only; a start registers first when the host answers NOT_FOUND; audited
   `services.start`, `services.stop`). `startService` (step H6) issues a new token under the `services` lock
   (`lockServices`; owned by the approving admin, CONFLICT `services.errors.tokenStopped` when they are gone or
-  inactive), sends it with `ctx.host.start(name, token)` outside any transaction, then in a second transaction makes
+  inactive), sends it with `ctx.serviceHost.start(name, token)` outside any transaction, then in a second transaction makes
   it the service's (`tokenId`), deletes the old one and audits `services.start` with its prefix; a refused start
   deletes the new token, and a service revoked meanwhile keeps none and is stopped. `serviceLogs` and
-  `serviceMetrics` (`services.read`, any service SHADE knows, through `ctx.host.logs` and `.metrics`, the host's
+  `serviceMetrics` (`services.read`, any service SHADE knows, through `ctx.serviceHost.logs` and `.metrics`, the host's
   errors by `hostRefusal`), `hostRefusal` (the host's error as SHADE's, by key: UNREACHABLE →
   UNAVAILABLE `services.errors.hostUnreachable`, NOT_FOUND → CONFLICT `notOnHost`, CONFLICT and VALIDATION →
   `hostRefused` with the host's words, TIMEOUT and BAD_GATEWAY → UNAVAILABLE `serviceTimeout`, `serviceFailed`),
@@ -59,7 +59,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   trusted only, a line per name, optional allowed), listed in `shade/exports/manifest-parts.ts`; `PluginCapabilities`
   and `CAPABILITY_NAMES` in `kernel/plugins/capabilities/types.ts`.
 - `shade/features/services/server/kept-data.ts`: the personal data source `services` (label
-  `privacy.kinds.services`): every approved service with `personalData`, asked through `ctx.host.personalData` with
+  `privacy.kinds.services`): every approved service with `personalData`, asked through `ctx.serviceHost.personalData` with
   `{ email }` (`kept: person`) or `{ userIds }` (`kept: user`, the ids privacy passes as the sources' third argument);
   a service that cannot answer fails the lookup or the erase (`services.errors.personalDataNoHost` without a host).
   It is `outsideDatabase` (`features/privacy`): `erasePersonalData` erases such sources first, outside any
@@ -73,14 +73,14 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   on it: each named service approved in the test database and running, answering what the test's function returns.
 - The port, in the kernel (`kernel/ports.ts`): `ServiceHost` (`list`, `register`, `start(name, token)`, `stop`,
   `remove`, `logs`, `metrics`, `call`, `personalData`), `HostedService`, `ServiceMetricSample`, `ServiceHostCall`, `ServiceHostAnswer`, `PersonalDataSubject`, `ServiceHostError`
-  with its codes; `ctx.host` (`kernel/context.ts`).
-- The adapter `host`: `apps/api/src/orchestrators/host.ts` (`createHostAdapter({ url, token })`): shade-host's API with
-  `Authorization: Bearer <SHADE_HOST_TOKEN>` (the service's token in the start's body `{ token }`, never the address;
-  `GET …/logs?lines=N` and `…/metrics?since=…`), 15 seconds per request beyond a call's own time; no answer, a refused
-  token or an answer without JSON is UNREACHABLE, the host's own refusals keep their code and message. Made once in
-  `bootstrap/runtime.ts` (`runtime.serviceHost`) and put on every context (`http/context.ts`). Its settings,
-  `SHADE_HOST_URL` (http or https) and `SHADE_HOST_TOKEN` (at least 32 characters), both or neither, are read only in
-  `apps/api/src/config.ts` (`config.serviceHost`); `.env.example` and `deploy/compose.yml` pass them to every
+  with its codes; `ctx.serviceHost` (`kernel/context.ts`).
+- The adapter `host`: `apps/api/src/orchestrators/host.ts` (`createHostAdapter({ url, token })`): shade-services' API
+  with `Authorization: Bearer <SHADE_SERVICES_TOKEN>` (the service's token in the start's body `{ token }`, never the
+  address; `GET …/logs?lines=N` and `…/metrics?since=…`), 15 seconds per request beyond a call's own time; no answer, a
+  refused token or an answer without JSON is UNREACHABLE, the host's own refusals keep their code and message. Made once
+  in `bootstrap/runtime.ts` (`runtime.serviceHost`) and put on every context (`http/context.ts`). Its settings,
+  `SHADE_SERVICES_URL` (http or https) and `SHADE_SERVICES_TOKEN` (at least 32 characters), both or neither, are read
+  only in `apps/api/src/config.ts` (`config.serviceHost`); `.env.example` and `deploy/compose.yml` pass them to every
   container role.
 - `shade/features/services/server/alerts.ts`: the security alert rule `services` (`services.approve`,
   `services.revoke`).
@@ -137,7 +137,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   capability still in charge, and an echo by default.
 - `apps/api/src/orchestrators/host.test.ts`: the adapter's requests with the token (the service's token in the
   start's body only), logs and metrics, and its errors.
-- `apps/api/src/config.test.ts`: `SHADE_HOST_URL` and `SHADE_HOST_TOKEN`, both or neither.
+- `apps/api/src/config.test.ts`: `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN`, both or neither.
 - `apps/api/test/sweep/access-table.ts`: the eleven routes, admins only.
 - `shade/test/contract/service-access.ts`: each service checks its permission first.
 - `shade/features/errors/server/alerts.test.ts`: the `services` rule, throttled like the others.

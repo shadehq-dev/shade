@@ -5,9 +5,9 @@ import { SERVICE_CALL_MAX_BODY_BYTES, ServiceRequest, type ServicesParams } from
 import { approvedService, hostOf, hostRefusal } from './host'
 
 /*
- * SHADE calling one of the client's services (decision 0024 point 5; shade-host plan step H5): through the host, never
- * by a plain address (`pluginFetch` refuses private ones). For trusted plugins (`callService` in the plugin SDK) and
- * core alike:
+ * SHADE calling one of the client's services (decision 0024 point 5; shade-services plan step H5): through the host,
+ * never by a plain address (`pluginFetch` refuses private ones). For trusted plugins (`callService` in the plugin SDK)
+ * and core alike:
  * - a plugin calls only the services its `services` capability names (`capabilities: { services: { names: ['…'] } }`,
  *   decision 0008); any other is refused (FORBIDDEN, counted for the plugin like every capability refusal);
  * - core's own code (no plugin's context) calls any approved service: it is SHADE itself, after its own checks;

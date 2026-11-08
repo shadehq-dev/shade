@@ -26,23 +26,21 @@
     "./sdk": "./sdk/index.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./exports/plugins.ts",
-    "./fields": "./fields/shared.ts",
-    "./accessibility-thread": "./features/publishing/server/accessibility-thread.ts"
+    "./fields": "./fields/shared.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test": "node ../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
   "dependencies": {
-    "@shadestack/a11y": "workspace:*",
     "@shadestack/plugin-sdk": "workspace:*",
-    "@shadestack/styles": "workspace:*",
-    "@shadestack/tree": "workspace:*",
+    "@shadestack/svg": "workspace:*",
     "@simplewebauthn/browser": "13.3.0",
     "@aws-sdk/client-s3": "^3.1159.0",
     "@better-auth/passkey": "1.7.17",

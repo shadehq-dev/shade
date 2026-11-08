@@ -20,8 +20,8 @@ import { loadEnvFiles } from './env-file'
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
-  // The accessibility check's worker (decision 0013): built next to the server, or its source under tsx.
-  const runtime = createRuntime(config, { accessibilityThread: new URL(import.meta.url.endsWith('.ts') ? './threads/accessibility-thread.ts' : './accessibility-thread.mjs', import.meta.url) })
+  // Trusted plugins' thread tasks (decision 0010 point 26): their entry is built next to the server, or its source under tsx.
+  const runtime = createRuntime(config, { taskThread: new URL(import.meta.url.endsWith('.ts') ? './threads/task-thread.ts' : './task-thread.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at
   // most), then the process stops with exit code 1 as Node's default would, and the container restarts.
   process.on('unhandledRejection', (reason) => {

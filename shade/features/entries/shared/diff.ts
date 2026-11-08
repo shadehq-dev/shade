@@ -1,57 +1,50 @@
-import { SCHEMA_VERSION, summarizeChanges, type NodeTree, type TreeChange } from '@shadestack/tree'
-import type { FieldDescriptor } from '../../../fields'
+import * as z from 'zod'
+import { MessageParams } from '../../../kernel/common'
 
 /**
- * One difference between two versions of an entry. `labels` are the field labels from the collection root (a
- * group's fields: `['SEO', 'SEO title']`). A tree field lists its changes node by
- * node (`summarizeChanges`, editor plan C8, with `more` left out past its limit); any other field (a repeater, a
- * relation, a link…) is changed as a whole.
+ * A text the admin shows of a change: by its translation key (decision 0029, a plugin's under its own name) with its
+ * values when the admin has it, else `message` as it is (an element's tag, a component's name, an English word).
+ */
+export const ChangeText = z.object({
+  message: z.string().max(200),
+  key: z.string().max(200).optional(),
+  params: MessageParams.optional()
+})
+export type ChangeText = z.infer<typeof ChangeText>
+
+/** The most changes of one value a comparison lists; past it, `more` says how many were left out. */
+export const MAX_VALUE_CHANGES = 200
+
+/**
+ * One change inside a json field's value, as the plugin checking the field describes it (its check's `changes`): a
+ * part added, removed, moved or changed, what the part is (`label`), a few of its words (`excerpt`) and, for a change,
+ * what changed in it (`details`). Plain data: core shows it as it is.
+ */
+export const ValueChange = z.object({
+  kind: z.enum(['added', 'removed', 'moved', 'changed']),
+  label: ChangeText,
+  excerpt: z.string().max(200).optional(),
+  details: z.array(ChangeText).max(50).optional()
+})
+export type ValueChange = z.infer<typeof ValueChange>
+
+/**
+ * What changed between two values of a json field (its check's `changes`): at most `MAX_VALUE_CHANGES` changes, how
+ * many more there were, and a note shown under them (what the value doesn't hold, such as the site's styles).
+ */
+export const ValueChanges = z.object({
+  changes: z.array(ValueChange).max(MAX_VALUE_CHANGES),
+  more: z.number().int().min(0),
+  note: ChangeText.optional()
+})
+export type ValueChanges = z.infer<typeof ValueChanges>
+
+/**
+ * One difference between two versions of an entry (version history, reviews, AI changes; the server's
+ * `compareEntryVersions`). `labels` are the field labels from the collection root (a group's fields:
+ * `['SEO', 'SEO title']`). A json field whose check describes its changes lists them (`value`, decision 0005); any other
+ * field (a repeater, a relation, a link…) is changed as a whole.
  */
 export type FieldChange
   = | { kind: 'field', path: string[], labels: string[] }
-    | { kind: 'tree', path: string[], labels: string[], changes: TreeChange[], more: number }
-
-/**
- * What changed from `before` to `after`, field by field, in the order of the collection's fields (version history).
- * Groups are compared field by field; a missing value and `null` are the same. Keys that are not fields (system
- * values) are ignored. A tree's words are shown in `locale` where it has them.
- */
-export function diffEntryData(
-  fields: readonly FieldDescriptor[],
-  before: Record<string, unknown>,
-  after: Record<string, unknown>,
-  locale?: string
-): FieldChange[] {
-  const changes: FieldChange[] = []
-  const visit = (fields: readonly FieldDescriptor[], before: Record<string, unknown>, after: Record<string, unknown>, path: string[], labels: string[]) => {
-    for (const field of fields) {
-      const at = [...path, field.name]
-      const labelled = [...labels, field.label]
-      const old = before[field.name] ?? null
-      const now = after[field.name] ?? null
-      if (field.kind === 'group') {
-        visit(field.fields, asRecord(old), asRecord(now), at, labelled)
-      } else if (field.kind === 'tree') {
-        const { changes: treeChanges, more } = summarizeChanges(treeOf(old), treeOf(now), locale)
-        if (treeChanges.length) changes.push({ kind: 'tree', path: at, labels: labelled, changes: treeChanges, more })
-      } else if (stable(old) !== stable(now)) {
-        changes.push({ kind: 'field', path: at, labels: labelled })
-      }
-    }
-  }
-  visit(fields, before, after, [], [])
-  return changes
-}
-
-/** A tree field's value as a tree: an empty one for none. */
-const treeOf = (value: unknown): NodeTree => (value && typeof value === 'object' && Array.isArray((value as NodeTree).nodes) ? value as NodeTree : { version: SCHEMA_VERSION, nodes: [] })
-
-const asRecord = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-
-/** JSON with object keys sorted, so the same value compares equal whatever order its keys were read in. */
-function stable(value: unknown): string {
-  return JSON.stringify(value, (_key, inner: unknown) => inner && typeof inner === 'object' && !Array.isArray(inner)
-    ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a.localeCompare(b)))
-    : inner)
-}
+    | { kind: 'value', path: string[], labels: string[], changes: ValueChange[], more: number, note?: ChangeText }

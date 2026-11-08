@@ -25,7 +25,8 @@
     "./tree/*": "./src/tree/*"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json"
+    "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"

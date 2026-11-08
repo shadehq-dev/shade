@@ -19,9 +19,9 @@ What changed against the old records:
   ([0013](0013-website-editing-is-an-official-plugin.md)). Core's one built-in collection is `forms`
   (`shade/features/entries/shared/builtin/forms.ts`) today. It moves to the forms plugin, which owns the form builder;
   core keeps only the forms intake ([0010](0010-services-shade-gives-plugins.md); to be built).
-- Pages are not lists of blocks: the blocks field, the block registry and data blocks are gone. A page is a `tree`
-  field, a node tree of HTML elements and components ([0014](0014-pages-are-a-typed-node-tree.md)); this record keeps
-  what the field is.
+- Pages are not lists of blocks: the blocks field, the block registry and data blocks are gone. A page's content is
+  a node tree of HTML elements and components ([0014](0014-pages-are-a-typed-node-tree.md)) in a json field the website
+  plugin checks (point 6a); this record keeps what the field is.
 - Data blocks became Each nodes, and components with a `source` property, over data sources. Data sources stay in
   core.
 - The part that plans tables is named by its own name, entries, so no general word for SHADE's insides creeps in.
@@ -55,9 +55,9 @@ What changed against the old records:
    | relation, many | a join table |
    | repeater | a child table |
    | group, link | prefixed columns |
-   | rich text, tree | JSON (`jsonb`), validated before saving |
+   | rich text, json | JSON (`jsonb`), validated before saving |
 
-   JSON only where the value is a document: rich text and node trees. Everything else is real columns, indexes, foreign
+   JSON only where the value is a document: rich text, node trees and a plugin's documents (json fields, point 6a). Everything else is real columns, indexes, foreign
    keys and join tables, as in an application written for the data.
 3. **Drafts and history.** The main table is the working copy. `<collection>_versions`, with the same typed columns,
    holds immutable snapshots; `published_version_id` points at the live one.
@@ -76,25 +76,43 @@ What changed against the old records:
    - A field kind's checks see other collections only as `{ singleton? }`, which is all the relation field asks. The
      relation picker describes the little it shows of an entry (title, status) itself.
    - Field kinds are a fixed, typed table, `FIELD_TYPES` (`shade/fields/shared.ts`): text, textarea, email, emails,
-     url, slug, number, toggle, date, select, richtext, link, image, file, relation, group, repeater, tree. Plugins
-     cannot add field kinds; that would be a decision of its own.
-6. **The tree field** (`shade/fields/tree`) holds a node tree (`{ version, nodes }`) of HTML elements, text and
-   components, in one `jsonb` column of its collection. The tree, its gate and its operations are in
-   [0014](0014-pages-are-a-typed-node-tree.md).
-   - When an entry is saved, created, restored or published, the collection service runs `validateTree` with the
-     site's languages, so every route goes through it, and stores the tree as it gave it back.
-   - What a tree may hold beyond elements and text is its collection's owner's to give, through the manifest: its
-     components (`treeComponents`), the action that allows raw HTML embeds (`treeEmbeds`), the roles that may change
-     its structure (`treeRoles`, [0022](0022-what-each-editor-role-may-change.md)) and its interactions
-     (`treeInteractions`, [0015](0015-styles-and-interactions.md)). Without them every instance, embed and
-     interaction is refused. Its bindings and loops are checked against the entry's own fields, the site and the data
-     sources (point 10), through `setTreeDataChecks`.
-   - A stored value is read as a tree with `asNodeTree`, `isNodeTree` and `emptyNodeTree` (`shade/fields/tree`). Its
-     media and its links to entries are found anywhere in it (`findMediaReferences`, `findEntryLinks` in
-     `shade/fields/references.ts`); a file must be of the kind its place takes (an image for an image's `src`, a
-     video's `poster` and an image property, a video, audio or WebVTT file for a video's, an audio's, a source's or a
-     track's `src`; [0014](0014-pages-are-a-typed-node-tree.md) point 5).
-   - A tree keeps every language in its own texts (point 7), so it has no column in `_locales`.
+     url, slug, number, toggle, date, select, richtext, link, image, file, relation, group, repeater, json.
+     Plugins cannot add field kinds; that would be a decision of its own. What they can do is check a json field's
+     value (point 6a).
+6. **No tree field.** Core had one (`shade/fields/tree`, 28 October to 7 November 2026) that ran `validateTree` and
+   the manifest parts `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions`. A node tree is now a json
+   field's value (point 6a) that the plugin keeping the site checks: the website plugin's `website:tree`, with its
+   components, embeds, roles, interactions and media types ([0014](0014-pages-are-a-typed-node-tree.md) points 8 and
+   9). Core still finds the links and media inside it, and checks that they exist.
+6a. **The json field** (`shade/fields/json`; Dimitri, 7 November 2026, the first step of moving the website editor's
+   engine out of core) holds a JSON value that a plugin decides: `{ kind: 'json', name, check: '<plugin>:<name>' }`
+   names a check the plugin registers in its manifest's `fieldChecks`, `{ check(value, context, stored), empty() }`.
+   Core knows nothing of the value's shape; it is the way a plugin keeps a document of its own in a collection (the
+   website plugin's node trees).
+   - When an entry is created, saved, restored or published, the collection service runs the check of every json
+     field it holds, in groups and repeaters too; a value that is missing is the check's `empty()`. The check gets
+     where it runs (the plugin's context, the database, the collection, the entry and its other values as written,
+     the field's path, the mode and whether it is a save or a publish; a publish runs it in the precheck and again in
+     the publish's transaction, so it does nothing slow) and can read the field's stored value;
+     the value it gives back is stored, and any issue refuses the save, under the field's path.
+   - Deny by default: a field whose check no installed plugin registers, or whose plugin is switched off, can't be
+     saved or published. A plugin's own collection that names a check of that plugin it doesn't have fails the load.
+   - Its media and links to entries are found anywhere in it, as in a tree (`findMediaReferences`, `findEntryLinks`);
+     a file may be of any kind there, since only the check knows what each place takes.
+   - It has no `required` or `defaultValue` (its check decides what is empty and what may be published), is never
+     translated, and is for collections only: settings and data source parameters may not hold one. Its column is a
+     nullable `jsonb`; `valueType: { name, from }` types it in the generated tables, and made with
+     `jsonValueType<V>(name, from)` types the entry's data too (`EntryData`).
+   - An item template's collection (point 9, [0013](0013-website-editing-is-an-official-plugin.md)) and the visual
+     editor need a top-level json field checked by one of the collection's plugin's own checks. The admin shows how much it
+     holds and which plugin checks it, read only: the plugin edits it in a screen of its own.
+   - What changed in it between two versions is the check's plugin's to say (7 November 2026, step 6 of moving the
+     website editor's engine out of core): a check may have `changes(before, after, { locale })`, which gives plain data
+     the version history, reviews and AI changes show as it is (`ValueChanges`: at most 200 changes, each added,
+     removed, moved or changed, with what it is, a few of its words and what changed in it, and a note; every text by
+     the plugin's admin text key, [0029](0029-error-messages-by-key.md), or as it is). Core compares versions on the
+     server (`compareEntryVersions`), since a plugin's code runs there; a field whose check has none, or whose plugin is
+     off, is changed as a whole. Core never recognises a value by its shape.
 7. **Every collection is multi-language.**
    - **Languages are a site setting**: `languages: { default, others: [{ code, visible }] }`. A code is a language with
      an optional region (`nl`, `en`, `de`, `nl-BE`) and is also the address prefix. The default language is chosen when
@@ -104,8 +122,8 @@ What changed against the old records:
    - **One structure, text per language.** Structure (repeater items, relations, images) is shared and edited in
      the default language; text is stored per language. Each field kind has a default: text, textarea, rich text and
      slug are translatable; numbers, dates, toggles, selects, relations, images, files and links are not. A field may
-     say `translatable: true` or `false`. Groups and repeaters are structure: their members decide. A tree field
-     holds both in one value: its texts, and every translatable attribute or property, are `{ [language]: string }`
+     say `translatable: true` or `false`. Groups and repeaters are structure: their members decide. A json field
+     holding a node tree holds both in one value: its texts, and every translatable attribute or property, are `{ [language]: string }`
      ([0014](0014-pages-are-a-typed-node-tree.md)).
    - **Storage.** The default language stays in the existing columns, so sorting, filtering, unique constraints and
      foreign keys work as before, and a one-language site stores nothing extra. Every table with translatable columns
@@ -199,10 +217,10 @@ What changed against the old records:
       renders no items; other errors fail the build.
     - A loop is an Each node over a source written in the tree, or over a component's `source` property, the one
       source a component takes ([0014](0014-pages-are-a-typed-node-tree.md)); the website plugin's List and Cards
-      starter components are such components. When a tree is saved, `eachSourceIssues` checks every source it names
-      against the registry: the source exists and is on, and takes those settings. So a build never meets a loop it
-      cannot resolve. Bindings read an item's fields with its `id` and its own page's `path` (`treeTypes`,
-      `sourceItemType`).
+      starter components are such components. When a tree is saved, the website plugin's check looks every source it names up in
+      the registry (`findDataSource`) and checks its settings (`dataSourceParameterIssues`): the source exists and is
+      on, and takes those settings. So a build never meets a loop it cannot resolve. Bindings read an item's fields
+      with its `id` and its own page's `path` (the website plugin's `sourceItemType`).
     - The site resolves every loop on a page the same way for the static build, `/preview` and the editor's canvas:
       `pageSources` (`@shadestack/render`) finds the sources a tree reads, the site fetches their items with the read
       client's `shade.data(...)`, and the rendering core resolves the page with them
@@ -239,13 +257,13 @@ What changed against the old records:
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | An oversized request body | The API refuses bodies over its limit with 413 | `apps/api/src/bootstrap/app.test.ts`: "rejects bodies over the limit with 413" |
-| Prototype keys or an oversized tree in a tree field | `validateTree` refuses `__proto__` before any schema reads the input, and size and depth on the raw input | `packages/tree/src/validate.test.ts`: "refuses __proto__ and constructor keys in attributes, props and texts", "refuses a deeply nested input before parsing it, without overflowing the stack", "refuses a huge flat input cheaply" |
-| A value that doesn't fit its column: an option not offered, media of the wrong kind, a reference to nothing | Each field kind validates; the collection service checks references and media kinds | `shade/features/entries/server/collections.test.ts`: "validates select options and enforces collection permissions", "checks that media is the kind its field takes, in fields and in trees", "checks references exist on save and alt text on publish" |
+| Prototype keys or an oversized tree in a page's content | The website plugin's check (`readTree`) refuses `__proto__` before any schema reads the input, and size and depth on the raw input | `packages/tree/src/validate.test.ts`: "refuses __proto__ and constructor keys in attributes, props and texts", "refuses a deeply nested input before parsing it, without overflowing the stack", "refuses a huge flat input cheaply" |
+| A value that doesn't fit its column: an option not offered, media of the wrong kind, a reference to nothing | Each field kind validates; the collection service checks references and media kinds | `shade/features/entries/server/collections.test.ts`: "validates select options and enforces collection permissions", "checks that media is the kind its field takes; a json field's check decides for its value", "checks references exist on save and alt text on publish"; `plugins/website/test/server/trees.test.ts`: "takes media of the type each place takes, and refuses an image that isn't in the media library" |
 | Two team members overwriting each other | Concurrent edits are guarded | `collections.test.ts`: "guards concurrent edits and skips snapshots for unchanged saves" |
 | A draft reaching the content API, or filtering on private fields to learn them | Public reads give published versions and public fields only | `collections.test.ts`: "keeps drafts off the public API until published, and restores old versions as new ones", "lets the public API filter, search and sort only on public fields" |
 | A data source returning drafts, private fields or more than 100 items | Resolvers read published, public fields; parameters validated and capped | `shade/features/data/server/sources.test.ts`: "offers a source per public collection, with settings and item fields", "resolves published items with validated, capped settings, in a language" |
 | A switched-off plugin's source still answering | Sources of a plugin that is off disappear | `sources.test.ts`: "takes plugin sources, which disappear while their plugin is off" |
-| A loop over a source that doesn't exist, or with parameters it refuses | `eachSourceIssues` checks an Each, and a component's `source` property, against the registry | `sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decision 0014)" |
+| A loop over a source that doesn't exist, or with parameters it refuses | The website plugin's check looks an Each's source, and a component's `source` property, up in the registry (`findDataSource`, `dataSourceParameterIssues`) | `sources.test.ts`: "finds a source by name for a check, and says what its settings refuse"; `plugins/website/test/server/bindings.test.ts`: "checks the loops of a tree over its data sources: Each nodes and component instances" |
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/features/media/server/files/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
@@ -253,6 +271,7 @@ What changed against the old records:
 | Deleting media that is still used | Usage from the usage registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Changing the default language under existing content | Settings refuse it once there is content | `shade/features/settings/server/languages.test.ts`: "fixes the default language once there is content" |
 | A translation changing structure, or two entries with one slug in a language | Other languages write translatable text only; translated slugs unique per language | `shade/features/entries/server/translations.test.ts`: "only changes translatable text and refuses anything else", "keeps translated slugs unique per language" |
+| A json field's value that no plugin checked: its plugin removed or switched off, or a check that gives no answer | Refused with the field's path, never stored unchecked | `shade/test/features/entries/server/field-checks.test.ts`: "refuses a field whose check no plugin registers", "refuses a field whose check is a plugin's that is switched off" |
 
 What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014](0014-pages-are-a-typed-node-tree.md).
 
@@ -287,3 +306,8 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - 29 October 2026: blocks removed (editor plan C9): the blocks field, the block registry and data blocks; the fixture
   collections' blocks fields became tree fields.
 - 7 November 2026: video, audio and captions in the media library (point 8), each of its kind in a tree (point 6).
+- 7 November 2026: the json field, checked by the plugin that registers its check (point 6a; points 2 and 5 list
+  it), the first step of moving the website editor's engine out of core.
+- 7 November 2026 (step 2 of that move): the tree field is gone (points 5 and 6): a node tree is a json field the
+  website plugin checks; the check gets the entry's other values; `jsonValueType` types a json field's value; item
+  templates and the visual editor need a json field their plugin checks (point 6a).

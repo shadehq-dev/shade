@@ -120,8 +120,11 @@ What changed against the old records:
      removed) is left out with the reason.
    - The signing key is guarded: the private key is never in a repository or on a server; signing happens on one
      machine, or in a CI job with the key as a secret. A leaked key is removed from `SHADE_TRUSTED_PLUGIN_KEYS` on every
-     instance and a new one is made. Tools: `plugin-keys` (a key pair) and `sign-plugin <file> <private key>` in the
-     API's console, and `shade-plugin sign` (key from `SHADE_PLUGIN_SIGNING_KEY`).
+     instance and a new one is made. Whoever signs plugins makes a backup key pair from the start, kept offline apart
+     from the main key, and every instance trusts both public keys: with the main key lost or leaked, the plugins are
+     signed again with the backup at once, without waiting for a new key to be trusted everywhere. Tools:
+     `plugin-keys` (a key pair) and `sign-plugin <file> <private key>` in the API's console, and `shade-plugin sign`
+     (key from `SHADE_PLUGIN_SIGNING_KEY`).
    - A client who leaves adds their own key and signs their own plugins from then on ([0001](0001-what-shade-is.md)).
    - The Plugins screen shows the instance's trust, for admins (`GET /api/plugins/trust`, `plugins.read`): first, in
      plain words, what trusted and untrusted plugins may do, how many of each kind run and whether untrusted plugins
@@ -384,3 +387,4 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 - 23 October 2026: the approval flow built (`SHADE_PLUGIN_APPROVAL`); outgoing calls of both kinds under one set of
   rules (`pluginFetch` and the egress, `shade/kernel/outbound.ts`).
 - 29 October 2026: blocks removed (editor plan C9): sandbox packages declare none.
+- 8 November 2026: point 5 recommends a backup signing key, trusted from the start beside the main one.

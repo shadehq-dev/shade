@@ -1,13 +1,13 @@
-import type { NodeTree } from '@shadestack/tree'
 import * as tables from '../../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
 import type { Entry } from '../../../../features/entries/shared/entries'
 import type { ErrorCode } from '../../../../kernel/common'
 import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context'
 import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
 import {
+  compareEntryVersions,
   createEntry,
   deleteEntry,
   getEntry,
@@ -22,7 +22,6 @@ import {
   saveEntry,
   unpublishEntry
 } from '../../../../features/entries/server/collections'
-import { registerTreeComponents, unregisterTreeComponents } from '../../../../features/entries/server/tree-components'
 import { createTeamMember } from '../../../../features/team/server/team'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
 
@@ -33,7 +32,7 @@ const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 const heading = (id: string, words: string) => ({ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: words } } }] })
 const picture = (id: string, mediaId: string) => ({ id, type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: { mediaId } }, alt: { kind: 'literal', value: { nl: 'Foto' } } } })
 /** The words of a stored tree's first heading. */
-const headingOf = (content: unknown) => ((content as NodeTree).nodes[0] as unknown as { children: { value: { value: { nl: string } } }[] }).children[0]!.value.value.nl
+const headingOf = (content: unknown) => ((content as { nodes: unknown[] }).nodes[0] as unknown as { children: { value: { value: { nl: string } } }[] }).children[0]!.value.value.nl
 
 /** Entry data without the `id`s list items carry, for comparing with what was sent. */
 /** Repeater items without their generated ids (an entry link's `id` is its target and stays). */
@@ -103,13 +102,15 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(hooks).toContain('onEntryPublish')
   })
 
-  it('validates trees on save and stores the tree validation gives back (decision 0014)', async () => {
+  it('stores a json field as its check gives it back, and refuses what the check refuses (decision 0005)', async () => {
     const page = await createPage('Home', '', tree(heading('h1', 'Hi')))
     expect(page.data.content).toEqual(tree(heading('h1', 'Hi')))
     const again = await save(page, { content: tree(heading('h1', 'Hi again')) })
     expect(headingOf(again.data.content)).toBe('Hi again')
-    const error = await expectCode(createPage('Bad', 'bad', tree({ id: 'x', type: 'element', tag: 'script' })), 'VALIDATION')
-    expect(error.issues?.[0]?.path).toMatch(/^data\.content\.nodes\.0/)
+    // The fixture's check (`entry-probe:content`) takes any object; what a tree may hold is the website plugin's.
+    const error = await expectCode(createPage('Bad', 'bad', 'not content'), 'VALIDATION')
+    expect(error.issues).toEqual([{ path: 'data.content', message: 'Content is an object' }])
+    expect((await createEntry(admin(), PAGES, { data: { title: 'Empty', slug: 'empty' } })).data.content).toEqual(tree())
   })
 
   it('guards concurrent edits and skips snapshots for unchanged saves', async () => {
@@ -162,6 +163,11 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(versions.items.find(v => v.id === page.meta.latestVersionId)?.isPublished).toBe(true)
     const old = await getEntryVersion(admin(), PAGES, page.id, page.meta.latestVersionId!)
     expect(old.data.title).toBe('Pricing')
+    // What changed, compared on the server: the content as a whole, since its check describes no changes; from nothing,
+    // every field the version holds. A version of no such entry is not found.
+    expect(await compareEntryVersions(admin(), PAGES, page.id, edited.meta.latestVersionId!, { since: page.meta.latestVersionId! })).toEqual([{ kind: 'field', path: ['content'], labels: ['Content'] }])
+    expect((await compareEntryVersions(admin(), PAGES, page.id, page.meta.latestVersionId!)).map(change => change.path.join('.'))).toEqual(['title', 'slug', 'seo.noindex', 'content'])
+    await expectCode(compareEntryVersions(admin(), PAGES, page.id, page.meta.latestVersionId!, { since: '00000000-0000-4000-8000-000000000000' }), 'NOT_FOUND')
     // Restoring what is already the newest version adds nothing.
     const again = await restoreEntryVersion(admin(), PAGES, page.id, page.meta.latestVersionId!, { baseVersionId: restored.meta.latestVersionId })
     expect(again.meta.latestVersionId).toBe(restored.meta.latestVersionId)
@@ -232,10 +238,8 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await expectCode(deleteEntry(admin(), MENU, '1'), 'VALIDATION')
   })
 
-  it('refuses to delete a page that is still linked, from fields or trees', async () => {
-    // A tree links to an entry through a component's link property: these pages take a `cta` with one.
-    registerTreeComponents(PAGES, async () => name => (name === 'cta' ? { props: { link: { type: 'link' } }, slots: {} } : undefined))
-    onTestFinished(() => unregisterTreeComponents(PAGES))
+  it('refuses to delete a page that is still linked, from fields or json fields', async () => {
+    // A json field's value links to an entry wherever it holds one: here a tree's component property.
     const target = await createPage('Target', 'target')
     await saveEntry(admin(), MENU, '1', {
       data: { items: [{ label: 'T', link: { kind: 'entry', collection: PAGES, id: target.id, newTab: false } }] },
@@ -275,41 +279,18 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await expect(test.db.delete(tables.media).where(eq(tables.media.id, image!.id))).rejects.toThrow()
   })
 
-  it('checks that media is the kind its field takes, in fields and in trees', async () => {
+  it('checks that media is the kind its field takes; a json field\'s check decides for its value', async () => {
     const [pdf, photo] = await test.db.insert(tables.media).values([
       { filename: 'menu.pdf', storageKey: 'media/2026/10/menu.pdf', mime: 'application/pdf', size: 1, width: 0, height: 0 },
       { filename: 'team.jpg', storageKey: 'media/2026/10/team2.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Team' }
     ]).returning()
 
-    const inTree = await expectCode(createPage('A', 'a', tree(picture('p', pdf!.id))), 'VALIDATION')
-    expect(inTree.issues).toEqual([{ path: 'data.content.nodes.0.attributes.src.value', message: 'This file is not an image', key: 'entries.errors.notAnImage' }])
     const inSeo = await expectCode(createEntry(admin(), PAGES, { data: { title: 'B', slug: 'b', seo: { image: { mediaId: pdf!.id } } } }), 'VALIDATION')
     expect(inSeo.issues).toEqual([{ path: 'data.seo.image', message: 'This file is not an image', key: 'entries.errors.notAnImage' }])
-
+    // Core takes a file of any type inside a json field (only its check knows what each place takes: the website
+    // plugin's refuses a PDF as an image), as long as it exists.
+    await createPage('A', 'a', tree(picture('p', pdf!.id)))
     await createPage('D', 'd', tree(picture('p', photo!.id)))
-  })
-
-  it('checks that a video, its poster and its captions are each a file of their kind', async () => {
-    const [video, captions, photo] = await test.db.insert(tables.media).values([
-      { filename: 'intro.mp4', storageKey: 'media/2026/11/intro.mp4', mime: 'video/mp4', size: 1, width: 0, height: 0 },
-      { filename: 'intro.vtt', storageKey: 'media/2026/11/intro.vtt', mime: 'text/vtt', size: 1, width: 0, height: 0 },
-      { filename: 'poster.jpg', storageKey: 'media/2026/11/poster.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Poster' }
-    ]).returning()
-    const file = (mediaId: string) => ({ kind: 'literal', value: { mediaId } })
-    const player = (src: string, poster: string, track: string) => ({
-      id: 'v',
-      type: 'element',
-      tag: 'video',
-      attributes: { src: file(src), poster: file(poster), controls: { kind: 'literal', value: true } },
-      children: [{ id: 't', type: 'element', tag: 'track', attributes: { src: file(track), kind: { kind: 'literal', value: 'captions' } } }]
-    })
-    await createPage('V', 'v', tree(player(video!.id, photo!.id, captions!.id)))
-    const wrong = await expectCode(createPage('W', 'w', tree(player(captions!.id, video!.id, photo!.id))), 'VALIDATION')
-    expect(wrong.issues).toEqual([
-      { path: 'data.content.nodes.0.attributes.src.value', message: 'This type of file is not allowed here', key: 'entries.errors.fileTypeNotAllowed' },
-      { path: 'data.content.nodes.0.attributes.poster.value', message: 'This file is not an image', key: 'entries.errors.notAnImage' },
-      { path: 'data.content.nodes.0.children.0.attributes.src.value', message: 'This type of file is not allowed here', key: 'entries.errors.fileTypeNotAllowed' }
-    ])
   })
 
   it('validates select options and enforces collection permissions', async () => {
@@ -323,6 +304,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await createEntry(asEditor, PAGES, { data: { title: 'By editor', slug: 'by-editor' } })
     // The ai role reads and drafts pages, but has nothing on forms.
     await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'forms', {}), 'FORBIDDEN')
+    await expectCode(compareEntryVersions(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'forms', '00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000'), 'FORBIDDEN')
     await expectCode(listEntries(context(null), PAGES, {}), 'UNAUTHORIZED')
     await expectCode(listEntries(admin(), 'nope', {}), 'NOT_FOUND')
     await expectCode(getEntry(admin(), PAGES, 'not-a-uuid'), 'NOT_FOUND')

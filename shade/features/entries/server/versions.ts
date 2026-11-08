@@ -1,20 +1,23 @@
 import { and, count, desc, eq } from 'drizzle-orm'
 import type * as z from 'zod'
+import type { FieldChange } from '../shared/diff'
 import type { EntryVersion, EntryVersionSummary } from '../shared/entries'
 import type { DbOrTx } from '../../../kernel/db'
 import { ListQuery, type Paginated } from '../../../kernel/common'
 import type { ServiceContext } from '../../../kernel/context'
 import { notFound, parseInput } from '../../../kernel/errors'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers'
+import { readLanguages } from '../../settings/server'
 import { teamMembers } from '../../team/server'
+import { diffEntryData } from './diff'
 import { can, idColumn, inLanguage, keyOf, languageOf, type Key } from './entry-rows'
 import { loadData, type Row } from './mapping'
 import { column, resolveModel, type Model } from './model'
 import { loadTranslations, type Translations } from './translations'
 
 /*
- * An entry's version history, read: the list, one snapshot with its text in a language. Restoring one is a write and
- * stays in collections.ts.
+ * An entry's version history, read: the list, one snapshot with its text in a language, and what changed between two
+ * (`compareEntryVersions`). Restoring one is a write and stays in collections.ts.
  */
 
 /** Version history, newest first, without data. Permission: read. NOT_FOUND for unknown entries. */
@@ -115,4 +118,21 @@ export async function readVersion(db: DbOrTx, model: Model, key: Key, versionId:
     data: data!,
     translations: translations!
   }
+}
+
+/**
+ * What changed from the version `since` (another of the entry's; none: an empty entry) to the version `versionId`,
+ * field by field (`diffEntryData`), both read in `locale`, the words of a json field's changes in that language (the
+ * default one without it): the version history, reviews and AI changes. Permission: read. NOT_FOUND unless both
+ * belong to the entry.
+ */
+export async function compareEntryVersions(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { since?: string, locale?: string } = {}): Promise<FieldChange[]> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  const [after, before, languages] = await Promise.all([
+    readVersionIn(ctx.db, model, id, versionId, options.locale),
+    options.since ? readVersionIn(ctx.db, model, id, options.since, options.locale) : null,
+    readLanguages(ctx.db)
+  ])
+  return diffEntryData(model.fields, before?.data ?? {}, after.data, options.locale ?? languages.default)
 }

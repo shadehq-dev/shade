@@ -27,7 +27,9 @@
       "invalidFilter": "Ongeldig filter",
       "invalidSort": "Ongeldige sortering",
       "invalidContent": "Ongeldige inhoud",
-      "embedRight": "Alleen wie HTML mag insluiten, voegt ingesloten HTML toe of wijzigt die",
+      "fieldCheckMissing": "Geen plug-in controleert dit veld ({check}): opslaan kan pas als die plug-in is geïnstalleerd",
+      "fieldCheckOff": "De plug-in {plugin} controleert dit veld en staat uit: zet die aan om op te slaan",
+      "fieldCheckAnswer": "De plug-in {plugin} gaf geen antwoord toen die dit veld controleerde",
       "referencesGone": "Sommige gekoppelde items bestaan niet meer",
       "savedWhileChecked": "Dit is opnieuw bewaard terwijl het werd gecontroleerd: publiceer het opnieuw",
       "cannotPublishYet": "Deze versie kan nog niet worden gepubliceerd",
@@ -143,7 +145,6 @@
       "restore": "Terugzetten",
       "loading": "Laden…",
       "savedVersion": "Opgeslagen versie",
-      "noNodes": "Geen inhoud",
       "loadOlder": "Oudere versies laden",
       "empty": "Nog geen versies.",
       "loadFailed": "Kan de geschiedenis niet laden",
@@ -166,38 +167,11 @@
       "removed": "Verwijderd",
       "moved": "Verplaatst",
       "changed": "Gewijzigd",
-      "style": "stijl",
-      "nodes": {
-        "text": "Tekst",
-        "if": "Toon als",
-        "each": "Herhaal",
-        "island": "Interactief deel",
-        "embed": "Ingesloten HTML",
-        "slot": "Vak",
-        "component": "Component",
-        "element": "Element"
-      },
-      "fields": {
-        "value": "tekst",
-        "valueIn": "tekst ({language})",
-        "tag": "soort element",
-        "classes": "stijl",
-        "events": "acties",
-        "condition": "voorwaarde",
-        "source": "waarover het herhaalt",
-        "item": "naam van het item",
-        "index": "naam van de positie",
-        "key": "sleutel",
-        "variant": "variant",
-        "component": "component",
-        "render": "waar het draait",
-        "locks": "vergrendelingen",
-        "html": "HTML",
-        "name": "naam",
-        "state": "waarden"
-      },
-      "more": "En nog {count} wijzigingen.",
-      "treeNote": "Stijlen en animaties horen bij de site, niet bij versies: publiceren zet hun laatste stand live."
+      "more": "En nog {count} wijzigingen."
+    },
+    "json": {
+      "summary": "{kb} kB, beheerd door de plug-in {plugin}",
+      "empty": "Nog leeg. De plug-in {plugin} vult dit in."
     },
     "tree": {
       "summary": "{count} onderdeel, gebouwd in de visuele editor | {count} onderdelen, gebouwd in de visuele editor",

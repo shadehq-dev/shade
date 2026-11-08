@@ -1,14 +1,14 @@
 import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceMetricSample } from '../../../kernel/ports'
 
 /*
- * A host in memory for tests (decision 0024): what shade-host keeps and answers, without Docker. A started service
+ * A host in memory for tests (decision 0024): what shade-services keeps and answers, without Docker. A started service
  * runs at once; a call answers what `answer` says (an echo by default); personal data is what `kept` holds, by email
  * address or user id; the token each start brought is in `tokens`, its log lines in `logs` and its samples in
  * `samples`. `failNext` makes the next request fail with the host's error, as a host that is down or refuses.
  */
 
 export interface MemoryServiceHost {
-  host: ServiceHost
+  serviceHost: ServiceHost
   /** The services it holds, by name, with whether each was registered as trusted. */
   services: Map<string, HostedService & { trusted: boolean, declaration: unknown }>
   /** The token on SHADE's API the last start of each service brought (step H6), by name. */
@@ -38,7 +38,7 @@ export function memoryServiceHost(): MemoryServiceHost {
   const samples: MemoryServiceHost['samples'] = new Map()
   let failure: ServiceHostError | undefined
   const state: MemoryServiceHost = {
-    host: undefined as unknown as ServiceHost,
+    serviceHost: undefined as unknown as ServiceHost,
     services,
     calls,
     personal,
@@ -70,7 +70,7 @@ export function memoryServiceHost(): MemoryServiceHost {
   /** The keys a subject names: its address, or its user ids. */
   const keysOf = (subject: PersonalDataSubject) => ('email' in subject ? [subject.email] : subject.userIds)
 
-  state.host = {
+  state.serviceHost = {
     list: async () => {
       check()
       return [...services.values()].map(view)

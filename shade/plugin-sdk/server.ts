@@ -42,8 +42,11 @@ export type { PluginMcpTool } from '../features/ai/server/mcp/manifest'
 // The capabilities declaration (decision 0008), and the plugin platform's types ahead of the parts that use them
 // (decision 0010): processes, the health check, a route's cache and kv.
 export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities'
-export type { PluginHealthCheck, PluginRouteCache } from '../kernel/plugins/define'
+export type { PluginHealthCheck, PluginRouteCache, PluginThreadTask } from '../kernel/plugins/define'
 export type { PluginProcess } from '../kernel/processes/supervisor'
+// Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
+export { runThreadTask } from '../kernel/plugins/thread-tasks'
+export type { ThreadTaskResult } from '../kernel/ports'
 export type { KvValue, PluginKv } from '../features/kv/server/kv'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
@@ -188,15 +191,18 @@ export { listPublicEntries } from '../features/entries/server/collections'
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server'
 export type { Entry } from '../features/entries/shared/entries'
 export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server'
+// The type of each media library file, read with the database alone, for a json field's check (a page's images).
+export { findMediaTypes } from '../features/media/server'
 export type { Media } from '../features/media/shared/media'
 export type { PublishCheck, PublishPrecheck } from '../features/entries/server/publish-checks'
 export type { DataSource } from '../features/data/server/sources'
 export { itemPathsOf } from '../features/paths/server'
 export { isSitePath } from '../features/paths/server'
 export { readSiteSettings } from '../features/settings/server/settings'
-export { listDataSources, resolveDataSource, treeTypes } from '../features/data/server/sources'
-// Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks their `sendForm` actions.
-export { listPublishedForms, readPublishedForm, treeFormLookup } from '../features/forms/server'
+// The data sources, and for a json field's check one source by name and what its settings refuse (a page's loops).
+export { dataSourceParameterIssues, findDataSource, listDataSources, resolveDataSource } from '../features/data/server/sources'
+// Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks what it sends to them.
+export { findPublishedForms, listPublishedForms, readPublishedForm } from '../features/forms/server'
 export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader'
 // What other plugins hand this one (decision 0009): `pluginContributions(name, key)`, checked by its `accepts` schema.
 export { contributionIssues, pluginContributions } from '../kernel/plugins/loader'
@@ -230,7 +236,9 @@ export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound'
 export { callService } from '../features/services/server/calls'
 export type { ServiceRequest } from '../features/services/shared/services'
 export type { SaveCheck } from '../features/entries/server/save-checks'
-export type { TreeComponents, TreeInteractions } from '../features/entries/server/tree-components'
+// A json field's check (decision 0005): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
+export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks'
+export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/shared/diff'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
 /** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */
@@ -239,13 +247,12 @@ export type { EntryVersion, PublishedEntry } from '../features/entries/shared/en
 
 /*
  * What a plugin needs to keep a website (decision 0013; the website plugin is the first): its part of the read API, the
- * paths registry, preview tokens, rebuilds, the accessibility check on publish, and its own uses of media.
+ * paths registry, preview tokens, rebuilds, and its own uses of media.
  */
 export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api'
 export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild'
 export { createPreviewToken, readPreviewToken } from '../features/preview/server'
 export type { PreviewTokenClaims } from '../kernel/ports'
-export { ACCESSIBILITY_BUDGET_MS, checkAccessibilityOnServer, type ServerAccessibilityResult } from '../features/publishing/server/accessibility'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server'
 export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest'
 /**
@@ -273,9 +280,6 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
   if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
   await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error })
 }
-// A tree field's stored value as a node tree (decision 0014), and what the tree's operations throw, for a plugin's tools.
-export { asNodeTree } from '../fields/tree/shared'
-export { TreeOperationError } from '@shadestack/tree'
 export { findEntryLinks, findMediaReferences } from '../fields/references'
 export { isAvailable } from '../kernel/plugins/switch'
 

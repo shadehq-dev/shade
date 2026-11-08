@@ -3,16 +3,13 @@ import type { ServiceContext } from '../../../../kernel/context'
 import * as tables from '../../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
 import { noopHooks } from '../../../../kernel/hooks'
-import { loadEntryProbe, PAGES, probePosts, resetEntryProbe, SECTIONS } from '../../../testing/fixtures/plugins/entry-probe/testing'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { createEntry, getPublicEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections'
+import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections'
 import { createLocalFiles } from '../../../../features/media/server/files'
 import type { FieldDescriptor } from '../../../../fields'
-import type { NodeTree, TreeNode } from '@shadestack/tree'
-import { ShadeError } from '../../../../kernel/errors'
-import { sourceItemType, sourceItemValue } from '../../../../features/data/shared/types'
-import { clearDataSources, dataSourceShape, eachSourceIssues, filterWhere, listDataSources, registerDataSource, resolveDataSource, treeTypes, type Filter } from '../../../../features/data/server/sources'
+import { clearDataSources, dataSourceParameterIssues, dataSourceShape, filterWhere, findDataSource, listDataSources, registerDataSource, resolveDataSource, type Filter } from '../../../../features/data/server/sources'
 
 describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   let test: TestDatabase
@@ -115,138 +112,16 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     expect(shape.find(field => field.name === 'title')).toEqual({ name: 'title', kind: 'text', label: 'Title' })
   })
 
-  it('checks the loops of a node tree over its data sources: Each nodes (decision 0014)', () => {
-    const each = (id: string, source: string, parameters?: Record<string, unknown>): TreeNode => ({
-      id,
-      type: 'each',
-      source: { kind: 'literal', value: { source, ...(parameters ? { parameters: parameters as never } : {}) } },
-      item: 'post',
-      key: { type: 'path', root: 'post', keys: ['id'] } as never,
-      children: []
-    })
-    const tree = (...nodes: TreeNode[]): NodeTree => ({ version: 2, nodes })
-    expect(eachSourceIssues(tree(each('a', 'collection:entry-probe-posts', { sort: '-publishedAt', limit: 6 })), 'content')).toEqual([])
-    expect(eachSourceIssues(tree(each('b', 'collection:nope')), 'content')).toEqual([{ path: 'content.nodes.0.source.value.source', message: 'The data source "collection:nope" does not exist' }])
-    // Inside another node too, with the source's own settings checked.
-    const nested: TreeNode = { id: 'el', type: 'element', tag: 'section', children: [each('c', 'collection:entry-probe-posts', { limit: 500 })] }
-    expect(eachSourceIssues(tree(nested), 'content')).toEqual([{ path: 'content.nodes.0.children.0.source.value.parameters.limit', message: expect.stringMatching(/^Posts: /) }])
-    // A loop over a binding is the expression checker's, not the sources'.
-    const bound: TreeNode = { ...each('d', 'collection:entry-probe-posts'), source: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['items'] } } } as TreeNode
-    expect(eachSourceIssues(tree(bound), 'content')).toEqual([])
-    // A component instance's source property, written in the tree (editor plan C5).
-    const instance = (parameters: Record<string, unknown>): TreeNode => ({ id: 'f', type: 'component', component: 'feed', props: { feed: { kind: 'literal', value: { source: 'collection:entry-probe-posts', parameters } as never }, title: { kind: 'literal', value: { nl: 'Nieuws' } } } })
-    expect(eachSourceIssues(tree(instance({ limit: 6 })), 'content')).toEqual([])
-    expect(eachSourceIssues(tree(instance({ limit: 500 })), 'content')).toEqual([{ path: 'content.nodes.0.props.feed.value.parameters.limit', message: expect.stringMatching(/^Posts: /) }])
-  })
-
-  it('types what a tree field\'s bindings read: the entry\'s own fields, the site and each source\'s items (editor plan C4)', async () => {
-    const path = (root: string, ...keys: string[]) => ({ kind: 'binding', expression: { type: 'path', root, keys } })
-    const text = (id: string, value: unknown) => ({ id, type: 'text', value })
-    const posts = {
-      id: 'posts',
-      type: 'each',
-      source: { kind: 'literal', value: { source: 'collection:entry-probe-posts', parameters: { limit: 3 } } },
-      item: 'post',
-      key: { type: 'path', root: 'post', keys: ['id'] },
-      children: [{ id: 'card', type: 'element', tag: 'article', children: [
-        { id: 'post-title', type: 'element', tag: 'h3', children: [text('post-title-text', path('post', 'title'))] },
-        { id: 'post-link', type: 'element', tag: 'a', attributes: { href: path('post', 'path') }, children: [text('post-link-text', { kind: 'literal', value: { nl: 'Lees' } })] }
-      ] }],
-      empty: [text('none', { kind: 'literal', value: { nl: 'Nog niets' } })]
-    }
-    const tree = {
-      version: 2,
-      nodes: [
-        { id: 'heading', type: 'element', tag: 'h2', children: [text('heading-text', path('entry', 'title'))] },
-        { id: 'named', type: 'if', condition: { kind: 'binding', expression: { type: 'binary', operator: '!=', left: { type: 'path', root: 'site', keys: ['name'] }, right: { type: 'literal', value: '' } } }, then: [text('site', path('site', 'name'))] },
-        posts
-      ]
-    }
-    const created = await createEntry(admin(), SECTIONS, { data: { title: 'Nieuws', body: tree } })
-    await publishEntry(admin(), SECTIONS, created.id, {})
-    expect((await getPublicEntry(admin(), SECTIONS, created.id)).data.body).toEqual(tree)
-
-    const refused = async (nodes: unknown[]) => {
-      try {
-        await createEntry(admin(), SECTIONS, { data: { title: 'Fout', body: { version: 2, nodes } } })
-      } catch (error) {
-        expect(error).toBeInstanceOf(ShadeError)
-        return ((error as ShadeError).issues ?? []).map(issue => `${issue.path}: ${issue.message}`)
-      }
-      throw new Error('saved')
-    }
-    // A field the entry doesn't have, the visitor outside a server island, a source that doesn't exist or refuses its
-    // parameters, and a field its items don't have.
-    expect(await refused([text('a', path('entry', 'price'))])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.value/)])
-    expect(await refused([text('b', path('visitor', 'name'))])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.value/)])
-    expect(await refused([{ ...posts, source: { kind: 'literal', value: { source: 'collection:nope' } } }])).not.toEqual([])
-    expect(await refused([{ ...posts, source: { kind: 'literal', value: { source: 'collection:entry-probe-posts', parameters: { limit: 500 } } } }])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.source\.value\.parameters\.limit: Posts: /)])
-    expect(await refused([{ ...posts, children: [text('price', path('post', 'price'))] }])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.children\.0\.value/)])
-
-    // The types: what may be empty may be nothing; an item has its id and its own page's path.
-    const types = treeTypes(probePosts.fields)
-    expect(types.entry!.fields).toMatchObject({ title: { kind: 'text' }, date: { kind: 'optional', type: { kind: 'date' } }, image: { kind: 'optional', type: { kind: 'image' } }, body: { kind: 'optional', type: { kind: 'richtext' } } })
-    expect(types.sources!({ source: 'collection:entry-probe-posts' })).toEqual(sourceItemType(probePosts.fields))
-    expect(types.sources!({ source: 'collection:nope' })).toBeUndefined()
-    // An item template's entry is the item it is shown for (decision 0013); a source that is gone gives nothing.
-    expect(treeTypes(probePosts.fields, 'collection:entry-probe-posts').entry).toEqual(sourceItemType(probePosts.fields))
-    expect(treeTypes(probePosts.fields, 'collection:nope').entry).toBeUndefined()
-    expect(sourceItemValue({ id: 'p1', data: { title: 'Hallo', id: 'not this' }, path: '/blog/hallo' })).toEqual({ title: 'Hallo', id: 'p1', path: '/blog/hallo' })
-  })
-
-  it('takes islands in a tree field: the visitor in a server island, state and actions in a client island (editor plan C4b)', async () => {
-    const path = (root: string, ...keys: string[]) => ({ type: 'path', root, keys })
-    const text = (id: string, value: unknown) => ({ id, type: 'text', value })
-    const greeting = {
-      id: 'greeting',
-      type: 'island',
-      render: 'server',
-      children: [{
-        id: 'signed-in',
-        type: 'if',
-        condition: { kind: 'binding', expression: path('visitor', 'signedIn') },
-        then: [{ id: 'hello', type: 'element', tag: 'p', children: [text('hello-name', { kind: 'binding', expression: path('visitor', 'name') })] }],
-        else: [{ id: 'sign-in', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/account' } }, children: [text('sign-in-text', { kind: 'literal', value: { nl: 'Inloggen' } })] }]
-      }]
-    }
-    const button = (events: unknown[]) => ({ id: 'more', type: 'element', tag: 'button', attributes: { type: { kind: 'literal', value: 'button' } }, events, children: [text('more-text', { kind: 'literal', value: { nl: 'Meer' } })] })
-    const toggle = (events: unknown[]) => ({
-      id: 'toggle',
-      type: 'island',
-      render: 'client',
-      state: { open: { type: 'boolean', initial: { kind: 'literal', value: false } }, label: { type: 'text', initial: { kind: 'literal', value: '' } } },
-      children: [
-        button(events),
-        { id: 'shown', type: 'if', condition: { kind: 'binding', expression: path('state', 'open') }, then: [{ id: 'extra', type: 'element', tag: 'p', children: [text('extra-text', { kind: 'binding', expression: path('state', 'label') })] }] },
-        { id: 'signup', type: 'element', tag: 'form', attributes: { id: { kind: 'literal', value: 'signup' } }, children: [] }
-      ]
-    })
-    const actions = [
-      { on: 'click', actions: [
-        { action: 'toggleState', state: 'open' },
-        { action: 'setState', state: 'label', value: path('entry', 'title') },
-        { action: 'submitForm', form: 'signup' },
-        { action: 'navigate', to: { kind: 'literal', value: '/over-ons' } }
-      ] }
-    ]
-    const tree = { version: 2, nodes: [greeting, toggle(actions)] }
-    const created = await createEntry(admin(), SECTIONS, { data: { title: 'Eilanden', body: tree } })
-    await publishEntry(admin(), SECTIONS, created.id, {})
-    expect((await getPublicEntry(admin(), SECTIONS, created.id)).data.body).toEqual(tree)
-
-    const refused = async (nodes: unknown[]) => {
-      try {
-        await createEntry(admin(), SECTIONS, { data: { title: 'Fout', body: { version: 2, nodes } } })
-      } catch (error) {
-        expect(error).toBeInstanceOf(ShadeError)
-        return ((error as ShadeError).issues ?? []).map(issue => `${issue.path}: ${issue.message}`)
-      }
-      throw new Error('saved')
-    }
-    // Nothing of the account but signed in, name and email; state no one declared; a route no plugin has.
-    expect(await refused([{ ...greeting, children: [text('phone', { kind: 'binding', expression: path('visitor', 'phone') })] }])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.children\.0\.value/)])
-    expect(await refused([toggle([{ on: 'click', actions: [{ action: 'toggleState', state: 'closed' }] }])])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.children\.0\.events\.0\.actions\.0\.state: The island has no state closed/)])
-    expect(await refused([toggle([{ on: 'click', actions: [{ action: 'callRoute', plugin: 'wishlist', method: 'POST', route: '/items' }] }])])).toEqual([expect.stringMatching(/route: The plugin wishlist has no visitor route POST \/items/)])
+  it('finds a source by name for a check, and says what its settings refuse', () => {
+    const posts = findDataSource('collection:entry-probe-posts')
+    expect(posts).toMatchObject({ name: 'collection:entry-probe-posts', label: 'Posts' })
+    expect(posts).not.toHaveProperty('resolve')
+    expect(posts!.item.some(field => field.name === 'title')).toBe(true)
+    expect(findDataSource('collection:nope')).toBeUndefined()
+    // Defaults fill what is missing; a limit over the cap is refused, at its path within the parameters.
+    expect(dataSourceParameterIssues(posts!, { sort: '-publishedAt', limit: 6 })).toEqual([])
+    expect(dataSourceParameterIssues(posts!, undefined)).toEqual([])
+    expect(dataSourceParameterIssues(posts!, { limit: 500 })).toEqual([{ path: 'limit', message: expect.any(String) }])
   })
 
   it('takes plugin sources, which disappear while their plugin is off', async () => {
@@ -265,8 +140,11 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     // Where it is shown: the page's language and address, as the frontend asks for each page.
     expect((await resolveDataSource(admin(), 'events.upcoming', {}, { locale: 'en', page: '/en/agenda' }))[0]!.data).toMatchObject({ locale: 'en', page: '/en/agenda' })
 
+    expect(findDataSource('events.upcoming')?.label).toBe('Upcoming events')
+
     setPluginSwitch(['events'], [])
     expect((await listDataSources(admin())).some(source => source.name === 'events.upcoming')).toBe(false)
+    expect(findDataSource('events.upcoming')).toBeUndefined()
     await expect(resolveDataSource(admin(), 'events.upcoming', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 })

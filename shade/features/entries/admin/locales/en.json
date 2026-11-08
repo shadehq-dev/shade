@@ -27,7 +27,9 @@
       "invalidFilter": "Invalid filter",
       "invalidSort": "Invalid sort",
       "invalidContent": "Invalid content",
-      "embedRight": "Only someone who may embed HTML adds or changes an embed",
+      "fieldCheckMissing": "No plugin checks this field ({check}): it can't be saved until the plugin is installed",
+      "fieldCheckOff": "The {plugin} plugin checks this field and is switched off: switch it on to save",
+      "fieldCheckAnswer": "The {plugin} plugin gave no answer when it checked this field",
       "referencesGone": "Some referenced items no longer exist",
       "savedWhileChecked": "This was saved again while it was being checked: publish it again",
       "cannotPublishYet": "This version cannot be published yet",
@@ -143,7 +145,6 @@
       "restore": "Restore",
       "loading": "Loading…",
       "savedVersion": "Saved version",
-      "noNodes": "No content",
       "loadOlder": "Load older versions",
       "empty": "No versions yet.",
       "loadFailed": "Could not load the history",
@@ -166,38 +167,11 @@
       "removed": "Removed",
       "moved": "Moved",
       "changed": "Changed",
-      "style": "style",
-      "nodes": {
-        "text": "Text",
-        "if": "Show if",
-        "each": "Repeat",
-        "island": "Interactive part",
-        "embed": "Embedded HTML",
-        "slot": "Slot",
-        "component": "Component",
-        "element": "Element"
-      },
-      "fields": {
-        "value": "text",
-        "valueIn": "text ({language})",
-        "tag": "element type",
-        "classes": "style",
-        "events": "actions",
-        "condition": "condition",
-        "source": "what it repeats",
-        "item": "item name",
-        "index": "position name",
-        "key": "key",
-        "variant": "variant",
-        "component": "component",
-        "render": "where it runs",
-        "locks": "locks",
-        "html": "HTML",
-        "name": "name",
-        "state": "values"
-      },
-      "more": "And {count} more changes.",
-      "treeNote": "Styles and animations are kept with the site, not in versions: publishing puts their latest state live."
+      "more": "And {count} more changes."
+    },
+    "json": {
+      "summary": "{kb} KB, kept by the {plugin} plugin",
+      "empty": "Nothing yet. The {plugin} plugin fills this in."
     },
     "tree": {
       "summary": "{count} part, built in the visual editor | {count} parts, built in the visual editor",

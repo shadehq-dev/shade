@@ -13,7 +13,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "SHADE for any framework: the typed read client, the theme as CSS (decision 0017) and the website editor's canvas (decision 0021).",
+  "description": "SHADE for any framework: the typed read client (decision 0017); with the website editor's packages, a site's pages, the theme as CSS and the editor's canvas (decision 0021).",
   "exports": {
     ".": "./src/index.ts",
     "./canvas": "./src/canvas.ts",
@@ -21,13 +21,32 @@
     "./user": "./src/user.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
   "dependencies": {
-    "@shadestack/core": "workspace:*",
+    "@shadestack/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@shadestack/interactions": "^0.1.0",
+    "@shadestack/render": "^0.1.0",
+    "@shadestack/tree": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@shadestack/interactions": {
+      "optional": true
+    },
+    "@shadestack/render": {
+      "optional": true
+    },
+    "@shadestack/tree": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
     "@shadestack/interactions": "workspace:*",
     "@shadestack/render": "workspace:*",
     "@shadestack/tree": "workspace:*"

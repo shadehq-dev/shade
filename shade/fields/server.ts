@@ -5,6 +5,7 @@ import { emailsServer } from './emails/server'
 import { fileServer } from './file/server'
 import { groupServer } from './group/server'
 import { imageServer } from './image/server'
+import { jsonServer } from './json/server'
 import { linkServer } from './link/server'
 import { numberServer } from './number/server'
 import { relationServer } from './relation/server'
@@ -16,7 +17,6 @@ import { slugServer } from './slug/server'
 import { textServer } from './text/server'
 import { textareaServer } from './textarea/server'
 import { toggleServer } from './toggle/server'
-import { treeServer } from './tree/server'
 import { urlServer } from './url/server'
 
 /** Every field type's server part, by kind. */
@@ -38,7 +38,7 @@ const SERVER_FIELD_TYPES: { readonly [K in FieldKind]: ServerFieldType<FieldOf<K
   relation: relationServer,
   group: groupServer,
   repeater: repeaterServer,
-  tree: treeServer
+  json: jsonServer
 }
 
 /** The server part of `field`'s type, without narrowing. */

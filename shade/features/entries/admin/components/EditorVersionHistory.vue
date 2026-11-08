@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import { summarizeChanges, type ChangedNode } from '@shadestack/tree'
-import { asNodeTree, emptyNodeTree, isNodeTree } from '../../../../fields'
 import type { Paginated } from '../../../../kernel/common'
-import { diffEntryData, type FieldChange } from '../../shared/diff'
-import type { FieldDescriptor } from '../../../../fields'
+import type { FieldChange, ValueChange } from '../../shared/diff'
 
 /** What an entry's history returns (`EntryVersionSummary`). */
 interface VersionSummary {
@@ -13,20 +10,15 @@ interface VersionSummary {
   createdAt: string
 }
 
-/** A loaded version: `data` (whose `content` holds a tree when present), or `content` alone. */
-interface LoadedVersion {
-  id: string
-  content?: unknown
-  data?: Record<string, unknown>
-}
-
 /**
- * Version history slide-over for collection entries: newest first, an outline of each version's tree
- * (when it has one) and "Restore", which copies that version into a new one (history is never rewritten). Uses the
- * editor's `baseVersionId` for the conflict guard; without it, the newest version in the list.
+ * Version history slide-over for collection entries: newest first, an outline of what each version's json fields hold
+ * (as the plugins checking them describe it, when they do) and "Restore", which copies that version into a new one
+ * (history is never rewritten). Uses the editor's `baseVersionId` for the conflict guard; without it, the newest
+ * version in the list.
  *
- * Opening an older version also compares it with the newest one ("changes since this version"): field by field
- * with `fields`, node by node otherwise. Versions load in `language`, the language being edited, so translated text is compared too.
+ * Opening an older version also compares it with the newest one ("changes since this version"), field by field on the
+ * server (`compareEntryVersions`). Versions are compared in `language`, the language being edited, so translated text
+ * is compared too.
  */
 const props = defineProps<{
   /** API path of the entry, e.g. `/api/collections/team-members/<id>`. */
@@ -35,8 +27,6 @@ const props = defineProps<{
   baseVersionId?: string | null
   /** Whether the editor may restore (the collection's update permission). */
   canRestore: boolean
-  /** The collection's fields, to compare versions field by field. Without them only the trees are compared. */
-  fields?: readonly FieldDescriptor[]
   /** The language being edited; null or missing for the default language. */
   language?: string | null
   /**
@@ -74,47 +64,27 @@ watch(open, (isOpen) => {
 
 const hasMore = computed(() => versions.value.items.length < versions.value.total)
 
-// An opened version: its tree's top nodes as an outline (tag or component, and their first words) and, for older versions, what changed
-// since. Versions never change, so loaded ones are kept while the panel is open.
+// An opened version: what its json fields hold as an outline (everything in them, compared with an empty entry) and,
+// for older versions, what changed since. Versions never change, so loaded ones are kept while the panel is open.
 const expanded = ref<string | null>(null)
-const previews = ref<Record<string, ChangedNode[] | null>>({})
+const previews = ref<Record<string, ValueChange[] | null>>({})
 const comparisons = ref<Record<string, FieldChange[]>>({})
-let loadedVersions = new Map<string, Promise<LoadedVersion>>()
 
 function reset() {
   expanded.value = null
   previews.value = {}
   comparisons.value = {}
-  loadedVersions = new Map()
 }
 
-function fetchVersion(id: string): Promise<LoadedVersion> {
-  let loaded = loadedVersions.get(id)
-  if (!loaded) {
-    loaded = $fetch<LoadedVersion>(`${base.value}/versions/${id}`, { query: props.language ? { locale: props.language } : {} })
-    loaded.catch(() => loadedVersions.delete(id))
-    loadedVersions.set(id, loaded)
-  }
-  return loaded
+/** What changed from `since` (none: an empty entry) to the version `id`, field by field. */
+function changesOf(id: string, since?: string): Promise<FieldChange[]> {
+  return $fetch<FieldChange[]>(`${base.value}/versions/${id}/changes`, { query: { ...(since ? { since } : {}), ...(props.language ? { locale: props.language } : {}) } })
 }
 
-/** A version's tree (decision 0014), or null when it has none. */
-function contentOf(version: LoadedVersion): unknown {
-  const content = version.content ?? version.data?.content
-  return isNodeTree(content) ? content : null
-}
-
-/** A version's top nodes, for the outline (everything added to an empty tree lists them); null when it has no tree. */
-function outlineOf(version: LoadedVersion): ChangedNode[] | null {
-  const content = contentOf(version)
-  return content === null ? null : summarizeChanges(emptyNodeTree(), asNodeTree(content), locale.value).changes.map(change => change.node)
-}
-
-function compare(before: LoadedVersion, after: LoadedVersion): FieldChange[] {
-  if (props.fields) return diffEntryData(props.fields, before.data ?? {}, after.data ?? {}, locale.value)
-  // Node by node (`diffTrees`), so the history shows every change a review would.
-  const { changes, more } = summarizeChanges(asNodeTree(contentOf(before)), asNodeTree(contentOf(after)), locale.value)
-  return changes.length ? [{ kind: 'tree', path: ['content'], labels: [], changes, more }] : []
+/** A version's outline: the parts its json fields hold; null when none of them is described. */
+function outlineOf(changes: FieldChange[]): ValueChange[] | null {
+  const values = changes.flatMap(change => (change.kind === 'value' ? change.changes : []))
+  return values.length ? values : null
 }
 
 async function toggle(version: VersionSummary) {
@@ -122,23 +92,19 @@ async function toggle(version: VersionSummary) {
   if (!expanded.value || previews.value[version.id] !== undefined) return
   const latest = versions.value.items[0]
   try {
-    const [loaded, newest] = await Promise.all([
-      fetchVersion(version.id),
-      latest && latest.id !== version.id ? fetchVersion(latest.id) : null
+    const [held, since] = await Promise.all([
+      changesOf(version.id),
+      latest && latest.id !== version.id ? changesOf(latest.id, version.id) : null
     ])
-    if (newest) comparisons.value[version.id] = compare(loaded, newest)
-    previews.value[version.id] = outlineOf(loaded)
+    if (since) comparisons.value[version.id] = since
+    previews.value[version.id] = outlineOf(held)
   } catch (error) {
     toast.add({ title: t('entries.history.versionLoadFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
-/** An outlined node as the change lists name it: an element's tag, a component's name, or what it is. */
-function nodeLabel(node: ChangedNode): string {
-  if (node.type === 'element') return `<${node.tag}>`
-  if (node.type === 'component') return node.component ?? ''
-  return t(`entries.changes.nodes.${node.type}`)
-}
+/** An outlined part as its plugin names it (decision 0029: by its key when the admin has it). */
+const labelOf = (part: ValueChange) => keyedServerMessage(part.label.message, part.label)
 
 async function restore(version: VersionSummary) {
   const ok = await confirm({
@@ -229,12 +195,9 @@ async function restore(version: VersionSummary) {
                   <li v-if="previews[version.id] === null" class="text-muted">
                     {{ version.note ?? t('entries.history.savedVersion') }}
                   </li>
-                  <li v-else-if="!previews[version.id]!.length" class="text-muted">
-                    {{ t('entries.history.noNodes') }}
-                  </li>
-                  <li v-for="node in previews[version.id] ?? []" :key="node.id" class="flex items-center gap-2">
-                    <span class="font-medium">{{ nodeLabel(node) }}</span>
-                    <span v-if="node.text" class="truncate text-muted">{{ node.text }}</span>
+                  <li v-for="(part, at) in previews[version.id] ?? []" :key="at" class="flex items-center gap-2">
+                    <span class="font-medium">{{ labelOf(part) }}</span>
+                    <span v-if="part.excerpt" class="truncate text-muted">{{ part.excerpt }}</span>
                   </li>
                 </ol>
               </section>

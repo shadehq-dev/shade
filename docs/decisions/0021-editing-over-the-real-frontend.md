@@ -5,6 +5,10 @@
 route renders with the new renderer before C9, its renders come from the frontend's own server, and the old blocks
 render on it as code components, pulled forward from C5.
 
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 7; Dimitri, 7 November 2026): the canvas protocol leaves core for the editor's side, `@shadestack/tree/canvas` (`packages/tree/src/canvas.ts`), its node ids the tree's own `NodeId`; core keeps preview tokens and links. `@shadestack/client/canvas` imports it from there (the tree is the client's optional peer), and the plugin SDK no longer gives its names. The tree already depends on zod, which the protocol's schemas use, so no package gained a dependency. Step 5's note below is superseded.
+
+*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 5; Dimitri, 7 November 2026): the canvas protocol stays core's (`shade/features/preview/shared/canvas.ts`), with its node ids written there as the tree's `NodeId` takes them (1 to 64 url-safe characters, no member of `Object.prototype`), so core's protocol needs no tree package; a test in `@shadestack/client` holds the two equal, and the tree's operations check every id again as the canvas applies them. The canvas (`@shadestack/client/canvas`) needs `@shadestack/tree` and `@shadestack/interactions`, the client's optional peers ([0017](0017-frontends-and-the-rendering-core.md)).
+
 *Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C3's `styles` message (done since C3b) and the starter components replacing the blocks' code components (done in C5b); code components' typed properties stay open.
 
 *Amended* on 27 October 2026 (editor plan C2): the editor changes the tree. The structure panel adds, moves, copies, pastes, duplicates and removes blocks with undo and redo, each change sent to the canvas as a patch (point 2), and Save makes a new draft with the page's `baseVersionId`, refused when someone saved meanwhile. A plugin's compiled screen changes blocks through the admin host's `useBlockOperations`, on the admin's block registry; pasted blocks get new ids and are checked as any insert (`pasteBlockNodes`). Blocks only, until C4 and C5.
@@ -67,8 +71,8 @@ What was there before C1:
    operations refuse, makes the canvas ask for the whole tree (`resync`). Rendering on the server keeps one way
    for every framework, with the same sanitising and data as the live site. What needs no render (the colour mode,
    a breakpoint's width) changes in the browser at once.
-3. **The canvas protocol is version 2 of the preview bridge** (`shade/features/preview/shared/canvas.ts`, in the
-   plugin SDK's shared entry): `tree`, `patch`, `select`, `hover`, `scroll-to`, `mode` and `token` from the admin;
+3. **The canvas protocol is version 2 of the preview bridge** (`@shadestack/tree/canvas`; core's, in the plugin SDK's
+   shared entry, until 7 November 2026): `tree`, `patch`, `select`, `hover`, `scroll-to`, `mode` and `token` from the admin;
    `ready`, `select`, `hover`, `rendered`, `resync` and `error` from the canvas. Nodes are addressed by id, with the
    component instances around them. A click in the canvas selects the outermost component instance around the
    element, else its node; inside the canvas nothing navigates or submits. The origin rules are version 1's.
