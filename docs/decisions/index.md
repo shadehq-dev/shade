@@ -63,6 +63,8 @@ names keep the words they were written with.
 | [0027](0027-a-system-actor.md) | A system actor | Accepted |
 | [0028](0028-more-capabilities-for-untrusted-plugins.md) | More capabilities for untrusted plugins | Accepted |
 | [0029](0029-error-messages-by-key.md) | Error messages by key | Accepted |
+| [0030](0030-long-lived-connections-for-plugin-processes.md) | Long-lived connections for plugin processes | Proposed |
+| [0031](0031-two-way-connections-with-visitors.md) | Two-way connections with visitors | Proposed |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
