@@ -250,7 +250,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
 
   it('hands an approved declaration to the host, as trusted; a host that is down does not undo the approval (step H5)', async () => {
     const memory = memoryServiceHost()
-    const withHost = () => ({ ...as(ann), host: memory.host })
+    const withHost = () => ({ ...as(ann), serviceHost: memory.serviceHost })
     await registerService(as(ann), { declaration: declaration() })
     const { hostError, token } = await approveService(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
     expect(hostError).toBeUndefined()

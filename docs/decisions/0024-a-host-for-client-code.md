@@ -52,7 +52,7 @@ separate host.
      and `services.manage`, admins only; each step is audited (`services.register`, `services.approve`,
      `services.revoke`, `services.start`, `services.stop`), and approving and revoking raise the `services` security
      alert.
-   - SHADE reaches the host through a port of its own, `ServiceHost` (`ctx.host`), set when `SHADE_SERVICES_URL` and
+   - SHADE reaches the host through a port of its own, `ServiceHost` (`ctx.serviceHost`), set when `SHADE_SERVICES_URL` and
      `SHADE_SERVICES_TOKEN` are (both or neither, read only by `config.ts`). Its adapter, `host`, lives in
      `apps/api/src/orchestrators/host.ts`, so core names no host. Without a host, services are approved but never run
      or called.

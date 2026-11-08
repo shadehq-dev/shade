@@ -8,7 +8,7 @@ import { ServiceHostError, type HostedService, type PersonalDataSubject, type Se
  */
 
 export interface MemoryServiceHost {
-  host: ServiceHost
+  serviceHost: ServiceHost
   /** The services it holds, by name, with whether each was registered as trusted. */
   services: Map<string, HostedService & { trusted: boolean, declaration: unknown }>
   /** The token on SHADE's API the last start of each service brought (step H6), by name. */
@@ -38,7 +38,7 @@ export function memoryServiceHost(): MemoryServiceHost {
   const samples: MemoryServiceHost['samples'] = new Map()
   let failure: ServiceHostError | undefined
   const state: MemoryServiceHost = {
-    host: undefined as unknown as ServiceHost,
+    serviceHost: undefined as unknown as ServiceHost,
     services,
     calls,
     personal,
@@ -70,7 +70,7 @@ export function memoryServiceHost(): MemoryServiceHost {
   /** The keys a subject names: its address, or its user ids. */
   const keysOf = (subject: PersonalDataSubject) => ('email' in subject ? [subject.email] : subject.userIds)
 
-  state.host = {
+  state.serviceHost = {
     list: async () => {
       check()
       return [...services.values()].map(view)

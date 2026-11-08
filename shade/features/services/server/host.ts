@@ -10,7 +10,7 @@ import { ServiceLogsQuery, ServiceMetricsQuery, ServiceName, type ServiceHostSta
 import { services } from './services.sql'
 
 /*
- * The client's services on the host (decision 0024; shade-services plan step H5): `ctx.host`, the port the API sets
+ * The client's services on the host (decision 0024; shade-services plan step H5): `ctx.serviceHost`, the port the API sets
  * when `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` are (its adapter, `apps/api/src/orchestrators/host.ts`).
  * Approving a service registers its declaration there and revoking takes it off (services.ts); an admin starts and
  * stops it from the Services screen (`services.manage`, audited `services.start` and `services.stop`). Without a host,
@@ -44,8 +44,8 @@ export function hostRefusal(error: unknown, name: string): unknown {
 
 /** The host, or CONFLICT when this instance has none. */
 export function hostOf(ctx: ServiceContext): ServiceHost {
-  if (!ctx.host) throw conflict({ key: 'services.errors.noHost' }, 'No host is set up for services: set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN')
-  return ctx.host
+  if (!ctx.serviceHost) throw conflict({ key: 'services.errors.noHost' }, 'No host is set up for services: set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN')
+  return ctx.serviceHost
 }
 
 /** An approved service's row, or NOT_FOUND, or CONFLICT unless it is approved. */
@@ -62,9 +62,9 @@ export async function approvedService(db: DbOrTx, name: string): Promise<typeof 
  */
 export async function serviceHostState(ctx: ServiceContext): Promise<ServiceHostState> {
   assertCan(ctx.actor, 'services.read')
-  if (!ctx.host) return { configured: false }
+  if (!ctx.serviceHost) return { configured: false }
   try {
-    const list = await ctx.host.list()
+    const list = await ctx.serviceHost.list()
     return { configured: true, reachable: true, services: Object.fromEntries(list.map(service => [service.name, service])) }
   } catch (error) {
     if (!(error instanceof ServiceHostError)) throw error

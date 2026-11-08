@@ -47,7 +47,7 @@ signing in again, audited, and it gets a token of its own. Nothing runs one yet:
 `none`, `compose` and `coolify`, comes with step H3, and so does the `Orchestrator` port itself.
 
 *Amended* on 4 November 2026 (shade-services plan step H5, [0024](0024-a-host-for-client-code.md)): point 9's adapter
-`host` is built, for the client's services, behind a port of its own (`ServiceHost`, `ctx.host`) rather than the side
+`host` is built, for the client's services, behind a port of its own (`ServiceHost`, `ctx.serviceHost`) rather than the side
 containers' `Orchestrator`, which stays to be built with them. It is chosen by its address and token,
 `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` (both or neither), not by `SHADE_ORCHESTRATOR`; it lives in
 `apps/api/src/orchestrators/host.ts`, so core names no host. Approving a service registers it with the host; an admin

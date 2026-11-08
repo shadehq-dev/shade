@@ -60,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     ...memoryCoordination(manualClock(Date.now())),
-    ...(withHost ? { host: memory.host } : {})
+    ...(withHost ? { serviceHost: memory.serviceHost } : {})
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const asAnn = () => context({ id: ann.id, role: 'admin', name: 'Ann' })
@@ -164,8 +164,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
 
     // Revoked while the host starts it: the new token is deleted and the host is asked to stop it.
     await test.db.update(services).set({ approvedBy: ann.id })
-    const start = memory.host.start
-    memory.host.start = async (name, token) => {
+    const start = memory.serviceHost.start
+    memory.serviceHost.start = async (name, token) => {
       const started = await start(name, token)
       await test.db.update(services).set({ status: 'revoked' }).where(eq(services.name, name))
       return started
@@ -321,13 +321,13 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
       memory.kept.set('model', new Map([[user!.id, [{ quote: 12 }]]]))
       // When the service is asked to erase, nothing of SHADE's went yet.
       const accountsWhenAsked: number[] = []
-      const personalData = memory.host.personalData
-      memory.host.personalData = (async (name: string, operation: 'find' | 'erase', subject: { email: string }) => {
+      const personalData = memory.serviceHost.personalData
+      memory.serviceHost.personalData = (async (name: string, operation: 'find' | 'erase', subject: { email: string }) => {
         if (operation === 'erase') {
           accountsWhenAsked.push((await test.db.select({ id: users.id }).from(users)).length)
         }
         return (personalData as (n: string, o: 'find' | 'erase', s: { email: string }) => Promise<unknown>)(name, operation, subject)
-      }) as typeof memory.host.personalData
+      }) as typeof memory.serviceHost.personalData
 
       // The service fails: the erase stops, and the account and its data stay.
       memory.failNext(new ServiceHostError('BAD_GATEWAY', 'model answered 500'))
