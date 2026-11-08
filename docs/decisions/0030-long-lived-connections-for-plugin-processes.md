@@ -1,8 +1,10 @@
 # 0030 — Long-lived connections for plugin processes
 
 **Status: Proposed** (7 November 2026). Builds on [0008](0008-one-capabilities-declaration.md) (one capabilities
-declaration; point 3, every outbound host declared) and [0010](0010-services-shade-gives-plugins.md) (processes on the
-worker, outgoing calls through `pluginFetch`). Written ahead of its first user, so the design is ready when a client
+declaration; point 3, every outbound host declared) and [0010](0010-services-shade-gives-plugins.md) (point 16,
+processes on the worker; point 26, thread tasks; outgoing calls through `pluginFetch`). Once accepted, it amends
+[0008](0008-one-capabilities-declaration.md) (the capabilities table) and [0010](0010-services-shade-gives-plugins.md)
+(a point beside 16) in the pull request that builds it. Written ahead of its first user, so the design is ready when a client
 needs it; nothing is built until then.
 
 ## Context
@@ -14,15 +16,19 @@ Some client systems need a connection that stays open: a broker or device feed o
 exchange's price stream, a chat service, an event stream (`text/event-stream`) that runs for hours. None of these fit
 a 10-second call. A trusted plugin runs in SHADE's process and could open such a connection with a library of its own,
 but that would pass by the gate: no address checks, nothing on the consent screen, no limits. Processes
-(`kernel/processes/supervisor.ts`) already give long-running work a home: supervised on the worker, restarted with
-backoff, one instance across workers on a Redis lease, a heap limit and a heartbeat.
+(`kernel/processes/supervisor.ts`, [0010](0010-services-shade-gives-plugins.md) point 16) already give long-running
+work a home: supervised on the worker container role, each in a worker thread with a heap limit (`memoryMb`, 64 to
+256, within `SHADE_PROCESSES_MEMORY_MB`) and a heartbeat every 5 seconds, restarted with backoff, a singleton once per
+instance on a Redis lease. Thread tasks (`kernel/plugins/thread-tasks.ts`, point 26) use the same worker-thread
+machinery for bounded work, at most a minute per run, in any container role; a connection that stays open for hours
+does not fit them.
 
 ## Decision
 1. **A new capability, `connections`**, for trusted plugins' processes only. Its declaration names each host and
    protocol: `wss://` (WebSocket) and `https://` streams (event streams, long responses read as a stream). The
    consent screen and the Plugins page show them, as `network` hosts are shown.
-2. **One way to open them**: `ctx.connections.open(url, options)` inside a process, never in a route, a schedule or the
-   sandbox. It goes through the same address rules as `pluginFetch` (declared host, public address checked and pinned,
+2. **One way to open them**: `ctx.connections.open(url, options)` inside a process, never in a route, a schedule, a thread
+   task or the sandbox. It goes through the same address rules as `pluginFetch` (`kernel/outbound.ts`) (declared host, public address checked and pinned,
    TLS checked against the name, no redirect on a WebSocket upgrade), so there is still one set of rules for leaving
    SHADE.
 3. **Limits per connection**, set by SHADE: a message or chunk at most 1 MB, a rate of incoming data the process must
@@ -32,15 +38,21 @@ backoff, one instance across workers on a Redis lease, a heap limit and a heartb
    restarted), the plugin gets `open`, `message`, `closed` and `failed` events, and the Plugins page shows each
    connection's state next to its process.
 5. **Not for untrusted plugins**: the sandbox has no processes; an untrusted plugin keeps request-and-answer calls only.
-6. **Raw TCP, SMTP, FTP and database protocols stay out.** A client system that needs them (an ERP over a VPN, SOAP
-   over a private network) gets a client service on shade-host ([0024](0024-a-host-for-client-code.md)), which talks to
-   SHADE over its API.
+6. **Raw TCP, SMTP, FTP and database protocols stay out.** A client service on shade-services
+   ([0024](0024-a-host-for-client-code.md)) doesn't get them either: its outgoing calls pass the host's egress, to
+   declared public hosts on port 443 only (point 7 there). It can hold a long-lived connection over 443 in a language
+   of its own, and a trusted plugin reaches it with `callService` (its `services` capability). A client system that
+   needs another protocol or a private network (an ERP over a VPN, SOAP inside the client's network) needs a decision
+   of its own, on shade-services' egress, not this capability.
 
 ## Rejected alternatives
 - **Letting trusted plugins open sockets themselves**: works, but bypasses the address rules, the consent screen and
   every limit; reviewing each plugin's network code by hand doesn't scale.
 - **Raising `pluginFetch`'s timeout and size**: a stream is not a long call; it needs reconnecting, backpressure and
   per-message limits that a single call has no place for.
+- **Opening them in a thread task** ([0010](0010-services-shade-gives-plugins.md) point 26): a thread task runs at
+  most a minute and is terminated when it returns; a connection needs a home that lasts and is restarted, which is
+  what a process is. The connections reuse the process threads' machinery, which thread tasks already share.
 - **Allowing it in routes**: a route answers a request in seconds; a connection held by a route would die with the
   container role's request handling and multiply per container.
 
