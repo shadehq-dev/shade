@@ -1,0 +1,128 @@
+# 0032 — Features as locked boxes
+
+**Status: Proposed** (9 November 2026). Builds on [0004](0004-the-code-and-the-api.md) (point 5, layers; point 6,
+front doors; point 7, inverting a dependency; points 8 and 9, the architecture test and its baseline) and
+[0010](0010-services-shade-gives-plugins.md) (point 2, dormant until used; point 23, health per plugin). Once
+accepted, it amends [0004](0004-the-code-and-the-api.md) (points 6, 8 and 9, and a point on tables, the feature
+manifest and the switch) and [0019](0019-errors-alerts-and-security-testing.md) (point 7, a health rule for features)
+in the pull requests that build it. Nothing is built yet.
+
+## Context
+Core's parts live in `shade/features/<name>/` and are entered through front doors (`index.ts`, `server/index.ts`,
+`shared/index.ts`). The architecture test (`test/scripts/architecture/architecture.test.ts`, on
+`scripts/architecture/check.ts` and the map in `scripts/architecture/map.ts`) refuses an import against the layers,
+past a front door or into a new cycle. What still breaks the rules is listed in `scripts/architecture/baseline.json`:
+on 9 November 2026, 0 layer lines, 0 cycles and 11 imports past a front door (13 on 20 October):
+- four into `fields/server.ts` (from `features/entries/server/filters.ts`, `mapping.ts`, `refs.ts` and
+  `translations.ts`) and one into `fields/textarea/shared.ts` (`translations.ts`);
+- four into consent (`features/consent/shared/consent.ts` from `features/forms/server/forms.sql.ts`,
+  `features/forms/shared/forms.ts` and `features/publishing/shared/public.ts`; `features/consent/server/consent.ts`
+  from `features/publishing/server/public.ts`);
+- one into `features/media/server/media.ts` (from `features/ai/server/mcp/tools.ts`) and one into
+  `features/team/server/team.ts` (from `features/publishing/server/schedules.ts`).
+
+The import check covers code, not data. A part's front door may export its tables (`features/audit/server/index.ts`
+exports `auditLog`, `features/team/server/index.ts` exports `teamMembers` and `apiTokens`, `features/media/server/index.ts`
+exports `media`, `features/entries/server/index.ts` exports `forms`), and about 25 service files outside their owner
+read or join them: `features/publishing/server/{releases,reviews,schedules}.ts`, most of
+`features/plugin-manager/server/` and `features/entries/server/versions.ts` join `team_members`; the alerts of
+`features/plugin-manager`, `features/services`, `features/team` and `features/users` (`server/alerts.ts`) and
+`features/retention/server/retention.ts` read `audit_log`; `features/entries/server/{alt-text,refs}.ts` read `media`;
+`features/forms/server/{forms,deliveries}.ts` read the entries' `forms` table. Fourteen `*.sql.ts` files point a
+foreign key at another part's table, nearly all at `team_members` (kept in `shade/kernel/identity/identity.sql.ts`,
+re-exported by the team).
+
+Parts already talk through events where no answer is needed: the hooks a part declares in its `server/hooks.ts`
+(`features/entries/server/hooks.ts`: `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`, `onEntryDelete`; also
+errors, media, paths and the plugin manager), run after the change commits. A plugin's manifest says what it provides
+and needs (0007, 0008); core's own features have no such declaration: the map says which parts a part may use, not
+what it provides. Every feature is always on. A plugin that keeps failing is shown in its health and raises an alert
+(`features/plugin-manager/server/health.ts`, [0010](0010-services-shade-gives-plugins.md) point 23), and an untrusted
+plugin the sandbox's watchdog stops is switched off (`stopUntrustedPlugin`, audit `plugins.limit`,
+`features/plugin-manager/server/untrusted.ts`); a core feature that keeps failing has nothing like it.
+
+## Decision
+1. **The front-door baseline goes to zero and stays there.** The 11 `door` lines are fixed: the fields' server
+   lookups (`fields/server.ts`, which is no front door) and the textarea's `linesOf` get a front door of the fields,
+   consent gets the `shared/index.ts` and `server/index.ts` it lacks today (it has only `consent.ts` and
+   `manifest.ts`), and the media and team functions are exported through their `server/index.ts`. Then `baseline.json` lists nothing, and the test refuses any line added
+   to it (no new baseline entry, even with `--init`, without a change to this record).
+2. **Each feature owns its tables.** Only its own services read, write or join them. Another part asks through the
+   owner's services: a name for an id (`teamMemberNames(ids)`), a check (`mediaExists(ids)`), the audit entries an
+   alert counts (`countAuditEntries(filter)`). Two things stay allowed:
+   - **a foreign key** from another part's `*.sql.ts` to a table's primary key, so the database keeps the reference
+     whole (most point at `team_members`); the owner declares which tables may be referenced this way;
+   - **`shade/exports/tables.ts`**, which gathers every table for the plugin SDK, the apps and the tests, never for
+     core's parts (as today).
+   A front door stops exporting tables that may not be referenced. The architecture test gains a table check: an
+   import of another part's table outside a `*.sql.ts` file fails, as an import past a front door does, with its own
+   baseline section that only shrinks.
+3. **Events where the caller needs no answer.** A part that only tells others something happened fires a hook (the
+   existing `HookPayloads` and runner, after commit), instead of calling into them. A call stays a call where the caller
+   needs the answer in its transaction (a publish check, a permission, a usage question through `features/usage`).
+4. **A feature manifest inside core**, the same idea as a plugin's: each feature's `server/manifest.ts` (21 of the 29
+   features have one today, where they declare their part of the plugin manifest) also says what it **provides** (services at its front door, routes, hooks it fires, admin
+   screens, schedules, queues), what it **needs** (other parts' front doors, kernel ports) and which **tables** it owns
+   and which of them may be referenced. The architecture test checks the code against it: an import of a front door
+   the feature doesn't list in `needs`, or a table it doesn't own, fails. `scripts/architecture/map.ts` keeps the
+   layers; the manifest adds the detail per feature.
+5. **A switch per feature.** A feature the manifest marks optional can be off for an instance: no routes, no admin
+   screens, no schedules, queues or hooks. Off is a setting (audited, announced to every container as the plugin
+   switch is, [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)), not a build option; its tables and
+   rows stay. The kernel and the parts everything relies on (team, audit, settings, errors, privacy, retention) are
+   never optional. This gives kill switches that need no deploy: an operator can turn off a feature that misbehaves.
+6. **A fault boundary per feature.** A feature's schedules, queued jobs and hooks are counted as a plugin's are: one
+   that keeps failing (the same thresholds as [0010](0010-services-shade-gives-plugins.md) point 23: a failed last
+   run, 10 or more errors in an hour, jobs that gave up) is paused (its background work stops; its routes answer
+   `UNAVAILABLE` for an optional feature), shown in health beside the plugins, and raises an alert (a `feature-health`
+   rule, [0019](0019-errors-alerts-and-security-testing.md) point 7). An admin resumes it; the rest keeps running.
+   A required feature is never paused, only reported.
+7. **In two phases.** Points 1 and 2 first (each its own pull request: the doors, then the table check with its
+   baseline, then the service calls that empty it). Points 3 to 6 after, once the tables are owned: the manifest
+   first, the switch and fault boundary on top of it.
+
+## Rejected alternatives
+- **Separate packages per feature**: the strongest boundary, but every feature would need its own build, version and
+  release, for one team and one image ([0004](0004-the-code-and-the-api.md) point 3, one core package). The checks give
+  the same boundary inside one package.
+- **A schema per feature in Postgres** (`audit.audit_log`, with grants per schema): enforces table ownership in the
+  database, but every query and migration would change, and core's parts share one connection and role, so a grant
+  would protect nothing at runtime. The import check catches the same thing at review time.
+- **Forbidding foreign keys across features**: the database would no longer keep references whole (a deleted team
+  member leaving rows that point nowhere); a foreign key is a promise about one column, not a read.
+- **Events for everything**: a caller that needs an answer in its transaction (a check that can refuse a publish)
+  can't wait for an event after commit.
+- **Feature flags as build options or environment variables**: switching would need a deploy, and every instance
+  runs the same image ([0002](0002-an-instance-anywhere-docker-runs.md) point 5).
+
+## Threat model
+| Threat | Mitigation | Test |
+| --- | --- | --- |
+| A part reading another part's personal data around its owner's checks (a join on `team_members`, the audit log) | Tables read only by their owner's services, each starting with its permission check; the table check in the architecture test | to be built |
+| A new import past a front door slipping in | The baseline is empty and may not grow; the architecture test's canary cases | `test/scripts/architecture/architecture.test.ts` (front doors); the empty baseline to be built |
+| A switched-off feature still answering | Its routes, screens, schedules, queues and hooks are not registered while off; checked after every switch | to be built |
+| An operator switching off a part security relies on (audit, errors, team) | Those parts are never optional; the switch is refused for them | to be built |
+| A paused feature hiding a security signal | Pausing is audited and alerted; required features are never paused | to be built |
+
+## Consequences
+- Each feature can be read, tested and changed on its own; what it gives and takes is written down in one place.
+- About 25 service files change to call the owner's services instead of joining its tables; some joins become two
+  queries (a list, then the names for its ids). Where that shows in a measured hot path, the owner offers a service
+  that returns the joined shape.
+- The architecture test grows a table check and a manifest check; the manifest becomes the place a new feature
+  starts from.
+- Phase one is about three days of work with tests; phase two about a week.
+
+## Open questions for Dimitri
+- Which features may be switched off? Proposed: calendars, payments, data sources, forms, webhooks, live, notify and
+  files; never the kernel, team, audit, settings, errors, privacy, retention, entries or publishing.
+- Should the team's names for an id (`createdBy` shown on versions, releases, reviews, plugins) be a service call,
+  as point 2 says, or one allowed read of `team_members`' name column, since nearly every part shows who did what?
+- Does a paused optional feature's route answer `UNAVAILABLE` (503, "try again later") or `NOT_FOUND`, as a feature
+  that is off?
+- The feature manifest in each feature's `server/manifest.ts`, or a file of its own (`feature.ts`) so the plugin
+  manifest part and the feature's own declaration stay apart?
+
+## Revisit when
+- A feature needs another's table for a report that can't be answered through services without a measured cost.
+- Core is split into packages after all: then the manifest becomes each package's public API.
