@@ -2,7 +2,7 @@
 
 # SHADE
 
-SHADE (Self-Hostable Adaptive Data Engine) runs underneath client systems. Each instance
+SHADE (Self-Hosted Adaptive Data Engine) runs underneath client systems. Each instance
 runs on its own server with its own database: editors work in an admin app, plugins add what a client's
 system needs (appointments, a shop, a client's own records), and frontends in any framework (Astro, Next.js, Nuxt,
 SvelteKit, or plain HTTP) read it over the API. Whoever runs an instance owns it outright: no licence keys, no outside
