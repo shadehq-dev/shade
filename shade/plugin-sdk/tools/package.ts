@@ -94,7 +94,7 @@ export function directNetworkCalls(dir: string, inputs: readonly string[]): stri
  * user route's context, `userRouteContext`; a context made for any plugin, `pluginContext`) and seeds core's
  * tables; `test-database` points at SHADE's test server. A plugin's tests (`*.test.ts`) and browser tests (`e2e/`) use
  * them; the code it ships never does. This is a lint, for the imports as written (a name put together at run time
- * passes it); the API's module hooks refuse the import itself for a server package (apps/api/src/plugin-hooks.mjs).
+ * passes it); the API's module hooks refuse the import itself for a server package (apps/api/src/plugins/plugin-modules.ts).
  */
 const TEST_ENTRIES = ['@shadestack/plugin-sdk/testing', '@shadestack/plugin-sdk/test-database']
 const TEST_ENTRY_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["'`](@shadestack\/plugin-sdk\/(?:testing|test-database))(?:\.[jt]s)?["'`]/

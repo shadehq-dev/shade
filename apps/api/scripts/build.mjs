@@ -7,7 +7,7 @@
 //                               NOTICE, the admin template's MIT notice (apps/admin/LICENSE, as NOTICE names it) and
 //                               third-party-licences.json, which the About screen reads (src/http/controllers/about.ts)
 // Server packages (decision 0007) run on the API's own SDK, zod and drizzle: the server is built together with
-// `plugin-hooks.mjs` and one file per shared module (`shared-modules/<name>.mjs`, src/plugins/plugin-modules.ts), with code
+// one file per shared module (`shared-modules/<name>.mjs`, src/plugins/plugin-modules.ts), with code
 // splitting, so those files and the server share one copy of everything (`chunks/`).
 import { build } from 'esbuild'
 import { spawnSync } from 'node:child_process'
@@ -45,7 +45,7 @@ export async function buildApi({ outdir = `${root}dist`, extraEntries = {} } = {
     ...common,
     splitting: true,
     chunkNames: 'chunks/[name]-[hash]',
-    entryPoints: { 'server': `${root}src/server.ts`, 'plugin-hooks': `${root}src/plugins/plugin-hooks.mjs`, 'task-thread': `${root}src/threads/task-thread.ts`, 'process-thread': `${root}src/threads/process-thread.ts`, ...sharedModules(), ...extraEntries },
+    entryPoints: { 'server': `${root}src/server.ts`, 'task-thread': `${root}src/threads/task-thread.ts`, 'process-thread': `${root}src/threads/process-thread.ts`, ...sharedModules(), ...extraEntries },
     outdir
   })
   await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts` }, outdir: `${outdir}/console` })
