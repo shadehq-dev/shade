@@ -148,6 +148,8 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   let draft: CanvasDraft | null = null
   let selected: { id: string, instance?: string | undefined, label?: string | undefined } | null = null
   let hovered: { id: string, instance?: string | undefined } | null = null
+  /** What the pointer is on: the selection shows its name only while the pointer is on it (or inside it). */
+  let pointer: Node | null = null
   /** The interactions the editor last sent to preview (`play`), until it sends others or none. */
   let playing: InteractionsRuntime | null = null
 
@@ -218,8 +220,11 @@ export function connectCanvas(options: CanvasOptions): Canvas {
 
   const redraw = () => {
     placeMarks()
-    place(overlays.selected, selected, selected?.label)
     const sameAsSelected = hovered && selected && hovered.id === selected.id && hovered.instance === selected.instance
+    // The selection's name only while the pointer is on it: anywhere it sits it covers what is next to it, and the
+    // editor's panel title and path name the selection anyway.
+    const onSelected = !!pointer && !!elementOf(selected)?.contains(pointer)
+    place(overlays.selected, selected, onSelected ? selected?.label : undefined)
     place(overlays.hover, sameAsSelected ? null : hovered, undefined)
   }
 
@@ -344,6 +349,8 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   let lastHover: string | null = null
   const onHover = (event: MouseEvent) => {
     const id = nodeOf(event.target)
+    // Within one node the pointer stays inside the same nodes, so the selection's name needs no redraw either.
+    pointer = event.target instanceof Node ? event.target : null
     if (id === lastHover) return
     lastHover = id
     hovered = id ? { id } : null
@@ -352,6 +359,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   }
   const onLeave = () => {
     lastHover = null
+    pointer = null
     hovered = null
     redraw()
     send({ type: 'hover', id: null })
