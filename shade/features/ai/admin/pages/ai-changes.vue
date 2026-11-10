@@ -132,7 +132,15 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
         :get-row-id="(change: AiChange) => change.versionId"
       >
         <template #empty>
-          <ListEmpty icon="i-lucide-sparkles" :title="t('ai.changes.empty')" />
+          <ListEmpty icon="i-lucide-sparkles" :title="pendingOnly ? t('ai.changes.emptyAwaiting') : t('ai.changes.empty')">
+            <UButton
+              v-if="pendingOnly"
+              :label="t('ai.changes.showAll')"
+              color="neutral"
+              variant="outline"
+              @click="pendingOnly = false"
+            />
+          </ListEmpty>
         </template>
       </UTable>
       <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />

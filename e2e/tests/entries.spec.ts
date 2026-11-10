@@ -269,6 +269,8 @@ test('shows an unknown entry or collection as not found, never as a broken page'
   await page.goto('/collections/entry-probe-posts/00000000-0000-0000-0000-000000000000')
   await expect(page.getByText('404')).toBeVisible()
   await expect(page.getByText('Cannot read properties')).toHaveCount(0)
+  // Inside the admin: the sidebar stays, with a way back.
+  await expect(page.getByRole('button', { name: 'Back to the dashboard' })).toBeVisible()
   await page.goto('/collections/no-such-collection')
   await expect(page.getByText('404')).toBeVisible()
   await expect(page.getByText('Unknown collection')).toBeVisible()

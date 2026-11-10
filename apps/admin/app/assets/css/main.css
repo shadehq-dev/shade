@@ -67,3 +67,11 @@
 @utility bg-transparency {
   background: repeating-conic-gradient(var(--ui-color-neutral-200) 0 25%, white 0 50%) 0 0 / 16px 16px;
 }
+
+/*
+ * An empty table (UTable's empty row): its empty state alone, without column headers over nothing. One rule for every
+ * list in the admin and the plugins' screens.
+ */
+table:has(> tbody > tr > td[data-slot="empty"]) > thead {
+  display: none;
+}

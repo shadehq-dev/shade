@@ -385,7 +385,15 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             :icon="collection?.admin?.icon ?? 'i-lucide-database'"
             :title="hasQuery ? t('entries.list.empty.noMatches') : t('entries.list.empty.none', { name: collection?.labels.plural.toLowerCase() })"
             :description="hasQuery ? t('entries.list.empty.tryAnother') : undefined"
-          />
+          >
+            <UButton
+              v-if="hasQuery"
+              :label="t('common.list.clearFilters')"
+              color="neutral"
+              variant="outline"
+              @click="search = ''; status = 'any'; filters = {}"
+            />
+          </ListEmpty>
         </template>
       </UTable>
       <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />

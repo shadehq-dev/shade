@@ -33,7 +33,9 @@
       },
       "diff": {
         "none": "Niets gewijzigd ten opzichte van de vorige versie."
-      }
+      },
+      "emptyAwaiting": "Er wachten geen AI-wijzigingen op een review.",
+      "showAll": "Alle wijzigingen tonen"
     },
     "errors": {
       "aiCannotRevert": "AI-accounts kunnen AI-wijzigingen niet terugdraaien",
