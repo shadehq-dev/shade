@@ -1,4 +1,4 @@
-import type { Lease, Leases } from '../ports'
+import type { Lease, Leases } from '../ports.ts'
 
 /*
  * Leases on top of a store (decision 0003 point 3; plugin platform design §4.5): what a lease is, how it is held and

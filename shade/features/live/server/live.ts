@@ -1,9 +1,9 @@
-import { afterCommit, type ServiceContext } from '../../../kernel/context'
-import { announce } from '../../../kernel/coordination/follow'
-import { forbidden, validation } from '../../../kernel/errors'
-import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities'
-import { LIVE_TOPIC } from '../../../kernel/plugins/define'
-import type { ShadeChannel } from '../../../kernel/ports'
+import { afterCommit, type ServiceContext } from '../../../kernel/context.ts'
+import { announce } from '../../../kernel/coordination/follow.ts'
+import { forbidden, validation } from '../../../kernel/errors.ts'
+import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { LIVE_TOPIC } from '../../../kernel/plugins/define.ts'
+import type { ShadeChannel } from '../../../kernel/ports.ts'
 
 /**
  * Live updates (decision 0010 point 24): a plugin route with `live` names the topic of each answer, a page that keeps

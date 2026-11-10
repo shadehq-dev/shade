@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { defineConfig, devices } from '@playwright/test'
-import { E2E_WORKERS, e2eBaseUrl, e2ePort } from './servers'
+import { E2E_WORKERS, e2eBaseUrl, e2ePort } from './servers.ts'
 
 // Generated once per run in the runner; workers and servers inherit the environment, so they see the same values.
 process.env.E2E_ADMIN_EMAIL ??= 'admin@shade.test'
@@ -46,7 +46,7 @@ export default defineConfig({
   ],
   // One server per worker (servers.ts). The one whose admin has an address of its own starts with its spec.
   webServer: Array.from({ length: E2E_WORKERS }, (_, index) => ({
-    command: 'node --import tsx server.ts',
+    command: 'node server.ts',
     url: `${e2eBaseUrl(index)}/health`,
     env: { ...process.env as Record<string, string>, E2E_SERVER: String(index), E2E_SERVER_PORT: String(e2ePort(index)) },
     reuseExistingServer: false,

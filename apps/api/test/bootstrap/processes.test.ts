@@ -17,12 +17,12 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import { definePlugin, loadPlugins, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baseContext } from '../../src/http/context'
-import type { RedisPorts } from '../../src/redis/driver'
-import type { Runtime } from '../../src/bootstrap/runtime'
-import { startRoleWork } from '../../src/bootstrap/worker'
-import { memoryRedis } from '../testing/redis'
-import { roleRuntime } from '../testing/runtime'
+import { baseContext } from '../../src/http/context.ts'
+import type { RedisPorts } from '../../src/redis/driver.ts'
+import type { Runtime } from '../../src/bootstrap/runtime.ts'
+import { startRoleWork } from '../../src/bootstrap/worker.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { roleRuntime } from '../testing/runtime.ts'
 
 /*
  * Plugins' processes on the worker container role (decision 0002 point 3, decision 0010 point 16; plugin platform
@@ -40,7 +40,11 @@ class FakeThread implements ProcessThread {
   readonly exited: Promise<{ code: number, error?: string }>
   stopped = false
   #end: (result: { code: number, error?: string }) => void = () => {}
-  constructor(readonly spec: ProcessThreadSpec, readonly holder: string) {
+  readonly spec: ProcessThreadSpec
+  readonly holder: string
+  constructor(spec: ProcessThreadSpec, holder: string) {
+    this.spec = spec
+    this.holder = holder
     this.exited = new Promise((resolve) => {
       this.#end = resolve
     })

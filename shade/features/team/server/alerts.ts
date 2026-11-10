@@ -1,7 +1,7 @@
 import { and, eq, inArray, like, or, sql } from 'drizzle-orm'
-import { teamMembers } from '../../../kernel/identity/identity.sql'
-import { auditLog } from '../../audit/server'
-import { audited, burst, FAILED_SIGN_IN_BURST, registerAlertRule } from '../../errors/server'
+import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { auditLog } from '../../audit/server/index.ts'
+import { audited, burst, FAILED_SIGN_IN_BURST, registerAlertRule } from '../../errors/server/index.ts'
 
 // The alert rules about the team (decision 0019; review foundation 9): read from the team's audit entries.
 

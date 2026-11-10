@@ -1,6 +1,6 @@
-import { headingTree } from '../content'
-import { expect, test } from '../test'
-import { expectAccessible } from '../a11y'
+import { headingTree } from '../content.ts'
+import { expect, test } from '../test.ts'
+import { expectAccessible } from '../a11y.ts'
 
 // The admin's main screens (decision 0016). Runs last, so the earlier tests left content on every screen. The website's
 // screens (pages, theme, redirects) are the website plugin's: its own browser tests check them (decision 0013).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BACKOFF_MAX_MS, backoffDelay } from '../../kernel/backoff'
+import { BACKOFF_MAX_MS, backoffDelay } from '../../kernel/backoff.ts'
 
 /* The process supervisor's backoff (decision 0010 point 16; plugin platform design §4.4, §8). */
 

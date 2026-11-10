@@ -1,7 +1,7 @@
-import type { ColumnPlan, ColumnType, FieldDescriptor, IndexPlan, TablePlan } from '../../../fields'
-import type { CollectionConfig } from './define'
-import { childTableName, columnName, MAX_IDENTIFIER_LENGTH, tableName, versionsTableName } from './naming'
-import { fieldType, isTranslatable } from '../../../fields'
+import type { ColumnPlan, ColumnType, FieldDescriptor, IndexPlan, TablePlan } from '../../../fields/index.ts'
+import type { CollectionConfig } from './define.ts'
+import { childTableName, columnName, MAX_IDENTIFIER_LENGTH, tableName, versionsTableName } from './naming.ts'
+import { fieldType, isTranslatable } from '../../../fields/index.ts'
 
 /*
  * The generator works in two steps, both pure functions:

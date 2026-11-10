@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PublishedSiteData } from '@shadestack/core/schema'
 import type { PublishedPage } from '@shadestack/render'
-import { mergeInteractions, nodesWithInteractions, pageAddress, pageLanguages, renderInputFor, renderPublishedPage } from '../src/render'
+import { mergeInteractions, nodesWithInteractions, pageAddress, pageLanguages, renderInputFor, renderPublishedPage } from '../src/render.ts'
 
 const FADE = { tree: 'page-1', id: 'fade', trigger: { on: 'load' }, targets: ['h'], steps: [{ targets: ['h'], keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }], duration: 300, delay: 0, at: 0, easing: 'ease', iterations: 1, direction: 'normal' }], reducedMotion: 'opacity' }
 

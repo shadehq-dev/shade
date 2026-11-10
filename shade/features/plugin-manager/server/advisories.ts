@@ -1,4 +1,4 @@
-import type { AdvisoryList } from '../shared/trust'
+import type { AdvisoryList } from '../shared/trust.ts'
 
 /*
  * The advisory list shipped with this SHADE release (decisions 0007 point 6, 0019): known vulnerabilities in npm

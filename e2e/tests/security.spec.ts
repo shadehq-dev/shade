@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { expect, test, type Browser, type Page } from '../test'
+import { expect, test, type Browser, type Page } from '../test.ts'
 
 /** RFC 6238 code (SHA-1, 6 digits, 30 s) for a base32 secret, like an authenticator app. */
 function totp(secret: string, at = Date.now()): string {

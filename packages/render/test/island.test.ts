@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '@shadestack/tree'
-import { toHtml } from '../src/html'
-import { createIsland, type IslandError } from '../src/island'
-import { resolvePage, type LibraryComponent } from '../src/resolve'
-import type { ClientIslandData } from '../src/resolved'
-import { bound, el, ex, lit, text, tree } from '../src/test-helpers'
+import { toHtml } from '../src/html.ts'
+import { createIsland, type IslandError } from '../src/island.ts'
+import { resolvePage, type LibraryComponent } from '../src/resolve.ts'
+import type { ClientIslandData } from '../src/resolved.ts'
+import { bound, el, ex, lit, text, tree } from '../src/test-helpers.ts'
 
 /** The first client island of a page with these nodes in one island with this state. */
 function islandOf(children: TreeNode[], state: Record<string, unknown>, input: Record<string, unknown> = {}): ClientIslandData {
@@ -354,7 +354,7 @@ describe('client islands (decision 0017)', () => {
       throw new Error('offline')
     })
     try {
-      const { createIsland: fresh } = await import('../src/island')
+      const { createIsland: fresh } = await import('../src/island.ts')
       const errors: IslandError[] = []
       const island = fresh(data, { account: async () => ({ status: 'signedOut' }), onError: error => errors.push(error) })
       await island.dispatch(0, 'click', { value: '', checked: false })

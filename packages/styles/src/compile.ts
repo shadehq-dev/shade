@@ -1,14 +1,14 @@
-import { cascadeOrder, type PlacedRule } from './cascade'
-import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATE_SELECTORS, type Mode, type StyleSheet, type Variable } from './model'
-import { isReserved, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES } from './names'
-import { PROPERTY_ORDER, propertySpec } from './properties'
+import { cascadeOrder, type PlacedRule } from './cascade.ts'
+import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATE_SELECTORS, type Mode, type StyleSheet, type Variable } from './model.ts'
+import { isReserved, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES } from './names.ts'
+import { PROPERTY_ORDER, propertySpec } from './properties.ts'
 import {
   breakpointQuery, classSelector, containerName, containerQuery, localSelector, MODE_ATTRIBUTE, ruleSelector, valueCss,
   type ResolveMedia, type ValueContext
-} from './serialize'
-import { validateStyles, type StyleIssue } from './validate'
-import type { StyleValue } from './values'
-import { variableValue } from './variables'
+} from './serialize.ts'
+import { validateStyles, type StyleIssue } from './validate.ts'
+import type { StyleValue } from './values.ts'
+import { variableValue } from './variables.ts'
 
 /*
  * The compiler: a site's styles in, one ordered, minified CSS file out, written once at publish (decision 0015).

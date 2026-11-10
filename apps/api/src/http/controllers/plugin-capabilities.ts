@@ -1,7 +1,7 @@
 import { capabilityStates, setOptionalCapability } from '@shadestack/core/services'
 import { SetOptionalCapabilityInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param } from '../input.ts'
 
 /*
  * Each plugin's capabilities (routes/api.ts: /api/plugins/capabilities; decision 0008): their states for the Plugins

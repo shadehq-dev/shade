@@ -1,6 +1,6 @@
 import { isRecord, type PlainValue } from '@shadestack/expressions'
 import { LanguageCode, urlProblem, WEB_SCHEMES } from '@shadestack/tree'
-import { scriptJson } from './page'
+import { scriptJson } from './page.ts'
 
 /*
  * Head data (decision 0017, editor plan "What the web packages own"): a page's title, description, canonical address,

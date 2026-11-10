@@ -1,5 +1,5 @@
-import { expectAccessible } from '../a11y'
-import { expect, test, type APIRequestContext } from '../test'
+import { expectAccessible } from '../a11y.ts'
+import { expect, test, type APIRequestContext } from '../test.ts'
 
 /** The site's origin, from the Site URL setting: the only origin the site error endpoint takes reports from. */
 async function siteOrigin(request: APIRequestContext): Promise<string> {

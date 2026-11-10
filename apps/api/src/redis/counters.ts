@@ -1,7 +1,7 @@
 import type { Redis } from 'ioredis'
 import { checkTtl, type Counters } from '@shadestack/core/services'
-import type { KeyOf } from './keys'
-import { HIT } from './scripts'
+import type { KeyOf } from './keys.ts'
+import { HIT } from './scripts.ts'
 
 /**
  * The counters port on Redis (`counter:<key>`). Rate limits count here (decision 0003 point 3), and a request waits for

@@ -1,5 +1,5 @@
-import type { ServiceContext } from '../../../../kernel/context'
-import type { Action } from '../../../../kernel/actions'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import type { Action } from '../../../../kernel/actions.ts'
 import type * as z from 'zod'
 
 /**

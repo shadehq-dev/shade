@@ -1,8 +1,8 @@
 import { createDb } from '@shadestack/core/db'
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 import { testDatabaseUrl } from '../../scripts/test-database.mjs'
-import { setUpEmail } from '../helpers'
-import { e2eDatabaseName } from '../servers'
+import { setUpEmail } from '../helpers.ts'
+import { e2eDatabaseName } from '../servers.ts'
 
 /** Runs SQL on this worker's database: what the email links and a plugin's own screens would do here. */
 async function onDatabase<T>(run: (sql: ReturnType<typeof createDb>['$client']) => Promise<T>): Promise<T> {

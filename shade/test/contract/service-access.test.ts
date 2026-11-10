@@ -2,11 +2,11 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { builtinCollections, clearCollections, registerCollections } from '../../features/entries/shared'
-import { registerCollectionActions, resetPermissions } from '../../kernel/permissions'
-import * as sdk from '../../plugin-sdk/server'
-import * as core from '../../exports/core'
-import { SERVICE_ACCESS } from './service-access'
+import { builtinCollections, clearCollections, registerCollections } from '../../features/entries/shared/index.ts'
+import { registerCollectionActions, resetPermissions } from '../../kernel/permissions.ts'
+import * as sdk from '../../plugin-sdk/server.ts'
+import * as core from '../../exports/core.ts'
+import { SERVICE_ACCESS } from './service-access.ts'
 
 /*
  * Every service checks who calls it before it does anything (decision 0019; AGENTS.md: every service starts

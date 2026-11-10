@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { compileStyles } from '../src/compile'
-import { MAX_JSON_DEPTH } from '../src/limits'
-import { siteStyles, withDeclarations } from './testing/helpers'
-import { MAX_ISSUES, sitePathProblem, validateStyles, type StyleIssueCode } from '../src/validate'
-import { hex, keyword, num, px, ref, rem } from '../src/values'
+import { compileStyles } from '../src/compile.ts'
+import { MAX_JSON_DEPTH } from '../src/limits.ts'
+import { siteStyles, withDeclarations } from './testing/helpers.ts'
+import { MAX_ISSUES, sitePathProblem, validateStyles, type StyleIssueCode } from '../src/validate.ts'
+import { hex, keyword, num, px, ref, rem } from '../src/values.ts'
 
 /** The issue codes `input` is refused with. */
 function codes(input: unknown): StyleIssueCode[] {

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { AiChange } from './ai-changes'
+import type { AiChange } from './ai-changes.ts'
 
 /* Review workflows (decision 0012): a writer submits a version for review; a reviewer approves (publishes) or sends it back. */
 

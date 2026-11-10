@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { ComponentInterface, ComponentLookup } from '../src/components'
-import type { Scope } from '../src/expression'
-import { attributeSpec, isDomPropertyName } from '../src/html'
-import { placeInside, TOP } from '../src/nesting'
-import type { TreeNode } from '../src/nodes'
-import { bound, el, ex, lit, pathChecker, text, tree } from './testing/helpers'
-import { validateTree, type IssueCode, type ValidateTreeOptions } from '../src/validate'
+import type { ComponentInterface, ComponentLookup } from '../src/components.ts'
+import type { Scope } from '../src/expression.ts'
+import { attributeSpec, isDomPropertyName } from '../src/html.ts'
+import { placeInside, TOP } from '../src/nesting.ts'
+import type { TreeNode } from '../src/nodes.ts'
+import { bound, el, ex, lit, pathChecker, text, tree } from './testing/helpers.ts'
+import { validateTree, type IssueCode, type ValidateTreeOptions } from '../src/validate.ts'
 
 // The rules added with B1's review: islands where only some tags may stand, tables, description lists, summaries,
 // DOM clobbering, media URLs, Object.prototype names, data sources, locks and embeds.

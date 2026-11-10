@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DataQuery } from '../../../src/http/controllers/content'
+import { DataQuery } from '../../../src/http/controllers/content.ts'
 
 describe('GET /api/v1/content/data/:name query', () => {
   it('takes the address of the page the items are shown on: a path on the site only', () => {

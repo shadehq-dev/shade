@@ -1,12 +1,12 @@
 import { binary, conditional, lit as literal, path, t, type Expression, type ExpressionType } from '@shadestack/expressions'
 import { describe, expect, it } from 'vitest'
-import type { ComponentLookup } from '../src/components'
-import { createExpressionChecker, EXPECTED, propertyTypes, RESERVED_NAMES, type Scope, type TypeEnvironment } from '../src/expression'
-import { DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from '../src/limits'
-import type { TreeNode } from '../src/nodes'
-import { bound, el, ex, lit, text, tree } from './testing/helpers'
-import { validateTree, type ValidateTreeOptions } from '../src/validate'
-import { VALUE_TYPES } from '../src/values'
+import type { ComponentLookup } from '../src/components.ts'
+import { createExpressionChecker, EXPECTED, propertyTypes, RESERVED_NAMES, type Scope, type TypeEnvironment } from '../src/expression.ts'
+import { DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from '../src/limits.ts'
+import type { TreeNode } from '../src/nodes.ts'
+import { bound, el, ex, lit, text, tree } from './testing/helpers.ts'
+import { validateTree, type ValidateTreeOptions } from '../src/validate.ts'
+import { VALUE_TYPES } from '../src/values.ts'
 
 /*
  * Bindings checked by the real type checker (`createExpressionChecker`, decision 0014): what each place in the tree

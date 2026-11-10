@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
-import { teamMembers } from '../../../kernel/identity/identity.sql'
+import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
  * User accounts (decision 0006): a second Better Auth instance with its own tables and cookie, so a user can never

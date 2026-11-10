@@ -1,11 +1,11 @@
 import { findVariable, isName, jsonProblem, plainCopy, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadestack/styles'
 import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNode } from '@shadestack/tree'
-import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart, type FlashStep } from './flashes'
-import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model'
+import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart, type FlashStep } from './flashes.ts'
+import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model.ts'
 import {
   BLUR_UNITS, CLICKABLE_INPUTS, DIRECTIONS, EASING_NAMES, ENDLESS_TRIGGERS, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
   TRIGGERS, type TriggerName
-} from './page-format'
+} from './page-format.ts'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
 export type InteractionIssueCode

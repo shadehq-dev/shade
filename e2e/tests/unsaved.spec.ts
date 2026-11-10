@@ -1,5 +1,5 @@
-import { withHiddenEnglish } from '../helpers'
-import { expect, test } from '../test'
+import { withHiddenEnglish } from '../helpers.ts'
+import { expect, test } from '../test.ts'
 
 // Screens with a form ask before leaving changes that are not saved (frontend plan step 5).
 test('settings ask before leaving unsaved changes', async ({ page, request }) => {

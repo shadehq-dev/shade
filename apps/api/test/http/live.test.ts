@@ -5,12 +5,12 @@ import { definePlugin, loadPlugins, type LoadedPlugins } from '@shadestack/core/
 import { and, eq } from 'drizzle-orm'
 import * as z from 'zod'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import type { RedisPorts } from '../../src/redis/driver'
-import { memoryRedis } from '../testing/redis'
-import { baseContext } from '../../src/http/context'
-import { LIVE_STREAMS_PER_IP } from '../../src/http/live'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import type { RedisPorts } from '../../src/redis/driver.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { baseContext } from '../../src/http/context.ts'
+import { LIVE_STREAMS_PER_IP } from '../../src/http/live.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 const SITE = 'https://www.example.test'
 const notes = new Map([['n1', 'draft'], ['n2', 'draft']])

@@ -2,11 +2,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createServer as createHttpsServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls'
-import type { OutboundSeams } from '../../kernel/outbound'
-import { buildHookRedirectMessage } from '../../features/publishing/shared/build-hooks'
-import { isInternalAddress, postWebhook as post } from '../../kernel/post-webhook'
-import { webhookRedirectMessage } from '../../kernel/webhook-addresses'
+import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls.ts'
+import type { OutboundSeams } from '../../kernel/outbound.ts'
+import { buildHookRedirectMessage } from '../../features/publishing/shared/build-hooks.ts'
+import { isInternalAddress, postWebhook as post } from '../../kernel/post-webhook.ts'
+import { webhookRedirectMessage } from '../../kernel/webhook-addresses.ts'
 
 /** A build hook's call, as the frontends make it. */
 const postWebhook = (url: string, options: Omit<Parameters<typeof post>[1], 'redirectMessage'>) => post(url, { ...options, redirectMessage: buildHookRedirectMessage })

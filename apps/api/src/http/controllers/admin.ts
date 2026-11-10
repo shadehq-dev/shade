@@ -1,9 +1,9 @@
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { pluginContentSources } from '@shadestack/core/plugins'
-import type { Config } from '../../config'
-import { adminPolicy } from '../csp'
-import type { Ctx } from '../env'
+import type { Config } from '../../config.ts'
+import { adminPolicy } from '../csp.ts'
+import type { Ctx } from '../env.ts'
 
 /*
  * The admin screens (routes/web.ts, admin role; decision 0002): the files `nuxt generate` built, served on the same

@@ -1,9 +1,9 @@
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import { testRedis, type TestRedis } from '../testing/redis'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import { testRedis, type TestRedis } from '../testing/redis.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
   let test: TestDatabase

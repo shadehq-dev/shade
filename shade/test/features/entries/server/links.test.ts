@@ -1,13 +1,13 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { noopHooks } from '../../../../kernel/hooks'
-import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { createLocalFiles } from '../../../../features/media/server/files'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 // Links resolve to paths through the address sources (decision 0013), as in the API.
-import '../../../../features/paths/server'
-import { createEntry, deleteEntry, getPublicEntry, publishEntry } from '../../../../features/entries/server/collections'
+import '../../../../features/paths/server/index.ts'
+import { createEntry, deleteEntry, getPublicEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
 
 /*
  * Links point at an entry of any collection with an address, by collection and id, without a foreign key (cleanup

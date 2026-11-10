@@ -6,11 +6,11 @@ import {
   untrustedPluginsVersion
 } from '@shadestack/core/services'
 import { isPluginOn, setUntrustedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
-import { baseContext } from '../http/context'
-import { SandboxHost, slowReloadWarning } from '../sandbox/host'
-import { reportOnce, sandboxCrashes, type ReportError } from './capture'
-import { oneAtATime } from './one-at-a-time'
-import type { Runtime } from './runtime'
+import { baseContext } from '../http/context.ts'
+import { SandboxHost, slowReloadWarning } from '../sandbox/host.ts'
+import { reportOnce, sandboxCrashes, type ReportError } from './capture.ts'
+import { oneAtATime } from './one-at-a-time.ts'
+import type { Runtime } from './runtime.ts'
 
 /** What asked for a reload of the untrusted plugins, and how long its own steps before it took (in milliseconds). */
 export interface ReloadCause {

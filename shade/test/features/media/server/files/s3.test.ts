@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { CreateBucketCommand, S3Client } from '@aws-sdk/client-s3'
 import { describe, expect, it } from 'vitest'
-import { createS3Files, type S3FilesOptions } from '../../../../../features/media/server/files/s3'
+import { createS3Files, type S3FilesOptions } from '../../../../../features/media/server/files/s3.ts'
 
 interface SdkRequest {
   method: string

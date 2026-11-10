@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { buildPluginPackage } from '../../../../plugin-sdk/tools/package'
-import { ADMIN_STYLE_PATH } from '../../../../features/plugin-manager/shared/admin-host'
-import type { AdvisoryList } from '../../../../features/plugin-manager/shared/trust'
-import { SHIPPED_ADVISORIES } from '../../../../features/plugin-manager/server/advisories'
-import { approvalChecks, unscopedRules } from '../../../../features/plugin-manager/server/approval-checks'
+import { buildPluginPackage } from '../../../../plugin-sdk/tools/package.ts'
+import { ADMIN_STYLE_PATH } from '../../../../features/plugin-manager/shared/admin-host.ts'
+import type { AdvisoryList } from '../../../../features/plugin-manager/shared/trust.ts'
+import { SHIPPED_ADVISORIES } from '../../../../features/plugin-manager/server/advisories.ts'
+import { approvalChecks, unscopedRules } from '../../../../features/plugin-manager/server/approval-checks.ts'
 
 /*
  * The approval flow's checks (decision 0007 point 6; plugin platform design §2.3 step 2, §8): worked out from the package

@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { shade } from '../../src/integration'
-import { headersFile, redirectsFile, routesFile } from '../../src/static-host/files'
-import { staticHostOptions, writeStaticHostFiles } from '../../src/static-host/index'
+import { shade } from '../../src/integration.ts'
+import { headersFile, redirectsFile, routesFile } from '../../src/static-host/files.ts'
+import { staticHostOptions, writeStaticHostFiles } from '../../src/static-host/index.ts'
 
 const targets = { userApiUrl: 'https://api.example.com', siteServerUrl: 'https://node.example.com' }
 const redirects = [{ from: '/team', to: '/over-ons', status: 301 as const }]

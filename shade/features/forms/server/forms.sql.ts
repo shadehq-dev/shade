@@ -1,7 +1,7 @@
-import type { GivenConsent } from '../../consent/shared/consent'
+import type { GivenConsent } from '../../consent/shared/consent.ts'
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../kernel/db/columns'
-import { forms } from '../../entries/server'
+import { createdAt, id } from '../../../kernel/db/columns.ts'
+import { forms } from '../../entries/server/index.ts'
 
 /**
  * What visitors sent through a form (decision 0010). The labels are kept with the values, so a submission still

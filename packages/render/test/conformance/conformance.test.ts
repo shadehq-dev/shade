@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { attributesHtml, escapeText, type HtmlOptions } from '../../src/html'
-import { pageHtml } from '../../src/page'
-import { renderServerIsland, resolvePage } from '../../src/resolve'
-import { CONFORMANCE_ISLAND_SECRET, DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '../../src/conformance/index'
-import { deferredIslands } from '../../src/defer'
-import { toHtml } from '../../src/html'
-import { openServerIsland, sealServerIslands } from '../../src/seal'
+import { attributesHtml, escapeText, type HtmlOptions } from '../../src/html.ts'
+import { pageHtml } from '../../src/page.ts'
+import { renderServerIsland, resolvePage } from '../../src/resolve.ts'
+import { CONFORMANCE_ISLAND_SECRET, DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '../../src/conformance/index.ts'
+import { deferredIslands } from '../../src/defer.ts'
+import { toHtml } from '../../src/html.ts'
+import { openServerIsland, sealServerIslands } from '../../src/seal.ts'
 
 /** The suite's code component `badge` (decision 0021), as the core writes it. */
 const code: HtmlOptions['code'] = (node, html) => node.name === 'badge'

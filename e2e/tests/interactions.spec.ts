@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
-import { expect, test, type Page } from '../test'
+import { expect, test, type Page } from '../test.ts'
 
 /*
  * The interactions runtime (decision 0015, `@shadestack/interactions/runtime`) in a real browser: the Web Animations
@@ -77,7 +77,7 @@ async function open(page: Page) {
   await page.route(`${ORIGIN}/**`, (route) => {
     const url = route.request().url()
     if (url.endsWith('/runtime.js')) return route.fulfill({ contentType: 'text/javascript', body: runtime })
-    if (url.endsWith('/page-format')) return route.fulfill({ contentType: 'text/javascript', body: pageFormat })
+    if (url.endsWith('/page-format.ts')) return route.fulfill({ contentType: 'text/javascript', body: pageFormat })
     return route.fulfill({ contentType: 'text/html', body: html })
   })
   await page.goto(`${ORIGIN}/`)

@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import type { AppEnv } from '../../../src/http/env'
-import { onError } from '../../../src/http/errors'
-import { originGuard, sameOrigin, type OriginRule } from '../../../src/http/middleware/origin'
+import type { AppEnv } from '../../../src/http/env.ts'
+import { onError } from '../../../src/http/errors.ts'
+import { originGuard, sameOrigin, type OriginRule } from '../../../src/http/middleware/origin.ts'
 
 const app = () => new Hono<AppEnv>()
   .use('*', sameOrigin({ origin: 'https://admin.example.org/' }))

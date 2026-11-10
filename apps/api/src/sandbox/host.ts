@@ -8,8 +8,8 @@ import { join } from 'node:path'
 import { serve, type ServerType } from '@hono/node-server'
 import type { BridgeContext, SandboxCaller, SandboxRouteRequest } from '@shadestack/core/services'
 import type { SandboxHook } from '@shadestack/core/schema'
-import { createBridge } from './bridge'
-import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers'
+import { createBridge } from './bridge.ts'
+import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers.ts'
 
 /*
  * The sandbox for untrusted plugins (decision 0007): one workerd child process per plugin that is on, its worker
@@ -180,11 +180,12 @@ export class SandboxHost implements SandboxCaller {
   private syncing: Promise<unknown> = Promise.resolve()
   private watchdog: NodeJS.Timeout | undefined
   private readonly limits: SandboxLimits
+  private readonly ctx: BridgeContext
+  private readonly options: SandboxOptions
 
-  constructor(
-    private readonly ctx: BridgeContext,
-    private readonly options: SandboxOptions = {}
-  ) {
+  constructor(ctx: BridgeContext, options: SandboxOptions = {}) {
+    this.ctx = ctx
+    this.options = options
     this.limits = options.limits ?? DEFAULT_LIMITS
   }
 

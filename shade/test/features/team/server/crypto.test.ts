@@ -1,6 +1,6 @@
 import { randomBytes, scryptSync } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { generateToken, hashPassword, hashToken, setPasswordHashCostForTests, verifyPassword } from '../../../../features/team/server/crypto'
+import { generateToken, hashPassword, hashToken, setPasswordHashCostForTests, verifyPassword } from '../../../../features/team/server/crypto.ts'
 
 describe('hashPassword / verifyPassword', () => {
   // The production cost, which the test setup lowers for every other test (scripts/test-setup.ts).

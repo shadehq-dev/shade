@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import { advisoryLock, type DbOrTx } from '../../../kernel/db'
-import { conflict, notFound, parseInput, serviceUnavailable, validation } from '../../../kernel/errors'
-import { ServiceHostError, type HostedService, type ServiceHost } from '../../../kernel/ports'
-import { assertCan } from '../../../kernel/permissions'
-import { recordAudit } from '../../audit/server'
-import { deleteServiceToken, issueServiceToken, teamMembers } from '../../team/server'
-import { ServiceLogsQuery, ServiceMetricsQuery, ServiceName, type ServiceHostState, type ServiceLogs, type ServiceMetrics } from '../shared/services'
-import { services } from './services.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
+import { conflict, notFound, parseInput, serviceUnavailable, validation } from '../../../kernel/errors.ts'
+import { ServiceHostError, type HostedService, type ServiceHost } from '../../../kernel/ports.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { deleteServiceToken, issueServiceToken, teamMembers } from '../../team/server/index.ts'
+import { ServiceLogsQuery, ServiceMetricsQuery, ServiceName, type ServiceHostState, type ServiceLogs, type ServiceMetrics } from '../shared/services.ts'
+import { services } from './services.sql.ts'
 
 /*
  * The client's services on the host (decision 0024; shade-services plan step H5): `ctx.serviceHost`, the port the API sets

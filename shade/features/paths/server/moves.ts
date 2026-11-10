@@ -1,11 +1,11 @@
 import { count, inArray, like, sql } from 'drizzle-orm'
-import { systemContext, type ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { onCoreEvent } from '../../../kernel/events'
-import { readSiteSettings } from '../../settings/server'
-import { hasAddresses, languagesOf, publicAddresses } from './addresses'
-import { publicPaths } from './paths.sql'
-import './hooks'
+import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { onCoreEvent } from '../../../kernel/events.ts'
+import { readSiteSettings } from '../../settings/server/index.ts'
+import { hasAddresses, languagesOf, publicAddresses } from './addresses.ts'
+import { publicPaths } from './paths.sql.ts'
+import './hooks.ts'
 
 /*
  * Moved addresses (decision 0013). SHADE remembers where every entry with an address was last public, per

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '../test'
+import { expect, test, type Page } from '../test.ts'
 
 /*
  * Releases (decision 0012): two pages and a post (the entry-probe fixture's, decision 0013) are added to one release

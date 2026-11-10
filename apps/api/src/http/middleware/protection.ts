@@ -14,9 +14,9 @@ import {
   verifyHmacSignature
 } from '@shadestack/core/services'
 import type { Context, MiddlewareHandler } from 'hono'
-import { rateLimitSubject } from '../client-ip'
-import { requestMeta } from './auth'
-import type { AppEnv } from '../env'
+import { rateLimitSubject } from '../client-ip.ts'
+import { requestMeta } from './auth.ts'
+import type { AppEnv } from '../env.ts'
 import type { Via } from '@shadestack/core/schema'
 
 /*

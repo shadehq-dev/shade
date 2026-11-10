@@ -78,7 +78,7 @@ export function main(argv: string[]): number {
   }
 }
 
-// Run only when executed directly (tsx or the bundled console/new-env-file.mjs), not when imported by tests.
+// Run only when executed directly (the source or the bundled console/new-env-file.mjs), not when imported by tests.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.exitCode = main(process.argv.slice(2))
 }

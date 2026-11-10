@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MAX_SVG_BYTES, SVG_REFUSALS, type SvgRefusal } from '../../../../features/media/shared/media'
-import { createVariants, readImageInfo } from '../../../../features/media/server/images'
-import { checkSvg, looksLikeXml } from '../../../../features/media/server/svg'
+import { MAX_SVG_BYTES, SVG_REFUSALS, type SvgRefusal } from '../../../../features/media/shared/media.ts'
+import { createVariants, readImageInfo } from '../../../../features/media/server/images.ts'
+import { checkSvg, looksLikeXml } from '../../../../features/media/server/svg.ts'
 
 /*
  * The SVG check against a corpus: files that must pass (logos as Figma, Illustrator, Sketch and a hand export them)

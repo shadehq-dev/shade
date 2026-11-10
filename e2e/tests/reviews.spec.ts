@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 /*
  * Review workflows (decision 0012): a writer whose role may edit pages but not publish them submits a page for review;

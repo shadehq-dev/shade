@@ -5,16 +5,16 @@
   "type": "module",
   "description": "SHADE's API: a Hono server laid out like Laravel (decision 0004). The services live in @shadestack/core.",
   "scripts": {
-    "dev": "node --watch --import tsx src/server.ts",
+    "dev": "node --watch src/server.ts",
     "build": "node scripts/build.mjs",
     "start": "node dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "create-admin": "tsx --env-file-if-exists=../../.env src/console/create-admin.ts",
-    "env:new": "tsx src/console/new-env-file.ts",
-    "openapi:export": "tsx src/console/openapi.ts",
-    "collections:generate": "tsx src/console/generate-collections.ts",
-    "plugin:keys": "tsx src/console/plugin-keys.ts",
-    "plugin:sign": "tsx src/console/sign-plugin.ts",
+    "create-admin": "node --env-file-if-exists=../../.env src/console/create-admin.ts",
+    "env:new": "node src/console/new-env-file.ts",
+    "openapi:export": "node src/console/openapi.ts",
+    "collections:generate": "node src/console/generate-collections.ts",
+    "plugin:keys": "node src/console/plugin-keys.ts",
+    "plugin:sign": "node src/console/sign-plugin.ts",
     "test": "node ../../scripts/test-package.mjs"
   },
   "dependencies": {
@@ -33,7 +33,6 @@
     "@types/node": "^26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }

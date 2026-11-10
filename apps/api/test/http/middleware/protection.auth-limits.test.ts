@@ -2,9 +2,9 @@ import { createTeamAuth, createUserAuth } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app'
-import { testRedis, type TestRedis } from '../../testing/redis'
-import { testRuntime } from '../../testing/runtime'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import { testRedis, type TestRedis } from '../../testing/redis.ts'
+import { testRuntime } from '../../testing/runtime.ts'
 
 /*
  * SHADE's own limits stay in front of Better Auth's (decision 0006): signing in and signing up are counted by SHADE's

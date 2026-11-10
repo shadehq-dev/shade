@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 // The sidebar on a laptop screen (frontend plan step 6): Admin is a group that starts closed, every screen stays
 // reachable, and the group of the current screen opens by itself.

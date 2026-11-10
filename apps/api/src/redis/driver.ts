@@ -1,11 +1,11 @@
 import { Redis, type RedisOptions } from 'ioredis'
 import type { CoordinationPorts } from '@shadestack/core/services'
-import { createCache } from './cache'
-import { createCounters } from './counters'
-import { keyOf } from './keys'
-import { createLeases } from './leases'
-import { createMessages } from './messages'
-import { createQueue } from './queue'
+import { createCache } from './cache.ts'
+import { createCounters } from './counters.ts'
+import { keyOf } from './keys.ts'
+import { createLeases } from './leases.ts'
+import { createMessages } from './messages.ts'
+import { createQueue } from './queue.ts'
 
 /*
  * The Redis driver (decision 0003 point 3; plugin platform design §4.2, §4.5): builds the kernel's five ports for work

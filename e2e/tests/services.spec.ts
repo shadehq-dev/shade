@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test } from '../test'
-import { toasts } from '../helpers'
+import { expect, test } from '../test.ts'
+import { toasts } from '../helpers.ts'
 
 /*
  * The Services screen (decision 0024; shade-services plan step H2): an admin pastes a service's declaration, reviews

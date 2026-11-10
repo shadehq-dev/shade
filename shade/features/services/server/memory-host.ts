@@ -1,4 +1,4 @@
-import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceMetricSample } from '../../../kernel/ports'
+import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceMetricSample } from '../../../kernel/ports.ts'
 
 /*
  * A host in memory for tests (decision 0024): what shade-services keeps and answers, without Docker. A started service

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createShadeClient, ShadeApiError } from '../../sdk/index'
+import { createShadeClient, ShadeApiError } from '../../sdk/index.ts'
 
 function mockFetch(status: number, body: unknown) {
   return vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }))

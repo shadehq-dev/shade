@@ -1,8 +1,8 @@
 import { isRecord, LINK_SCHEMES } from '@shadestack/expressions'
 import { ACCOUNT_STEPS, eventTagProblem, InteractionId, LOAD_ACTIONS, PluginName, RoutePath, type Action, type ElementNode, type EventHandler } from '@shadestack/tree'
-import { addressOf } from './attributes'
-import type { TemplateAction, TemplateEvent, TemplateValue } from './resolved'
-import type { Ctx, IslandContext, Resolver } from './resolver'
+import { addressOf } from './attributes.ts'
+import type { TemplateAction, TemplateEvent, TemplateValue } from './resolved.ts'
+import type { Ctx, IslandContext, Resolver } from './resolver.ts'
 
 export function resolveEvents(r: Resolver, node: ElementNode, ctx: Ctx): TemplateEvent[] {
   const { report } = r

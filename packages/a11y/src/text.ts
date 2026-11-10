@@ -1,5 +1,5 @@
-import { exclusive, MAYBE, NO, presence, YES, type Presence } from './branches'
-import type { Known, RenderedElement, RenderedNode, RenderedPage } from './render'
+import { exclusive, MAYBE, NO, presence, YES, type Presence } from './branches.ts'
+import type { Known, RenderedElement, RenderedNode, RenderedPage } from './render.ts'
 
 /*
  * Texts per language (decision 0005) and accessible names. A language's page shows a text in that language, or the

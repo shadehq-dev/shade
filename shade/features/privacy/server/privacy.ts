@@ -1,11 +1,11 @@
 import { getTableName } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { inTransaction, type ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { parseInput, unauthorized } from '../../../kernel/errors'
-import { assertCan } from '../../../kernel/permissions'
-import { recordAudit } from '../../audit/server'
-import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy'
+import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { parseInput, unauthorized } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy.ts'
 
 /*
  * Personal data per person (decision 0018, known issue 2.7). Core and plugins register sources: each finds what it

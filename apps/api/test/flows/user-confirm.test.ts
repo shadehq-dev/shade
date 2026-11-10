@@ -3,11 +3,11 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import type { RedisPorts } from '../../src/redis/driver'
-import { memoryRedis } from '../testing/redis'
-import { baseContext } from '../../src/http/context'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import type { RedisPorts } from '../../src/redis/driver.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { baseContext } from '../../src/http/context.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * Confirming a user's address takes the link and the account's password (decision 0006, pre-account hijacking):

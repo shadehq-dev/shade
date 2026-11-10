@@ -1,5 +1,5 @@
-import { isRangeWithinMajor, satisfiesVersion } from './compat'
-import { sharedUserRolesOf, abilityRef, userRoleAbilities, userRolesOf } from './user-roles'
+import { isRangeWithinMajor, satisfiesVersion } from './compat.ts'
+import { sharedUserRolesOf, abilityRef, userRoleAbilities, userRolesOf } from './user-roles.ts'
 
 /*
  * Plugins that build on other plugins (decision 0009): a manifest's `requires` names them with the versions it works

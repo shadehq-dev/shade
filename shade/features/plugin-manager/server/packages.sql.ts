@@ -1,7 +1,7 @@
 import { jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
-import { teamMembers } from '../../team/server'
-import { pluginApprovals } from './approvals.sql'
+import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../team/server/index.ts'
+import { pluginApprovals } from './approvals.sql.ts'
 
 /**
  * Server packages of trusted plugins (decision 0007): signed by a trusted key or approved by an admin (point 6), loaded

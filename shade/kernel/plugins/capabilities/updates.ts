@@ -1,6 +1,6 @@
-import type { OutboundRefusalReason } from '../../outbound'
-import { capabilityDefinition, capabilityNames } from './registry'
-import type { CapabilityData, CapabilityName, CapabilityNeed, CapabilityRefusalReason, PluginCapabilities, ResolvedCapabilities } from './types'
+import type { OutboundRefusalReason } from '../../outbound.ts'
+import { capabilityDefinition, capabilityNames } from './registry.ts'
+import type { CapabilityData, CapabilityName, CapabilityNeed, CapabilityRefusalReason, PluginCapabilities, ResolvedCapabilities } from './types.ts'
 
 /**
  * What an update asks for beyond what was agreed to (decision 0008 point 2), as `<capability>: <what>`; empty when it

@@ -1,13 +1,13 @@
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
-import { advisoryLock } from '../../../kernel/db'
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { advisoryLock } from '../../../kernel/db/index.ts'
 import { and, asc, eq, getTableName, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { conflict, forbidden, notFound, validation } from '../../../kernel/errors'
-import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities'
-import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers'
-import { isAccount } from '../../privacy/server'
-import { pluginKvData } from './kv.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { conflict, forbidden, notFound, validation } from '../../../kernel/errors.ts'
+import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers.ts'
+import { isAccount } from '../../privacy/server/index.ts'
+import { pluginKvData } from './kv.sql.ts'
 
 /*
  * kv (decision 0010 point 18; decision 0003 point 4): every plugin's own key-value storage with atomic counters,

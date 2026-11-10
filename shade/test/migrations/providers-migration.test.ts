@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { databaseBefore, type DatabaseBefore } from '../testing/migrations'
-import { TEST_DATABASE_URL } from '../../kernel/db/testing'
+import { databaseBefore, type DatabaseBefore } from '../testing/migrations.ts'
+import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
 
 /*
  * Provider settings are `provider_settings` (migration 0031, naming pull request 14, decision 0004 point 18): a

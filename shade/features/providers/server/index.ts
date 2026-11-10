@@ -1,4 +1,4 @@
 // The provider registry's front door for other parts' server code (decisions 0004 and 0010): which providers are
 // set up and which plugins need them, and the store of their settings.
-export { listProviders, missingDependencies, neededBy, readyProviders, registerProviderSetup, providerStatus, type ProviderSetup, type ProviderStatus } from './registry'
-export { readProviderSecrets, readProviderSettings, readCoreSettings, writeProviderSettings, writeCoreSettings } from './settings'
+export { listProviders, missingDependencies, neededBy, readyProviders, registerProviderSetup, providerStatus, type ProviderSetup, type ProviderStatus } from './registry.ts'
+export { readProviderSecrets, readProviderSettings, readCoreSettings, writeProviderSettings, writeCoreSettings } from './settings.ts'

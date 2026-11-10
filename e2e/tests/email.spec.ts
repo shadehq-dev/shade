@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 test('sets up email, and a failed test shows in the log', async ({ page }) => {
   await page.goto('/email')

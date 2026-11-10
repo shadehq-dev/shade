@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkPage, el, lit, issuesOf, prop, rulesOf, txt, use } from './testing/helpers'
+import { checkPage, el, lit, issuesOf, prop, rulesOf, txt, use } from './testing/helpers.ts'
 
 const languages = { default: 'nl', others: ['en'] }
 const page = (...nodes: Parameters<typeof el>[2] & object) => [el('main', {}, [el('h1', {}, [txt({ nl: 'Titel', en: 'Title' })]), ...nodes])]

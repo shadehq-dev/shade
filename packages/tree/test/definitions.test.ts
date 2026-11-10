@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { instancesIn, placedSlots, validateComponent, type ComponentDefinition } from '../src/definitions'
-import type { TreeNode } from '../src/nodes'
+import { instancesIn, placedSlots, validateComponent, type ComponentDefinition } from '../src/definitions.ts'
+import type { TreeNode } from '../src/nodes.ts'
 
 const text = (id: string, words: string): TreeNode => ({ id, type: 'text', value: { kind: 'literal', value: { en: words } } }) as TreeNode
 

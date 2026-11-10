@@ -1,5 +1,5 @@
-import { toasts } from '../helpers'
-import { expect, test } from '../test'
+import { toasts } from '../helpers.ts'
+import { expect, test } from '../test.ts'
 
 /*
  * Switching a plugin on and off, with core's fixture plugin (`dev-probe`, installed as a package by server.ts): its

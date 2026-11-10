@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context'
-import { noopHooks } from '../../../../kernel/hooks'
-import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signPreviewToken, verifyPreviewToken } from '../../../../features/preview/server/preview'
-import { runAsReader } from '../../../../features/publishing/server/read-api'
+import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signPreviewToken, verifyPreviewToken } from '../../../../features/preview/server/preview.ts'
+import { runAsReader } from '../../../../features/publishing/server/read-api.ts'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 const PAGE = '0b5f6f5e-3c1a-4c7a-9a1e-2d4b8f1c0a11'

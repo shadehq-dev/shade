@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, test, type Page } from '../test'
-import { clientBundle, serverHtml, type Framework } from '../render-bundles'
-import { resolvePage, scriptJson, type RenderResult } from '../../packages/render/src/index'
-import { bound, el, text, tree } from '../../packages/render/src/test-helpers'
-import { answerServerIsland, deferServerIslands } from '../../packages/client/src/islands'
+import { expect, test, type Page } from '../test.ts'
+import { clientBundle, serverHtml, type Framework } from '../render-bundles.ts'
+import { resolvePage, scriptJson, type RenderResult } from '../../packages/render/src/index.ts'
+import { bound, el, text, tree } from '../../packages/render/src/test-helpers.ts'
+import { answerServerIsland, deferServerIslands } from '../../packages/client/src/islands.ts'
 
 /*
  * A static page's deferred server islands in a real browser (decision 0017), for Next, Nuxt and SvelteKit: each

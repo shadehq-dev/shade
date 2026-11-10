@@ -1,6 +1,6 @@
-import { readExpression, type Expression, type ExpressionIssue, type IssueCode } from './ast'
-import { findFunction, FUNCTIONS, hint } from './functions'
-import { describeExpected, describeType, fits, mayBeEmpty, optional, required, t, unify, type Expected, type ExpressionType } from './types'
+import { readExpression, type Expression, type ExpressionIssue, type IssueCode } from './ast.ts'
+import { findFunction, FUNCTIONS, hint } from './functions.ts'
+import { describeExpected, describeType, fits, mayBeEmpty, optional, required, t, unify, type Expected, type ExpressionType } from './types.ts'
 
 /*
  * The type checker: what an expression gives, for the names in scope where it stands, and whether that fits the

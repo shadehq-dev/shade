@@ -1,9 +1,9 @@
 // Every feature's manifest part, and with them the capabilities' definitions (decision 0008).
-import '../../../exports/manifest-parts'
+import '../../../exports/manifest-parts.ts'
 import { afterAll, describe, expect, it } from 'vitest'
-import { asksForMore, capabilityWords, capabilityDeclarationProblems, capabilityDefinition, dataProblems, derivedCapabilities, registerCapability, resolveCapabilities, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { validatePlugin } from '../../../kernel/plugins/loader'
+import { asksForMore, capabilityWords, capabilityDeclarationProblems, capabilityDefinition, dataProblems, derivedCapabilities, registerCapability, resolveCapabilities, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { validatePlugin } from '../../../kernel/plugins/loader.ts'
 
 /*
  * The capabilities declaration (decision 0008; plugin platform design §3, §8): what each capability is allowed for,

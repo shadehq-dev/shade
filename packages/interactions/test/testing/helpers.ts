@@ -1,6 +1,6 @@
 import { emptyStyleSheet, hex, px, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { SCHEMA_VERSION, validateTree, WIDGETS, type AttributeLiteral, type ElementNode, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
-import type { Interaction, SiteInteractions } from '../../src/model'
+import type { Interaction, SiteInteractions } from '../../src/model.ts'
 
 // Builders for the package's tests: a page tree, the site's styles and interactions on them.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nodeThreadFactory, processResourceLimits } from '../../src/threads/thread-factory'
+import { nodeThreadFactory, processResourceLimits } from '../../src/threads/thread-factory.ts'
 
 /*
  * The supervisor's worker threads on `node:worker_threads` (decision 0010 point 16; plugin platform design §4.4): each

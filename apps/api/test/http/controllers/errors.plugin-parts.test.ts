@@ -6,14 +6,14 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { Hono } from 'hono'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import slotProbe from '../../../../../shade/test/testing/fixtures/plugins/slot-probe/plugin'
-import { createApp } from '../../../src/bootstrap/app'
-import type { RedisPorts } from '../../../src/redis/driver'
-import { memoryRedis } from '../../testing/redis'
-import type { AppEnv } from '../../../src/http/env'
-import { onError } from '../../../src/http/errors'
-import * as errors from '../../../src/http/controllers/errors'
-import { testRuntime } from '../../testing/runtime'
+import slotProbe from '../../../../../shade/test/testing/fixtures/plugins/slot-probe/plugin.ts'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import type { RedisPorts } from '../../../src/redis/driver.ts'
+import { memoryRedis } from '../../testing/redis.ts'
+import type { AppEnv } from '../../../src/http/env.ts'
+import { onError } from '../../../src/http/errors.ts'
+import * as errors from '../../../src/http/controllers/errors.ts'
+import { testRuntime } from '../../testing/runtime.ts'
 
 /*
  * POST /api/errors/plugin-parts (decision 0009): what the admin's error boundaries send when a plugin's widget, panel

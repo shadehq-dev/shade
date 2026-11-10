@@ -1,6 +1,6 @@
-import type { CapabilityName } from './capabilities'
-import type { ShadePlugin } from './define'
-import { createRegistry, type Registry } from '../registry'
+import type { CapabilityName } from './capabilities/index.ts'
+import type { ShadePlugin } from './define.ts'
+import { createRegistry, type Registry } from '../registry.ts'
 
 /*
  * The feature parts of the plugin manifest: the parts a feature owns (decision 0004), such as retention kinds, MCP

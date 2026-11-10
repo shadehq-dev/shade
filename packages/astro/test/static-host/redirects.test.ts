@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { caddyRedirects, CLOUDFLARE_REDIRECT_LIMIT, cloudflareRedirects, netlifyRedirects, type SiteRedirect } from '../../src/static-host/redirects'
+import { caddyRedirects, CLOUDFLARE_REDIRECT_LIMIT, cloudflareRedirects, netlifyRedirects, type SiteRedirect } from '../../src/static-host/redirects.ts'
 
 const rules = (text: string) => text.split('\n').filter(line => line && !line.startsWith('#'))
 

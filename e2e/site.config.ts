@@ -22,7 +22,7 @@ export default defineConfig({
   globalTeardown: './site-teardown.ts',
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'node --import tsx site-server.ts',
+    command: 'node site-server.ts',
     url: `http://localhost:${process.env.SITE_PORT}/`,
     reuseExistingServer: false,
     // Building the site's Docker images (SITE_IMAGES=1) takes minutes more.

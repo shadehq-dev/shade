@@ -1,13 +1,13 @@
-import { type FieldDescriptor, getCollection, listCollections, type CollectionConfig, type CollectionVerb, EntryFilter, type Entry } from '../../../entries/shared'
-import { toTranslation } from '../../../entries/shared'
-import type { Action } from '../../../../kernel/actions'
-import { createEntry, getEntry, getSingleton, listEntries, saveEntry } from '../../../entries/server'
-import { Id } from '../../../../kernel/common'
-import type { ServiceContext } from '../../../../kernel/context'
-import { forbidden, notFound, validation } from '../../../../kernel/errors'
-import { can } from '../../../../kernel/permissions'
+import { type FieldDescriptor, getCollection, listCollections, type CollectionConfig, type CollectionVerb, EntryFilter, type Entry } from '../../../entries/shared/index.ts'
+import { toTranslation } from '../../../entries/shared/index.ts'
+import type { Action } from '../../../../kernel/actions.ts'
+import { createEntry, getEntry, getSingleton, listEntries, saveEntry } from '../../../entries/server/index.ts'
+import { Id } from '../../../../kernel/common.ts'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { forbidden, notFound, validation } from '../../../../kernel/errors.ts'
+import { can } from '../../../../kernel/permissions.ts'
 import * as z from 'zod'
-import { defineTool } from './spec'
+import { defineTool } from './spec.ts'
 
 const CollectionSlug = z.string().regex(/^[a-z][a-z0-9-]*$/).max(64)
 const collectionAction = (verb: CollectionVerb) => (input: { collection: string }) =>

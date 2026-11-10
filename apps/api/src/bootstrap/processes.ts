@@ -17,8 +17,8 @@ import {
   type WantedProcess
 } from '@shadestack/core/services'
 import { isPluginOn } from '@shadestack/core/plugins'
-import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../threads/thread-factory'
-import type { Runtime } from './runtime'
+import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../threads/thread-factory.ts'
+import type { Runtime } from './runtime.ts'
 
 /*
  * Plugins' processes on the worker container role (decision 0002 point 3, decision 0010 point 16; plugin platform
@@ -64,7 +64,7 @@ function crashError(crash: ProcessCrash): Error {
 export interface ProcessesOptions {
   /** This worker's id. */
   holder: string
-  /** The worker thread entry (server.ts: `process-thread.mjs` beside the built server, or its source under tsx). */
+  /** The worker thread entry (server.ts: `process-thread.mjs` beside the built server, or its source in development). */
   entry?: URL | undefined
   /** Instead of worker threads from `entry` (tests). */
   threads?: ThreadFactory

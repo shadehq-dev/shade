@@ -1,7 +1,7 @@
-import type { Database } from '../../../kernel/db'
-import type { ConfirmUserAddressInput } from '../shared/users'
-import type { UserAuth } from './auth'
-import type { UserAuthOptions } from './auth-common'
+import type { Database } from '../../../kernel/db/index.ts'
+import type { ConfirmUserAddressInput } from '../shared/users.ts'
+import type { UserAuth } from './auth.ts'
+import type { UserAuthOptions } from './auth-common.ts'
 
 /*
  * The users' Better Auth (auth.ts), loaded when an instance is first made: Better Auth takes most of a second to
@@ -10,11 +10,11 @@ import type { UserAuthOptions } from './auth-common'
  * emails, which auth.ts reads too): the functions it is called through.
  */
 
-export * from './auth-common'
+export * from './auth-common.ts'
 export type { UserAuth }
 
-let loaded: typeof import('./auth') | undefined
-const load = async () => loaded ??= await import('./auth')
+let loaded: typeof import('./auth.ts') | undefined
+const load = async () => loaded ??= await import('./auth.ts')
 
 /** Better Auth for users (decision 0006; `userBetterAuth` in auth.ts), imported on the first call. */
 export async function createUserAuth(options: UserAuthOptions): Promise<UserAuth> {

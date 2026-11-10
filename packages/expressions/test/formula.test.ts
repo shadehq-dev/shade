@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { binary, call, lit, path, type Expression } from '../src/ast'
-import { closestSpan, formatFormula, parseFormula, printFormula, quote } from '../src/formula'
-import { randomExpression, seeded } from './testing/helpers'
+import { binary, call, lit, path, type Expression } from '../src/ast.ts'
+import { closestSpan, formatFormula, parseFormula, printFormula, quote } from '../src/formula.ts'
+import { randomExpression, seeded } from './testing/helpers.ts'
 
 const parse = (source: string): Expression => {
   const result = parseFormula(source)

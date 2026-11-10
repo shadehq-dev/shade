@@ -1,8 +1,8 @@
-import type { ServiceContext } from '../../../kernel/context'
-import { pluginOfContext } from '../../../kernel/context'
-import { forbidden, unauthorized } from '../../../kernel/errors'
-import { can } from '../../../kernel/permissions'
-import { isPluginOn } from '../../../kernel/plugins/switch'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { pluginOfContext } from '../../../kernel/context.ts'
+import { forbidden, unauthorized } from '../../../kernel/errors.ts'
+import { can } from '../../../kernel/permissions.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 
 /*
  * Rebuilds (decision 0013): core's rebuild trigger gathers every request for a rebuild of the frontends into one burst

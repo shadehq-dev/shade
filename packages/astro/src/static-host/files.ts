@@ -1,6 +1,6 @@
 import { SVG_CSP } from '@shadestack/core/schema'
 import { FORWARD_ROUTES, SECURITY_HEADERS, type ForwardTargets } from './worker.js'
-import { cloudflareRedirects, netlifyRedirects, type SiteRedirect } from './redirects'
+import { cloudflareRedirects, netlifyRedirects, type SiteRedirect } from './redirects.ts'
 
 /** The static hosts `shade({ staticHost })` writes files for. */
 export const STATIC_HOSTS = ['cloudflare-pages', 'netlify'] as const

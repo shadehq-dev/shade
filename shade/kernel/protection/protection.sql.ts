@@ -1,5 +1,5 @@
 import { index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import { createdAt } from '../db/columns'
+import { createdAt } from '../db/columns.ts'
 
 /**
  * Responses of unsafe requests sent with an `Idempotency-Key`, so a retry gets the first answer instead of running

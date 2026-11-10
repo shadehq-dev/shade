@@ -1,10 +1,10 @@
-import type { ComponentName, Name } from './names'
-import type { ComponentProperty } from './components'
-import { createExpressionChecker, propertyTypes, type TypeEnvironment } from './expression'
-import { childLists, type NodeTree, type TreeNode } from './nodes'
-import { ClassId } from './names'
-import { propertyProblem, validateTree, type ValidateTreeOptions } from './validate'
-import type { JsonValue } from './values'
+import type { ComponentName, Name } from './names.ts'
+import type { ComponentProperty } from './components.ts'
+import { createExpressionChecker, propertyTypes, type TypeEnvironment } from './expression.ts'
+import { childLists, type NodeTree, type TreeNode } from './nodes.ts'
+import { ClassId } from './names.ts'
+import { propertyProblem, validateTree, type ValidateTreeOptions } from './validate.ts'
+import type { JsonValue } from './values.ts'
 
 /*
  * A library component as data (review rendering 2), whoever keeps it: the website plugin's library, a starter a plugin

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readCapped } from '../../kernel/read-capped'
+import { readCapped } from '../../kernel/read-capped.ts'
 
 /** A body that never ends, like a host streaming for as long as it is allowed to. */
 function endless(): ReadableStream<Uint8Array> {

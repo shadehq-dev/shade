@@ -1,5 +1,5 @@
-import { propertyName } from '../../shared/naming'
-import type { CollectionPlan, ColumnPlan, ColumnType, TablePlan } from '../../shared/plan'
+import { propertyName } from '../../shared/naming.ts'
+import type { CollectionPlan, ColumnPlan, ColumnType, TablePlan } from '../../shared/plan.ts'
 
 /** Core tables generated code may reference, and the module that exports each. */
 /** Import paths as seen from the generated file (features/entries/server/collections.generated.sql.ts). */
@@ -82,7 +82,7 @@ export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: {
     return [PLUGIN_HEADER, ...imports, '', ...body].join('\n')
   }
   if (used.helpers.size) {
-    imports.push(`import {\n${[...used.helpers].sort().map(name => `  ${name}`).join(',\n')}\n} from './collection-columns.sql'`)
+    imports.push(`import {\n${[...used.helpers].sort().map(name => `  ${name}`).join(',\n')}\n} from './collection-columns.sql.ts'`)
   }
   for (const name of [...used.coreTables].sort()) imports.push(`import { ${name} } from '${CORE_TABLES[name]}'`)
 

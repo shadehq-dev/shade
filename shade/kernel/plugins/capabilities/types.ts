@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import type { ShadePlugin } from '../define'
-import type { PluginTrustLevel } from '../trust'
+import type { ShadePlugin } from '../define.ts'
+import type { PluginTrustLevel } from '../trust.ts'
 
 /** Whether a plugin needs a capability to work (`required`, the default) or works without it (`optional`). */
 export type CapabilityNeed = 'required' | 'optional'

@@ -1,7 +1,7 @@
-import { readExpression, type BinaryOperator, type Expression } from './ast'
-import { ExpressionError } from './errors'
-import type { Runtime } from './runtime'
-import { isRecord } from './values'
+import { readExpression, type BinaryOperator, type Expression } from './ast.ts'
+import { ExpressionError } from './errors.ts'
+import type { Runtime } from './runtime.ts'
+import { isRecord } from './values.ts'
 
 /*
  * The interpreter: the one place an expression is evaluated outside compiled template code, shared by the rendering

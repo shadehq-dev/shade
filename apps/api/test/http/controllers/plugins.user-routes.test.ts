@@ -6,11 +6,11 @@ import { definePlugin, findVisitorRoute, loadDevPlugins, loadPlugins, visitorRou
 import { eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app'
-import type { RedisPorts } from '../../../src/redis/driver'
-import { memoryRedis } from '../../testing/redis'
-import { baseContext } from '../../../src/http/context'
-import { testRuntime } from '../../testing/runtime'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import type { RedisPorts } from '../../../src/redis/driver.ts'
+import { memoryRedis } from '../../testing/redis.ts'
+import { baseContext } from '../../../src/http/context.ts'
+import { testRuntime } from '../../testing/runtime.ts'
 
 /*
  * Plugins' routes for users (decision 0011), end to end on the real app: core's user-probe fixture

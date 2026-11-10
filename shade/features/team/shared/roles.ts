@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { RoleKey } from './auth'
+import { RoleKey } from './auth.ts'
 
 /* Custom roles (decision 0006): a named set of actions, for editors. */
 

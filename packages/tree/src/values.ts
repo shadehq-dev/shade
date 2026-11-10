@@ -1,7 +1,7 @@
 import * as z from 'zod'
-import { Expression } from './expression'
-import { isObjectMember, LanguageCode } from './names'
-import { LINK_SCHEMES, urlProblem } from './urls'
+import { Expression } from './expression.ts'
+import { isObjectMember, LanguageCode } from './names.ts'
+import { LINK_SCHEMES, urlProblem } from './urls.ts'
 
 /*
  * Values: everything in a node that an editor sets (an attribute, a text, a condition, a component's property) is

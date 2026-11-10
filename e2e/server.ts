@@ -13,12 +13,12 @@ import { fileURLToPath } from 'node:url'
 import { createTeamMember, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb, runMigrations } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/tables'
-import { startFakeHost } from './fake-host'
-import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
-import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
+import { startFakeHost } from './fake-host.ts'
+import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
+import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins.ts'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
-import { e2eDatabaseName, e2ePort, e2eRedisPrefix } from './servers'
+import { e2eDatabaseName, e2ePort, e2eRedisPrefix } from './servers.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 /** The Postgres server of the run: E2E_DATABASE_URL, else the tests' server (the test container, started if needed). */

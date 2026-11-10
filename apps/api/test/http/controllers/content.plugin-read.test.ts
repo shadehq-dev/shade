@@ -3,9 +3,9 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import { definePlugin, type LoadedPlugins } from '@shadestack/core/plugins'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // A plugin with read models only, loaded with core's entry-probe fixture as the other API tests load plugins.
-import { loadEntryProbe, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing'
-import { createApp } from '../../../src/bootstrap/app'
-import { testRuntime } from '../../testing/runtime'
+import { loadEntryProbe, resetEntryProbe } from '../../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import { testRuntime } from '../../testing/runtime.ts'
 
 /*
  * A plugin's read models on the real app (decision 0013): `GET /api/v1/content/<plugin><path>` with a read token, under

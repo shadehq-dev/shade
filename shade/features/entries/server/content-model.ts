@@ -1,6 +1,6 @@
-import { listActions, registerCollectionActions, unregisterActions } from '../../../kernel/permissions'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { builtinCollections, clearCollections, registerCollections, validateCollections, type CollectionConfig } from '../shared'
+import { listActions, registerCollectionActions, unregisterActions } from '../../../kernel/permissions.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { builtinCollections, clearCollections, registerCollections, validateCollections, type CollectionConfig } from '../shared/index.ts'
 
 /*
  * The content model: the built-in collections and those of the installed plugins (decision 0007), registered as a

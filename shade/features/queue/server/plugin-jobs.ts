@@ -1,12 +1,12 @@
 import { and, count, eq, gte, like } from 'drizzle-orm'
-import { afterCommit, asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { forbidden, notFound } from '../../../kernel/errors'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { isPluginOn } from '../../../kernel/plugins/switch'
-import { announceJobs, cancelJob, defineQueue, enqueue, unregisterQueue, type EnqueueOptions } from './queue'
-import { queueOutbox } from './queue.sql'
+import { afterCommit, asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { forbidden, notFound } from '../../../kernel/errors.ts'
+import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { announceJobs, cancelJob, defineQueue, enqueue, unregisterQueue, type EnqueueOptions } from './queue.ts'
+import { queueOutbox } from './queue.sql.ts'
 
 /*
  * Plugins' jobs (decision 0026 point 4): a trusted plugin declares its kinds of job in its manifest (`jobs`, each

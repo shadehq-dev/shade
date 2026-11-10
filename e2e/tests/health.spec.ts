@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { e2eAuthFile, e2eBaseUrl } from '../servers'
+import { expect, test } from '../test.ts'
+import { e2eAuthFile, e2eBaseUrl } from '../servers.ts'
 
 // Every instance has Redis (decision 0003): the test API runs on the test Redis, and its health check says so.
 test('answers its health check with its role and Redis up', async ({ request }) => {

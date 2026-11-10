@@ -1,7 +1,7 @@
 import { binary, call, lit, not, parseFormula, path, type Expression } from '@shadestack/expressions'
-import type { EventHandler } from './events'
-import { SCHEMA_VERSION, type NodeTree, type TreeNode } from './nodes'
-import type { Translated } from './values'
+import type { EventHandler } from './events.ts'
+import { SCHEMA_VERSION, type NodeTree, type TreeNode } from './nodes.ts'
+import type { Translated } from './values.ts'
 
 /*
  * `@shadestack/tree/build`: short builders for trees written in code (review rendering 3), the starter components

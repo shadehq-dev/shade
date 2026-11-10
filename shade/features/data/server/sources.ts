@@ -1,13 +1,13 @@
-import { forPlugin, type ServiceContext } from '../../../kernel/context'
-import { fromZodError, notFound } from '../../../kernel/errors'
-import { assertCan } from '../../../kernel/permissions'
-import { isAvailable } from '../../../kernel/plugins/switch'
-import { fieldType } from '../../../fields'
-import { listPublicEntries } from '../../entries/server'
-import { itemPathsOf } from '../../paths/server'
-import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
-import type { ValidationIssue } from '../../../kernel/common'
-import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
+import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { fromZodError, notFound } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { isAvailable } from '../../../kernel/plugins/switch.ts'
+import { fieldType } from '../../../fields/index.ts'
+import { listPublicEntries } from '../../entries/server/index.ts'
+import { itemPathsOf } from '../../paths/server/index.ts'
+import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared/index.ts'
+import type { ValidationIssue } from '../../../kernel/common.ts'
+import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources.ts'
 
 /*
  * The data source registry (decision 0005). Sources return published content only, with validated and capped
@@ -230,7 +230,7 @@ export async function dataSourceShape(ctx: ServiceContext, name: string): Promis
   return itemFieldsOf(sourceNamed(name).item)
 }
 
-export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources'
+export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources.ts'
 
 // ─── lookups for checks ──────────────────────────────────────────────────────────────────────────
 

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { pluginActor } from '../../../kernel/actor'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
-import { leasesOn, type LeaseStore } from '../../../kernel/coordination/leases'
-import { manualClock, memoryCoordination, type ManualClock } from '../../../kernel/coordination/memory'
-import { can } from '../../../kernel/permissions'
-import type { Leases } from '../../../kernel/ports'
-import { parseCron } from '../../../kernel/schedules/cron'
-import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from '../../../kernel/schedules/scheduler'
+import { pluginActor } from '../../../kernel/actor.ts'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { leasesOn, type LeaseStore } from '../../../kernel/coordination/leases.ts'
+import { manualClock, memoryCoordination, type ManualClock } from '../../../kernel/coordination/memory.ts'
+import { can } from '../../../kernel/permissions.ts'
+import type { Leases } from '../../../kernel/ports.ts'
+import { parseCron } from '../../../kernel/schedules/cron.ts'
+import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from '../../../kernel/schedules/scheduler.ts'
 
 /*
  * The scheduler (decision 0010 points 16 and 17; plugin platform design §4.5, §4.8, §8), on the memory ports and a

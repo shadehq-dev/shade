@@ -2,7 +2,7 @@ import { allowedHostsOf, countPluginRefusal, guardedFetch, isShadeError, network
 import type { ErrorCode } from '@shadestack/core/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { ERROR_STATUS } from '../http/errors'
+import { ERROR_STATUS } from '../http/errors.ts'
 
 /*
  * The bridge (decision 0007): the only way out of the sandbox. It listens on 127.0.0.1 and is reached only through

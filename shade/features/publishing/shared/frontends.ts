@@ -1,9 +1,9 @@
 import * as z from 'zod'
-import { isMaskedWebhook } from '../../../kernel/webhook-addresses'
-import { buildHookProblem } from './build-hooks'
+import { isMaskedWebhook } from '../../../kernel/webhook-addresses.ts'
+import { buildHookProblem } from './build-hooks.ts'
 
-export { isMaskedWebhook } from '../../../kernel/webhook-addresses'
-export { buildHookProblem } from './build-hooks'
+export { isMaskedWebhook } from '../../../kernel/webhook-addresses.ts'
+export { buildHookProblem } from './build-hooks.ts'
 
 /*
  * More than one frontend (decision 0017): sites besides SHADE's own (the Site URL setting) that show its content. Their visitors

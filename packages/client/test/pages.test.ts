@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ShadeApiError } from '@shadestack/core/sdk'
-import { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteReads } from '../src/pages'
+import { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteReads } from '../src/pages.ts'
 
 describe('findPage', () => {
   const asked: string[] = []

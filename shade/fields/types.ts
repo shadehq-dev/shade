@@ -1,6 +1,6 @@
 import type * as z from 'zod'
-import type { FieldDescriptor } from './descriptor'
-import type { ColumnPlan, ColumnType, EntrySchemaMode, TablePlan } from './plan'
+import type { FieldDescriptor } from './descriptor.ts'
+import type { ColumnPlan, ColumnType, EntrySchemaMode, TablePlan } from './plan.ts'
 
 /*
  * A field type is one folder under shade/fields/<kind>/ (decision 0004): `shared.ts` (descriptor, validation,

@@ -1,8 +1,8 @@
-import { ancestors } from './branches'
-import type { RuleContext } from './context'
-import { quote } from './report'
-import type { Known, RenderedElement, RenderedText } from './render'
-import { hasOwnText, literal, textIn, type Language } from './text'
+import { ancestors } from './branches.ts'
+import type { RuleContext } from './context.ts'
+import { quote } from './report.ts'
+import type { Known, RenderedElement, RenderedText } from './render.ts'
+import { hasOwnText, literal, textIn, type Language } from './text.ts'
 
 /*
  * The language of parts (WCAG 3.1.2). A text is stored per language (decision 0005), and a language's page shows the

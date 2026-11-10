@@ -1,7 +1,7 @@
 import { URL_ATTRIBUTES } from '@shadestack/expressions'
 import { describe, expect, it } from 'vitest'
-import { GLOBAL_ATTRIBUTES, TAGS } from '../src/html'
-import { LINK_SCHEMES, safeUrl, urlProblem, WEB_SCHEMES } from '../src/urls'
+import { GLOBAL_ATTRIBUTES, TAGS } from '../src/html.ts'
+import { LINK_SCHEMES, safeUrl, urlProblem, WEB_SCHEMES } from '../src/urls.ts'
 
 describe('urlProblem', () => {
   it('accepts web, mail and phone links and relative forms', () => {

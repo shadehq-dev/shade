@@ -1,5 +1,5 @@
-import type { DbOrTx } from '../db'
-import { createRegistry } from '../registry'
+import type { DbOrTx } from '../db/index.ts'
+import { createRegistry } from '../registry.ts'
 
 /*
  * What core keeps for a plugin in its own tables (review foundation 1): its kv, its private files, its calendars and

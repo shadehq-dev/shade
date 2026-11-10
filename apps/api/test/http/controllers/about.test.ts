@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { aboutShade } from '@shadestack/core/services'
-import { readAboutFiles, THIRD_PARTY_FILE } from '../../../src/http/controllers/about'
+import { readAboutFiles, THIRD_PARTY_FILE } from '../../../src/http/controllers/about.ts'
 
 /*
  * The About screen's files (decision 0020, amended 28 October 2026): the NOTICE and the third-party list beside the

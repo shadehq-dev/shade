@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PluginPackageFile } from '../../../../features/plugin-manager/shared/packages'
+import { PluginPackageFile } from '../../../../features/plugin-manager/shared/packages.ts'
 
 const pkg = (files: Record<string, string>) => ({ format: 2, name: 'notes', version: '1.0.0', shade: '^0.1.0', description: 'Notes', capabilities: {}, uses: [], adminPlaces: {}, files })
 

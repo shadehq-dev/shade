@@ -1,4 +1,4 @@
-import type { Media } from '../../shared/media'
+import type { Media } from '../../shared/media.ts'
 
 /**
  * Shared media helpers: a per-session cache of media items by id (thumbnails in image fields), and uploads

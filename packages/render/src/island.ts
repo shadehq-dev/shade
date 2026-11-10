@@ -1,10 +1,10 @@
 import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
 import type { AccountStep, CallRouteStatus, EventName, RouteMethod, SendFormStatus } from '@shadestack/tree'
-import type { AccountAnswer } from './account'
-import { addressOf } from './attributes'
-import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
-import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved'
-import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type TemplateIssue } from './template'
+import type { AccountAnswer } from './account.ts'
+import { addressOf } from './attributes.ts'
+import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits.ts'
+import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved.ts'
+import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type TemplateIssue } from './template.ts'
 
 /*
  * The client islands' runtime (decision 0017), shared by the four renderers: an island's state, what it shows for that
@@ -151,9 +151,9 @@ const ACCOUNT_DONE: ReadonlySet<string> = new Set(['signedIn', 'signedOut', 'con
  * runs one: a page without account parts never fetches it. A chunk that doesn't load fails the action like any other
  * error, and is asked for again the next time.
  */
-let accountCode: Promise<typeof import('./account')> | null = null
-const loadAccount = (): Promise<typeof import('./account')> =>
-  accountCode ??= import('./account').catch((error: unknown) => {
+let accountCode: Promise<typeof import('./account.ts')> | null = null
+const loadAccount = (): Promise<typeof import('./account.ts')> =>
+  accountCode ??= import('./account.ts').catch((error: unknown) => {
     accountCode = null
     throw error
   })

@@ -1,14 +1,14 @@
 import { LOCAL_STYLE_ATTRIBUTE, NODE_ID, TREE_ID, isName, px, ref } from '@shadestack/styles'
 import { InteractionId, MAX_LOAD_INTERACTION_MS, SCHEMA_VERSION, removeNode, validateTree, type NodeTree } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
-import type { Interaction, SiteInteractions } from '../src/model'
+import type { Interaction, SiteInteractions } from '../src/model.ts'
 import {
   INTERACTION_ATTRIBUTE, interactionAttribute, interactionLookup, interactionNodes, interactionReferences, missingStyles,
   pageInteractionNodes, pageInteractions, serializePageInteractions, widthBands
-} from '../src/page'
-import { PAGE_NAME, readPageInteractions, type PageInteractions } from '../src/runtime'
-import { el, fadeIn, ms, num, pageTree, sheet, siteOptions, siteStyles } from './testing/helpers'
-import { MAX_SELF_STARTED_MS, validateInteractions } from '../src/validate'
+} from '../src/page.ts'
+import { PAGE_NAME, readPageInteractions, type PageInteractions } from '../src/runtime.ts'
+import { el, fadeIn, ms, num, pageTree, sheet, siteOptions, siteStyles } from './testing/helpers.ts'
+import { MAX_SELF_STARTED_MS, validateInteractions } from '../src/validate.ts'
 
 const styles = siteStyles()
 

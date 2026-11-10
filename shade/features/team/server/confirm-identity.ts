@@ -1,11 +1,11 @@
 import { and, eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { unauthorized } from '../../../kernel/errors'
-import { assertInPerson } from '../../../kernel/permissions'
-import { teamMembers } from '../../../kernel/identity/identity.sql'
-import { confirmWithPasskey, isAuthRefusal, type TeamAuth } from './auth-loader'
-import { authPasskeys, authTwoFactors } from './team.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { unauthorized } from '../../../kernel/errors.ts'
+import { assertInPerson } from '../../../kernel/permissions.ts'
+import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { confirmWithPasskey, isAuthRefusal, type TeamAuth } from './auth-loader.ts'
+import { authPasskeys, authTwoFactors } from './team.sql.ts'
 
 /*
  * Signing in again for one step that needs it (decision 0006; the plugin approval flow of decision 0007 point 6): the

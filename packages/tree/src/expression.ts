@@ -15,8 +15,8 @@ import {
   type ObjectType
 } from '@shadestack/expressions'
 import * as z from 'zod'
-import { OBJECT_MEMBERS } from './names'
-import type { SourceLiteral, Value, ValueType } from './values'
+import { OBJECT_MEMBERS } from './names.ts'
+import type { SourceLiteral, Value, ValueType } from './values.ts'
 
 /*
  * Expressions in the tree (decision 0014): a binding's expression and an Each's key are `@shadestack/expressions`' AST,

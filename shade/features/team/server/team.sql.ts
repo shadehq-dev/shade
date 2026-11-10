@@ -1,7 +1,7 @@
-import { ApiTokenKind } from '../shared/auth'
+import { ApiTokenKind } from '../shared/auth.ts'
 import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, enumValues, id, updatedAt } from '../../../kernel/db/columns'
-import { teamMembers } from '../../../kernel/identity/identity.sql'
+import { createdAt, enumValues, id, updatedAt } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 export const apiTokenKindEnum = pgEnum('api_token_kind', enumValues(ApiTokenKind))
 

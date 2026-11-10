@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { loadServerIslands, serverIslandAddress } from '../../src/dom/server-islands'
+import { loadServerIslands, serverIslandAddress } from '../../src/dom/server-islands.ts'
 
 /** A placeholder as the loader sees it: its attribute, whether it is on the page, what it was filled with. */
 function wrapper(token: string) {

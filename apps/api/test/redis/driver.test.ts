@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
 import { afterAll, describe, expect, it } from 'vitest'
 // The contract is core's test code (it imports vitest), so it is not in the package's entry points.
-import { coordinationContract } from '../../../../shade/kernel/coordination/contract'
-import { checkRedis } from '../../src/bootstrap/start'
-import { createRedisPorts } from '../../src/redis/driver'
+import { coordinationContract } from '../../../../shade/kernel/coordination/contract.ts'
+import { checkRedis } from '../../src/bootstrap/start.ts'
+import { createRedisPorts } from '../../src/redis/driver.ts'
 
 /*
  * The Redis driver (decision 0003 point 3) on a real Redis: SHADE_TEST_REDIS_URL, the `redis-test` container's

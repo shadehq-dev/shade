@@ -1,5 +1,5 @@
-import type { VariableType } from './model'
-import { ABSOLUTE_UNITS, type LengthUnit } from './values'
+import type { VariableType } from './model.ts'
+import { ABSOLUTE_UNITS, type LengthUnit } from './values.ts'
 
 /*
  * The CSS properties a style may set, each with the values it takes (editor plan: "CSS properties come from an

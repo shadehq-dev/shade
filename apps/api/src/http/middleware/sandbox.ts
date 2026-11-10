@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono'
-import type { AppEnv, Ctx } from '../env'
+import type { AppEnv, Ctx } from '../env.ts'
 
 /**
  * Route middleware for a change to which untrusted plugins run (decision 0007, review API 4): installing or removing

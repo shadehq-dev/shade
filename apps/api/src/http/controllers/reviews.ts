@@ -1,7 +1,7 @@
 import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from '@shadestack/core/services'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param, query } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param, query } from '../input.ts'
 
 /** Review workflows (routes/api.ts: /api/reviews; decision 0012). */
 export const queue = async (c: Ctx) => c.json(await getReviewQueue(c.var.ctx))

@@ -1,9 +1,9 @@
 import { checkSandboxPackage, exportUntrustedPluginData, getUntrustedPluginPage, getUntrustedPluginSettings, installSandboxPackage, listUntrustedPluginPages, removeUntrustedPlugin, saveUntrustedPluginPage, updateUntrustedPluginSettings } from '@shadestack/core/services'
-import { downloadJson } from '../download'
+import { downloadJson } from '../download.ts'
 import { InstallPluginInput, MAX_SANDBOX_PACKAGE_BYTES, RemoveUntrustedPluginInput, SaveUntrustedPluginPageInput, UntrustedPluginSettings } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, FileBody, param } from '../input'
-import { limitBody } from '../middleware/body-limit'
+import type { Ctx } from '../env.ts'
+import { body, FileBody, param } from '../input.ts'
+import { limitBody } from '../middleware/body-limit.ts'
 
 /*
  * Untrusted plugins (routes/api.ts: /api/plugins/uploads; decision 0007). After every change the sandbox is

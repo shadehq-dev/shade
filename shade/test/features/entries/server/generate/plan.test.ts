@@ -1,9 +1,9 @@
-import type { FieldDescriptor } from '../../../../../fields'
+import type { FieldDescriptor } from '../../../../../fields/index.ts'
 import { describe, expect, it } from 'vitest'
-import { formsCollection } from '../../../../../features/entries/shared/builtin'
-import { defineCollection, type CollectionConfig } from '../../../../../features/entries/shared/define'
-import { planCollection, type ColumnPlan, type TablePlan } from '../../../../../features/entries/shared/plan'
-import { renderDrizzleSchema } from '../../../../../features/entries/server/generate/render'
+import { formsCollection } from '../../../../../features/entries/shared/builtin/index.ts'
+import { defineCollection, type CollectionConfig } from '../../../../../features/entries/shared/define.ts'
+import { planCollection, type ColumnPlan, type TablePlan } from '../../../../../features/entries/shared/plan.ts'
+import { renderDrizzleSchema } from '../../../../../features/entries/server/generate/render.ts'
 
 const collection = (fields: readonly FieldDescriptor[], extra: Partial<CollectionConfig> = {}) =>
   defineCollection({ slug: 'things', labels: { singular: 'Thing', plural: 'Things' }, fields, ...extra })

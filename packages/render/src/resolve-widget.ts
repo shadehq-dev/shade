@@ -1,10 +1,10 @@
 import { LINK_SCHEMES } from '@shadestack/expressions'
 import { LinkLiteral, placeInside, type ComponentNode, type Place, type TreeNode } from '@shadestack/tree'
-import { iconSvg } from './icons'
-import { resolveProps } from './resolve-component'
-import type { LiveValue, TemplateNode } from './resolved'
-import type { Ctx, Resolver } from './resolver'
-import { DIALOG_LEVELS, dialogMarkup, disclosureMarkup, menuMarkup, modeSwitchMarkup, navigationMarkup, pauseMotionMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets'
+import { iconSvg } from './icons.ts'
+import { resolveProps } from './resolve-component.ts'
+import type { LiveValue, TemplateNode } from './resolved.ts'
+import type { Ctx, Resolver } from './resolver.ts'
+import { DIALOG_LEVELS, dialogMarkup, disclosureMarkup, menuMarkup, modeSwitchMarkup, navigationMarkup, pauseMotionMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets.ts'
 
 /** A text property as nodes: a widget's label. */
 function labelNodes(r: Resolver, value: unknown, live: LiveValue | undefined): TemplateNode[] {

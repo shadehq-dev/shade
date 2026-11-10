@@ -1,7 +1,7 @@
 import { createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
 import { AuditQuery, CreateApiTokenInput, CreateTeamMemberInput, UpdateTeamMemberInput, TeamListQuery } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param, query } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param, query } from '../input.ts'
 
 /** The team, API tokens and the audit log (routes/api.ts: /api/team, /api/tokens, /api/audit). */
 export const index = async (c: Ctx) => c.json(await listTeamMembers(c.var.ctx, query(c, TeamListQuery)))

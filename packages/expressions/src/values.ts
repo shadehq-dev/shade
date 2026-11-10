@@ -1,5 +1,5 @@
-import { ExpressionError } from './errors'
-import { FORBIDDEN_NAMES } from './names'
+import { ExpressionError } from './errors.ts'
+import { FORBIDDEN_NAMES } from './names.ts'
 
 /*
  * The values an expression reads and gives are plain data: what JSON holds (text, finite numbers, on/off, null,

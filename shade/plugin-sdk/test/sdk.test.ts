@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { SHADE_VERSION } from '../../kernel/version'
-import { changelogOf, contractProblems, SDK_CONTRACT } from '../contract'
-import { CHANGELOG_PATH } from '../tools/changelog'
-import { actualContractNames } from '../tools/contract-names'
-import { sdkEntryFiles } from '../tools/exports'
+import { SHADE_VERSION } from '../../kernel/version.ts'
+import { changelogOf, contractProblems, SDK_CONTRACT } from '../contract.ts'
+import { CHANGELOG_PATH } from '../tools/changelog.ts'
+import { actualContractNames } from '../tools/contract-names.ts'
+import { sdkEntryFiles } from '../tools/exports.ts'
 
 /*
  * The plugin SDK is a promise to plugin authors (decision 0009): its names are listed in contract.json, each
@@ -27,10 +27,10 @@ describe('the plugin SDK’s contract (decision 0009)', () => {
 
   it('exports at runtime exactly the values the contract lists for each entry point', async () => {
     const values = (entry: string) => Object.entries(SDK_CONTRACT.entries[entry]!).filter(([, name]) => name.kind === 'value' && !name.removed).map(([name]) => name).sort()
-    expect(Object.keys(await import('../shared')).sort()).toEqual(values('@shadestack/plugin-sdk/shared'))
-    expect(Object.keys(await import('../server')).sort()).toEqual(values('@shadestack/plugin-sdk/server'))
-    expect(Object.keys(await import('../testing')).sort()).toEqual(values('@shadestack/plugin-sdk/testing'))
-    expect(Object.keys(await import('../contract')).sort()).toEqual(values('@shadestack/plugin-sdk/contract'))
+    expect(Object.keys(await import('../shared.ts')).sort()).toEqual(values('@shadestack/plugin-sdk/shared'))
+    expect(Object.keys(await import('../server.ts')).sort()).toEqual(values('@shadestack/plugin-sdk/server'))
+    expect(Object.keys(await import('../testing.ts')).sort()).toEqual(values('@shadestack/plugin-sdk/testing'))
+    expect(Object.keys(await import('../contract.ts')).sort()).toEqual(values('@shadestack/plugin-sdk/contract'))
   }, 30_000)
 
   it('has a changelog that says what the contract says', () => {

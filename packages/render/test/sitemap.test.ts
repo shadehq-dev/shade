@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { headData } from '../src/head'
-import { sitemapXml } from '../src/sitemap'
+import { headData } from '../src/head.ts'
+import { sitemapXml } from '../src/sitemap.ts'
 
 describe('structured data (JSON-LD) in the head', () => {
   it('writes each object as JSON no text in it can end its script', () => {

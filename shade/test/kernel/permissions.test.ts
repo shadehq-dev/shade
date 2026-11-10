@@ -1,11 +1,11 @@
-import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth'
-import { CORE_ACTIONS, type Action } from '../../kernel/actions'
+import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
+import { CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions'
-import { pluginActor, systemActor } from '../../kernel/actor'
-import { ShadeError } from '../../kernel/errors'
+import { assertCan, assertSignedIn, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { pluginActor, systemActor } from '../../kernel/actor.ts'
+import { ShadeError } from '../../kernel/errors.ts'
 // Collections with a site's pages (decision 0013: no longer built in): the entry-probe fixture's.
-import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections'
+import { probeCollections } from '../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 
 const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-000000000000', role, name: role })
 

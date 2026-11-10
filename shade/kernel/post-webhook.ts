@@ -1,5 +1,5 @@
-import { isInternalAddress } from './internal-networks'
-import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from './outbound'
+import { isInternalAddress } from './internal-networks.ts'
+import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from './outbound.ts'
 
 /*
  * Calling a webhook an admin entered (the frontends' build hooks, and the Webhooks screen's addresses with a signed

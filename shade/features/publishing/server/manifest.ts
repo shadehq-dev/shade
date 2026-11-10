@@ -1,9 +1,9 @@
-import { repeatProblems } from '../../../kernel/plugins/names'
+import { repeatProblems } from '../../../kernel/plugins/names.ts'
 import * as z from 'zod'
-import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { clearPluginReads, CORE_READ_SEGMENTS, CORE_SITE_KEYS, pluginReadPath, registerPluginRead, type PluginRead } from './read-api'
-import { clearRebuildTargets, registerRebuildTarget, type RebuildTarget } from './rebuild'
+import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { clearPluginReads, CORE_READ_SEGMENTS, CORE_SITE_KEYS, pluginReadPath, registerPluginRead, type PluginRead } from './read-api.ts'
+import { clearRebuildTargets, registerRebuildTarget, type RebuildTarget } from './rebuild.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

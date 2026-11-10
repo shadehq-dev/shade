@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import { REQUIRED, type BaseField } from '../base'
-import type { PlanContext, SharedFieldType } from '../types'
+import { REQUIRED, type BaseField } from '../base.ts'
+import type { PlanContext, SharedFieldType } from '../types.ts'
 
 export interface TextField<N extends string = string> extends BaseField<N> {
   kind: 'text'

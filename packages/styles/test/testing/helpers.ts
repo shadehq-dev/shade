@@ -1,6 +1,6 @@
-import type { StyleSheet } from '../../src/model'
-import { validateStyles } from '../../src/validate'
-import { hex, keyword, px, ref, rem } from '../../src/values'
+import type { StyleSheet } from '../../src/model.ts'
+import { validateStyles } from '../../src/validate.ts'
+import { hex, keyword, px, ref, rem } from '../../src/values.ts'
 
 /** A small but complete site: two breakpoints, a container query, light and dark colours, classes and local styles. */
 export function siteStyles(): StyleSheet {

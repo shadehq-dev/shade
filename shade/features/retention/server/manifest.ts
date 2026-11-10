@@ -1,6 +1,6 @@
-import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { registerRetention, unregisterRetention, type RetentionTarget } from './retention'
+import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { registerRetention, unregisterRetention, type RetentionTarget } from './retention.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

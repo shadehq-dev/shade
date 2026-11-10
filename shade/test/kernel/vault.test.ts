@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createVault, openSealed } from '../../kernel/vault'
+import { createVault, openSealed } from '../../kernel/vault.ts'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 

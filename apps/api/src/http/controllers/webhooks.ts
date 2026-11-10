@@ -8,8 +8,8 @@ import {
   updateWebhookEndpoint
 } from '@shadestack/core/services'
 import { WebhookEndpointInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param } from '../input.ts'
 
 /** The Webhooks screen (decision 0010 point 20): addresses, the events plugins send, each address's delivery log. */
 export const events = async (c: Ctx) => c.json(await listWebhookEvents(c.var.ctx))

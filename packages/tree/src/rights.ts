@@ -1,6 +1,6 @@
 import { isRecord } from '@shadestack/expressions'
-import { diffTrees, type Parent } from './diff'
-import { childLists, type NodeTree, type NodeType, type TreeNode } from './nodes'
+import { diffTrees, type Parent } from './diff.ts'
+import { childLists, type NodeTree, type NodeType, type TreeNode } from './nodes.ts'
 
 /*
  * What each editor role may change in a tree (editor plan C6, decision 0022), checked against the stored version when a

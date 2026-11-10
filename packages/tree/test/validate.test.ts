@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { PROPERTY_TYPES, type ComponentInterface, type ComponentLookup } from '../src/components'
-import type { TreeNode } from '../src/nodes'
-import { bound, el, ex, lit, pathChecker, text, tree } from './testing/helpers'
-import { validateTree, type IssueCode, type ValidateTreeOptions } from '../src/validate'
+import { PROPERTY_TYPES, type ComponentInterface, type ComponentLookup } from '../src/components.ts'
+import type { TreeNode } from '../src/nodes.ts'
+import { bound, el, ex, lit, pathChecker, text, tree } from './testing/helpers.ts'
+import { validateTree, type IssueCode, type ValidateTreeOptions } from '../src/validate.ts'
 
 /** The issue codes `validateTree` reports for these nodes. */
 function codes(nodes: TreeNode[], options: ValidateTreeOptions = {}): IssueCode[] {

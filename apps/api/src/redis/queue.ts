@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Redis } from 'ioredis'
 import { checkDedupeKey, DEDUPE_TTL_MS, type QueuedJob, type WorkQueue } from '@shadestack/core/services'
-import type { KeyOf } from './keys'
-import { PROMOTE, SETTLE } from './scripts'
+import type { KeyOf } from './keys.ts'
+import { PROMOTE, SETTLE } from './scripts.ts'
 
 /** The consumer group every queue's stream has. */
 const GROUP = 'shade'

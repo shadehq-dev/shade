@@ -2,9 +2,9 @@ import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { loadDevPlugins } from '../../../kernel/plugins/dev'
-import { createPluginRepository } from '../../tools/template'
-import { checkPluginTexts, definitionTexts, serverMessages } from '../../tools/texts'
+import { loadDevPlugins } from '../../../kernel/plugins/dev.ts'
+import { createPluginRepository } from '../../tools/template.ts'
+import { checkPluginTexts, definitionTexts, serverMessages } from '../../tools/texts.ts'
 
 const probe = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/package-probe', import.meta.url))
 const scratch = fileURLToPath(new URL('../../../.data/texts-test', import.meta.url))

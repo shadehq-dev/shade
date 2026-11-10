@@ -1,14 +1,14 @@
-import { columnName } from '../shared'
-import type { EntryFilter, FilterOperator } from '../shared/entries'
-import type { FieldDescriptor } from '../../../fields'
-import type { ValidationIssue } from '../../../kernel/common'
+import { columnName } from '../shared/index.ts'
+import type { EntryFilter, FilterOperator } from '../shared/entries.ts'
+import type { FieldDescriptor } from '../../../fields/index.ts'
+import type { ValidationIssue } from '../../../kernel/common.ts'
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { validation } from '../../../kernel/errors'
-import { likePattern, normalizeUuid } from '../../../kernel/service-helpers'
-import { column, type Model } from './model'
-import { fieldType } from '../../../fields'
-import { serverFieldType, type FilterValueType } from '../../../fields/server'
+import { validation } from '../../../kernel/errors.ts'
+import { likePattern, normalizeUuid } from '../../../kernel/service-helpers.ts'
+import { column, type Model } from './model.ts'
+import { fieldType } from '../../../fields/index.ts'
+import { serverFieldType, type FilterValueType } from '../../../fields/server.ts'
 
 /*
  * `where` / `sort` / `search` of entry lists → SQL. Paths address columns of the entry's own table: scalar fields,

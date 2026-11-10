@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { styleReferences } from '../src/references'
-import { siteStyles, valid } from './testing/helpers'
+import { styleReferences } from '../src/references.ts'
+import { siteStyles, valid } from './testing/helpers.ts'
 
 describe('styleReferences', () => {
   it('says which classes are missing or unused, and which local styles lost their node', () => {

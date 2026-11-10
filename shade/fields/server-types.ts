@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from './descriptor'
+import type { FieldDescriptor } from './descriptor.ts'
 
 /** A column value's type for filtering (`where`), which decides the allowed operators and value checks. */
 export type FilterValueType = 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'uuid'

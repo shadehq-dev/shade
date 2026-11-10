@@ -1,11 +1,11 @@
 import { isRecord, type PlainValue } from '@shadestack/expressions'
 import { ClassId, isBinding, propertyProblem, textIn, type ComponentInterface, type ComponentNode, type JsonValue, type TreeNode } from '@shadestack/tree'
-import { RENDER_LIMITS } from './limits'
-import { boundProperty } from './properties'
-import { resolveWidget } from './resolve-widget'
-import type { LiveValue, ResolvedCode, ResolvedNode, TemplateNode } from './resolved'
-import { EMPTY_SET, readStored, type Ctx, type Frame, type Resolver } from './resolver'
-import { isWidgetName } from './widgets'
+import { RENDER_LIMITS } from './limits.ts'
+import { boundProperty } from './properties.ts'
+import { resolveWidget } from './resolve-widget.ts'
+import type { LiveValue, ResolvedCode, ResolvedNode, TemplateNode } from './resolved.ts'
+import { EMPTY_SET, readStored, type Ctx, type Frame, type Resolver } from './resolver.ts'
+import { isWidgetName } from './widgets.ts'
 
 /**
  * An instance's classes (its variant's, then its own) on the top elements of its component's own nodes (decision 0016

@@ -1,16 +1,16 @@
-import { teamMemberIdOf } from '../../../kernel/actor'
+import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { Action } from '../../../kernel/actions'
-import type { ServiceContext } from '../../../kernel/context'
-import type { Database, DbOrTx } from '../../../kernel/db'
-import type { HookRunner } from '../../../kernel/hooks'
-import { conflict, notFound, parseInput, validation } from '../../../kernel/errors'
-import { reasonOf } from './failure-reason'
-import { assertCan } from '../../../kernel/permissions'
-import { recordAudit } from '../../audit/server'
-import { getEntry, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, unpublishEntry, resolveModel, titleOf, type Prechecked } from '../../entries/server'
-import { getCollection } from '../../entries/shared'
+import type { Action } from '../../../kernel/actions.ts'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
+import type { HookRunner } from '../../../kernel/hooks.ts'
+import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { reasonOf } from './failure-reason.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { getEntry, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, unpublishEntry, resolveModel, titleOf, type Prechecked } from '../../entries/server/index.ts'
+import { getCollection } from '../../entries/shared/index.ts'
 import {
   AddToReleaseInput,
   CreateReleaseInput,
@@ -24,10 +24,10 @@ import {
   type ReleaseMembership,
   type ReleaseStatus,
   type ReleaseWithItems
-} from '../shared/releases'
-import { teamMembers } from '../../team/server'
-import { releaseItems, releases as releasesTable } from './releases.sql'
-import { scheduledPublications } from './schedules.sql'
+} from '../shared/releases.ts'
+import { teamMembers } from '../../team/server/index.ts'
+import { releaseItems, releases as releasesTable } from './releases.sql.ts'
+import { scheduledPublications } from './schedules.sql.ts'
 
 /*
  * Releases (decision 0012): pages and entries published or unpublished together, now or at a set time (a schedule

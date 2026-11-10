@@ -5,11 +5,11 @@ import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type RenderResult, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
 import { DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
 import { serverIslandRoute } from '@shadestack/client/render'
-import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred'
-import { deferServerIslands } from '../src/index'
+import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred.ts'
+import { deferServerIslands } from '../src/index.ts'
 import { el, literal, show, tree } from '@shadestack/tree/build'
-import { shadeCustomElements } from '../src/module'
-import { SHADE_BASE, shadeHead, ShadeTree } from '../src/tree'
+import { shadeCustomElements } from '../src/module.ts'
+import { SHADE_BASE, shadeHead, ShadeTree } from '../src/tree.ts'
 
 vi.mock('@nuxt/kit', () => ({
   addComponent: vi.fn(),
@@ -109,7 +109,7 @@ describe('the Nuxt module', () => {
     // The module's own components in kebab case, and a site's own Shade… components, stay components.
     for (const tag of ['shade-blocks', 'shade-tree', 'shade-preview', 'shade-banner', 'div']) expect(isCustom(tag), tag).toBe(false)
 
-    const definition = (await import('../src/module')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
+    const definition = (await import('../src/module.ts')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
     const nuxt = { options: { css: [] as string[], vue: { compilerOptions: { isCustomElement: (tag: string) => tag === 'x-map' } }, build: { transpile: [] as string[] } } }
     definition.setup({ css: true }, nuxt)
     const configured = nuxt.options.vue.compilerOptions.isCustomElement
@@ -118,17 +118,17 @@ describe('the Nuxt module', () => {
 
   it('adds the island route for a static page\'s deferred server islands, GET only', async () => {
     const kit = await import('@nuxt/kit')
-    const definition = (await import('../src/module')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
+    const definition = (await import('../src/module.ts')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
     definition.setup({ css: false }, { options: { css: [], vue: { compilerOptions: {} }, build: { transpile: [] } } })
     expect(kit.addServerHandler).toHaveBeenCalledWith({ route: '/shade-island', method: 'get', handler: './runtime/island-route' })
   })
 
   it('tells every tree the app\'s base path, where Nitro serves the island route', async () => {
     const kit = await import('@nuxt/kit')
-    const definition = (await import('../src/module')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
+    const definition = (await import('../src/module.ts')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
     definition.setup({ css: false }, { options: { css: [], vue: { compilerOptions: {} }, build: { transpile: [] } } })
     expect(kit.addPlugin).toHaveBeenCalledWith('./runtime/base')
-    const plugin = (await import('../src/runtime/base')).default as unknown as (nuxtApp: { vueApp: { provide: (key: string, value: string) => void } }) => void
+    const plugin = (await import('../src/runtime/base.ts')).default as unknown as (nuxtApp: { vueApp: { provide: (key: string, value: string) => void } }) => void
     const provide = vi.fn()
     plugin({ vueApp: { provide } })
     expect(provide).toHaveBeenCalledWith(SHADE_BASE, '/docs/')

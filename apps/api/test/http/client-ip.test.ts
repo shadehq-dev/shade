@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
-import { clientIp, proxiedClientIp, rateLimitSubject, sameSecret } from '../../src/http/client-ip'
-import { requestMeta } from '../../src/http/middleware/auth'
-import type { AppEnv } from '../../src/http/env'
-import type { Runtime } from '../../src/bootstrap/runtime'
+import { clientIp, proxiedClientIp, rateLimitSubject, sameSecret } from '../../src/http/client-ip.ts'
+import { requestMeta } from '../../src/http/middleware/auth.ts'
+import type { AppEnv } from '../../src/http/env.ts'
+import type { Runtime } from '../../src/bootstrap/runtime.ts'
 
 describe('clientIp', () => {
   it('takes the address our proxy appended, not what the visitor wrote', () => {

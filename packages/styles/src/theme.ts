@@ -1,7 +1,7 @@
-import { emptyStyleSheet, type BreakpointBase, type StyleSheet, type Variable, type VariableCollection } from './model'
-import { LIMITS } from './limits'
-import { MODE_ATTRIBUTE } from './serialize'
-import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type StyleValue } from './values'
+import { emptyStyleSheet, type BreakpointBase, type StyleSheet, type Variable, type VariableCollection } from './model.ts'
+import { LIMITS } from './limits.ts'
+import { MODE_ATTRIBUTE } from './serialize.ts'
+import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type StyleValue } from './values.ts'
 
 /*
  * Today's theme (decision 0015: the theme's tokens in the settings, `shade/blocks/theme.ts` turning them into CSS

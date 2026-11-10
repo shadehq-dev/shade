@@ -4,7 +4,7 @@ import { INTERACTION_ATTRIBUTE as RUNTIME_ATTRIBUTE } from '@shadestack/interact
 import { headData, INTERACTION_ATTRIBUTE, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadestack/render'
 import { FIXTURES, normalizeHtml } from '@shadestack/render/conformance'
 import Badge from '../testing/fixtures/Badge.astro'
-import { applyCacheHeaders } from '../../src/tree/cache'
+import { applyCacheHeaders } from '../../src/tree/cache.ts'
 import PersonalPage from '../testing/fixtures/PersonalPage.astro'
 import ShadeHead from '../../src/tree/ShadeHead.astro'
 import ShadeServerIsland from '../../src/tree/ShadeServerIsland.astro'

@@ -4,8 +4,8 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import { loadPlugins } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { testConfig } from '../testing/runtime'
-import { runProcessThread, type ProcessThreadData, type ProcessThreadMessage } from '../../src/threads/process-thread'
+import { testConfig } from '../testing/runtime.ts'
+import { runProcessThread, type ProcessThreadData, type ProcessThreadMessage } from '../../src/threads/process-thread.ts'
 
 /*
  * A plugin's process in its worker thread (decision 0010 point 16; plugin platform design §4.4): the thread loads the

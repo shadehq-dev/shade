@@ -1,5 +1,5 @@
-import { createRegistry, type Registry } from './registry'
-import type { ServiceContext } from './context'
+import { createRegistry, type Registry } from './registry.ts'
+import type { ServiceContext } from './context.ts'
 
 /*
  * Core events (decision 0004): a lower part says what happened, the parts above it that care listen, so the lower

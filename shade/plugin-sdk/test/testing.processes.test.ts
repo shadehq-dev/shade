@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { pluginOfContext, type ServiceContext } from '../../kernel/context'
-import { definePlugin } from '../../kernel/plugins/define'
-import { runProcessOnce } from '../testing'
+import { pluginOfContext, type ServiceContext } from '../../kernel/context.ts'
+import { definePlugin } from '../../kernel/plugins/define.ts'
+import { runProcessOnce } from '../testing.ts'
 
 /*
  * The testing entry's `runProcessOnce` (decision 0010 point 16): a plugin's own tests run one of its processes as the

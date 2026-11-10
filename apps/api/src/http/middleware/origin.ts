@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono'
 import { forbidden } from '@shadestack/core/services'
-import type { AppEnv } from '../env'
+import type { AppEnv } from '../env.ts'
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 

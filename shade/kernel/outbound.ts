@@ -4,7 +4,7 @@ import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import { pipeline, type Readable } from 'node:stream'
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib'
-import { isInternalAddress } from './internal-networks'
+import { isInternalAddress } from './internal-networks.ts'
 
 /*
  * One way out for plugins (decision 0008 point 3): a trusted plugin's `pluginFetch` and an untrusted plugin's `fetch`
@@ -36,8 +36,12 @@ export type OutboundRefusalReason = 'address' | 'scheme' | 'port' | 'host' | 'in
 /** A call the rules refuse. `target` is the scheme and host only: a path or query can hold a secret token. */
 export class OutboundRefusal extends Error {
   override name = 'OutboundRefusal'
-  constructor(readonly reason: OutboundRefusalReason, readonly target: string) {
+  readonly reason: OutboundRefusalReason
+  readonly target: string
+  constructor(reason: OutboundRefusalReason, target: string) {
     super(`Refused ${target} (${reason})`)
+    this.reason = reason
+    this.target = target
   }
 }
 
@@ -54,8 +58,12 @@ const FAILURE_WORDS: Record<OutboundFailureReason, (target: string) => string> =
 /** A call that was allowed but failed (not a refusal: nothing is counted against the plugin). */
 export class OutboundFailure extends Error {
   override name = 'OutboundFailure'
-  constructor(readonly reason: OutboundFailureReason, readonly target: string, message = FAILURE_WORDS[reason](target)) {
+  readonly reason: OutboundFailureReason
+  readonly target: string
+  constructor(reason: OutboundFailureReason, target: string, message = FAILURE_WORDS[reason](target)) {
     super(message)
+    this.reason = reason
+    this.target = target
   }
 }
 

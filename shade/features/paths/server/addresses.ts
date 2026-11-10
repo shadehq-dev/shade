@@ -1,8 +1,8 @@
-import type { ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { isPluginOn } from '../../../kernel/plugins/switch'
-import type { SiteSettings } from '../../settings/shared'
-import type { PublishedPageSummary } from '../shared'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import type { SiteSettings } from '../../settings/shared/index.ts'
+import type { PublishedPageSummary } from '../shared/index.ts'
 
 /*
  * Public addresses (decision 0004, cleanup step 4; plugins' since decision 0013): the one place that says where

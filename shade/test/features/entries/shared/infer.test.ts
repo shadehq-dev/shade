@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import { jsonValueType, type ImageValue, type LinkValue } from '../../../../fields'
-import { defineCollection, type EntryData } from '../../../../features/entries/shared/index'
+import { jsonValueType, type ImageValue, type LinkValue } from '../../../../fields/index.ts'
+import { defineCollection, type EntryData } from '../../../../features/entries/shared/index.ts'
 
 /** A plugin's own type for a json field's value (the website plugin's is its node tree). */
 interface ProbeTree { version: number, nodes: unknown[] }

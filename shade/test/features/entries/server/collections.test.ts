@@ -1,11 +1,11 @@
-import * as tables from '../../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import type { Entry } from '../../../../features/entries/shared/entries'
-import type { ErrorCode } from '../../../../kernel/common'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import type { Entry } from '../../../../features/entries/shared/entries.ts'
+import type { ErrorCode } from '../../../../kernel/common.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import {
   compareEntryVersions,
   createEntry,
@@ -21,9 +21,9 @@ import {
   restoreEntryVersion,
   saveEntry,
   unpublishEntry
-} from '../../../../features/entries/server/collections'
-import { createTeamMember } from '../../../../features/team/server/team'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
+} from '../../../../features/entries/server/collections.ts'
+import { createTeamMember } from '../../../../features/team/server/team.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 

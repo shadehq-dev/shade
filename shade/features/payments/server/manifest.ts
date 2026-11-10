@@ -1,9 +1,9 @@
-import type { ServiceContext } from '../../../kernel/context'
+import type { ServiceContext } from '../../../kernel/context.ts'
 import * as z from 'zod'
-import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import type { Payment } from '../shared/payments'
-import { registerPaymentHandler, unregisterPaymentHandler } from './payments'
+import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import type { Payment } from '../shared/payments.ts'
+import { registerPaymentHandler, unregisterPaymentHandler } from './payments.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

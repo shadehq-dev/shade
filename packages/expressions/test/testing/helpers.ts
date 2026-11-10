@@ -1,5 +1,5 @@
-import { BINARY_OPERATORS, type Expression } from '../../src/ast'
-import { FUNCTIONS } from '../../src/functions'
+import { BINARY_OPERATORS, type Expression } from '../../src/ast.ts'
+import { FUNCTIONS } from '../../src/functions.ts'
 
 // Helpers for the package's tests: a seeded random source and random expressions, so a failing case can be replayed.
 

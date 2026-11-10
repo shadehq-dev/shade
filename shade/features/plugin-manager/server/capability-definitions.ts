@@ -1,12 +1,12 @@
 import type * as z from 'zod'
-import { grewBy, linesWith, registerCapability } from '../../../kernel/plugins/capabilities'
-import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts'
+import { grewBy, linesWith, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts.ts'
 import {
   NetworkParamsSchema,
   NoCapabilityParams,
   ProcessCapabilityParamsSchema,
   SideContainerParamsSchema
-} from '../shared/capabilities'
+} from '../shared/capabilities.ts'
 
 /*
  * The definitions of the capabilities without a provider of their own (plugin platform design §6), registered by the

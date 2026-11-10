@@ -2,8 +2,8 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '../src/config'
-import { envFileProblem, readEnvFiles, servedFolderProblem } from '../src/env-file'
+import { loadConfig } from '../src/config.ts'
+import { envFileProblem, readEnvFiles, servedFolderProblem } from '../src/env-file.ts'
 
 const scratch = mkdtempSync(join(tmpdir(), 'shade-env-file-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))

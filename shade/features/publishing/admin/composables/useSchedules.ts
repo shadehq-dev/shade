@@ -1,4 +1,4 @@
-import type { Schedule, ScheduleAction, ScheduleTarget } from '../../shared/schedules'
+import type { Schedule, ScheduleAction, ScheduleTarget } from '../../shared/schedules.ts'
 
 /**
  * The schedules of one page, entry or release (decision 0012), for the editors: pending and past ones, scheduling and

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentInterface, TreeNode } from '@shadestack/tree'
-import { RENDER_LIMITS } from '../src/limits'
-import { pageHtml } from '../src/page'
-import { cacheHeaders, renderServerIsland, resolvePage, serverIslandPayload, type LibraryComponent, type RenderInput } from '../src/resolve'
-import type { ResolvedServerIsland } from '../src/resolved'
-import { bound, el, ex, lit, text, tree } from '../src/test-helpers'
-import { WIDGETS } from '../src/widgets'
+import { RENDER_LIMITS } from '../src/limits.ts'
+import { pageHtml } from '../src/page.ts'
+import { cacheHeaders, renderServerIsland, resolvePage, serverIslandPayload, type LibraryComponent, type RenderInput } from '../src/resolve.ts'
+import type { ResolvedServerIsland } from '../src/resolved.ts'
+import { bound, el, ex, lit, text, tree } from '../src/test-helpers.ts'
+import { WIDGETS } from '../src/widgets.ts'
 
 const render = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => resolvePage({ tree: tree(...nodes), locale: 'en', ...input })
 const html = (nodes: TreeNode[], input: Partial<RenderInput> = {}) => pageHtml(render(nodes, input))

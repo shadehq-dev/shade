@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { serverMessageKeys, serverMessages } from '../../scripts/messages'
-import { localeDirs } from '../testing/locales'
+import { serverMessageKeys, serverMessages } from '../../scripts/messages.ts'
+import { localeDirs } from '../testing/locales.ts'
 
 describe('API error messages in English and Dutch (known issue 3.3, decision 0029)', () => {
   it('sends no fixed sentence without its key', () => {

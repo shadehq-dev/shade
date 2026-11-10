@@ -1,7 +1,7 @@
 import { and, lt, sql } from 'drizzle-orm'
-import { registerRetention } from '../../retention/server'
-import { listCollections } from '../shared'
-import { column, resolveModel } from './model'
+import { registerRetention } from '../../retention/server/index.ts'
+import { listCollections } from '../shared/index.ts'
+import { column, resolveModel } from './model.ts'
 
 /*
  * How long old versions are kept (decision 0018). Registered by entries itself (cleanup step 5), so retention

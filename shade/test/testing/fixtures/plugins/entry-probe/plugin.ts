@@ -1,9 +1,9 @@
 import { definePlugin } from '@shadestack/plugin-sdk/server'
-import { probeAddresses, probeItemPaths } from './server/addresses'
-import { cardCheck } from './server/cards'
-import { contentCheck } from './server/content'
-import { collectionTables } from './server/collections.generated.sql'
-import { PAGES, POSTS, probeCollections } from './shared/collections'
+import { probeAddresses, probeItemPaths } from './server/addresses.ts'
+import { cardCheck } from './server/cards.ts'
+import { contentCheck } from './server/content.ts'
+import { collectionTables } from './server/collections.generated.sql.ts'
+import { PAGES, POSTS, probeCollections } from './shared/collections.ts'
 
 /**
  * A fixture of core's tests (decision 0013): collections with a slug, a singleton and item pages, and json fields with

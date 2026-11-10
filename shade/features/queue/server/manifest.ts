@@ -1,9 +1,9 @@
 import type * as z from 'zod'
-import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/plugins/capabilities'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names'
-import { QueueParamsSchema } from '../shared/capability'
-import { forgetPluginJobs, registerPluginJobs, type PluginJob } from './plugin-jobs'
+import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/plugins/capabilities/index.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names.ts'
+import { QueueParamsSchema } from '../shared/capability.ts'
+import { forgetPluginJobs, registerPluginJobs, type PluginJob } from './plugin-jobs.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

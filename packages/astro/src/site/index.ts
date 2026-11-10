@@ -4,5 +4,5 @@
  * bring their site parts (their heads) in their packages.
  */
 export { default as Image } from './Image.astro'
-export { siteWords } from './words'
+export { siteWords } from './words.ts'
 export { default as ConsentBanner } from './ConsentBanner.astro'

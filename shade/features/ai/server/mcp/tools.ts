@@ -1,11 +1,11 @@
-import type { Action } from '../../../../kernel/actions'
-import { listDataSources } from '../../../data/server'
-import { listMedia, updateMedia } from '../../../media/server/media'
-import type { Media } from '../../../media/shared'
-import { Id, ListQuery } from '../../../../kernel/common'
+import type { Action } from '../../../../kernel/actions.ts'
+import { listDataSources } from '../../../data/server/index.ts'
+import { listMedia, updateMedia } from '../../../media/server/media.ts'
+import type { Media } from '../../../media/shared/index.ts'
+import { Id, ListQuery } from '../../../../kernel/common.ts'
 import * as z from 'zod'
-import { COLLECTION_TOOLS } from './collection-tools'
-import { defineTool, type McpToolSpec } from './spec'
+import { COLLECTION_TOOLS } from './collection-tools.ts'
+import { defineTool, type McpToolSpec } from './spec.ts'
 
 /*
  * Core's tools the AI can call. AI actors are `ai`-role users: reads plus drafts only. Write tools save drafts, so AI

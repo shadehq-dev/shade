@@ -1,14 +1,14 @@
-import type { DbOrTx } from '../../../kernel/db'
-import { AuditAction, AuditQuery, type AuditEntry } from '../shared/audit'
-import type { Paginated } from '../../../kernel/common'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { AuditAction, AuditQuery, type AuditEntry } from '../shared/audit.ts'
+import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, gte, ilike, lt, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
-import { parseInput } from '../../../kernel/errors'
-import { assertCan } from '../../../kernel/permissions'
-import { likePattern, pageOf, toIso } from '../../../kernel/service-helpers'
-import { auditLog } from './audit.sql'
-import { SYSTEM_ACTOR_ID, teamMemberIdOf } from '../../../kernel/actor'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { parseInput } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { likePattern, pageOf, toIso } from '../../../kernel/service-helpers.ts'
+import { auditLog } from './audit.sql.ts'
+import { SYSTEM_ACTOR_ID, teamMemberIdOf } from '../../../kernel/actor.ts'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by

@@ -1,2 +1,2 @@
 // The payments part's front door for other parts' server code (decision 0004). Grows as parts move off its internals.
-export { deliverMissedPaymentStatuses } from './payments'
+export { deliverMissedPaymentStatuses } from './payments.ts'

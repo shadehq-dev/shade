@@ -1,4 +1,4 @@
-import type { ServiceContext } from '../../../kernel/context'
+import type { ServiceContext } from '../../../kernel/context.ts'
 
 /*
  * What entries asks of the parts above it, without importing them (decision 0004): they register here at load.

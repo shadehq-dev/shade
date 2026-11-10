@@ -19,7 +19,7 @@
  * - **The issues** (`model.ts`): each with its rule, severity and message, the node it concerns in the tree that holds
  *   it, and the component instances the page reaches it through.
  */
-export * from './rules'
-export * from './model'
-export { checkAccessibility } from './check'
-export { quote, MAX_QUOTE } from './report'
+export * from './rules.ts'
+export * from './model.ts'
+export { checkAccessibility } from './check.ts'
+export { quote, MAX_QUOTE } from './report.ts'

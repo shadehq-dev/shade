@@ -1,7 +1,7 @@
 import { createFrontend, deleteFrontend, listFrontends, updateFrontend } from '@shadestack/core/services'
 import { FrontendInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param } from '../input.ts'
 
 /** Frontends besides SHADE's own site (routes/api.ts: /api/frontends; decision 0017). */
 export const index = async (c: Ctx) => c.json(await listFrontends(c.var.ctx))

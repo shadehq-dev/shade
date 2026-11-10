@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import type { DbOrTx } from './client'
+import type { DbOrTx } from './client.ts'
 
 /**
  * Holds a Postgres advisory lock on `key` until `tx` ends (review foundation 4): one plugin's quota, the plugin switch,

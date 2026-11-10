@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { defineCollection } from '../../../../features/entries/shared/define'
-import { buildEntrySchema } from '../../../../features/entries/shared/zod'
+import { defineCollection } from '../../../../features/entries/shared/define.ts'
+import { buildEntrySchema } from '../../../../features/entries/shared/zod.ts'
 
 const ID = '0b5f6f5e-3c1a-4c7a-9a1e-2d4b8f1c0a11'
 

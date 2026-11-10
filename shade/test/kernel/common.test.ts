@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ListQuery, Slug } from '../../kernel/common'
+import { ListQuery, Slug } from '../../kernel/common.ts'
 
 describe('Slug', () => {
   it.each(['', 'about', 'services/web-design', 'a1/b2/c3'])('accepts %j', (value) => {

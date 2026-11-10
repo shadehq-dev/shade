@@ -3,54 +3,54 @@
  * a plugin's tests set up core with. Tests drive core's services through the public core entry
  * (`@shadestack/core/services`); the rest of core stays out of reach for them too.
  */
-import { asPlugin, type ServiceContext } from '../kernel/context'
-import type { ShadePlugin } from '../kernel/plugins/define'
-import { notFound } from '../kernel/errors'
-import { loadPlugins } from '../kernel/plugins/loader'
-import { SYSTEM_ACTOR_ID } from '../kernel/actor'
-import { forPlugin } from '../kernel/context'
-import type { Database } from '../kernel/db'
-import { createTestDatabase } from '../kernel/db/testing'
-import { noopHooks } from '../kernel/hooks'
-import { registerCollectionActions, resetPermissions } from '../kernel/permissions'
-import { setPluginSwitch } from '../kernel/plugins/switch'
-import { createVault } from '../kernel/vault'
-import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared'
-import { settings as settingsTable } from '../features/settings/server/settings.sql'
-import { plugins as pluginsTable } from '../features/plugin-manager/server/plugins.sql'
-import { memoryServiceHost } from '../features/services/server/memory-host'
-import { services as servicesTable } from '../features/services/server/services.sql'
-import { ServiceDeclaration } from '../features/services/shared/services'
-import type { ServiceHost, ServiceHostCall } from '../kernel/ports'
+import { asPlugin, type ServiceContext } from '../kernel/context.ts'
+import type { ShadePlugin } from '../kernel/plugins/define.ts'
+import { notFound } from '../kernel/errors.ts'
+import { loadPlugins } from '../kernel/plugins/loader.ts'
+import { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
+import { forPlugin } from '../kernel/context.ts'
+import type { Database } from '../kernel/db/index.ts'
+import { createTestDatabase } from '../kernel/db/testing.ts'
+import { noopHooks } from '../kernel/hooks.ts'
+import { registerCollectionActions, resetPermissions } from '../kernel/permissions.ts'
+import { setPluginSwitch } from '../kernel/plugins/switch.ts'
+import { createVault } from '../kernel/vault.ts'
+import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
+import { settings as settingsTable } from '../features/settings/server/settings.sql.ts'
+import { plugins as pluginsTable } from '../features/plugin-manager/server/plugins.sql.ts'
+import { memoryServiceHost } from '../features/services/server/memory-host.ts'
+import { services as servicesTable } from '../features/services/server/services.sql.ts'
+import { ServiceDeclaration } from '../features/services/shared/services.ts'
+import type { ServiceHost, ServiceHostCall } from '../kernel/ports.ts'
 
-export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing'
+export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing.ts'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
-export * as tables from '../exports/tables'
-export { noopHooks } from '../kernel/hooks'
+export * as tables from '../exports/tables.ts'
+export { noopHooks } from '../kernel/hooks.ts'
 /**
  * A context for a plugin's own tests, as core makes one when it calls the plugin (routes, hooks, data sources): the
  * given actor stays, and the plugin's code may read its own settings (`getPluginSettings`), which it may only on a
  * context core made for it (decision 0008). `pluginContext(ctx, 'shop')`.
  */
-export { forPlugin as pluginContext } from '../kernel/context'
+export { forPlugin as pluginContext } from '../kernel/context.ts'
 /**
  * The context a plugin's user route gets when `user` calls it (decision 0011), for testing services that give
  * user roles: `assignUserRole` gives only as the user of the request its context was made for.
  * `userRouteContext(pluginContext(ctx, 'shop'), request.user)`.
  */
-export { userRouteContext } from '../kernel/context'
-export { createVault } from '../kernel/vault'
+export { userRouteContext } from '../kernel/context.ts'
+export { createVault } from '../kernel/vault.ts'
 // Stand-ins for the network under `pluginFetch` (a resolver, the connection): plugin tests never call the internet.
-export { stubPluginNetwork } from '../features/plugin-manager/server/network'
-export type { OutboundRequest, OutboundSeams } from '../kernel/outbound'
+export { stubPluginNetwork } from '../features/plugin-manager/server/network.ts'
+export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 // The team's custom roles (`setCustomRoles([{ key, actions }])`), for tests of what a plugin lets each role do; `resetPermissions` forgets them.
-export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions'
-export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'
-export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'
+export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions.ts'
+export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared/index.ts'
+export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins.ts'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
-export { checkPluginTexts } from './tools/texts'
-export type { EmailDriver } from '../features/email/server/drivers/types'
-export type { PaymentProvider } from '../features/payments/server/providers/types'
+export { checkPluginTexts } from './tools/texts.ts'
+export type { EmailDriver } from '../features/email/server/drivers/types.ts'
+export type { PaymentProvider } from '../features/payments/server/providers/types.ts'
 
 /*
  * Core's services that plugin tests drive, the way an instance would: content, plugins (switch, settings, turning
@@ -86,11 +86,11 @@ export {
   updateEmailSettings,
   updatePaymentSettings,
   updatePluginSettings
-} from '../exports/core'
+} from '../exports/core.ts'
 
 // What the read API's manifest part and the paths registry need in a plugin's tests (decision 0013): where entries live, the
 // moves that follow a publish, preview tokens and worker checks as the API makes them.
-export { createPreviewTokens, followPublicPaths, getPublicSite, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core'
+export { createPreviewTokens, followPublicPaths, getPublicSite, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core.ts'
 
 /** How a process ended in `runProcessOnce`. */
 export interface ProcessRunOnce {

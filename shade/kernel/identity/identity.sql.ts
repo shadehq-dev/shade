@@ -1,6 +1,6 @@
 import { boolean, jsonb, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
-import { TeamRole, Via } from '../actor'
-import { createdAt, enumValues, id, updatedAt } from '../db/columns'
+import { TeamRole, Via } from '../actor.ts'
+import { createdAt, enumValues, id, updatedAt } from '../db/columns.ts'
 
 /*
  * Who can act in SHADE, as the kernel knows it (decision 0004): the team's table, their roles and the surfaces a

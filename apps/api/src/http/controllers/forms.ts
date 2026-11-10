@@ -12,12 +12,12 @@ import {
   resendFormSubmission,
   submitForm
 } from '@shadestack/core/services'
-import { attachmentHeaders } from '../download'
+import { attachmentHeaders } from '../download.ts'
 import { FormPluginInput, FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput } from '@shadestack/core/schema'
-import { baseContext } from '../context'
-import type { Ctx } from '../env'
-import { body, param, query } from '../input'
-import { requestMeta } from '../middleware/auth'
+import { baseContext } from '../context.ts'
+import type { Ctx } from '../env.ts'
+import { body, param, query } from '../input.ts'
+import { requestMeta } from '../middleware/auth.ts'
 
 /** What visitors sent through a form (routes/api.ts: /api/forms; decision 0010). */
 // The sidebar's badge: submissions not opened yet, over every form (decision 0010).

@@ -1,8 +1,8 @@
-import { isPluginOn } from '../../../../kernel/plugins/switch'
-import { namespaceProblem } from '../../../../kernel/plugins/names'
-import { registerManifestPart } from '../../../../kernel/plugins/manifest-parts'
-import type { McpToolSpec } from './spec'
-import { isMcpForbidden, MCP_TOOLS } from './tools'
+import { isPluginOn } from '../../../../kernel/plugins/switch.ts'
+import { namespaceProblem } from '../../../../kernel/plugins/names.ts'
+import { registerManifestPart } from '../../../../kernel/plugins/manifest-parts.ts'
+import type { McpToolSpec } from './spec.ts'
+import { isMcpForbidden, MCP_TOOLS } from './tools.ts'
 
 export interface PluginMcpTool {
   spec: McpToolSpec

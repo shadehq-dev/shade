@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeChoice, readChoice } from '../../src/site/consent-store'
+import { makeChoice, readChoice } from '../../src/site/consent-store.ts'
 
 const keys = ['maps.embed', 'video.youtube']
 

@@ -1,7 +1,7 @@
-import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { holdsJson } from '../../entries/shared'
-import { hasDataSource, registerDataSource, unregisterDataSource, type DataSource } from './sources'
+import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { holdsJson } from '../../entries/shared/index.ts'
+import { hasDataSource, registerDataSource, unregisterDataSource, type DataSource } from './sources.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

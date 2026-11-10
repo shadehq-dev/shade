@@ -1,6 +1,6 @@
-import type { FieldDescriptor } from '../descriptor'
-import type { BaseField } from '../base'
-import type { SharedFieldType } from '../types'
+import type { FieldDescriptor } from '../descriptor.ts'
+import type { BaseField } from '../base.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export interface GroupField<N extends string = string> extends BaseField<N> {
   kind: 'group'

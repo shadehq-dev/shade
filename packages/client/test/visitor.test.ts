@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { visitorProjection } from '../src/visitor'
+import { visitorProjection } from '../src/visitor.ts'
 
 describe('visitorProjection', () => {
   const session = (user: unknown) => vi.fn(async () => new Response(JSON.stringify({ user })))

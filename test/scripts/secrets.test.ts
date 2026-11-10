@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { createPluginRepository } from '../../shade/plugin-sdk/tools/template'
+import { createPluginRepository } from '../../shade/plugin-sdk/tools/template.ts'
 
 /*
  * `.env` files hold the secrets in development; in production the platform passes them as variables. Either way they

@@ -6,7 +6,7 @@
  * the server's own network is only known when it is called: `postWebhook` refuses every such address.
  */
 
-import { redirectTarget } from '../../../kernel/webhook-addresses'
+import { redirectTarget } from '../../../kernel/webhook-addresses.ts'
 
 /**
  * Why `address` can't be a build hook, or null when it can: `address` when it is no address (or holds a user name or

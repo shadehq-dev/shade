@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, test, type Page } from '../test'
-import { clientBundle, serverHtml, type Framework } from '../render-bundles'
-import { initialView, resolvePage, scriptJson, toHtml, type RenderResult, type ResolvedNode } from '../../packages/render/src/index'
-import { bound, el, ex, lit, text, tree } from '../../packages/render/src/test-helpers'
+import { expect, test, type Page } from '../test.ts'
+import { clientBundle, serverHtml, type Framework } from '../render-bundles.ts'
+import { initialView, resolvePage, scriptJson, toHtml, type RenderResult, type ResolvedNode } from '../../packages/render/src/index.ts'
+import { bound, el, ex, lit, text, tree } from '../../packages/render/src/test-helpers.ts'
 
 /*
  * The four renderers' client islands in a real browser (decision 0017): each framework renders the page on its

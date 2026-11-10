@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { binary, conditional, lit, path, readExpression, type Expression } from '../src/ast'
-import { ExpressionError } from '../src/errors'
-import { evaluate } from '../src/evaluate'
-import { parseFormula } from '../src/formula'
-import { createRuntime } from '../src/runtime'
-import { knownUrlProblem, LINK_SCHEMES, MAX_KNOWN_URLS, MEDIA_SCHEMES, SITE_ONLY, TOO_MANY_URLS, urlProblem, urlStartProblem } from '../src/urls'
+import { binary, conditional, lit, path, readExpression, type Expression } from '../src/ast.ts'
+import { ExpressionError } from '../src/errors.ts'
+import { evaluate } from '../src/evaluate.ts'
+import { parseFormula } from '../src/formula.ts'
+import { createRuntime } from '../src/runtime.ts'
+import { knownUrlProblem, LINK_SCHEMES, MAX_KNOWN_URLS, MEDIA_SCHEMES, SITE_ONLY, TOO_MANY_URLS, urlProblem, urlStartProblem } from '../src/urls.ts'
 
 /*
  * URLs (editor plan rule 3): the scheme allow-list, applied to what an expression gives when it is saved (the texts

@@ -1,5 +1,5 @@
-import { createRegistry } from '../../registry'
-import { CAPABILITY_NAMES, type CapabilityDefinition, type CapabilityName } from './types'
+import { createRegistry } from '../../registry.ts'
+import { CAPABILITY_NAMES, type CapabilityDefinition, type CapabilityName } from './types.ts'
 
 const definitions = createRegistry<CapabilityDefinition<never>>('capability')
 

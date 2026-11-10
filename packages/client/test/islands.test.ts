@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deferredIslands, resolvePage } from '@shadestack/render'
 import { DEFERRED_FIXTURES } from '@shadestack/render/conformance'
-import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred'
-import { answerServerIsland, deferServerIslands, islandSecret, serverIslandRoute } from '../src/islands'
+import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred.ts'
+import { answerServerIsland, deferServerIslands, islandSecret, serverIslandRoute } from '../src/islands.ts'
 
 const fixture = DEFERRED_FIXTURES[0]!
 const sealed = () => deferServerIslands(resolvePage(fixture.input), DEFERRED_ENV)

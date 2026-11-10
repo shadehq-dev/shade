@@ -1,7 +1,7 @@
 import { expect, vi } from 'vitest'
-import { deferredIslands } from '../../src/defer'
-import type { RenderResult } from '../../src/resolve'
-import { CONFORMANCE_ISLAND_SECRET, normalizeHtml, type DeferredFixture } from '../../src/conformance/index'
+import { deferredIslands } from '../../src/defer.ts'
+import type { RenderResult } from '../../src/resolve.ts'
+import { CONFORMANCE_ISLAND_SECRET, normalizeHtml, type DeferredFixture } from '../../src/conformance/index.ts'
 
 /** The island route's environment in the deferred fixtures' tests: the suite's secret, a made-up API. */
 export const DEFERRED_ENV = { SHADE_ISLAND_SECRET: CONFORMANCE_ISLAND_SECRET, SHADE_API_URL: 'https://admin.example' }

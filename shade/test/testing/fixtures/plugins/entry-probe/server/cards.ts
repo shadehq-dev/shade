@@ -1,5 +1,5 @@
 import type { FieldCheck, FieldCheckResult, ValueChanges } from '@shadestack/plugin-sdk/server'
-import type { ProbeCard } from '../shared/cards'
+import type { ProbeCard } from '../shared/cards.ts'
 
 const asCard = (value: unknown): Partial<ProbeCard> => (value && typeof value === 'object' && !Array.isArray(value) ? value as Partial<ProbeCard> : {})
 

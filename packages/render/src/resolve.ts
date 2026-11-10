@@ -1,16 +1,16 @@
 import { createRuntime, evaluate, type PlainValue, type Runtime } from '@shadestack/expressions'
 import { embedProblem, SourceLiteral, textIn, TOP, type ComponentDefinition, type ComponentInterface, type Place, type TreeNode, type Value } from '@shadestack/tree'
-import type { LinkResolver, MediaResolver } from './attributes'
-import { createIsland } from './island'
-import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
-import { resolveComponent } from './resolve-component'
-import { resolveElement } from './resolve-element'
-import { resolveIsland } from './resolve-island'
-import type { ClientIslandData, ResolvedNode, ServerIslandPayload, TemplateNode } from './resolved'
-import { createResolver, EMPTY_SET, readStored, visitorValue, type Ctx, type Resolver } from './resolver'
-import { isRichText, richTextNodes, type RichTextMode } from './richtext'
-import { sanitizeEmbed } from './sanitize'
-import { evaluateTemplate, type TemplateIssue } from './template'
+import type { LinkResolver, MediaResolver } from './attributes.ts'
+import { createIsland } from './island.ts'
+import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits.ts'
+import { resolveComponent } from './resolve-component.ts'
+import { resolveElement } from './resolve-element.ts'
+import { resolveIsland } from './resolve-island.ts'
+import type { ClientIslandData, ResolvedNode, ServerIslandPayload, TemplateNode } from './resolved.ts'
+import { createResolver, EMPTY_SET, readStored, visitorValue, type Ctx, type Resolver } from './resolver.ts'
+import { isRichText, richTextNodes, type RichTextMode } from './richtext.ts'
+import { sanitizeEmbed } from './sanitize.ts'
+import { evaluateTemplate, type TemplateIssue } from './template.ts'
 
 /*
  * The rendering core (decision 0017, editor plan B4): a stored tree, its components, the page's data and language in;
@@ -45,7 +45,7 @@ export interface LibraryComponent extends Pick<ComponentDefinition, 'tree'>, Par
   treeId?: string
 }
 
-export type { LinkResolver } from './attributes'
+export type { LinkResolver } from './attributes.ts'
 
 export interface RenderInput {
   /** The page's tree (or a layout part's), as stored. */
@@ -427,7 +427,7 @@ function resolveEmbed(r: Resolver, node: TreeNode & { type: 'embed' }, ctx: Ctx)
   return nodes.map(child => child.kind === 'element' && input.edit ? { ...child, attributes: { ...child.attributes, ...mark } } : child)
 }
 
-export { INTERACTION_ATTRIBUTE, visitorValue } from './resolver'
+export { INTERACTION_ATTRIBUTE, visitorValue } from './resolver.ts'
 
 /** What `renderServerIsland` needs at the island's request. */
 export interface ServerIslandInput {

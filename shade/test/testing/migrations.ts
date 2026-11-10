@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
 import postgres from 'postgres'
-import { createDb, type Database } from '../../kernel/db/index'
-import { runMigrations } from '../../kernel/db/migrate'
-import { TEST_DATABASE_URL } from '../../kernel/db/testing'
+import { createDb, type Database } from '../../kernel/db/index.ts'
+import { runMigrations } from '../../kernel/db/migrate.ts'
+import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
 
 /** Core's migrations folder. */
 export const MIGRATIONS = fileURLToPath(new URL('../../kernel/db/migrations', import.meta.url))

@@ -3,12 +3,12 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baseContext } from '../../src/http/context'
-import type { RedisPorts } from '../../src/redis/driver'
-import type { Runtime } from '../../src/bootstrap/runtime'
-import { backgroundSchedules, startBackground, watchForWorker } from '../../src/bootstrap/worker'
-import { memoryRedis } from '../testing/redis'
-import { roleRuntime } from '../testing/runtime'
+import { baseContext } from '../../src/http/context.ts'
+import type { RedisPorts } from '../../src/redis/driver.ts'
+import type { Runtime } from '../../src/bootstrap/runtime.ts'
+import { backgroundSchedules, startBackground, watchForWorker } from '../../src/bootstrap/worker.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { roleRuntime } from '../testing/runtime.ts'
 
 /*
  * The worker container role's background work (decision 0002 point 3, decision 0019; plugin platform design §4.1, §8):

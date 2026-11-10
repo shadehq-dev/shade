@@ -1,6 +1,6 @@
 import type { Redis } from 'ioredis'
 import { checkTtl, type Cache } from '@shadestack/core/services'
-import type { KeyOf } from './keys'
+import type { KeyOf } from './keys.ts'
 
 const parse = <T>(value: string | null): T | null => (value === null ? null : JSON.parse(value) as T)
 

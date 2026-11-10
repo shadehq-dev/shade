@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { binary, call, expressionParts, isExpression, LIMITS, lit, MAX_JSON_DEPTH, path, readExpression, type Expression } from '../src/ast'
-import { FORBIDDEN_NAMES, nameProblem } from '../src/names'
+import { binary, call, expressionParts, isExpression, LIMITS, lit, MAX_JSON_DEPTH, path, readExpression, type Expression } from '../src/ast.ts'
+import { FORBIDDEN_NAMES, nameProblem } from '../src/names.ts'
 
 const codes = (input: unknown) => {
   const result = readExpression(input)

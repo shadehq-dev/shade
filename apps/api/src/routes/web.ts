@@ -1,14 +1,14 @@
 import type { Database } from '@shadestack/core/db'
 import type { ShadePlugin } from '@shadestack/core/plugins'
 import type { Hono } from 'hono'
-import type { Config } from '../config'
-import * as admin from '../http/controllers/admin'
-import * as icons from '../http/controllers/icons'
-import * as uploads from '../http/middleware/uploads'
-import type { AppEnv } from '../http/env'
-import { apiDocument } from '../http/openapi'
-import { routes } from '../http/router'
-import { securityTxt } from '../http/security-txt'
+import type { Config } from '../config.ts'
+import * as admin from '../http/controllers/admin.ts'
+import * as icons from '../http/controllers/icons.ts'
+import * as uploads from '../http/middleware/uploads.ts'
+import type { AppEnv } from '../http/env.ts'
+import { apiDocument } from '../http/openapi.ts'
+import { routes } from '../http/router.ts'
+import { securityTxt } from '../http/security-txt.ts'
 
 /** The one array every failed load describes: apiDocument keeps its document per array, so the cache hits. */
 const NO_PLUGINS: readonly ShadePlugin[] = []

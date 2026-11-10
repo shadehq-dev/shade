@@ -3,12 +3,12 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baseContext } from '../../src/http/context'
-import { hookFailures, onUnhandledRejection, sandboxCrashes } from '../../src/bootstrap/capture'
-import type { Runtime } from '../../src/bootstrap/runtime'
-import { startBackground } from '../../src/bootstrap/worker'
-import { memoryRedis } from '../testing/redis'
-import { testRuntime } from '../testing/runtime'
+import { baseContext } from '../../src/http/context.ts'
+import { hookFailures, onUnhandledRejection, sandboxCrashes } from '../../src/bootstrap/capture.ts'
+import type { Runtime } from '../../src/bootstrap/runtime.ts'
+import { startBackground } from '../../src/bootstrap/worker.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * The capture points of the API process (decision 0019), each on a real runtime whose error log is a test database:

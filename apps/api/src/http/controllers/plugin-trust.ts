@@ -1,5 +1,5 @@
 import { instanceTrust } from '@shadestack/core/services'
-import type { Ctx } from '../env'
+import type { Ctx } from '../env.ts'
 
 /*
  * The instance's trust (routes/api.ts: /api/plugins/trust; decision 0007), for the Plugins page's trust card. `trust`

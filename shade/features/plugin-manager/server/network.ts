@@ -1,10 +1,10 @@
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
-import { forbidden, refusedPlugin } from '../../../kernel/errors'
-import { networkRefusal } from '../../../kernel/plugins/capabilities'
-import { guardedFetch, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound'
-import { countPluginRefusal } from '../../errors/server'
-import { activeCapabilityParams } from './capabilities'
-import { readPluginSettings } from './plugins'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { forbidden, refusedPlugin } from '../../../kernel/errors.ts'
+import { networkRefusal } from '../../../kernel/plugins/capabilities/index.ts'
+import { guardedFetch, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound.ts'
+import { countPluginRefusal } from '../../errors/server/index.ts'
+import { activeCapabilityParams } from './capabilities.ts'
+import { readPluginSettings } from './plugins.ts'
 
 /*
  * Outgoing requests of trusted plugins (decision 0008 point 3; plugin platform design §4.9): `pluginFetch(ctx, url,

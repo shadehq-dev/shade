@@ -1,7 +1,7 @@
 import { listProcessStatus, requestProcessRestart } from '@shadestack/core/services'
 import * as z from 'zod'
-import type { Ctx } from '../env'
-import { param, query } from '../input'
+import type { Ctx } from '../env.ts'
+import { param, query } from '../input.ts'
 
 /*
  * Plugins' processes (routes/api.ts: /api/plugins/processes; decision 0010 point 16): their state on every worker for

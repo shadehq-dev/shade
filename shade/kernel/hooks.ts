@@ -1,5 +1,5 @@
-import { forPlugin, type ServiceContext } from './context'
-import { isPluginOn } from './plugins/switch'
+import { forPlugin, type ServiceContext } from './context.ts'
+import { isPluginOn } from './plugins/switch.ts'
 
 /**
  * Payload per lifecycle hook. Hooks run after the transaction commits. Empty here: the part that fires a hook adds

@@ -1,6 +1,6 @@
-import { connectIsland, createIsland, type Island, type IslandOptions } from '../island'
-import type { ClientIslandData } from '../resolved'
-import { patchChildren } from './patch'
+import { connectIsland, createIsland, type Island, type IslandOptions } from '../island.ts'
+import type { ClientIslandData } from '../resolved.ts'
+import { patchChildren } from './patch.ts'
 
 /*
  * `@shadestack/render/dom`: the browser side for pages without a framework in the browser (Astro), and SHADE's widgets'
@@ -12,8 +12,8 @@ import { patchChildren } from './patch'
  *   added later.
  */
 
-export { defineWidgets } from './widgets'
-export { patchChildren } from './patch'
+export { defineWidgets } from './widgets.ts'
+export { patchChildren } from './patch.ts'
 
 /** The attribute of the `<script type="application/json">` after an island's wrapper that holds its data. */
 export const ISLAND_DATA_ATTRIBUTE = 'data-shade-island-data'

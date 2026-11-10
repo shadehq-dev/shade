@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildHookProblem, FrontendInput } from '../../../../features/publishing/shared/frontends'
+import { buildHookProblem, FrontendInput } from '../../../../features/publishing/shared/frontends.ts'
 
 /*
  * The build hook's rule (decision 0017): strictly https. One function, `buildHookProblem` (`features/publishing/shared/build-hooks.ts`),

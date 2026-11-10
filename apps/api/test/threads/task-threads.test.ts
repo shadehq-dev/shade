@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createThreadTasks } from '../../src/threads/task-threads'
+import { createThreadTasks } from '../../src/threads/task-threads.ts'
 
 /*
  * Trusted plugins' thread tasks on `node:worker_threads` (decision 0010 point 26): one thread per run with its heap

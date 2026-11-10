@@ -1,6 +1,6 @@
-import type { MediaVariant, VariantFormat } from '../shared/media'
+import type { MediaVariant, VariantFormat } from '../shared/media.ts'
 import sharp, { type Metadata, type Sharp, type SharpOptions } from 'sharp'
-import { looksLikeXml } from './svg'
+import { looksLikeXml } from './svg.ts'
 
 /*
  * Image processing with `sharp` (libvips): fast, handles EXIF orientation, AVIF/WebP and metadata stripping.

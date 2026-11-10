@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { databaseBefore, type DatabaseBefore } from '../testing/migrations'
-import { TEST_DATABASE_URL } from '../../kernel/db/testing'
+import { databaseBefore, type DatabaseBefore } from '../testing/migrations.ts'
+import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
 
 /*
  * Reading published content is `content.read` (migration 0019, naming pull request 10, decision 0004 point 18): a

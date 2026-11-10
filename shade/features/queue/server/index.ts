@@ -3,8 +3,8 @@
  * on the worker container role (decision 0010 point 19).
  */
 // What the queue keeps after a job, and for how long (decision 0026).
-import './kept-data'
+import './kept-data.ts'
 
-export * from './queue'
-export * from './queue.sql'
-export { cancelPluginJob, enqueueJob, failedJobsOf, pluginJobQueue, pluginOfJobQueue, type PluginJob } from './plugin-jobs'
+export * from './queue.ts'
+export * from './queue.sql.ts'
+export { cancelPluginJob, enqueueJob, failedJobsOf, pluginJobQueue, pluginOfJobQueue, type PluginJob } from './plugin-jobs.ts'

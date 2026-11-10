@@ -3,9 +3,9 @@ import { pluginPackagesForStart, type ErrorReport, type LoadedPluginPackage } fr
 import { loadDevPlugins, trustOf, withDevPlugins, withRequirementsMet, type PluginTrust, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Database } from '@shadestack/core/db'
-import type { Config } from '../config'
-import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugins/plugin-packages'
-import { registerPluginModules } from '../plugins/plugin-modules'
+import type { Config } from '../config.ts'
+import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugins/plugin-packages.ts'
+import { registerPluginModules } from '../plugins/plugin-modules.ts'
 
 /** A trusted plugin loaded at start: its name, its folder, and the file that exports its manifest. */
 export interface PluginEntry {

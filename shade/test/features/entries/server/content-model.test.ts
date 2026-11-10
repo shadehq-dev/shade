@@ -1,7 +1,7 @@
-import { can, resetPermissions } from '../../../../kernel/permissions'
+import { can, resetPermissions } from '../../../../kernel/permissions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearCollections, getCollection } from '../../../../features/entries/shared'
-import { registerContentModel } from '../../../../features/entries/server/content-model'
+import { clearCollections, getCollection } from '../../../../features/entries/shared/index.ts'
+import { registerContentModel } from '../../../../features/entries/server/content-model.ts'
 
 const actor = (role: 'admin' | 'editor' | 'ai') => ({ role })
 

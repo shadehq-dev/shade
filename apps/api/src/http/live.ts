@@ -1,7 +1,7 @@
 import { serviceUnavailable, ShadeError, type ShadeChannel } from '@shadestack/core/services'
 import type { Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
-import type { AppEnv } from './env'
+import type { AppEnv } from './env.ts'
 
 /**
  * Live updates' streams (decision 0010 point 24): a page that keeps a live route's answer asks the route's own address

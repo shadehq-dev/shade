@@ -1,23 +1,23 @@
 // What the delivery log keeps about people is registered with the services (as in the API).
-import '../../../../features/team/server/kept-data'
+import '../../../../features/team/server/kept-data.ts'
 // The capability check the API runs (a plugin without `webhooks` is refused), as the plugin manager registers it.
-import '../../../../features/plugin-manager/server/capabilities'
+import '../../../../features/plugin-manager/server/capabilities.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as tables from '../../../../exports/tables'
-import { loadPlugins } from '../../../../exports/plugins'
-import type { Actor } from '../../../../kernel/actor'
-import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { noopHooks } from '../../../../kernel/hooks'
-import { resetPermissions } from '../../../../kernel/permissions'
-import { definePlugin } from '../../../../kernel/plugins/define'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch'
-import type { OutboundRequest } from '../../../../kernel/outbound'
-import { createVault } from '../../../../kernel/vault'
-import { findPersonalData, erasePersonalData } from '../../../../features/privacy/server/privacy'
-import { runQueuedJobs } from '../../../../features/queue/server'
-import { signWebhook } from '../../../../features/webhooks/server/signing'
+import * as tables from '../../../../exports/tables.ts'
+import { loadPlugins } from '../../../../exports/plugins.ts'
+import type { Actor } from '../../../../kernel/actor.ts'
+import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { resetPermissions } from '../../../../kernel/permissions.ts'
+import { definePlugin } from '../../../../kernel/plugins/define.ts'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import type { OutboundRequest } from '../../../../kernel/outbound.ts'
+import { createVault } from '../../../../kernel/vault.ts'
+import { findPersonalData, erasePersonalData } from '../../../../features/privacy/server/privacy.ts'
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { signWebhook } from '../../../../features/webhooks/server/signing.ts'
 import {
   createWebhookEndpoint,
   deleteWebhookEndpoint,
@@ -30,7 +30,7 @@ import {
   setWebhookSeams,
   updateWebhookEndpoint,
   WEBHOOK_RETRIES
-} from '../../../../features/webhooks/server/webhooks'
+} from '../../../../features/webhooks/server/webhooks.ts'
 
 /*
  * Outgoing signed webhooks (decision 0010 point 20): admins add addresses and pick events

@@ -1,5 +1,5 @@
-import type { FieldDescriptor, FieldOf } from '../descriptor'
-import { MEDIA_TARGET, type ServerFieldType } from '../server-types'
+import type { FieldDescriptor, FieldOf } from '../descriptor.ts'
+import { MEDIA_TARGET, type ServerFieldType } from '../server-types.ts'
 
 /** What an image field takes. */
 export const IMAGES = ['image/*'] as const

@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 /** A day and time in the site's time zone (Europe/Amsterdam by default), `minutes` from now. */
 function inAmsterdam(minutes: number): { date: string, time: string } {

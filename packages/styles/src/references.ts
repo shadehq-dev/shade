@@ -1,5 +1,5 @@
-import { localStyleNodes } from './cascade'
-import type { StyleSheet } from './model'
+import { localStyleNodes } from './cascade.ts'
+import type { StyleSheet } from './model.ts'
 
 /*
  * How the styles and the trees meet: elements name classes by id (`@shadestack/tree`'s `classes`) and local styles are

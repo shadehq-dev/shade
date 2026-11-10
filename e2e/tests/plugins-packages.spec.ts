@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { expect, test } from '../test'
-import { toasts } from '../helpers'
-import { e2eAuthFile } from '../servers'
-import { PACKAGE_TEST_KEY } from '../fixtures/trusted-keys'
+import { expect, test } from '../test.ts'
+import { toasts } from '../helpers.ts'
+import { e2eAuthFile } from '../servers.ts'
+import { PACKAGE_TEST_KEY } from '../fixtures/trusted-keys.ts'
 
 /*
  * Server packages of trusted plugins (decision 0007). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test

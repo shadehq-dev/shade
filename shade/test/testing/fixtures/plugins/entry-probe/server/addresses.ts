@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { pathOf, type AddressSource, type ItemPaths, type PublishedAddress } from '@shadestack/plugin-sdk/server'
-import { PAGES, POSTS } from '../shared/collections'
-import { entryProbePages, entryProbePosts } from './collections.generated.sql'
+import { PAGES, POSTS } from '../shared/collections.ts'
+import { entryProbePages, entryProbePosts } from './collections.generated.sql.ts'
 
 /*
  * Where the fixture's entries live, as a plugin that keeps a website gives them (the `paths` feature part, decision 0013), so

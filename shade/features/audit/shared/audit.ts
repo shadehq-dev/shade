@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import { Via } from '../../../kernel/actor'
-import { Id, ListQuery, Timestamp } from '../../../kernel/common'
+import { Via } from '../../../kernel/actor.ts'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 export const AuditEntry = z.object({
   id: Id,

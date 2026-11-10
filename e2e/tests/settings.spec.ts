@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 // The site settings (decision 0005). The theme, the build hook and the Preview address are the website plugin's
 // (decision 0013): its own browser tests have them.

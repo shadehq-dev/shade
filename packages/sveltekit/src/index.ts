@@ -22,7 +22,7 @@ export { default as ShadeHead } from './ShadeHead.svelte'
 export { default as ShadeClientIsland } from './ShadeClientIsland.svelte'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'
-export type { CodeComponents } from './types'
+export type { CodeComponents } from './types.ts'
 
 /** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token): pass `env` from `$env/dynamic/private`. */
 export function shadeFromEnv(env: Record<string, string | undefined>): SiteClient {

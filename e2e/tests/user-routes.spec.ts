@@ -1,8 +1,8 @@
 import { createDb } from '@shadestack/core/db'
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 import { testDatabaseUrl } from '../../scripts/test-database.mjs'
-import { setUpEmail } from '../helpers'
-import { e2eDatabaseName } from '../servers'
+import { setUpEmail } from '../helpers.ts'
+import { e2eDatabaseName } from '../servers.ts'
 
 /**
  * What a user confirming their address on the site's account page leaves: a confirmed address. Written to this

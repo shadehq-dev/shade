@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { describeComponent, type ComponentInterface, type ComponentLookup } from '../src/components'
-import type { TreeNode } from '../src/nodes'
-import { insertNode, TreeOperationError } from '../src/operations'
-import { bound, el, lit, pathChecker, text, tree } from './testing/helpers'
-import { validateTree, type IssueCode, type ValidateTreeOptions } from '../src/validate'
+import { describeComponent, type ComponentInterface, type ComponentLookup } from '../src/components.ts'
+import type { TreeNode } from '../src/nodes.ts'
+import { insertNode, TreeOperationError } from '../src/operations.ts'
+import { bound, el, lit, pathChecker, text, tree } from './testing/helpers.ts'
+import { validateTree, type IssueCode, type ValidateTreeOptions } from '../src/validate.ts'
 
 /*
  * Components seen through, both ways: an instance counts as what its tree renders and holds, and what an instance

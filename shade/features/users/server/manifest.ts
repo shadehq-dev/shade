@@ -1,11 +1,11 @@
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { routeUserAbility } from '../../../kernel/plugins/define'
-import { snakeName } from '../../../kernel/plugins/names'
-import { sharedUserAbilityProblems } from '../../../kernel/plugins/requires'
+import { routeUserAbility } from '../../../kernel/plugins/define.ts'
+import { snakeName } from '../../../kernel/plugins/names.ts'
+import { sharedUserAbilityProblems } from '../../../kernel/plugins/requires.ts'
 import * as z from 'zod'
-import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
+import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import {
   declaredUserRoles,
   includedUserRoles,
@@ -21,8 +21,8 @@ import {
   USER_ROLE_LIMITS,
   USERS_PART_KEYS,
   type PluginUsers
-} from '../../../kernel/plugins/user-roles'
-import { registerUserRoles, resetUserRoles } from './roles'
+} from '../../../kernel/plugins/user-roles.ts'
+import { registerUserRoles, resetUserRoles } from './roles.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

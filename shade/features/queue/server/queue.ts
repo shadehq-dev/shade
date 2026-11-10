@@ -1,11 +1,11 @@
-import { createRegistry } from '../../../kernel/registry'
+import { createRegistry } from '../../../kernel/registry.ts'
 import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import { announce } from '../../../kernel/coordination/follow'
-import type { DbOrTx } from '../../../kernel/db'
-import type { ConsumedQueue, QueueSettings } from '../../../kernel/queue/consumer'
-import type { QueuedJob, WorkQueue } from '../../../kernel/ports'
-import { queueOutbox } from './queue.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { announce } from '../../../kernel/coordination/follow.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { ConsumedQueue, QueueSettings } from '../../../kernel/queue/consumer.ts'
+import type { QueuedJob, WorkQueue } from '../../../kernel/ports.ts'
+import { queueOutbox } from './queue.sql.ts'
 
 /*
  * Core's queues (decision 0010 point 19; plugin platform design §4.6): work done after a change commits, on the worker

@@ -1,4 +1,4 @@
-import type { StyleValue } from './values'
+import type { StyleValue } from './values.ts'
 
 /*
  * A site's styles, kept beside its node trees (decision 0015). The tree only names classes (an element's `classes`,

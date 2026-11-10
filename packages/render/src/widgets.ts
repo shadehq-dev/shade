@@ -1,4 +1,4 @@
-import type { AttributeValues, TemplateNode } from './resolved'
+import type { AttributeValues, TemplateNode } from './resolved.ts'
 
 /*
  * SHADE's accessible widgets (decision 0017, editor plan "What the web packages own"): components a tree names by a
@@ -26,8 +26,8 @@ import type { AttributeValues, TemplateNode } from './resolved'
  */
 
 export { DIALOG_LEVELS, isWidgetName, WIDGETS, type WidgetName } from '@shadestack/tree'
-export { MODE_ATTRIBUTE, MODE_SCRIPT, MODE_STORAGE_KEY } from './mode'
-export { MOTION_EVENT, MOTION_STORAGE_KEY } from './motion'
+export { MODE_ATTRIBUTE, MODE_SCRIPT, MODE_STORAGE_KEY } from './mode.ts'
+export { MOTION_EVENT, MOTION_STORAGE_KEY } from './motion.ts'
 
 /** A widget's own markup element. */
 export const widgetElement = (tag: string, attributes: AttributeValues, children: TemplateNode[]): TemplateNode => ({ kind: 'element', tag, attributes, children })

@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ADMIN_LOCALES } from '../../modules/shade-features'
-import { localeDirs, root } from '../testing/locales'
+import { ADMIN_LOCALES } from '../../modules/shade-features.ts'
+import { localeDirs, root } from '../testing/locales.ts'
 
 function keys(value: unknown, prefix = ''): string[] {
   if (typeof value === 'string') return [prefix]

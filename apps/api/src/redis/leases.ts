@@ -1,7 +1,7 @@
 import type { Redis } from 'ioredis'
 import { leasesOn, leaseValue, type CoordinationPorts, type LeaseStore } from '@shadestack/core/services'
-import type { KeyOf } from './keys'
-import { RELEASE, RENEW } from './scripts'
+import type { KeyOf } from './keys.ts'
+import { RELEASE, RENEW } from './scripts.ts'
 
 /*
  * The lease port on Redis: a lease is `lease:<name>` with its holder and fencing token as the value (and

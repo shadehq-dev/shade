@@ -1,5 +1,5 @@
-import type { ImageValue, LinkValue } from '../../../fields'
-import type { PublishedMedia } from '../../media/shared'
+import type { ImageValue, LinkValue } from '../../../fields/index.ts'
+import type { PublishedMedia } from '../../media/shared/index.ts'
 
 /*
  * Links and images of the layout (navigation, footer, theme) as a frontend shows them (decision 0017): an entry link

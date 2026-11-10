@@ -2,8 +2,8 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { signatureOf } from '../../../features/plugin-manager/server/signatures'
-import { run } from '../../tools/cli'
+import { signatureOf } from '../../../features/plugin-manager/server/signatures.ts'
+import { run } from '../../tools/cli.ts'
 
 const probe = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/package-probe', import.meta.url))
 const scratch = fileURLToPath(new URL('../../../.data/cli-test', import.meta.url))

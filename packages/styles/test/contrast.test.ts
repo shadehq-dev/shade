@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   composite, consentContrastIssues, contrastInModes, contrastRatio, isLargeText, meetsContrast, parseHex, relativeLuminance, resolveColor
-} from '../src/contrast'
-import { siteStyles, valid } from './testing/helpers'
-import { hex, keyword, ref } from '../src/values'
+} from '../src/contrast.ts'
+import { siteStyles, valid } from './testing/helpers.ts'
+import { hex, keyword, ref } from '../src/values.ts'
 
 const color = (value: string) => parseHex(value)!
 

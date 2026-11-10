@@ -1,9 +1,9 @@
-import { breakpointsInOrder, cascadeOrder, ruleApplies, type StyleContext, type StyleSource } from './cascade'
-import type { Mode, StyleRule, StyleSheet, VariableType } from './model'
-import { own } from './names'
-import { INHERITED } from './properties'
-import { findVariable, resolveValue, sheetModes } from './variables'
-import type { StyleValue } from './values'
+import { breakpointsInOrder, cascadeOrder, ruleApplies, type StyleContext, type StyleSource } from './cascade.ts'
+import type { Mode, StyleRule, StyleSheet, VariableType } from './model.ts'
+import { own } from './names.ts'
+import { INHERITED } from './properties.ts'
+import { findVariable, resolveValue, sheetModes } from './variables.ts'
+import type { StyleValue } from './values.ts'
 
 /*
  * Where a value comes from, for the editor's indicators (C3): for one element (its classes and node id), one property

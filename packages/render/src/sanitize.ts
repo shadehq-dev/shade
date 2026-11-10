@@ -1,8 +1,8 @@
 import { CLASS_ID, isReserved, RESERVED_CLASS_PREFIXES } from '@shadestack/styles'
 import { isDomPropertyName, LINK_SCHEMES, MAX_EMBED, MEDIA_SCHEMES, placeInside, placementProblem, TOP, urlProblem, WEB_SCHEMES, type Place, type TreeNode } from '@shadestack/tree'
-import { HTML_VOID_ELEMENTS } from './names'
-import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved'
-import { tokenize } from './tokenize'
+import { HTML_VOID_ELEMENTS } from './names.ts'
+import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved.ts'
+import { tokenize } from './tokenize.ts'
 
 /*
  * The embed sanitiser (editor plan rule 1, decision 0017): a raw HTML embed's string becomes plain resolved elements,

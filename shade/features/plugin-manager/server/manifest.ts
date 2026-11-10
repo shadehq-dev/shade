@@ -1,14 +1,14 @@
-import { CORE_ACTIONS } from '../../../kernel/actions'
+import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 // Its alert rules register with the errors part (review foundation 9).
-import './alerts'
-import type { ServiceContext } from '../../../kernel/context'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { repeatProblems } from '../../../kernel/plugins/names'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { builtinCollections, holdsJson, type FieldDescriptor } from '../../entries/shared'
-import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts'
+import './alerts.ts'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { repeatProblems } from '../../../kernel/plugins/names.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { builtinCollections, holdsJson, type FieldDescriptor } from '../../entries/shared/index.ts'
+import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts.ts'
 // The capabilities without a provider of their own, and those carried from the core parts (decision 0008).
-import { adminPlaceLines } from './capability-definitions'
+import { adminPlaceLines } from './capability-definitions.ts'
 
 declare module '../../../kernel/plugins/define' {
   interface ShadePlugin<N extends string = string> {

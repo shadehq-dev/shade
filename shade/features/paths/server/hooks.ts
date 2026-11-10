@@ -1,6 +1,6 @@
 // The hooks this part fires (decision 0004: the part that fires a hook declares it on the kernel's
 // `HookPayloads`). Types only; loaded by its service and by `exports/manifest-parts.ts`.
-import type { AddressMove } from './moves'
+import type { AddressMove } from './moves.ts'
 
 declare module '../../../kernel/hooks' {
   interface HookPayloads {

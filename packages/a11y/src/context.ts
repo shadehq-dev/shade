@@ -1,6 +1,6 @@
-import type { RenderedPage } from './render'
-import type { Reporter } from './report'
-import type { Language } from './text'
+import type { RenderedPage } from './render.ts'
+import type { Reporter } from './report.ts'
+import type { Language } from './text.ts'
 
 /** What every rule reads: the rendered page, where to report, and the languages to check in. */
 export interface RuleContext {

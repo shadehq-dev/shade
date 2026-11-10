@@ -3,7 +3,7 @@
  * AI; a huge or deeply nested input must be refused cheaply, without recursion a crafted input could overflow.
  */
 
-import { jsonProblem } from './json-guard'
+import { jsonProblem } from './json-guard.ts'
 
 /** The most values (objects, lists, strings, numbers) one style sheet may hold. */
 export const MAX_VALUES = 400_000

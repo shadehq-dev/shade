@@ -1,7 +1,7 @@
 import type { PlainValue } from '@shadestack/expressions'
 import type { TreeNode } from '@shadestack/tree'
-import type { LibraryComponent, RenderInput } from '../resolve'
-import { bound, el, ex, lit, text, tree } from '../test-helpers'
+import type { LibraryComponent, RenderInput } from '../resolve.ts'
+import { bound, el, ex, lit, text, tree } from '../test-helpers.ts'
 import contract from './renderer-contract.json' with { type: 'json' }
 
 /*

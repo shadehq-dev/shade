@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { registerCapability } from '../../../kernel/plugins/capabilities'
+import { registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 
 /*
  * The email capability (decision 0008 point 1, decision 0010 point 7), registered by email, its provider: send email

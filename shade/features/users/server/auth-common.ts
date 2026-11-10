@@ -1,4 +1,4 @@
-import type { Database } from '../../../kernel/db'
+import type { Database } from '../../../kernel/db/index.ts'
 
 // The users' Better Auth settings and the links in its emails: read by its instance (auth.ts) and, through
 // auth-loader.ts, by everything else.

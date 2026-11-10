@@ -1,8 +1,8 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import type { MiddlewareHandler } from 'hono'
 import { SVG_CSP } from '@shadestack/core/schema'
-import type { Config } from '../../config'
-import type { AppEnv } from '../env'
+import type { Config } from '../../config.ts'
+import type { AppEnv } from '../env.ts'
 
 /** Only these extensions are ever served from the upload folder (the formats media can produce). */
 const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg', 'pdf', 'woff2', 'mp4', 'webm', 'mp3', 'vtt'])

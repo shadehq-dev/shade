@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SVG_ELEMENTS, SVG_LINK_ATTRIBUTES, svgAnimatableAttribute, svgAttributeAllowed } from '../src/index'
+import { SVG_ELEMENTS, SVG_LINK_ATTRIBUTES, svgAnimatableAttribute, svgAttributeAllowed } from '../src/index.ts'
 
 /*
  * The allow-list itself; what an upload passes as a whole (the XML reader on top of it) is tested in

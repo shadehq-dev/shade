@@ -1,8 +1,8 @@
 import { erasePersonalData, exportOwnPersonalData, findPersonalData, isUserAccountsOn, notFound } from '@shadestack/core/services'
 import { PersonQuery } from '@shadestack/core/schema'
-import { baseContext } from '../context'
-import type { Ctx } from '../env'
-import { body } from '../input'
+import { baseContext } from '../context.ts'
+import type { Ctx } from '../env.ts'
+import { body } from '../input.ts'
 
 /**
  * One person's data, by email address (routes/api.ts: /api/privacy; decision 0018). POST for both, so the address

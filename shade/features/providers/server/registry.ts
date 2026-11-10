@@ -1,5 +1,5 @@
-import type { DbOrTx } from '../../../kernel/db'
-import { isCapabilityNeeded } from '../../../kernel/plugins/switch'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { isCapabilityNeeded } from '../../../kernel/plugins/switch.ts'
 
 /*
  * The provider registry (decision 0010 point 2; was the services registry, then the capability registry): the providers whose settings must be

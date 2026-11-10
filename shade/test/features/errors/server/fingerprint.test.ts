@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanPath, describeError, fingerprint, normaliseMessage, scrub, topFrames } from '../../../../features/errors/server/fingerprint'
+import { cleanPath, describeError, fingerprint, normaliseMessage, scrub, topFrames } from '../../../../features/errors/server/fingerprint.ts'
 
 const v8 = (file: string, line: number) => [
   'TypeError: Cannot read properties of undefined (reading \'id\')',

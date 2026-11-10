@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { event, fakePage, FakeElement, FakeObserver, node, type FakeAnimation } from './testing/fake-dom'
-import { pageInteractions, serializePageInteractions, widthBands } from '../src/page'
+import { event, fakePage, FakeElement, FakeObserver, node, type FakeAnimation } from './testing/fake-dom.ts'
+import { pageInteractions, serializePageInteractions, widthBands } from '../src/page.ts'
 import {
   bandConditions, bootPageInteractions, computedOffsets, InteractionError, MOTION_EVENT, readPageInteractions, startInteractions, takesClicks,
   type InteractionHost, type PageInteraction, type PageInteractions, type PageStep, type WidthBand
-} from '../src/runtime'
-import { fadeIn, siteStyles } from './testing/helpers'
+} from '../src/runtime.ts'
+import { fadeIn, siteStyles } from './testing/helpers.ts'
 
 const step = (overrides: Partial<PageStep> = {}): PageStep => ({
   targets: ['title'],
@@ -911,7 +911,7 @@ describe('the runtime file', () => {
   const format = readFileSync(new URL('../src/page-format.ts', import.meta.url), 'utf8')
 
   it('imports only the page format, which imports nothing, so a renderer can bundle it alone and only for pages with interactions', () => {
-    expect([...source.matchAll(/^\s*import\s[^]*?from\s+'([^']+)'/gm)].map(match => match[1])).toEqual(['./page-format'])
+    expect([...source.matchAll(/^\s*import\s[^]*?from\s+'([^']+)'/gm)].map(match => match[1])).toEqual(['./page-format.ts'])
     expect(format).not.toMatch(/^\s*import\s/m)
     for (const file of [source, format]) expect(file).not.toMatch(/\brequire\(/)
   })

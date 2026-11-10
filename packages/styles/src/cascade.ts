@@ -1,4 +1,4 @@
-import { PSEUDO_ELEMENTS, STATES, type Breakpoint, type PseudoElement, type State, type StyleRule, type StyleSheet } from './model'
+import { PSEUDO_ELEMENTS, STATES, type Breakpoint, type PseudoElement, type State, type StyleRule, type StyleSheet } from './model.ts'
 
 /*
  * The cascade, in one place: the order rules are written in (`compile.ts`) and the order the origin rules

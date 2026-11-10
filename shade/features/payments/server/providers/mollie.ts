@@ -1,5 +1,5 @@
-import type { PaymentStatus } from '../../shared/payments'
-import type { PaymentProvider } from './types'
+import type { PaymentStatus } from '../../shared/payments.ts'
+import type { PaymentProvider } from './types.ts'
 
 export interface MollieOptions {
   /** `live_…` or `test_…`, from the payment settings (sealed with the vault). */

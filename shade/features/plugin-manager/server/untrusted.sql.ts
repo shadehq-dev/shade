@@ -1,7 +1,7 @@
 import { boolean, jsonb, pgTable, smallint, text, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, updatedAt } from '../../../kernel/db/columns'
-import { teamMembers } from '../../team/server'
-import type { SandboxPackageFile } from '../shared/untrusted'
+import { createdAt, updatedAt } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../team/server/index.ts'
+import type { SandboxPackageFile } from '../shared/untrusted.ts'
 
 /**
  * Untrusted plugins (decision 0007): sandbox packages an admin installed, run in the sandbox. Their switch and

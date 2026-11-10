@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { DbOrTx } from '../../../../kernel/db'
-import { setPluginCapabilityNeeds, setPluginSwitch } from '../../../../kernel/plugins/switch'
-import { missingDependencies, neededBy, readyProviders, registerProviderSetup, providerStatus } from '../../../../features/providers/server/registry'
+import type { DbOrTx } from '../../../../kernel/db/index.ts'
+import { setPluginCapabilityNeeds, setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { missingDependencies, neededBy, readyProviders, registerProviderSetup, providerStatus } from '../../../../features/providers/server/registry.ts'
 
 const db = {} as DbOrTx
 const state = { mailConfigured: true, accountsOn: false, statsOn: true }

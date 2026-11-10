@@ -1,5 +1,5 @@
-import { expectAccessible } from '../a11y'
-import { expect, test } from '../test'
+import { expectAccessible } from '../a11y.ts'
+import { expect, test } from '../test.ts'
 
 /*
  * The About screen (decision 0020, amended 28 October 2026): from the user menu, SHADE's version and licence, the

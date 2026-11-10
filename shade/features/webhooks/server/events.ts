@@ -1,12 +1,12 @@
 import * as z from 'zod'
-import { asPlugin, type ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { linesWith, registerCapability, requireCapability } from '../../../kernel/plugins/capabilities'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { isPluginOn } from '../../../kernel/plugins/switch'
-import { recordError } from '../../errors/server'
-import { defineQueue, enqueue } from '../../queue/server'
+import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { linesWith, registerCapability, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { recordError } from '../../errors/server/index.ts'
+import { defineQueue, enqueue } from '../../queue/server/index.ts'
 
 /*
  * Events between plugins (decision 0025): a plugin's declared webhook events are its events for other plugins too. A

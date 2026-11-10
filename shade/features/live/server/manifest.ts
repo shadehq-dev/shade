@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { linesWith, registerCapability } from '../../../kernel/plugins/capabilities'
+import { linesWith, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 
 // The live capability (decision 0010 point 24): live registers the capability it gives (review foundation 3).
 // Its lines are the routes with `live`: whoever may read such a route's answer hears when it changes. Untrusted plugins

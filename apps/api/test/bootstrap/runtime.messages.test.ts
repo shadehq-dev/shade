@@ -21,11 +21,11 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { followRestartRequests } from '../../src/bootstrap/restart'
-import { UNTRUSTED_SWITCH_REREAD_MS, type Runtime } from '../../src/bootstrap/runtime'
-import { createRedisPorts, type RedisPorts } from '../../src/redis/driver'
-import { memoryRedis } from '../testing/redis'
-import { testRuntime } from '../testing/runtime'
+import { followRestartRequests } from '../../src/bootstrap/restart.ts'
+import { UNTRUSTED_SWITCH_REREAD_MS, type Runtime } from '../../src/bootstrap/runtime.ts'
+import { createRedisPorts, type RedisPorts } from '../../src/redis/driver.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * Messages replacing polling (decision 0003 point 3; plugin platform design §4.7, §8): what one container changes

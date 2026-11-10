@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { ContentSource } from '@shadestack/core/schema'
-import { CONTENT_SOURCE, inlineScriptHashes, inlineStyleHashes, pageContentSources, previewPolicy, sitePolicy, styleAttributeHashes, withContentSecurity } from '../../src/integrations/content-security'
+import { CONTENT_SOURCE, inlineScriptHashes, inlineStyleHashes, pageContentSources, previewPolicy, sitePolicy, styleAttributeHashes, withContentSecurity } from '../../src/integrations/content-security.ts'
 
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
 const options = { userApiUrl: 'https://admin.example/' }

@@ -357,8 +357,10 @@ export type ServiceHostErrorCode = 'NOT_FOUND' | 'CONFLICT' | 'VALIDATION' | 'BA
 /** A refusal or failure of the host, with its own message (English). */
 export class ServiceHostError extends Error {
   override name = 'ServiceHostError'
-  constructor(readonly code: ServiceHostErrorCode, message: string) {
+  readonly code: ServiceHostErrorCode
+  constructor(code: ServiceHostErrorCode, message: string) {
     super(message)
+    this.code = code
   }
 }
 

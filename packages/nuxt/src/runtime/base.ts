@@ -1,4 +1,4 @@
-import { SHADE_BASE } from '../tree'
+import { SHADE_BASE } from '../tree.ts'
 import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
 
 /*

@@ -2,12 +2,12 @@ import { createHmac } from 'node:crypto'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { AppEnv } from '../../../src/http/env'
-import { onError } from '../../../src/http/errors'
-import { applyWebhookSignature, rateLimit, withIdempotency } from '../../../src/http/middleware/protection'
-import type { Runtime } from '../../../src/bootstrap/runtime'
-import type { RedisPorts } from '../../../src/redis/driver'
-import { testRedis, type TestRedis } from '../../testing/redis'
+import type { AppEnv } from '../../../src/http/env.ts'
+import { onError } from '../../../src/http/errors.ts'
+import { applyWebhookSignature, rateLimit, withIdempotency } from '../../../src/http/middleware/protection.ts'
+import type { Runtime } from '../../../src/bootstrap/runtime.ts'
+import type { RedisPorts } from '../../../src/redis/driver.ts'
+import { testRedis, type TestRedis } from '../../testing/redis.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
   let test: TestDatabase

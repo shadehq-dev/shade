@@ -1,8 +1,8 @@
-import { readExpression, type BinaryOperator, type Expression } from './ast'
-import { ExpressionError } from './errors'
-import { findFunction } from './functions'
-import { IDENTIFIER, JS_RESERVED } from './names'
-import { LINK_SCHEMES, MEDIA_SCHEMES, NEVER_SCHEMES, SCHEME_NAME, WEB_SCHEMES } from './urls'
+import { readExpression, type BinaryOperator, type Expression } from './ast.ts'
+import { ExpressionError } from './errors.ts'
+import { findFunction } from './functions.ts'
+import { IDENTIFIER, JS_RESERVED } from './names.ts'
+import { LINK_SCHEMES, MEDIA_SCHEMES, NEVER_SCHEMES, SCHEME_NAME, WEB_SCHEMES } from './urls.ts'
 
 /*
  * Compiling an expression to template code, for renderers that write native templates (Astro and JSX, Vue, Svelte)

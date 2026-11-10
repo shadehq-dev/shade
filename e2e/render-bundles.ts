@@ -6,8 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 /*
  * The four renderers' pages built for a real browser (decision 0017): each framework's own server rendering and its
- * own hydration of the same resolved page, bundled from the packages' sources with esbuild. esbuild is the one tsx
- * (the e2e servers' loader) brings, and React, Vue and Svelte the framework packages' own: no dependency of its own.
+ * own hydration of the same resolved page, bundled from the packages' sources with esbuild. esbuild is the API's own
+ * (it builds the server with it), and React, Vue and Svelte the framework packages' own: no dependency of its own.
  * Svelte components are compiled with the Svelte package's compiler, for the browser in development mode, so each framework reports
  * a hydration mismatch.
  */
@@ -24,8 +24,8 @@ interface PluginBuild {
 interface Esbuild { build: (options: Record<string, unknown>) => Promise<BuildResult> }
 interface SvelteCompiler { compile: (source: string, options: { filename: string, generate: 'client' | 'server', dev: boolean }) => { js: { code: string } } }
 
-// esbuild from where tsx finds it.
-const esbuild = createRequire(createRequire(join(ROOT, 'e2e/package.json')).resolve('tsx/package.json'))('esbuild') as Esbuild
+// esbuild from the API, which builds its server with it.
+const esbuild = createRequire(join(ROOT, 'apps/api/package.json'))('esbuild') as Esbuild
 async function svelteCompiler(): Promise<SvelteCompiler> {
   const loaded = await import(pathToFileURL(createRequire(join(PACKAGES, 'sveltekit/package.json')).resolve('svelte/compiler')).href) as SvelteCompiler & { default?: SvelteCompiler }
   return typeof loaded.compile === 'function' ? loaded : loaded.default!

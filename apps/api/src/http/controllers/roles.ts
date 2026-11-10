@@ -1,7 +1,7 @@
 import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, updateCustomRole } from '@shadestack/core/services'
 import { CreateCustomRoleInput, UpdateCustomRoleInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param } from '../input.ts'
 
 /** Custom roles (routes/api.ts: /api/roles; decision 0006). Admins only. */
 export const index = async (c: Ctx) => c.json(await listCustomRoles(c.var.ctx))

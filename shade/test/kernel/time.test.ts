@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, localParts, weekdayOf, zonedInstant } from '../../kernel/time'
+import { addDays, localParts, weekdayOf, zonedInstant } from '../../kernel/time.ts'
 
 const AMS = 'Europe/Amsterdam'
 

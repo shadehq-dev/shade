@@ -1,6 +1,6 @@
-import { isPluginOn } from '../../../kernel/plugins/switch'
-import { siteText, type PublishedConsentCategory } from '../shared/consent'
-import { pluginConsentCategories } from './manifest'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { siteText, type PublishedConsentCategory } from '../shared/consent.ts'
+import { pluginConsentCategories } from './manifest.ts'
 
 /**
  * The consent categories of the plugins that are on, in a page's language, for the site's banner (decision 0018).

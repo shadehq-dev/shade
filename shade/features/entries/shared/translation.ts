@@ -1,5 +1,5 @@
-import { fieldType, hasTranslatable, isTranslatable } from '../../../fields'
-import type { FieldDescriptor } from '../../../fields'
+import { fieldType, hasTranslatable, isTranslatable } from '../../../fields/index.ts'
+import type { FieldDescriptor } from '../../../fields/index.ts'
 
 type Data = Record<string, unknown>
 

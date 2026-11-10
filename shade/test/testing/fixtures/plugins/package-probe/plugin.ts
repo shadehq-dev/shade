@@ -1,9 +1,9 @@
 import { assertCan, definePlugin } from '@shadestack/plugin-sdk/server'
 import { count } from 'drizzle-orm'
-import { collectionTables } from './server/collections.generated.sql'
-import { devProbeNotes } from './server/notes.sql'
-import { ACTIONS } from './shared/actions'
-import { itemsCollection } from './shared/collections'
+import { collectionTables } from './server/collections.generated.sql.ts'
+import { devProbeNotes } from './server/notes.sql.ts'
+import { ACTIONS } from './shared/actions.ts'
+import { itemsCollection } from './shared/collections.ts'
 
 /**
  * The fixture plugin of core's tests (decision 0007): the e2e tests' packages (`e2e/fixtures/dev-probe-*`, made by

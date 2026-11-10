@@ -1,7 +1,7 @@
 import { normalizeUuid, notFound, ownedBy, parseInput, recordAudit, toIso, unauthorized, type DbOrTx, type PluginUser, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { and, asc, eq } from 'drizzle-orm'
 import * as z from 'zod'
-import { userProbeNotes } from './notes.sql'
+import { userProbeNotes } from './notes.sql.ts'
 
 /*
  * A user's own notes (decision 0011): every query is narrowed with `ownedBy`, so a user only ever

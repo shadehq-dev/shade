@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { accountLink, accountStep, forgetAccountLink } from '../src/account'
+import { accountLink, accountStep, forgetAccountLink } from '../src/account.ts'
 
 /*
  * The account action's client (decision 0006, layout plan step 2): SHADE's own account routes on a fixed list, the

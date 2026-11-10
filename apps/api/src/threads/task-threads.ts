@@ -1,11 +1,11 @@
 import { Worker } from 'node:worker_threads'
 import type { ThreadTaskResult, ThreadTasks } from '@shadestack/core/services'
-import { processResourceLimits } from './thread-factory'
-import type { TaskThreadAnswer, TaskThreadData } from './task-thread'
+import { processResourceLimits } from './thread-factory.ts'
+import type { TaskThreadAnswer, TaskThreadData } from './task-thread.ts'
 
 /*
  * Trusted plugins' thread tasks (decision 0010 point 26): one `node:worker_threads` Worker per run, from the API's
- * thread entry (`task-thread.mjs`, or its source under tsx), with the run's heap limit and no environment, stopped
+ * thread entry (`task-thread.mjs`, or its source in development), with the run's heap limit and no environment, stopped
  * (`terminate`, which stops even a busy loop) once it answers or past its time budget. `resourceLimits` caps the V8
  * heap only, as for processes (thread-factory.ts).
  */
@@ -14,11 +14,11 @@ import type { TaskThreadAnswer, TaskThreadData } from './task-thread'
 export const THREAD_TASKS_AT_ONCE = 2
 
 export interface ThreadTasksOptions {
-  /** The thread entry: `task-thread.mjs` beside the built server, or its source under tsx. */
+  /** The thread entry: `task-thread.mjs` beside the built server, or its source in development (Node strips the types). */
   threadUrl: URL
   /** Where the trusted plugins' entries are, read at each run: the API learns them once its plugins have loaded. */
   workerData: () => Omit<TaskThreadData, 'plugin' | 'task' | 'input'>
-  /** The threads' Node flags; by default the process's own, so a development server under tsx runs the source. */
+  /** The threads' Node flags; by default the process's own, so a development server runs the source too. */
   execArgv?: string[]
   /** At most this many at once (default `THREAD_TASKS_AT_ONCE`). */
   maxThreads?: number

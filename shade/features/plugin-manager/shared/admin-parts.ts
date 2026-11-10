@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import type { Action } from '../../../kernel/actions'
-import type { PluginAction } from '../../../kernel/plugins/define'
+import type { Action } from '../../../kernel/actions.ts'
+import type { PluginAction } from '../../../kernel/plugins/define.ts'
 
 /*
  * Where a plugin appears in the admin (decision 0009): its pages and sidebar entries (decision 0007), a sidebar group of

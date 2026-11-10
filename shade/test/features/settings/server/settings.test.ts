@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import * as tables from '../../../../exports/tables'
-import { noopHooks } from '../../../../kernel/hooks'
-import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions'
-import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { DEFAULT_SETTINGS } from '../../../../features/settings/shared/settings'
-import { getPublicSettings, getSettings, updateSettings } from '../../../../features/settings/server/settings'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
+import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { DEFAULT_SETTINGS } from '../../../../features/settings/shared/settings.ts'
+import { getPublicSettings, getSettings, updateSettings } from '../../../../features/settings/server/settings.ts'
 
 /*
  * The site settings (decision 0005). The theme and the build hook are the website plugin's (decision 0013): its

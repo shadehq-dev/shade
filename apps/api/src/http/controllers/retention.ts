@@ -1,7 +1,7 @@
 import { getRetention, previewPurge, purgeExpired, updateRetention } from '@shadestack/core/services'
 import { UpdateRetentionInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body } from '../input'
+import type { Ctx } from '../env.ts'
+import { body } from '../input.ts'
 
 /** How long each kind of personal data is kept (routes/api.ts: /api/retention; decision 0018). */
 export const show = async (c: Ctx) => c.json(await getRetention(c.var.ctx))

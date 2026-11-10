@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { createVariants, readImageInfo, stripMetadata } from '../../../../features/media/server/images'
+import { createVariants, readImageInfo, stripMetadata } from '../../../../features/media/server/images.ts'
 
 const solid = (width: number, height: number) =>
   sharp({ create: { width, height, channels: 3, background: { r: 200, g: 40, b: 40 } } })

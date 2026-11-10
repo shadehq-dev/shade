@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '../test'
-import { withHiddenEnglish } from '../helpers'
+import { expect, test } from '../test.ts'
+import { withHiddenEnglish } from '../helpers.ts'
 
 test('uploads an image and sets its alt text', async ({ page }) => {
   // Alt text per language: the site has English too.

@@ -12,7 +12,7 @@ import {
   publishingColumns,
   versionColumns,
   versionUuidParent
-} from './collection-columns.sql'
+} from './collection-columns.sql.ts'
 
 // ─── forms ────────────────────────────────────────────────────────────────────────────────────────
 

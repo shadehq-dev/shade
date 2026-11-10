@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '@shadestack/tree'
-import { headData } from '../src/head'
-import { pageSources, sourceKey } from '../src/sources'
-import { bound, ex, lit, tree } from '../src/test-helpers'
-import { isScriptJson } from '../src/names'
-import { scriptJson } from '../src/page'
+import { headData } from '../src/head.ts'
+import { pageSources, sourceKey } from '../src/sources.ts'
+import { bound, ex, lit, tree } from '../src/test-helpers.ts'
+import { isScriptJson } from '../src/names.ts'
+import { scriptJson } from '../src/page.ts'
 
 describe('headData (decision 0017)', () => {
   it('gives the title, description, canonical, hreflang and Open Graph', () => {

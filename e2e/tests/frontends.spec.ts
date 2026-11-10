@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 /*
  * Other frontends (decision 0017): an admin lists another site in the settings; its visitors may then call the

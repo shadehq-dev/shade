@@ -1,4 +1,4 @@
-import type { InteractionHost } from '../../src/runtime'
+import type { InteractionHost } from '../../src/runtime.ts'
 
 /*
  * A fake browser for the runtime's tests, on Node's own `EventTarget` (the repository has no DOM library, and the
@@ -18,7 +18,14 @@ export class FakeAnimation {
   private settle!: (animation: FakeAnimation) => void
   private abort!: (error: Error) => void
 
-  constructor(readonly element: FakeElement, readonly keyframes: Keyframe[], readonly options: KeyframeAnimationOptions) {
+  readonly element: FakeElement
+  readonly keyframes: Keyframe[]
+  readonly options: KeyframeAnimationOptions
+
+  constructor(element: FakeElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+    this.element = element
+    this.keyframes = keyframes
+    this.options = options
     this.finished = new Promise((resolve, reject) => {
       this.settle = resolve
       this.abort = reject
@@ -69,8 +76,11 @@ export class FakeElement extends EventTarget {
   /** Attributes the runtime set: it never should. */
   readonly attributeWrites: string[] = []
 
-  constructor(readonly tagName: string, attributes: Record<string, string> = {}) {
+  readonly tagName: string
+
+  constructor(tagName: string, attributes: Record<string, string> = {}) {
     super()
+    this.tagName = tagName
     this.attributes = new Map(Object.entries(attributes))
   }
 
@@ -152,8 +162,12 @@ export class FakeElement extends EventTarget {
 /** A media query list whose answer the test sets. */
 export class FakeMediaQueryList extends EventTarget {
   listeners = 0
-  constructor(readonly media: string, public matches: boolean) {
+  readonly media: string
+  matches: boolean
+  constructor(media: string, matches: boolean) {
     super()
+    this.media = media
+    this.matches = matches
   }
 
   set(matches: boolean) {
@@ -178,7 +192,11 @@ export class FakeObserver {
   static failNext: Error | null = null
   readonly observed = new Set<FakeElement>()
   disconnected = false
-  constructor(readonly callback: (entries: IntersectionObserverEntry[]) => void, readonly options: IntersectionObserverInit) {
+  readonly callback: (entries: IntersectionObserverEntry[]) => void
+  readonly options: IntersectionObserverInit
+  constructor(callback: (entries: IntersectionObserverEntry[]) => void, options: IntersectionObserverInit) {
+    this.callback = callback
+    this.options = options
     if (FakeObserver.failNext) {
       const error = FakeObserver.failNext
       FakeObserver.failNext = null

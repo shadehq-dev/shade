@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import { DEFAULT_SECURITY_CONTACT, securityContacts, securityTxt } from '../../src/http/security-txt'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import { DEFAULT_SECURITY_CONTACT, securityContacts, securityTxt } from '../../src/http/security-txt.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * `/.well-known/security.txt` (RFC 9116, decision 0019): the instance's contact for security reports, an

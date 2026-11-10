@@ -1,6 +1,6 @@
 import type { Hono, MiddlewareHandler } from 'hono'
 import type * as z from 'zod'
-import type { AppEnv, Ctx } from './env'
+import type { AppEnv, Ctx } from './env.ts'
 
 /** A controller action, or route middleware (it calls `next`). */
 export type Action = MiddlewareHandler<AppEnv> | ((c: Ctx) => Response | Promise<Response>)
@@ -59,12 +59,17 @@ interface GroupOptions {
  * group it is written in, never by a list of paths kept elsewhere.
  */
 export class RouteGroup {
-  constructor(
-    private readonly app: Hono<AppEnv>,
-    private readonly prefix = '',
-    private readonly middleware: readonly MiddlewareHandler<AppEnv>[] = [],
-    private readonly document?: GroupOptions['document']
-  ) {}
+  private readonly app: Hono<AppEnv>
+  private readonly prefix: string
+  private readonly middleware: readonly MiddlewareHandler<AppEnv>[]
+  private readonly document: GroupOptions['document'] | undefined
+
+  constructor(app: Hono<AppEnv>, prefix = '', middleware: readonly MiddlewareHandler<AppEnv>[] = [], document?: GroupOptions['document']) {
+    this.app = app
+    this.prefix = prefix
+    this.middleware = middleware
+    this.document = document
+  }
 
   /** A nested group: its prefix is added to this one's, its middleware runs after this one's. */
   group(options: Omit<GroupOptions, 'document'>, define: (group: RouteGroup) => void): this {

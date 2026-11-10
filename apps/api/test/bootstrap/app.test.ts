@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import { loadConfig, userUrlWarning } from '../../src/config'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import { loadConfig, userUrlWarning } from '../../src/config.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 // postgres.js connects lazily, so no database is needed for routes that fail before a query. The Site URL setting
 // (the site's origin) is given.

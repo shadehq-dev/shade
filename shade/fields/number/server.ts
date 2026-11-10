@@ -1,5 +1,5 @@
-import type { NumberField } from './shared'
-import type { ServerFieldType } from '../server-types'
+import type { NumberField } from './shared.ts'
+import type { ServerFieldType } from '../server-types.ts'
 
 /** `numeric` columns (with decimals) travel as strings in the driver; integers as numbers. */
 export const numberServer: ServerFieldType<NumberField> = {

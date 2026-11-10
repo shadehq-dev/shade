@@ -1,4 +1,4 @@
-import type { Model } from './model'
+import type { Model } from './model.ts'
 
 /** Title of an entry for audit summaries and messages. */
 export function titleOf(model: Model, data: Record<string, unknown>): string {

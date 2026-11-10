@@ -1,7 +1,7 @@
 import { addToRelease, createRelease, deleteRelease, getRelease, listReleases, publishRelease, releaseOfItem, removeFromRelease, updateRelease } from '@shadestack/core/services'
 import { AddToReleaseInput, CreateReleaseInput, PublishReleaseInput, ReleaseListQuery, ReleaseTarget, UpdateReleaseInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param, query } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param, query } from '../input.ts'
 
 /** Releases (routes/api.ts: /api/releases; decision 0012). Scheduling one goes through /api/schedules. */
 export const index = async (c: Ctx) => c.json(await listReleases(c.var.ctx, query(c, ReleaseListQuery)))

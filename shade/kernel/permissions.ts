@@ -1,9 +1,9 @@
 // Pure configuration: browser-safe imports only, so the admin SPA can use it (`useCan`)
 // without pulling database code into the browser bundle.
-import type { Actor, GrantableRole, Role } from './actor'
-import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } from './actions'
-import { forbidden, permissionRefused, unauthorized } from './errors'
-import { isAvailable } from './plugins/switch'
+import type { Actor, GrantableRole, Role } from './actor.ts'
+import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } from './actions.ts'
+import { forbidden, permissionRefused, unauthorized } from './errors.ts'
+import { isAvailable } from './plugins/switch.ts'
 
 const read = ['content.read', 'media.read'] as const satisfies readonly CoreAction[]
 

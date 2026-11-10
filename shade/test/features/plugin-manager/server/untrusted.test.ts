@@ -1,21 +1,21 @@
 // Every feature's manifest part, as the API loads them (decision 0004).
-import '../../../../exports/manifest-parts'
+import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import * as tables from '../../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { noopHooks } from '../../../../kernel/hooks'
-import { resetPermissions } from '../../../../kernel/permissions'
-import { installedPlugins, definePlugin, isUntrustedPlugin, loadPlugins, setPluginSwitch, setUntrustedPlugins } from '../../../../kernel/plugins'
-import { createVault } from '../../../../kernel/vault'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory'
-import { liveChannel } from '../../../../features/live/server/live'
-import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted'
-import { clearCollections, listCollections, registerCollections } from '../../../../features/entries/shared'
-import { probePages, probePosts } from '../../../testing/fixtures/plugins/entry-probe/shared/collections'
-import { getSwitches, listPlugins, refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins'
-import { setPluginEnabled, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { resetPermissions } from '../../../../kernel/permissions.ts'
+import { installedPlugins, definePlugin, isUntrustedPlugin, loadPlugins, setPluginSwitch, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
+import { createVault } from '../../../../kernel/vault.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
+import { liveChannel } from '../../../../features/live/server/live.ts'
+import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
+import { clearCollections, listCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
+import { probePages, probePosts } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
+import { getSwitches, listPlugins, refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
+import { setPluginEnabled, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import {
   checkSandboxPackage,
   exportUntrustedPluginData,
@@ -28,9 +28,9 @@ import {
   updateUntrustedPluginSettings,
   untrustedPluginOf,
   untrustedPluginsVersion
-} from '../../../../features/plugin-manager/server/untrusted'
-import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures'
-import { getUntrustedPluginPage, listUntrustedPluginPages, saveUntrustedPluginPage } from '../../../../features/plugin-manager/server/plugin-pages'
+} from '../../../../features/plugin-manager/server/untrusted.ts'
+import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
+import { getUntrustedPluginPage, listUntrustedPluginPages, saveUntrustedPluginPage } from '../../../../features/plugin-manager/server/plugin-pages.ts'
 
 const builtIn = definePlugin({
   name: 'billing',

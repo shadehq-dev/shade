@@ -1,6 +1,6 @@
-import type { Mode, StyleSheet } from './model'
-import { resolveValue, sheetModes } from './variables'
-import { HEX_COLOR, type StyleValue } from './values'
+import type { Mode, StyleSheet } from './model.ts'
+import { resolveValue, sheetModes } from './variables.ts'
+import { HEX_COLOR, type StyleValue } from './values.ts'
 
 /*
  * Contrast between two colours as WCAG 2.2 defines it (success criteria 1.4.3, 1.4.6 and 1.4.11), for the

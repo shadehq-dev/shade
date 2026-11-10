@@ -180,7 +180,7 @@ What changed against the old records:
     ```
 
     The layout is a familiar one for a developer who takes over (Laravel, Directus; [0001](0001-what-shade-is.md) point
-    7). `@hono/node-server` on Node; `tsx` for the dev server, esbuild for the bundle. Hono, not Nitro: one kind of
+    7). `@hono/node-server` on Node; Node's own type stripping for the dev server, esbuild for the bundle. Hono, not Nitro: one kind of
     server code, routes defined in code (plugin routes are added at start, Nitro's are files fixed at build time),
     in-memory tests with `app.request()`, and web-standard requests. SHADE already has its own configuration, storage
     drivers and schedules, which is what Nitro would add. The drivers behind the kernel's ports that need an outside

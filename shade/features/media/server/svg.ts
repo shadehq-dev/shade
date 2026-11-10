@@ -9,7 +9,7 @@ import {
   svgAnimatableAttribute,
   svgAttributeAllowed
 } from '@shadestack/svg'
-import { MAX_SVG_BYTES, SVG_REFUSALS, type SvgRefusal } from '../shared/media'
+import { MAX_SVG_BYTES, SVG_REFUSALS, type SvgRefusal } from '../shared/media.ts'
 
 /*
  * The check an SVG upload passes before the media library keeps it: a small, strict XML reader that refuses the
@@ -37,8 +37,14 @@ export type SvgCheck
     | { ok: false, reason: SvgRefusal, name: string, line: number }
 
 class Refused extends Error {
-  constructor(readonly reason: SvgRefusal, readonly at: number, readonly what = '') {
+  readonly reason: SvgRefusal
+  readonly at: number
+  readonly what: string
+  constructor(reason: SvgRefusal, at: number, what = '') {
     super(reason)
+    this.reason = reason
+    this.at = at
+    this.what = what
   }
 }
 

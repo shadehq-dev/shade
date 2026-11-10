@@ -1,13 +1,13 @@
-import { createApp } from './bootstrap/app'
-import { onUnhandledRejection } from './bootstrap/capture'
-import { followRestartRequests } from './bootstrap/restart'
-import { createRuntime } from './bootstrap/runtime'
-import { listen } from './bootstrap/listen'
-import { start } from './bootstrap/start'
-import { startRoleWork } from './bootstrap/worker'
+import { createApp } from './bootstrap/app.ts'
+import { onUnhandledRejection } from './bootstrap/capture.ts'
+import { followRestartRequests } from './bootstrap/restart.ts'
+import { createRuntime } from './bootstrap/runtime.ts'
+import { listen } from './bootstrap/listen.ts'
+import { start } from './bootstrap/start.ts'
+import { startRoleWork } from './bootstrap/worker.ts'
 import { latestRestartRequest } from '@shadestack/core/services'
-import { loadConfig } from './config'
-import { loadEnvFiles } from './env-file'
+import { loadConfig } from './config.ts'
+import { loadEnvFiles } from './env-file.ts'
 
 /**
  * The API's own server (decision 0004): parses the environment (exits on invalid configuration), starts up
@@ -20,7 +20,7 @@ import { loadEnvFiles } from './env-file'
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
-  // Trusted plugins' thread tasks (decision 0010 point 26): their entry is built next to the server, or its source under tsx.
+  // Trusted plugins' thread tasks (decision 0010 point 26): their entry is built next to the server, or its source in development.
   const runtime = createRuntime(config, { taskThread: new URL(import.meta.url.endsWith('.ts') ? './threads/task-thread.ts' : './task-thread.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at
   // most), then the process stops with exit code 1 as Node's default would, and the container restarts.

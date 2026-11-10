@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '../test'
+import { expect, test, type Page } from '../test.ts'
 
 /*
  * Plugins' processes on the Plugins page (decision 0010 point 16; plugin platform design §5 item 5), with core's

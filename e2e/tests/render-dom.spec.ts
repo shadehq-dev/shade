@@ -2,12 +2,12 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createRequire, stripTypeScriptTypes } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, test, type Page } from '../test'
-import { expectAccessible } from '../a11y'
-import { initialView, resolvePage, scriptJson, toHtml, type RenderInput, type ResolvedNode } from '../../packages/render/src/index'
-import { compileStyles, emptyStyleSheet, hex, keyword, px, type StyleSheet } from '../../packages/styles/src/index'
-import { FIXTURES } from '../../packages/render/src/conformance/index'
-import { bound, el, ex, lit, text, tree } from '../../packages/render/src/test-helpers'
+import { expect, test, type Page } from '../test.ts'
+import { expectAccessible } from '../a11y.ts'
+import { initialView, resolvePage, scriptJson, toHtml, type RenderInput, type ResolvedNode } from '../../packages/render/src/index.ts'
+import { compileStyles, emptyStyleSheet, hex, keyword, px, type StyleSheet } from '../../packages/styles/src/index.ts'
+import { FIXTURES } from '../../packages/render/src/conformance/index.ts'
+import { bound, el, ex, lit, text, tree } from '../../packages/render/src/test-helpers.ts'
 
 /*
  * The rendering core's browser side in a real browser (decision 0017): SHADE's widgets' keyboard behaviour and focus

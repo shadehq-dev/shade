@@ -1,11 +1,11 @@
 import { getTableName } from 'drizzle-orm'
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
-import { forPlugin } from '../../../kernel/context'
-import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names'
+import { forPlugin } from '../../../kernel/context.ts'
+import { pluginKey, repeatProblems, shortKeyProblem } from '../../../kernel/plugins/names.ts'
 import * as z from 'zod'
-import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { isAccountTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy'
+import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { isAccountTable, registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

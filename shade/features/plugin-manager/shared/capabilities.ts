@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities'
+import { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 
 /*
  * The capabilities declaration as data (decision 0008): its schemas, what a package carries once resolved, the
@@ -61,10 +61,10 @@ export const NetworkParamsSchema = z.strictObject({
 export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.record(ShortName, ProcessParamsSchema) })
 
 // Their own features' (each gives the capability, review foundation 3); here too for the plugin manager's screens.
-export { FilesParamsSchema } from '../../files/shared'
-export { NotifyParamsSchema } from '../../notify/shared'
-export { QueueParamsSchema } from '../../queue/shared'
-export { WebhookEventName, WebhooksParamsSchema } from '../../webhooks/shared'
+export { FilesParamsSchema } from '../../files/shared/index.ts'
+export { NotifyParamsSchema } from '../../notify/shared/index.ts'
+export { QueueParamsSchema } from '../../queue/shared/index.ts'
+export { WebhookEventName, WebhooksParamsSchema } from '../../webhooks/shared/index.ts'
 
 /** `sideContainer` (decision 0002 point 9): each container pinned by digest, with its memory, CPUs and ports. */
 export const SideContainerParamsSchema = z.strictObject({

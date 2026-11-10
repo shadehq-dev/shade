@@ -1,7 +1,7 @@
 import * as z from 'zod'
-import type { FieldDescriptor } from '../descriptor'
-import type { BaseField } from '../base'
-import type { SharedFieldType } from '../types'
+import type { FieldDescriptor } from '../descriptor.ts'
+import type { BaseField } from '../base.ts'
+import type { SharedFieldType } from '../types.ts'
 
 /**
  * A JSON value that a plugin checks (decision 0005): the plugin that registers the check named by `check` (its

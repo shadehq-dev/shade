@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PluginPackageFile } from '@shadestack/core/schema'
 import { afterAll, describe, expect, it } from 'vitest'
-import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../../src/plugins/plugin-packages'
+import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../../src/plugins/plugin-packages.ts'
 
 // A plugin.mjs that imports nothing, so it loads without the module hooks: one user route and one public route.
 const code = [

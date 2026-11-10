@@ -1,5 +1,5 @@
 import { createLocalFiles, createS3Files, type FilesDriver } from '@shadestack/core/services'
-import type { Config } from '../config'
+import type { Config } from '../config.ts'
 
 /** The storage driver the configuration names (local or S3): the runtime's, and a process's worker thread's. */
 export function createFilesFor(config: Config): FilesDriver {

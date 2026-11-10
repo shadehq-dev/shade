@@ -1,4 +1,4 @@
-import { isShadeError } from '../../../kernel/errors'
+import { isShadeError } from '../../../kernel/errors.ts'
 
 /**
  * Why a publish failed, in one line: the service's message and, for validation, the issues. Cut at 500 characters; the

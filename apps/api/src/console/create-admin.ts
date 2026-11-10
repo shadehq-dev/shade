@@ -24,8 +24,8 @@ import type * as z from 'zod'
 import { createTeamMember, isShadeError, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
 import { CreateTeamMemberInput, Password } from '@shadestack/core/schema'
-import { readDatabaseUrl } from '../config'
-import { loadEnvFiles } from '../env-file'
+import { readDatabaseUrl } from '../config.ts'
+import { loadEnvFiles } from '../env-file.ts'
 
 const USAGE = 'usage: create-admin [--email you@example.com] [--name "Your Name"] [--password-stdin]'
 
@@ -217,7 +217,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 }
 
-// Run only when executed directly (tsx or the bundled console/create-admin.mjs), not when imported by tests.
+// Run only when executed directly (the source or the bundled console/create-admin.mjs), not when imported by tests.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then(code => process.exit(code), (error: unknown) => {
     console.error(error)

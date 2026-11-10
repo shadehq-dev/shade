@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { registerActions, resetPermissions, setCustomRoles } from '../../kernel/permissions'
-import { assertPluginAdmin } from '../server'
+import { registerActions, resetPermissions, setCustomRoles } from '../../kernel/permissions.ts'
+import { assertPluginAdmin } from '../server.ts'
 
 /*
  * What a plugin's settings section saves through (decision 0009): only admins configure plugins, whatever the

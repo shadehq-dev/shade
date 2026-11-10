@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { compileStyles, variablesCss } from '../src/compile'
-import { fontFacesCss, parseFontStack, readFontStack, themeStyleSheet, themeToCss, themeToCssVariables, themeVariables, themeWarnings, type ThemeInput } from '../src/theme'
-import { valid } from './testing/helpers'
-import { keyword } from '../src/values'
+import { compileStyles, variablesCss } from '../src/compile.ts'
+import { fontFacesCss, parseFontStack, readFontStack, themeStyleSheet, themeToCss, themeToCssVariables, themeVariables, themeWarnings, type ThemeInput } from '../src/theme.ts'
+import { valid } from './testing/helpers.ts'
+import { keyword } from '../src/values.ts'
 
 /** A site's theme, as the website plugin's default is (its own since 7 November 2026; styles carry no theme). */
 const DEFAULT_THEME: ThemeInput = {

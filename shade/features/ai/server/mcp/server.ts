@@ -1,12 +1,12 @@
-import type { ServiceContext } from '../../../../kernel/context'
-import type { Action } from '../../../../kernel/actions'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import type { Action } from '../../../../kernel/actions.ts'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { forbidden, isShadeError, parseInput, refusedAction, type ShadeError } from '../../../../kernel/errors'
-import { assertCan } from '../../../../kernel/permissions'
-import { countPermissionRefusal, recordError } from '../../../errors/server'
-import type { McpToolSpec } from './spec'
-import { isMcpForbidden, MCP_COLLECTION_VERBS, MCP_TOOLS } from './tools'
+import { forbidden, isShadeError, parseInput, refusedAction, type ShadeError } from '../../../../kernel/errors.ts'
+import { assertCan } from '../../../../kernel/permissions.ts'
+import { countPermissionRefusal, recordError } from '../../../errors/server/index.ts'
+import type { McpToolSpec } from './spec.ts'
+import { isMcpForbidden, MCP_COLLECTION_VERBS, MCP_TOOLS } from './tools.ts'
 
 /** Builds the ServiceContext for one MCP request (actor = the token's ai user, `via: 'mcp'`). */
 export type McpContextFactory = () => ServiceContext | Promise<ServiceContext>

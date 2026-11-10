@@ -1,20 +1,20 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
-import '../../../../features/team/server/kept-data'
+import '../../../../features/team/server/kept-data.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import * as tables from '../../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { noopHooks } from '../../../../kernel/hooks'
-import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
-import { createVault } from '../../../../kernel/vault'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import type { EmailDriver } from '../../../../features/email/server/drivers/types'
-import { updateEmailSettings } from '../../../../features/email/server/email'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { createVault } from '../../../../kernel/vault.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
+import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 // Pages get their addresses from a plugin's address source (decision 0013), as in the API.
-import '../../../../features/paths/server'
-import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../../../features/entries/server/collections'
+import '../../../../features/paths/server/index.ts'
+import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../../../features/entries/server/collections.ts'
 import { eq } from 'drizzle-orm'
-import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, findPublishedForms, listFormSubmissions, listPublishedForms, listSubmissionForms, markFormSubmission, readPublishedForm, submitForm } from '../../../../features/forms/server/forms'
+import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, findPublishedForms, listFormSubmissions, listPublishedForms, listSubmissionForms, markFormSubmission, readPublishedForm, submitForm } from '../../../../features/forms/server/forms.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   let test: TestDatabase
@@ -290,7 +290,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     expect(await listSubmissionForms(ctx('editor'))).toContainEqual({ id, title: 'Aanmelden', deleted: false, total: 1, unread: 1 })
 
     await publishEntry(ctx(), 'forms', id, {})
-    const { unpublishEntry } = await import('../../../../features/entries/server/collections')
+    const { unpublishEntry } = await import('../../../../features/entries/server/collections.ts')
     await unpublishEntry(ctx(), 'forms', id)
     await deleteEntry(ctx(), 'forms', id)
     expect(await listSubmissionForms(ctx('editor'))).toContainEqual({ id, title: null, deleted: true, total: 1, unread: 1 })

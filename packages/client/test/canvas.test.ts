@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, EditorToCanvasMessage } from '@shadestack/tree/canvas'
 import { NodeId, SCHEMA_VERSION, type TreeNode } from '@shadestack/tree'
-import { applyEditorMessage, canvasHeaders, readCanvasRequest, type CanvasDraft } from '../src/canvas'
+import { applyEditorMessage, canvasHeaders, readCanvasRequest, type CanvasDraft } from '../src/canvas.ts'
 
 const envelope = { source: 'shade', v: CANVAS_PROTOCOL_VERSION } as const
 const heading = (id: string, words: string): TreeNode => ({ id, type: 'element', tag: 'h2', children: [{ id: `${id}-t`, type: 'text', value: { kind: 'literal', value: { en: words } } }] } as TreeNode)

@@ -1,8 +1,8 @@
 import { getPaymentSettings, handlePaymentWebhook, listPayments, updatePaymentSettings } from '@shadestack/core/services'
 import { PaymentListQuery, UpdatePaymentSettingsInput } from '@shadestack/core/schema'
-import { baseContext } from '../context'
-import type { Ctx } from '../env'
-import { body, query } from '../input'
+import { baseContext } from '../context.ts'
+import type { Ctx } from '../env.ts'
+import { body, query } from '../input.ts'
 
 /** The payments service's settings and the payments taken (routes/api.ts: /api/payments; decision 0010). */
 export const settings = async (c: Ctx) => c.json(await getPaymentSettings(c.var.ctx))

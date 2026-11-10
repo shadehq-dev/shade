@@ -5,9 +5,9 @@
  * page's browser bundle carries neither the resolver, the sanitiser nor the tree's schemas (`island-entry.test.ts`
  * holds it to that, and to a size).
  */
-export { connectIsland, createIsland, fitsStateType, listenForChanges, listenIsland, reportIslandError, searchPagefind, sendToShade, SEARCH_RESULTS, type EventDetails, type FormSubmission, type Island, type IslandError, type IslandOptions, type SearchResult } from './island'
-export { DEFER_ATTRIBUTE, deferredIslands, SERVER_ISLAND_PARAMETER, SERVER_ISLAND_ROUTE } from './defer'
-export { issueText, reportRenderIssues } from './issues'
-export { isScriptJson, isVoidTag, isWritableAttribute, isWritableTag, writableAttributes } from './names'
-export { CODE_TAG, HANDLER_ATTRIBUTE, ICON_TAG, ISLAND_ATTRIBUTE, ISLAND_TAG, SHADE_ELEMENT_TAGS, WIDGET_TAGS } from './resolved'
-export type { AttributeValues, ClientIslandData, ResolvedClientIsland, ResolvedCode, ResolvedElement, ResolvedNode, ResolvedServerIsland, ResolvedText } from './resolved'
+export { connectIsland, createIsland, fitsStateType, listenForChanges, listenIsland, reportIslandError, searchPagefind, sendToShade, SEARCH_RESULTS, type EventDetails, type FormSubmission, type Island, type IslandError, type IslandOptions, type SearchResult } from './island.ts'
+export { DEFER_ATTRIBUTE, deferredIslands, SERVER_ISLAND_PARAMETER, SERVER_ISLAND_ROUTE } from './defer.ts'
+export { issueText, reportRenderIssues } from './issues.ts'
+export { isScriptJson, isVoidTag, isWritableAttribute, isWritableTag, writableAttributes } from './names.ts'
+export { CODE_TAG, HANDLER_ATTRIBUTE, ICON_TAG, ISLAND_ATTRIBUTE, ISLAND_TAG, SHADE_ELEMENT_TAGS, WIDGET_TAGS } from './resolved.ts'
+export type { AttributeValues, ClientIslandData, ResolvedClientIsland, ResolvedCode, ResolvedElement, ResolvedNode, ResolvedServerIsland, ResolvedText } from './resolved.ts'

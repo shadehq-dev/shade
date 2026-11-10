@@ -1,4 +1,4 @@
-import { isShadeError } from '../../../../kernel/errors'
+import { isShadeError } from '../../../../kernel/errors.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -40,7 +40,7 @@ vi.mock('node:crypto', async (importOriginal) => {
   return { ...actual, scrypt, default: { ...actual, scrypt } }
 })
 
-const { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, verifyPassword } = await import('../../../../features/team/server/crypto')
+const { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, verifyPassword } = await import('../../../../features/team/server/crypto.ts')
 
 /** Lets the event loop run until `check` holds (scrypt itself runs on Node's thread pool). */
 const until = (check: () => boolean) => vi.waitFor(() => expect(check()).toBe(true), { timeout: 10_000 })

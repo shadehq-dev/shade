@@ -1,6 +1,6 @@
-import { pluginKey } from '../../../kernel/plugins/names'
-import { registerPluginValues } from '../../../kernel/plugins/manifest-parts'
-import { ConsentCategory } from '../shared/consent'
+import { pluginKey } from '../../../kernel/plugins/names.ts'
+import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
+import { ConsentCategory } from '../shared/consent.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findEntryLinks, findMediaReferences, walkJson } from '../../fields/references'
+import { findEntryLinks, findMediaReferences, walkJson } from '../../fields/references.ts'
 
 describe('references in stored values (review foundation 15)', () => {
   it('finds links and media in document order, with their dotted locations', () => {

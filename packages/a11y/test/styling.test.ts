@@ -1,7 +1,7 @@
 import { hex, keyword, px, ref, type Declarations, type StyleClass, type StyleSheet } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
-import { checkPage, each, el, entry, iff, inMain, issuesOf, rulesOf, slot, txt, use } from './testing/helpers'
+import { checkPage, each, el, entry, iff, inMain, issuesOf, rulesOf, slot, txt, use } from './testing/helpers.ts'
 
 /*
  * Contrast and focus, computed from the styles: in light and dark mode, at every breakpoint, on hover and on keyboard
@@ -181,7 +181,7 @@ describe('focus styles', () => {
   })
 
   it('passes a hover style with a visible focus or focus-visible style', () => {
-    for (const declarations of <Declarations[]>[{ 'outline-style': keyword('solid'), 'outline-width': px(2) }, { 'box-shadow': { kind: 'shadow' as const, layers: [{ x: px(0), y: px(0), spread: px(3), color: hex('#93c5fd') }] } }, { 'background-color': hex('#172554') }]) {
+    for (const declarations of [{ 'outline-style': keyword('solid'), 'outline-width': px(2) }, { 'box-shadow': { kind: 'shadow' as const, layers: [{ x: px(0), y: px(0), spread: px(3), color: hex('#93c5fd') }] } }, { 'background-color': hex('#172554') }] as Declarations[]) {
       for (const state of ['focus', 'focus-visible'] as const) {
         const report = checkPage({ page: inMain(button(['primary'])), styles: site([style('primary', [base, hover, { state, declarations }])]) })
         expect(issuesOf(report, 'focus-style'), `${state} ${Object.keys(declarations).join()}`).toEqual([])

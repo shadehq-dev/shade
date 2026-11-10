@@ -1,7 +1,7 @@
 import { jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, enumValues, updatedAt } from '../../../kernel/db/columns'
-import { apiTokens, teamMembers } from '../../team/server'
-import { ServiceStatus, type ServiceDeclaration } from '../shared/services'
+import { createdAt, enumValues, updatedAt } from '../../../kernel/db/columns.ts'
+import { apiTokens, teamMembers } from '../../team/server/index.ts'
+import { ServiceStatus, type ServiceDeclaration } from '../shared/services.ts'
 
 export const serviceStatusEnum = pgEnum('service_status', enumValues(ServiceStatus))
 

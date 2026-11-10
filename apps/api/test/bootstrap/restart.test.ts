@@ -1,6 +1,6 @@
 import { manualClock, memoryCoordination, SAFETY_REREAD_MS } from '@shadestack/core/services'
 import { describe, expect, it } from 'vitest'
-import { followRestartRequests } from '../../src/bootstrap/restart'
+import { followRestartRequests } from '../../src/bootstrap/restart.ts'
 
 /*
  * Restart requests (decision 0007) through the `restart` message instead of a check every 5 seconds (decision 0003

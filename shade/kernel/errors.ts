@@ -1,4 +1,4 @@
-import type { ErrorCode, MessageParams, ValidationIssue } from './common'
+import type { ErrorCode, MessageParams, ValidationIssue } from './common.ts'
 import type * as z from 'zod'
 
 /**
@@ -22,14 +22,13 @@ export class ShadeError extends Error {
   /** The admin's translation key for the message, and its values (decision 0029); none for a sentence only. */
   readonly key: string | undefined
   readonly params: MessageParams | undefined
+  readonly code: ErrorCode
+  readonly issues: ValidationIssue[] | undefined
 
-  constructor(
-    readonly code: ErrorCode,
-    message: string,
-    readonly issues?: ValidationIssue[],
-    keyed?: MessageKey
-  ) {
+  constructor(code: ErrorCode, message: string, issues?: ValidationIssue[], keyed?: MessageKey) {
     super(message)
+    this.code = code
+    this.issues = issues
     this.key = keyed?.key
     this.params = keyed?.params
   }

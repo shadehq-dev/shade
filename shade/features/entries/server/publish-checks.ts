@@ -1,5 +1,5 @@
-import { forPlugin, type ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
+import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /**
  * Checks a plugin adds before an entry of its collection is published, beyond what fields can say on their own: rules

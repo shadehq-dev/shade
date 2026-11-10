@@ -1,8 +1,8 @@
-import type { ComponentInterface, ComponentLookup, ComponentSlot } from './components'
-import { eventTagProblem } from './events'
-import { tagSpec, type ContentModel, type TagSpec } from './html'
-import type { TreeLimits } from './limits'
-import { childLists, type ElementNode, type ListName, type TreeNode } from './nodes'
+import type { ComponentInterface, ComponentLookup, ComponentSlot } from './components.ts'
+import { eventTagProblem } from './events.ts'
+import { tagSpec, type ContentModel, type TagSpec } from './html.ts'
+import type { TreeLimits } from './limits.ts'
+import { childLists, type ElementNode, type ListName, type TreeNode } from './nodes.ts'
 
 /*
  * The nesting rules in one place: `validateTree` (when a tree is saved) and the tree operations (the editor, the AI

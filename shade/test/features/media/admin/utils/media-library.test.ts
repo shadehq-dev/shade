@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MEDIA_TILE_SIZES, MEDIA_VIEWS, readMediaPreference, writeMediaPreference } from '../../../../../features/media/admin/utils/media-library'
+import { MEDIA_TILE_SIZES, MEDIA_VIEWS, readMediaPreference, writeMediaPreference } from '../../../../../features/media/admin/utils/media-library.ts'
 
 /** A browser's storage, as a map. */
 function memoryStorage(initial: Record<string, string> = {}) {

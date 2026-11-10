@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalJson, generatePluginKeys, parseTrustedKeys, signatureOf, signPluginFile } from '../../../../features/plugin-manager/server/signatures'
+import { canonicalJson, generatePluginKeys, parseTrustedKeys, signatureOf, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
 
 describe('signed plugin files (decision 0007)', () => {
   const keys = generatePluginKeys()

@@ -1,5 +1,5 @@
-import type { LinkValue } from '../values'
-import { MEDIA_TARGET, type ServerFieldType } from '../server-types'
+import type { LinkValue } from '../values.ts'
+import { MEDIA_TARGET, type ServerFieldType } from '../server-types.ts'
 
 export const linkServer: ServerFieldType = {
   toColumns: (_field, value, { prop }) => {

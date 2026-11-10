@@ -1,9 +1,9 @@
-import { STATE_SELECTORS, type Breakpoint, type BreakpointBase, type ContainerQuery, type PseudoElement, type State } from './model'
-import { propertySpec } from './properties'
+import { STATE_SELECTORS, type Breakpoint, type BreakpointBase, type ContainerQuery, type PseudoElement, type State } from './model.ts'
+import { propertySpec } from './properties.ts'
 import {
   GENERIC_FONTS, type ClipPoint, type ClipRadius, type ClipValue, type ColorLike, type FilterFunction, type FluidValue, type GradientStop,
   type LengthValue, type SingleValue, type StyleValue, type TrackSize
-} from './values'
+} from './values.ts'
 
 /*
  * Writing validated values, selectors and conditions as CSS. Everything here is built from typed parts; the only

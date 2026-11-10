@@ -1,8 +1,8 @@
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
-import { parseInput, permissionRefused, serviceUnavailable, validation } from '../../../kernel/errors'
-import { requireCapability } from '../../../kernel/plugins/capabilities'
-import { SERVICE_CALL_MAX_BODY_BYTES, ServiceRequest, type ServicesParams } from '../shared/services'
-import { approvedService, hostOf, hostRefusal } from './host'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { parseInput, permissionRefused, serviceUnavailable, validation } from '../../../kernel/errors.ts'
+import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { SERVICE_CALL_MAX_BODY_BYTES, ServiceRequest, type ServicesParams } from '../shared/services.ts'
+import { approvedService, hostOf, hostRefusal } from './host.ts'
 
 /*
  * SHADE calling one of the client's services (decision 0024 point 5; shade-services plan step H5): through the host,

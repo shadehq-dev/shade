@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import { MAX_ROUTE_CACHE_SECONDS, routeCacheProblems } from '../../../kernel/plugins/define'
-import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent } from './capabilities'
+import { MAX_ROUTE_CACHE_SECONDS, routeCacheProblems } from '../../../kernel/plugins/define.ts'
+import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent } from './capabilities.ts'
 
 /*
  * Untrusted plugins (decision 0007): a sandbox package, one JSON file with the manifest and the code, run in the

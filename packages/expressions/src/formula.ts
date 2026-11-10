@@ -1,5 +1,5 @@
-import { BINARY_OPERATORS, childrenOf, LIMITS, readExpression, type BinaryOperator, type Expression } from './ast'
-import { IDENTIFIER, KEYWORDS } from './names'
+import { BINARY_OPERATORS, childrenOf, LIMITS, readExpression, type BinaryOperator, type Expression } from './ast.ts'
+import { IDENTIFIER, KEYWORDS } from './names.ts'
 
 /*
  * The `fx` formula bar's language: a small, JavaScript-like syntax that parses to the AST and prints back from it.
@@ -42,8 +42,12 @@ type Token
     | { kind: 'end', value: '', start: number, end: number }
 
 class FormulaSyntaxError extends Error {
-  constructor(message: string, readonly start: number, readonly end: number) {
+  readonly start: number
+  readonly end: number
+  constructor(message: string, start: number, end: number) {
     super(message)
+    this.start = start
+    this.end = end
   }
 }
 
