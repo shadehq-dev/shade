@@ -278,7 +278,16 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
         icon="i-lucide-images"
         :title="filtered ? t('media.library.empty.filteredTitle') : t('media.library.empty.title')"
         :description="filtered ? t('media.library.empty.filteredDescription') : t('media.library.empty.description')"
-      />
+      >
+        <UButton
+          v-if="filtered"
+          :label="t('common.list.clearFilters')"
+          color="neutral"
+          variant="outline"
+          data-testid="media-clear-filters"
+          @click="search = ''; type = 'all'; missingAlt = false"
+        />
+      </ListEmpty>
 
       <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
 

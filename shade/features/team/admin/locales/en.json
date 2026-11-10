@@ -68,7 +68,6 @@
       "newTeamMember": "New team member",
       "newAiAccount": "New AI account",
       "searchPlaceholder": "Search name or email…",
-      "noMatches": "No matches.",
       "reactivated": "{name} reactivated",
       "deactivated": "{name} deactivated",
       "updateFailed": "Could not update the team member",

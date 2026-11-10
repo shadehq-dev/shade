@@ -33,7 +33,9 @@
       },
       "diff": {
         "none": "Nothing changed compared with the version before."
-      }
+      },
+      "emptyAwaiting": "No AI changes are waiting for review.",
+      "showAll": "Show all changes"
     },
     "errors": {
       "aiCannotRevert": "AI accounts cannot revert AI changes",

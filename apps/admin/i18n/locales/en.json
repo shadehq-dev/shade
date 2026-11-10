@@ -50,7 +50,10 @@
     "loading": "Loading…",
     "list": {
       "loadFailed": "This could not be loaded.",
-      "noAccess": "You do not have access to this list."
+      "noAccess": "You do not have access to this list.",
+      "noMatches": "Nothing matches “{query}”",
+      "clearSearch": "Clear the search",
+      "clearFilters": "Clear the filters"
     },
     "validation": {
       "required": "Required",
@@ -110,7 +113,8 @@
       "title": "Page not found",
       "description": "We are sorry but this page could not be found.",
       "pluginOff": "This plugin is switched off.",
-      "forbidden": "You do not have access to this page."
+      "forbidden": "You do not have access to this page.",
+      "toDashboard": "Back to the dashboard"
     },
     "unsaved": {
       "title": "Leave without saving?",

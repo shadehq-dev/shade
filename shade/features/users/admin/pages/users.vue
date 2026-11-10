@@ -171,7 +171,15 @@ const columns = computed<TableColumn<User>[]>(() => [
             :get-row-id="(user: User) => user.id"
           >
             <template #empty>
-              <ListEmpty icon="i-lucide-users" :title="t('users.empty')" />
+              <ListEmpty icon="i-lucide-users" :title="search ? t('common.list.noMatches', { query: search }) : t('users.empty')">
+                <UButton
+                  v-if="search"
+                  :label="t('common.list.clearSearch')"
+                  color="neutral"
+                  variant="outline"
+                  @click="search = ''"
+                />
+              </ListEmpty>
             </template>
           </UTable>
           <UModal :open="!!renaming" :title="t('users.help.rename')" @update:open="(open: boolean) => !open && (renaming = null)">

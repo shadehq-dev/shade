@@ -235,7 +235,21 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
           <ListLoading />
         </template>
         <template #empty>
-          <ListEmpty icon="i-lucide-users" :title="search ? t('team.list.noMatches') : activeTab.empty" />
+          <ListEmpty icon="i-lucide-users" :title="search ? t('common.list.noMatches', { query: search }) : activeTab.empty" :description="search ? undefined : activeTab.description">
+            <UButton
+              v-if="search"
+              :label="t('common.list.clearSearch')"
+              color="neutral"
+              variant="outline"
+              @click="search = ''"
+            />
+            <UButton
+              v-else-if="manage"
+              :label="role === 'ai' ? t('team.list.newAiAccount') : t('team.list.newTeamMember')"
+              icon="i-lucide-plus"
+              @click="openCreate"
+            />
+          </ListEmpty>
         </template>
       </UTable>
 
