@@ -77,7 +77,7 @@ async function open(page: Page) {
   await page.route(`${ORIGIN}/**`, (route) => {
     const url = route.request().url()
     if (url.endsWith('/runtime.js')) return route.fulfill({ contentType: 'text/javascript', body: runtime })
-    if (url.endsWith('/page-format')) return route.fulfill({ contentType: 'text/javascript', body: pageFormat })
+    if (url.endsWith('/page-format.ts')) return route.fulfill({ contentType: 'text/javascript', body: pageFormat })
     return route.fulfill({ contentType: 'text/html', body: html })
   })
   await page.goto(`${ORIGIN}/`)
