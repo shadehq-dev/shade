@@ -118,7 +118,7 @@ async function revertAiChange(change: AiChange) {
                   :label="t('publishing.reviews.changedSince')"
                 />
               </div>
-              <p class="text-muted">
+              <p class="text-muted" :title="formatDate(request.createdAt)">
                 {{ t('publishing.reviews.by', { name: request.submittedBy?.name ?? '—', when: timeAgo(request.createdAt) }) }}
               </p>
               <p v-if="request.note" class="italic">
@@ -164,7 +164,7 @@ async function revertAiChange(change: AiChange) {
                 </NuxtLink>
                 <span class="text-xs text-muted">{{ kindOf(change.collection) }}</span>
               </div>
-              <p class="text-muted">
+              <p class="text-muted" :title="formatDate(change.createdAt)">
                 {{ t('publishing.reviews.by', { name: change.authorName ?? '—', when: timeAgo(change.createdAt) }) }}
               </p>
               <div class="flex flex-wrap gap-2">

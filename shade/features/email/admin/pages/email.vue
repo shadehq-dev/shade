@@ -70,6 +70,7 @@ async function sendTest() {
 }
 
 const UBadge = resolveComponent('UBadge')
+const RelativeTime = resolveComponent('RelativeTime')
 const statusFilter = computed(() => [
   { label: t('email.log.allStatuses'), value: 'all' },
   { label: t('email.log.sent'), value: 'sent' },
@@ -81,7 +82,7 @@ const statusFilter = computed(() => [
 const pluginSource = (source: string) => `${source.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.email.source`
 const sourceLabel = (source: string) => (te(`email.log.sources.${source}`) ? t(`email.log.sources.${source}`) : te(pluginSource(source)) ? t(pluginSource(source)) : source)
 const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
-  { accessorKey: 'createdAt', header: t('email.log.when'), cell: ({ row }) => timeAgo(row.original.createdAt) },
+  { accessorKey: 'createdAt', header: t('email.log.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   { accessorKey: 'subject', header: t('email.log.subject') },
   { accessorKey: 'to', header: t('email.log.to'), cell: ({ row }) => row.original.to.join(', ') },
   { accessorKey: 'source', header: t('email.log.source'), cell: ({ row }) => sourceLabel(row.original.source) },

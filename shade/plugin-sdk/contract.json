@@ -555,7 +555,8 @@
       "FieldSelect": { "since": "0.1.0", "kind": "component" },
       "FieldText": { "since": "0.1.0", "kind": "component" },
       "FieldTextarea": { "since": "0.1.0", "kind": "component" },
-      "FieldToggle": { "since": "0.1.0", "kind": "component" }
+      "FieldToggle": { "since": "0.1.0", "kind": "component" },
+      "RelativeTime": { "since": "0.1.0", "kind": "component" }
     }
   },
   "releases": {

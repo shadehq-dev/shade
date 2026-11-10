@@ -67,6 +67,13 @@ export const TeamMember = z.object({
 })
 export type TeamMember = z.infer<typeof TeamMember>
 
+/**
+ * The signed-in team member, as `/api/auth/me` gives it: with the site's time zone (Settings), which the admin shows
+ * every date and time in, whatever the browser's zone.
+ */
+export const CurrentTeamMember = TeamMember.extend({ siteTimeZone: z.string() })
+export type CurrentTeamMember = z.infer<typeof CurrentTeamMember>
+
 export const CreateTeamMemberInput = z.object({
   email: Email,
   name: TeamMemberName,

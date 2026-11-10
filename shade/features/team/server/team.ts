@@ -1,7 +1,7 @@
 import { serviceActor } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
-import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember } from '../shared/auth.ts'
+import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
@@ -13,6 +13,7 @@ import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTok
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
+import { readSiteSettings } from '../../settings/server/index.ts'
 import { sendInvitation } from './password-links.ts'
 import { credential, setPasswordOf } from './passwords.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
@@ -350,12 +351,12 @@ export async function resolveApiToken(
  * - Requires an actor (UNAUTHORIZED otherwise); no action permission needed — everyone may read themselves.
  * - NOT_FOUND if the user row disappeared.
  */
-export async function getCurrentTeamMember(ctx: ServiceContext): Promise<TeamMember> {
+export async function getCurrentTeamMember(ctx: ServiceContext): Promise<CurrentTeamMember> {
   assertSignedIn(ctx.actor)
   const id = normalizeUuid(ctx.actor.id)
   const [user] = id ? await ctx.db.select(publicTeamMemberColumns).from(teamMembers).where(eq(teamMembers.id, id)) : []
   if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  return toTeamMember(user)
+  return { ...toTeamMember(user), siteTimeZone: (await readSiteSettings(ctx.db)).timeZone }
 }
 
 /**
@@ -363,7 +364,7 @@ export async function getCurrentTeamMember(ctx: ServiceContext): Promise<TeamMem
  * (`languageGroups` in the email service). Nothing happens when it did not change; otherwise audited as
  * `team.update` on themselves.
  */
-export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput): Promise<TeamMember> {
+export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput): Promise<CurrentTeamMember> {
   assertInPerson(ctx.actor)
   const { locale } = parseInput(SetOwnLocaleInput, input)
   const id = normalizeUuid(ctx.actor.id)
@@ -382,7 +383,7 @@ export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput
  * Changes the signed-in user's own name (decision 17; any role with an account). Nothing happens when it did not
  * change; otherwise audited as `team.update` on themselves. Their email changes with `requestEmailChange`.
  */
-export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProfileInput): Promise<TeamMember> {
+export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProfileInput): Promise<CurrentTeamMember> {
   assertInPerson(ctx.actor)
   const { name } = parseInput(UpdateOwnProfileInput, input)
   const id = normalizeUuid(ctx.actor.id)

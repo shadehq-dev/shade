@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { renderSVG } from 'uqr'
-import type { TwoFactorSetup, TeamMember } from '../../shared/auth'
+import type { TwoFactorSetup } from '../../shared/auth'
 import type { Passkey } from '../composables/usePasskeys'
 
 /**
@@ -51,7 +51,8 @@ async function submitPassword() {
       setup.value = await $fetch<TwoFactorSetup>('/api/account/two-factor/start', { method: 'POST', body: { password: password.value } })
       stage.value = 'scan'
     } else {
-      user.value = await $fetch<TeamMember>('/api/account/two-factor/disable', { method: 'POST', body: { password: password.value } })
+      await $fetch('/api/account/two-factor/disable', { method: 'POST', body: { password: password.value } })
+      await refreshUser({ force: true })
       toast.add({ title: t('team.security.twoFactorOff'), color: 'success' })
       cancel()
     }
@@ -66,7 +67,8 @@ async function submitCode() {
   busy.value = true
   fieldError.value = undefined
   try {
-    user.value = await $fetch<TeamMember>('/api/account/two-factor/confirm', { method: 'POST', body: { code: code.value } })
+    await $fetch('/api/account/two-factor/confirm', { method: 'POST', body: { code: code.value } })
+    await refreshUser({ force: true })
     toast.add({ title: t('team.security.twoFactorOn'), description: t('team.security.twoFactorOnDescription'), color: 'success' })
     cancel()
   } catch (error) {

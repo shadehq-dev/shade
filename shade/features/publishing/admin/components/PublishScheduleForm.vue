@@ -12,7 +12,7 @@ const props = defineProps<{
   publishOnly?: boolean
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const action = ref<ScheduleAction>('publish')
 const date = ref('')
 const time = ref('09:00')
@@ -24,8 +24,7 @@ const actions = computed(() => [
 const timeZone = computed(() => props.schedules.schedules.value[0]?.timeZone)
 
 /** "Publish on 1 Dec 2026, 09:00", in the site's time zone. */
-const when = (item: Schedule) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short', timeZone: item.timeZone }).format(new Date(item.runAt))
-const label = (item: Schedule) => t(item.action === 'publish' ? 'publishing.schedule.publishOn' : 'publishing.schedule.unpublishOn', { when: when(item) })
+const label = (item: Schedule) => t(item.action === 'publish' ? 'publishing.schedule.publishOn' : 'publishing.schedule.unpublishOn', { when: formatDate(item.runAt) })
 /** "… — failed: Required fields are empty". */
 const outcome = (item: Schedule) => {
   const status = `${label(item)} — ${t(`publishing.schedule.status.${item.status}`)}`

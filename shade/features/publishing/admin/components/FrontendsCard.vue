@@ -5,7 +5,7 @@ import { buildHookProblem, isMaskedWebhook, type Frontend } from '../../shared/f
  * Frontends besides this website (decision 0017): other sites showing SHADE's content. Their visitors may use forms,
  * page views and accounts, and each rebuild calls their build hook. Saved on its own, not with the settings form.
  */
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
@@ -60,8 +60,6 @@ async function remove(frontend: Frontend) {
   await $fetch(`/api/frontends/${frontend.id}`, { method: 'DELETE' })
   await refresh()
 }
-
-const when = (iso: string) => new Date(iso).toLocaleString(locale.value)
 </script>
 
 <template>
@@ -81,7 +79,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value)
           variant="subtle"
           size="sm"
           :title="frontend.lastRebuild.error ? serverMessage(frontend.lastRebuild.error) : undefined"
-          :label="frontend.lastRebuild.ok ? t('publishing.frontends.rebuilt', { when: when(frontend.lastRebuild.at) }) : t('publishing.frontends.rebuildFailed', { when: when(frontend.lastRebuild.at) })"
+          :label="frontend.lastRebuild.ok ? t('publishing.frontends.rebuilt', { when: formatDate(frontend.lastRebuild.at) }) : t('publishing.frontends.rebuildFailed', { when: formatDate(frontend.lastRebuild.at) })"
         />
         <span v-else-if="!frontend.buildHookUrl" class="text-xs text-dimmed">{{ t('publishing.frontends.noWebhook') }}</span>
         <span v-if="frontend.lastRebuild && !frontend.lastRebuild.ok && frontend.lastRebuild.error" class="order-last basis-full text-xs text-error" data-testid="frontend-build-error">

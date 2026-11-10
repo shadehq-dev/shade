@@ -12,6 +12,7 @@ useSeoMeta({ title: () => t('team.list.title') })
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
+const RelativeTime = resolveComponent('RelativeTime')
 
 /**
  * People who run the site (admins), people who edit content (editors) and AI accounts (MCP, no password) are
@@ -168,7 +169,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
   {
     accessorKey: 'lastLoginAt',
     header: t('team.list.columns.lastLogin'),
-    cell: ({ row }) => (row.original.lastLoginAt ? timeAgo(row.original.lastLoginAt) : t('team.list.never'))
+    cell: ({ row }) => (row.original.lastLoginAt ? h(RelativeTime, { value: row.original.lastLoginAt }) : t('team.list.never'))
   },
   ...(manage
     ? [{

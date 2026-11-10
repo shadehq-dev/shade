@@ -164,13 +164,14 @@ function replyTo(submission: FormSubmission): string | null {
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
+const RelativeTime = resolveComponent('RelativeTime')
 const columns = computed<TableColumn<FormSubmission>[]>(() => [
   {
     id: 'read',
     header: t('forms.submissions.status'),
     cell: ({ row }) => row.original.read ? '' : h(UBadge, { variant: 'subtle', color: 'primary' }, () => t('forms.submissions.new'))
   },
-  { accessorKey: 'createdAt', header: t('forms.submissions.sent'), cell: ({ row }) => formatDate(row.original.createdAt) },
+  { accessorKey: 'createdAt', header: t('forms.submissions.sent'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   { id: 'page', header: t('forms.submissions.sentFrom'), cell: ({ row }) => row.original.pageTitle ?? '' },
   ...fieldColumns.value.map((label, index): TableColumn<FormSubmission> => ({
     id: `field-${index}`,

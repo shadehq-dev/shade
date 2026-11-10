@@ -10,7 +10,7 @@ definePageMeta({ can: 'releases.read' })
  * read-only, as a record.
  */
 const route = useRoute()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
@@ -24,7 +24,6 @@ if (error.value) throw createError({ statusCode: apiErrorOf(error.value)?.code =
 useSeoMeta({ title: () => release.value?.name ?? t('publishing.releases.title') })
 
 const manage = computed(() => can('releases.manage') && release.value?.status === 'open')
-const when = (iso: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
 const editorUrl = useEditorUrl()
 const editorOf = (item: ReleaseItem) => editorUrl(item.collection, item.entryId)
 const kindOf = (collection: string) => bySlug.get(collection)?.labels.singular ?? collection
@@ -153,7 +152,7 @@ async function destroy() {
           color="success"
           variant="subtle"
           icon="i-lucide-check"
-          :title="t('publishing.releases.publishedBy', { name: release.publishedBy?.name ?? '—', when: release.publishedAt ? when(release.publishedAt) : '' })"
+          :title="t('publishing.releases.publishedBy', { name: release.publishedBy?.name ?? '—', when: release.publishedAt ? formatDate(release.publishedAt) : '' })"
         />
         <UAlert
           v-else-if="release.error"

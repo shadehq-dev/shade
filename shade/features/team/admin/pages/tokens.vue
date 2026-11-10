@@ -16,6 +16,7 @@ useSeoMeta({ title: () => t('team.tokens.title') })
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
+const RelativeTime = resolveComponent('RelativeTime')
 
 const can = useCan()
 const toast = useToast()
@@ -153,7 +154,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
       ])
     }
   },
-  { accessorKey: 'lastUsedAt', header: t('team.tokens.columns.lastUsed'), cell: ({ row }) => row.original.lastUsedAt ? timeAgo(row.original.lastUsedAt) : t('team.tokens.never') },
+  { accessorKey: 'lastUsedAt', header: t('team.tokens.columns.lastUsed'), cell: ({ row }) => row.original.lastUsedAt ? h(RelativeTime, { value: row.original.lastUsedAt }) : t('team.tokens.never') },
   {
     accessorKey: 'expiresAt',
     header: t('team.tokens.columns.expires'),

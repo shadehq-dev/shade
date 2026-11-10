@@ -32,6 +32,7 @@ import {
   updateTeamMember
 } from '../../../../features/team/server/team.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
+import { updateSettings } from '../../../../features/settings/server/settings.ts'
 import { cookiesOf } from '../../../testing/team-auth.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing).
@@ -434,7 +435,11 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(newestFirst.total).toBe(3)
     expect(newestFirst.items[0]!.id).toBe(oldestFirst.items[2]!.id)
 
-    expect(await getCurrentTeamMember(as(ann))).toMatchObject({ email: 'ann@example.com', locale: null })
+    expect(await getCurrentTeamMember(as(ann))).toMatchObject({ email: 'ann@example.com', locale: null, siteTimeZone: 'Europe/Amsterdam' })
+    // The admin shows its dates in the site's time zone, which comes with the signed-in team member (UI review 5c).
+    const saving = Object.defineProperty(as(ann), 'rebuild', { value: { request: () => {}, flush: async () => {} } })
+    await updateSettings(saving, { timeZone: 'America/New_York' })
+    expect((await getCurrentTeamMember(as(ann))).siteTimeZone).toBe('America/New_York')
     await expectCode(getCurrentTeamMember(anonymous()), 'UNAUTHORIZED')
   })
 

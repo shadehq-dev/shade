@@ -1,11 +1,11 @@
-import type { LoginInput, LoginResponse, TwoFactorCodeInput, TeamMember } from '../../shared/auth.ts'
+import type { CurrentTeamMember, LoginInput, LoginResponse, TwoFactorCodeInput } from '../../shared/auth.ts'
 
 /**
  * Signed-in user state, shared across the app.
  * `user` is `undefined` until `fetch()` has run once, `null` when signed out.
  */
 export function useSession() {
-  const user = useState<TeamMember | null | undefined>('session:user', () => undefined)
+  const user = useState<CurrentTeamMember | null | undefined>('session:user', () => undefined)
 
   const loggedIn = computed(() => !!user.value)
 
@@ -14,10 +14,10 @@ export function useSession() {
    * A 401 means signed out: sets `user` to `null` (does not throw). Other errors propagate.
    * Pass `force` to refetch even when already loaded.
    */
-  async function fetch(options: { force?: boolean } = {}): Promise<TeamMember | null> {
+  async function fetch(options: { force?: boolean } = {}): Promise<CurrentTeamMember | null> {
     if (user.value !== undefined && !options.force) return user.value
     try {
-      user.value = await $fetch<TeamMember>('/api/auth/me')
+      user.value = await $fetch<CurrentTeamMember>('/api/auth/me')
       // An editor who never switched language: remember the one the admin opened in, for emails to them.
       const current = useNuxtApp().$i18n.locale.value
       if (user.value && !user.value.locale) $fetch('/api/account/locale', { method: 'PUT', body: { locale: current } }).catch(() => {})
@@ -37,21 +37,22 @@ export function useSession() {
   }
 
   /**
-   * `POST /api/auth/login`. Signed in: stores the user and enters the admin, resolves `'signed-in'`. Editors with
+   * `POST /api/auth/login`. Signed in: loads the user from `/api/auth/me` (with the site's time zone) and enters the admin, resolves `'signed-in'`. Editors with
    * two-factor resolve `'two-factor'`: the form then asks for the code (`verifyTwoFactor`).
    * On 401 / 422 / 429 rethrows so the form can show the message.
    */
   async function login(input: LoginInput): Promise<'signed-in' | 'two-factor'> {
     const result = await $fetch<LoginResponse>('/api/auth/login', { method: 'POST', body: input })
     if (result.twoFactorRequired) return 'two-factor'
-    user.value = result.user
+    await fetch({ force: true })
     await enter()
     return 'signed-in'
   }
 
   /** Second step for editors with two-factor: a code from their app or a backup code. */
   async function verifyTwoFactor(input: TwoFactorCodeInput): Promise<void> {
-    user.value = await $fetch<TeamMember>('/api/auth/two-factor', { method: 'POST', body: input })
+    await $fetch('/api/auth/two-factor', { method: 'POST', body: input })
+    await fetch({ force: true })
     await enter()
   }
 

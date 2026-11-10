@@ -12,7 +12,7 @@
         "siteUrl": "Site URL",
         "siteUrlHelp": "The website's address, without trailing slash. Links, the sitemap and the next build use it, and only the website at this address may send forms and sign visitors in.",
         "timeZone": "Time zone",
-        "timeZoneHelp": "Opening hours and bookings are in this time zone, statistics count days in it, and plugins' schedules run in it unless they name their own."
+        "timeZoneHelp": "The admin shows every date and time in this time zone. Opening hours and bookings are in it too, statistics count days in it, and plugins' schedules run in it unless they name their own."
       },
       "seo": {
         "title": "Default SEO",
