@@ -34,7 +34,6 @@
       "itemCount": "Geen {label} | 1 van {label} | {count} {label}",
       "dataKept": "De gegevens blijven bewaard",
       "dataKeptHelp": "Er wordt niets verwijderd. | 1 record blijft in de database. | {count} records blijven in de database.",
-      "confirm": "Typ {name} om {title} uit te zetten",
       "redirect": "Stuur bezoekers van de pagina hierheen | Stuur bezoekers van de {count} pagina's hierheen",
       "redirectHelp": "Standaard de homepage. Een pagina van de site, bijvoorbeeld / of /winkel, of een volledig webadres. Tijdelijk: als je de plugin weer aanzet, verdwijnen deze doorverwijzingen. Leeg: de pagina's tonen de pagina niet gevonden."
     },
@@ -42,6 +41,7 @@
       "open": "Verwijderen",
       "title": "{name} verwijderen?",
       "description": "De gegevens en instellingen worden verwijderd. Eerst wordt een back-up van de gegevens bewaard; die vind je onder de plugins, waar je hem kunt downloaden of verwijderen.",
+      "typeName": "Typ {name} om de plugin te verwijderen",
       "builtOnBy": "{names} bouwt erop voort: wat die van de gegevens van deze plugin gebruikt, wordt ook verwijderd. | {names} bouwen erop voort: wat zij van de gegevens van deze plugin gebruiken, wordt ook verwijderd.",
       "confirm": "Verwijderen",
       "done": "{name} is verwijderd",

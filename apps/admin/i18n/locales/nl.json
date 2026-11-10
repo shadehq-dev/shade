@@ -13,7 +13,8 @@
       "remove": "Weghalen",
       "add": "Toevoegen",
       "moreActions": "Meer acties",
-      "more": "Acties"
+      "more": "Acties",
+      "undo": "Ongedaan maken"
     },
     "errors": {
       "generic": "Er ging iets mis. Probeer het opnieuw.",
@@ -119,7 +120,8 @@
     "unsaved": {
       "title": "Verlaten zonder op te slaan?",
       "description": "Je wijzigingen sinds de laatste keer opslaan gaan verloren.",
-      "leave": "Verlaten"
+      "discard": "Wijzigingen weggooien",
+      "keepEditing": "Verder bewerken"
     },
     "fields": {
       "blocks": {
@@ -138,7 +140,8 @@
         "changeShort": "Wijzigen",
         "remove": "Afbeelding weghalen",
         "noAlt": "Geen alt-tekst",
-        "missing": "Afbeelding bestaat niet meer"
+        "missing": "Afbeelding bestaat niet meer",
+        "removed": "Afbeelding verwijderd"
       },
       "link": {
         "entry": "Op de site",
@@ -168,7 +171,8 @@
         "moveUp": "Omhoog",
         "moveDown": "Omlaag",
         "max": "Maximum van {max} bereikt.",
-        "min": "Minimaal {min} nodig om te publiceren."
+        "min": "Minimaal {min} nodig om te publiceren.",
+        "removed": "{label} verwijderd"
       },
       "richText": {
         "bold": "Vet",

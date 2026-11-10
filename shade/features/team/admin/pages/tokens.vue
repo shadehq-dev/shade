@@ -228,6 +228,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
                   color="neutral"
                   variant="ghost"
                   :aria-label="t('team.tokens.copy')"
+                  :title="t('team.tokens.copy')"
                   @click="copyToken"
                 />
               </template>

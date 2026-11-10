@@ -111,6 +111,7 @@ async function remove(role: CustomRole) {
               size="sm"
               icon="i-lucide-trash"
               :aria-label="`${t('common.actions.delete')}: ${role.name}`"
+              :title="`${t('common.actions.delete')}: ${role.name}`"
               @click="remove(role)"
             />
           </div>

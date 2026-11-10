@@ -262,6 +262,7 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
                   color="neutral"
                   variant="ghost"
                   :aria-label="t('webhooks.copy')"
+                  :title="t('webhooks.copy')"
                   @click="copySecret"
                 />
               </template>

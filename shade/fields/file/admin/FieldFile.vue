@@ -60,6 +60,7 @@ const choose = (media: Media) => {
       variant="ghost"
       icon="i-lucide-x"
       :aria-label="t('app.fields.file.remove')"
+      :title="t('app.fields.file.remove')"
       @click="model = null"
     />
     <MediaPicker

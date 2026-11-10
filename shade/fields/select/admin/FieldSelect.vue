@@ -24,6 +24,7 @@ const { t } = useI18n()
       variant="ghost"
       size="sm"
       :aria-label="t('app.fields.select.clear')"
+      :title="t('app.fields.select.clear')"
       @click="model = null"
     />
   </div>

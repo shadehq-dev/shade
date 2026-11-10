@@ -109,7 +109,8 @@
       "memberUnpublish": "It is taken off the site when the release goes live.",
       "openRelease": "Open the release",
       "removeFromRelease": "Remove from release",
-      "newer": "Edited since it was added: those edits are not included. Add it again to include them."
+      "newer": "Edited since it was added: those edits are not included. Add it again to include them.",
+      "itemRemoved": "{title} removed from the release"
     },
     "frontends": {
       "title": "Other frontends",

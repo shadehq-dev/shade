@@ -22,7 +22,7 @@ async function uninstall(typed: string) {
     :expected="name"
     :title="t('pluginManager.uninstall.title', { name: title })"
     :description="t('pluginManager.uninstall.description')"
-    :field-label="t('pluginManager.turnOff.confirm', { name })"
+    :field-label="t('pluginManager.uninstall.typeName', { name })"
     :confirm-label="t('pluginManager.uninstall.confirm')"
     :failed="t('pluginManager.uninstall.failed')"
     :run="uninstall"

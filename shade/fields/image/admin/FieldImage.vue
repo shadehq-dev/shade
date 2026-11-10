@@ -10,6 +10,15 @@ import type { Media } from '../../../features/media/shared'
 const props = defineProps<{ field: FieldOf<'image'>, path?: string }>()
 const model = defineModel<ImageValue | null>()
 const { t } = useI18n()
+const undoToast = useUndoToast()
+/** Takes the image off the field; Undo puts it back (the media item itself stays in the library). */
+function clear() {
+  const before = model.value
+  model.value = null
+  undoToast(t('app.fields.image.removed'), () => {
+    model.value = before
+  })
+}
 
 const { cache, load } = useMedia()
 const pickerOpen = ref(false)
@@ -63,7 +72,8 @@ const frameStyle = computed(() => (props.field.aspectRatio ? { aspectRatio: prop
           variant="ghost"
           icon="i-lucide-x"
           :aria-label="t('app.fields.image.remove')"
-          @click="model = null"
+          :title="t('app.fields.image.remove')"
+          @click="clear"
         />
       </div>
       <p v-if="preview" class="truncate text-xs text-muted">

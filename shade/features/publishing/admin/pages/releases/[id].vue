@@ -54,9 +54,18 @@ async function publishNow() {
 }
 
 // ── Items ───────────────────────────────────────────────────────────────────────────────────────────────────
+const undoToast = useUndoToast()
 async function remove(item: ReleaseItem) {
   try {
     release.value = await $fetch<ReleaseWithItems>(`/api/releases/${id.value}/items/${item.id}`, { method: 'DELETE' })
+    // Undo adds it again, as Add to release would: with its current version.
+    undoToast(t('publishing.releases.itemRemoved', { title: item.title || t('publishing.releases.missing') }), async () => {
+      try {
+        release.value = await $fetch<ReleaseWithItems>(`/api/releases/${id.value}/items`, { method: 'POST', body: { collection: item.collection, id: item.entryId, action: item.action } })
+      } catch (error) {
+        toast.add({ title: t('publishing.releases.addFailed'), description: apiErrorMessage(error), color: 'error' })
+      }
+    })
   } catch (error) {
     toast.add({ title: t('publishing.releases.removeFailed'), description: apiErrorMessage(error), color: 'error' })
   }
@@ -104,6 +113,7 @@ async function destroy() {
             variant="ghost"
             to="/releases"
             :aria-label="t('publishing.releases.back')"
+            :title="t('publishing.releases.back')"
           />
         </template>
         <template #right>
@@ -113,6 +123,7 @@ async function destroy() {
               variant="ghost"
               icon="i-lucide-pencil"
               :aria-label="t('publishing.releases.edit')"
+              :title="t('publishing.releases.edit')"
               @click="edit"
             />
             <UButton
@@ -120,6 +131,7 @@ async function destroy() {
               variant="ghost"
               icon="i-lucide-trash-2"
               :aria-label="t('common.actions.delete')"
+              :title="t('common.actions.delete')"
               @click="destroy"
             />
             <UButton
@@ -199,6 +211,7 @@ async function destroy() {
                 size="sm"
                 icon="i-lucide-x"
                 :aria-label="t('publishing.releases.remove', { title: item.title })"
+                :title="t('publishing.releases.remove', { title: item.title })"
                 @click="remove(item)"
               />
             </li>

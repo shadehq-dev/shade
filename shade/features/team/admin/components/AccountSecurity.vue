@@ -289,6 +289,7 @@ onMounted(async () => {
                 variant="ghost"
                 icon="i-lucide-pencil"
                 :aria-label="t('team.security.renamePasskey', { name: key.name || t('team.security.defaultPasskeyName') })"
+                :title="t('team.security.renamePasskey', { name: key.name || t('team.security.defaultPasskeyName') })"
                 @click="startRename(key)"
               />
               <UButton
@@ -297,6 +298,7 @@ onMounted(async () => {
                 variant="ghost"
                 icon="i-lucide-trash-2"
                 :aria-label="t('team.security.removePasskey')"
+                :title="t('team.security.removePasskey')"
                 @click="removeKey(key)"
               />
             </span>

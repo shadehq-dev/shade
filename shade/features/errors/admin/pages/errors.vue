@@ -35,12 +35,14 @@ const at = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateSty
 
 const mayChange = computed(() => can('errors.manage'))
 const changing = ref<string | null>(null)
+const undoToast = useUndoToast()
 async function setResolved(group: ErrorGroup, resolved: boolean) {
   changing.value = group.id
   try {
     const updated = await $fetch<ErrorGroup>(`/api/errors/${group.id}/resolved`, { method: 'PUT', body: { resolved } })
     if (selected.value?.id === group.id) selected.value = updated
-    toast.add({ title: resolved ? t('errors.resolved') : t('errors.reopened'), color: 'success' })
+    if (resolved) undoToast(t('errors.resolved'), () => setResolved(group, false))
+    else toast.add({ title: t('errors.reopened'), color: 'success' })
     await refresh()
   } catch (failure) {
     toast.add({ title: t('errors.changeFailed'), description: apiErrorMessage(failure), color: 'error' })

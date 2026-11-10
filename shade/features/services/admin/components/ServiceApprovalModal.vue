@@ -123,6 +123,7 @@ async function copyToken() {
               color="neutral"
               variant="ghost"
               :aria-label="t('services.approval.copy')"
+              :title="t('services.approval.copy')"
               @click="copyToken"
             />
           </template>

@@ -166,6 +166,7 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
               :color="tileSize === size ? 'primary' : 'neutral'"
               variant="subtle"
               :aria-label="t(`media.library.tileSize.${size}`)"
+              :title="t(`media.library.tileSize.${size}`)"
               :aria-pressed="tileSize === size"
               @click="tileSize = size"
             />
@@ -176,6 +177,7 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
               :color="view === 'grid' ? 'primary' : 'neutral'"
               variant="subtle"
               :aria-label="t('media.library.gridView')"
+              :title="t('media.library.gridView')"
               :aria-pressed="view === 'grid'"
               @click="view = 'grid'"
             />
@@ -184,6 +186,7 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
               :color="view === 'list' ? 'primary' : 'neutral'"
               variant="subtle"
               :aria-label="t('media.library.listView')"
+              :title="t('media.library.listView')"
               :aria-pressed="view === 'list'"
               @click="view = 'list'"
             />

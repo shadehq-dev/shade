@@ -109,7 +109,8 @@
       "memberUnpublish": "Het gaat offline als de release live gaat.",
       "openRelease": "Release openen",
       "removeFromRelease": "Uit release halen",
-      "newer": "Gewijzigd na het toevoegen: die wijzigingen gaan niet mee. Voeg opnieuw toe om ze mee te nemen."
+      "newer": "Gewijzigd na het toevoegen: die wijzigingen gaan niet mee. Voeg opnieuw toe om ze mee te nemen.",
+      "itemRemoved": "{title} uit de release gehaald"
     },
     "frontends": {
       "title": "Andere frontends",

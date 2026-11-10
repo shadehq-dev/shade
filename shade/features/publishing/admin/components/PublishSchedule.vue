@@ -30,6 +30,7 @@ watch(open, (value) => {
           color="neutral"
           variant="ghost"
           :aria-label="t('publishing.schedule.open')"
+          :title="t('publishing.schedule.open')"
           data-testid="publish-schedule"
           @click="open = true"
         />

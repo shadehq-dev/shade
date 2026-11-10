@@ -151,6 +151,7 @@ const approvedWords = (item: ApprovedPackageView) => item.approvedBy
             variant="ghost"
             icon="i-lucide-trash-2"
             :aria-label="t('pluginManager.approval.discardLabel', { name: item.name })"
+            :title="t('pluginManager.approval.discardLabel', { name: item.name })"
             :loading="busy === item.name"
             @click="discard(item)"
           />

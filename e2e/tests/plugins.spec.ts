@@ -9,7 +9,7 @@ test('switches a plugin on and off', async ({ page }) => {
   const sidebar = page.getByRole('navigation').first()
 
   // Start from off, whatever earlier tests did.
-  await page.request.post('/api/plugins/catalog/dev-probe/turn-off', { data: { confirm: 'dev-probe' } })
+  await page.request.post('/api/plugins/catalog/dev-probe/turn-off')
 
   // Off: no sidebar entry, its routes answer 404. Its card has the title from its own texts.
   await page.goto('/plugins')
@@ -30,8 +30,6 @@ test('switches a plugin on and off', async ({ page }) => {
   await card.getByRole('switch', { name: 'Probe on' }).click()
   const dialog = page.getByRole('dialog', { name: 'Switch Probe off?' })
   await expect(dialog.getByTestId('plugin-impact')).toBeVisible()
-  const confirm = dialog.getByLabel('Type dev-probe to switch Probe off')
-  if (await confirm.count()) await confirm.fill('dev-probe')
   await dialog.getByRole('button', { name: 'Switch off' }).click()
   await expect(card.getByRole('switch', { name: 'Probe on' })).not.toBeChecked()
   await expect(sidebar.getByRole('link', { name: 'Probe', exact: true })).toHaveCount(0)
