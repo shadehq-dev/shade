@@ -79,6 +79,16 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
       ].join('\n'))
       expect(helper()).toEqual({ error: expect.stringContaining('may not import') })
       expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
+      // Nor through `require`: the hook runs in the thread, for `require` as for `import`.
+      writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
+        'import { createRequire } from \'node:module\'',
+        'const require = createRequire(import.meta.url)',
+        'let loaded',
+        'try { loaded = typeof require(\'@shadestack/plugin-sdk/testing\').userRouteContext } catch (error) { loaded = error.message }',
+        'export default { loaded }'
+      ].join('\n'))
+      expect(helper()).toEqual({ loaded: 'A server package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })
+      expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
     } finally {
       rmSync(inside, { recursive: true, force: true })
     }

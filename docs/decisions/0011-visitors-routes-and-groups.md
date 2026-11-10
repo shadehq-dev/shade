@@ -229,9 +229,9 @@ What changed with this rewrite:
 19. **Untrusted plugins** keep `public` and `session` routes only: no user routes, no user roles, no ability routes, no
     profile table.
 20. **Tests can't give roles in shipped code.** `shade-plugin build` refuses a plugin whose shipped code imports
-    `@shadestack/plugin-sdk/testing` or `/test-database` (where `userRouteContext` lives); the API's module hooks
-    (`apps/api/src/plugin-hooks.mjs`) refuse a server package's `import()` of either entry by name or by path. A
-    `require` made with `createRequire` gets past both; that is left to the review before signing or approving.
+    `@shadestack/plugin-sdk/testing` or `/test-database` (where `userRouteContext` lives); the API's module hook
+    (`apps/api/src/plugins/plugin-modules.ts`, on `module.registerHooks`) refuses a server package's `import()` or
+    `require` of either entry by name or by path.
 
 ## Rejected alternatives
 - **Plugins building their own sign-in or role columns**: each is a new place to get access control wrong, unseen by

@@ -75,7 +75,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `hasCapability`; table `plugin_capabilities`), a sandbox package's in `server/sandbox-capabilities.ts`. Written by
   `shade-plugin build`, shown and consented to on install (`accepted`), checked again at start. A package built
   before the declaration, with signed `abilities` instead, is refused.
-  In the API: `plugin-packages.ts` (unpack, import, refuse a package whose code needs more than it declares), `plugin-modules.ts` and `plugin-hooks.mjs` (the shared modules),
+  In the API: `plugin-packages.ts` (unpack, import, refuse a package whose code needs more than it declares), `plugin-modules.ts` (the shared modules, a `module.registerHooks` resolve hook),
   `shared-modules/`, the restart check in `server.ts`, the controller `http/controllers/plugin-packages.ts`
   (`/api/plugins/packages`, `/api/plugins/packages/restart`). The admin panel is
   `admin/components/PluginPackagesPanel.vue`.
