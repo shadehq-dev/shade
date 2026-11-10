@@ -166,7 +166,7 @@ What changed against the old records:
      ([0019](0019-errors-alerts-and-security-testing.md)).
 4. **Names** (old 0024, old 0074):
    - **SHADE**, renamed from its first name in October 2026 as a clean break: no fallbacks for old names. The full name is
-     Self-Hostable Adaptive Data Engine. How SHADE is described (no category word) is in [0001](0001-what-shade-is.md).
+     Self-Hosted Adaptive Data Engine. How SHADE is described (no category word) is in [0001](0001-what-shade-is.md).
    - **The words for SHADE's parts were revised on 21 October 2026** (team and users, trusted and untrusted plugins,
      capabilities, manifest parts, schedules and processes, the content API, rebuild and build, the layers). The
      glossary in shade-docs (`content/1.start/3.glossary.md`) lists each with its Dutch admin word and what it

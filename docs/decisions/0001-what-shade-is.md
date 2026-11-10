@@ -11,7 +11,7 @@ name and the wording rule), and the platform plan's proposal on how SHADE descri
 
 ## Context
 SHADE started as a website editor, under another name, and was renamed SHADE in October 2026 (old 0024). The full name is
-Self-Hostable Adaptive Data Engine; it first read *Self-Hosted* and became *Self-Hostable* later that month.
+Self-Hosted Adaptive Data Engine; it first read *Self-Hosted*, became *Self-Hostable* later that month and went back to *Self-Hosted* on 10 November 2026 (Dimitri).
 
 RG Digital's work is integrations, custom tools and automation, not websites (rg-digital.dev/en/services). Each of those
 needs the same base: sign-in, accounts and roles, stored data, an API, email, a place to run background work (old 0043
