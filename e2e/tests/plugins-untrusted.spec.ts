@@ -38,7 +38,7 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
  */
 test('uploads a plugin, consents, runs it in the sandbox and removes it', async ({ page }) => {
   // Start clean, whatever an earlier run left.
-  await page.request.post('/api/plugins/catalog/greeter/turn-off', { data: { confirm: 'greeter' } })
+  await page.request.post('/api/plugins/catalog/greeter/turn-off')
   await page.request.post('/api/plugins/uploads/greeter/remove', { data: { confirm: 'greeter' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 
@@ -168,7 +168,7 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
     }],
     code: 'export default { fetch() { return Response.json({}) } }'
   }
-  await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
+  await page.request.post('/api/plugins/catalog/stations/turn-off')
   await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirm: 'stations' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: true } })
   expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirm: 'stations' } })).status()).toBe(201)
@@ -187,7 +187,7 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
   const stored = await (await page.request.get('/api/plugins/uploads/stations/export')).json() as { data: Record<string, unknown> }
   expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })
 
-  await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
+  await page.request.post('/api/plugins/catalog/stations/turn-off')
   await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirm: 'stations' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 })
@@ -220,7 +220,7 @@ test('serves an untrusted plugin\'s SVG with its declared cache and a policy tha
     ],
     code
   }
-  await page.request.post('/api/plugins/catalog/cards/turn-off', { data: { confirm: 'cards' } })
+  await page.request.post('/api/plugins/catalog/cards/turn-off')
   await page.request.post('/api/plugins/uploads/cards/remove', { data: { confirm: 'cards' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: true } })
   // The consent shows the route's cache in its line.
@@ -244,7 +244,7 @@ test('serves an untrusted plugin\'s SVG with its declared cache and a policy tha
   expect(count.headers()['content-security-policy']).toBe('default-src \'none\'; frame-ancestors \'none\'')
   expect(count.headers()['cdn-cache-control']).toBeUndefined()
 
-  await page.request.post('/api/plugins/catalog/cards/turn-off', { data: { confirm: 'cards' } })
+  await page.request.post('/api/plugins/catalog/cards/turn-off')
   await page.request.post('/api/plugins/uploads/cards/remove', { data: { confirm: 'cards' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })
 })

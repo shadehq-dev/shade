@@ -194,6 +194,7 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
                   color="neutral"
                   variant="ghost"
                   :aria-label="t('settings.settings.languages.remove')"
+                  :title="t('settings.settings.languages.remove')"
                   @click="state.languages.others.splice(index, 1)"
                 />
               </div>

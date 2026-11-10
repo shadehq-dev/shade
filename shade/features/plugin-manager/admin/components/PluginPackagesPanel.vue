@@ -219,6 +219,7 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
           variant="ghost"
           icon="i-lucide-trash-2"
           :aria-label="t('pluginManager.packages.remove', { name: item.name })"
+          :title="t('pluginManager.packages.remove', { name: item.name })"
           :loading="removing === item.name"
           @click="remove(item.name)"
         />

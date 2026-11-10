@@ -312,6 +312,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                 size="sm"
                 icon="i-lucide-download"
                 :aria-label="`${t('pluginManager.backups.download')}: ${titleNamed(backup.plugin)}`"
+                :title="`${t('pluginManager.backups.download')}: ${titleNamed(backup.plugin)}`"
               />
               <UButton
                 color="neutral"
@@ -319,6 +320,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                 size="sm"
                 icon="i-lucide-trash"
                 :aria-label="`${t('common.actions.delete')}: ${titleNamed(backup.plugin)}`"
+                :title="`${t('common.actions.delete')}: ${titleNamed(backup.plugin)}`"
                 @click="deleteBackup(backup)"
               />
             </li>

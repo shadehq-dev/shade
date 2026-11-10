@@ -10,7 +10,7 @@ import ConfirmModal from '~/components/ConfirmModal.vue'
  */
 export function useConfirm() {
   const modal = useOverlay().create(ConfirmModal)
-  return async (props: { title: string, description?: string, confirmLabel?: string, danger?: boolean }): Promise<boolean> => {
+  return async (props: { title: string, description?: string, confirmLabel?: string, cancelLabel?: string, danger?: boolean }): Promise<boolean> => {
     const answer = await modal.open(props).result
     return answer === true
   }

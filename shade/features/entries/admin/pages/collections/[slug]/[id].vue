@@ -68,7 +68,7 @@ const translating = computed(() => language.value && languages.value
 async function switchLanguage(code: string) {
   const next = code === languages.value?.default ? undefined : code
   if (next === (language.value ?? undefined)) return
-  if (dirty.value && !(await confirm({ title: t('app.unsaved.title'), description: t('app.unsaved.description'), confirmLabel: t('app.unsaved.leave'), danger: true }))) return
+  if (dirty.value && !(await confirm({ title: t('app.unsaved.title'), description: t('app.unsaved.description'), confirmLabel: t('app.unsaved.discard'), cancelLabel: t('app.unsaved.keepEditing'), danger: true }))) return
   dirty.value = false
   await router.replace({ query: { ...route.query, language: next } })
 }
@@ -416,6 +416,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
               variant="ghost"
               :to="`/collections/${collection?.slug}`"
               :aria-label="t('common.actions.back')"
+              :title="t('common.actions.back')"
             />
             <UDashboardSidebarCollapse v-else />
           </template>
@@ -456,6 +457,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
                 color="neutral"
                 variant="ghost"
                 :aria-label="t('common.actions.moreActions')"
+                :title="t('common.actions.moreActions')"
               />
             </UDropdownMenu>
           </template>

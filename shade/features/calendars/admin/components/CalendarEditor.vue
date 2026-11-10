@@ -87,6 +87,7 @@ const setTime = (period: OpeningPeriod, key: 'from' | 'to', value: string) => {
             variant="ghost"
             size="sm"
             :aria-label="t('calendars.removePeriod', { day: day.name })"
+            :title="t('calendars.removePeriod', { day: day.name })"
             @click="removePeriod(day.index, index)"
           />
         </span>
@@ -158,6 +159,7 @@ const setTime = (period: OpeningPeriod, key: 'from' | 'to', value: string) => {
           variant="ghost"
           size="sm"
           :aria-label="t('calendars.removeClosed', { date: day.date })"
+          :title="t('calendars.removeClosed', { date: day.date })"
           @click="state.closed.splice(index, 1)"
         />
       </div>

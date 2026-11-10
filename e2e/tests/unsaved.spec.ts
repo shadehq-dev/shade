@@ -16,7 +16,7 @@ test('settings ask before leaving unsaved changes', async ({ page, request }) =>
   await page.getByRole('link', { name: 'Media', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Leave without saving?' })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(name).toHaveValue(`${before} (changed)`)
 

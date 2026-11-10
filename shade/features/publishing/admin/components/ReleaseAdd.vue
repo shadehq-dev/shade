@@ -81,6 +81,7 @@ async function removeFromRelease() {
         variant="ghost"
         icon="i-lucide-package"
         :aria-label="label"
+        :title="label"
         data-testid="release-add"
         @click="open = true"
       />

@@ -13,7 +13,8 @@ export function useUnsavedGuard(dirty: Ref<boolean>) {
     return await confirm({
       title: t('app.unsaved.title'),
       description: t('app.unsaved.description'),
-      confirmLabel: t('app.unsaved.leave'),
+      confirmLabel: t('app.unsaved.discard'),
+      cancelLabel: t('app.unsaved.keepEditing'),
       danger: true
     })
   })

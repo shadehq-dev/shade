@@ -70,8 +70,6 @@ export interface PluginImpact {
 }
 
 export const TurnOffPluginInput = z.object({
-  /** The plugin's name, typed by the admin; needed when it holds data. */
-  confirm: z.string().max(100).optional(),
   /** Whether the admin downloaded an export first (recorded in the audit entry). */
   exported: z.boolean().optional(),
   /**

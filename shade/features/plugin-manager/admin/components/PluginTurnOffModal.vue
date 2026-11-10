@@ -6,7 +6,7 @@ import type { PluginImpact } from '../../shared/plugins'
  * 1. Impact: its collections, plugins that need it, the data that is kept, and the plugin's own checks (a blocking
  *    one stops here).
  * 2. Optional export of its data.
- * 3. When it holds data: type its name to confirm.
+ * Nothing is deleted (its data is kept), so the name isn't typed: Uninstall asks for that.
  */
 const props = defineProps<{ name: string, title: string }>()
 const emit = defineEmits<{ close: [], done: [] }>()
@@ -18,13 +18,11 @@ watch(open, (value) => {
 })
 
 const { data: impact, error } = await useFetch<PluginImpact>(`/api/plugins/catalog/${props.name}/impact`)
-const confirmText = ref('')
 const exported = ref(false)
 /** Where its item pages send visitors while it is off; empty for no redirects. */
 const redirectTo = ref('/')
 
 const blocked = computed(() => !!impact.value && (impact.value.guards.some(guard => guard.level === 'block') || impact.value.requiredBy.length > 0))
-const confirmed = computed(() => !impact.value?.holdsData || confirmText.value.trim() === props.name)
 const rowCount = computed(() => impact.value?.data.reduce((sum, table) => sum + table.rows, 0) ?? 0)
 const message = (text: string) => (te(text) ? t(text) : text)
 /** A plugin's translated title (`<camelName>.plugin.title`), or its name. */
@@ -34,7 +32,7 @@ const titleNamed = (name: string) => {
 }
 
 const { busy: busy, run: turnOff } = useApiAction(async () => {
-  await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
+  await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
   emit('done')
 }, { failed: 'pluginManager.switchFailed' })
 </script>
@@ -103,9 +101,6 @@ const { busy: busy, run: turnOff } = useApiAction(async () => {
             :label="t('pluginManager.export')"
             @click="exported = true"
           />
-          <UFormField :label="t('pluginManager.turnOff.confirm', { name, title })" name="confirm">
-            <UInput v-model="confirmText" autocomplete="off" class="w-full" />
-          </UFormField>
         </section>
       </div>
     </template>
@@ -121,7 +116,7 @@ const { busy: busy, run: turnOff } = useApiAction(async () => {
           color="error"
           :label="t('pluginManager.off.confirm')"
           :loading="busy"
-          :disabled="!impact || blocked || !confirmed"
+          :disabled="!impact || blocked"
           @click="turnOff"
         />
       </div>

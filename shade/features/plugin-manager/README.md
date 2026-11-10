@@ -558,8 +558,8 @@ Facts the guide used to give, kept here for developers.
   settings (the `plugins` table's secrets); the API never returns them; the audit entry `plugins.settings` names the
   changed settings, never their values; export and backups leave secrets out.
 - Errors in a plugin's `onEnable`/`onDisable` are logged; the switch still happens.
-- The plain API call `PUT /api/plugins/catalog/<name>/enabled {enabled: false}` takes the guided turn-off's path, so it
-  is refused (VALIDATION) for a plugin that holds data (typed confirmation required).
+- The plain API call `PUT /api/plugins/catalog/<name>/enabled {enabled: false}` takes the guided turn-off's path, with
+  its guards. Switching off never asks for the typed name (the data is kept); uninstalling does.
 - Turn-off redirects are temporary (302), marked `source: plugin`, removed when the plugin is switched on again; a
   redirect from a path to itself is skipped; the target must be a site path starting with `/` (max 500 characters).
 - `uninstallPlugin` is refused with CONFLICT while the plugin is on or a plugin that is on requires it, and with

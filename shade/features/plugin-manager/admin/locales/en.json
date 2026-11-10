@@ -34,7 +34,6 @@
       "itemCount": "No {label} | 1 of {label} | {count} {label}",
       "dataKept": "Its data is kept",
       "dataKeptHelp": "Nothing is deleted. | 1 record stays in the database. | {count} records stay in the database.",
-      "confirm": "Type {name} to switch {title} off",
       "redirect": "Send visitors of its page there instead | Send visitors of its {count} pages there instead",
       "redirectHelp": "Prefilled with the home page. A page of the site, e.g. / or /shop, or a full web address. Temporary: switching the plugin on again removes these redirects. Empty: its pages show the not-found page."
     },
@@ -42,6 +41,7 @@
       "open": "Uninstall",
       "title": "Uninstall {name}?",
       "description": "Its data and settings are deleted. A backup of the data is kept first; you find it below the plugins, and can download or delete it there.",
+      "typeName": "Type {name} to uninstall it",
       "builtOnBy": "{names} builds on it: what it uses of this plugin’s data is deleted too. | {names} build on it: what they use of this plugin’s data is deleted too.",
       "confirm": "Uninstall",
       "done": "{name} is uninstalled",

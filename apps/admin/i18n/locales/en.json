@@ -13,7 +13,8 @@
       "remove": "Remove",
       "add": "Add",
       "moreActions": "More actions",
-      "more": "Actions"
+      "more": "Actions",
+      "undo": "Undo"
     },
     "errors": {
       "generic": "Something went wrong. Please try again.",
@@ -119,7 +120,8 @@
     "unsaved": {
       "title": "Leave without saving?",
       "description": "Your changes since the last save will be lost.",
-      "leave": "Leave"
+      "discard": "Discard changes",
+      "keepEditing": "Keep editing"
     },
     "fields": {
       "blocks": {
@@ -138,7 +140,8 @@
         "changeShort": "Change",
         "remove": "Remove image",
         "noAlt": "No alt text",
-        "missing": "Image no longer exists"
+        "missing": "Image no longer exists",
+        "removed": "Image removed"
       },
       "link": {
         "entry": "On the site",
@@ -168,7 +171,8 @@
         "moveUp": "Move up",
         "moveDown": "Move down",
         "max": "Maximum of {max} reached.",
-        "min": "At least {min} needed before publishing."
+        "min": "At least {min} needed before publishing.",
+        "removed": "{label} removed"
       },
       "richText": {
         "bold": "Bold",

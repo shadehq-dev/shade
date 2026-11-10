@@ -4,6 +4,8 @@ defineProps<{
   title: string
   description?: string
   confirmLabel?: string
+  /** What keeps things as they are; "Cancel" when not given. */
+  cancelLabel?: string
   /** Red confirm button for destructive actions. */
   danger?: boolean
 }>()
@@ -24,7 +26,7 @@ const { t } = useI18n()
         <UButton
           color="neutral"
           variant="ghost"
-          :label="t('common.actions.cancel')"
+          :label="cancelLabel ?? t('common.actions.cancel')"
           @click="emit('close', false)"
         />
         <UButton :color="danger ? 'error' : 'primary'" :label="confirmLabel ?? t('common.actions.confirm')" @click="emit('close', true)" />

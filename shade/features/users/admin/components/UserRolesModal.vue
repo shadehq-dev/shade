@@ -98,6 +98,7 @@ const givenBy = (membership: UserMembership) => membership.givenBy
               size="sm"
               icon="i-lucide-x"
               :aria-label="t('users.roles.take', { role: membership.role })"
+              :title="t('users.roles.take', { role: membership.role })"
               @click="take(membership)"
             />
           </li>

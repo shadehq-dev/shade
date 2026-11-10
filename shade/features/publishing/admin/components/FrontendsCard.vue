@@ -94,6 +94,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value)
             size="sm"
             icon="i-lucide-pencil"
             :aria-label="t('publishing.frontends.edit', { name: frontend.name })"
+            :title="t('publishing.frontends.edit', { name: frontend.name })"
             @click="open(frontend)"
           />
           <UButton
@@ -102,6 +103,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value)
             size="sm"
             icon="i-lucide-trash-2"
             :aria-label="t('publishing.frontends.remove', { name: frontend.name })"
+            :title="t('publishing.frontends.remove', { name: frontend.name })"
             @click="remove(frontend)"
           />
         </div>

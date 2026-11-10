@@ -23,7 +23,7 @@ import { pluginBackups, plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
- * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, an optional export, a typed confirmation when it holds data. Uninstall is the only destructive step:
+ * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, an optional export. Nothing is deleted, so nothing is typed. Uninstall is the only destructive step, and asks for the plugin's name typed:
  * it backs the data up (`plugin_backups`), then deletes it with the plugin's settings.
  */
 
@@ -80,7 +80,7 @@ async function guardsOf(ctx: ServiceContext, plugin: ShadePlugin): Promise<Plugi
  * What switching a plugin off (or uninstalling it) affects. Permission: `plugins.manage`.
  * - Its collections' entries (their item pages disappear); plugins that are on and require it; rows in its tables;
  *   its guards.
- * - `holdsData`: something would be lost by an uninstall, so the turn-off asks for the plugin's name.
+ * - `holdsData`: something would be lost by an uninstall (which asks for the plugin's name; switching off never does).
  */
 export async function getPluginImpact(ctx: ServiceContext, name: string): Promise<PluginImpact> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -108,7 +108,6 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
 /**
  * Switches a plugin off, the guided way.
  * - Permission: `plugins.manage`. CONFLICT when a guard blocks or a plugin that is on requires it.
- * - VALIDATION when the plugin holds data and `confirm` is not its name.
  * - `redirectItemsTo`: every public item page of its collections should redirect there (302) while it is off. The
  *   switch's hook (`onPluginSwitch`) carries it with the item pages' paths, and the plugin that keeps redirects (the
  *   website plugin, decision 0013) makes them, and removes them when the plugin is switched on again.
@@ -123,9 +122,6 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
   if (!impact.enabled) return impact
   const blocking = impact.guards.filter(guard => guard.level === 'block')
   if (blocking.length) throw conflict(blocking.map(guard => guard.message).join(' '))
-  if (impact.holdsData && choices.confirm !== name) {
-    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
-  }
 
   // The item pages' paths, while they still exist: the switch's hook carries them to the plugin that redirects.
   const paths = choices.redirectItemsTo ? await itemPagePaths(ctx, pluginNamed(name)) : []
@@ -311,8 +307,7 @@ export async function deletePluginBackup(ctx: ServiceContext, id: string): Promi
  * Switches a plugin on or off.
  * - Permission: `plugins.manage`. NOT_FOUND for names outside the catalog.
  * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
- * - Off goes through the guided turn-off (`turnOffPlugin`): it refuses when the plugin
- *   holds data, which needs the typed confirmation.
+ * - Off goes through the guided turn-off (`turnOffPlugin`), with its checks.
  */
 export async function setPluginEnabled(ctx: ServiceContext, name: string, input: z.input<typeof SetPluginEnabledInput>): Promise<PluginInfo> {
   assertCan(ctx.actor, 'plugins.manage')

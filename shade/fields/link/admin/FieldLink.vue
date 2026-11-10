@@ -214,6 +214,7 @@ function apply() {
       variant="ghost"
       icon="i-lucide-x"
       :aria-label="t('app.fields.link.clear')"
+      :title="t('app.fields.link.clear')"
       @click="model = null"
     />
   </div>

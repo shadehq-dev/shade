@@ -40,9 +40,15 @@ function add() {
   open.value = [...open.value, true]
 }
 
+const undoToast = useUndoToast()
 function remove(index: number) {
+  const [row, wasOpen, label] = [items.value[index], open.value[index] ?? false, titleOf(items.value[index]!, index)]
   model.value = items.value.filter((_, i) => i !== index)
   open.value = open.value.filter((_, i) => i !== index)
+  undoToast(t('app.fields.repeater.removed', { label }), () => {
+    model.value = items.value.toSpliced(index, 0, row!)
+    open.value = open.value.toSpliced(index, 0, wasOpen)
+  })
 }
 
 function move(index: number, by: -1 | 1) {
@@ -73,6 +79,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
           variant="ghost"
           size="sm"
           :aria-label="open[index] ? t('app.fields.repeater.collapse') : t('app.fields.repeater.expand')"
+          :title="open[index] ? t('app.fields.repeater.collapse') : t('app.fields.repeater.expand')"
           @click="open[index] = !open[index]"
         />
         <button type="button" class="min-w-0 flex-1 truncate text-left text-sm font-medium" @click="open[index] = !open[index]">
@@ -85,6 +92,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
             variant="ghost"
             size="sm"
             :aria-label="t('app.fields.repeater.moveUp')"
+            :title="t('app.fields.repeater.moveUp')"
             :disabled="index === 0"
             @click="move(index, -1)"
           />
@@ -94,6 +102,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
             variant="ghost"
             size="sm"
             :aria-label="t('app.fields.repeater.moveDown')"
+            :title="t('app.fields.repeater.moveDown')"
             :disabled="index === items.length - 1"
             @click="move(index, 1)"
           />
@@ -103,6 +112,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
             variant="ghost"
             size="sm"
             :aria-label="t('common.actions.remove')"
+            :title="t('common.actions.remove')"
             @click="remove(index)"
           />
         </template>

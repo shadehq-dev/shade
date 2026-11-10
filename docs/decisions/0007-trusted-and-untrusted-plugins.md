@@ -261,8 +261,8 @@ What changed against the old records:
      report: its collections' entries and public item pages in every language, open business it reports (unpaid orders,
      upcoming bookings), plugins that require it, and the data kept, with counts; (2) its guards, which can block
      (bookings in the next 24 hours) or warn, a failing guard counting as blocking; (3) temporary redirects (302) for
-     its item pages while it is off, removed when it is on again; (4) an optional export of its data; (5) typing its
-     name when it holds data; (6) carrying it out: everything of it stops, redirects go live, the site rebuilds, an
+     its item pages while it is off, removed when it is on again; (4) an optional export of its data; (5) no typed
+     name: its data is kept, so only uninstalling asks for it (UI review, 10 November 2026); (6) carrying it out: everything of it stops, redirects go live, the site rebuilds, an
      audit entry records the choices, other admins are emailed in their own language when email is set up; (7)
      afterwards "Off, data kept", with turn on again, export or uninstall. A plain switch off takes the same path.
    - **Uninstall** is the only destructive step, and needs `plugins.manage`. A backup comes first: a JSON copy of its
