@@ -1,4 +1,5 @@
 import { addComponent, addPlugin, addServerHandler, createResolver, defineNuxtModule } from '@nuxt/kit'
+import type { NuxtModule } from 'nuxt/schema'
 import { SERVER_ISLAND_ROUTE, SHADE_ELEMENT_TAGS } from '@shadestack/render/island'
 
 /**
@@ -20,7 +21,7 @@ export function shadeCustomElements(previous?: (tag: string) => unknown): (tag: 
  * deferred server islands for the visitor (`SHADE_ISLAND_SECRET`, `SHADE_API_URL`), with a plugin that tells the trees
  * the base path. The read client needs `SHADE_API_URL` and `SHADE_API_TOKEN` on the server (`shadeFromEnv()`).
  */
-export default defineNuxtModule({
+const shadeModule: NuxtModule<{ css: boolean }> = defineNuxtModule({
   meta: { name: '@shadestack/nuxt', configKey: 'shade' },
   defaults: { css: true },
   setup(options: { css: boolean }, nuxt) {
@@ -36,3 +37,5 @@ export default defineNuxtModule({
     nuxt.options.build.transpile.push('@shadestack/client', '@shadestack/core', '@shadestack/nuxt', '@shadestack/render', '@shadestack/tree', '@shadestack/expressions', '@shadestack/styles', '@shadestack/interactions')
   }
 })
+
+export default shadeModule

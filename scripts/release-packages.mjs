@@ -36,8 +36,12 @@
 //   imports from one is given by that package as published, which it depends on at SHADE's exact version;
 // - and it carries SHADE's licence (decision 0020): the repository's LICENSE (Apache-2.0) and NOTICE, with
 //   `license: Apache-2.0`.
+// Each package goes out built (decision 0020): its TypeScript compiled where it is staged to JavaScript and declaration
+// files (`buildStaged`), its exports pointing at them (`builtExports`), no TypeScript source left, since Node runs none
+// from node_modules. Last, the packages as packed are unpacked into a scratch project and every entry imported, and every
+// bin run, on plain Node (`nodeLoadProblems`): what a plugin or a site gets from npm.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { tmpdir } from 'node:os'
 import { gunzipSync } from 'node:zlib'
@@ -190,6 +194,8 @@ export function importedModules(code) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) found.add(node.moduleSpecifier.text)
     else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) found.add(node.arguments[0].text)
     else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteral(node.moduleReference.expression)) found.add(node.moduleReference.expression.text)
+    // A type's import (`import('x').T`), as declaration files write them.
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) found.add(node.argument.literal.text)
     ts.forEachChild(node, visit)
   }
   visit(source)
@@ -573,6 +579,196 @@ function rewritten(text, rewrites) {
   return rewrites.reduce((result, [from, to]) => result.replace(new RegExp(`(['"])${escape(from)}\\1`, 'g'), `$1${to}$1`), text)
 }
 
+/** A TypeScript module's path, not a declaration file's. */
+const isTypeScript = path => /\.(ts|tsx|mts)$/.test(path) && !/\.d\.[cm]?ts$/.test(path)
+/** The JavaScript file a TypeScript one is built into: `x.ts`, `x.tsx` → `x.js`, `x.mts` → `x.mjs`. */
+export const builtPath = path => path.replace(/\.mts$/, '.mjs').replace(/\.tsx?$/, '.js')
+/** Its declaration file: `x.ts`, `x.tsx` → `x.d.ts`, `x.mts` → `x.d.mts`. */
+const declarationPath = path => path.replace(/\.mts$/, '.d.mts').replace(/\.tsx?$/, '.d.ts')
+
+/**
+ * A package's `exports` as published: a TypeScript target becomes its built JavaScript with its declarations,
+ * `{ types, default }` (in a conditional export too); everything else (CSS, JSON, components, patterns) as it is.
+ */
+export function builtExports(exports) {
+  if (typeof exports === 'string') return isTypeScript(exports) || /\/\*\.tsx?$/.test(exports) ? { types: declarationPath(exports), default: builtPath(exports) } : exports
+  if (!exports || typeof exports !== 'object') return exports
+  return Object.fromEntries(Object.entries(exports).map(([key, value]) => [key, builtExports(value)]))
+}
+
+/** Its bin as published: a TypeScript target becomes its built JavaScript. */
+const builtBin = bin => bin && Object.fromEntries(Object.entries(typeof bin === 'string' ? { '': bin } : bin).map(([name, target]) => [name, isTypeScript(target) ? builtPath(target) : target]))
+
+/** The tsconfig.json that applies to a package folder: its own, else the nearest above it, else the base one. */
+function tsconfigFor(folder, repo) {
+  for (let dir = join(repo, folder); dir.startsWith(repo); dir = dirname(dir)) {
+    if (existsSync(join(dir, 'tsconfig.json'))) return join(dir, 'tsconfig.json')
+    if (dirname(dir) === dir) break
+  }
+  return join(repo, 'tsconfig.base.json')
+}
+
+/**
+ * Links a staged package's `node_modules` to the modules Node would find from its folder in the repository: its own
+ * folder's, then those of the folders above it (the plugin SDK uses core's drizzle-orm). Returns the links made.
+ */
+function linkModules(stage, folder, repo) {
+  const links = []
+  const into = join(stage, 'node_modules')
+  const link = (target, path) => {
+    if (existsSync(path)) return
+    mkdirSync(dirname(path), { recursive: true })
+    symlinkSync(target, path, 'junction')
+    links.push(path)
+  }
+  for (let dir = join(repo, folder); dir.startsWith(repo); dir = dirname(dir)) {
+    const modules = join(dir, 'node_modules')
+    if (existsSync(modules)) {
+      for (const name of readdirSync(modules)) {
+        if (name.startsWith('.')) continue
+        if (name.startsWith('@')) for (const inner of readdirSync(join(modules, name))) link(join(modules, name, inner), join(into, name, inner))
+        else link(join(modules, name), join(into, name))
+      }
+    }
+    if (dirname(dir) === dir) break
+  }
+  return links
+}
+
+/** Removes links made by `linkModules`, never what they point at. */
+function unlink(links) {
+  for (const path of links.reverse()) if (existsSync(path) || lstatSync(path, { throwIfNoEntry: false })) unlinkSync(path)
+}
+
+/**
+ * Builds a staged package's TypeScript where it stands (decision 0020): JavaScript, whose relative imports end in
+ * `.js` (`rewriteRelativeImportExtensions`), and declaration files, from one TypeScript program over the staged files
+ * with the package's own compiler options. Bare imports resolve as Node would from the package's folder in the
+ * repository; another package's `internal/*` files (`INTERNAL_EXPORT`) from its folder there. Then the TypeScript
+ * sources go, and the components, scripts and declarations that named one (`./x.ts`, `new URL('./x.ts', …)`) name its
+ * JavaScript instead. Returns what is wrong: errors in the declarations, which a consumer would see.
+ */
+export function buildStaged(stage, folder, name, workspace, repo = root) {
+  const sources = filesIn(stage).filter(isTypeScript)
+  if (!sources.length) return []
+  const config = ts.getParsedCommandLineOfConfigFile(tsconfigFor(folder, repo), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} })
+  const paths = Object.fromEntries(workspace.filter(each => each.manifest.publishConfig).map(each => [`${each.manifest.name}/internal/*`, [`${join(repo, each.folder)}/*`]]))
+  const options = {
+    ...config?.options,
+    noEmit: false,
+    emitDeclarationOnly: false,
+    declaration: true,
+    declarationMap: false,
+    sourceMap: false,
+    inlineSourceMap: false,
+    rewriteRelativeImportExtensions: true,
+    noEmitOnError: false,
+    incremental: false,
+    composite: false,
+    outDir: undefined,
+    rootDir: stage,
+    paths
+  }
+  const links = linkModules(stage, folder, repo)
+  try {
+    const program = ts.createProgram(sources, options)
+    // Only the staged files: what the program reaches in the repository (another package's internal files) is read for
+    // its types, never written.
+    const staged = sources.map(source => program.getSourceFile(source)).filter(Boolean)
+    const problems = staged.flatMap(file => [...program.emit(file).diagnostics, ...program.getDeclarationDiagnostics(file)])
+      .filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)
+      .map(diagnostic => `${name}: building ${diagnostic.file ? posix(relative(stage, diagnostic.file.fileName)) : 'it'}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`)
+    for (const source of sources) {
+      if (!existsSync(builtPath(source))) problems.push(`${name}: building ${posix(relative(stage, source))} wrote no JavaScript`)
+      else rmSync(source)
+    }
+    // What still names a TypeScript file that is now JavaScript: components, scripts, declarations, and the files a
+    // module reads beside itself.
+    for (const file of filesIn(stage)) {
+      if (!/\.(js|mjs|vue|astro|svelte|d\.ts|d\.mts)$/.test(file)) continue
+      const { specifiers, assets } = referencesOf(file, readFileSync(file, 'utf8'))
+      const rewrites = [...new Set([...specifiers, ...assets])]
+        .filter(specifier => specifier.startsWith('.') && isTypeScript(specifier) && existsSync(resolve(dirname(file), builtPath(specifier))))
+        .map(specifier => [specifier, builtPath(specifier)])
+      if (rewrites.length) writeFileSync(file, rewritten(readFileSync(file, 'utf8'), rewrites))
+    }
+    return problems
+  } finally {
+    unlink(links)
+  }
+}
+
+/** The tarball's paths as the plan names them: a built file by its TypeScript source, declarations left out. */
+function sourcePaths(listed, plan) {
+  const sources = new Map(plan.files.filter(file => isTypeScript(file.to)).map(file => [builtPath(file.to), file.to]))
+  return listed.filter(path => !/\.d\.[cm]?ts$/.test(path)).map(path => sources.get(path) ?? path)
+}
+
+/** An error a load check accepts: a module only a framework or a bundler gives (`astro:`, `.vue`, `.css`…). */
+const bundlerOnly = message => /ERR_UNKNOWN_FILE_EXTENSION.*\.(vue|astro|svelte|css)\b|Unknown file extension "\.(vue|astro|svelte|css)"|ERR_UNSUPPORTED_ESM_URL_SCHEME|Cannot find (package|module) '(astro:|\$app\/|\$env\/|#)/s.test(message)
+
+/**
+ * Whether the packages as packed load on plain Node from `node_modules`, as a site or a plugin installs them: each
+ * tarball unpacked into a scratch project, the modules they depend on linked from the repository, every JavaScript
+ * entry of every package imported, and every bin run with `help`. Node refuses TypeScript under `node_modules`
+ * (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING), so this is what fails if a package ships source.
+ */
+export function nodeLoadProblems(results, work, workspace, repo = root) {
+  const project = join(work, 'node-check')
+  const modules = join(project, 'node_modules')
+  const links = []
+  const problems = []
+  try {
+    mkdirSync(modules, { recursive: true })
+    writeFileSync(join(project, 'package.json'), '{ "type": "module", "private": true }\n')
+    for (const result of results) {
+      const dir = join(modules, result.name)
+      for (const [path, text] of tarballEntries(result.tarball)) {
+        const file = join(dir, path.replace(/^package\//, ''))
+        mkdirSync(dirname(file), { recursive: true })
+        writeFileSync(file, text)
+      }
+    }
+    for (const result of results) {
+      const folder = workspace.find(each => each.manifest.name === result.name)?.folder
+      if (!folder) continue
+      for (const name of [...Object.keys(result.dependencies ?? {}), ...Object.keys(result.peerDependencies ?? {})]) {
+        const path = join(modules, name)
+        if (existsSync(path)) continue
+        for (let dir = join(repo, folder); dir.startsWith(repo); dir = dirname(dir)) {
+          const target = join(dir, 'node_modules', name)
+          if (existsSync(target)) {
+            mkdirSync(dirname(path), { recursive: true })
+            symlinkSync(target, path, 'junction')
+            links.push(path)
+            break
+          }
+          if (dirname(dir) === dir) break
+        }
+      }
+    }
+    const entries = results.flatMap(result => exportEntries(result.exports)
+      .filter(([key]) => !key.includes('*'))
+      // Every entry that leads to code, JavaScript or (wrongly) TypeScript; CSS, JSON and components are the bundler's.
+      .flatMap(([key, value]) => targetsOf(value).some(target => /\.(m?js|tsx?|mts)$/.test(target) && !/\.d\.[cm]?ts$/.test(target)) ? [`${result.name}${key.slice(1)}`] : []))
+    const script = `const failed = {}\nfor (const entry of ${JSON.stringify(entries)}) {\n  try { await import(entry) } catch (error) { failed[entry] = String(error?.code ?? '') + ' ' + String(error?.message ?? error) }\n}\nconsole.log(JSON.stringify(failed))\n`
+    writeFileSync(join(project, 'check.mjs'), script)
+    const loaded = spawnSync(process.execPath, ['check.mjs'], { cwd: project, encoding: 'utf8', timeout: 120_000 })
+    const failed = loaded.status === 0 ? JSON.parse(loaded.stdout.trim().split('\n').pop() || '{}') : { all: `${loaded.error?.message ?? ''} ${loaded.stderr}` }
+    for (const [entry, message] of Object.entries(failed)) if (!bundlerOnly(message)) problems.push(`${entry} does not load on Node from node_modules: ${message.slice(0, 300)}`)
+    for (const result of results) {
+      for (const [name, target] of Object.entries(result.bin ?? {})) {
+        // A bin may answer `help` with its usage and a non-zero exit; what counts is that it loads and runs.
+        const ran = spawnSync(process.execPath, [join(modules, result.name, target), 'help'], { cwd: project, encoding: 'utf8', timeout: 60_000 })
+        if (ran.error || ran.signal || /\bERR_[A-Z_]+\b|^\s+at .+:\d+:\d+\)?$/m.test(ran.stderr)) problems.push(`${result.name}: its bin ${name || result.name} fails on Node from node_modules: ${`${ran.error?.message ?? ''} ${ran.stderr}`.trim().slice(0, 300)}`)
+      }
+    }
+    return problems
+  } finally {
+    unlink(links)
+  }
+}
+
 /**
  * Stages, packs and checks every package to publish; unless it is a dry run, publishes SHADE's packages, or with
  * `adapters` (`next` or `@shadestack/next`) only those adapters. Returns what it did.
@@ -600,8 +796,11 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
       }
       // SHADE's licence (decision 0020): the repository's LICENSE and NOTICE.
       for (const file of ['LICENSE', 'NOTICE']) if (existsSync(join(repo, file))) copyFileSync(join(repo, file), join(stage, file))
-      writeFileSync(join(stage, 'package.json'), `${JSON.stringify(plan.packageJson, null, 2)}\n`)
-      problems.push(...stagedProblems(stage, plan.packageJson))
+      // Built: JavaScript and declarations, never TypeScript source, which Node won't run from node_modules (decision 0020).
+      problems.push(...buildStaged(stage, each.folder, each.manifest.name, workspace, repo))
+      const published = { ...plan.packageJson, exports: builtExports(plan.packageJson.exports), ...(plan.packageJson.bin ? { bin: builtBin(plan.packageJson.bin) } : {}) }
+      writeFileSync(join(stage, 'package.json'), `${JSON.stringify(published, null, 2)}\n`)
+      problems.push(...stagedProblems(stage, published))
       const out = join(work, 'tarballs')
       mkdirSync(out, { recursive: true })
       const before = new Set(readdirSync(out))
@@ -612,7 +811,7 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
       const staged = filesIn(stage).map(file => posix(relative(stage, file)))
       const missing = staged.filter(path => !listed.includes(path))
       if (missing.length) problems.push(`${each.manifest.name}: the tarball leaves out ${missing.join(', ')}`)
-      problems.push(...packedProblems(plan, listed, plans, workspace, version, repo))
+      problems.push(...packedProblems(plan, sourcePaths(listed, plan), plans, workspace, version, repo))
       const packed = tarballEntries(join(out, tarball))
       const packedLicence = {
         field: JSON.parse(packed.get('package/package.json') ?? '{}').license ?? null,
@@ -621,10 +820,11 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
       }
       if (packedLicence.field !== LICENCE || packedLicence.file !== LICENCE || !packedLicence.notice) problems.push(`${each.manifest.name}: packed with license ${packedLicence.field}, LICENSE ${packedLicence.file ?? 'missing or not the Apache License'} and ${packedLicence.notice ? 'NOTICE' : 'no NOTICE of SHADE\'s'}, not ${LICENCE} with both (decision 0020)`)
       const through = [...new Set(plan.imports.map(entry => entry.provider))]
-      results.push({ name: each.manifest.name, version: plan.packageJson.version, licence: packedLicence, files: listed.length, paths: listed, copied: plan.copied, through, tarball: join(out, tarball), dependencies: plan.packageJson.dependencies })
+      results.push({ name: each.manifest.name, version: plan.packageJson.version, licence: packedLicence, files: listed.length, paths: listed, copied: plan.copied, through, tarball: join(out, tarball), dependencies: published.dependencies, peerDependencies: published.peerDependencies, exports: published.exports, bin: published.bin })
       const line = ownVersionLine(each.manifest) ? ` (its own version line, for SHADE ${plan.packageJson.peerDependencies?.['@shadestack/client']})` : ''
       log(`${each.manifest.name}@${plan.packageJson.version}${line}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${new Set(plan.imports.map(entry => entry.file)).size} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)
     }
+    if (!problems.length) problems.push(...nodeLoadProblems(results, work, workspace, repo))
     if (problems.length) throw new Error(`Not ready to publish:\n- ${problems.join('\n- ')}`)
     if (dryRun) log(`Dry run: ${results.length} packages packed and checked for ${registry}, nothing published; --publish would publish ${publishing.join(', ')}.`)
     else {

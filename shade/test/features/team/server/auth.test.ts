@@ -65,7 +65,7 @@ const REVIEWED_VERSION = '1.7.17'
 const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
   'shade/features/team/server/auth.ts': {
     '@better-auth/passkey': ['passkey'],
-    'better-auth': ['betterAuth'],
+    'better-auth': ['Auth', 'BetterAuthOptions', 'BetterAuthPlugin', 'betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
     'better-auth/api': ['APIError', 'createAuthMiddleware'],
     'better-auth/plugins': ['twoFactor']

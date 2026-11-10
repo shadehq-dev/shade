@@ -2,8 +2,8 @@ import { createElement, Fragment, type ReactNode } from 'react'
 import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
 import { deferredIslands, isScriptJson, reportRenderIssues } from '@shadestack/render/island'
-import { ShadeClientIsland, ShadeInteractions, ShadeServerIslands, ShadeWidgets } from './island'
-import { renderNodes, type CodeComponents } from './nodes'
+import { ShadeClientIsland, ShadeInteractions, ShadeServerIslands, ShadeWidgets } from './island.tsx'
+import { renderNodes, type CodeComponents } from './nodes.tsx'
 
 /**
  * A page of the new website editor (decision 0017): the resolved tree of `resolvePage` (`@shadestack/render`) as React
