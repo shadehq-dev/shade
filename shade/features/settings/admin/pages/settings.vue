@@ -91,6 +91,8 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
     await $fetch('/api/settings', { method: 'PATCH', body: patch })
     await refresh()
     if (patch.languages) await reloadLanguages()
+    // The admin shows every date in the site's time zone, which comes with the signed-in team member.
+    if (patch.timeZone) await useSession().fetch({ force: true })
     toast.add({ title: t('settings.settings.saved'), description: t('settings.siteWillRebuild'), color: 'success' })
   } catch (error) {
     const fieldErrors = apiFormErrors(error)

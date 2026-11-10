@@ -15,6 +15,7 @@ useSeoMeta({ title: () => t('webhooks.title') })
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
+const RelativeTime = resolveComponent('RelativeTime')
 const toast = useToast()
 const confirm = useConfirm()
 
@@ -137,7 +138,7 @@ const columns = computed<TableColumn<WebhookEndpoint>[]>(() => [
       if (!row.original.enabled) return h(UBadge, { color: 'neutral', variant: 'outline' }, () => t('webhooks.off'))
       const last = row.original.lastDelivery
       return last
-        ? h(UBadge, { color: statusColor[last.status], variant: last.status === 'failed' ? 'outline' : 'subtle' }, () => `${t(`webhooks.status.${last.status}`)} · ${timeAgo(last.at)}`)
+        ? h(UBadge, { color: statusColor[last.status], variant: last.status === 'failed' ? 'outline' : 'subtle' }, () => [`${t(`webhooks.status.${last.status}`)} · `, h(RelativeTime, { value: last.at })])
         : h('span', { class: 'text-muted text-sm' }, t('webhooks.noneYet'))
     }
   },
@@ -152,7 +153,7 @@ const columns = computed<TableColumn<WebhookEndpoint>[]>(() => [
 ])
 
 const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
-  { accessorKey: 'createdAt', header: t('webhooks.log.when'), cell: ({ row }) => formatDate(row.original.createdAt) },
+  { accessorKey: 'createdAt', header: t('webhooks.log.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   { accessorKey: 'event', header: t('webhooks.log.event'), cell: ({ row }) => h('code', { class: 'text-sm' }, row.original.event) },
   {
     accessorKey: 'status',

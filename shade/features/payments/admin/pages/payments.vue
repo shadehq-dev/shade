@@ -71,8 +71,9 @@ const euros = (cents: number) => new Intl.NumberFormat(locale.value, { style: 'c
 const statusColor = (status: Payment['status']) => status === 'paid' ? 'success' : status === 'open' || status === 'pending' ? 'info' : 'neutral'
 
 const UBadge = resolveComponent('UBadge')
+const RelativeTime = resolveComponent('RelativeTime')
 const columns = computed<TableColumn<Payment>[]>(() => [
-  { accessorKey: 'createdAt', header: t('payments.list.when'), cell: ({ row }) => timeAgo(row.original.createdAt) },
+  { accessorKey: 'createdAt', header: t('payments.list.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   { accessorKey: 'description', header: t('payments.list.description') },
   { accessorKey: 'amountCents', header: t('payments.list.amount'), cell: ({ row }) => euros(row.original.amountCents) + (row.original.refundedCents ? ` (${t('payments.list.refunded', { amount: euros(row.original.refundedCents) })})` : '') },
   { accessorKey: 'source', header: t('payments.list.source') },

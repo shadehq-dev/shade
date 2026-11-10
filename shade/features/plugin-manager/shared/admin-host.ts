@@ -43,10 +43,12 @@ export const ADMIN_HOST_IMPORTS = [
  *   `issuePrefix` stripped from their paths, `disabled`); every field through `FieldRenderer`;
  * - `FieldRenderer`: one field with its label, help and the server's message for it (`field`, `v-model`, `path`);
  * - the field editors themselves, one per field kind (`FieldText`, `FieldSelect`, …: `field`, `v-model`), which
- *   `FieldRenderer` picks by the field's kind.
+ *   `FieldRenderer` picks by the field's kind;
+ * - `RelativeTime`: how long ago a moment was, for lists (`value`: an ISO time), with the exact moment on hover in the
+ *   site's time zone.
  */
 export const ADMIN_HOST_COMPONENTS = [
-  'FieldForm', 'FieldRenderer',
+  'FieldForm', 'FieldRenderer', 'RelativeTime',
   'FieldDate', 'FieldEmails', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldJson', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
   'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle'
 ] as const

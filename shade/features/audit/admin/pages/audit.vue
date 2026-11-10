@@ -63,8 +63,9 @@ const open = computed({
 const who = (entry: AuditEntry) => entry.actorPlugin ? t('audit.plugin', { name: entry.actorPlugin }) : entry.actorName ?? t('audit.nobody')
 
 const UButton = resolveComponent('UButton')
+const RelativeTime = resolveComponent('RelativeTime')
 const columns = computed<TableColumn<AuditEntry>[]>(() => [
-  { accessorKey: 'createdAt', header: t('audit.columns.when'), cell: ({ row }) => formatDate(row.original.createdAt) },
+  { accessorKey: 'createdAt', header: t('audit.columns.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   { accessorKey: 'actorName', header: t('audit.columns.who'), cell: ({ row }) => who(row.original) },
   { accessorKey: 'via', header: t('audit.columns.via'), cell: ({ row }) => t(`audit.via.${row.original.via}`) },
   { accessorKey: 'summary', header: t('audit.columns.what') },

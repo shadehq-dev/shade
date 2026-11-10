@@ -232,7 +232,7 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
             />
             <span class="hidden w-24 shrink-0 text-right text-muted sm:block">{{ isImageMime(item.mime) ? `${item.width} × ${item.height}` : fileKind(item.mime) }}</span>
             <span class="hidden w-20 shrink-0 text-right text-muted sm:block">{{ fileSize(item.size) }}</span>
-            <span class="w-28 shrink-0 text-right text-muted">{{ formatDate(item.createdAt, 'date') }}</span>
+            <span class="w-28 shrink-0 text-right text-muted"><RelativeTime :value="item.createdAt" /></span>
           </button>
         </li>
       </ul>

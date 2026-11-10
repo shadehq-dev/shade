@@ -8,14 +8,13 @@ definePageMeta({ can: 'releases.read' })
  * Releases (decision 0012): open ones, with how many pages and entries they hold and when they go live, and the ones
  * published before. *New release* starts one; pages and entries are added from their editor.
  */
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const can = useCan()
 useSeoMeta({ title: () => t('publishing.releases.title') })
 
 const { data: releases, error, refresh } = await useFetch<Release[]>('/api/releases', { default: () => [] })
 const open = computed(() => releases.value.filter(release => release.status === 'open'))
 const published = computed(() => releases.value.filter(release => release.status === 'published'))
-const when = (iso: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
 
 const creating = ref(false)
 const name = ref('')
@@ -76,7 +75,7 @@ const { busy: busy, run: create } = useApiAction(async () => {
                   variant="subtle"
                   size="sm"
                   icon="i-lucide-calendar-clock"
-                  :label="t('publishing.releases.goesLive', { when: when(release.scheduledAt) })"
+                  :label="t('publishing.releases.goesLive', { when: formatDate(release.scheduledAt) })"
                 />
                 <UBadge
                   v-if="release.error"
@@ -103,7 +102,7 @@ const { busy: busy, run: create } = useApiAction(async () => {
                 {{ release.name }}
               </NuxtLink>
               <span class="text-muted">
-                {{ t('publishing.releases.publishedBy', { name: release.publishedBy?.name ?? '—', when: release.publishedAt ? when(release.publishedAt) : '' }) }}
+                {{ t('publishing.releases.publishedBy', { name: release.publishedBy?.name ?? '—', when: release.publishedAt ? formatDate(release.publishedAt) : '' }) }}
               </span>
             </li>
           </ul>

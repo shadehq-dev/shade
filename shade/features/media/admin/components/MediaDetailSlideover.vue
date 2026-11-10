@@ -270,7 +270,7 @@ defineShortcuts({
           <dt class="text-muted">
             {{ t('media.detail.uploaded') }}
           </dt>
-          <dd>{{ timeAgo(media.createdAt) }}</dd>
+          <dd>{{ formatDate(media.createdAt) }}</dd>
           <dt class="text-muted">
             {{ t('media.detail.original') }}
           </dt>

@@ -30,6 +30,7 @@ useSeoMeta({ title: () => collection.value?.labels.plural ?? t('entries.list.fal
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
+const RelativeTime = resolveComponent('RelativeTime')
 
 const statusLabel = (status: Entry['meta']['status']) => status === 'published' ? t('entries.status.published') : t('entries.status.draft')
 
@@ -108,6 +109,8 @@ function toggleSort(key: string) {
 function format(field: FieldDescriptor | undefined, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—'
   if (!field) return String(value)
+  // A date field's value is content (an event's day), not when something happened: exact, in the admin's language.
+  if (field.kind === 'date') return field.time ? formatDate(String(value)) : formatDay(String(value))
   const cell = fieldType(field).cell
   return cell ? cell(field, value, t) : String(value)
 }
@@ -156,7 +159,7 @@ const columns = computed<TableColumn<Entry>[]>(() => [
         header: sortHeader(label, name),
         cell: ({ row }) => {
           const value = row.original.meta[name]
-          return value ? h('span', { title: formatDate(value) }, timeAgo(value)) : '—'
+          return value ? h(RelativeTime, { value }) : '—'
         }
       }
     }

@@ -89,7 +89,7 @@ const givenBy = (membership: UserMembership) => membership.givenBy
                 />
               </p>
               <p class="text-xs text-muted">
-                {{ givenBy(membership) }} · {{ timeAgo(membership.createdAt) }}
+                {{ givenBy(membership) }} · <RelativeTime :value="membership.createdAt" />
               </p>
             </div>
             <UButton

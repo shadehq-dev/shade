@@ -22,6 +22,7 @@ useSeoMeta({ title: () => t('ai.changes.title') })
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
+const RelativeTime = resolveComponent('RelativeTime')
 
 const pendingOnly = ref(true)
 const { list: data, page, error, refresh } = useApiList<AiChange>('/api/ai-changes', { query: () => ({ pendingOnly: pendingOnly.value }) })
@@ -88,7 +89,7 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
   },
   { accessorKey: 'authorName', header: t('ai.changes.columns.aiUser') },
   { accessorKey: 'note', header: t('ai.changes.columns.note'), cell: ({ row }) => row.original.note ?? '—' },
-  { accessorKey: 'createdAt', header: t('ai.changes.columns.when'), cell: ({ row }) => timeAgo(row.original.createdAt) },
+  { accessorKey: 'createdAt', header: t('ai.changes.columns.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   {
     id: 'state',
     header: t('ai.changes.columns.state'),

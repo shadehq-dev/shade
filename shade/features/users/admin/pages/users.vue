@@ -106,6 +106,7 @@ function actionsOf(user: User) {
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
+const RelativeTime = resolveComponent('RelativeTime')
 const columns = computed<TableColumn<User>[]>(() => [
   { accessorKey: 'name', header: t('users.columns.name') },
   { accessorKey: 'email', header: t('users.columns.email') },
@@ -115,7 +116,7 @@ const columns = computed<TableColumn<User>[]>(() => [
     cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.emailVerified ? 'success' : 'neutral' }, () => row.original.emailVerified ? t('users.confirmed') : t('users.unconfirmed'))
   },
   { accessorKey: 'sessions', header: t('users.columns.sessions'), cell: ({ row }) => t('users.sessions', row.original.sessions) },
-  { accessorKey: 'createdAt', header: t('users.columns.since'), cell: ({ row }) => timeAgo(row.original.createdAt) },
+  { accessorKey: 'createdAt', header: t('users.columns.since'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   {
     id: 'actions',
     header: '',

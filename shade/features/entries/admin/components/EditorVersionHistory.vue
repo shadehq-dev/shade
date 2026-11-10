@@ -44,7 +44,7 @@ const emit = defineEmits<{
   restored: [versionId: string]
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 
@@ -109,7 +109,7 @@ const labelOf = (part: ValueChange) => keyedServerMessage(part.label.message, pa
 async function restore(version: VersionSummary) {
   const ok = await confirm({
     title: t('entries.history.restoreConfirm.title'),
-    description: t('entries.history.restoreConfirm.description', { date: new Date(version.createdAt).toLocaleString(locale.value) }),
+    description: t('entries.history.restoreConfirm.description', { date: formatDate(version.createdAt) }),
     confirmLabel: t('entries.history.restore')
   })
   if (!ok) return
@@ -148,8 +148,8 @@ async function restore(version: VersionSummary) {
         >
           <div class="flex items-center gap-3">
             <button type="button" class="min-w-0 flex-1 text-left" @click="toggle(version)">
-              <p class="text-sm font-medium text-highlighted" :title="new Date(version.createdAt).toLocaleString(locale)">
-                {{ timeAgo(version.createdAt) }}
+              <p class="text-sm font-medium text-highlighted">
+                <RelativeTime :value="version.createdAt" />
                 <span v-if="index === 0" class="font-normal text-muted">{{ t('entries.history.latest') }}</span>
               </p>
               <p class="truncate text-sm text-muted">

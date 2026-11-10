@@ -11,7 +11,7 @@ definePageMeta({ can: 'errors.read' })
  * happens again. Below, the security alerts the rules raised. Admins only (`errors.read`); resolving needs
  * `errors.manage`.
  */
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
 useSeoMeta({ title: () => t('errors.title') })
@@ -31,7 +31,6 @@ const sourceItems = computed(() => [
   ...(['api', 'hook', 'job', 'sandbox', 'site'] as const).map(value => ({ label: t(`errors.sources.${value}`), value }))
 ])
 const sourceLabel = (value: string) => (value.startsWith('plugin:') ? t('errors.sources.plugin', { name: value.slice('plugin:'.length) }) : t(`errors.sources.${value}`))
-const at = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 
 const mayChange = computed(() => can('errors.manage'))
 const changing = ref<string | null>(null)
@@ -69,8 +68,9 @@ function daily(group: ErrorGroup) {
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
+const RelativeTime = resolveComponent('RelativeTime')
 const columns = computed<TableColumn<ErrorGroup>[]>(() => [
-  { accessorKey: 'lastSeenAt', header: t('errors.columns.lastSeen'), cell: ({ row }) => timeAgo(row.original.lastSeenAt) },
+  { accessorKey: 'lastSeenAt', header: t('errors.columns.lastSeen'), cell: ({ row }) => h(RelativeTime, { value: row.original.lastSeenAt }) },
   { accessorKey: 'source', header: t('errors.columns.source'), cell: ({ row }) => h(UBadge, { variant: 'subtle', color: 'neutral' }, () => sourceLabel(row.original.source)) },
   {
     accessorKey: 'message',
@@ -108,8 +108,8 @@ const fields = computed(() => {
   const group = selected.value
   if (!group) return []
   return [
-    [t('errors.fields.firstSeen'), at(group.firstSeenAt)],
-    [t('errors.fields.lastSeen'), at(group.lastSeenAt)],
+    [t('errors.fields.firstSeen'), formatDate(group.firstSeenAt)],
+    [t('errors.fields.lastSeen'), formatDate(group.lastSeenAt)],
     [t('errors.fields.count'), String(group.count)],
     [t('errors.fields.source'), sourceLabel(group.source)],
     // A browser's text is its own, or anyone's (decision 0019): said so, never taken for SHADE's.
@@ -192,7 +192,7 @@ onBeforeUnmount(() => clearInterval(timer))
                 <UBadge :color="alert.emailedAt ? 'success' : 'neutral'" variant="subtle" size="sm">
                   {{ alert.emailedAt ? t('errors.alerts.emailed') : t('errors.alerts.notEmailed') }}
                 </UBadge>
-                <span class="text-sm text-muted">{{ at(alert.firstAt) }}<template v-if="alert.lastAt !== alert.firstAt"> – {{ at(alert.lastAt) }}</template></span>
+                <span class="text-sm text-muted">{{ formatDate(alert.firstAt) }}<template v-if="alert.lastAt !== alert.firstAt"> – {{ formatDate(alert.lastAt) }}</template></span>
               </div>
               <ul class="list-disc ps-5 text-sm">
                 <li v-for="item in alert.items" :key="item" class="break-all">
