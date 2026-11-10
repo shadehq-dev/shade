@@ -264,3 +264,12 @@ test('names the new-tab switch of the link picker by its own label, not by the f
   await expect(newTab).toHaveAccessibleName('Open in a new tab')
   await expect(page.getByRole('switch', { name: 'Button' })).toHaveCount(0)
 })
+
+test('shows an unknown entry or collection as not found, never as a broken page', async ({ page }) => {
+  await page.goto('/collections/entry-probe-posts/00000000-0000-0000-0000-000000000000')
+  await expect(page.getByText('404')).toBeVisible()
+  await expect(page.getByText('Cannot read properties')).toHaveCount(0)
+  await page.goto('/collections/no-such-collection')
+  await expect(page.getByText('404')).toBeVisible()
+  await expect(page.getByText('Unknown collection')).toBeVisible()
+})

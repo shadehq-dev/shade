@@ -3,7 +3,7 @@
     "title": "Users",
     "accounts": "User accounts",
     "intro": "Let people create an account on your site, for example to see their bookings or orders. They sign up on the /account page and confirm their email address.",
-    "on": "User accounts on",
+    "on": "Allow user accounts",
     "needsEmail": "Users confirm their address by email, so email has to be set up first.",
     "setUpEmail": "Set up email",
     "switchedOn": "User accounts are on",
@@ -16,7 +16,7 @@
     "columns": {
       "name": "Name",
       "email": "Email",
-      "status": "Email address",
+      "status": "Email confirmed",
       "since": "Since",
       "sessions": "Signed in"
     },

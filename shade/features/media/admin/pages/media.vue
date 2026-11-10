@@ -216,7 +216,7 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
               :src="thumbnailUrl(item)"
               :alt="item.alt"
               loading="lazy"
-              class="size-10 shrink-0 rounded bg-elevated object-contain"
+              class="bg-transparency size-10 shrink-0 rounded object-contain"
             >
             <UIcon v-else name="i-lucide-file-text" class="size-10 shrink-0 text-muted" />
             <span class="flex-1 truncate font-medium">{{ item.filename }}</span>
@@ -257,7 +257,7 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
             :src="thumbnailUrl(item)"
             :alt="item.alt"
             loading="lazy"
-            class="size-full object-contain p-2"
+            class="bg-transparency size-full object-contain p-2"
           >
           <UBadge
             v-if="!item.alt && isImageMime(item.mime)"

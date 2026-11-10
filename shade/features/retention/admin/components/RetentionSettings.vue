@@ -77,7 +77,7 @@ async function save() {
         :key="kind.key"
         :label="label(kind.label)"
         :description="kind.help ? label(kind.help) : undefined"
-        :help="kind.fixed ? undefined : t('retention.defaultAndMinimum', { default: kind.defaultDays, minimum: kind.minDays })"
+        :help="kind.fixed ? undefined : t('retention.defaultAndMinimum', { default: kind.defaultDays, minimum: kind.minDays }, kind.defaultDays)"
         :error="errors[kind.key]"
       >
         <div class="flex items-center gap-2">

@@ -136,7 +136,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 
   | Method and path | Does |
   | --- | --- |
-  | `GET /` | The catalog with state |
+  | `GET /` | The catalog with state; each plugin's settings values with their defaults filled in (`withDefaults`), secrets left out |
   | `GET /enabled` | Names of plugins that are on (any signed-in user) |
   | `PUT /:name/enabled` | Switch on or off (off = the guided turn-off's path) |
   | `PUT /:name/settings` | Save settings |

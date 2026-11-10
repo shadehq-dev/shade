@@ -101,7 +101,8 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
     settings: plugin.settings
       ? {
           fields: plugin.settings.fields,
-          values: Object.fromEntries(Object.entries(row?.settings ?? {}).filter(([name]) => !secrets.has(name))),
+          // What applies, as the plugin reads it: a setting never saved shows its default, not an empty field.
+          values: Object.fromEntries(Object.entries(withDefaults(plugin, row?.settings ?? {})).filter(([name]) => !secrets.has(name))),
           secrets: Object.fromEntries([...secrets].map(name => [name, !!row?.secrets[name]]))
         }
       : null,
