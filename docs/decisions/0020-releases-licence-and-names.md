@@ -61,6 +61,15 @@ What changed against the old records:
      token comes from the release runner's npm configuration, never the repository. It is a dry run unless given
      `--publish`, which publishes SHADE's packages; `--publish --adapter <name>` publishes only that adapter. The
      packages stay `private` in the workspace, so a stray `pnpm publish` refuses them.
+   - **Built, not source** (amended 10 November 2026): the packages are TypeScript in the repository, but each goes to
+     npm as JavaScript with its declaration files, built by the release script where the package is staged (one
+     TypeScript program per package, its own compiler options, relative imports ending in `.js`), its `exports` giving
+     `{ types, default }` and no TypeScript source left. Node won't strip types from files under `node_modules`
+     (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`), so a plugin's script, the `shade-plugin` command or a site run
+     on plain Node could not use source; inside the workspace, where SHADE itself runs its TypeScript on Node's own
+     type stripping, the packages stay source. Every release run unpacks the packed packages into a scratch project,
+     imports every entry and runs every bin on plain Node, and stops on any that does not load (components, CSS and
+     framework modules are left to the bundler).
    - **`shade-plugin init`** writes a plugin that depends on the workspace's SDK (`workspace:^`), where plugins are
      developed; outside the workspace a plugin depends on the published SDK from npm, with no `.npmrc`.
    - **To be built for npm:** the release job on GitHub's runners with npm's token, and `init` depending on the
@@ -214,6 +223,7 @@ What changed against the old records:
 | The SDK shipping a copy of core's files, or depending on another core version | The SDK imports core through `@shadestack/core` at SHADE's exact version; the tarball is checked | `release-packages.test.ts`: "refuses an SDK tarball that holds core's files, or doesn't depend on core at SHADE's exact version, or imports what core doesn't give" |
 | Publishing by mistake, to a registry over plain http, or with a token in a repository | Only the script publishes, only with `--publish`, only over https (npm's registry unless another is given); tokens from the runner's npm configuration | `release-packages.test.ts`: "publishes only to an https registry, npm’s public one unless another is given", "is a dry run unless told to publish" |
 | A new plugin installing someone else's `@shadestack/plugin-sdk` (dependency confusion) | RG Digital owns the `@shadestack` scope on npm; `init` depends on the workspace's SDK | `shade/plugin-sdk/test/tools/template.test.ts`: "depends on the workspace’s SDK and needs no .npmrc (decision 0020)"; owning the scope is an npm account setting, not a test |
+| A package that only runs through a bundler (TypeScript source, which Node refuses under `node_modules`), or whose types name a package it doesn't depend on | Each package built to JavaScript and declarations; every entry imported and every bin run on plain Node from the packed tarballs; a declaration error stops the release | `release-packages.test.ts`: "publishes built JavaScript with its declarations, never TypeScript source (decision 0020)", "holds for SHADE's own packages, and their dry-run tarballs carry LICENSE and NOTICE" (the dry run builds and loads every package) |
 | A package carrying the wrong licence, or without its LICENSE and NOTICE | Every `license` field Apache-2.0, the root's LICENSE the Apache License and its NOTICE SHADE's, no package with a licence file of its own; checked again in the packed tarballs | `release-packages.test.ts`: "finds every package Apache-2.0 under the repository's LICENSE and NOTICE, and refuses another field or file", "holds for SHADE's own packages, and their dry-run tarballs carry LICENSE and NOTICE" |
 | A fork hiding where it comes from | The About screen shows the `NOTICE` read from the build, which a fork must keep | `apps/api/src/about.test.ts`: "reads the build's NOTICE and third-party list beside the server, whichever folder below it runs" |
 | A secret in a public repository's history | The whole history scanned before going public; gitleaks on every change | gitleaks (`pnpm security:scan secrets`); `scripts/ci-security.test.ts`: "keeps no token in the checkout it mounts into gitleaks' container" |
@@ -258,3 +268,5 @@ What changed against the old records:
   [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 7); pull requests run only the packages they change
   and their dependents, main and the nightly run everything, the browser tests by area.
 - 8 November 2026: `shade-host` is renamed `shade-services` ([0024](0024-a-host-for-client-code.md), Name).
+- 10 November 2026: packages go to npm built (JavaScript and declarations), not as TypeScript source, and every release
+  run loads them on plain Node (point 1, Dimitri).

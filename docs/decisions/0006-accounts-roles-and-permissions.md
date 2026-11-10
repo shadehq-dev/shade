@@ -224,7 +224,7 @@ What changed against the old records:
 
    | File | Imports |
    | --- | --- |
-   | `shade/features/team/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `@better-auth/passkey` |
+   | `shade/features/team/server/auth.ts` | `better-auth` (`betterAuth`; the types `Auth`, `BetterAuthOptions` and `BetterAuthPlugin`, which name the team's auth for its published declarations, [0020](0020-releases-licence-and-names.md) point 1), `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `@better-auth/passkey` |
    | `shade/features/users/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`, to refuse the reset redirect; `isAPIError`), `better-auth/crypto` (`verifyJWT`, to read a confirmation link's token) |
    | `shade/features/team/admin/composables/usePasskeys.ts` | `better-auth/client`, `@better-auth/passkey/client` (the WebAuthn ceremonies run in the browser) |
 

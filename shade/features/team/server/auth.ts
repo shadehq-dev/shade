@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { passkey } from '@better-auth/passkey'
-import { betterAuth } from 'better-auth'
+import { betterAuth, type Auth, type BetterAuthOptions, type BetterAuthPlugin } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { twoFactor } from 'better-auth/plugins'
@@ -58,7 +58,26 @@ export async function confirmWithPasskey(userId: string, verify: () => Promise<u
  * - Only reviewed parts of Better Auth (decision 0006): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
  *   lists the plugins loaded here and fails when one is added without updating it and 0006.
  */
-export function teamBetterAuth(options: TeamAuthOptions) {
+/** The fields SHADE adds to Better Auth's user (its team member). */
+const TEAM_MEMBER_FIELDS = {
+  role: { type: 'string', required: true, input: false },
+  // Decision 0006: an editor's custom role, read into the session's actor.
+  customRole: { type: 'string', required: false, input: false },
+  active: { type: 'boolean', required: true, defaultValue: true, input: false },
+  lastLoginAt: { type: 'date', required: false, input: false }
+} as const
+
+/**
+ * The options the team's Better Auth is typed by: its user's fields and its plugins, by Better Auth's own types.
+ * Named, so a published declaration of `teamBetterAuth` names them instead of spelling out what they reach (the
+ * passkey plugin's WebAuthn types, from a package core doesn't depend on; decision 0020).
+ */
+type TeamAuthConfig = Omit<BetterAuthOptions, 'user' | 'plugins'> & {
+  user: { modelName: string, additionalFields: typeof TEAM_MEMBER_FIELDS }
+  plugins: [ReturnType<typeof twoFactor>, ReturnType<typeof passkey>, BetterAuthPlugin]
+}
+
+export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
   const { db } = options
   const url = new URL(options.baseURL)
 
@@ -74,7 +93,7 @@ export function teamBetterAuth(options: TeamAuthOptions) {
     await audit(userId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
   }
 
-  return betterAuth({
+  return betterAuth<TeamAuthConfig>({
     appName: 'SHADE',
     baseURL: options.baseURL,
     basePath: '/api/auth',
@@ -86,13 +105,7 @@ export function teamBetterAuth(options: TeamAuthOptions) {
     }),
     user: {
       modelName: 'teamMembers',
-      additionalFields: {
-        role: { type: 'string', required: true, input: false },
-        // Decision 0006: an editor's custom role, read into the session's actor.
-        customRole: { type: 'string', required: false, input: false },
-        active: { type: 'boolean', required: true, defaultValue: true, input: false },
-        lastLoginAt: { type: 'date', required: false, input: false }
-      }
+      additionalFields: TEAM_MEMBER_FIELDS
     },
     session: { modelName: 'authSessions', expiresIn: SESSION_TTL_SECONDS, updateAge: SESSION_UPDATE_AGE_SECONDS },
     account: { modelName: 'authAccounts' },

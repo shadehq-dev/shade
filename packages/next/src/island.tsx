@@ -2,7 +2,7 @@
 
 import { createElement, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { connectIsland, createIsland, type ResolvedClientIsland } from '@shadestack/render/island'
-import { reactProps, renderNode } from './nodes'
+import { reactProps, renderNode } from './nodes.tsx'
 
 /*
  * A client island (decision 0017) as a React client component: the island's state in `useSyncExternalStore`, its view

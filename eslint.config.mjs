@@ -97,7 +97,7 @@ export default createConfigForNuxt({
   },
   {
     // Node runs the TypeScript source in development and resolves no extensionless path (scripts/import-extensions.mjs).
-    files: ['**/*.ts'],
+    files: ['**/*.ts', '**/*.tsx'],
     rules: { 'shade/import-extensions': 'error' }
   },
   // Everywhere first; the groups below each repeat it with their own patterns.

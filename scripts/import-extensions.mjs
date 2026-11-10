@@ -3,7 +3,7 @@
 // folders, and Node resolves no extensionless path. Two ways to check it:
 // - `importExtensionsPlugin`, an ESLint rule for this repository (`shade/import-extensions`, eslint.config.mjs);
 // - `node scripts/import-extensions.mjs <folder>…`, the same check for repositories without ESLint (the SHADE
-//   workspace's plugins and site, from the workspace's `pnpm test`), reading the .ts files with TypeScript's parser.
+//   workspace's plugins and site, from the workspace's `pnpm test`), reading the .ts and .tsx files with TypeScript's parser.
 import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, relative, resolve } from 'node:path'
@@ -53,19 +53,19 @@ function* typeScriptFiles(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       if (!SKIP.has(entry.name)) yield* typeScriptFiles(join(dir, entry.name))
-    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
+    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
       yield join(dir, entry.name)
     }
   }
 }
 
-/** Every extensionless relative specifier in the .ts files under `folders`, as `file:line specifier`. */
+/** Every extensionless relative specifier in the .ts and .tsx files under `folders`, as `file:line specifier`. */
 export function findExtensionless(folders) {
   const ts = createRequire(fileURLToPath(new URL('../package.json', import.meta.url)))('typescript')
   const found = []
   for (const folder of folders) {
     for (const file of typeScriptFiles(resolve(folder))) {
-      const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+      const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
       const visit = (node) => {
         let literal
         if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) literal = node.moduleSpecifier

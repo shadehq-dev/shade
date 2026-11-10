@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, publishSelection, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
+import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, publishSelection, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
  * The release of the SDK and the framework packages (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
@@ -53,9 +53,30 @@ describe('staging a package to publish', () => {
       '// import d from \'d\'',
       'const e = "import e from \'e\'"',
       '/** `import(\'f\')` */',
-      'const g = `${await import(\'g\')}`'
+      'const g = `${await import(\'g\')}`',
+      // A type's import, as a declaration file writes it.
+      'export declare const h: import(\'h\').H'
     ].join('\n')
-    expect(importedModules(code).sort()).toEqual(['./a', '@x/b/sub', 'c', 'g'])
+    expect(importedModules(code).sort()).toEqual(['./a', '@x/b/sub', 'c', 'g', 'h'])
+  })
+
+  it('publishes built JavaScript with its declarations, never TypeScript source (decision 0020)', () => {
+    expect(['src/index.ts', 'src/tree.tsx', 'bin/cli.mts'].map(builtPath)).toEqual(['src/index.js', 'src/tree.js', 'bin/cli.mjs'])
+    expect(builtExports({
+      '.': './src/index.ts',
+      './island': './src/island.tsx',
+      './render.css': './src/render.css',
+      './site/*': './src/site/*',
+      './svelte': { svelte: './src/index.ts', default: './src/index.ts' },
+      './internal/*': './*.ts'
+    })).toEqual({
+      '.': { types: './src/index.d.ts', default: './src/index.js' },
+      './island': { types: './src/island.d.ts', default: './src/island.js' },
+      './render.css': './src/render.css',
+      './site/*': './src/site/*',
+      './svelte': { svelte: { types: './src/index.d.ts', default: './src/index.js' }, default: { types: './src/index.d.ts', default: './src/index.js' } },
+      './internal/*': { types: './*.d.ts', default: './*.js' }
+    })
   })
 
   it('takes exactly the files its entry points reach, with the files they read beside them', () => {
@@ -306,11 +327,14 @@ describe('licences (decision 0020)', () => {
 
   it('holds for SHADE\'s own packages, and their dry-run tarballs carry LICENSE and NOTICE', () => {
     expect(licenceProblems(shadeRepo)).toEqual([])
+    // The dry run also builds every package and loads each, as packed, on plain Node from node_modules.
     const results = releasePackages({ dryRun: true, repo: shadeRepo, log: () => {} })
     expect(results.length).toBeGreaterThan(1)
     for (const result of results) {
       expect({ name: result.name, ...result.licence }).toEqual({ name: result.name, field: LICENCE, file: LICENCE, notice: true })
       expect(result.paths).toEqual(expect.arrayContaining(['LICENSE', 'NOTICE']))
+      const sources = result.paths.filter((path: string) => /\.(ts|tsx|mts)$/.test(path) && !/\.d\.[cm]?ts$/.test(path))
+      expect({ name: result.name, sources }).toEqual({ name: result.name, sources: [] })
     }
-  }, 180_000)
+  }, 600_000)
 })

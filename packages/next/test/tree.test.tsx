@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
 import { DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
-import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred'
-import { deferServerIslands, serverIslandRoute } from '../src/index'
-import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
-import { reactProps } from '../src/nodes'
-import { ShadeServerIslands } from '../src/island'
-import { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from '../src/tree'
+import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred.ts'
+import { deferServerIslands, serverIslandRoute } from '../src/index.ts'
+import { bound, el, lit, text, tree } from '../../render/src/test-helpers.ts'
+import { reactProps } from '../src/nodes.tsx'
+import { ShadeServerIslands } from '../src/island.tsx'
+import { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from '../src/tree.tsx'
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
 vi.mock('@shadestack/interactions/runtime', () => ({ bootPageInteractions: vi.fn(() => () => {}) }))
