@@ -70,6 +70,7 @@ names keep the words they were written with.
 | [0034](0034-readiness-and-graceful-shutdown.md) | Readiness and graceful shutdown | Proposed |
 | [0035](0035-backups-with-a-tested-restore.md) | Backups with a tested restore | Proposed |
 | [0036](0036-full-text-search-in-postgres.md) | Full-text search in Postgres | Proposed |
+| [0037](0037-our-own-s3-client.md) | Our own S3 client | Proposed |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
