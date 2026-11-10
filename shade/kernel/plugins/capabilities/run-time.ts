@@ -1,6 +1,6 @@
-import { pluginOfContext, type ServiceContext } from '../../context'
-import { capabilityDefinition } from './registry'
-import type { CapabilityName } from './types'
+import { pluginOfContext, type ServiceContext } from '../../context.ts'
+import { capabilityDefinition } from './registry.ts'
+import type { CapabilityName } from './types.ts'
 
 /**
  * How a capability is checked at run time for the plugin a context was made for; the plugin manager sets it. It

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { serverMessageKeys as keysIn, serverMessages as messagesIn } from '../../../shade/plugin-sdk/tools/texts'
+import { serverMessageKeys as keysIn, serverMessages as messagesIn } from '../../../shade/plugin-sdk/tools/texts.ts'
 
 /*
  * The error messages the API sends, written in the server code of core and the API (decision 0029). Every one is said

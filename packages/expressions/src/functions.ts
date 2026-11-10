@@ -1,8 +1,8 @@
-import { LIMITS, type Expression } from './ast'
-import { ISO_DATE, ISO_DATE_TIME, readDay, readMoment } from './dates'
-import { ExpressionError } from './errors'
-import { describeType, fits, mayBeEmpty, optional, required, t, unify, type ExpressionType, type TypeKind } from './types'
-import { isRecord, kindOf } from './values'
+import { LIMITS, type Expression } from './ast.ts'
+import { ISO_DATE, ISO_DATE_TIME, readDay, readMoment } from './dates.ts'
+import { ExpressionError } from './errors.ts'
+import { describeType, fits, mayBeEmpty, optional, required, t, unify, type ExpressionType, type TypeKind } from './types.ts'
+import { isRecord, kindOf } from './values.ts'
 
 /*
  * The approved functions: the only calls an expression can make. Each is pure (no clock, no randomness, no network,

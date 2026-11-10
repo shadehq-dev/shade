@@ -1,7 +1,7 @@
 import { hex, ref, themeStyleSheet } from '@shadestack/styles'
 import { describe, expect, it } from 'vitest'
-import { exclusive, repeated } from '../src/branches'
-import { checkPage, each, el, entry, iff, inMain, issuesOf, lit, prop, rulesOf, slot, txt, use } from './testing/helpers'
+import { exclusive, repeated } from '../src/branches.ts'
+import { checkPage, each, el, entry, iff, inMain, issuesOf, lit, prop, rulesOf, slot, txt, use } from './testing/helpers.ts'
 
 /*
  * Where Webflow's audit stops: inside components (nested, with slots and properties passed on), and through every

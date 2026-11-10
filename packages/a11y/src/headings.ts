@@ -1,7 +1,7 @@
-import { earlierTogether, presence, repeated } from './branches'
-import { show, type RuleContext } from './context'
-import type { RenderedElement, RenderedNode } from './render'
-import { elementName, inLanguage, MAYBE, NO, perLanguage, YES } from './text'
+import { earlierTogether, presence, repeated } from './branches.ts'
+import { show, type RuleContext } from './context.ts'
+import type { RenderedElement, RenderedNode } from './render.ts'
+import { elementName, inLanguage, MAYBE, NO, perLanguage, YES } from './text.ts'
 
 /*
  * Headings (WCAG 1.3.1, 2.4.6): levels go down one at a time, one `h1` per page, and no empty heading. Read on the

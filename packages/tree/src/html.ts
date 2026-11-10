@@ -1,5 +1,5 @@
-import { LINK_SCHEMES, WEB_SCHEMES } from './urls'
-import type { ValueType } from './values'
+import { LINK_SCHEMES, WEB_SCHEMES } from './urls.ts'
+import type { ValueType } from './values.ts'
 
 /*
  * The HTML an element node may be: an allow-list of tags, each with what it may contain, where it may stand and which

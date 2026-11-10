@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import type { BaseField } from '../base'
-import type { SharedFieldType } from '../types'
+import type { BaseField } from '../base.ts'
+import type { SharedFieldType } from '../types.ts'
 
 /**
  * A list of email addresses (the review's plugins 4): who a plugin notifies, the addresses a form's submissions go to.

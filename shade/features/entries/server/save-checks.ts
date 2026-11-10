@@ -1,6 +1,6 @@
-import type { ValidationIssue } from '../../../kernel/common'
-import { forPlugin, type ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
+import type { ValidationIssue } from '../../../kernel/common.ts'
+import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /**
  * Rules a collection's owner adds for saving its entries, beyond what fields can say on their own (decision 0004,

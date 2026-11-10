@@ -1,5 +1,5 @@
 import { isRecord } from '@shadestack/expressions'
-import { childLists, type ListName, type NodeTree, type TreeNode } from './nodes'
+import { childLists, type ListName, type NodeTree, type TreeNode } from './nodes.ts'
 
 /** Where a node stands, for a change: its parent (null: the top level) and the list it is in. */
 export interface Parent {

@@ -1,6 +1,6 @@
 import { validateTree } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
-import { checkPage, each, el, entry, iff, inMain, interfaces, issuesOf, rulesOf, slot, tree, txt, use, type TestComponent } from './testing/helpers'
+import { checkPage, each, el, entry, iff, inMain, interfaces, issuesOf, rulesOf, slot, tree, txt, use, type TestComponent } from './testing/helpers.ts'
 
 const summary = (text = 'More', id?: string) => el('summary', {}, [txt(text)], id ? { id } : {})
 

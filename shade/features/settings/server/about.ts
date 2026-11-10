@@ -1,7 +1,7 @@
-import type { ServiceContext } from '../../../kernel/context'
-import { assertSignedIn } from '../../../kernel/permissions'
-import { SHADE_VERSION } from '../../../kernel/version'
-import type { AboutShade, ThirdPartyLicence } from '../shared/about'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { assertSignedIn } from '../../../kernel/permissions.ts'
+import { SHADE_VERSION } from '../../../kernel/version.ts'
+import type { AboutShade, ThirdPartyLicence } from '../shared/about.ts'
 
 /** What the API read from its build: the NOTICE text and the third-party packages' licences. */
 export interface AboutFiles {

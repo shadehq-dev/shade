@@ -1,5 +1,5 @@
 import { createTransport } from 'nodemailer'
-import type { EmailDriver } from './types'
+import type { EmailDriver } from './types.ts'
 
 export interface SmtpOptions {
   host: string

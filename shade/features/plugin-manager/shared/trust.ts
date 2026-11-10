@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import type { PluginTrustLevel } from '../../../kernel/plugins/trust'
-import { PackageConsentInput } from './capabilities'
+import type { PluginTrustLevel } from '../../../kernel/plugins/trust.ts'
+import { PackageConsentInput } from './capabilities.ts'
 
 /*
  * Trust as the admin sees it (decision 0007): the instance's trust card (`GET /api/plugins/trust`), each plugin's badge

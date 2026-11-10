@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { aboutShade, type AboutFiles } from '@shadestack/core/services'
 import type { ThirdPartyLicence } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
+import type { Ctx } from '../env.ts'
 
 /*
  * What the About screen shows of the build (decision 0020, amended 28 October 2026): the NOTICE file and the list of

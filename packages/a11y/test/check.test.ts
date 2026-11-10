@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { checkAccessibility } from '../src/check'
-import { canPublish, type AccessibilityReport } from '../src/model'
-import { RULE_IDS, RULES } from '../src/rules'
-import { all, checkPage, el, embed, inMain, issuesOf, txt, use } from './testing/helpers'
+import { checkAccessibility } from '../src/check.ts'
+import { canPublish, type AccessibilityReport } from '../src/model.ts'
+import { RULE_IDS, RULES } from '../src/rules.ts'
+import { all, checkPage, el, embed, inMain, issuesOf, txt, use } from './testing/helpers.ts'
 
 /*
  * The report: errors block publishing and warnings don't; each issue once, with how often it occurs; in document

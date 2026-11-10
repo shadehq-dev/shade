@@ -1,4 +1,4 @@
-import type { RenderIssue } from './resolve'
+import type { RenderIssue } from './resolve.ts'
 
 /*
  * What a render left out and why (`RenderResult.issues`, review rendering 16), told to whoever runs the site: every

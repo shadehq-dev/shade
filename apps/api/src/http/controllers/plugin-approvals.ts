@@ -10,9 +10,9 @@ import {
   teamIdentity
 } from '@shadestack/core/services'
 import { ApprovePluginInput, ReauthenticateForApprovalInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, FileBody, param } from '../input'
-import { forwardAuthHeaders } from '../middleware/auth'
+import type { Ctx } from '../env.ts'
+import { body, FileBody, param } from '../input.ts'
+import { forwardAuthHeaders } from '../middleware/auth.ts'
 
 /*
  * The approval flow (routes/api.ts: /api/plugins/approvals; decision 0007 point 6). Mounted only while the operator

@@ -3,8 +3,8 @@ import { memoryCoordination, noopHooks, type Counters } from '@shadestack/core/s
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { testRedis } from '../testing/redis'
-import { createBridge, egressVerdict } from '../../src/sandbox/bridge'
+import { testRedis } from '../testing/redis.ts'
+import { createBridge, egressVerdict } from '../../src/sandbox/bridge.ts'
 
 /*
  * The sandbox's `/egress` (decision 0007 point 7; decision 0008 point 3): an untrusted plugin's `fetch` under the same

@@ -31,20 +31,20 @@ import {
 import { createDb, type Database } from '@shadestack/core/db'
 import { loadPlugins, type LoadedPlugins, type PluginTrust } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
-import type { Config } from '../config'
-import { createHostAdapter } from '../orchestrators/host'
-import { baseContext } from '../http/context'
-import { createRedisPorts, type RedisPorts } from '../redis/driver'
-import { hookFailures, reportOnce, type ReportError } from './capture'
-import { createFilesFor } from './files'
-import { followChanges } from './follow'
-import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type PluginsAtStart } from './plugin-loading'
-import { createUntrustedSync, type ReloadCause } from './untrusted'
-import { createThreadTasks } from '../threads/task-threads'
+import type { Config } from '../config.ts'
+import { createHostAdapter } from '../orchestrators/host.ts'
+import { baseContext } from '../http/context.ts'
+import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
+import { hookFailures, reportOnce, type ReportError } from './capture.ts'
+import { createFilesFor } from './files.ts'
+import { followChanges } from './follow.ts'
+import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type PluginsAtStart } from './plugin-loading.ts'
+import { createUntrustedSync, type ReloadCause } from './untrusted.ts'
+import { createThreadTasks } from '../threads/task-threads.ts'
 
-export type { PluginEntry } from './plugin-loading'
-export type { ReloadCause } from './untrusted'
-export { UNTRUSTED_SWITCH_REREAD_MS } from './follow'
+export type { PluginEntry } from './plugin-loading.ts'
+export type { ReloadCause } from './untrusted.ts'
+export { UNTRUSTED_SWITCH_REREAD_MS } from './follow.ts'
 
 /**
  * Process-wide services, created once in server.ts and shared by every request.
@@ -149,7 +149,7 @@ export interface Runtime {
 
 export interface RuntimeOptions {
   /**
-   * The thread tasks' entry (`dist/task-thread.mjs`, or `src/threads/task-thread.ts` under tsx), from server.ts. Without
+   * The thread tasks' entry (`dist/task-thread.mjs`, or `src/threads/task-thread.ts` in development), from server.ts. Without
    * it (tests) a thread task runs in the calling thread (decision 0010 point 26).
    */
   taskThread?: URL

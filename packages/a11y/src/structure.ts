@@ -1,10 +1,10 @@
 import { placeInside, placementProblem, TOP, type AttributeLiteral, type ElementNode, type Place, type TreeNode, type Value } from '@shadestack/tree'
-import { directElements, earlierTogether, firstNodes, presence, repeated, together } from './branches'
-import { show, type RuleContext } from './context'
-import { quote } from './report'
-import type { RenderedElement, RenderedNode } from './render'
-import { attributeText, elementName, idList, inLanguage, MAYBE, NO, perLanguage, referenced, YES } from './text'
-import type { RuleId } from './rules'
+import { directElements, earlierTogether, firstNodes, presence, repeated, together } from './branches.ts'
+import { show, type RuleContext } from './context.ts'
+import { quote } from './report.ts'
+import type { RenderedElement, RenderedNode } from './render.ts'
+import { attributeText, elementName, idList, inLanguage, MAYBE, NO, perLanguage, referenced, YES } from './text.ts'
+import type { RuleId } from './rules.ts'
 
 /*
  * The page's structure: what the tree's nesting rules (decision 0014) leave to the checker.

@@ -20,14 +20,14 @@ import {
   updateUserAccountSettings,
   USER_AUTH_PATH
 } from '@shadestack/core/services'
-import { LIMITS } from '../limits'
+import { LIMITS } from '../limits.ts'
 import { ConfirmUserAddressInput, GiveUserRoleInput, UpdateUserInput, UserAccountSettings, UserListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
-import { fromElsewhere, siteRule } from '../middleware/origin'
-import type { Ctx } from '../env'
-import { body, param, query } from '../input'
-import { forwardAuthHeaders } from '../middleware/auth'
-import { applyRateLimit } from '../middleware/protection'
+import { fromElsewhere, siteRule } from '../middleware/origin.ts'
+import type { Ctx } from '../env.ts'
+import { body, param, query } from '../input.ts'
+import { forwardAuthHeaders } from '../middleware/auth.ts'
+import { applyRateLimit } from '../middleware/protection.ts'
 
 /** Switching user accounts on, the users, deleting one (routes/api.ts: /api/users; decision 0006). */
 export const settings = async (c: Ctx) => c.json(await getUserAccountSettings(c.var.ctx))

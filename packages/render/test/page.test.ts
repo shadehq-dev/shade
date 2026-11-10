@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasMainHeading } from '../src/page'
+import { hasMainHeading } from '../src/page.ts'
 
 describe('hasMainHeading', () => {
   const h1 = { id: 'h', type: 'element', tag: 'h1', children: [] }

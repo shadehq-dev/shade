@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, Slug, Timestamp } from '../../../kernel/common'
+import { Id, Slug, Timestamp } from '../../../kernel/common.ts'
 
 /** One published page in one of the site's visible languages (a page in three languages is three summaries). */
 export const PublishedPageSummary = z.object({

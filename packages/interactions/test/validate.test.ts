@@ -1,13 +1,13 @@
 import { px, ref } from '@shadestack/styles'
 import { describe, expect, it } from 'vitest'
-import { EASING_CURVES, flashing, type FlashStep } from '../src/flashes'
-import type { Interaction, InteractionKeyframe, TimelineStep, Trigger } from '../src/model'
-import { EASINGS } from '../src/runtime'
-import { el, fadeIn, ms, num, pauseControl, sheet, siteOptions } from './testing/helpers'
+import { EASING_CURVES, flashing, type FlashStep } from '../src/flashes.ts'
+import type { Interaction, InteractionKeyframe, TimelineStep, Trigger } from '../src/model.ts'
+import { EASINGS } from '../src/runtime.ts'
+import { el, fadeIn, ms, num, pauseControl, sheet, siteOptions } from './testing/helpers.ts'
 import {
   hasPauseControl, inputProblem, LIMITS, MAX_ISSUES, MAX_SELF_STARTED_MS, MAX_VALUES, MIN_REPEAT_MS, validateInteractions, validateTreeInteractions,
   type InteractionIssueCode
-} from '../src/validate'
+} from '../src/validate.ts'
 
 const options = siteOptions()
 

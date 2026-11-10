@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { databaseBefore, type DatabaseBefore } from '../testing/migrations'
-import { TEST_DATABASE_URL } from '../../kernel/db/testing'
+import { databaseBefore, type DatabaseBefore } from '../testing/migrations.ts'
+import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
 
 /*
  * Calendars (migration 0021, decision 0010 point 8): a database migrated up to 0020, with audit entries as they were

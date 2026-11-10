@@ -1,12 +1,12 @@
-import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data'
-import { advisoryLock } from '../../../kernel/db'
-import { keyPage, startsWithPattern } from '../../../kernel/service-helpers'
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
+import { advisoryLock } from '../../../kernel/db/index.ts'
+import { keyPage, startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { and, asc, eq, getTableName, like, lt, sql } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { conflict, forbidden, validation } from '../../../kernel/errors'
-import { requirePluginCapability } from '../../../kernel/plugins/capabilities'
-import { pluginFileData } from './files.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { conflict, forbidden, validation } from '../../../kernel/errors.ts'
+import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { pluginFileData } from './files.sql.ts'
 
 /*
  * Private files (decision 0010 point 21): every trusted plugin's own files, kept in Postgres (`plugin_files`) behind

@@ -1,13 +1,13 @@
 import { PublishedEntryListQuery } from '@shadestack/core/schema'
 import { pluginReadPath, pluginReadRoutes } from '@shadestack/core/services'
 import type { Hono } from 'hono'
-import type { Config } from '../config'
-import * as pluginPackages from '../http/controllers/plugin-packages'
-import * as read from '../http/controllers/content'
-import type { AppEnv } from '../http/env'
-import { withToken } from '../http/middleware/auth'
-import { defaultBodyLimit } from '../http/middleware/body-limit'
-import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/router'
+import type { Config } from '../config.ts'
+import * as pluginPackages from '../http/controllers/plugin-packages.ts'
+import * as read from '../http/controllers/content.ts'
+import type { AppEnv } from '../http/env.ts'
+import { withToken } from '../http/middleware/auth.ts'
+import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
+import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/router.ts'
 
 /**
  * The read API for the site build and the /preview server (admin role: build traffic, not visitor traffic). Every

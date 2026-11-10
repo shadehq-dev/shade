@@ -1,12 +1,12 @@
 import type { PlainValue } from '@shadestack/expressions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '@shadestack/tree'
-import { toHtml } from '../../src/html'
-import { createIsland, reportIslandError } from '../../src/island'
-import { RENDER_LIMITS } from '../../src/limits'
-import { pageHtml } from '../../src/page'
-import { resolvePage, type LibraryComponent, type RenderInput } from '../../src/resolve'
-import { bound, el, ex, lit, text, tree } from '../../src/test-helpers'
+import { toHtml } from '../../src/html.ts'
+import { createIsland, reportIslandError } from '../../src/island.ts'
+import { RENDER_LIMITS } from '../../src/limits.ts'
+import { pageHtml } from '../../src/page.ts'
+import { resolvePage, type LibraryComponent, type RenderInput } from '../../src/resolve.ts'
+import { bound, el, ex, lit, text, tree } from '../../src/test-helpers.ts'
 
 /*
  * What the review of the rendering core (decision 0017) found, each held by a test that fails without its fix: bound

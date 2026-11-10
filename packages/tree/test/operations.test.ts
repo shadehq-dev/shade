@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { ComponentInterface, ComponentLookup } from '../src/components'
-import { SCHEMA_VERSION, type ElementNode, type NodeTree, type TreeNode } from '../src/nodes'
-import { diffTrees } from '../src/diff'
-import { duplicateNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode } from '../src/operations'
-import { el, lit, text, tree } from './testing/helpers'
-import { validateTree } from '../src/validate'
-import { findNode, idsIn } from '../src/walk'
+import type { ComponentInterface, ComponentLookup } from '../src/components.ts'
+import { SCHEMA_VERSION, type ElementNode, type NodeTree, type TreeNode } from '../src/nodes.ts'
+import { diffTrees } from '../src/diff.ts'
+import { duplicateNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode } from '../src/operations.ts'
+import { el, lit, text, tree } from './testing/helpers.ts'
+import { validateTree } from '../src/validate.ts'
+import { findNode, idsIn } from '../src/walk.ts'
 
 /** The thrown TreeOperationError's code, or null when `run` doesn't throw. */
 function refused(run: () => unknown): string | null {

@@ -2,8 +2,8 @@ import { FORBIDDEN_NAMES } from '@shadestack/expressions'
 import { OBJECT_MEMBERS } from '@shadestack/styles'
 import { TAGS, textIn } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
-import { translatedText } from '../../src/attributes'
-import { HTML_VOID_ELEMENTS, VOID_TAGS } from '../../src/names'
+import { translatedText } from '../../src/attributes.ts'
+import { HTML_VOID_ELEMENTS, VOID_TAGS } from '../../src/names.ts'
 
 /*
  * What the islands' runtime keeps of the tree's rules in a copy of its own (it loads in the browser without the tree's

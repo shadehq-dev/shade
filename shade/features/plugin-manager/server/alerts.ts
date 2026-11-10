@@ -1,6 +1,6 @@
 import { inArray } from 'drizzle-orm'
-import { auditLog } from '../../audit/server'
-import { audited, registerAlertRule } from '../../errors/server'
+import { auditLog } from '../../audit/server/index.ts'
+import { audited, registerAlertRule } from '../../errors/server/index.ts'
 
 // The alert rules about plugins (decision 0019; review foundation 9): read from the plugin manager's audit entries.
 

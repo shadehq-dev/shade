@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { devPluginFolders, devPluginsRefusal, loadDevPlugins, withDevPlugins } from '../../../kernel/plugins/dev'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
+import { devPluginFolders, devPluginsRefusal, loadDevPlugins, withDevPlugins } from '../../../kernel/plugins/dev.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 
 const fixture = (name: string) => fileURLToPath(new URL(`../../testing/fixtures/plugins/${name}`, import.meta.url))
 

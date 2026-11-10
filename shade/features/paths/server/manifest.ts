@@ -1,6 +1,6 @@
-import { inNamespace, repeatProblems } from '../../../kernel/plugins/names'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import { clearPluginAddresses, registerAddressSource, registerItemPaths, type AddressSource, type ItemPaths } from './addresses'
+import { inNamespace, repeatProblems } from '../../../kernel/plugins/names.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { clearPluginAddresses, registerAddressSource, registerItemPaths, type AddressSource, type ItemPaths } from './addresses.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

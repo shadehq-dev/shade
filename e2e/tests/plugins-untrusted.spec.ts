@@ -1,10 +1,10 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 import { createDb } from '@shadestack/core/db'
 import { testDatabaseUrl } from '../../scripts/test-database.mjs'
 import { testRedisUrl } from '../../scripts/test-redis.mjs'
-import { createRedisPorts } from '../../apps/api/src/redis/driver'
-import { toasts } from '../helpers'
-import { e2eDatabaseName, e2eRedisPrefix } from '../servers'
+import { createRedisPorts } from '../../apps/api/src/redis/driver.ts'
+import { toasts } from '../helpers.ts'
+import { e2eDatabaseName, e2eRedisPrefix } from '../servers.ts'
 
 /**
  * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0007): switched off, with the reason,

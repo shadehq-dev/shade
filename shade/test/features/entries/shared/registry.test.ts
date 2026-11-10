@@ -1,8 +1,8 @@
-import type { FieldDescriptor } from '../../../../fields'
+import type { FieldDescriptor } from '../../../../fields/index.ts'
 import { describe, expect, it } from 'vitest'
-import { builtinCollections } from '../../../../features/entries/shared/builtin'
-import { defineCollection, type CollectionConfig } from '../../../../features/entries/shared/define'
-import { validateCollections } from '../../../../features/entries/shared/registry'
+import { builtinCollections } from '../../../../features/entries/shared/builtin/index.ts'
+import { defineCollection, type CollectionConfig } from '../../../../features/entries/shared/define.ts'
+import { validateCollections } from '../../../../features/entries/shared/registry.ts'
 
 const make = (slug: string, fields: readonly FieldDescriptor[], extra: Partial<CollectionConfig> = {}): CollectionConfig =>
   defineCollection({ slug, labels: { singular: slug, plural: slug }, fields, ...extra })

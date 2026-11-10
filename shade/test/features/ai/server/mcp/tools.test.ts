@@ -6,22 +6,22 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
-import { CORE_ACTIONS } from '../../../../../kernel/actions'
-import type { ServiceContext } from '../../../../../kernel/context'
-import * as tables from '../../../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../../kernel/db/testing'
-import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/plugins/entry-probe/testing'
-import { SYSTEM_ACTOR_ID } from '../../../../../features/audit/server/audit'
-import { createEntry, getEntry, publishEntry } from '../../../../../features/entries/server/collections'
-import { createLocalFiles } from '../../../../../features/media/server/files'
-import { getMedia, updateMedia, uploadMedia } from '../../../../../features/media/server/media'
-import { updateSettings } from '../../../../../features/settings/server/settings'
-import { createTeamMember } from '../../../../../features/team/server/team'
-import type { TeamMember } from '../../../../../features/team/shared/auth'
-import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from '../../../../../features/ai/server/mcp/collection-tools'
-import { handleMcpHttpRequest } from '../../../../../features/ai/server/mcp/http'
-import { createMcpServer, MCP_MAX_TOOL_INPUT_ELEMENTS, type McpServerOptions } from '../../../../../features/ai/server/mcp/server'
-import { defineTool, type McpToolSpec } from '../../../../../features/ai/server/mcp/spec'
+import { CORE_ACTIONS } from '../../../../../kernel/actions.ts'
+import type { ServiceContext } from '../../../../../kernel/context.ts'
+import * as tables from '../../../../../exports/tables.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../../kernel/db/testing.ts'
+import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../../features/audit/server/audit.ts'
+import { createEntry, getEntry, publishEntry } from '../../../../../features/entries/server/collections.ts'
+import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
+import { getMedia, updateMedia, uploadMedia } from '../../../../../features/media/server/media.ts'
+import { updateSettings } from '../../../../../features/settings/server/settings.ts'
+import { createTeamMember } from '../../../../../features/team/server/team.ts'
+import type { TeamMember } from '../../../../../features/team/shared/auth.ts'
+import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from '../../../../../features/ai/server/mcp/collection-tools.ts'
+import { handleMcpHttpRequest } from '../../../../../features/ai/server/mcp/http.ts'
+import { createMcpServer, MCP_MAX_TOOL_INPUT_ELEMENTS, type McpServerOptions } from '../../../../../features/ai/server/mcp/server.ts'
+import { defineTool, type McpToolSpec } from '../../../../../features/ai/server/mcp/spec.ts'
 import {
   isMcpForbidden,
   listDataSourcesTool,
@@ -32,7 +32,7 @@ import {
   MCP_TOOLS,
   searchMediaTool,
   setAltTextTool
-} from '../../../../../features/ai/server/mcp/tools'
+} from '../../../../../features/ai/server/mcp/tools.ts'
 
 /*
  * Core's MCP tools: collections, data sources and media. The page tools are the website plugin's

@@ -1,12 +1,12 @@
-import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names'
-import { sharedUseProblems } from '../../../kernel/plugins/requires'
-import { registerManifestPart } from '../../../kernel/plugins/manifest-parts'
-import type { CollectionConfig, FieldDescriptor } from '../shared'
-import { contentModelProblems, registerContentModel } from './content-model'
-import { registerCollectionTables, unregisterCollectionTables } from './model'
-import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks'
-import { hasFieldCheck, registerFieldCheck, unregisterFieldChecks, type FieldChecks } from './field-checks'
-import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
+import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names.ts'
+import { sharedUseProblems } from '../../../kernel/plugins/requires.ts'
+import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import type { CollectionConfig, FieldDescriptor } from '../shared/index.ts'
+import { contentModelProblems, registerContentModel } from './content-model.ts'
+import { registerCollectionTables, unregisterCollectionTables } from './model.ts'
+import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks.ts'
+import { hasFieldCheck, registerFieldCheck, unregisterFieldChecks, type FieldChecks } from './field-checks.ts'
+import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters

@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 // The entry-probe fixture's pages and cards (decision 0013: the built-in collections are forms only).
 const PAGES = '/api/collections/entry-probe-pages'

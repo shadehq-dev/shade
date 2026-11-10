@@ -1,7 +1,7 @@
 import { isRecord, parseFormula } from '@shadestack/expressions'
-import { inputProblem, type TreeLimits } from './limits'
-import { emptyTree, SCHEMA_VERSION, type NodeTree } from './nodes'
-import { validateTree, type TreeIssue, type ValidateTreeOptions, type ValidateTreeResult } from './validate'
+import { inputProblem, type TreeLimits } from './limits.ts'
+import { emptyTree, SCHEMA_VERSION, type NodeTree } from './nodes.ts'
+import { validateTree, type TreeIssue, type ValidateTreeOptions, type ValidateTreeResult } from './validate.ts'
 
 /*
  * Schema versions (editor plan rule 6): every change to the tree's format raises `SCHEMA_VERSION` and adds a
@@ -30,8 +30,10 @@ export interface Migration {
 
 /** Why a stored tree can't be migrated, and where (a dotted path, as `TreeIssue` has it). */
 export class MigrationError extends Error {
-  constructor(readonly path: string, message: string) {
+  readonly path: string
+  constructor(path: string, message: string) {
     super(message)
+    this.path = path
   }
 }
 

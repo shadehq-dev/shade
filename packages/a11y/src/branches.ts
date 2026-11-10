@@ -1,4 +1,4 @@
-import type { Choice, RenderedElement, RenderedNode, RenderedOpaque, RenderedText } from './render'
+import type { Choice, RenderedElement, RenderedNode, RenderedOpaque, RenderedText } from './render.ts'
 
 /*
  * Reading the rendered page's branches (render.ts): which nodes can render together, which repeat, whether something

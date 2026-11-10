@@ -22,12 +22,12 @@ import {
   type StyleSheet,
   type StyleValue
 } from '@shadestack/styles'
-import { ancestors, knownBlank } from './branches'
-import { isFocusable, isSet } from './content'
-import { show, type RuleContext } from './context'
-import { quote } from './report'
-import type { RenderedElement, RenderedNode, RenderedText } from './render'
-import { literal, textIn } from './text'
+import { ancestors, knownBlank } from './branches.ts'
+import { isFocusable, isSet } from './content.ts'
+import { show, type RuleContext } from './context.ts'
+import { quote } from './report.ts'
+import type { RenderedElement, RenderedNode, RenderedText } from './render.ts'
+import { literal, textIn } from './text.ts'
 
 /*
  * What the styles (decision 0015) decide about accessibility: the contrast of every text against its background, and
@@ -109,7 +109,10 @@ export class StyleIndex {
   private readonly above = new WeakMap<RenderedElement, ReadonlySet<string>>()
   private readonly applying = new WeakMap<StyleRule, Map<string, boolean>>()
 
-  constructor(readonly styles: StyleSheet) {
+  readonly styles: StyleSheet
+
+  constructor(styles: StyleSheet) {
+    this.styles = styles
     cascadeOrder(styles).forEach(({ source, rule }, at) => {
       if (rule.pseudo !== undefined) return
       const [map, key] = source.kind === 'class' ? [this.byClass, source.id] : [this.byLocal, localKey(source.treeId, source.nodeId)]
@@ -473,7 +476,10 @@ class Inheritance {
   private readonly ends = new WeakMap<RenderedElement, number>()
   readonly root: Computed
 
-  constructor(private readonly index: StyleIndex, colors: { text: ColorInput, background: ColorInput }) {
+  private readonly index: StyleIndex
+
+  constructor(index: StyleIndex, colors: { text: ColorInput, background: ColorInput }) {
+    this.index = index
     const { styles, modes } = index
     this.root = {
       modes: modes.map((mode) => {

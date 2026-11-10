@@ -3,7 +3,7 @@ import type { ApiErrorBody, ErrorCode } from '@shadestack/core/schema'
 import type { ErrorHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
-import type { AppEnv } from './env'
+import type { AppEnv } from './env.ts'
 
 /** HTTP status for each ShadeError code. */
 export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {

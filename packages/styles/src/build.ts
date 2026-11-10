@@ -1,5 +1,5 @@
-import type { Declarations, LocalStyle, StyleRule } from './model'
-import type { KeywordValue, LengthValue, NumberValue, StyleValue, VarValue } from './values'
+import type { Declarations, LocalStyle, StyleRule } from './model.ts'
+import type { KeywordValue, LengthValue, NumberValue, StyleValue, VarValue } from './values.ts'
 
 /*
  * `@shadestack/styles/build`: short builders for styles written in code (review rendering 3), the starter components

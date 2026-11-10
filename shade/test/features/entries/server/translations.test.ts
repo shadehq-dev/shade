@@ -1,11 +1,11 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import * as tables from '../../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { noopHooks } from '../../../../kernel/hooks'
-import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { createEntry, getEntry, getEntryVersion, getSingleton, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { createEntry, getEntry, getEntryVersion, getSingleton, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
   let test: TestDatabase

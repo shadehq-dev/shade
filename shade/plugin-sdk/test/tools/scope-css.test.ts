@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pluginRootSelector, scopeStylesheet, topLevelRules } from '../../tools/scope-css'
+import { pluginRootSelector, scopeStylesheet, topLevelRules } from '../../tools/scope-css.ts'
 
 /*
  * A package's stylesheet applies to the plugin's own markup only (decision 0009): every style rule under

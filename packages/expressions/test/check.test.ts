@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { checkExpression, closest, type TypeScope } from '../src/check'
-import { parseFormula } from '../src/formula'
-import { FUNCTIONS } from '../src/functions'
-import { assignable, describeType, t, type Expected } from '../src/types'
+import { checkExpression, closest, type TypeScope } from '../src/check.ts'
+import { parseFormula } from '../src/formula.ts'
+import { FUNCTIONS } from '../src/functions.ts'
+import { assignable, describeType, t, type Expected } from '../src/types.ts'
 
 const product = t.object({ id: t.text, name: t.text, price: t.money, stock: t.number, tags: t.list(t.text), featured: t.boolean })
 const scope: TypeScope = {

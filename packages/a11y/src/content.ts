@@ -1,9 +1,9 @@
-import { ancestors, descendants, directElements, MAX_COMPARISONS } from './branches'
-import { show, type RuleContext } from './context'
-import { quote } from './report'
-import type { RenderedElement } from './render'
-import { attributeText, contentName, elementName, inLanguage, isEmpty, isHidden, literal, MAYBE, NO, perLanguage, YES, type Language } from './text'
-import type { Presence } from './branches'
+import { ancestors, descendants, directElements, MAX_COMPARISONS } from './branches.ts'
+import { show, type RuleContext } from './context.ts'
+import { quote } from './report.ts'
+import type { RenderedElement } from './render.ts'
+import { attributeText, contentName, elementName, inLanguage, isEmpty, isHidden, literal, MAYBE, NO, perLanguage, YES, type Language } from './text.ts'
+import type { Presence } from './branches.ts'
 
 /*
  * Content: images need alt text or are marked decorative; links, buttons and form fields need an accessible name;

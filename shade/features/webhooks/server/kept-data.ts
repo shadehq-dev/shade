@@ -1,8 +1,8 @@
 import { lt } from 'drizzle-orm'
-import { toIso } from '../../../kernel/service-helpers'
-import { mentionsAddress, registerPersonalData } from '../../privacy/server'
-import { registerRetention } from '../../retention/server'
-import { webhookDeliveries } from './webhooks.sql'
+import { toIso } from '../../../kernel/service-helpers.ts'
+import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
+import { registerRetention } from '../../retention/server/index.ts'
+import { webhookDeliveries } from './webhooks.sql.ts'
 
 /*
  * What outgoing webhooks keep about people, and for how long (decision 0018): the delivery log keeps what each event

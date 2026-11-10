@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { pluginOwnedData } from '../../kernel/plugins/owned-data'
-import '../../exports/core'
+import { pluginOwnedData } from '../../kernel/plugins/owned-data.ts'
+import '../../exports/core.ts'
 
 describe('what core keeps for a plugin (review foundation 1)', () => {
   it('is registered by the features that keep it, for uninstall to back up and forget', () => {

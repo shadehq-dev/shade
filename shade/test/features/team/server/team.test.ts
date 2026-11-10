@@ -1,17 +1,17 @@
-import * as tables from '../../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import type { TeamRole, TeamMember } from '../../../../features/team/shared/auth'
-import type { ErrorCode } from '../../../../kernel/common'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import type { TeamRole, TeamMember } from '../../../../features/team/shared/auth.ts'
+import type { ErrorCode } from '../../../../kernel/common.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from '../../../../features/team/server/auth-loader'
-import { verifyPassword } from '../../../../features/team/server/crypto'
-import { noopHooks } from '../../../../kernel/hooks'
-import { assertInPerson, can, isForbiddenToAutomation } from '../../../../kernel/permissions'
-import { requestEmailChange } from '../../../../features/team/server/password-links'
-import { currentSessionId } from '../../../../features/team/server/confirm-identity'
-import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
+import { verifyPassword } from '../../../../features/team/server/crypto.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { assertInPerson, can, isForbiddenToAutomation } from '../../../../kernel/permissions.ts'
+import { requestEmailChange } from '../../../../features/team/server/password-links.ts'
+import { currentSessionId } from '../../../../features/team/server/confirm-identity.ts'
+import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
   changePassword,
   createApiToken,
@@ -30,9 +30,9 @@ import {
   signOut,
   updateOwnProfile,
   updateTeamMember
-} from '../../../../features/team/server/team'
-import { pluginActor } from '../../../../kernel/actor'
-import { cookiesOf } from '../../../testing/team-auth'
+} from '../../../../features/team/server/team.ts'
+import { pluginActor } from '../../../../kernel/actor.ts'
+import { cookiesOf } from '../../../testing/team-auth.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing).
 

@@ -1,4 +1,4 @@
-import { packageHash, verifiedSigner } from './signing'
+import { packageHash, verifiedSigner } from './signing.ts'
 
 /*
  * Whether a plugin is trusted or untrusted (decision 0007): SHADE decides it from the package and the instance's

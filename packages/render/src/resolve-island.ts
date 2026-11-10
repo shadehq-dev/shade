@@ -1,8 +1,8 @@
 import type { PlainValue } from '@shadestack/expressions'
 import type { IslandNode } from '@shadestack/tree'
-import { fitsStateType } from './island'
-import { ISLAND_ATTRIBUTE, type AttributeValues, type ClientIslandData, type ResolvedNode, type StateType, type TemplateNode } from './resolved'
-import { visitorValue, type Ctx, type IslandContext, type Resolver } from './resolver'
+import { fitsStateType } from './island.ts'
+import { ISLAND_ATTRIBUTE, type AttributeValues, type ClientIslandData, type ResolvedNode, type StateType, type TemplateNode } from './resolved.ts'
+import { visitorValue, type Ctx, type IslandContext, type Resolver } from './resolver.ts'
 
 const stateTypeOf = (declaration: NonNullable<IslandNode['state']>[string]): StateType =>
   declaration.type === 'list'

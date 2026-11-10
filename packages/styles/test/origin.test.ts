@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { breakpointsInOrder, type StyleContext } from '../src/cascade'
-import { compileStyles } from '../src/compile'
-import { STATES, type State, type StyleSheet } from '../src/model'
-import { breakpointsReached, originOf, originsOf, type Editing, type StyledElement } from '../src/origin'
-import { valueCss } from '../src/serialize'
-import { siteStyles, valid } from './testing/helpers'
-import { hex } from '../src/values'
+import { breakpointsInOrder, type StyleContext } from '../src/cascade.ts'
+import { compileStyles } from '../src/compile.ts'
+import { STATES, type State, type StyleSheet } from '../src/model.ts'
+import { breakpointsReached, originOf, originsOf, type Editing, type StyledElement } from '../src/origin.ts'
+import { valueCss } from '../src/serialize.ts'
+import { siteStyles, valid } from './testing/helpers.ts'
+import { hex } from '../src/values.ts'
 
 const styles = valid(siteStyles())
 const card: StyledElement = { classes: ['card'] }

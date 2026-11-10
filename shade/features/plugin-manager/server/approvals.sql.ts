@@ -1,6 +1,6 @@
 import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { id } from '../../../kernel/db/columns'
-import { teamMembers } from '../../team/server'
+import { id } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../team/server/index.ts'
 
 /**
  * Server packages an admin approved (decision 0007 point 6, `SHADE_PLUGIN_APPROVAL`): trusted for exactly this hash

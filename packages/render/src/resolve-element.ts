@@ -1,10 +1,10 @@
 import { ExpressionError, isRecord, type Runtime } from '@shadestack/expressions'
 import { LOCAL_STYLE_ATTRIBUTE, localStyleKey } from '@shadestack/styles'
 import { attributeProblem, attributeSpec, ClassId, holdsPassword, isBindable, isBinding, isEventAttribute, isVoid, placeInside, tagSpec, type ElementNode } from '@shadestack/tree'
-import { attributeValue, MEDIA_FILE_SCHEMES, mediaUrl, type AttributeContext, type MediaFile } from './attributes'
-import { resolveEvents } from './resolve-events'
-import type { AttributeValues, LiveAttribute, TemplateElement, TemplateNode } from './resolved'
-import { INTERACTION_ATTRIBUTE, type Ctx, type Resolver } from './resolver'
+import { attributeValue, MEDIA_FILE_SCHEMES, mediaUrl, type AttributeContext, type MediaFile } from './attributes.ts'
+import { resolveEvents } from './resolve-events.ts'
+import type { AttributeValues, LiveAttribute, TemplateElement, TemplateNode } from './resolved.ts'
+import { INTERACTION_ATTRIBUTE, type Ctx, type Resolver } from './resolver.ts'
 
 /** The sources of a media library image: its own format's sizes, and each other format's (avif before webp). */
 function imageSources(runtime: Runtime, url: string, file: MediaFile): { own: string[], formats: [string, string[]][] } {

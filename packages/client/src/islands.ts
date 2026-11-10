@@ -1,5 +1,5 @@
 import { MIN_ISLAND_SECRET, openServerIsland, renderServerIsland, reportRenderIssues, sealServerIslands, SERVER_ISLAND_PARAMETER, SERVER_ISLAND_TOKEN_LIMIT, toHtml, type RenderResult } from '@shadestack/render'
-import { visitorProjection, type UserApi } from './visitor'
+import { visitorProjection, type UserApi } from './visitor.ts'
 
 /*
  * Deferred server islands for Next, Nuxt and SvelteKit (decision 0017), on the server, the same for the three: a static

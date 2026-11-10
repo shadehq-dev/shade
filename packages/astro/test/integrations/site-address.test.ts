@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchSiteAddress } from '../../src/integrations/site-address'
+import { fetchSiteAddress } from '../../src/integrations/site-address.ts'
 
 describe('fetchSiteAddress', () => {
   it('reads the Site URL setting through the content API, with the token', async () => {

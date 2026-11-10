@@ -1,14 +1,14 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
-import { fromZodError, notFound, parseInput } from '../../../kernel/errors'
-import { assertCan } from '../../../kernel/permissions'
-import { isPluginOn } from '../../../kernel/plugins/switch'
-import { recordAudit } from '../../audit/server'
-import { type FieldDescriptor, buildEntrySchema, type CollectionConfig } from '../../entries/shared'
-import { adminPageKey, SaveUntrustedPluginPageInput, type SandboxAdminPage, type UntrustedPluginPage, type UntrustedPluginPageLink } from '../shared/untrusted'
-import { pluginKvData } from '../../kv/server'
-import { untrustedPlugins } from './untrusted.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { type FieldDescriptor, buildEntrySchema, type CollectionConfig } from '../../entries/shared/index.ts'
+import { adminPageKey, SaveUntrustedPluginPageInput, type SandboxAdminPage, type UntrustedPluginPage, type UntrustedPluginPageLink } from '../shared/untrusted.ts'
+import { pluginKvData } from '../../kv/server/index.ts'
+import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
  * Admin pages of untrusted plugins (decision 0007): forms described with fields in the sandbox package, rendered

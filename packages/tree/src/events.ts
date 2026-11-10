@@ -1,8 +1,8 @@
 import * as z from 'zod'
-import { Expression } from './expression'
-import { isObjectMember, Name } from './names'
-import { LINK_SCHEMES, urlProblem } from './urls'
-import { valueOf, type Value } from './values'
+import { Expression } from './expression.ts'
+import { isObjectMember, Name } from './names.ts'
+import { LINK_SCHEMES, urlProblem } from './urls.ts'
+import { valueOf, type Value } from './values.ts'
 
 /*
  * Events and actions (decision 0014, editor plan "Logic"): what a client island does when its visitor clicks, types or

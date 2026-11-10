@@ -2,14 +2,14 @@ import { pageInteractionNodes, readPageInteractions } from '@shadestack/interact
 import { pageSources, resolvePage, sourceItemValue, sourceKey, type PageMedia, type PublishedPage, type PublishedPart, type RenderInput, type RenderResult } from '@shadestack/render'
 import type { DataItem, PublishedSiteData } from '@shadestack/core/schema'
 import type { ShadeClient } from '@shadestack/core/sdk'
-import type { SiteReads } from './pages'
+import type { SiteReads } from './pages.ts'
 
-export { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteClient, type SiteClientOptions, type SiteData, type SiteReads } from './pages'
+export { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteClient, type SiteClientOptions, type SiteData, type SiteReads } from './pages.ts'
 // The site's page shapes (the website plugin's read models) and the theme as CSS, as `@shadestack/render` gives them.
 export { fontFacesCss, hasMainHeading, themeToCss, type FontFace, type PageMedia, type PublishedComponent, type PublishedLayout, type PublishedPage, type PublishedPart, type PublishedSeo, type PublishedTheme } from '@shadestack/render'
 
-export { userSessionUrl, visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor'
-export { answerServerIsland, deferServerIslands, ISLAND_SECRET_ENV, islandSecret, serverIslandRoute, type IslandEnv, type ServerIslandRouteOptions } from './islands'
+export { userSessionUrl, visitorProjection, VISITOR_FIELDS, type UserApi } from './visitor.ts'
+export { answerServerIsland, deferServerIslands, ISLAND_SECRET_ENV, islandSecret, serverIslandRoute, type IslandEnv, type ServerIslandRouteOptions } from './islands.ts'
 /** A site with dark colours (`theme.darkColors`) puts it first in its `<head>`, as an inline script: the visitor's chosen mode before the page draws. */
 export { MODE_SCRIPT } from '@shadestack/render'
 

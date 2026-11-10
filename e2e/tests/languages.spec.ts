@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { withHiddenEnglish } from '../helpers'
+import { expect, test } from '../test.ts'
+import { withHiddenEnglish } from '../helpers.ts'
 
 test('adds a language that is being prepared', async ({ page }) => {
   await page.goto('/settings')

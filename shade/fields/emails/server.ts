@@ -1,4 +1,4 @@
-import type { ServerFieldType } from '../server-types'
+import type { ServerFieldType } from '../server-types.ts'
 
 /** One jsonb list per field: an empty list when there is none. */
 export const emailsServer: ServerFieldType = {

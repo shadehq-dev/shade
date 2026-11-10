@@ -1,5 +1,5 @@
 import { expect, test as setup } from '@playwright/test'
-import { E2E_WORKERS, e2eAuthFile, e2eBaseUrl } from '../servers'
+import { E2E_WORKERS, e2eAuthFile, e2eBaseUrl } from '../servers.ts'
 
 /** Signs in as the seeded admin once on every server (servers.ts); each worker's tests reuse its session. */
 setup('sign in as admin', async ({ browser }) => {

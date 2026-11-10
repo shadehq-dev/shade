@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ComponentNode, NodeTree, TreeNode } from '../src/nodes'
-import { insertNode, moveNode, removeNode, updateNode } from '../src/operations'
-import { editProblems, isFieldLocked, mayAddTo, mayChangeField, mayMoveOrRemove } from '../src/rights'
-import { bound, el, lit, text, tree } from './testing/helpers'
+import type { ComponentNode, NodeTree, TreeNode } from '../src/nodes.ts'
+import { insertNode, moveNode, removeNode, updateNode } from '../src/operations.ts'
+import { editProblems, isFieldLocked, mayAddTo, mayChangeField, mayMoveOrRemove } from '../src/rights.ts'
+import { bound, el, lit, text, tree } from './testing/helpers.ts'
 
 /*
  * What each editor role may change (editor plan C6, decision 0022): a page of two sections from the library, with a

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { compileStyles } from '../src/compile'
-import { PROPERTIES, propertySpec, type PropertySpec } from '../src/properties'
-import { formatNumber, fluidCss, valueCss, type ValueContext } from '../src/serialize'
-import { siteStyles, valid, withDeclarations } from './testing/helpers'
-import { validateStyles } from '../src/validate'
-import { hex, keyword, num, px, ref, rem, type SingleValue, type StyleValue } from '../src/values'
+import { compileStyles } from '../src/compile.ts'
+import { PROPERTIES, propertySpec, type PropertySpec } from '../src/properties.ts'
+import { formatNumber, fluidCss, valueCss, type ValueContext } from '../src/serialize.ts'
+import { siteStyles, valid, withDeclarations } from './testing/helpers.ts'
+import { validateStyles } from '../src/validate.ts'
+import { hex, keyword, num, px, ref, rem, type SingleValue, type StyleValue } from '../src/values.ts'
 
 const context: ValueContext = { fluid: { minViewport: 375, maxViewport: 1440 }, resolveMedia: id => `/uploads/${id}.webp` }
 

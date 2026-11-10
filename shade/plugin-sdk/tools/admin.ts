@@ -8,8 +8,8 @@ import { Scanner } from '@tailwindcss/oxide'
 import { build, type Plugin } from 'esbuild'
 import * as Vue from 'vue'
 import { compileScript, compileStyle, compileTemplate, parse, rewriteDefault } from 'vue/compiler-sfc'
-import { ADMIN_HOST_GLOBAL, ADMIN_HOST_IMPORTS, ADMIN_STYLE_PATH, ADMIN_VUE_IMPORTS, adminModulePath } from '../../features/plugin-manager/shared/admin-host'
-import { scopeStylesheet } from './scope-css'
+import { ADMIN_HOST_GLOBAL, ADMIN_HOST_IMPORTS, ADMIN_STYLE_PATH, ADMIN_VUE_IMPORTS, adminModulePath } from '../../features/plugin-manager/shared/admin-host.ts'
+import { scopeStylesheet } from './scope-css.ts'
 
 /*
  * Compiling a plugin's admin pages for a package (decision 0007, roadmap 15.3). Each page becomes an ES module the

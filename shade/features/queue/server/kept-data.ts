@@ -1,6 +1,6 @@
 import { and, isNotNull, lt } from 'drizzle-orm'
-import { registerRetention } from '../../retention/server'
-import { queueOutbox } from './queue.sql'
+import { registerRetention } from '../../retention/server/index.ts'
+import { queueOutbox } from './queue.sql.ts'
 
 /*
  * What the queue keeps after a job (decision 0026): a finished job, done or given up, without its data, for 7 days by

@@ -1,4 +1,4 @@
-import { nameProblem } from './names'
+import { nameProblem } from './names.ts'
 
 /*
  * An expression is a small typed tree, stored as plain JSON in the page tree (decision 0014). Never code: nothing in

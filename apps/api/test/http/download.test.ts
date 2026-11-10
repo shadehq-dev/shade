@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachmentHeaders } from '../../src/http/download'
+import { attachmentHeaders } from '../../src/http/download.ts'
 
 describe('attachmentHeaders (review API 18)', () => {
   it('names the file safely in the header, with its full name in filename*, and never caches it', () => {

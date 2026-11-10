@@ -1,8 +1,8 @@
-import type { ServiceContext } from '../../../kernel/context'
-import { can, assertSignedIn } from '../../../kernel/permissions'
-import type { Cache, Leases } from '../../../kernel/ports'
-import type { BackgroundWorkStatus } from '../shared/errors'
-import { recordError } from './errors'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { can, assertSignedIn } from '../../../kernel/permissions.ts'
+import type { Cache, Leases } from '../../../kernel/ports.ts'
+import type { BackgroundWorkStatus } from '../shared/errors.ts'
+import { recordError } from './errors.ts'
 
 /*
  * The worker's heartbeat (decision 0002 point 3, decision 0019; plugin platform design §4.1): each worker container

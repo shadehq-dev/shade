@@ -3,7 +3,7 @@
  * Postgres and never served.
  */
 // Its purge by retention kind registers with retention when the part loads.
-import './purge'
+import './purge.ts'
 
-export * from './files'
-export * from './files.sql'
+export * from './files.ts'
+export * from './files.sql.ts'

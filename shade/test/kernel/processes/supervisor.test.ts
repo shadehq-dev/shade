@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { leasesOn, leaseValue, type CoordinationClock, type LeaseStore } from '../../../kernel/coordination/leases'
-import { manualClock, type ManualClock } from '../../../kernel/coordination/memory'
-import type { Leases } from '../../../kernel/ports'
+import { leasesOn, leaseValue, type CoordinationClock, type LeaseStore } from '../../../kernel/coordination/leases.ts'
+import { manualClock, type ManualClock } from '../../../kernel/coordination/memory.ts'
+import type { Leases } from '../../../kernel/ports.ts'
 import {
   PROCESS_LEASE_TTL_MS,
   PROCESS_STABLE_MS,
@@ -12,7 +12,7 @@ import {
   type ProcessThreadSpec,
   type SupervisorOptions,
   type WantedProcess
-} from '../../../kernel/processes/supervisor'
+} from '../../../kernel/processes/supervisor.ts'
 
 /*
  * The process supervisor (decision 0010 point 16; plugin platform design §4.4, §4.5, §8), with fake threads and a

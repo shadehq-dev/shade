@@ -1,8 +1,8 @@
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
-import { readDatabaseUrl } from '../../src/config'
+import { readDatabaseUrl } from '../../src/config.ts'
 import { CreateTeamMemberInput, Password } from '@shadestack/core/schema'
-import { describeDatabase, parseCreateAdminArgs, problemWith, readFirstLine } from '../../src/console/create-admin'
+import { describeDatabase, parseCreateAdminArgs, problemWith, readFirstLine } from '../../src/console/create-admin.ts'
 
 describe('the database address', () => {
   it('is read through the API config, as the API reads it', () => {

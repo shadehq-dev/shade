@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { runTaskThread, type TaskThreadData } from '../../src/threads/task-thread'
+import { runTaskThread, type TaskThreadData } from '../../src/threads/task-thread.ts'
 
 /*
  * A trusted plugin's thread task in its worker thread (decision 0010 point 26): the thread imports the plugin's entry

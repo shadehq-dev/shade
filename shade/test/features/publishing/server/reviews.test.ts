@@ -1,17 +1,17 @@
 // The ai part registers its pending changes with the review queue when it loads, as it does in the API.
-import '../../../../features/ai/server/ai-changes'
+import '../../../../features/ai/server/ai-changes.ts'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createPage, getPage, loadEntryProbe, PAGES, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing'
-import type { ServiceContext } from '../../../../kernel/context'
-import { pluginActor } from '../../../../kernel/actor'
-import * as tables from '../../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { noopHooks } from '../../../../kernel/hooks'
-import { setCustomRoles } from '../../../../kernel/permissions'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { createTeamMember } from '../../../../features/team/server/team'
-import type { TeamMember } from '../../../../features/team/shared/auth'
-import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from '../../../../features/publishing/server/reviews'
+import { createPage, getPage, loadEntryProbe, PAGES, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { pluginActor } from '../../../../kernel/actor.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { setCustomRoles } from '../../../../kernel/permissions.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { createTeamMember } from '../../../../features/team/server/team.ts'
+import type { TeamMember } from '../../../../features/team/shared/auth.ts'
+import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from '../../../../features/publishing/server/reviews.ts'
 
 /** A page's tree of one heading. */
 const hero = (id: string, headline: string) => ({ version: 2, nodes: [{ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: headline } } }] }] })
@@ -101,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
 
   it('refuses what cannot be reviewed', async () => {
     const page = await createPage(asReviewer(), { title: 'Live', slug: 'live' })
-    const { publishPage } = await import('../../../testing/fixtures/plugins/entry-probe/testing')
+    const { publishPage } = await import('../../../testing/fixtures/plugins/entry-probe/testing.ts')
     await publishPage(asReviewer(), page.id, {})
     await expect(submitForReview(asWriter(), { collection: PAGES, id: page.id })).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(submitForReview(asBot(), { collection: 'navigation', id: '1' })).rejects.toMatchObject({ code: 'FORBIDDEN' })

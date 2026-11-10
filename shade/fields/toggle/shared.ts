@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import type { BaseField } from '../base'
-import type { SharedFieldType } from '../types'
+import type { BaseField } from '../base.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export interface ToggleField<N extends string = string> extends BaseField<N> {
   kind: 'toggle'

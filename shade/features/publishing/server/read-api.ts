@@ -1,10 +1,10 @@
 import { sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { pluginReader } from '../../../kernel/actor'
-import { forPlugin, type ServiceContext } from '../../../kernel/context'
-import { assertCan } from '../../../kernel/permissions'
-import { isPluginOn } from '../../../kernel/plugins/switch'
-import { PUBLISHED_ONLY } from '../../preview/server'
+import { pluginReader } from '../../../kernel/actor.ts'
+import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { PUBLISHED_ONLY } from '../../preview/server/index.ts'
 
 /*
  * The read API's manifest part for plugins (decision 0013): a plugin adds read models under its own prefix,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { activeStates, breakpointsInOrder, cascadeOrder, IMPLIED_STATES, ruleApplies } from '../src/cascade'
-import { siteStyles, valid } from './testing/helpers'
+import { activeStates, breakpointsInOrder, cascadeOrder, IMPLIED_STATES, ruleApplies } from '../src/cascade.ts'
+import { siteStyles, valid } from './testing/helpers.ts'
 
 describe('the cascade', () => {
   const styles = valid(siteStyles())

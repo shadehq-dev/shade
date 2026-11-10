@@ -2,9 +2,9 @@ import { resolveApiToken, resolveSession, unauthorized, type ServiceContext } fr
 import type { ApiTokenKind, Via } from '@shadestack/core/schema'
 import type { Context, MiddlewareHandler } from 'hono'
 import { getConnInfo } from '@hono/node-server/conninfo'
-import { baseContext } from '../context'
-import { clientIp, PROXY_CLIENT_HEADER, PROXY_SECRET_HEADER, proxiedClientIp } from '../client-ip'
-import type { AppEnv } from '../env'
+import { baseContext } from '../context.ts'
+import { clientIp, PROXY_CLIENT_HEADER, PROXY_SECRET_HEADER, proxiedClientIp } from '../client-ip.ts'
+import type { AppEnv } from '../env.ts'
 
 /**
  * Copies Better Auth's response headers (the session cookie: set, renewed or cleared) onto the response. The cookie

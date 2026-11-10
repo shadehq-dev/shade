@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { ShadePlugin } from './define'
+import type { ShadePlugin } from './define.ts'
 
 /*
  * Development mode (decision 0007, roadmap 15.1): plugins loaded from folders that may live outside this repository,

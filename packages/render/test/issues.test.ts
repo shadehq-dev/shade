@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { issueText, reportRenderIssues } from '../src/issues'
+import { issueText, reportRenderIssues } from '../src/issues.ts'
 
 describe('render issues', () => {
   it('reads as one line: what, where and why, without data', () => {

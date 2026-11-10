@@ -2,11 +2,11 @@ import { assertCan, conflict, pluginActor, type ServiceContext } from '@shadesta
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import type { RedisPorts } from '../../src/redis/driver'
-import { memoryRedis } from '../testing/redis'
-import { baseContext } from '../../src/http/context'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import type { RedisPorts } from '../../src/redis/driver.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { baseContext } from '../../src/http/context.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 const SITE = 'https://www.example.test'
 

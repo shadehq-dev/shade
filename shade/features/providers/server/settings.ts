@@ -1,10 +1,10 @@
-import { teamMemberIdOf } from '../../../kernel/actor'
+import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type * as z from 'zod'
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { openSealed } from '../../../kernel/vault'
-import { providerSettings } from './providers.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { openSealed } from '../../../kernel/vault.ts'
+import { providerSettings } from './providers.sql.ts'
 
 /*
  * Reading and writing a provider's settings (provider settings, decision 0010 point 4). Each validates its own;

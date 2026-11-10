@@ -1,6 +1,6 @@
 import type { ColorInput, Mode, StyleSheet } from '@shadestack/styles'
 import type { JsonValue, NodeTree } from '@shadestack/tree'
-import type { RuleId, Severity } from './rules'
+import type { RuleId, Severity } from './rules.ts'
 
 /*
  * What the checker takes and what it gives back (decision 0016).

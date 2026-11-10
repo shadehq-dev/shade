@@ -1,9 +1,9 @@
 import * as z from 'zod'
-import { CORE_ACTIONS } from '../../../kernel/actions'
-import { isForbiddenToPlugins } from '../../../kernel/permissions'
-import type { ResolvedCapabilities } from '../../../kernel/plugins/capabilities'
-import { PluginAdminPlaces } from './admin-parts'
-import { ResolvedCapabilitiesSchema } from './capabilities'
+import { CORE_ACTIONS } from '../../../kernel/actions.ts'
+import { isForbiddenToPlugins } from '../../../kernel/permissions.ts'
+import type { ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
+import { PluginAdminPlaces } from './admin-parts.ts'
+import { ResolvedCapabilitiesSchema } from './capabilities.ts'
 
 /*
  * A server package (decision 0007): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and

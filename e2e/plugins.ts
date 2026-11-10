@@ -6,8 +6,8 @@ import type { Database } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/tables'
 import { loadDevPlugins, loadPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageFile } from '@shadestack/core/schema'
-import { generatePluginKeys } from '../shade/features/plugin-manager/server/signatures'
-import { buildPluginPackage, signPluginPackage } from '../shade/plugin-sdk/tools/package'
+import { generatePluginKeys } from '../shade/features/plugin-manager/server/signatures.ts'
+import { buildPluginPackage, signPluginPackage } from '../shade/plugin-sdk/tools/package.ts'
 
 /*
  * Plugins in the browser tests' instances (decision 0007), installed as packages as a client's instance has them:

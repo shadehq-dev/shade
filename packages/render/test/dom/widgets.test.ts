@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { WIDGET_TAGS } from '../../src/resolved'
-import { defineWidgets } from '../../src/dom/widgets'
-import { MODE_SCRIPT, MODE_STORAGE_KEY } from '../../src/mode'
+import { WIDGET_TAGS } from '../../src/resolved.ts'
+import { defineWidgets } from '../../src/dom/widgets.ts'
+import { MODE_SCRIPT, MODE_STORAGE_KEY } from '../../src/mode.ts'
 
 describe('defineWidgets', () => {
   afterEach(() => {

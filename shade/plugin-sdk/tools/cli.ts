@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { generatePluginKeys } from '../../features/plugin-manager/server/signatures'
-import { generatePluginCollections } from './collections'
-import { buildPluginPackage, loadPluginManifest, neededDeclaration, packageFileName, signPluginPackage, type PluginPackage } from './package'
-import { createPluginRepository } from './template'
+import { generatePluginKeys } from '../../features/plugin-manager/server/signatures.ts'
+import { generatePluginCollections } from './collections.ts'
+import { buildPluginPackage, loadPluginManifest, neededDeclaration, packageFileName, signPluginPackage, type PluginPackage } from './package.ts'
+import { createPluginRepository } from './template.ts'
 
 /*
  * `shade-plugin`, the plugin SDK's command (decision 0007):

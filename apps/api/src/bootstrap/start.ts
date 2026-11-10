@@ -1,7 +1,7 @@
 import { runMigrations, type Database } from '@shadestack/core/db'
-import { userUrlWarning } from '../config'
-import type { RedisPorts } from '../redis/driver'
-import type { Runtime } from './runtime'
+import { userUrlWarning } from '../config.ts'
+import type { RedisPorts } from '../redis/driver.ts'
+import type { Runtime } from './runtime.ts'
 
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,

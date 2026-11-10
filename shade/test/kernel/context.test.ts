@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { afterCommit, asPlugin, inTransaction, pluginOfContext, withDb, type ServiceContext } from '../../kernel/context'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing'
-import { noopHooks } from '../../kernel/hooks'
+import { afterCommit, asPlugin, inTransaction, pluginOfContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
+import { noopHooks } from '../../kernel/hooks.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('a context on a transaction', () => {
   let test: TestDatabase

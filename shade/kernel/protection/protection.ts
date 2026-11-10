@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { and, eq, lt } from 'drizzle-orm'
-import type { DbOrTx } from '../db'
-import { serviceUnavailable } from '../errors'
-import type { Counters } from '../ports'
-import { idempotencyKeys } from './protection.sql'
+import type { DbOrTx } from '../db/index.ts'
+import { serviceUnavailable } from '../errors.ts'
+import type { Counters } from '../ports.ts'
+import { idempotencyKeys } from './protection.sql.ts'
 
 /*
  * Request protection the API applies around routes (apps/api/src/http/middleware/protection.ts): rate limits,

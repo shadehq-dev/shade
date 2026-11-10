@@ -3,8 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import postgres from 'postgres'
-import { createDb, type Database } from './client'
-import { runMigrations } from './migrate'
+import { createDb, type Database } from './client.ts'
+import { runMigrations } from './migrate.ts'
 
 /**
  * Integration-test helper: a fresh, migrated Postgres database per call.

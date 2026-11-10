@@ -1,6 +1,6 @@
-import type { FieldDescriptor } from '../../../fields'
-import type { FieldChange } from '../shared/diff'
-import { describeValueChanges } from './field-checks'
+import type { FieldDescriptor } from '../../../fields/index.ts'
+import type { FieldChange } from '../shared/diff.ts'
+import { describeValueChanges } from './field-checks.ts'
 
 /**
  * What changed from `before` to `after`, field by field, in the order of the collection's fields (version history,

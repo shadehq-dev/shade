@@ -1,10 +1,10 @@
 import { evaluate, ExpressionError, expressionParts, isRecord, type Expression, type PlainValue, type Runtime } from '@shadestack/expressions'
 import { isBinding, migrateTree, NodeTree, type JsonValue, type Place, type TreeNode, type Value } from '@shadestack/tree'
-import type { AttributeContext } from './attributes'
-import { limitError, RENDER_LIMITS, RenderLimitError } from './limits'
-import type { RenderInput, RenderIssue } from './resolve'
-import type { AttributeValues, ClientIslandData, LiveValue, ServerIslandPayload, StateType, TemplateNode, TemplateValue } from './resolved'
-import type { WidgetPart } from './widgets'
+import type { AttributeContext } from './attributes.ts'
+import { limitError, RENDER_LIMITS, RenderLimitError } from './limits.ts'
+import type { RenderInput, RenderIssue } from './resolve.ts'
+import type { AttributeValues, ClientIslandData, LiveValue, ServerIslandPayload, StateType, TemplateNode, TemplateValue } from './resolved.ts'
+import type { WidgetPart } from './widgets.ts'
 
 // The context of one place in the tree.
 

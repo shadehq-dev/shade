@@ -1,4 +1,4 @@
-import type { LanguageCode, Languages } from '../../shared/settings'
+import type { LanguageCode, Languages } from '../../shared/settings.ts'
 
 /**
  * The site's content languages (decision 0005), for language switches and labels. Loaded once from

@@ -1,5 +1,5 @@
-import { DEFER_ATTRIBUTE, SERVER_ISLAND_PARAMETER, SERVER_ISLAND_ROUTE } from '../defer'
-import { ISLAND_TAG } from '../resolved'
+import { DEFER_ATTRIBUTE, SERVER_ISLAND_PARAMETER, SERVER_ISLAND_ROUTE } from '../defer.ts'
+import { ISLAND_TAG } from '../resolved.ts'
 
 /*
  * `@shadestack/render/server-islands`: deferred server islands in the browser (decision 0017), for Next, Nuxt and

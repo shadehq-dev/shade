@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { HostedService, ServiceMetricSample } from '../../../kernel/ports'
+import type { HostedService, ServiceMetricSample } from '../../../kernel/ports.ts'
 
 export type { HostedService, ServiceMetricSample }
 

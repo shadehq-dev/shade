@@ -1,5 +1,5 @@
 import { customType, index, integer, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
-import { updatedAt } from '../../../kernel/db/columns'
+import { updatedAt } from '../../../kernel/db/columns.ts'
 
 /** Bytes as Postgres keeps them (`bytea`); the driver gives a Buffer, the service a Uint8Array. */
 const bytea = customType<{ data: Uint8Array, driverData: Buffer }>({

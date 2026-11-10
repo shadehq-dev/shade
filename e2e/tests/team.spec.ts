@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { setUpEmail } from '../helpers'
+import { expect, test } from '../test.ts'
+import { setUpEmail } from '../helpers.ts'
 
 test('lists admins, editors and AI accounts on separate tabs', async ({ page }) => {
   await page.goto('/team')

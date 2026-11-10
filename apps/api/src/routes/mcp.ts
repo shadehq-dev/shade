@@ -1,12 +1,12 @@
 import type { Hono } from 'hono'
-import { LIMITS } from '../http/limits'
-import type { Config } from '../config'
-import * as ai from '../http/controllers/ai'
-import type { AppEnv } from '../http/env'
-import { withToken } from '../http/middleware/auth'
-import { defaultBodyLimit } from '../http/middleware/body-limit'
-import { rateLimit } from '../http/middleware/protection'
-import { routes } from '../http/router'
+import { LIMITS } from '../http/limits.ts'
+import type { Config } from '../config.ts'
+import * as ai from '../http/controllers/ai.ts'
+import type { AppEnv } from '../http/env.ts'
+import { withToken } from '../http/middleware/auth.ts'
+import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
+import { rateLimit } from '../http/middleware/protection.ts'
+import { routes } from '../http/router.ts'
 
 /** MCP for AI assistants (admin role): an `mcp` token of an active ai-role user, 120 calls a minute per token. */
 export function mcpRoutes(app: Hono<AppEnv>, config: Config): void {

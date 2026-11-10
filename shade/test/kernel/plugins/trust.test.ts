@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { generatePluginKeys, signPluginFile } from '../../../features/plugin-manager/server/signatures'
-import { SandboxPackageFile } from '../../../features/plugin-manager/shared/untrusted'
-import { devPluginFolders, devPluginsRefusal } from '../../../kernel/plugins/dev'
-import { validatePlugin } from '../../../kernel/plugins/loader'
-import { keyFingerprint, packageHash } from '../../../kernel/plugins/signing'
-import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type TrustApproval, type TrustInput } from '../../../kernel/plugins/trust'
+import { generatePluginKeys, signPluginFile } from '../../../features/plugin-manager/server/signatures.ts'
+import { SandboxPackageFile } from '../../../features/plugin-manager/shared/untrusted.ts'
+import { devPluginFolders, devPluginsRefusal } from '../../../kernel/plugins/dev.ts'
+import { validatePlugin } from '../../../kernel/plugins/loader.ts'
+import { keyFingerprint, packageHash } from '../../../kernel/plugins/signing.ts'
+import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type TrustApproval, type TrustInput } from '../../../kernel/plugins/trust.ts'
 
 /*
  * Trusted and untrusted plugins (decision 0007; plugin platform design §2, §8): `trustOf` works trust out from the

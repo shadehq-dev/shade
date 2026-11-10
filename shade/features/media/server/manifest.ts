@@ -1,5 +1,5 @@
-import type { DbOrTx } from '../../../kernel/db'
-import { registerPluginValues } from '../../../kernel/plugins/manifest-parts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
 
 /**
  * Where a plugin uses a media item outside its collections' fields (decision 0013): the website plugin's theme, whose

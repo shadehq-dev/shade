@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { reportErrors } from '../src/errors'
+import { reportErrors } from '../src/errors.ts'
 
 /** A browser window as far as reportErrors uses it: events, the page's address and fetch. */
 function fakeWindow(href = 'https://example.org/winkel/fiets?email=ann@example.org#top') {

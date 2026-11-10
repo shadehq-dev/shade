@@ -1,5 +1,5 @@
-import type { CollectionAction } from '../define'
-import { formsCollection } from './forms'
+import type { CollectionAction } from '../define.ts'
+import { formsCollection } from './forms.ts'
 
 export { formsCollection }
 

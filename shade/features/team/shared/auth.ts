@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import { Actor, Role, RoleKey, TokenGrants, TeamRole, Via } from '../../../kernel/actor'
-import { Id, ListQuery, Timestamp } from '../../../kernel/common'
+import { Actor, Role, RoleKey, TokenGrants, TeamRole, Via } from '../../../kernel/actor.ts'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 // Who performs a call is the kernel's (kernel/actor.ts); re-exported here, where users and tokens are made.
 export { Actor, Role, RoleKey, TokenGrants, TeamRole, Via }

@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { setUpEmail } from '../helpers'
+import { expect, test } from '../test.ts'
+import { setUpEmail } from '../helpers.ts'
 
 test('switches user accounts on and deletes an account', async ({ page }) => {
   // Users confirm their address by email: email first.

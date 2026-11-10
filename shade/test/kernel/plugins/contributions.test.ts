@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as z from 'zod'
-import { contributionsAmong, contributionShapeProblems, MAX_CONTRIBUTION_BYTES } from '../../../kernel/plugins/contributions'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
+import { contributionsAmong, contributionShapeProblems, MAX_CONTRIBUTION_BYTES } from '../../../kernel/plugins/contributions.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 
 const plugin = (name: string, extra: Partial<ShadePlugin> = {}): ShadePlugin => ({ name, version: '1.0.0', ...extra }) as ShadePlugin
 

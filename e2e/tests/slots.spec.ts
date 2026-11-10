@@ -1,6 +1,6 @@
-import { expectAccessible } from '../a11y'
-import { e2eAuthFile, e2eBaseUrl } from '../servers'
-import { expect, test, type Browser, type Page } from '../test'
+import { expectAccessible } from '../a11y.ts'
+import { e2eAuthFile, e2eBaseUrl } from '../servers.ts'
+import { expect, test, type Browser, type Page } from '../test.ts'
 
 /*
  * Where plugins appear in the admin (decision 0009), with core's slot-probe fixture installed as a package

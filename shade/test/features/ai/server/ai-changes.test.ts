@@ -1,13 +1,13 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { noopHooks } from '../../../../kernel/hooks'
-import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { createEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections'
-import { createTeamMember } from '../../../../features/team/server/team'
-import type { TeamMember } from '../../../../features/team/shared/auth'
-import { listAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { createEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { createTeamMember } from '../../../../features/team/server/team.ts'
+import type { TeamMember } from '../../../../features/team/shared/auth.ts'
+import { listAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
 
 /** A page's tree of one rule (`<hr>`), its id given; `size` names its class, so two sizes are two versions. */
 const spacer = (id: string, size = 'md') => ({ version: 2, nodes: [{ id, type: 'element', tag: 'hr', attributes: { title: { kind: 'literal', value: { nl: size } } } }] })

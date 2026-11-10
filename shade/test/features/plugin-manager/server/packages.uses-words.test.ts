@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PLUGIN_GRANTABLE_CORE_ACTIONS, PLUGIN_PACKAGE_LEFT_OUT_REASONS, pluginUseText } from '../../../../features/plugin-manager/shared/packages'
+import { PLUGIN_GRANTABLE_CORE_ACTIONS, PLUGIN_PACKAGE_LEFT_OUT_REASONS, pluginUseText } from '../../../../features/plugin-manager/shared/packages.ts'
 
 describe('the consent’s words for what a plugin’s own actor may do (decision 0008)', () => {
   const texts = (language: 'en' | 'nl') => JSON.parse(readFileSync(new URL(`../../../../features/plugin-manager/admin/locales/${language}.json`, import.meta.url), 'utf8')) as Record<string, unknown>

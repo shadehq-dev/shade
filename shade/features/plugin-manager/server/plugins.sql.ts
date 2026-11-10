@@ -1,6 +1,6 @@
 import { boolean, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, updatedAt } from '../../../kernel/db/columns'
-import { teamMembers } from '../../team/server'
+import { createdAt, id, updatedAt } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../team/server/index.ts'
 
 /**
  * State and settings of each plugin of the catalog (decision 0007). No row: the plugin is off, with no settings.

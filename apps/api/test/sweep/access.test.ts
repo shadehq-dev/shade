@@ -1,12 +1,12 @@
 import { manualClock, type ManualClock } from '@shadestack/core/services'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import { describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import { startRoleWork } from '../../src/bootstrap/worker'
-import type { Runtime } from '../../src/bootstrap/runtime'
-import { accessSweep } from './access-sweep'
-import { memoryRedis } from '../testing/redis'
-import { roleRuntime, testRuntime, type TestRole } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import { startRoleWork } from '../../src/bootstrap/worker.ts'
+import type { Runtime } from '../../src/bootstrap/runtime.ts'
+import { accessSweep } from './access-sweep.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { roleRuntime, testRuntime, type TestRole } from '../testing/runtime.ts'
 
 /*
  * Every route against every kind of actor (decision 0019): the first part of the sweep (testing/access-sweep.ts; the others

@@ -1,11 +1,11 @@
 import { CreateEntryInput, EntryListQuery, PublishEntryInput, SaveEntryInput } from '@shadestack/core/schema'
 import type { Hono } from 'hono'
-import type { Config } from '../config'
-import * as collections from '../http/controllers/collections'
-import type { AppEnv } from '../http/env'
-import { withToken } from '../http/middleware/auth'
-import { defaultBodyLimit } from '../http/middleware/body-limit'
-import { doc, routes, type DescribedRoute } from '../http/router'
+import type { Config } from '../config.ts'
+import * as collections from '../http/controllers/collections.ts'
+import type { AppEnv } from '../http/env.ts'
+import { withToken } from '../http/middleware/auth.ts'
+import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
+import { doc, routes, type DescribedRoute } from '../http/router.ts'
 
 /**
  * The data API for other systems (decision 0006, admin role): collections managed with a data token, which reaches

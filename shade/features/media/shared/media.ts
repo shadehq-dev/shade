@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../kernel/common'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 /**
  * Accepted image types. An SVG is accepted only when it passes the strict check on upload (`checkSvg`,

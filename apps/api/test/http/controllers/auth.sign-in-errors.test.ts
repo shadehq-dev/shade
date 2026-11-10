@@ -3,12 +3,12 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app'
-import type { RedisPorts } from '../../../src/redis/driver'
-import { memoryRedis } from '../../testing/redis'
-import { baseContext } from '../../../src/http/context'
-import { resetUnavailableReports } from '../../../src/http/errors'
-import { testRuntime } from '../../testing/runtime'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import type { RedisPorts } from '../../../src/redis/driver.ts'
+import { memoryRedis } from '../../testing/redis.ts'
+import { baseContext } from '../../../src/http/context.ts'
+import { resetUnavailableReports } from '../../../src/http/errors.ts'
+import { testRuntime } from '../../testing/runtime.ts'
 
 /**
  * node:crypto, with scrypt failing the way Node does when the memory for a hash cannot be allocated (`failing`), or

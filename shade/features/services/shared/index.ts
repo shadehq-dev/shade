@@ -1,2 +1,2 @@
 // The services part's front door for other parts' browser-safe code (decision 0004): the client's services (decision 0024).
-export * from './services'
+export * from './services.ts'

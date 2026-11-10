@@ -1,8 +1,8 @@
 import { definePlugin } from '@shadestack/plugin-sdk/server'
-import { userProbeNotes } from './server/notes.sql'
-import { addNote, deleteNote, eraseNotes, findNotes, listNotes, NoteInput } from './server/notes'
-import { userProbePlaces, userProbeTasks } from './server/places.sql'
-import { changeRole, RoleChangeInput, listTasks } from './server/tasks'
+import { userProbeNotes } from './server/notes.sql.ts'
+import { addNote, deleteNote, eraseNotes, findNotes, listNotes, NoteInput } from './server/notes.ts'
+import { userProbePlaces, userProbeTasks } from './server/places.sql.ts'
+import { changeRole, RoleChangeInput, listTasks } from './server/tasks.ts'
 
 /**
  * A fixture of core's tests (decision 0011): user routes on a table whose rows belong to a user, covered by its

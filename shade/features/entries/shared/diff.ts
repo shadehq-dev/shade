@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { MessageParams } from '../../../kernel/common'
+import { MessageParams } from '../../../kernel/common.ts'
 
 /**
  * A text the admin shows of a change: by its translation key (decision 0029, a plugin's under its own name) with its

@@ -1,1 +1,1 @@
-export { mediaServer as fileServer } from '../image/server'
+export { mediaServer as fileServer } from '../image/server.ts'

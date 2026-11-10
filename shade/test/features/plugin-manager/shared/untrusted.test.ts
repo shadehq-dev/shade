@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted'
+import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
 
 describe('a sandbox package\'s route cache (decision 0010 point 22)', () => {
   const withRoute = (route: Record<string, unknown>) => ({ format: 1, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { http: {} }, routes: [route], code: 'export default {}' })

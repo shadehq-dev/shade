@@ -1,5 +1,5 @@
-import { MODES, type Mode, type StyleSheet, type Variable, type VariableCollection } from './model'
-import type { StyleValue } from './values'
+import { MODES, type Mode, type StyleSheet, type Variable, type VariableCollection } from './model.ts'
+import type { StyleValue } from './values.ts'
 
 /*
  * Reading variables: finding one by name, its value in a mode, and what it comes to after following the variables

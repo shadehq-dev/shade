@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { expect, test } from '../test'
-import { toasts } from '../helpers'
+import { expect, test } from '../test.ts'
+import { toasts } from '../helpers.ts'
 
 /*
  * The approval flow (decision 0007 point 6; plugin platform design §2.3): the test instance has approvals switched on

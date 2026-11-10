@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 test('creates a read token, shows it once, and revokes it', async ({ page }) => {
   const name = `Site build ${Date.now()}`

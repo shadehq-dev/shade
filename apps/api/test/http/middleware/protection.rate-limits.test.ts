@@ -4,13 +4,13 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app'
-import { roleRuntime, testRuntime } from '../../testing/runtime'
-import type { AppEnv } from '../../../src/http/env'
-import { onError, resetUnavailableReports } from '../../../src/http/errors'
-import { rateLimit } from '../../../src/http/middleware/protection'
-import { createRedisPorts, type RedisPorts } from '../../../src/redis/driver'
-import { testRedis, type TestRedis } from '../../testing/redis'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import { roleRuntime, testRuntime } from '../../testing/runtime.ts'
+import type { AppEnv } from '../../../src/http/env.ts'
+import { onError, resetUnavailableReports } from '../../../src/http/errors.ts'
+import { rateLimit } from '../../../src/http/middleware/protection.ts'
+import { createRedisPorts, type RedisPorts } from '../../../src/redis/driver.ts'
+import { testRedis, type TestRedis } from '../../testing/redis.ts'
 
 /*
  * Rate limits count in Redis (decision 0003 point 3; plugin platform design §7.1 item 13): every limit on the counters

@@ -1,8 +1,8 @@
 import { childLists, type TreeNode } from '@shadestack/tree'
-import { createIsland } from './island'
-import { toHtml, type HtmlOptions } from './html'
-import type { ClientIslandData, ResolvedNode } from './resolved'
-import type { RenderResult } from './resolve'
+import { createIsland } from './island.ts'
+import { toHtml, type HtmlOptions } from './html.ts'
+import type { ClientIslandData, ResolvedNode } from './resolved.ts'
+import type { RenderResult } from './resolve.ts'
 
 /*
  * Helpers for renderers: a client island's first view (what the server renders before the browser takes over), a

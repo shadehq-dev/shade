@@ -1,7 +1,7 @@
 import type { ElementNode, TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
-import { checkAccessibility } from '../src/check'
-import { checkPage, each, el, embed, entry, iff, inMain, issuesOf, lit, prop, rulesOf, slot, tree, txt, use } from './testing/helpers'
+import { checkAccessibility } from '../src/check.ts'
+import { checkPage, each, el, embed, entry, iff, inMain, issuesOf, lit, prop, rulesOf, slot, tree, txt, use } from './testing/helpers.ts'
 
 const IMAGE = { mediaId: '7d0c8d6e-3f3a-4c55-9a6e-0d6a8f1f2b3c' }
 const img = (attributes: Record<string, unknown> = {}, id?: string) => el('img', { src: IMAGE, ...attributes } as never, undefined, id ? { id } : {})

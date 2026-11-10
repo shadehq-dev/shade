@@ -1,5 +1,5 @@
-import { MODE_ATTRIBUTE, MODE_STORAGE_KEY } from '../mode'
-import { MOTION_EVENT, MOTION_STORAGE_KEY } from '../motion'
+import { MODE_ATTRIBUTE, MODE_STORAGE_KEY } from '../mode.ts'
+import { MOTION_EVENT, MOTION_STORAGE_KEY } from '../motion.ts'
 
 /*
  * The widgets' behaviour (decision 0017), as custom elements that upgrade the markup the rendering core writes

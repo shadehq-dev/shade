@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { PlaywrightTestConfig } from '@playwright/test'
-import admin from './playwright.config'
-import { e2eAuthFile, e2eBaseUrl } from './servers'
-import site from './site.config'
+import admin from './playwright.config.ts'
+import { e2eAuthFile, e2eBaseUrl } from './servers.ts'
+import site from './site.config.ts'
 
 /*
  * Playwright configs for a plugin's own browser tests (decision 0007), against SHADE's test instance with the plugin
@@ -54,7 +54,7 @@ export function pluginE2eConfig(pluginDir: URL | string, options: SiteE2eOptions
         dependencies: ['setup']
       }
     ],
-    webServer: { ...server as object, command: `node --import tsx "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_PLUGINS: pluginList([...(options.plugins ?? []), dir]) } }
+    webServer: { ...server as object, command: `node "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_PLUGINS: pluginList([...(options.plugins ?? []), dir]) } }
   }
 }
 
@@ -72,7 +72,7 @@ export function siteE2eConfig(siteDir: URL | string, options: SiteE2eOptions = {
     outputDir: join(dir, 'e2e', 'test-results'),
     reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: join(dir, 'e2e', 'report') }]] : 'list',
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node --import tsx "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_PLUGINS: pluginList(options.plugins ?? []) } }
+    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir, SHADE_E2E_PLUGINS: pluginList(options.plugins ?? []) } }
   }
 }
 
@@ -87,6 +87,6 @@ export function pluginSiteE2eConfig(pluginDir: URL | string, options: SiteE2eOpt
     testDir: join(dir, 'e2e', 'site'),
     outputDir: join(dir, 'e2e', 'test-results'),
     globalTeardown: join(here, 'site-teardown.ts'),
-    webServer: { ...site.webServer as object, command: `node --import tsx "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: pluginList([...(options.plugins ?? []), dir]) } }
+    webServer: { ...site.webServer as object, command: `node "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: pluginList([...(options.plugins ?? []), dir]) } }
   }
 }

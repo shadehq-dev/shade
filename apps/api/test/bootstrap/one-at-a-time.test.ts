@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { oneAtATime } from '../../src/bootstrap/one-at-a-time'
+import { oneAtATime } from '../../src/bootstrap/one-at-a-time.ts'
 
 /** A promise and the functions that settle it. */
 function deferred() {

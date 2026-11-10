@@ -1,10 +1,10 @@
-import { registerContentCheck } from '../../usage/server'
-import { getCollection, propertyName, type CollectionConfig } from '../shared'
-import type { FieldDescriptor } from '../../../fields'
+import { registerContentCheck } from '../../usage/server/index.ts'
+import { getCollection, propertyName, type CollectionConfig } from '../shared/index.ts'
+import type { FieldDescriptor } from '../../../fields/index.ts'
 import { getTableColumns, getTableName, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { notFound } from '../../../kernel/errors'
-import { collectionTables as collectionTablesTable } from './collections.generated.sql'
+import { notFound } from '../../../kernel/errors.ts'
+import { collectionTables as collectionTablesTable } from './collections.generated.sql.ts'
 
 /*
  * How the generic entry service finds a collection's tables. The generated schema

@@ -1,11 +1,11 @@
-import { advisoryLock } from '../../../kernel/db'
-import { teamMemberIdOf } from '../../../kernel/actor'
+import { advisoryLock } from '../../../kernel/db/index.ts'
+import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, notInArray } from 'drizzle-orm'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context'
-import { announce } from '../../../kernel/coordination/follow'
-import type { DbOrTx } from '../../../kernel/db'
-import { notFound, parseInput, permissionRefused, validation } from '../../../kernel/errors'
-import { assertCan } from '../../../kernel/permissions'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { announce } from '../../../kernel/coordination/follow.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { notFound, parseInput, permissionRefused, validation } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
 import {
   asksForMore,
   capabilityNames,
@@ -20,12 +20,12 @@ import {
   type CapabilitySkipReason,
   type ResolvedCapabilities,
   type ResolvedCapability
-} from '../../../kernel/plugins/capabilities'
-import { installedPlugins } from '../../../kernel/plugins/loader'
-import type { PluginTrustLevel } from '../../../kernel/plugins/trust'
-import { recordAudit } from '../../audit/server'
-import { countPluginRefusal } from '../../errors/server'
-import { providerStatus } from '../../providers/server'
+} from '../../../kernel/plugins/capabilities/index.ts'
+import { installedPlugins } from '../../../kernel/plugins/loader.ts'
+import type { PluginTrustLevel } from '../../../kernel/plugins/trust.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { countPluginRefusal } from '../../errors/server/index.ts'
+import { providerStatus } from '../../providers/server/index.ts'
 import {
   CapabilityNameSchema,
   isCapabilityData,
@@ -35,12 +35,12 @@ import {
   type CapabilityConsentItem,
   type PluginCapabilitiesView,
   type PluginCapabilityView
-} from '../shared/capabilities'
-import { packageCapabilities } from '../shared/packages'
-import { pluginCapabilities } from './capabilities.sql'
-import { pluginPackages } from './packages.sql'
-import { sandboxCapabilitiesOf } from './sandbox-capabilities'
-import { untrustedPlugins } from './untrusted.sql'
+} from '../shared/capabilities.ts'
+import { packageCapabilities } from '../shared/packages.ts'
+import { pluginCapabilities } from './capabilities.sql.ts'
+import { pluginPackages } from './packages.sql.ts'
+import { sandboxCapabilitiesOf } from './sandbox-capabilities.ts'
+import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
  * Each plugin's capabilities on this instance (decision 0008): the consent generated from the declaration, their

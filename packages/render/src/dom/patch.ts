@@ -1,5 +1,5 @@
-import { isVoidTag, isWritableTag, writableAttributes } from '../names'
-import type { AttributeValues, ResolvedNode } from '../resolved'
+import { isVoidTag, isWritableTag, writableAttributes } from '../names.ts'
+import type { AttributeValues, ResolvedNode } from '../resolved.ts'
 
 /*
  * Brings a part of the page in line with resolved nodes, changing only what the island's view changed: for renderers

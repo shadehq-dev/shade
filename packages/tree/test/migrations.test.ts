@@ -1,13 +1,13 @@
 import { t } from '@shadestack/expressions'
 import { describe, expect, it } from 'vitest'
-import type { ComponentLookup } from '../src/components'
-import { createExpressionChecker } from '../src/expression'
-import v1 from './testing/fixtures/v1.json'
-import v2 from './testing/fixtures/v2.json'
-import { asNodeTree, expressionsToAst, isNodeTree, migrateTree, migrationChainProblem, MIGRATIONS, readTree, type Migration } from '../src/migrations'
-import { SCHEMA_VERSION } from '../src/nodes'
-import { pathChecker } from './testing/helpers'
-import type { ValidateTreeOptions } from '../src/validate'
+import type { ComponentLookup } from '../src/components.ts'
+import { createExpressionChecker } from '../src/expression.ts'
+import v1 from './testing/fixtures/v1.json' with { type: 'json' }
+import v2 from './testing/fixtures/v2.json' with { type: 'json' }
+import { asNodeTree, expressionsToAst, isNodeTree, migrateTree, migrationChainProblem, MIGRATIONS, readTree, type Migration } from '../src/migrations.ts'
+import { SCHEMA_VERSION } from '../src/nodes.ts'
+import { pathChecker } from './testing/helpers.ts'
+import type { ValidateTreeOptions } from '../src/validate.ts'
 
 /** Every stored version's fixture. Add the old version's fixture here whenever SCHEMA_VERSION is raised. */
 const FIXTURES: Record<number, unknown> = { 1: v1, 2: v2 }

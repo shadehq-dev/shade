@@ -1,7 +1,7 @@
 import { createDb } from '@shadestack/core/db'
 import { describe, expect, it } from 'vitest'
-import { createRedisPorts } from '../../src/redis/driver'
-import { checkDatabase, checkRedis } from '../../src/bootstrap/start'
+import { createRedisPorts } from '../../src/redis/driver.ts'
+import { checkDatabase, checkRedis } from '../../src/bootstrap/start.ts'
 
 describe('checkDatabase', () => {
   it('says what to check, without the password, when the database cannot be reached', async () => {

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
-import { conflict, notFound, parseInput, ShadeError, validation } from '../../kernel/errors'
+import { conflict, notFound, parseInput, ShadeError, validation } from '../../kernel/errors.ts'
 
 describe('errors by key (decision 0029)', () => {
   it('carry a key and values beside the English sentence, which stays for the log and other clients', () => {

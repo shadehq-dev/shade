@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { embedProblem, MAX_EMBED } from '../src/embed'
-import { ClassId, ComponentName, createNodeId, Name, NodeId, OBJECT_MEMBERS } from '../src/names'
-import { childLists, childrenIn, hasList, listNames, NODE_TYPES, TreeNode, withChildrenIn } from '../src/nodes'
-import { bound, el, ex, lit, text } from './testing/helpers'
-import { acceptsValue, SourceLiteral, textIn } from '../src/values'
+import { embedProblem, MAX_EMBED } from '../src/embed.ts'
+import { ClassId, ComponentName, createNodeId, Name, NodeId, OBJECT_MEMBERS } from '../src/names.ts'
+import { childLists, childrenIn, hasList, listNames, NODE_TYPES, TreeNode, withChildrenIn } from '../src/nodes.ts'
+import { bound, el, ex, lit, text } from './testing/helpers.ts'
+import { acceptsValue, SourceLiteral, textIn } from '../src/values.ts'
 
 describe('nodes', () => {
   it('parse every node type', () => {

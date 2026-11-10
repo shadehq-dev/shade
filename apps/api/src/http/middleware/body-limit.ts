@@ -1,8 +1,8 @@
 import { bodyLimit } from 'hono/body-limit'
 import type { MiddlewareHandler } from 'hono'
 import { validation } from '@shadestack/core/services'
-import type { Config } from '../../config'
-import type { AppEnv } from '../env'
+import type { Config } from '../../config.ts'
+import type { AppEnv } from '../env.ts'
 
 /**
  * The size limit for ordinary requests (BODY_LIMIT_BYTES, 1 MB by default): every route group starts with it.

@@ -1,7 +1,7 @@
-import { tagSpec, type ContentModel } from './html'
-import type { ComponentName, Name } from './names'
-import { componentFacts, isInteractive, placeInside, TOP, type Place, type TreeRules } from './nesting'
-import { childLists, type NodeTree, type TreeNode } from './nodes'
+import { tagSpec, type ContentModel } from './html.ts'
+import type { ComponentName, Name } from './names.ts'
+import { componentFacts, isInteractive, placeInside, TOP, type Place, type TreeRules } from './nesting.ts'
+import { childLists, type NodeTree, type TreeNode } from './nodes.ts'
 
 /*
  * What the tree needs to know of a component to check an instance of it: its properties, slots and variants, what it

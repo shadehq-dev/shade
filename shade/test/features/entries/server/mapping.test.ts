@@ -1,7 +1,7 @@
-import type { FieldDescriptor } from '../../../../fields'
+import type { FieldDescriptor } from '../../../../fields/index.ts'
 import { describe, expect, it } from 'vitest'
-import { loadData, toColumns } from '../../../../features/entries/server/mapping'
-import type { Side } from '../../../../features/entries/server/model'
+import { loadData, toColumns } from '../../../../features/entries/server/mapping.ts'
+import type { Side } from '../../../../features/entries/server/model.ts'
 
 // Fields without repeaters or many relations need no child tables, so loadData runs no queries.
 const side = { kind: 'main', table: {}, children: {} } as unknown as Side

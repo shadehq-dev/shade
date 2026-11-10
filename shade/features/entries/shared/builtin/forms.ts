@@ -1,4 +1,4 @@
-import { defineCollection } from '../define'
+import { defineCollection } from '../define.ts'
 
 /**
  * Built-in: forms editors build themselves (decision 0010, the form builder). A page shows one with its form element;

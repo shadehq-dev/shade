@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db'
-import { generateToken, hashToken } from './crypto'
-import { apiTokens } from './team.sql'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { generateToken, hashToken } from './crypto.ts'
+import { apiTokens } from './team.sql.ts'
 
 /*
  * The tokens of the client's services (decision 0024): made when an admin approves a service and deleted when it is

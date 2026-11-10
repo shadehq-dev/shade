@@ -5,9 +5,9 @@ import {
   missingCapabilityMessages,
   resolveCapabilities,
   type ResolvedCapabilities
-} from '../../../kernel/plugins/capabilities'
-import type { PluginRoute, ShadePlugin } from '../../../kernel/plugins/define'
-import type { SandboxPackageFile } from '../shared/untrusted'
+} from '../../../kernel/plugins/capabilities/index.ts'
+import type { PluginRoute, ShadePlugin } from '../../../kernel/plugins/define.ts'
+import type { SandboxPackageFile } from '../shared/untrusted.ts'
 
 /*
  * A sandbox package's capabilities (decision 0008; plugin platform design §3.8): its declaration resolved, with the

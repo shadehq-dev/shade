@@ -1,7 +1,7 @@
 import * as z from 'zod'
-import { Id } from '../../kernel/common'
-import { REQUIRED, type BaseField } from '../base'
-import type { SharedFieldType } from '../types'
+import { Id } from '../../kernel/common.ts'
+import { REQUIRED, type BaseField } from '../base.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export interface RelationField<N extends string = string> extends BaseField<N> {
   kind: 'relation'

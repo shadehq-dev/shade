@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ContentSource, mergeContentSources, withContentSources } from '../../kernel/content-sources'
+import { ContentSource, mergeContentSources, withContentSources } from '../../kernel/content-sources.ts'
 
 describe('content sources', () => {
   it('takes only https host names, optionally with a port or for subdomains', () => {

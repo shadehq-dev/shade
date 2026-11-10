@@ -1,10 +1,10 @@
-import { registerCoreSchedule } from '../../../kernel/schedules/registry'
+import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import { and, eq, lt, lte } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { assertCan } from '../../../kernel/permissions'
-import { registerCapabilityPurge } from '../../retention/server'
-import { pluginKvData } from './kv.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { registerCapabilityPurge } from '../../retention/server/index.ts'
+import { pluginKvData } from './kv.sql.ts'
 
 /*
  * kv's purge (decision 0018; plugin platform design §3.6): a core schedule on the worker container role deletes the

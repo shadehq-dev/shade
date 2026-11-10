@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { databaseBefore, MIGRATIONS, type DatabaseBefore } from '../testing/migrations'
-import { TEST_DATABASE_URL } from '../../kernel/db/testing'
+import { databaseBefore, MIGRATIONS, type DatabaseBefore } from '../testing/migrations.ts'
+import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
 
 /*
  * The team and users rename (migration 0011, naming pull requests 6 and 7, decisions 0004 point 18, 0006 and 0011):

@@ -1,4 +1,4 @@
-import type { ComponentInterface } from './components'
+import type { ComponentInterface } from './components.ts'
 
 /*
  * SHADE's accessible widgets' interfaces (decision 0017): components a tree names by a reserved id (`shade:dialog`),

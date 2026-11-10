@@ -1,6 +1,6 @@
 import { jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { updatedAt } from '../../../kernel/db/columns'
-import { teamMembers } from '../../team/server'
+import { updatedAt } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../team/server/index.ts'
 
 /**
  * Provider settings (decision 0010 point 4; was `service_settings`, then `capability_settings`): email, payments, user accounts, and core's own

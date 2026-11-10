@@ -1,7 +1,7 @@
 import * as z from 'zod'
-import type { BaseField } from '../base'
-import { textLike } from '../text/shared'
-import type { SharedFieldType } from '../types'
+import type { BaseField } from '../base.ts'
+import { textLike } from '../text/shared.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export interface EmailField<N extends string = string> extends BaseField<N> {
   kind: 'email'

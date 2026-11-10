@@ -1,7 +1,7 @@
 import { listPluginHealth } from '@shadestack/core/services'
 import * as z from 'zod'
-import type { Ctx } from '../env'
-import { query } from '../input'
+import type { Ctx } from '../env.ts'
+import { query } from '../input.ts'
 
 /*
  * Plugins' health (routes/api.ts: /api/plugins/health; decision 0010 point 23): what SHADE measured beside each

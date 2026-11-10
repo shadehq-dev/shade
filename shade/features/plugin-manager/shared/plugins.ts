@@ -1,8 +1,8 @@
 import * as z from 'zod'
-import type { FieldDescriptor } from '../../entries/shared'
-import { RedirectTarget } from '../../paths/shared'
-import type { PluginTrustView } from './trust'
-import type { UntrustedPluginInfo } from './untrusted'
+import type { FieldDescriptor } from '../../entries/shared/index.ts'
+import { RedirectTarget } from '../../paths/shared/index.ts'
+import type { PluginTrustView } from './trust.ts'
+import type { UntrustedPluginInfo } from './untrusted.ts'
 
 /** A plugin of the catalog as the Plugins page sees it (decision 0007). */
 export interface PluginInfo {

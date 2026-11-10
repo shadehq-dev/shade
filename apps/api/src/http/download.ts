@@ -1,4 +1,4 @@
-import type { Ctx } from './env'
+import type { Ctx } from './env.ts'
 
 /**
  * The headers of a file to save (review API 18): `attachment` with its name as RFC 6266 asks, a plain fallback of

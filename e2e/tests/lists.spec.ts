@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { expectAccessible } from '../a11y'
+import { expect, test } from '../test.ts'
+import { expectAccessible } from '../a11y.ts'
 
 // The lists' shared pieces (frontend plan step 4): one empty state, a pager only with more than one page, and a failed
 // request shown as one, with a retry, instead of as an empty list. Both states meet WCAG 2.1 AA (decision 0016). On the

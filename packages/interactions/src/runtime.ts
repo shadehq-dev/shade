@@ -32,9 +32,9 @@
 import {
   bandConditions, CLICKABLE_INPUTS, computedOffsets, EASINGS, INTERACTION_ATTRIBUTE, InteractionError, MOTION_EVENT, MOTION_STORAGE_KEY, PAGE_INTERACTIONS_ID, PAUSE_MOTION_TAG,
   PLAYABLE_TRIGGERS, readPageInteractions, repeats, SELF_STARTED_TRIGGERS, totalTime, type PageInteraction, type PageInteractions, type PageKeyframe, type PageStep, type WidthBand
-} from './page-format'
+} from './page-format.ts'
 
-export * from './page-format'
+export * from './page-format.ts'
 
 /* -------------------------------------------------------------------------------------------------------------- */
 /* The runtime                                                                                                     */
@@ -210,7 +210,15 @@ class Run {
   private atOnce = false
   private forwardNext = true
 
-  constructor(private readonly host: InteractionHost, private readonly item: Prepared, private readonly from: Element | null) {}
+  private readonly host: InteractionHost
+  private readonly item: Prepared
+  private readonly from: Element | null
+
+  constructor(host: InteractionHost, item: Prepared, from: Element | null) {
+    this.host = host
+    this.item = item
+    this.from = from
+  }
 
   /** The elements of a target node nearest to the element that triggered, else every one on the page. */
   private find(node: string): Element[] {

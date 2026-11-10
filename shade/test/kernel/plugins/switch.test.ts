@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { isAvailable, isPluginOn, pluginOf, setPluginSwitch } from '../../../kernel/plugins/switch'
+import { isAvailable, isPluginOn, pluginOf, setPluginSwitch } from '../../../kernel/plugins/switch.ts'
 
 describe('pluginOf (architecture review, bug 4)', () => {
   afterEach(() => setPluginSwitch([], []))

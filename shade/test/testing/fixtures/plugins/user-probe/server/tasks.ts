@@ -1,7 +1,7 @@
 import { assignUserRole, inScope, parseInput, toIso, type PluginUser, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { asc } from 'drizzle-orm'
 import * as z from 'zod'
-import { userProbeTasks } from './places.sql'
+import { userProbeTasks } from './places.sql.ts'
 
 /*
  * Tasks per place, behind the probe's user roles (decision 0011): core lets only a user whose role gives `tasks.read`

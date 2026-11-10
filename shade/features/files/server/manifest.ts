@@ -1,6 +1,6 @@
 import type * as z from 'zod'
-import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/plugins/capabilities'
-import { FilesParamsSchema } from '../shared/capability'
+import { grewBy, linesWith, registerCapability, widerCapabilityData } from '../../../kernel/plugins/capabilities/index.ts'
+import { FilesParamsSchema } from '../shared/capability.ts'
 
 // The files capability (decision 0010 point 21): files registers the capability it gives (review foundation 3).
 type FilesParams = z.infer<typeof FilesParamsSchema>

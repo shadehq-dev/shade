@@ -1,9 +1,9 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
-import { pluginActor, systemActor, type Actor, type Via } from './actor'
-import type { Database, DbOrTx } from './db'
-import type { HookRunner } from './hooks'
-import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadTasks, WorkQueue } from './ports'
-import type { Vault } from './vault'
+import { pluginActor, systemActor, type Actor, type Via } from './actor.ts'
+import type { Database, DbOrTx } from './db/index.ts'
+import type { HookRunner } from './hooks.ts'
+import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadTasks, WorkQueue } from './ports.ts'
+import type { Vault } from './vault.ts'
 
 /**
  * First argument of every core service. Built per request by the API

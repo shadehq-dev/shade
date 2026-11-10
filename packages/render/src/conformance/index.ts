@@ -4,5 +4,5 @@
  * `normalizeHtml` of both with the fixture's HTML. The core's own HTML (`pageHtml`) is held to it too. `DEFERRED_FIXTURES`:
  * a static page's deferred server islands, its placeholders and the island route's answers (Next, Nuxt, SvelteKit).
  */
-export { CONFORMANCE_ISLAND_SECRET, DEFERRED_FIXTURES, FIXTURES, withoutTokens, type DeferredFixture, type Fixture } from './fixtures'
-export { normalizeHtml } from './normalize'
+export { CONFORMANCE_ISLAND_SECRET, DEFERRED_FIXTURES, FIXTURES, withoutTokens, type DeferredFixture, type Fixture } from './fixtures.ts'
+export { normalizeHtml } from './normalize.ts'

@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { e2eAuthFile } from '../servers'
+import { expect, test } from '../test.ts'
+import { e2eAuthFile } from '../servers.ts'
 
 /*
  * The entry screens, on the entry-probe fixture's collections (decision 0013: the built-in collections are forms

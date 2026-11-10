@@ -1,12 +1,12 @@
 /*
  * Run by plugin-modules.test.ts in its own Node process (module hooks don't run inside vitest):
- *   node --import tsx check-test-entries.ts <packages folder> [--no-hooks]
+ *   node check-test-entries.ts <packages folder> [--no-hooks]
  * Imports <folder>/helper/plugin.mjs, a stand-in for a server package that imports the SDK's testing entry by a
  * name put together at run time, and prints what it loaded or the error.
  */
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { registerPluginModules } from '../../../src/plugins/plugin-modules'
+import { registerPluginModules } from '../../../src/plugins/plugin-modules.ts'
 
 const [folder, flag] = process.argv.slice(2)
 if (flag !== '--no-hooks') registerPluginModules([folder!])

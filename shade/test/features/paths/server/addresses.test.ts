@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import { hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublishedAddress } from '../../../../features/paths/server/addresses'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
 
 const languages = { default: 'nl', visible: ['en'] }
 const at = (collection: string, id: string, locale: string, slug: string): PublishedAddress => ({

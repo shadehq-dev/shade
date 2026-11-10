@@ -1,15 +1,15 @@
 import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, liveChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
-import { fromElsewhere, siteRule } from '../middleware/origin'
-import { jsonOf, jsonOrNothing, sendsJson } from '../input'
+import { fromElsewhere, siteRule } from '../middleware/origin.ts'
+import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
 import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type * as z from 'zod'
-import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
-import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'
-import { liveStream, wantsLiveUpdates } from '../live'
-import { baseContext } from '../context'
-import type { AppEnv } from '../env'
-import { PROXY_SECRET_HEADER } from '../client-ip'
+import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
+import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection.ts'
+import { liveStream, wantsLiveUpdates } from '../live.ts'
+import { baseContext } from '../context.ts'
+import type { AppEnv } from '../env.ts'
+import { PROXY_SECRET_HEADER } from '../client-ip.ts'
 
 export type PluginAuth = PluginRouteAuthKind
 

@@ -2,8 +2,8 @@ import { fileURLToPath } from 'node:url'
 import { assertCan, untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
 import { definePlugin } from '@shadestack/core/plugins'
 // The collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
-import { POSTS } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing'
-import type { Actor } from './access-table'
+import { POSTS } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
+import type { Actor } from './access-table.ts'
 
 /*
  * What the route sweep (access-sweep.ts) calls the routes with: its own fixture plugins (a trusted one with an editor

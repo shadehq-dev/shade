@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { compileExpression, compileTemplate, jsString, type CompileOptions } from '../src/compile'
-import { ExpressionError } from '../src/errors'
-import { evaluate, type ScopeValues } from '../src/evaluate'
-import { parseFormula } from '../src/formula'
-import { createRuntime, type Runtime } from '../src/runtime'
-import { randomExpression, seeded } from './testing/helpers'
+import { compileExpression, compileTemplate, jsString, type CompileOptions } from '../src/compile.ts'
+import { ExpressionError } from '../src/errors.ts'
+import { evaluate, type ScopeValues } from '../src/evaluate.ts'
+import { parseFormula } from '../src/formula.ts'
+import { createRuntime, type Runtime } from '../src/runtime.ts'
+import { randomExpression, seeded } from './testing/helpers.ts'
 
 const parse = (formula: string) => {
   const parsed = parseFormula(formula)

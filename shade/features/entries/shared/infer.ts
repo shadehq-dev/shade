@@ -1,5 +1,5 @@
-import type { FieldDescriptor, ImageValue, JsonValueType, LinkValue, RichTextValue } from '../../../fields'
-import type { CollectionConfig } from './define'
+import type { FieldDescriptor, ImageValue, JsonValueType, LinkValue, RichTextValue } from '../../../fields/index.ts'
+import type { CollectionConfig } from './define.ts'
 
 /*
  * Type-level mapping from field descriptors to entry data, so `EntryData<typeof teamMembers>` is

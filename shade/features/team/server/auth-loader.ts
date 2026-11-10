@@ -1,5 +1,5 @@
-import type { AuthRefusal, TeamAuth } from './auth'
-import type { TeamAuthOptions } from './auth-common'
+import type { AuthRefusal, TeamAuth } from './auth.ts'
+import type { TeamAuthOptions } from './auth-common.ts'
 
 /*
  * The team's Better Auth (auth.ts), loaded when an instance is first made: Better Auth and its passkey plugin take about
@@ -8,11 +8,11 @@ import type { TeamAuthOptions } from './auth-common'
  * (its settings, which auth.ts reads too): the functions it is called through.
  */
 
-export * from './auth-common'
+export * from './auth-common.ts'
 export type { AuthRefusal, TeamAuth }
 
-let loaded: typeof import('./auth') | undefined
-const load = async () => loaded ??= await import('./auth')
+let loaded: typeof import('./auth.ts') | undefined
+const load = async () => loaded ??= await import('./auth.ts')
 
 /** Better Auth for editors (decision 0006; `teamBetterAuth` in auth.ts), imported on the first call. */
 export async function createTeamAuth(options: TeamAuthOptions): Promise<TeamAuth> {

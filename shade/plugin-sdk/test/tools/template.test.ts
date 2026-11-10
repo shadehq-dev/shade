@@ -2,11 +2,11 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { loadDevPlugins } from '../../../kernel/plugins/dev'
-import { validatePlugin } from '../../../kernel/plugins/loader'
-import { buildPluginPackage } from '../../tools/package'
-import { SHADE_VERSION } from '../../../kernel/version'
-import { createPluginRepository } from '../../tools/template'
+import { loadDevPlugins } from '../../../kernel/plugins/dev.ts'
+import { validatePlugin } from '../../../kernel/plugins/loader.ts'
+import { buildPluginPackage } from '../../tools/package.ts'
+import { SHADE_VERSION } from '../../../kernel/version.ts'
+import { createPluginRepository } from '../../tools/template.ts'
 
 // Inside the repository, so the new plugin's imports of the SDK resolve as they do in the workspace.
 const scratch = fileURLToPath(new URL('../../../.data/template-test', import.meta.url))

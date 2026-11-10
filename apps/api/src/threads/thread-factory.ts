@@ -1,6 +1,6 @@
 import { Worker, type ResourceLimits } from 'node:worker_threads'
 import type { ProcessThread, ProcessThreadSpec, ThreadFactory } from '@shadestack/core/services'
-import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } from './process-thread'
+import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } from './process-thread.ts'
 
 /*
  * The process supervisor's worker threads (decision 0010 point 16; plugin platform design §4.4): one
@@ -13,11 +13,11 @@ import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } fr
  */
 
 export interface NodeThreadFactoryOptions {
-  /** The worker thread entry: `process-thread.mjs` beside the built server, or its source under tsx. */
+  /** The worker thread entry: `process-thread.mjs` beside the built server, or its source in development (Node strips the types). */
   entry: URL
   /** What every thread gets besides its plugin, process and lease token: config values, never the environment. */
   workerData: Omit<ProcessThreadData, 'plugin' | 'process' | 'leaseToken'>
-  /** The threads' Node flags; by default the process's own, so a development server under tsx runs the source. */
+  /** The threads' Node flags; by default the process's own, so a development server runs the source too. */
   execArgv?: string[]
 }
 

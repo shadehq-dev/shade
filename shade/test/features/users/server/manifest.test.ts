@@ -1,9 +1,9 @@
 import { pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
-import type { ShadePlugin } from '../../../../kernel/plugins/define'
-import { capabilitiesBeyond, derivedCapabilities } from '../../../../kernel/plugins/capabilities'
-import { withRequirementsMet } from '../../../../kernel/plugins/requires'
-import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins'
+import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
+import { capabilitiesBeyond, derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
+import { withRequirementsMet } from '../../../../kernel/plugins/requires.ts'
+import { loadPlugins, setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins.ts'
 
 /*
  * The manifest's `users` (decision 0011), checked when a plugin loads and when `shade-plugin build` packages

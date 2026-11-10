@@ -1,13 +1,13 @@
-import { rebuildFrontends } from './frontends'
-import type { RebuildTrigger } from '../../../kernel/ports'
-import type { OutboundSeams } from '../../../kernel/outbound'
-import { systemActor } from '../../../kernel/actor'
-import { forPlugin, type ServiceContext } from '../../../kernel/context'
-import type { Database } from '../../../kernel/db'
-import { noopHooks } from '../../../kernel/hooks'
-import { SYSTEM_ACTOR_ID } from '../../audit/server'
-import { recordError } from '../../errors/server'
-import { rebuildTargets } from './rebuild'
+import { rebuildFrontends } from './frontends.ts'
+import type { RebuildTrigger } from '../../../kernel/ports.ts'
+import type { OutboundSeams } from '../../../kernel/outbound.ts'
+import { systemActor } from '../../../kernel/actor.ts'
+import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import type { Database } from '../../../kernel/db/index.ts'
+import { noopHooks } from '../../../kernel/hooks.ts'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
+import { recordError } from '../../errors/server/index.ts'
+import { rebuildTargets } from './rebuild.ts'
 
 // The rebuild port is the kernel's (kernel/ports.ts); `createRebuildTrigger` implements it.
 export type { RebuildTrigger }

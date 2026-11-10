@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { envFileProblem } from '../../src/env-file'
-import { main } from '../../src/console/new-env-file'
+import { envFileProblem } from '../../src/env-file.ts'
+import { main } from '../../src/console/new-env-file.ts'
 
 const scratch = mkdtempSync(join(tmpdir(), 'shade-env-new-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))

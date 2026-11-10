@@ -1,6 +1,6 @@
-import { pluginOfContext, type ServiceContext } from '../context'
-import type { ThreadTaskResult } from '../ports'
-import { loadedThreadTask } from './loader'
+import { pluginOfContext, type ServiceContext } from '../context.ts'
+import type { ThreadTaskResult } from '../ports.ts'
+import { loadedThreadTask } from './loader.ts'
 
 /*
  * Thread tasks (decision 0010 point 26): a trusted plugin runs one of its manifest's `threadTasks` in a worker thread

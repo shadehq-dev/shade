@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from 'vue'
-import type { ValidationIssue } from '../../../../kernel/common'
+import type { ValidationIssue } from '../../../../kernel/common.ts'
 
 /*
  * Server VALIDATION issues shown next to the fields they belong to. A form (EntryForm) provides the

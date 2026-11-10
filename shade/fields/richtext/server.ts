@@ -1,3 +1,3 @@
-import type { ServerFieldType } from '../server-types'
+import type { ServerFieldType } from '../server-types.ts'
 
 export const richtextServer: ServerFieldType = {}

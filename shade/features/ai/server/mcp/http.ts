@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { createMcpServer, type McpContextFactory, type McpServerOptions } from './server'
+import { createMcpServer, type McpContextFactory, type McpServerOptions } from './server.ts'
 
 /**
  * Handles one MCP Streamable HTTP request in stateless mode: a fresh server + transport per request

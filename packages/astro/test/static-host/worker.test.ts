@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { edgeFunctionFile, workerFile } from '../../src/static-host/files'
+import { edgeFunctionFile, workerFile } from '../../src/static-host/files.ts'
 import { forward } from '../../src/static-host/worker.js'
 
 const targets = { userApiUrl: 'https://api.example.com', siteServerUrl: 'https://node.example.com' }

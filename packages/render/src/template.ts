@@ -1,8 +1,8 @@
 import { evaluate, ExpressionError, isRecord, type PlainValue, type Runtime } from '@shadestack/expressions/evaluation'
-import { attributeValue, type LinkResolver, type MediaResolver } from './attributes'
-import { limitError, RENDER_LIMITS, type RenderBudget } from './limits'
-import { HANDLER_ATTRIBUTE, type LiveValue, type ResolvedNode, type TemplateEvent, type TemplateNode } from './resolved'
-import { isRichText, richTextNodes } from './richtext'
+import { attributeValue, type LinkResolver, type MediaResolver } from './attributes.ts'
+import { limitError, RENDER_LIMITS, type RenderBudget } from './limits.ts'
+import { HANDLER_ATTRIBUTE, type LiveValue, type ResolvedNode, type TemplateEvent, type TemplateNode } from './resolved.ts'
+import { isRichText, richTextNodes } from './richtext.ts'
 
 /*
  * Evaluating a template (resolved.ts): what a client island shows for its state, and what a deferred server island

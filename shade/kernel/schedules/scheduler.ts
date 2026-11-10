@@ -1,7 +1,7 @@
-import { asPlugin, inTransaction, type ServiceContext } from '../context'
-import type { Leases } from '../ports'
-import { systemClock, type CoordinationClock } from '../coordination/leases'
-import { nextRun, timeZoneProblem, type CronSchedule } from './cron'
+import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import type { Leases } from '../ports.ts'
+import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
+import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
 
 /*
  * The scheduler (decision 0010 points 16 and 17; plugin platform design §4.5, §4.8): runs core's and plugins' schedules

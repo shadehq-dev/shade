@@ -4,14 +4,14 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { desc } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createLocalFiles } from '../../features/media/server/files'
-import { forPlugin, type ServiceContext } from '../../kernel/context'
-import { pluginActor, type Actor } from '../../kernel/actor'
-import { setCustomRoles } from '../../kernel/permissions'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing'
-import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../test/testing/fixtures/plugins/entry-probe/testing'
-import * as tables from '../../exports/tables'
-import { resolveDataSource } from '../../features/data/server/sources'
+import { createLocalFiles } from '../../features/media/server/files/index.ts'
+import { forPlugin, type ServiceContext } from '../../kernel/context.ts'
+import { pluginActor, type Actor } from '../../kernel/actor.ts'
+import { setCustomRoles } from '../../kernel/permissions.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
+import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../test/testing/fixtures/plugins/entry-probe/testing.ts'
+import * as tables from '../../exports/tables.ts'
+import { resolveDataSource } from '../../features/data/server/sources.ts'
 import {
   actAsPlugin,
   createEntry,
@@ -27,7 +27,7 @@ import {
   uploadMedia,
   type DataSource,
   type ServiceContext as SdkContext
-} from '../server'
+} from '../server.ts'
 
 /*
  * The SDK's content services (decision 0008) are core's own: a plugin acting as itself may do exactly what its

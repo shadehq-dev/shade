@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { TEST_DATABASE_URL } from '../../kernel/db/testing'
-import { definePlugin } from '../../kernel/plugins/define'
-import { callService } from '../server'
-import { fakeServiceHost, testInstance, type TestInstance } from '../testing'
+import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
+import { definePlugin } from '../../kernel/plugins/define.ts'
+import { callService } from '../server.ts'
+import { fakeServiceHost, testInstance, type TestInstance } from '../testing.ts'
 
 /*
  * The testing entry's `fakeServiceHost` (decision 0024, shade-services plan step H6): a plugin's tests call the

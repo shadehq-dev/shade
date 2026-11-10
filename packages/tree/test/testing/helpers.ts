@@ -1,8 +1,8 @@
 import { expressionParts, parseFormula, printFormula } from '@shadestack/expressions'
-import type { Expression, ExpressionChecker } from '../../src/expression'
-import type { AttributeLiteral, ElementNode, NodeTree, TextNode, TreeNode } from '../../src/nodes'
-import { SCHEMA_VERSION } from '../../src/nodes'
-import type { Translated, Value } from '../../src/values'
+import type { Expression, ExpressionChecker } from '../../src/expression.ts'
+import type { AttributeLiteral, ElementNode, NodeTree, TextNode, TreeNode } from '../../src/nodes.ts'
+import { SCHEMA_VERSION } from '../../src/nodes.ts'
+import type { Translated, Value } from '../../src/values.ts'
 
 // Builders for the package's tests: short trees that read like the HTML they stand for.
 

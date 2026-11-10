@@ -1,2 +1,2 @@
-export * from '../../shared/plan'
-export * from './render'
+export * from '../../shared/plan.ts'
+export * from './render.ts'

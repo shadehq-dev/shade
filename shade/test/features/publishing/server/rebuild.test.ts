@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { forPlugin, type ServiceContext } from '../../../../kernel/context'
-import { pluginActor, serviceActor } from '../../../../kernel/actor'
-import { resetPermissions, setPluginGrants } from '../../../../kernel/permissions'
-import { requestRebuild } from '../../../../features/publishing/server/rebuild'
+import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
+import { pluginActor, serviceActor } from '../../../../kernel/actor.ts'
+import { resetPermissions, setPluginGrants } from '../../../../kernel/permissions.ts'
+import { requestRebuild } from '../../../../features/publishing/server/rebuild.ts'
 
 /*
  * A plugin asks for a rebuild after a change of its own (decision 0013): gathered with every other request by the

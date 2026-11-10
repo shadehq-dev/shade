@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { DbOrTx } from '../../../../kernel/db'
-import { findMediaUsers, hasContent, usageSources, registerContentCheck, registerMediaUsers, type MediaUser } from '../../../../features/usage/server/usage'
+import type { DbOrTx } from '../../../../kernel/db/index.ts'
+import { findMediaUsers, hasContent, usageSources, registerContentCheck, registerMediaUsers, type MediaUser } from '../../../../features/usage/server/usage.ts'
 
 const db = {} as DbOrTx
 const user = (collection: string, id: string): MediaUser => ({ collection, id, title: id, in: ['latest'], locations: ['image'] })
@@ -23,7 +23,7 @@ describe('usage (decision 0004)', () => {
   })
 
   it('has the answers of the entries part once SHADE has loaded', async () => {
-    await import('../../../../exports/core')
+    await import('../../../../exports/core.ts')
     expect(usageSources()).toMatchObject({ mediaUsers: expect.arrayContaining(['entries']), contentChecks: expect.arrayContaining(['entries']) })
     // Loading all of core takes seconds when other test runs share the machine (test slots, platform plan step 0).
   }, 30_000)

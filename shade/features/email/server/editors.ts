@@ -1,4 +1,4 @@
-import type { DbOrTx } from '../../../kernel/db'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /*
  * What email asks of users without importing them (decision 0004; users registers at load): the admin language an

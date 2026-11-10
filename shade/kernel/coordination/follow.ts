@@ -1,5 +1,5 @@
-import type { Messages, ShadeChannel, ShadeMessage } from '../ports'
-import { systemClock, type CoordinationClock } from './leases'
+import type { Messages, ShadeChannel, ShadeMessage } from '../ports.ts'
+import { systemClock, type CoordinationClock } from './leases.ts'
 
 /*
  * Messages replacing polling (decision 0003 point 3; plugin platform design §4.7). A container that changes something

@@ -13,10 +13,10 @@
  * Browser-safe: no server imports; the definitions' schemas come from the features that register them.
  */
 
-export { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityAllowedFor, type CapabilityData, type CapabilityDefinition, type CapabilityEntry, type CapabilityEnvironment, type CapabilityName, type CapabilityNeed, type CapabilityOrchestrator, type CapabilityRefusalReason, type CapabilitySkipReason, type CapabilityValidation, type PluginCapabilities, type ProcessParams, type QueueParams, type ResolvedCapabilities, type ResolvedCapability, type SideContainerParams } from './types'
-export { capabilityDefinition, capabilityNames, grewBy, registerCapability } from './registry'
-export { derivedCapabilities, derivedLinesOf, linesWith, routeLine, scheduleLine } from './lines'
-export { capabilitiesBeyond, capabilityDeclarationProblems, describeCapabilities, hasCapabilities, missingCapabilityMessages, resolveCapabilities } from './resolve'
-export { DEFAULT_CAPABILITY_ENVIRONMENT, capabilityProblems, dataProblems, judgeCapability, validateCapabilities, type CapabilityVerdict } from './judge'
-export { asksForMore, capabilityRefusal, networkRefusal, settingsOfCapabilities, widerCapabilityData, type NetworkRefusalReason } from './updates'
-export { capabilityWords, pluginOf, requireCapability, requirePluginCapability, setCapabilityCheck, type CapabilityCheck } from './run-time'
+export { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityAllowedFor, type CapabilityData, type CapabilityDefinition, type CapabilityEntry, type CapabilityEnvironment, type CapabilityName, type CapabilityNeed, type CapabilityOrchestrator, type CapabilityRefusalReason, type CapabilitySkipReason, type CapabilityValidation, type PluginCapabilities, type ProcessParams, type QueueParams, type ResolvedCapabilities, type ResolvedCapability, type SideContainerParams } from './types.ts'
+export { capabilityDefinition, capabilityNames, grewBy, registerCapability } from './registry.ts'
+export { derivedCapabilities, derivedLinesOf, linesWith, routeLine, scheduleLine } from './lines.ts'
+export { capabilitiesBeyond, capabilityDeclarationProblems, describeCapabilities, hasCapabilities, missingCapabilityMessages, resolveCapabilities } from './resolve.ts'
+export { DEFAULT_CAPABILITY_ENVIRONMENT, capabilityProblems, dataProblems, judgeCapability, validateCapabilities, type CapabilityVerdict } from './judge.ts'
+export { asksForMore, capabilityRefusal, networkRefusal, settingsOfCapabilities, widerCapabilityData, type NetworkRefusalReason } from './updates.ts'
+export { capabilityWords, pluginOf, requireCapability, requirePluginCapability, setCapabilityCheck, type CapabilityCheck } from './run-time.ts'

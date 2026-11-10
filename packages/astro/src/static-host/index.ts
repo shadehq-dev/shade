@@ -3,10 +3,10 @@ import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSiteClient } from '@shadestack/client/render'
-import { EDGE_FUNCTION_PATH, edgeFunctionFile, headersFile, LANGUAGE_FOLDER, redirectsFile, routesFile, STATIC_HOSTS, targetOrigin, workerFile, type StaticHostName } from './files'
+import { EDGE_FUNCTION_PATH, edgeFunctionFile, headersFile, LANGUAGE_FOLDER, redirectsFile, routesFile, STATIC_HOSTS, targetOrigin, workerFile, type StaticHostName } from './files.ts'
 import type { ForwardTargets } from './worker.js'
 
-export { STATIC_HOSTS, type StaticHostName } from './files'
+export { STATIC_HOSTS, type StaticHostName } from './files.ts'
 
 export interface StaticHostOptions {
   host: StaticHostName

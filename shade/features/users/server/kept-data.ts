@@ -1,9 +1,9 @@
 import { eq, inArray, lt } from 'drizzle-orm'
-import { toIso } from '../../../kernel/service-helpers'
-import { registerPersonalData } from '../../privacy/server'
-import { registerRetention } from '../../retention/server'
-import { userMemberships, userSessions, userVerifications, users } from './users.sql'
-import './account-table'
+import { toIso } from '../../../kernel/service-helpers.ts'
+import { registerPersonalData } from '../../privacy/server/index.ts'
+import { registerRetention } from '../../retention/server/index.ts'
+import { userMemberships, userSessions, userVerifications, users } from './users.sql.ts'
+import './account-table.ts'
 
 /*
  * What user accounts keep about users, and for how long (decisions 0006, 0018). Registered by users

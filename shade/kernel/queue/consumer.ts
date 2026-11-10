@@ -1,6 +1,6 @@
-import { systemClock, type CoordinationClock } from '../coordination/leases'
-import { BACKOFF_JITTER, backoffDelay } from '../backoff'
-import type { QueuedJob, WorkQueue } from '../ports'
+import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
+import { BACKOFF_JITTER, backoffDelay } from '../backoff.ts'
+import type { QueuedJob, WorkQueue } from '../ports.ts'
 
 /*
  * The queue consumer (decision 0010 points 16 and 19; plugin platform design §4.6): runs queued jobs on the worker

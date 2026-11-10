@@ -1,6 +1,6 @@
 import { isRecord, LINK_SCHEMES, urlProblem, type PlainValue } from '@shadestack/expressions/evaluation'
 import type { ComponentProperty } from '@shadestack/tree'
-import { isRichText } from './richtext'
+import { isRichText } from './richtext.ts'
 
 /*
  * A component property's value as a binding gave it, held to the property's declared type (decision 0017). The save

@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import type { BaseField } from '../base'
-import type { SharedFieldType } from '../types'
+import type { BaseField } from '../base.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export interface SelectOption<V extends string = string> {
   label: string

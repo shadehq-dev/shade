@@ -1,5 +1,5 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual, type ScryptOptions } from 'node:crypto'
-import { serviceUnavailable } from '../../../kernel/errors'
+import { serviceUnavailable } from '../../../kernel/errors.ts'
 
 /**
  * Password and token hashing.

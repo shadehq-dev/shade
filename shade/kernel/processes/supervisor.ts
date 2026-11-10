@@ -1,8 +1,8 @@
-import type { ServiceContext } from '../context'
-import type { ProcessParams } from '../plugins/capabilities'
-import type { Lease, Leases } from '../ports'
-import { systemClock, type CoordinationClock } from '../coordination/leases'
-import { backoffDelay } from '../backoff'
+import type { ServiceContext } from '../context.ts'
+import type { ProcessParams } from '../plugins/capabilities/index.ts'
+import type { Lease, Leases } from '../ports.ts'
+import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
+import { backoffDelay } from '../backoff.ts'
 
 /*
  * The process supervisor (decision 0010 point 16; plugin platform design §4.4, §4.5): runs plugins' processes on the

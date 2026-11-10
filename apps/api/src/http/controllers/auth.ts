@@ -15,13 +15,13 @@ import {
   updateOwnProfile,
   verifyTwoFactor
 } from '@shadestack/core/services'
-import { LIMITS } from '../limits'
+import { LIMITS } from '../limits.ts'
 import { ChangePasswordInput, ConfirmEmailChangeInput, ForgotPasswordInput, LoginInput, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput, UpdateOwnProfileInput } from '@shadestack/core/schema'
 import type { Next } from 'hono'
-import type { Ctx } from '../env'
-import { body } from '../input'
-import { forwardAuthHeaders, requestMeta } from '../middleware/auth'
-import { applyRateLimit } from '../middleware/protection'
+import type { Ctx } from '../env.ts'
+import { body } from '../input.ts'
+import { forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
+import { applyRateLimit } from '../middleware/protection.ts'
 
 /** Ten attempts per IP per quarter hour: enough for typos, too few for guessing. */
 const signInLimit = (c: Ctx, name: string) => applyRateLimit(c, { ...LIMITS.teamSignIn, name })

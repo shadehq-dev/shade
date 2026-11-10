@@ -1,8 +1,8 @@
 import { lt, sql } from 'drizzle-orm'
-import { toIso } from '../../../kernel/service-helpers'
-import { registerPersonalData } from '../../privacy/server'
-import { registerRetention } from '../../retention/server'
-import { formSubmissions } from './forms.sql'
+import { toIso } from '../../../kernel/service-helpers.ts'
+import { registerPersonalData } from '../../privacy/server/index.ts'
+import { registerRetention } from '../../retention/server/index.ts'
+import { formSubmissions } from './forms.sql.ts'
 
 /*
  * What forms keep about people, and for how long (decision 0018): the submissions. Registered by forms itself

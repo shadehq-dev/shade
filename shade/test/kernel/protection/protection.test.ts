@@ -1,9 +1,9 @@
 import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing'
-import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory'
-import type { Counters } from '../../../kernel/ports'
-import { abandonIdempotent, finishIdempotent, hitRateLimit, IDEMPOTENCY_TTL_MS, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
+import type { Counters } from '../../../kernel/ports.ts'
+import { abandonIdempotent, finishIdempotent, hitRateLimit, IDEMPOTENCY_TTL_MS, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection.ts'
 
 describe('verifyHmacSignature', () => {
   const body = '{"id":"tr_123"}'

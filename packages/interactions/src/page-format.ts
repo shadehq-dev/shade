@@ -157,8 +157,10 @@ export type InteractionErrorCode
 
 export class InteractionError extends Error {
   override readonly name = 'InteractionError'
-  constructor(readonly code: InteractionErrorCode, message: string, cause?: unknown) {
+  readonly code: InteractionErrorCode
+  constructor(code: InteractionErrorCode, message: string, cause?: unknown) {
     super(message, cause === undefined ? undefined : { cause })
+    this.code = code
   }
 }
 

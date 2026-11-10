@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkPage, each, el, entry, iff, issuesOf, lit, prop, slot, txt, use } from './testing/helpers'
+import { checkPage, each, el, entry, iff, issuesOf, lit, prop, slot, txt, use } from './testing/helpers.ts'
 
 const h = (level: number, text: string, id?: string) => el(`h${level}`, {}, [txt(text)], id ? { id } : {})
 const main = (...nodes: Parameters<typeof el>[2] & object) => [el('main', {}, nodes)]

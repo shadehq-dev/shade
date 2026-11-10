@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig, REDIS_URL_MISSING, redisUrlProblem } from '../src/config'
+import { loadConfig, REDIS_URL_MISSING, redisUrlProblem } from '../src/config.ts'
 
 /** What loadConfig prints before it exits, for an environment it refuses. */
 function refusal(env: NodeJS.ProcessEnv): string[] {

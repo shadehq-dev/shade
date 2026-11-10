@@ -1,6 +1,6 @@
 import type { S3ClientConfig } from '@aws-sdk/client-s3'
-import { validation } from '../../../../kernel/errors'
-import type { FilesDriver } from './types'
+import { validation } from '../../../../kernel/errors.ts'
+import type { FilesDriver } from './types.ts'
 
 export interface S3FilesOptions {
   bucket: string

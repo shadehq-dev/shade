@@ -1,8 +1,8 @@
-import type { ShadePlugin } from '../define'
-import { isPlainObject } from '../user-roles'
-import { normalLines, normalValue } from './lines'
-import { capabilityDefinition, capabilityNames } from './registry'
-import type { ResolvedCapabilities } from './types'
+import type { ShadePlugin } from '../define.ts'
+import { isPlainObject } from '../user-roles.ts'
+import { normalLines, normalValue } from './lines.ts'
+import { capabilityDefinition, capabilityNames } from './registry.ts'
+import type { ResolvedCapabilities } from './types.ts'
 
 /**
  * What is wrong with a declaration's shape, before trust: not an object, a capability this SHADE doesn't know, a

@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { loadConfig } from '../config'
-import { apiDocument } from '../http/openapi'
+import { loadConfig } from '../config.ts'
+import { apiDocument } from '../http/openapi.ts'
 
 /**
  * The OpenAPI document of the versioned API, core's routes only (no plugins), as the docs site publishes it:

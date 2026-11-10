@@ -3,11 +3,11 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import type { RedisPorts } from '../../src/redis/driver'
-import { memoryRedis } from '../testing/redis'
-import { baseContext } from '../../src/http/context'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import type { RedisPorts } from '../../src/redis/driver.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { baseContext } from '../../src/http/context.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * A user's link to choose a password (decision 0006): the reset email, also the one an admin sends from the

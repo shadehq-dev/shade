@@ -1,7 +1,7 @@
-import type { FocalPoint, MediaVariant } from '../shared/media'
+import type { FocalPoint, MediaVariant } from '../shared/media.ts'
 import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../kernel/db/columns'
-import { teamMembers } from '../../team/server'
+import { createdAt, id } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../team/server/index.ts'
 
 export const media = pgTable('media', {
   id: id(),

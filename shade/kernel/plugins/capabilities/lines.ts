@@ -1,8 +1,8 @@
-import { routeAuthKind, routeUserAbility, type ShadePlugin } from '../define'
-import { manifestParts } from '../manifest-parts'
-import { isPlainObject, sharedUserRolesOf } from '../user-roles'
-import { capabilityNames } from './registry'
-import type { CapabilityName, ResolvedCapabilities } from './types'
+import { routeAuthKind, routeUserAbility, type ShadePlugin } from '../define.ts'
+import { manifestParts } from '../manifest-parts.ts'
+import { isPlainObject, sharedUserRolesOf } from '../user-roles.ts'
+import { capabilityNames } from './registry.ts'
+import type { CapabilityName, ResolvedCapabilities } from './types.ts'
 
 /**
  * A route as an `http` line: `GET /hello (public)`, `GET /mine (user)`, `GET /tasks (user: tasks.read)`,

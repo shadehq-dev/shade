@@ -1,6 +1,6 @@
-import { expect, test } from '../test'
-import { toasts } from '../helpers'
-import { headingOf, headingTree } from '../content'
+import { expect, test } from '../test.ts'
+import { toasts } from '../helpers.ts'
+import { headingOf, headingTree } from '../content.ts'
 
 test('reviews a change an AI client made over MCP, and reverts it', async ({ page }) => {
   const stamp = Date.now()

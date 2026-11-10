@@ -1,7 +1,7 @@
-import type { DataResult } from '../features/data/shared'
-import type { EntryFilter, PublishedEntry } from '../features/entries/shared'
-import type { PublishedMedia, PublishedSiteData } from '../features/publishing/shared'
-import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../kernel/common'
+import type { DataResult } from '../features/data/shared/index.ts'
+import type { EntryFilter, PublishedEntry } from '../features/entries/shared/index.ts'
+import type { PublishedMedia, PublishedSiteData } from '../features/publishing/shared/index.ts'
+import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../kernel/common.ts'
 
 export interface ShadeClientOptions {
   /** SHADE's base URL, e.g. `https://admin.example.com` (no trailing slash needed). */
@@ -15,14 +15,15 @@ export interface ShadeClientOptions {
 /** Error thrown for every non-2xx response. `code` is set when SHADE returned an `ApiErrorBody`. */
 export class ShadeApiError extends Error {
   override readonly name = 'ShadeApiError'
+  readonly status: number
+  readonly code: ErrorCode | undefined
+  readonly issues: ValidationIssue[] | undefined
 
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly code?: ErrorCode,
-    readonly issues?: ValidationIssue[]
-  ) {
+  constructor(status: number, message: string, code?: ErrorCode, issues?: ValidationIssue[]) {
     super(message)
+    this.status = status
+    this.code = code
+    this.issues = issues
   }
 
   get isNotFound(): boolean {

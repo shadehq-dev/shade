@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Messages } from '../../../kernel/ports'
-import { announce, follow, SAFETY_REREAD_MS, type RereadCause } from '../../../kernel/coordination/follow'
-import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory'
+import type { Messages } from '../../../kernel/ports.ts'
+import { announce, follow, SAFETY_REREAD_MS, type RereadCause } from '../../../kernel/coordination/follow.ts'
+import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 
 /*
  * Messages replacing polling (decision 0003 point 3; plugin platform design §4.7, §8), on the memory ports with a test

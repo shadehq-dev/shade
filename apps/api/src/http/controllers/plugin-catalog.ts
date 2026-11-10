@@ -11,10 +11,10 @@ import {
   uninstallPlugin,
   updatePluginSettings
 } from '@shadestack/core/services'
-import { downloadJson } from '../download'
+import { downloadJson } from '../download.ts'
 import { SetPluginEnabledInput, TurnOffPluginInput, UninstallPluginInput, UpdatePluginSettingsInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param } from '../input.ts'
 
 const stamp = () => new Date().toISOString().slice(0, 10)
 

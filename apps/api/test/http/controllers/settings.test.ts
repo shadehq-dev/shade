@@ -2,9 +2,9 @@ import { readSiteSettings, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { AppEnv } from '../../../src/http/env'
-import { onError } from '../../../src/http/errors'
-import * as settings from '../../../src/http/controllers/settings'
+import type { AppEnv } from '../../../src/http/env.ts'
+import { onError } from '../../../src/http/errors.ts'
+import * as settings from '../../../src/http/controllers/settings.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('PATCH /api/settings', () => {
   let test: TestDatabase

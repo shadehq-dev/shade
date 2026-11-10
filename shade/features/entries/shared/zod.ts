@@ -1,9 +1,9 @@
-import type { EntrySchemaMode, FieldDescriptor } from '../../../fields'
-import { fieldType } from '../../../fields'
-import { Id } from '../../../kernel/common'
+import type { EntrySchemaMode, FieldDescriptor } from '../../../fields/index.ts'
+import { fieldType } from '../../../fields/index.ts'
+import { Id } from '../../../kernel/common.ts'
 import * as z from 'zod'
-import type { CollectionConfig } from './define'
-import type { InferFields } from './infer'
+import type { CollectionConfig } from './define.ts'
+import type { InferFields } from './infer.ts'
 
 // Field types validate in these modes (decision 0005); here for the engine's own callers.
 export type { EntrySchemaMode }

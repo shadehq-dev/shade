@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { builtinCollections } from '@shadestack/core/collections'
-import { definitionTexts as textsOf } from '../../../../shade/plugin-sdk/tools/texts'
-import { featureLocaleDirs } from '../testing/locales'
+import { definitionTexts as textsOf } from '../../../../shade/plugin-sdk/tools/texts.ts'
+import { featureLocaleDirs } from '../testing/locales.ts'
 
 /** Every text a core definition shows in the admin, except translation keys. */
 const definitionTexts = () => textsOf(builtinCollections)

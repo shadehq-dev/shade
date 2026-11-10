@@ -1,10 +1,10 @@
-import type { ShadePlugin } from '../define'
-import type { PluginTrustLevel } from '../trust'
-import { isPlainObject } from '../user-roles'
-import { resolveCapabilities, capabilityDeclarationProblems } from './resolve'
-import { capabilityDefinition, capabilityNames, isCapabilityName } from './registry'
-import type { CapabilityEnvironment, CapabilitySkipReason, CapabilityName, CapabilityValidation, ResolvedCapabilities, ResolvedCapability } from './types'
-import { capabilityRefusal } from './updates'
+import type { ShadePlugin } from '../define.ts'
+import type { PluginTrustLevel } from '../trust.ts'
+import { isPlainObject } from '../user-roles.ts'
+import { resolveCapabilities, capabilityDeclarationProblems } from './resolve.ts'
+import { capabilityDefinition, capabilityNames, isCapabilityName } from './registry.ts'
+import type { CapabilityEnvironment, CapabilitySkipReason, CapabilityName, CapabilityValidation, ResolvedCapabilities, ResolvedCapability } from './types.ts'
+import { capabilityRefusal } from './updates.ts'
 
 /** This instance as `validateCapabilities` sees it when nothing else is known: no orchestrator. */
 export const DEFAULT_CAPABILITY_ENVIRONMENT: CapabilityEnvironment = { orchestrator: 'none' }

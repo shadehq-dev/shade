@@ -14,8 +14,8 @@ import {
 } from '@shadestack/core/services'
 import { CreateEntryInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput } from '@shadestack/core/schema'
 import * as z from 'zod'
-import type { Ctx } from '../env'
-import { body, param, query } from '../input'
+import type { Ctx } from '../env.ts'
+import { body, param, query } from '../input.ts'
 
 const RestoreBody = z.object({ baseVersionId: Id.nullable() })
 /** `locale`: read in one of the site's other languages (decision 0005); default: the default language. */

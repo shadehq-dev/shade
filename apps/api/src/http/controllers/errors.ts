@@ -1,13 +1,13 @@
 import { forbidden, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules } from '@shadestack/core/services'
-import { LIMITS } from '../limits'
+import { LIMITS } from '../limits.ts'
 import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
 import type { MiddlewareHandler } from 'hono'
-import { baseContext } from '../context'
-import { limitBody } from '../middleware/body-limit'
-import { originGuard, siteRule } from '../middleware/origin'
-import { applyRateLimit } from '../middleware/protection'
-import type { AppEnv, Ctx } from '../env'
-import { body, param, query } from '../input'
+import { baseContext } from '../context.ts'
+import { limitBody } from '../middleware/body-limit.ts'
+import { originGuard, siteRule } from '../middleware/origin.ts'
+import { applyRateLimit } from '../middleware/protection.ts'
+import type { AppEnv, Ctx } from '../env.ts'
+import { body, param, query } from '../input.ts'
 
 /** The error log and security alerts (routes/api.ts: /api/errors; decision 0019). Admins only (`errors.read`). */
 export const index = async (c: Ctx) => c.json(await listErrors(c.var.ctx, query(c, ErrorListQuery)))

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { ShadePlugin } from './define'
+import type { ShadePlugin } from './define.ts'
 
 /*
  * Contributions (decision 0009, the plugins' starter components): a plugin hands data to another plugin by name,

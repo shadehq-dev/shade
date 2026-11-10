@@ -1,5 +1,5 @@
 import { backgroundWorkStatus } from '@shadestack/core/services'
-import type { Ctx } from '../env'
+import type { Ctx } from '../env.ts'
 
 /**
  * Whether background work runs (routes/api.ts: GET /api/health/worker; decision 0002 point 3): the admin's error on

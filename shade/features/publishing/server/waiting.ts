@@ -1,8 +1,8 @@
 import { and, eq, isNotNull } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db'
-import { releaseItems, releases } from './releases.sql'
-import { reviewRequests } from './reviews.sql'
-import { scheduledPublications } from './schedules.sql'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { releaseItems, releases } from './releases.sql.ts'
+import { reviewRequests } from './reviews.sql.ts'
+import { scheduledPublications } from './schedules.sql.ts'
 
 /**
  * The versions of an entry that are waiting to be published (`@shadestack/plugin-sdk/server`, decision 0013): the

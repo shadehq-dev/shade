@@ -1,5 +1,5 @@
 import { isRecord, LINK_SCHEMES, type Runtime } from '@shadestack/expressions/evaluation'
-import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved'
+import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved.ts'
 
 /*
  * Rich text (a rich text property or field: the editor's document JSON) as resolved elements, built from the

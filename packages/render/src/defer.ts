@@ -1,4 +1,4 @@
-import type { ResolvedNode } from './resolved'
+import type { ResolvedNode } from './resolved.ts'
 
 /*
  * Deferred server islands outside Astro (decision 0017): a static page's placeholder carries its payload sealed

@@ -1,15 +1,15 @@
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { generatePluginKeys } from '../../shade/features/plugin-manager/server/signatures'
-import { buildPluginPackage, signPluginPackage } from '../../shade/plugin-sdk/tools/package'
+import { generatePluginKeys } from '../../shade/features/plugin-manager/server/signatures.ts'
+import { buildPluginPackage, signPluginPackage } from '../../shade/plugin-sdk/tools/package.ts'
 
 /*
  * Makes the e2e tests' server packages, `dev-probe-0.0.1`, `dev-probe-0.0.2` and `dev-probe-0.0.3` (which can do more:
  * a route for users, decision 0011, and grants for its own actor, decision 0008, so its consent asks
  * again), from
  * shade/test/testing/fixtures/plugins/package-probe, signed with a new key whose private half is not kept:
- *   pnpm --filter @shadestack/e2e exec node --import tsx fixtures/make-packages.ts
+ *   pnpm --filter @shadestack/e2e exec node fixtures/make-packages.ts
  * Then put the printed public key in e2e/fixtures/trusted-keys.ts (PACKAGE_TEST_KEY).
  * Remade on 4 November 2026 (the refinement review) as `shade-plugin build` makes them, with their signed
  * capabilities declaration and uses.

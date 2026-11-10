@@ -1,5 +1,5 @@
-import type { RelationField } from './shared'
-import type { ServerFieldType } from '../server-types'
+import type { RelationField } from './shared.ts'
+import type { ServerFieldType } from '../server-types.ts'
 
 /** A single relation is the `<name>_id` column; many relations live in a join table, which the engine handles. */
 export const relationServer: ServerFieldType<RelationField> = {

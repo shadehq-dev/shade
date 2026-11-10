@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { changedFields, diffTrees, summarizeChanges } from '../src/diff'
-import type { TreeNode } from '../src/nodes'
-import { insertNode, moveNode, removeNode, updateNode } from '../src/operations'
-import { bound, el, lit, text, tree } from './testing/helpers'
+import { changedFields, diffTrees, summarizeChanges } from '../src/diff.ts'
+import type { TreeNode } from '../src/nodes.ts'
+import { insertNode, moveNode, removeNode, updateNode } from '../src/operations.ts'
+import { bound, el, lit, text, tree } from './testing/helpers.ts'
 
 const base = () => tree(
   el('section', { id: 'intro' }, [

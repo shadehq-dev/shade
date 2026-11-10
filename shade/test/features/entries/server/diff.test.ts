@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch'
-import { diffEntryData } from '../../../../features/entries/server/diff'
-import { registerFieldCheck, unregisterFieldChecks } from '../../../../features/entries/server/field-checks'
-import type { FieldDescriptor } from '../../../../fields'
-import { cardCheck } from '../../../testing/fixtures/plugins/entry-probe/server/cards'
-import { contentCheck } from '../../../testing/fixtures/plugins/entry-probe/server/content'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { diffEntryData } from '../../../../features/entries/server/diff.ts'
+import { registerFieldCheck, unregisterFieldChecks } from '../../../../features/entries/server/field-checks.ts'
+import type { FieldDescriptor } from '../../../../fields/index.ts'
+import { cardCheck } from '../../../testing/fixtures/plugins/entry-probe/server/cards.ts'
+import { contentCheck } from '../../../testing/fixtures/plugins/entry-probe/server/content.ts'
 
 const fields: FieldDescriptor[] = [
   { kind: 'text', name: 'title', label: 'Title' },

@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { e2eAuthFile } from '../servers'
+import { expect, test } from '../test.ts'
+import { e2eAuthFile } from '../servers.ts'
 
 test.describe('admin language', () => {
   // A fresh browser context per test, so the language cookie never leaks into other tests.

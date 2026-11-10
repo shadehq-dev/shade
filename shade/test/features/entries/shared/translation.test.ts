@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { FieldDescriptor } from '../../../../fields'
-import { toTranslation } from '../../../../features/entries/shared/translation'
+import type { FieldDescriptor } from '../../../../fields/index.ts'
+import { toTranslation } from '../../../../features/entries/shared/translation.ts'
 
 const fields: FieldDescriptor[] = [
   { kind: 'text', name: 'title', label: 'Title' },

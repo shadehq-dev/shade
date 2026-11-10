@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 test('an admin sets how long data is kept, never below the minimum', async ({ page }) => {
   await page.goto('/settings')

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { noopHooks } from '../../../../kernel/hooks'
-import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions'
-import { createEntry } from '../../../../features/entries/server/collections'
-import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { getLanguages, updateSettings } from '../../../../features/settings/server/settings'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
+import { createEntry } from '../../../../features/entries/server/collections.ts'
+import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { getLanguages, updateSettings } from '../../../../features/settings/server/settings.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('site languages', () => {
   let test: TestDatabase

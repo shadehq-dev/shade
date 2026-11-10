@@ -1,11 +1,11 @@
 import { and, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
-import { toIso } from '../../../kernel/service-helpers'
-import { setEditorLanguages } from '../../email/server'
-import { registerPersonalData } from '../../privacy/server'
-import { registerRetention } from '../../retention/server'
-import { auditLog } from '../../audit/server'
-import { apiTokens, authSessions, authVerifications } from './team.sql'
-import { teamMembers } from '../../../kernel/identity/identity.sql'
+import { toIso } from '../../../kernel/service-helpers.ts'
+import { setEditorLanguages } from '../../email/server/index.ts'
+import { registerPersonalData } from '../../privacy/server/index.ts'
+import { registerRetention } from '../../retention/server/index.ts'
+import { auditLog } from '../../audit/server/index.ts'
+import { apiTokens, authSessions, authVerifications } from './team.sql.ts'
+import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
  * What the team part keeps about team members, and for how long (decision 0018): their accounts, what they did (the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ShadeApiError } from '@shadestack/core/sdk'
-import { callUserRoute } from '../src/user'
+import { callUserRoute } from '../src/user.ts'
 
 /** A fetch that records what it was asked and answers `answer`. */
 function recording(answer: Response) {

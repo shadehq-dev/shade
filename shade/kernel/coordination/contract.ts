@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CoordinationPorts, ShadeMessage } from '../ports'
+import type { CoordinationPorts, ShadeMessage } from '../ports.ts'
 
 /*
  * The contract every implementation of the ports for work in flight keeps (decision 0003 point 3; plugin platform

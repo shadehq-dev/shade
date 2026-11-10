@@ -1,6 +1,6 @@
-import { startAddressServer } from '../address-server'
-import { E2E_ADDRESS_SERVER, e2eAdminAddress, e2eBaseUrl } from '../servers'
-import { expect, test } from '../test'
+import { startAddressServer } from '../address-server.ts'
+import { E2E_ADDRESS_SERVER, e2eAdminAddress, e2eBaseUrl } from '../servers.ts'
+import { expect, test } from '../test.ts'
 
 /*
  * The admin on an address of its own (SHADE_ADMIN_URL, decision 0004 point 13; naming pull request 10): the server

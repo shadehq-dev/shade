@@ -1,4 +1,4 @@
-import { validation } from './errors'
+import { validation } from './errors.ts'
 
 /**
  * Helpers shared by the services: pagination, timestamps, id checks and Postgres error checks.

@@ -1,8 +1,8 @@
 import { cropMedia, deleteMedia, getMedia, getMediaUsage, listMedia, replaceMedia, updateMedia, uploadMedia, validation } from '@shadestack/core/services'
 import { CropMediaInput, MAX_PLAYABLE_UPLOAD_BYTES, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param, query } from '../input'
-import { limitBody } from '../middleware/body-limit'
+import type { Ctx } from '../env.ts'
+import { body, param, query } from '../input.ts'
+import { limitBody } from '../middleware/body-limit.ts'
 
 /** Several files per request are allowed (200 MB, so one video of 100 MB fits); the service checks each file's size. */
 const UPLOAD_REQUEST_LIMIT = MAX_UPLOAD_BYTES * 10

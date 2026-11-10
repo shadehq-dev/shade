@@ -1,17 +1,17 @@
-import { plainCopy } from './json-guard'
-import { inputProblem, LIMITS } from './limits'
+import { plainCopy } from './json-guard.ts'
+import { inputProblem, LIMITS } from './limits.ts'
 import {
   MODES, PSEUDO_ELEMENTS, STATES, STYLES_VERSION, VARIABLE_TYPES,
   type Mode, type StyleSheet, type VariableType
-} from './model'
-import { CLASS_ID, isName, isReserved, KEY, NODE_ID, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME } from './names'
-import { propertySpec, type ValueSpec } from './properties'
-import { DOT_SEGMENT, ESCAPED_SEPARATOR } from './serialize'
+} from './model.ts'
+import { CLASS_ID, isName, isReserved, KEY, NODE_ID, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME } from './names.ts'
+import { propertySpec, type ValueSpec } from './properties.ts'
+import { DOT_SEGMENT, ESCAPED_SEPARATOR } from './serialize.ts'
 import {
   ABSOLUTE_UNITS, ANGLE_UNITS, AREA_NAME, BLUR_UNITS, CLIP_RADII, CLIP_SHAPES, FILTER_AMOUNTS, FLUID_UNITS, FONT_FAMILY,
   GENERIC_FONTS, GLOBAL_KEYWORDS, HEX_COLOR, LENGTH_UNITS, MAX_FILTER_AMOUNT, MAX_NUMBER, RADIAL_SHAPES, RADIAL_SIZES,
   RESERVED_AREA_NAMES, STOP_UNITS, TIME_UNITS
-} from './values'
+} from './values.ts'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
 export type StyleIssueCode

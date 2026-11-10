@@ -5,8 +5,8 @@ import {
   updateSettings
 } from '@shadestack/core/services'
 import type { UpdateSiteSettingsInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { rawBody } from '../input'
+import type { Ctx } from '../env.ts'
+import { rawBody } from '../input.ts'
 
 /** Site settings and languages (routes/api.ts: /api/settings, /api/languages). */
 export const show = async (c: Ctx) => c.json(await getSettings(c.var.ctx))

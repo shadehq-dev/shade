@@ -1,4 +1,4 @@
-import type { Database } from '../../../kernel/db'
+import type { Database } from '../../../kernel/db/index.ts'
 
 // The team's Better Auth settings: read by its instance (auth.ts) and, through auth-loader.ts, by everything else.
 

@@ -16,9 +16,9 @@ import {
   type WidgetName
 } from '@shadestack/tree'
 import { expect } from 'vitest'
-import { checkAccessibility } from '../../src/check'
-import type { AccessibilityIssue, AccessibilityReport, CheckInput, ComponentEntry } from '../../src/model'
-import type { RuleId } from '../../src/rules'
+import { checkAccessibility } from '../../src/check.ts'
+import type { AccessibilityIssue, AccessibilityReport, CheckInput, ComponentEntry } from '../../src/model.ts'
+import type { RuleId } from '../../src/rules.ts'
 
 /*
  * Builders for the package's tests: short trees that read like the HTML they stand for. Every page and component a

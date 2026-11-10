@@ -1,5 +1,5 @@
-import { registerCapabilityPurge } from '../../retention/server'
-import { purgeFiles } from './files'
+import { registerCapabilityPurge } from '../../retention/server/index.ts'
+import { purgeFiles } from './files.ts'
 
 /*
  * Private files' purge (decision 0018; plugin platform design §3.6), as kv's: each plugin whose `files` declares a

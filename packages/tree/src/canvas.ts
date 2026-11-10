@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { NodeId } from './names'
+import { NodeId } from './names.ts'
 
 /*
  * The canvas protocol (decision 0021): `postMessage` between the website editor in the admin and the frontend's edit

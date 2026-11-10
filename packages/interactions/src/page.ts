@@ -1,13 +1,13 @@
 import { breakpointsInOrder, findVariable, type LengthValue, type StyleSheet } from '@shadestack/styles'
 import type { InteractionInfo, NodeTree } from '@shadestack/tree'
-import type { BreakpointScope, Interaction, InteractionKeyframe, SiteInteractions, Timing } from './model'
-import { milliseconds } from './model'
+import type { BreakpointScope, Interaction, InteractionKeyframe, SiteInteractions, Timing } from './model.ts'
+import { milliseconds } from './model.ts'
 import {
   INTERACTION_ATTRIBUTE, PAGE_INTERACTIONS_ID, PAGE_VERSION, PLAYABLE_TRIGGERS, readPageInteractions,
   type PageInteraction, type PageInteractions, type PageKeyframe, type PageStep, type PageTrigger, type TranslateUnit, type WidthBand
-} from './page-format'
-import { flashSteps } from './flashes'
-import { nodesById } from './validate'
+} from './page-format.ts'
+import { flashSteps } from './flashes.ts'
+import { nodesById } from './validate.ts'
 
 /*
  * From a site's interactions to what one page needs (decision 0015): the interactions of the trees the page renders

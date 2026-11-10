@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { validatePlugin } from '../../kernel/plugins/loader'
-import { SHADE_VERSION } from '../../kernel/version'
+import { validatePlugin } from '../../kernel/plugins/loader.ts'
+import { SHADE_VERSION } from '../../kernel/version.ts'
 
 /*
  * A new plugin repository (decision 0007; roadmap 15.1): `shade-plugin init <name>` writes a plugin that
@@ -50,6 +50,9 @@ dist
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
     "types": ["node"]
   },
   "include": ["**/*.ts"],
@@ -95,8 +98,8 @@ out of this repository; in CI it is the secret \`SHADE_PLUGIN_SIGNING_KEY\`. Rai
 See *Writing a plugin* in the SHADE docs for everything a manifest can declare.
 `,
   'plugin.ts': `import { definePlugin } from '@shadestack/plugin-sdk/server'
-import { ACTIONS } from './shared/schema'
-import { routes } from './server/routes'
+import { ACTIONS } from './shared/schema.ts'
+import { routes } from './server/routes.ts'
 
 export * from './shared/schema'
 
@@ -138,8 +141,8 @@ export default definePlugin({
   'plugin.test.ts': `import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { checkPluginTexts, validatePlugin } from '@shadestack/plugin-sdk/testing'
-import plugin from './plugin'
-import { greetingOf } from './server/service'
+import plugin from './plugin.ts'
+import { greetingOf } from './server/service.ts'
 
 describe('__NAME__', () => {
   it('is a valid plugin', () => {
@@ -166,7 +169,7 @@ declare module '@shadestack/plugin-sdk/shared' {
 }
 `,
   'server/routes.ts': `import type { PluginRoute } from '@shadestack/plugin-sdk/server'
-import { greeting, status } from './service'
+import { greeting, status } from './service.ts'
 
 /**
  * Thin: parse, call the service, return. \`public\` routes are served at /api/v1/user/__NAME__/*, the others at

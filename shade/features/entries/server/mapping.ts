@@ -1,10 +1,10 @@
-import { columnName, propertyName, tableName } from '../shared'
-import type { DbOrTx } from '../../../kernel/db'
-import type { FieldDescriptor } from '../../../fields'
-import { fieldType } from '../../../fields'
-import { serverFieldType } from '../../../fields/server'
+import { columnName, propertyName, tableName } from '../shared/index.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { FieldDescriptor } from '../../../fields/index.ts'
+import { fieldType } from '../../../fields/index.ts'
+import { serverFieldType } from '../../../fields/server.ts'
 import { asc, eq, inArray } from 'drizzle-orm'
-import { childTable, column, type Side } from './model'
+import { childTable, column, type Side } from './model.ts'
 
 /*
  * Row ↔ data mapping, shared by every entry function (shade-docs: content/4.developers/2.collections.md):

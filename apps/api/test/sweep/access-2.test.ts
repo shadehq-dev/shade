@@ -1,4 +1,4 @@
-import { accessSweep } from './access-sweep'
+import { accessSweep } from './access-sweep.ts'
 
 /*
  * Part 2 of the sweep of every route against every kind of actor (decision 0019; testing/access-sweep.ts), in a test file of

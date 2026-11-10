@@ -1,10 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as z from 'zod'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { contributionIssues, definePlugin, loadPlugins, pluginContributions, setUntrustedPlugins } from '../../../../kernel/plugins'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch'
-import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted'
-import { untrustedPluginOf } from '../../../../features/plugin-manager/server/untrusted'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { contributionIssues, definePlugin, loadPlugins, pluginContributions, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
+import { untrustedPluginOf } from '../../../../features/plugin-manager/server/untrusted.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('contributions between installed plugins (decision 0009)', () => {
   let test: TestDatabase

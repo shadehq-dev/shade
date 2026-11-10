@@ -1,6 +1,6 @@
-import { ImageValue } from '../values'
-import type { BaseField } from '../base'
-import type { PlanContext, SharedFieldType } from '../types'
+import { ImageValue } from '../values.ts'
+import type { BaseField } from '../base.ts'
+import type { PlanContext, SharedFieldType } from '../types.ts'
 
 export interface ImageField<N extends string = string> extends BaseField<N> {
   kind: 'image'

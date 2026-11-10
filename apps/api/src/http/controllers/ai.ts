@@ -2,8 +2,8 @@ import { forbidden, listAiChanges, revertAiChange } from '@shadestack/core/servi
 import { activeMcpTools } from '@shadestack/core/plugins'
 import { AiChangeQuery, RevertAiChangeQuery } from '@shadestack/core/schema'
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response'
-import type { Ctx } from '../env'
-import { param, query } from '../input'
+import type { Ctx } from '../env.ts'
+import { param, query } from '../input.ts'
 
 /** AI changes to review and revert (routes/api.ts: /api/ai-changes). */
 export const changes = async (c: Ctx) => c.json(await listAiChanges(c.var.ctx, query(c, AiChangeQuery)))

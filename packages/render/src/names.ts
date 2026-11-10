@@ -1,4 +1,4 @@
-import type { AttributeValues } from './resolved'
+import type { AttributeValues } from './resolved.ts'
 
 /*
  * The names every writer checks before it writes a resolved element (decision 0017): the core's `toHtml`, the four

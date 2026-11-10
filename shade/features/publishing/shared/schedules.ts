@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id } from '../../../kernel/common'
+import { Id } from '../../../kernel/common.ts'
 
 /* Scheduled publishing (decision 0012): publish or unpublish a page or an entry at a time in the site's time zone. */
 

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { databaseBefore, type DatabaseBefore } from '../testing/migrations'
-import { TEST_DATABASE_URL } from '../../kernel/db/testing'
+import { databaseBefore, type DatabaseBefore } from '../testing/migrations.ts'
+import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
 
 /*
  * Rebuild and build (migration 0018, naming pull request 9, decisions 0004 point 18, 0013 and 0017): a database migrated

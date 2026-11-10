@@ -1,7 +1,7 @@
 import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto'
-import { validation } from '../../../kernel/errors'
-import { canonicalJson, publicKeyOf, signatureMatches, signedBytes, type TrustedPluginKey } from '../../../kernel/plugins/signing'
-import type { PluginSignatureStatus } from '../shared/untrusted'
+import { validation } from '../../../kernel/errors.ts'
+import { canonicalJson, publicKeyOf, signatureMatches, signedBytes, type TrustedPluginKey } from '../../../kernel/plugins/signing.ts'
+import type { PluginSignatureStatus } from '../shared/untrusted.ts'
 
 /*
  * Signed sandbox packages and server packages (decision 0007, points 5 and 7): an Ed25519 signature over the file

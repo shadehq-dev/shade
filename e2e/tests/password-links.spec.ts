@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { setUpEmail } from '../helpers'
+import { expect, test } from '../test.ts'
+import { setUpEmail } from '../helpers.ts'
 
 /** These pages are for people who can't sign in: a browser without the admin session. */
 const SIGNED_OUT = { cookies: [], origins: [] }

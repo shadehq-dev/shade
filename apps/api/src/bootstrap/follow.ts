@@ -1,6 +1,6 @@
 import { follow, loadCustomRoles, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
-import { reportOnce } from './capture'
-import type { Runtime } from './runtime'
+import { reportOnce } from './capture.ts'
+import type { Runtime } from './runtime.ts'
 
 /**
  * How often each container compares the untrusted plugins' switch and versions with Postgres (decision 0007): a sandbox

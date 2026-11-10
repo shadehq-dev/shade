@@ -2,10 +2,10 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { generatePluginKeys, signatureOf } from '../../../features/plugin-manager/server/signatures'
-import { asksForMore } from '../../../kernel/plugins/capabilities'
-import { compileAdminPages } from '../../tools/admin'
-import { buildPluginPackage, bundledPackagesOf, loadPluginManifest, neededDeclaration, signPluginPackage } from '../../tools/package'
+import { generatePluginKeys, signatureOf } from '../../../features/plugin-manager/server/signatures.ts'
+import { asksForMore } from '../../../kernel/plugins/capabilities/index.ts'
+import { compileAdminPages } from '../../tools/admin.ts'
+import { buildPluginPackage, bundledPackagesOf, loadPluginManifest, neededDeclaration, signPluginPackage } from '../../tools/package.ts'
 
 // Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site head part.
 const probe = fileURLToPath(new URL('../../../test/testing/fixtures/plugins/package-probe', import.meta.url))

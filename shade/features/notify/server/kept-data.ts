@@ -1,8 +1,8 @@
 import { and, lt, ne, sql } from 'drizzle-orm'
-import { toIso } from '../../../kernel/service-helpers'
-import { registerPersonalData } from '../../privacy/server'
-import { registerRetention } from '../../retention/server'
-import { notifications } from './notify.sql'
+import { toIso } from '../../../kernel/service-helpers.ts'
+import { registerPersonalData } from '../../privacy/server/index.ts'
+import { registerRetention } from '../../retention/server/index.ts'
+import { notifications } from './notify.sql.ts'
 
 /*
  * What notifications keep about people, and for how long (decision 0018): whom each is for and what it says. A person's

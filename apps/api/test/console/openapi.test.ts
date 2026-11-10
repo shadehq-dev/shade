@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { main, openApiJson } from '../../src/console/openapi'
+import { main, openApiJson } from '../../src/console/openapi.ts'
 
 const scratch = mkdtempSync(join(tmpdir(), 'shade-openapi-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))

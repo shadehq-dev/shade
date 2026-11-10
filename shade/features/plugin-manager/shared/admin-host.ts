@@ -1,4 +1,4 @@
-import type { PluginAdminPartsView } from './admin-parts'
+import type { PluginAdminPartsView } from './admin-parts.ts'
 
 /*
  * Admin screens of server packages (decision 0007, roadmap 15.3). `shade-plugin build` compiles a plugin's

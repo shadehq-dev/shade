@@ -1,8 +1,8 @@
-import { satisfiesVersion } from '../../../kernel/plugins/compat'
-import { ADMIN_STYLE_PATH, PLUGIN_ROOT_ATTRIBUTE } from '../shared/admin-host'
-import { packageCapabilities, packageUses } from '../shared/packages'
-import type { AdvisoryList, ApprovalChecks, ApprovalFinding } from '../shared/trust'
-import { importedModules } from './packages'
+import { satisfiesVersion } from '../../../kernel/plugins/compat.ts'
+import { ADMIN_STYLE_PATH, PLUGIN_ROOT_ATTRIBUTE } from '../shared/admin-host.ts'
+import { packageCapabilities, packageUses } from '../shared/packages.ts'
+import type { AdvisoryList, ApprovalChecks, ApprovalFinding } from '../shared/trust.ts'
+import { importedModules } from './packages.ts'
 
 /*
  * The approval flow's checks of a server package (decision 0007 point 6; plugin platform design §2.3 step 2), worked

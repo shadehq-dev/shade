@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db'
-import { hashPassword } from './crypto'
-import { authAccounts, authSessions } from './team.sql'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { hashPassword } from './crypto.ts'
+import { authAccounts, authSessions } from './team.sql.ts'
 
 /** A user's password sign-in: Better Auth's `credential` account. */
 export const credential = (userId: string) => and(eq(authAccounts.userId, userId), eq(authAccounts.providerId, 'credential'))

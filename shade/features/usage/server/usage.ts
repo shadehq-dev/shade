@@ -1,5 +1,5 @@
-import { createRegistry } from '../../../kernel/registry'
-import type { DbOrTx } from '../../../kernel/db'
+import { createRegistry } from '../../../kernel/registry.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
 
 /*
  * "Who uses this?" (decision 0004). A part low on the map sometimes has to know what refers to its data: media, which

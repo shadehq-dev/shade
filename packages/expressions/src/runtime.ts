@@ -1,9 +1,9 @@
-import { LIMITS } from './ast'
-import { ISO_DATE_TIME, readMoment } from './dates'
-import { ExpressionError } from './errors'
-import { findFunction, type RunContext } from './functions'
-import { LINK_SCHEMES, NEVER_SCHEMES, SCHEME_NAME, urlProblem } from './urls'
-import { kindOf, plain, readKey } from './values'
+import { LIMITS } from './ast.ts'
+import { ISO_DATE_TIME, readMoment } from './dates.ts'
+import { ExpressionError } from './errors.ts'
+import { findFunction, type RunContext } from './functions.ts'
+import { LINK_SCHEMES, NEVER_SCHEMES, SCHEME_NAME, urlProblem } from './urls.ts'
+import { kindOf, plain, readKey } from './values.ts'
 
 /*
  * The runtime: what every operator and call does to values. The interpreter (evaluate.ts) and the code the compilers

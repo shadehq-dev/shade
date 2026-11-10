@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../src/bootstrap/app'
-import { addressProblem, loadConfig } from '../src/config'
-import { TEST_ENV, testRuntime } from './testing/runtime'
+import { createApp } from '../src/bootstrap/app.ts'
+import { addressProblem, loadConfig } from '../src/config.ts'
+import { TEST_ENV, testRuntime } from './testing/runtime.ts'
 
 /*
  * The API's addresses (decision 0004 points 12 and 13, naming pull request 10): `SHADE_API_URL` is where the API answers,

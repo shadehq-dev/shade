@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm'
-import { auditLog } from '../../audit/server'
-import { audited, registerAlertRule } from '../../errors/server'
+import { auditLog } from '../../audit/server/index.ts'
+import { audited, registerAlertRule } from '../../errors/server/index.ts'
 
 // The alert rule about user roles (decision 0019; review foundation 9): read from the users' audit entries.
 

@@ -1,5 +1,5 @@
 import { optimize } from '@tailwindcss/node'
-import { PLUGIN_ROOT_ATTRIBUTE } from '../../features/plugin-manager/shared/admin-host'
+import { PLUGIN_ROOT_ATTRIBUTE } from '../../features/plugin-manager/shared/admin-host.ts'
 
 /*
  * A package's stylesheet, scoped to the plugin's own markup (decision 0009). The admin links it into every screen

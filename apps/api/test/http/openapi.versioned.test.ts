@@ -1,12 +1,12 @@
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import { apiDocument } from '../../src/http/openapi'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import { apiDocument } from '../../src/http/openapi.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 // apiDocument unchanged but watched, so the test of failed loads can see they reuse its cached document.
 vi.mock('../../src/http/openapi', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/http/openapi')>()
+  const actual = await importOriginal<typeof import('../../src/http/openapi.ts')>()
   return { ...actual, apiDocument: vi.fn(actual.apiDocument) }
 })
 

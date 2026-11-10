@@ -54,7 +54,7 @@ export function readEnvFiles(env: NodeJS.ProcessEnv = process.env): string | nul
     if (problem) return problem
     fill(env, readFileSync(file, 'utf8'))
   }
-  // In development the repository's .env. Done here rather than with `tsx --env-file-if-exists`: under
+  // In development the repository's .env. Done here rather than with `--env-file-if-exists`: under
   // `pnpm --parallel` (root `pnpm dev`) pnpm 10's own executable takes that flag and the API never starts.
   if (env.NODE_ENV !== 'production') {
     const dev = fileURLToPath(new URL('../../../.env', import.meta.url))

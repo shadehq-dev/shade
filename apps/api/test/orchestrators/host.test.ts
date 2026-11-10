@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createHostAdapter } from '../../src/orchestrators/host'
+import { createHostAdapter } from '../../src/orchestrators/host.ts'
 
 /*
  * The adapter `host` (decision 0024; shade-services plan steps H5 and H6): shade-services' API with its token, its

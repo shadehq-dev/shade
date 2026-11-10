@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../kernel/common'
-import { PaymentStatus } from '../../../kernel/ports'
+import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
+import { PaymentStatus } from '../../../kernel/ports.ts'
 
 /*
  * The payments service (decision 0010): plugins that charge money (the shop, bookings, tickets, donations)

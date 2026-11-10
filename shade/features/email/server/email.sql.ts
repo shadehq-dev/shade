@@ -1,5 +1,5 @@
 import { index, integer, jsonb, pgTable, text } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../kernel/db/columns'
+import { createdAt, id } from '../../../kernel/db/columns.ts'
 
 /**
  * Every email sent or attempted (decision 0010), without its body: who, what, by whom, and whether it went out. An email

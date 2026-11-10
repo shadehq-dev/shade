@@ -1,6 +1,6 @@
-import { DEFER_ATTRIBUTE, SERVER_ISLAND_TOKEN_LIMIT } from './defer'
-import type { ResolvedNode, ServerIslandPayload } from './resolved'
-import { serverIslandPayload, type RenderIssue, type RenderResult } from './resolve'
+import { DEFER_ATTRIBUTE, SERVER_ISLAND_TOKEN_LIMIT } from './defer.ts'
+import type { ResolvedNode, ServerIslandPayload } from './resolved.ts'
+import { serverIslandPayload, type RenderIssue, type RenderResult } from './resolve.ts'
 
 /*
  * A deferred server island's payload sealed into its placeholder (decision 0017), for frameworks that render a static

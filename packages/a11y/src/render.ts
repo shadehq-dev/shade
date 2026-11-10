@@ -1,6 +1,6 @@
 import { attributeSpec, isAllowedTag, isEventAttribute, isWidgetName, WIDGETS, type Expression, type JsonValue, type NodeTree, type TreeNode, type Value, type WidgetName } from '@shadestack/tree'
-import { DEFAULT_LIMITS, MAX_RENDERED_DEPTH, type ComponentEntry, type InstanceStep, type NodeLocation } from './model'
-import { quote, type Reporter } from './report'
+import { DEFAULT_LIMITS, MAX_RENDERED_DEPTH, type ComponentEntry, type InstanceStep, type NodeLocation } from './model.ts'
+import { quote, type Reporter } from './report.ts'
 
 /*
  * The page as it renders, for the rules to read (decision 0016). The checker reaches where Webflow's audit stops:

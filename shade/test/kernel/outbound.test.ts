@@ -3,9 +3,9 @@ import type { AddressInfo } from 'node:net'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls'
-import { isInternalAddress } from '../../kernel/internal-networks'
-import { guardedFetch, OutboundFailure, OutboundRefusal, type OutboundOptions, type OutboundPolicy } from '../../kernel/outbound'
+import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls.ts'
+import { isInternalAddress } from '../../kernel/internal-networks.ts'
+import { guardedFetch, OutboundFailure, OutboundRefusal, type OutboundOptions, type OutboundPolicy } from '../../kernel/outbound.ts'
 
 /*
  * One way out for plugins (decision 0008 point 3): the rules `pluginFetch` and the sandbox's `/egress` share. A local

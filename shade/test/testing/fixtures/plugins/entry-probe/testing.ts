@@ -14,10 +14,10 @@ import {
 } from '@shadestack/plugin-sdk/testing'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, type Entry, type ServiceContext, type ShadePlugin } from '@shadestack/plugin-sdk/server'
 import type { CollectionConfig } from '@shadestack/plugin-sdk/shared'
-import entryProbe from './plugin'
-import { PAGES, probeCollections } from './shared/collections'
+import entryProbe from './plugin.ts'
+import { PAGES, probeCollections } from './shared/collections.ts'
 
-export { CARDS, MENU, PAGES, POSTS, probeCards, probeCollections, probeMenu, probePages, probePosts } from './shared/collections'
+export { CARDS, MENU, PAGES, POSTS, probeCards, probeCollections, probeMenu, probePages, probePosts } from './shared/collections.ts'
 
 const pluginsDir = fileURLToPath(new URL('..', import.meta.url))
 

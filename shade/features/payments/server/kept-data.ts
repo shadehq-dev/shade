@@ -1,6 +1,6 @@
 import { and, isNotNull, isNull, lt } from 'drizzle-orm'
-import { registerRetention } from '../../retention/server'
-import { payments as paymentsTable } from './payments.sql'
+import { registerRetention } from '../../retention/server/index.ts'
+import { payments as paymentsTable } from './payments.sql.ts'
 
 /*
  * How long payments are kept (decision 0018). Registered by payments itself (cleanup step 5), so retention

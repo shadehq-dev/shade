@@ -1,6 +1,6 @@
 import type { ServiceContext } from '@shadestack/core/services'
 import type { Via } from '@shadestack/core/schema'
-import type { Runtime } from '../bootstrap/runtime'
+import type { Runtime } from '../bootstrap/runtime.ts'
 
 /** ServiceContext without an actor; auth middleware fills `actor`. Storage, rebuild, hooks and the Redis ports resolve lazily. */
 export function baseContext(runtime: Runtime, via: Via): ServiceContext {

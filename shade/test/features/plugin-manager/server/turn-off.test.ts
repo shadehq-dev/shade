@@ -1,13 +1,13 @@
 // Every feature's manifest part, as the API loads them (decision 0004).
-import '../../../../exports/manifest-parts'
+import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../../kernel/context'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing'
-import { resetPermissions } from '../../../../kernel/permissions'
-import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit'
-import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/plugins'
-import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-manager/server/turn-off'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { resetPermissions } from '../../../../kernel/permissions.ts'
+import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/plugins.ts'
+import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 
 /*
  * The plugin switch as a hook (decision 0013: plugin-manager → redirects became `onPluginSwitch`): the plugins

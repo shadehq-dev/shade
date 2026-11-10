@@ -1,5 +1,5 @@
-import { TOP, placeInside, type Place, type TreeRules } from './nesting'
-import { childLists, type ListName, type NodeTree, type TreeNode } from './nodes'
+import { TOP, placeInside, type Place, type TreeRules } from './nesting.ts'
+import { childLists, type ListName, type NodeTree, type TreeNode } from './nodes.ts'
 
 /*
  * Walking a tree. Every helper here is iterative, with its own stack, so a tree nested deeper than the call stack

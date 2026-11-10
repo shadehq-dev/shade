@@ -1,7 +1,7 @@
-import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader'
-import { isPluginOn } from '../../../kernel/plugins/switch'
-import { forPlugin, type ServiceContext } from '../../../kernel/context'
-import type { AdminPartKind } from '../../errors/shared'
+import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import type { AdminPartKind } from '../../errors/shared/index.ts'
 
 /*
  * The admin's parts of the plugins this process loaded (decision 0009), for what the server checks of them. The

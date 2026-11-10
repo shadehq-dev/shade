@@ -1,8 +1,8 @@
 import type { HttpBindings } from '@hono/node-server'
 import type { ServiceContext } from '@shadestack/core/services'
 import type { Context } from 'hono'
-import type { Runtime } from '../bootstrap/runtime'
-import type { PluginAnswer } from './plugin-answers'
+import type { Runtime } from '../bootstrap/runtime.ts'
+import type { PluginAnswer } from './plugin-answers.ts'
 
 /** Hono environment shared by every route: node bindings + per-request variables. */
 export interface AppEnv {

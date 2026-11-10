@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app'
-import { testRuntime } from '../../testing/runtime'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import { testRuntime } from '../../testing/runtime.ts'
 
 /*
  * Decision 0004: the API serves the admin's built files (`nuxt generate`) itself, on the same origin as /api, with

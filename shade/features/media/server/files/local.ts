@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { validation } from '../../../../kernel/errors'
-import type { FilesDriver } from './types'
+import { validation } from '../../../../kernel/errors.ts'
+import type { FilesDriver } from './types.ts'
 
 export interface LocalFilesOptions {
   /** Absolute directory where files are written, e.g. `/data/uploads`. Created if missing. */

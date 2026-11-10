@@ -1,3 +1,3 @@
-export * from './client'
-export * from './migrate'
-export { advisoryLock } from './locks'
+export * from './client.ts'
+export * from './migrate.ts'
+export { advisoryLock } from './locks.ts'

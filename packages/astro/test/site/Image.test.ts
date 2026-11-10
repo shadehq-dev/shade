@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it } from 'vitest'
-import { sitePolicy, styleAttributeHashes } from '../../src/integrations/content-security'
+import { sitePolicy, styleAttributeHashes } from '../../src/integrations/content-security.ts'
 import Image from '../../src/site/Image.astro'
 
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`

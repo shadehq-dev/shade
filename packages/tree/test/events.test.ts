@@ -1,12 +1,12 @@
 import { t } from '@shadestack/expressions'
 import { describe, expect, it } from 'vitest'
-import { diffTrees } from '../src/diff'
-import { MAX_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler } from '../src/events'
-import { createExpressionChecker } from '../src/expression'
-import type { ElementNode, IslandNode, StateDeclaration, TreeNode } from '../src/nodes'
-import { insertNode, moveNode, TreeOperationError } from '../src/operations'
-import { el, ex, lit, text, tree } from './testing/helpers'
-import { validateTree, type IssueCode, type ValidateTreeOptions } from '../src/validate'
+import { diffTrees } from '../src/diff.ts'
+import { MAX_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler } from '../src/events.ts'
+import { createExpressionChecker } from '../src/expression.ts'
+import type { ElementNode, IslandNode, StateDeclaration, TreeNode } from '../src/nodes.ts'
+import { insertNode, moveNode, TreeOperationError } from '../src/operations.ts'
+import { el, ex, lit, text, tree } from './testing/helpers.ts'
+import { validateTree, type IssueCode, type ValidateTreeOptions } from '../src/validate.ts'
 
 /*
  * Events and actions (decision 0014): only inside client islands, only on elements that answer them, naming only the

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { sharedModuleFile, sharedModuleUrls } from '../../src/plugins/plugin-modules'
+import { sharedModuleFile, sharedModuleUrls } from '../../src/plugins/plugin-modules.ts'
 
 const api = fileURLToPath(new URL('../..', import.meta.url))
 // Outside the repository on purpose: without the hooks nothing there can find the SDK, zod or drizzle.
@@ -24,12 +24,12 @@ writeFileSync(join(packages, 'notes', 'plugin.mjs'), [
   'export default { assertCan, defineCollection, sql, pgTable, object: z.object }'
 ].join('\n'))
 
-/** Runs a check script in its own Node process: the source through tsx, or a built one as it is. */
+/** Runs a check script in its own Node process: the source (Node strips the types), or a built one as it is. */
 function run(args: string[]) {
   const out = execFileSync(process.execPath, args, { cwd: api, encoding: 'utf8' })
   return JSON.parse(out.trim().split('\n').pop()!) as Record<string, unknown>
 }
-const check = (...flags: string[]) => run(['--import', 'tsx', 'test/testing/fixtures/check-plugin-modules.ts', packages, ...flags])
+const check = (...flags: string[]) => run(['test/testing/fixtures/check-plugin-modules.ts', packages, ...flags])
 
 describe('installed plugin packages run on the API\'s own modules (decision 0007)', () => {
   it('maps every shared module to a file in shared-modules/, in the source and the built API', () => {
@@ -67,7 +67,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
         'const testing = await import(name)',
         'export default { loaded: typeof testing.userRouteContext }'
       ].join('\n'))
-      const helper = (...flags: string[]) => run(['--import', 'tsx', 'test/testing/fixtures/check-test-entries.ts', inside, ...flags])
+      const helper = (...flags: string[]) => run(['test/testing/fixtures/check-test-entries.ts', inside, ...flags])
       expect(helper()).toEqual({ error: 'A server package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })
       // Without the hooks it would load.
       expect(helper('--no-hooks')).toEqual({ loaded: 'function' })

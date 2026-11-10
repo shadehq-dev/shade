@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
+import { importExtensionsPlugin } from './scripts/import-extensions.mjs'
 import { pluginNamesPlugin } from './scripts/plugin-names.mjs'
 
 /**
@@ -87,12 +88,17 @@ export default createConfigForNuxt({
       'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**']
   },
   {
-    plugins: { shade: pluginNamesPlugin },
+    plugins: { shade: { rules: { ...pluginNamesPlugin.rules, ...importExtensionsPlugin.rules } } },
     rules: {
       'vue/no-multiple-template-root': 'off',
       'vue/max-attributes-per-line': ['error', { singleline: 3 }],
       'shade/no-plugin-names': 'error'
     }
+  },
+  {
+    // Node runs the TypeScript source in development and resolves no extensionless path (scripts/import-extensions.mjs).
+    files: ['**/*.ts'],
+    rules: { 'shade/import-extensions': 'error' }
   },
   // Everywhere first; the groups below each repeat it with their own patterns.
   { rules: restrict() },

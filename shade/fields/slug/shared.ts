@@ -1,7 +1,7 @@
-import { Slug } from '../../kernel/common'
-import { REQUIRED, type BaseField } from '../base'
-import { textLike } from '../text/shared'
-import type { SharedFieldType } from '../types'
+import { Slug } from '../../kernel/common.ts'
+import { REQUIRED, type BaseField } from '../base.ts'
+import { textLike } from '../text/shared.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export interface SlugField<N extends string = string> extends BaseField<N> {
   kind: 'slug'

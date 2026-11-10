@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
 import { memoryCoordination, type CoordinationClock, type MemoryCoordination } from '@shadestack/core/services'
-import { createRedisPorts, type RedisPorts } from '../../src/redis/driver'
+import { createRedisPorts, type RedisPorts } from '../../src/redis/driver.ts'
 
 /*
  * Redis for the API's tests (decision 0003): every runtime needs the ports for work in flight, and rate limits count on

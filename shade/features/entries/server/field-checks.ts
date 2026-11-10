@@ -1,8 +1,8 @@
-import type { ValidationIssue } from '../../../kernel/common'
-import { forPlugin, type ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { isPluginOn } from '../../../kernel/plugins/switch'
-import { ValueChanges } from '../shared/diff'
+import type { ValidationIssue } from '../../../kernel/common.ts'
+import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { ValueChanges } from '../shared/diff.ts'
 
 /*
  * The checks of json fields (decision 0005): a plugin registers each in its manifest's `fieldChecks`, and a json field

@@ -1,5 +1,5 @@
-import { loadConfig, type Config } from '../../src/config'
-import { createRuntime, type Runtime, type RuntimeOptions } from '../../src/bootstrap/runtime'
+import { loadConfig, type Config } from '../../src/config.ts'
+import { createRuntime, type Runtime, type RuntimeOptions } from '../../src/bootstrap/runtime.ts'
 
 /*
  * The API's runtime for tests: a config whose database and Redis are never reached (port 1; postgres.js connects lazily,

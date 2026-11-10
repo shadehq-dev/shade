@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
-import { expect, test, type Page } from '../test'
+import { expect, test, type Page } from '../test.ts'
 
 /*
  * The interactions runtime (decision 0015, `@shadestack/interactions/runtime`) in a real browser: the Web Animations

@@ -1,11 +1,11 @@
 import type { AstroIntegration } from 'astro'
 import { envField } from 'astro/config'
-import { contentSecurity, type ContentSecurityOptions } from './integrations/content-security'
-import { pluginSites } from './integrations/plugin-sites'
-import { searchIndex } from './integrations/search-index'
-import { fetchSiteAddress } from './integrations/site-address'
-import { staticMedia, type StaticMediaOptions } from './integrations/static-media'
-import { staticHost, staticHostOptions, type StaticHostName, type StaticHostOptions } from './static-host'
+import { contentSecurity, type ContentSecurityOptions } from './integrations/content-security.ts'
+import { pluginSites } from './integrations/plugin-sites.ts'
+import { searchIndex } from './integrations/search-index.ts'
+import { fetchSiteAddress } from './integrations/site-address.ts'
+import { staticMedia, type StaticMediaOptions } from './integrations/static-media.ts'
+import { staticHost, staticHostOptions, type StaticHostName, type StaticHostOptions } from './static-host/index.ts'
 
 export interface ShadeOptions {
   /** SHADE's address; default `SHADE_API_URL`, else `http://localhost:3000`. */
@@ -88,9 +88,9 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
   ]
 }
 
-export { contentSecurity, previewPolicy } from './integrations/content-security'
-export { pluginSites, PLUGIN_SITES_MODULE } from './integrations/plugin-sites'
-export { searchIndex } from './integrations/search-index'
-export { fetchSiteAddress } from './integrations/site-address'
-export { staticMedia } from './integrations/static-media'
-export { staticHost, writeStaticHostFiles, STATIC_HOSTS, type StaticHostName, type StaticHostOptions } from './static-host'
+export { contentSecurity, previewPolicy } from './integrations/content-security.ts'
+export { pluginSites, PLUGIN_SITES_MODULE } from './integrations/plugin-sites.ts'
+export { searchIndex } from './integrations/search-index.ts'
+export { fetchSiteAddress } from './integrations/site-address.ts'
+export { staticMedia } from './integrations/static-media.ts'
+export { staticHost, writeStaticHostFiles, STATIC_HOSTS, type StaticHostName, type StaticHostOptions } from './static-host/index.ts'

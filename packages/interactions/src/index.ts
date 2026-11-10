@@ -13,15 +13,15 @@
  * - **The runtime** (`@shadestack/interactions/runtime`, `runtime.ts`): one small script on the Web Animations API, with
  *   no imports, that a renderer loads only on pages with interactions; `play(id)` is `playInteraction`'s.
  */
-export * from './model'
-export * from './validate'
-export * from './page'
-export { EASING_CURVES, ENDLESS_COUNTED_MS, FLASH_PARTS, flashing, flashSteps, FOLD_MS, HIDING, type FlashPart, type Flashing, type FlashStep } from './flashes'
+export * from './model.ts'
+export * from './validate.ts'
+export * from './page.ts'
+export { EASING_CURVES, ENDLESS_COUNTED_MS, FLASH_PARTS, flashing, flashSteps, FOLD_MS, HIDING, type FlashPart, type Flashing, type FlashStep } from './flashes.ts'
 export type {
   BandCondition, Direction, Easing, InteractionErrorCode, PageInteraction, PageInteractions, PageKeyframe, PageStep,
   PageTrigger, ReducedMotion, TriggerName, WidthBand
-} from './page-format'
+} from './page-format.ts'
 export {
   bandConditions, BLUR_UNITS, computedOffsets, DIRECTIONS, EASING_NAMES, EASINGS, ENDLESS_TRIGGERS, InteractionError, MOTION_EVENT,
   MOTION_STORAGE_KEY, PAGE_VERSION, PAUSE_MOTION_TAG, PLAYABLE_TRIGGERS, RANGES, readPageInteractions, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS, TRIGGERS
-} from './page-format'
+} from './page-format.ts'

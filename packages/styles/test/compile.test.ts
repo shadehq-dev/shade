@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { compileStyles, cssProblem } from '../src/compile'
-import type { StyleSheet } from '../src/model'
-import { classSelector, cssIdentifier } from '../src/serialize'
-import { siteStyles, withDeclarations } from './testing/helpers'
-import { validateStyles } from '../src/validate'
-import { hex, keyword, px, ref, rem } from '../src/values'
+import { compileStyles, cssProblem } from '../src/compile.ts'
+import type { StyleSheet } from '../src/model.ts'
+import { classSelector, cssIdentifier } from '../src/serialize.ts'
+import { siteStyles, withDeclarations } from './testing/helpers.ts'
+import { validateStyles } from '../src/validate.ts'
+import { hex, keyword, px, ref, rem } from '../src/values.ts'
 
 function css(styles: unknown, options = {}): string {
   const result = compileStyles(styles, options)

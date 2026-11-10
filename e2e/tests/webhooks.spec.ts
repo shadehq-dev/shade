@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { expectAccessible } from '../a11y'
+import { expect, test } from '../test.ts'
+import { expectAccessible } from '../a11y.ts'
 
 /*
  * Outgoing webhooks (decision 0010 point 20): an admin adds an address for an event of core's fixture plugin

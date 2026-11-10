@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 /*
  * Custom roles (decision 0006): an admin creates "Blog editor" with only the posts' actions on the Roles screen and

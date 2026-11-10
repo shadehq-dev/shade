@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isMp3, isMp4Video, isWebm, isWebVtt, sniffPlayable } from '../../../../features/media/server/sniff'
+import { isMp3, isMp4Video, isWebm, isWebVtt, sniffPlayable } from '../../../../features/media/server/sniff.ts'
 
 const bytes = (...parts: (string | number[])[]) => new Uint8Array(parts.flatMap(part => typeof part === 'string' ? [...new TextEncoder().encode(part)] : part))
 

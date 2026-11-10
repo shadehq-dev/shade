@@ -1,8 +1,8 @@
 import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, matchPluginRead, notFound, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
 import { Id, PublishedEntryListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
-import type { Ctx } from '../env'
-import { param, query } from '../input'
+import type { Ctx } from '../env.ts'
+import { param, query } from '../input.ts'
 
 /** `locale`: one of the site's visible languages; the default language when missing. */
 export const Locale = z.object({ locale: z.string().max(10).optional() })

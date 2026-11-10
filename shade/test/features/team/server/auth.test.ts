@@ -3,9 +3,9 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Database } from '../../../../kernel/db'
-import { teamBetterAuth } from '../../../../features/team/server/auth'
-import { userBetterAuth } from '../../../../features/users/server/auth'
+import type { Database } from '../../../../kernel/db/index.ts'
+import { teamBetterAuth } from '../../../../features/team/server/auth.ts'
+import { userBetterAuth } from '../../../../features/users/server/auth.ts'
 
 /*
  * Better Auth kept within bounds (decision 0006). Better Auth signs editors and visitors in; it never decides what

@@ -1,8 +1,8 @@
-import { fieldType, type FieldDescriptor, type SharedFieldType } from '../../../fields'
-import type { CollectionConfig } from './define'
-import { planCollection, type TablePlan } from './plan'
-import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming'
-import { fieldSchema } from './zod'
+import { fieldType, type FieldDescriptor, type SharedFieldType } from '../../../fields/index.ts'
+import type { CollectionConfig } from './define.ts'
+import { planCollection, type TablePlan } from './plan.ts'
+import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming.ts'
+import { fieldSchema } from './zod.ts'
 
 // Filled once at startup (API) or at import time (admin, site).
 const registry = new Map<string, CollectionConfig>()

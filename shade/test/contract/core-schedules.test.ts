@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coreSchedules } from '../../exports/core'
+import { coreSchedules } from '../../exports/core.ts'
 
 describe('core\'s schedules (review kernel 3)', () => {
   it('are registered by their features, each once, for the worker to run', () => {

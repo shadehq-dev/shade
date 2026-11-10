@@ -1,8 +1,8 @@
 import { inspectPluginPackage, installPluginPackage, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart } from '@shadestack/core/services'
 import { MAX_PLUGIN_PACKAGE_BYTES, type InstallPluginPackageConsent } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, FileBody, param } from '../input'
-import { limitBody } from '../middleware/body-limit'
+import type { Ctx } from '../env.ts'
+import { body, FileBody, param } from '../input.ts'
+import { limitBody } from '../middleware/body-limit.ts'
 
 /*
  * Trusted plugins' server packages (routes/api.ts: /api/plugins/packages; decision 0007). Installs, updates and

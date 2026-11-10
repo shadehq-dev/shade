@@ -12,11 +12,11 @@ import {
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
 import { loadPlugins, requiredPlugins, type ShadePlugin } from '@shadestack/core/plugins'
-import type { Config } from '../config'
-import { registerPluginModules } from '../plugins/plugin-modules'
-import { createRedisPorts, type RedisPorts } from '../redis/driver'
-import type { PluginEntry } from '../bootstrap/runtime'
-import { createFilesFor } from '../bootstrap/files'
+import type { Config } from '../config.ts'
+import { registerPluginModules } from '../plugins/plugin-modules.ts'
+import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
+import type { PluginEntry } from '../bootstrap/runtime.ts'
+import { createFilesFor } from '../bootstrap/files.ts'
 
 /*
  * The worker thread entry of a plugin's process (decision 0010 point 16; plugin platform design §4.4), built next to

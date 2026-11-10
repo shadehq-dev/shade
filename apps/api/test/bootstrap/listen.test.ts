@@ -1,8 +1,8 @@
 import type { Server } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import { loadConfig } from '../../src/config'
-import { httpTimeouts, listen } from '../../src/bootstrap/listen'
+import { loadConfig } from '../../src/config.ts'
+import { httpTimeouts, listen } from '../../src/bootstrap/listen.ts'
 
 const servers: Server[] = []
 afterEach(async () => {

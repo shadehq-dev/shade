@@ -1,6 +1,6 @@
 import type { Expression, PlainValue } from '@shadestack/expressions/evaluation'
 import type { AccountStep, AttributeSpec, EventKey, EventName, RouteMethod } from '@shadestack/tree'
-import type { RichTextMode } from './richtext'
+import type { RichTextMode } from './richtext.ts'
 
 /*
  * What the rendering core gives the renderers (decision 0017): a **resolved tree** of plain elements and texts, in

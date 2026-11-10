@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../kernel/context'
-import { emitCoreEvent, onCoreEvent } from '../../kernel/events'
+import type { ServiceContext } from '../../kernel/context.ts'
+import { emitCoreEvent, onCoreEvent } from '../../kernel/events.ts'
 
 declare module '../../kernel/events' {
   interface CoreEvents {

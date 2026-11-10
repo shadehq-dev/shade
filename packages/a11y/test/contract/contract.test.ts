@@ -1,10 +1,10 @@
 import { isVoid, SCHEMA_VERSION, validateTree, type JsonValue, type TreeNode } from '@shadestack/tree'
 import contract from '@shadestack/render/renderer-contract.json' with { type: 'json' }
 import { describe, expect, it } from 'vitest'
-import { renderPage, type Known, type RenderedNode } from '../../src/render'
-import { Reporter } from '../../src/report'
-import { interfaces } from '../testing/helpers'
-import { textIn } from '../../src/text'
+import { renderPage, type Known, type RenderedNode } from '../../src/render.ts'
+import { Reporter } from '../../src/report.ts'
+import { interfaces } from '../testing/helpers.ts'
+import { textIn } from '../../src/text.ts'
 
 /*
  * The renderers' contract (decision 0016, B4): what the checker assumes a renderer renders, pinned as fixtures in

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../kernel/db/columns'
-import { teamMembers } from '../../team/server'
+import { createdAt, id } from '../../../kernel/db/columns.ts'
+import { teamMembers } from '../../team/server/index.ts'
 
 /**
  * Review requests (decision 0012): a version of a page or entry submitted for review, and the reviewer's decision.

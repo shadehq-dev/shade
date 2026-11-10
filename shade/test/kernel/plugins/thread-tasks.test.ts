@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fileURLToPath } from 'node:url'
-import { asPlugin, forPlugin, type ServiceContext } from '../../../kernel/context'
-import type { ThreadTaskRun, ThreadTasks } from '../../../kernel/ports'
-import type { ShadePlugin } from '../../../kernel/plugins/define'
-import { loadPlugins, validatePlugin } from '../../../exports/plugins'
-import { runThreadTask } from '../../../kernel/plugins/thread-tasks'
-import taskProbe from '../../testing/fixtures/plugins/task-probe/plugin'
+import { asPlugin, forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import type { ThreadTaskRun, ThreadTasks } from '../../../kernel/ports.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { loadPlugins, validatePlugin } from '../../../exports/plugins.ts'
+import { runThreadTask } from '../../../kernel/plugins/thread-tasks.ts'
+import taskProbe from '../../testing/fixtures/plugins/task-probe/plugin.ts'
 
 /*
  * Thread tasks (decision 0010 point 26): a trusted plugin's own work, run through the context's port with a time and a

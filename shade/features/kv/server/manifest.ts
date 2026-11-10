@@ -6,9 +6,9 @@ import {
   registerCapability,
   widerCapabilityData,
   type CapabilityDefinition
-} from '../../../kernel/plugins/capabilities'
-import { registerAccountData } from '../../privacy/server'
-import { forgetKvOfUsers, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MAX_MAX_KEYS, KV_MAX_MAX_VALUE_BYTES, kvOfUsers } from './kv'
+} from '../../../kernel/plugins/capabilities/index.ts'
+import { registerAccountData } from '../../privacy/server/index.ts'
+import { forgetKvOfUsers, KV_DEFAULT_MAX_KEYS, KV_DEFAULT_MAX_VALUE_BYTES, KV_MAX_MAX_KEYS, KV_MAX_MAX_VALUE_BYTES, kvOfUsers } from './kv.ts'
 
 /*
  * The `kv` capability's definition and its privacy entry (decision 0010 point 18; decision 0018; plugin platform design

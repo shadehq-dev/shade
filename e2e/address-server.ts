@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { E2E_ADDRESS_SERVER, e2eBaseUrl, e2ePort } from './servers'
+import { E2E_ADDRESS_SERVER, e2eBaseUrl, e2ePort } from './servers.ts'
 
 /*
  * The server whose admin has an address of its own (servers.ts), started by the one spec that uses it
@@ -13,7 +13,7 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 /** Starts the server (server.ts), waits until it answers, and gives back how to stop it. */
 export async function startAddressServer(timeoutMs = 180_000): Promise<() => void> {
   const port = e2ePort(E2E_ADDRESS_SERVER)
-  const server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+  const server = spawn(process.execPath, ['server.ts'], {
     cwd: here,
     // Its own process group on Linux and macOS, so stopping it stops the API it starts too.
     detached: process.platform !== 'win32',

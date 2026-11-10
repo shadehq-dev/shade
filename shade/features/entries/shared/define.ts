@@ -1,5 +1,5 @@
-import type { FieldDescriptor } from '../../../fields'
-import type { GrantableRole } from '../../../kernel/actor'
+import type { FieldDescriptor } from '../../../fields/index.ts'
+import type { GrantableRole } from '../../../kernel/actor.ts'
 
 /** What can be done with a collection's entries. Each verb is a permission: `collections.<slug>.<verb>`. */
 export const COLLECTION_VERBS = ['read', 'create', 'update', 'publish', 'delete'] as const

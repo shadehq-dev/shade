@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 test.describe('login', () => {
   test.use({ storageState: { cookies: [], origins: [] } })

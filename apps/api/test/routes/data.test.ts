@@ -1,10 +1,10 @@
 // Collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
-import { loadEntryProbe, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing'
+import { loadEntryProbe, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { createApiToken, createTeamMember, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import { testRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * Data tokens (decision 0006): another system manages the collections its token was given, read or write, as the

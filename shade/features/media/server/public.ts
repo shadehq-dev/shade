@@ -1,11 +1,11 @@
 import { and, eq, inArray } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import { INVALID_INPUT, validation } from '../../../kernel/errors'
-import { assertCan } from '../../../kernel/permissions'
-import { normalizeUuid } from '../../../kernel/service-helpers'
-import { publicLanguage } from '../../settings/server'
-import type { PublishedMedia } from '../shared/media'
-import { media as mediaTable, mediaLocales } from './media.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { INVALID_INPUT, validation } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { normalizeUuid } from '../../../kernel/service-helpers.ts'
+import { publicLanguage } from '../../settings/server/index.ts'
+import type { PublishedMedia } from '../shared/media.ts'
+import { media as mediaTable, mediaLocales } from './media.sql.ts'
 
 /*
  * Media as the public read API serves it (decision 0004: media's own shape, read by publishing and by entries'

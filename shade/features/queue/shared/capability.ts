@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { CapabilityDataSchema } from '../../../kernel/plugins/capabilities'
+import { CapabilityDataSchema } from '../../../kernel/plugins/capabilities/index.ts'
 
 /** A job's name: a short key. */
 const ShortName = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').max(40)

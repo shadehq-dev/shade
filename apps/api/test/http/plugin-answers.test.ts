@@ -1,10 +1,10 @@
 import type { LoadedPlugins, PluginRoute } from '@shadestack/core/plugins'
 import { untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
 import { describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app'
-import { API_ANSWER_CSP, pluginCacheControl, SVG_ANSWER_CSP } from '../../src/http/plugin-answers'
-import { memoryRedis } from '../testing/redis'
-import { roleRuntime } from '../testing/runtime'
+import { createApp } from '../../src/bootstrap/app.ts'
+import { API_ANSWER_CSP, pluginCacheControl, SVG_ANSWER_CSP } from '../../src/http/plugin-answers.ts'
+import { memoryRedis } from '../testing/redis.ts'
+import { roleRuntime } from '../testing/runtime.ts'
 
 // postgres.js connects lazily: a public plugin route touches no database. Rate limits count in memory, and the origins
 // the user routes' CORS reads are given: nothing waits on the closed port (on Windows a refused connection takes seconds,

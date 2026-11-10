@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { Cache, CoordinationPorts, Counters, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../ports'
-import { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from './leases'
+import type { Cache, CoordinationPorts, Counters, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../ports.ts'
+import { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from './leases.ts'
 
 /*
  * The ports for work in flight in memory (decision 0003 point 3), for tests and core's unit tests: the same semantics
@@ -9,7 +9,7 @@ import { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, ty
  * test never shares an object with what it stored.
  */
 
-export { systemClock, type CoordinationClock } from './leases'
+export { systemClock, type CoordinationClock } from './leases.ts'
 
 /** A clock that only moves when a test moves it. */
 export interface ManualClock extends CoordinationClock {

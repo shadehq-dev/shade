@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { ExpressionError } from '../src/errors'
-import { evaluate, type ScopeValues } from '../src/evaluate'
-import { parseFormula } from '../src/formula'
-import { createRuntime } from '../src/runtime'
+import { ExpressionError } from '../src/errors.ts'
+import { evaluate, type ScopeValues } from '../src/evaluate.ts'
+import { parseFormula } from '../src/formula.ts'
+import { createRuntime } from '../src/runtime.ts'
 
 const nl = createRuntime({ locale: 'nl-NL', timeZone: 'Europe/Amsterdam', translations: { 'cart.empty': 'Je winkelwagen is leeg' } })
 const en = createRuntime({ locale: 'en-GB', translations: {} })

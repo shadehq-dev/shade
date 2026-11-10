@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, integer, pgEnum, text, timestamp, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
-import { teamMembers } from '../../team/server'
+import { teamMembers } from '../../team/server/index.ts'
 
 /*
  * Building blocks used by collections.generated.ts. The generator emits calls to these so every

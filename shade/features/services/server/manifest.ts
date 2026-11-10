@@ -1,5 +1,5 @@
-import { linesWith, registerCapability } from '../../../kernel/plugins/capabilities'
-import { ServicesParamsSchema, type ServicesParams } from '../shared/services'
+import { linesWith, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { ServicesParamsSchema, type ServicesParams } from '../shared/services.ts'
 
 // The services capability (decision 0024 point 5; shade-services plan step H5): the client's services a trusted plugin
 // may call with `callService`, by name, each a line of its own, so an update that names another one asks again.

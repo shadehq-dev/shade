@@ -1,10 +1,10 @@
 import * as z from 'zod'
-import { PublishedConsentCategory } from '../../consent/shared/consent'
-import { ContentSources } from '../../../kernel/content-sources'
-import { PublishedMedia } from '../../media/shared'
-import { PublishedSettings } from '../../settings/shared'
-import { PublishedPageSummary } from '../../paths/shared'
-import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
+import { PublishedConsentCategory } from '../../consent/shared/consent.ts'
+import { ContentSources } from '../../../kernel/content-sources.ts'
+import { PublishedMedia } from '../../media/shared/index.ts'
+import { PublishedSettings } from '../../settings/shared/index.ts'
+import { PublishedPageSummary } from '../../paths/shared/index.ts'
+import { PreviewLink, PreviewTokenPayload } from '../../preview/shared/index.ts'
 
 /*
  * Shapes of core's own content API (`/api/v1/content/*`), consumed by `@shadestack/core/sdk`, the framework packages

@@ -1,5 +1,5 @@
 import { test as base } from '@playwright/test'
-import { e2eAuthFile, e2eBaseUrl } from './servers'
+import { e2eAuthFile, e2eBaseUrl } from './servers.ts'
 
 /*
  * What the browser tests import instead of `@playwright/test`: the same API, with each worker on its own server

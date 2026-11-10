@@ -1,5 +1,5 @@
-import type { DateField } from './shared'
-import type { ServerFieldType } from '../server-types'
+import type { DateField } from './shared.ts'
+import type { ServerFieldType } from '../server-types.ts'
 
 /** Dates stay `YYYY-MM-DD` strings; date-times are `Date`s in the driver and ISO strings in data. */
 export const dateServer: ServerFieldType<DateField> = {

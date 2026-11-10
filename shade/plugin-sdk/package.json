@@ -27,7 +27,7 @@
     "shade-plugin": "./bin/shade-plugin.mjs"
   },
   "scripts": {
-    "changelog": "tsx tools/changelog.ts",
+    "changelog": "node tools/changelog.ts",
     "test": "node ../../scripts/test-package.mjs"
   },
   "publishConfig": {
@@ -38,7 +38,6 @@
     "@tailwindcss/oxide": "^4.3.3",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.23.15",
     "vue": "^3.5.44"
   }
 }

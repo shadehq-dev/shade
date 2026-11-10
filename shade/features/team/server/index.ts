@@ -1,7 +1,7 @@
 // The team part's front door for other parts' server code (decision 0004). Grows as parts move off its internals.
-export { teamMembers } from '../../../kernel/identity/identity.sql'
-export { hashPassword, verifyPassword } from './crypto'
-export { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type ConfirmedBy, type ConfirmIdentityInput } from './confirm-identity'
-export type { TeamAuth } from './auth-loader'
-export { deleteServiceToken, issueServiceToken } from './service-tokens'
-export { apiTokens } from './team.sql'
+export { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+export { hashPassword, verifyPassword } from './crypto.ts'
+export { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type ConfirmedBy, type ConfirmIdentityInput } from './confirm-identity.ts'
+export type { TeamAuth } from './auth-loader.ts'
+export { deleteServiceToken, issueServiceToken } from './service-tokens.ts'
+export { apiTokens } from './team.sql.ts'

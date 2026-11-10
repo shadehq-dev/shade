@@ -5,22 +5,22 @@
  */
 import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
-import { media, publicMediaById } from '../features/media/server'
-import { teamMembers } from '../features/team/server'
-import { assignUserRoleAs } from '../features/users/server/roles'
-import { users } from '../features/users/server/users.sql'
-import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context'
-import { forbidden, unauthorized } from '../kernel/errors'
-import { assertCan } from '../kernel/permissions'
+import { media, publicMediaById } from '../features/media/server/index.ts'
+import { teamMembers } from '../features/team/server/index.ts'
+import { assignUserRoleAs } from '../features/users/server/roles.ts'
+import { users } from '../features/users/server/users.sql.ts'
+import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
+import { forbidden, unauthorized } from '../kernel/errors.ts'
+import { assertCan } from '../kernel/permissions.ts'
 
-import { recordError } from '../features/errors/server'
-import type { PublishedMedia } from '../features/media/shared/media'
-import type { PluginUser, PluginUserRole } from '../kernel/plugins/define'
-import { normalizeUuid } from '../kernel/service-helpers'
+import { recordError } from '../features/errors/server/index.ts'
+import type { PublishedMedia } from '../features/media/shared/media.ts'
+import type { PluginUser, PluginUserRole } from '../kernel/plugins/define.ts'
+import { normalizeUuid } from '../kernel/service-helpers.ts'
 // Every part of the manifest (each feature declares its own part, decision 0004).
-import '../exports/manifest-parts'
+import '../exports/manifest-parts.ts'
 
-export * from './shared'
+export * from './shared.ts'
 
 // The manifest.
 export {
@@ -35,30 +35,30 @@ export {
   type PluginUser,
   type PluginUserRole,
   type ShadePlugin
-} from '../kernel/plugins/define'
+} from '../kernel/plugins/define.ts'
 // User roles (decision 0011): what the manifest part `users` declares.
-export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers } from '../kernel/plugins/user-roles'
-export type { PluginMcpTool } from '../features/ai/server/mcp/manifest'
+export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers } from '../kernel/plugins/user-roles.ts'
+export type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
 // The capabilities declaration (decision 0008), and the plugin platform's types ahead of the parts that use them
 // (decision 0010): processes, the health check, a route's cache and kv.
-export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities'
-export type { PluginHealthCheck, PluginRouteCache, PluginThreadTask } from '../kernel/plugins/define'
-export type { PluginProcess } from '../kernel/processes/supervisor'
+export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities/index.ts'
+export type { PluginHealthCheck, PluginRouteCache, PluginThreadTask } from '../kernel/plugins/define.ts'
+export type { PluginProcess } from '../kernel/processes/supervisor.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
-export { runThreadTask } from '../kernel/plugins/thread-tasks'
-export type { ThreadTaskResult } from '../kernel/ports'
-export type { KvValue, PluginKv } from '../features/kv/server/kv'
-export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files'
+export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
+export type { ThreadTaskResult } from '../kernel/ports.ts'
+export type { KvValue, PluginKv } from '../features/kv/server/kv.ts'
+export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
-export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
+export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts.ts'
 // What a plugin's `forms.onSubmission` receives (decision 0010).
-export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '../features/forms/shared/forms'
+export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '../features/forms/shared/forms.ts'
 
 // Services: context, permissions, errors, audit, hooks.
-export type { ServiceContext } from '../kernel/context'
+export type { ServiceContext } from '../kernel/context.ts'
 // A context on a transaction, still the plugin's own: what is written with it is kept exactly when the change is, and
 // what `afterCommit` is given runs once it is (waking the worker, live updates to pages).
-export { afterCommit, inTransaction, withDb } from '../kernel/context'
+export { afterCommit, inTransaction, withDb } from '../kernel/context.ts'
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
@@ -89,20 +89,20 @@ export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
 export function assertPluginAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
   assertCan(ctx.actor, 'plugins.manage')
 }
-export { SHADE_VERSION } from '../kernel/version'
-export { assertCan, can } from '../kernel/permissions'
+export { SHADE_VERSION } from '../kernel/version.ts'
+export { assertCan, can } from '../kernel/permissions.ts'
 // Each helper also takes a message by key first (decision 0029): `{ key, params }`, the key under `<plugin>.errors.`.
-export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors'
-export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
+export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
+export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
 // The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.
-export { teamMemberIdOf } from '../kernel/actor'
-export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks'
-export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers'
+export { teamMemberIdOf } from '../kernel/actor.ts'
+export type { HookHandler, HookName, HookPayloads } from '../kernel/hooks.ts'
+export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../kernel/service-helpers.ts'
 
 // The database: the plugin's own tables use these columns. Core's tables are not part of the SDK (decision 0009): a
 // plugin reads and writes core's data through the services below; tests seed it through `testing`'s `tables`.
-export type { DbOrTx } from '../kernel/db'
-export { createdAt, id } from '../kernel/db/columns'
+export type { DbOrTx } from '../kernel/db/index.ts'
+export { createdAt, id } from '../kernel/db/columns.ts'
 /** The core tables a collection's columns may refer to (image and file fields: `media`), for `shade-plugin collections`. */
 export const collectionReferences = { media }
 /** A column referring to a team member (`created_by`, `updated_by`), set to null when the team member is deleted. */
@@ -177,10 +177,10 @@ export {
   versionColumns,
   versionIntegerParent,
   versionUuidParent
-} from '../features/entries/server/collection-columns.sql'
+} from '../features/entries/server/collection-columns.sql.ts'
 
 // Content and publishing.
-export { listPublicEntries } from '../features/entries/server/collections'
+export { listPublicEntries } from '../features/entries/server/collections.ts'
 /*
  * Content services (decision 0008): core's own, so each call checks the permission, validates its input, writes in a
  * transaction and is audited as the context's actor. That is the editor on session routes and in hooks an editor
@@ -188,79 +188,79 @@ export { listPublicEntries } from '../features/entries/server/collections'
  * payment handlers and its hooks for another plugin's work, which may do what the manifest's `uses` lists
  * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
  */
-export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server'
-export type { Entry } from '../features/entries/shared/entries'
-export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server'
+export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server/index.ts'
+export type { Entry } from '../features/entries/shared/entries.ts'
+export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server/index.ts'
 // The type of each media library file, read with the database alone, for a json field's check (a page's images).
-export { findMediaTypes } from '../features/media/server'
-export type { Media } from '../features/media/shared/media'
-export type { PublishCheck, PublishPrecheck } from '../features/entries/server/publish-checks'
-export type { DataSource } from '../features/data/server/sources'
-export { itemPathsOf } from '../features/paths/server'
-export { isSitePath } from '../features/paths/server'
-export { readSiteSettings } from '../features/settings/server/settings'
+export { findMediaTypes } from '../features/media/server/index.ts'
+export type { Media } from '../features/media/shared/media.ts'
+export type { PublishCheck, PublishPrecheck } from '../features/entries/server/publish-checks.ts'
+export type { DataSource } from '../features/data/server/sources.ts'
+export { itemPathsOf } from '../features/paths/server/index.ts'
+export { isSitePath } from '../features/paths/server/index.ts'
+export { readSiteSettings } from '../features/settings/server/settings.ts'
 // The data sources, and for a json field's check one source by name and what its settings refuse (a page's loops).
-export { dataSourceParameterIssues, findDataSource, listDataSources, resolveDataSource } from '../features/data/server/sources'
+export { dataSourceParameterIssues, findDataSource, listDataSources, resolveDataSource } from '../features/data/server/sources.ts'
 // Published forms, for a plugin that builds forms of elements (editor plan C5c) and checks what it sends to them.
-export { findPublishedForms, listPublishedForms, readPublishedForm } from '../features/forms/server'
-export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader'
+export { findPublishedForms, listPublishedForms, readPublishedForm } from '../features/forms/server/index.ts'
+export { findVisitorRoute, visitorRouteList, type VisitorRoute } from '../kernel/plugins/loader.ts'
 // What other plugins hand this one (decision 0009): `pluginContributions(name, key)`, checked by its `accepts` schema.
-export { contributionIssues, pluginContributions } from '../kernel/plugins/loader'
-export type { ContributionIssue, PluginContribution } from '../kernel/plugins/contributions'
-export type { AnswerType } from '../kernel/plugins/answers'
-export { getPluginSettings } from '../features/plugin-manager/server/plugins'
+export { contributionIssues, pluginContributions } from '../kernel/plugins/loader.ts'
+export type { ContributionIssue, PluginContribution } from '../kernel/plugins/contributions.ts'
+export type { AnswerType } from '../kernel/plugins/answers.ts'
+export { getPluginSettings } from '../features/plugin-manager/server/plugins.ts'
 // Whether the plugin has a capability now (decision 0008), to branch on an optional one an admin may leave off.
-export { hasCapability } from '../features/plugin-manager/server/capabilities'
+export { hasCapability } from '../features/plugin-manager/server/capabilities.ts'
 // The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forUser(id)` for a user's keys.
-export { pluginKv } from '../features/kv/server/kv'
+export { pluginKv } from '../features/kv/server/kv.ts'
 // The plugin's own private files (decision 0010 point 21): `pluginFiles(ctx)`, in Postgres, never served by SHADE.
-export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files'
+export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
-export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify'
+export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify.ts'
 // The plugin's jobs (decision 0026): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
-export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs'
+export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'
 // Events between plugins (decision 0025): what a listener in the manifest part `on` gets.
-export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events'
+export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events.ts'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
-export { sendWebhookEvent } from '../features/webhooks/server/webhooks'
+export { sendWebhookEvent } from '../features/webhooks/server/webhooks.ts'
 // Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` in the change's transaction (it goes once that
 // commits) or after it, for routes with `live`.
-export { sendLiveUpdate } from '../features/live/server/live'
+export { sendLiveUpdate } from '../features/live/server/live.ts'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
-export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network'
-export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound'
+export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
+export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.ts'
 // The client's services (decision 0024): `callService(ctx, name, request)`, only to the services the plugin's `services`
 // capability names, through the host, never by address; the answer is a `Response`.
-export { callService } from '../features/services/server/calls'
-export type { ServiceRequest } from '../features/services/shared/services'
-export type { SaveCheck } from '../features/entries/server/save-checks'
+export { callService } from '../features/services/server/calls.ts'
+export type { ServiceRequest } from '../features/services/shared/services.ts'
+export type { SaveCheck } from '../features/entries/server/save-checks.ts'
 // A json field's check (decision 0005): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
-export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks'
-export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/shared/diff'
+export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks.ts'
+export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/shared/diff.ts'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
-export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
+export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections.ts'
 /** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */
-export { versionsAwaitingPublish } from '../features/publishing/server/waiting'
-export type { EntryVersion, PublishedEntry } from '../features/entries/shared/entries'
+export { versionsAwaitingPublish } from '../features/publishing/server/waiting.ts'
+export type { EntryVersion, PublishedEntry } from '../features/entries/shared/entries.ts'
 
 /*
  * What a plugin needs to keep a website (decision 0013; the website plugin is the first): its part of the read API, the
  * paths registry, preview tokens, rebuilds, and its own uses of media.
  */
-export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api'
-export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild'
-export { createPreviewToken, readPreviewToken } from '../features/preview/server'
-export type { PreviewTokenClaims } from '../kernel/ports'
-export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server'
-export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest'
+export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api.ts'
+export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild.ts'
+export { createPreviewToken, readPreviewToken } from '../features/preview/server/index.ts'
+export type { PreviewTokenClaims } from '../kernel/ports.ts'
+export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server/index.ts'
+export type { PluginMediaUse, PluginMediaUsers } from '../features/media/server/manifest.ts'
 /**
  * A build hook an admin entered: as the admin shows it (masked), the mask sent back recognised, and what a failed build
  * says when it answered with a redirect, which is never followed (where it points, scheme and host only, and that the
  * address needs updating; the admin shows it in Dutch too).
  */
-export { buildHookRedirectMessage } from '../features/publishing/shared'
+export { buildHookRedirectMessage } from '../features/publishing/shared/index.ts'
 /**
  * Media as the read API gives it, by id, in a language (`undefined`: the default one) the caller checked is public.
  * Permission `media.read`. Items that don't exist are left out.
@@ -280,13 +280,13 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
   if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
   await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error })
 }
-export { findEntryLinks, findMediaReferences } from '../fields/references'
-export { isAvailable } from '../kernel/plugins/switch'
+export { findEntryLinks, findMediaReferences } from '../fields/references.ts'
+export { isAvailable } from '../kernel/plugins/switch.ts'
 
 // Capabilities with a provider in foundation (decision 0010).
-export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email'
+export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/email/server/email.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
-export { attachmentContent, type EmailAttachment } from '../features/email/shared/email'
-export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'
-export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/calendars/server/calendars'
-export { addDays, localParts, zonedInstant } from '../kernel/time'
+export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
+export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments.ts'
+export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/calendars/server/calendars.ts'
+export { addDays, localParts, zonedInstant } from '../kernel/time.ts'

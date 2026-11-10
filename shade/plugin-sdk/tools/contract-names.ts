@@ -1,10 +1,10 @@
 // Every feature's part of the manifest, so the manifest's parts are all known.
-import '../../exports/manifest-parts'
-import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS, ADMIN_VUE_IMPORTS } from '../../features/plugin-manager/shared/admin-host'
-import { CORE_PARTS } from '../../kernel/plugins/define'
-import { manifestParts } from '../../kernel/plugins/manifest-parts'
-import type { ActualNames } from '../contract'
-import { sdkExports } from './exports'
+import '../../exports/manifest-parts.ts'
+import { ADMIN_HOST_COMPONENTS, ADMIN_HOST_IMPORTS, ADMIN_VUE_IMPORTS } from '../../features/plugin-manager/shared/admin-host.ts'
+import { CORE_PARTS } from '../../kernel/plugins/define.ts'
+import { manifestParts } from '../../kernel/plugins/manifest-parts.ts'
+import type { ActualNames } from '../contract.ts'
+import { sdkExports } from './exports.ts'
 
 /*
  * What this SHADE actually offers plugins, in the contract's entries (decision 0009): each SDK entry point's exports,

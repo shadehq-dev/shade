@@ -1,16 +1,16 @@
-import { registerMediaUsers, type MediaUser } from '../../usage/server'
-import { columnName, getCollection, listCollections, tableName } from '../shared'
-import type { DbOrTx } from '../../../kernel/db'
-import type { FieldDescriptor } from '../../../fields'
-import type { ValidationIssue } from '../../../kernel/common'
+import { registerMediaUsers, type MediaUser } from '../../usage/server/index.ts'
+import { columnName, getCollection, listCollections, tableName } from '../shared/index.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { FieldDescriptor } from '../../../fields/index.ts'
+import type { ValidationIssue } from '../../../kernel/common.ts'
 import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { fieldType } from '../../../fields'
-import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fields/server'
-import { childTable, column, resolveModel, type Model, type Side } from './model'
-import { mimeAccepted } from '../../media/shared'
-import { entryLinks } from './outside'
-import { media as mediaTable } from '../../media/server'
+import { fieldType } from '../../../fields/index.ts'
+import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fields/server.ts'
+import { childTable, column, resolveModel, type Model, type Side } from './model.ts'
+import { mimeAccepted } from '../../media/shared/index.ts'
+import { entryLinks } from './outside.ts'
+import { media as mediaTable } from '../../media/server/index.ts'
 
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
@@ -21,7 +21,7 @@ import { media as mediaTable } from '../../media/server'
 /** References found in entry data: media, other entries and pages, each with its dotted path. */
 export type References = FoundReferences
 
-export { findEntryLinks } from '../../../fields'
+export { findEntryLinks } from '../../../fields/index.ts'
 
 /** References in validated entry data. Paths are relative to `data` (`author`, `items.0.link`, `content.2.props.image`). */
 export function collectReferences(fields: readonly FieldDescriptor[], data: Record<string, unknown>, base = ''): References {

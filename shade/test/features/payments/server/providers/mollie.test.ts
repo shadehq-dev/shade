@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createMollieProvider, fromMollieAmount, toMollieAmount } from '../../../../../features/payments/server/providers/mollie'
+import { createMollieProvider, fromMollieAmount, toMollieAmount } from '../../../../../features/payments/server/providers/mollie.ts'
 
 /** A fake Mollie: records requests and answers from a table. */
 function fakeMollie(answers: Record<string, { status?: number, body: unknown }>) {

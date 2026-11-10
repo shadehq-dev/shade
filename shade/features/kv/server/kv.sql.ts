@@ -1,5 +1,5 @@
 import { bigint, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { updatedAt } from '../../../kernel/db/columns'
+import { updatedAt } from '../../../kernel/db/columns.ts'
 
 /**
  * Every plugin's kv, trusted and untrusted (decision 0010 point 18; decision 0003 point 4: kv is a record, in Postgres,

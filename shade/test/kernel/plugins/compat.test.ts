@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { SHADE_VERSION } from '../../../kernel/version'
-import { compareVersions, isRangeWithinMajor, isVersionRange, satisfiesVersion } from '../../../kernel/plugins/compat'
+import { SHADE_VERSION } from '../../../kernel/version.ts'
+import { compareVersions, isRangeWithinMajor, isVersionRange, satisfiesVersion } from '../../../kernel/plugins/compat.ts'
 
 const versionOf = (path: string) => (JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as { version: string }).version
 

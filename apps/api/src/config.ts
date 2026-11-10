@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { parseTrustedKeys, type TrustedPluginKey } from '@shadestack/core/services'
 import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
 import * as z from 'zod'
-import { servedFolderProblem } from './env-file'
-import { securityContacts } from './http/security-txt'
+import { servedFolderProblem } from './env-file.ts'
+import { securityContacts } from './http/security-txt.ts'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
 

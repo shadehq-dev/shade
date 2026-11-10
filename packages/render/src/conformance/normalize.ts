@@ -1,6 +1,6 @@
-import { escapeAttribute, escapeText } from '../html'
-import { HTML_VOID_ELEMENTS } from '../names'
-import { tokenize } from '../tokenize'
+import { escapeAttribute, escapeText } from '../html.ts'
+import { HTML_VOID_ELEMENTS } from '../names.ts'
+import { tokenize } from '../tokenize.ts'
 
 /*
  * HTML in one form, so the conformance suite compares what a page is and not how a framework writes it: comments

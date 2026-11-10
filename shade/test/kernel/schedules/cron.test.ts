@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextRun, parseCron, timeZoneProblem } from '../../../kernel/schedules/cron'
+import { nextRun, parseCron, timeZoneProblem } from '../../../kernel/schedules/cron.ts'
 
 /*
  * Cron schedules (decision 0010 point 17; plugin platform design §4.8, §8): five fields, the next run through croner

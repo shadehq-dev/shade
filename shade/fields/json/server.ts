@@ -1,5 +1,5 @@
-import { findEntryLinks, findMediaReferences } from '../references'
-import type { ServerFieldType } from '../server-types'
+import { findEntryLinks, findMediaReferences } from '../references.ts'
+import type { ServerFieldType } from '../server-types.ts'
 
 const under = (path: string, location: string) => (location ? `${path}.${location}` : path)
 

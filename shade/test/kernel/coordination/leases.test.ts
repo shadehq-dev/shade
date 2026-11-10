@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { coordinationContract } from '../../../kernel/coordination/contract'
-import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory'
+import { coordinationContract } from '../../../kernel/coordination/contract.ts'
+import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 
 /*
  * The ports' contract (decision 0003 point 3; plugin platform design §4.5, §8) on the memory ports, with a test clock.

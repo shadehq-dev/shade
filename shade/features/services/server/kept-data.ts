@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context'
-import type { DbOrTx } from '../../../kernel/db'
-import { conflict } from '../../../kernel/errors'
-import type { PersonalDataSubject, ServiceHost } from '../../../kernel/ports'
-import { recordError } from '../../errors/server'
-import { registerAccountData, registerPersonalData } from '../../privacy/server'
-import { defineQueue, enqueue } from '../../queue/server'
-import { hostRefusal } from './host'
-import { services } from './services.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { conflict } from '../../../kernel/errors.ts'
+import type { PersonalDataSubject, ServiceHost } from '../../../kernel/ports.ts'
+import { recordError } from '../../errors/server/index.ts'
+import { registerAccountData, registerPersonalData } from '../../privacy/server/index.ts'
+import { defineQueue, enqueue } from '../../queue/server/index.ts'
+import { hostRefusal } from './host.ts'
+import { services } from './services.sql.ts'
 
 /*
  * What the client's services keep about people (decisions 0018 and 0024 point 8; shade-services plan step H5). A

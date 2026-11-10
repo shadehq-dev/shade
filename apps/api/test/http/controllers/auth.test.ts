@@ -1,13 +1,13 @@
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { AppEnv } from '../../../src/http/env'
-import { onError } from '../../../src/http/errors'
-import type { Runtime } from '../../../src/bootstrap/runtime'
-import type { RedisPorts } from '../../../src/redis/driver'
-import { memoryRedis } from '../../testing/redis'
-import { routes } from '../../../src/http/router'
-import * as auth from '../../../src/http/controllers/auth'
+import type { AppEnv } from '../../../src/http/env.ts'
+import { onError } from '../../../src/http/errors.ts'
+import type { Runtime } from '../../../src/bootstrap/runtime.ts'
+import type { RedisPorts } from '../../../src/redis/driver.ts'
+import { memoryRedis } from '../../testing/redis.ts'
+import { routes } from '../../../src/http/router.ts'
+import * as auth from '../../../src/http/controllers/auth.ts'
 
 /** The sign-in routes as routes/api.ts registers them, without the session and same-origin middleware. */
 function signInRoutes(app: Hono<AppEnv>) {

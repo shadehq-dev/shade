@@ -1,10 +1,10 @@
 import { arrayContains, eq, lt, sql } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db'
-import { teamMembers } from '../../../kernel/identity/identity.sql'
-import { toIso } from '../../../kernel/service-helpers'
-import { registerPersonalData } from '../../privacy/server'
-import { registerRetention } from '../../retention/server'
-import { errorLog, errorLogHours, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { toIso } from '../../../kernel/service-helpers.ts'
+import { registerPersonalData } from '../../privacy/server/index.ts'
+import { registerRetention } from '../../retention/server/index.ts'
+import { errorLog, errorLogHours, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
 
 /*
  * What the errors part keeps, and for how long (decisions 0018, 0019): the error log, the permission refusals

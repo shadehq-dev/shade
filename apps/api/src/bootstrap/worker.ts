@@ -25,10 +25,10 @@ import {
   type ThreadFactory
 } from '@shadestack/core/services'
 import { installedPlugins, isPluginOn, type BackgroundSchedule } from '@shadestack/core/plugins'
-import { baseContext } from '../http/context'
-import { jobFailures } from './capture'
-import { startProcesses } from './processes'
-import type { Runtime } from './runtime'
+import { baseContext } from '../http/context.ts'
+import { jobFailures } from './capture.ts'
+import { startProcesses } from './processes.ts'
+import type { Runtime } from './runtime.ts'
 
 /*
  * The worker container role's background work (decision 0002 point 3, decision 0010 point 16; plugin platform design
@@ -101,8 +101,8 @@ export interface BackgroundOptions {
   /** Which schedules run (default all of `backgroundSchedules`); tests leave core's out. */
   include?: (schedule: ScheduledWork) => boolean
   /**
-   * The processes' worker thread entry (server.ts: `process-thread.mjs` beside the built server, or its source under
-   * tsx). Without it and without `threads`, no process runs (tests that leave processes out).
+   * The processes' worker thread entry (server.ts: `process-thread.mjs` beside the built server, or its source in
+   * development). Without it and without `threads`, no process runs (tests that leave processes out).
    */
   processThread?: URL
   /** Instead of worker threads from `processThread` (tests). */

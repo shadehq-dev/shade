@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { toHtml } from '../src/html'
+import { toHtml } from '../src/html.ts'
 import { placeInside, TOP } from '@shadestack/tree'
-import { MAX_EMBED_DEPTH, MAX_EMBED_NODES, sanitizeEmbed } from '../src/sanitize'
-import { decodeEntities, tokenize } from '../src/tokenize'
+import { MAX_EMBED_DEPTH, MAX_EMBED_NODES, sanitizeEmbed } from '../src/sanitize.ts'
+import { decodeEntities, tokenize } from '../src/tokenize.ts'
 
 const clean = (html: string) => toHtml(sanitizeEmbed(html).nodes)
 

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { CapabilityDataSchema } from '../../../kernel/plugins/capabilities'
+import { CapabilityDataSchema } from '../../../kernel/plugins/capabilities/index.ts'
 
 /**
  * `files` (decision 0010 point 21): the plugin's total, and what its files hold. Files about a person are found and

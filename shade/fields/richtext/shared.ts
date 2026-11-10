@@ -1,6 +1,6 @@
-import { RichTextValue } from '../values'
-import { REQUIRED, type BaseField } from '../base'
-import type { SharedFieldType } from '../types'
+import { RichTextValue } from '../values.ts'
+import { REQUIRED, type BaseField } from '../base.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export type RichTextFeature = 'bold' | 'italic' | 'underline' | 'link' | 'heading' | 'bulletList' | 'orderedList' | 'blockquote' | 'code'
 

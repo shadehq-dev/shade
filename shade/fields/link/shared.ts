@@ -1,6 +1,6 @@
-import { LinkValue } from '../values'
-import type { BaseField } from '../base'
-import type { SharedFieldType } from '../types'
+import { LinkValue } from '../values.ts'
+import type { BaseField } from '../base.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export interface LinkField<N extends string = string> extends BaseField<N> {
   kind: 'link'

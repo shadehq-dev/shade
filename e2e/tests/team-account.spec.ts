@@ -1,5 +1,5 @@
-import { expect, test } from '../test'
-import { setUpEmail } from '../helpers'
+import { expect, test } from '../test.ts'
+import { setUpEmail } from '../helpers.ts'
 
 /** Own name and email (decision 17), on a user of its own so the shared admin keeps its name and address. */
 test('changes your own name, and your email once the new address confirms it', async ({ browser, request }) => {

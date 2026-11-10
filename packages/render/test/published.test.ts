@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sourceItemValue } from '../src/published'
+import { sourceItemValue } from '../src/published.ts'
 
 describe('sourceItemValue', () => {
   it('gives an item its fields, with its id and path winning over fields of those names', () => {

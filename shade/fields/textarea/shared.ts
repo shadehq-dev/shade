@@ -1,6 +1,6 @@
-import type { BaseField } from '../base'
-import { textLike, textSchema } from '../text/shared'
-import type { SharedFieldType } from '../types'
+import type { BaseField } from '../base.ts'
+import { textLike, textSchema } from '../text/shared.ts'
+import type { SharedFieldType } from '../types.ts'
 
 export interface TextareaField<N extends string = string> extends BaseField<N> {
   kind: 'textarea'

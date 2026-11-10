@@ -1,4 +1,4 @@
-import type { Expression } from './ast'
+import type { Expression } from './ast.ts'
 
 /*
  * URLs pass a scheme allow-list (editor plan rule 3): no `javascript:`, `data:` or `vbscript:`, and no tricks that

@@ -1,8 +1,8 @@
 import { approveService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, serviceLogs, serviceMetrics, servicePasskeyOptions, startService, stopService } from '@shadestack/core/services'
 import { ApproveServiceInput, RegisterServiceInput } from '@shadestack/core/schema'
-import type { Ctx } from '../env'
-import { body, param } from '../input'
-import { forwardAuthHeaders } from '../middleware/auth'
+import type { Ctx } from '../env.ts'
+import { body, param } from '../input.ts'
+import { forwardAuthHeaders } from '../middleware/auth.ts'
 
 /*
  * The client's services (routes/api.ts: /api/services; decision 0024): registering a declaration, approving it after

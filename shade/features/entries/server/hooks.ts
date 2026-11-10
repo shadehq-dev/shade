@@ -1,6 +1,6 @@
 // The hooks this part fires (decision 0004: the part that fires a hook declares it on the kernel's
 // `HookPayloads`). Types only; loaded by its service and by `exports/manifest-parts.ts`.
-import type { Entry } from '../shared/entries'
+import type { Entry } from '../shared/entries.ts'
 
 declare module '../../../kernel/hooks' {
   /** The entry hooks, fired by the collections service after commit (decision 0004: the part that fires a hook declares it). */

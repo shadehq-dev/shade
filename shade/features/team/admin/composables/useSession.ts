@@ -1,4 +1,4 @@
-import type { LoginInput, LoginResponse, TwoFactorCodeInput, TeamMember } from '../../shared/auth'
+import type { LoginInput, LoginResponse, TwoFactorCodeInput, TeamMember } from '../../shared/auth.ts'
 
 /**
  * Signed-in user state, shared across the app.

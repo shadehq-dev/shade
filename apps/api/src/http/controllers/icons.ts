@@ -1,5 +1,5 @@
 import { icons as lucide } from '@iconify-json/lucide'
-import type { Ctx } from '../env'
+import type { Ctx } from '../env.ts'
 
 /*
  * The icons the admin screens show (routes/web.ts, admin role). Nuxt Icon asks its server endpoint

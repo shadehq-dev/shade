@@ -3,8 +3,8 @@ import { memoryCoordination, noopHooks, recordError } from '@shadestack/core/ser
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { sandboxCrashes } from '../../src/bootstrap/capture'
-import { configOf, overLimit, sandboxEnv, SandboxHost, slowReloadWarning, type ProcessUsage } from '../../src/sandbox/host'
+import { sandboxCrashes } from '../../src/bootstrap/capture.ts'
+import { configOf, overLimit, sandboxEnv, SandboxHost, slowReloadWarning, type ProcessUsage } from '../../src/sandbox/host.ts'
 
 /*
  * The sandbox for real (decision 0007): workerd runs a plugin, which reaches SHADE only through the bridge. The

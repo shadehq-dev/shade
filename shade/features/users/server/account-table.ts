@@ -1,6 +1,6 @@
 import { eq, inArray } from 'drizzle-orm'
-import { registerAccountDirectory, registerAccountTable } from '../../privacy/server'
-import { users } from './users.sql'
+import { registerAccountDirectory, registerAccountTable } from '../../privacy/server/index.ts'
+import { users } from './users.sql.ts'
 
 /*
  * User accounts are people's own accounts (decision 0011): a plugin table referring to one (`userReference`)

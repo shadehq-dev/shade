@@ -2,7 +2,7 @@
  * The plugin SDK, site part (`@shadestack/plugin-sdk/site`, decision 0009): the Astro components a plugin's `site/`
  * part may render, with the browser-safe names of the shared part.
  */
-export * from './shared'
+export * from './shared.ts'
 // The Astro components themselves live in @shadestack/astro (decision 0017), reached inside the repository like core
 // is: a dependency on the package would close a cycle in the workspace (@shadestack/astro uses core, core uses this
 // SDK). The published SDK imports them through @shadestack/astro, as it imports core through @shadestack/core

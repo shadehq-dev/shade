@@ -1,12 +1,12 @@
 import type { PgTable } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
-import type { Action, PluginActionName } from '../actions'
-import type { GrantableRole } from '../actor'
-import type { ContentSources } from '../content-sources'
-import type { ServiceContext } from '../context'
-import type { HookHandlers } from '../hooks'
-import type { PluginProcess } from '../processes/supervisor'
-import type { PluginCapabilities } from './capabilities'
+import type { Action, PluginActionName } from '../actions.ts'
+import type { GrantableRole } from '../actor.ts'
+import type { ContentSources } from '../content-sources.ts'
+import type { ServiceContext } from '../context.ts'
+import type { HookHandlers } from '../hooks.ts'
+import type { PluginProcess } from '../processes/supervisor.ts'
+import type { PluginCapabilities } from './capabilities/index.ts'
 
 /** Actions of plugin `N`: registered names (via `ActionRegistry` augmentation) in its namespace. */
 export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>

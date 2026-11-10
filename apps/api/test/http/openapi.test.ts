@@ -1,7 +1,7 @@
 import { definePlugin, setPluginSwitch } from '@shadestack/core/plugins'
 import { afterEach, describe, expect, it } from 'vitest'
-import { apiDocument } from '../../src/http/openapi'
-import { testConfig } from '../testing/runtime'
+import { apiDocument } from '../../src/http/openapi.ts'
+import { testConfig } from '../testing/runtime.ts'
 
 const config = testConfig()
 const plugin = (name: string) => definePlugin({

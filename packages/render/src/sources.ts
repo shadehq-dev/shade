@@ -1,5 +1,5 @@
 import { childLists, SourceLiteral, type TreeNode } from '@shadestack/tree'
-import type { LibraryComponent } from './resolve'
+import type { LibraryComponent } from './resolve.ts'
 
 /*
  * The data sources a page needs (decision 0005), so the caller can fetch their items before rendering, which is

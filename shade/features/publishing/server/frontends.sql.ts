@@ -1,5 +1,5 @@
 import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../kernel/db/columns'
+import { createdAt, id } from '../../../kernel/db/columns.ts'
 
 /** Frontends besides SHADE's own site (decision 0017): their origin for CORS, their build hook. */
 export const frontends = pgTable('frontends', {

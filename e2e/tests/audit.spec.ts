@@ -1,4 +1,4 @@
-import { expect, test } from '../test'
+import { expect, test } from '../test.ts'
 
 test('an admin reads the audit log: search, filter and details', async ({ page }) => {
   // Something to find: a post made through the API (the entry-probe fixture's, decision 0013).

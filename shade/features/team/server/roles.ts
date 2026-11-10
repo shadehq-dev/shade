@@ -1,13 +1,13 @@
 import { asc, count, eq } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context'
-import { announce } from '../../../kernel/coordination/follow'
-import type { DbOrTx } from '../../../kernel/db'
-import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors'
-import { assertCan, listActions, setCustomRoles } from '../../../kernel/permissions'
-import { recordAudit } from '../../audit/server'
-import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole } from '../shared/roles'
-import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { announce } from '../../../kernel/coordination/follow.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertCan, listActions, setCustomRoles } from '../../../kernel/permissions.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole } from '../shared/roles.ts'
+import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
  * Custom roles (decision 0006): named sets of actions for editors, kept in `custom_roles`. The permission check reads

@@ -1,5 +1,5 @@
-import type { AccessibilityIssue, AccessibilityReport, NodeLocation } from './model'
-import { RULES, type RuleId } from './rules'
+import type { AccessibilityIssue, AccessibilityReport, NodeLocation } from './model.ts'
+import { RULES, type RuleId } from './rules.ts'
 
 /*
  * Collecting issues: each is kept once (the same rule, node, language, mode and message), with how many times it

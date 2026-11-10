@@ -3,7 +3,7 @@
  * and tokens; starting and stopping them on the host, calling them (`callService`) and what they keep about people
  * (shade-services plan step H5).
  */
-export * from './services'
-export { callService } from './calls'
-export { serviceHostState, serviceLogs, serviceMetrics, startService, stopService } from './host'
-export * from './services.sql'
+export * from './services.ts'
+export { callService } from './calls.ts'
+export { serviceHostState, serviceLogs, serviceMetrics, startService, stopService } from './host.ts'
+export * from './services.sql.ts'

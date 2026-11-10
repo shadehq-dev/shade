@@ -1,8 +1,8 @@
-import { DEFAULT_MAX_DEPTH, DEFAULT_MAX_NODES, inputProblem } from './limits'
-import { createNodeId, type NodeId } from './names'
-import { subtreeProblem, type Problem, type TreeRules } from './nesting'
-import { childLists, childrenIn, hasList, TreeNode, withChildrenIn, type ListName, type NodeTree } from './nodes'
-import { findNode, idsIn, measure, placeBelow, type FoundNode } from './walk'
+import { DEFAULT_MAX_DEPTH, DEFAULT_MAX_NODES, inputProblem } from './limits.ts'
+import { createNodeId, type NodeId } from './names.ts'
+import { subtreeProblem, type Problem, type TreeRules } from './nesting.ts'
+import { childLists, childrenIn, hasList, TreeNode, withChildrenIn, type ListName, type NodeTree } from './nodes.ts'
+import { findNode, idsIn, measure, placeBelow, type FoundNode } from './walk.ts'
 
 /*
  * Immutable tree operations for the editor (undo and redo rely on old trees staying intact), its `postMessage`
@@ -31,8 +31,12 @@ export type OperationErrorCode = 'not-found' | 'duplicate-id' | 'cycle' | 'list'
 /** Thrown for an operation that can't be done (an unknown id, a forbidden place, moving a node into itself). */
 export class TreeOperationError extends Error {
   override readonly name = 'TreeOperationError'
-  constructor(readonly code: OperationErrorCode, message: string, readonly nodeId?: NodeId) {
+  readonly code: OperationErrorCode
+  readonly nodeId: NodeId | undefined
+  constructor(code: OperationErrorCode, message: string, nodeId?: NodeId) {
     super(message)
+    this.code = code
+    this.nodeId = nodeId
   }
 }
 

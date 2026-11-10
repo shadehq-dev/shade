@@ -1,10 +1,10 @@
 import * as z from 'zod'
-import { embedProblem } from './embed'
-import { EventHandlers, PluginName, ROUTE_METHODS, RoutePath, type EventHandler, type RouteMethod } from './events'
-import { Expression } from './expression'
-import { ClassId, ComponentName, Name, NodeId } from './names'
-import { isVoid } from './html'
-import { EntryLink, ImageLiteral, SourceLiteral, Translated, valueOf, type JsonValue, type Value } from './values'
+import { embedProblem } from './embed.ts'
+import { EventHandlers, PluginName, ROUTE_METHODS, RoutePath, type EventHandler, type RouteMethod } from './events.ts'
+import { Expression } from './expression.ts'
+import { ClassId, ComponentName, Name, NodeId } from './names.ts'
+import { isVoid } from './html.ts'
+import { EntryLink, ImageLiteral, SourceLiteral, Translated, valueOf, type JsonValue, type Value } from './values.ts'
 
 /*
  * The node tree (decision 0014): a page, a layout part or a component's own tree is a list of nodes, each with an id

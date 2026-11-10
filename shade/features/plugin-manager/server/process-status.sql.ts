@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, index, integer, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
-import { updatedAt } from '../../../kernel/db/columns'
+import { updatedAt } from '../../../kernel/db/columns.ts'
 
 /**
  * Plugins' processes as each worker runs them (decision 0003 point 1, decision 0010 point 16), shown on the Plugins

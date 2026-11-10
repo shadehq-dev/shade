@@ -1,12 +1,12 @@
 import { isPluginOn, routeAuthKind, type ShadePlugin } from '@shadestack/core/plugins'
 import { Hono } from 'hono'
 import * as z from 'zod'
-import type { Config } from '../config'
-import { dataRoutes } from '../routes/data'
-import { contentRoutes } from '../routes/content'
-import { userRoutes } from '../routes/user'
-import type { AppEnv } from './env'
-import type { DescribedRoute } from './router'
+import type { Config } from '../config.ts'
+import { dataRoutes } from '../routes/data.ts'
+import { contentRoutes } from '../routes/content.ts'
+import { userRoutes } from '../routes/user.ts'
+import type { AppEnv } from './env.ts'
+import type { DescribedRoute } from './router.ts'
 
 /*
  * The OpenAPI document of the versioned API (decision 0004), built from the routes' own descriptions (`doc(...)` in

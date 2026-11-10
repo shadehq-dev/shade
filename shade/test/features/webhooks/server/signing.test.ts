@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { generateWebhookSecret, signWebhook, webhookHeaders } from '../../../../features/webhooks/server/signing'
+import { generateWebhookSecret, signWebhook, webhookHeaders } from '../../../../features/webhooks/server/signing.ts'
 
 /*
  * Signing outgoing webhooks with the Standard Webhooks spec: the spec's own example, a

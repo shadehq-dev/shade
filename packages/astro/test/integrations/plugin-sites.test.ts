@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { fetchPluginSites, pluginSitesModule, writePluginSites } from '../../src/integrations/plugin-sites'
+import { fetchPluginSites, pluginSitesModule, writePluginSites } from '../../src/integrations/plugin-sites.ts'
 
 const scratch = mkdtempSync(join(tmpdir(), 'shade-plugin-sites-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))

@@ -1,8 +1,8 @@
 import { inArray } from 'drizzle-orm'
-import type { DbOrTx } from '../../../kernel/db'
-import type { ValidationIssue } from '../../../kernel/common'
-import { media as mediaTable } from '../../media/server'
-import type { References } from './refs'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import type { ValidationIssue } from '../../../kernel/common.ts'
+import { media as mediaTable } from '../../media/server/index.ts'
+import type { References } from './refs.ts'
 
 /** Publishing rule: every image needs alt text (and must still exist). Issues name the file. */
 export async function altTextIssues(db: DbOrTx, refs: References): Promise<ValidationIssue[]> {

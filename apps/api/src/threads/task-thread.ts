@@ -1,8 +1,8 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { pathToFileURL } from 'node:url'
 import type { ShadePlugin } from '@shadestack/core/plugins'
-import { registerPluginModules } from '../plugins/plugin-modules'
-import type { PluginEntry } from '../bootstrap/runtime'
+import { registerPluginModules } from '../plugins/plugin-modules.ts'
+import type { PluginEntry } from '../bootstrap/runtime.ts'
 
 /*
  * The worker thread entry of a trusted plugin's thread task (decision 0010 point 26), built next to the server as

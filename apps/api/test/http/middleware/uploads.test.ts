@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SVG_CSP } from '@shadestack/core/schema'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app'
-import { testRuntime } from '../../testing/runtime'
+import { createApp } from '../../../src/bootstrap/app.ts'
+import { testRuntime } from '../../testing/runtime.ts'
 
 /* The headers of the local storage's files (`/uploads/*`): an SVG with its sandbox policy, every file with nosniff. */
 let base: string
