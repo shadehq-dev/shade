@@ -59,3 +59,11 @@
   --ui-text-dimmed: var(--ui-color-neutral-400);
   --ui-text-muted: var(--ui-color-neutral-400);
 }
+
+/*
+ * Behind an image that may be transparent (media previews): the usual light checkerboard in both modes, so a dark
+ * logo on a transparent background stays visible in dark mode.
+ */
+@utility bg-transparency {
+  background: repeating-conic-gradient(var(--ui-color-neutral-200) 0 25%, white 0 50%) 0 0 / 16px 16px;
+}

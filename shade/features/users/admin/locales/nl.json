@@ -3,7 +3,7 @@
     "title": "Gebruikers",
     "accounts": "Gebruikersaccounts",
     "intro": "Laat mensen een account op je site maken, bijvoorbeeld om hun afspraken of bestellingen te zien. Ze melden zich aan op de pagina /account en bevestigen hun e-mailadres.",
-    "on": "Gebruikersaccounts aan",
+    "on": "Gebruikersaccounts toestaan",
     "needsEmail": "Gebruikers bevestigen hun adres per e-mail, dus e-mail moet eerst ingesteld zijn.",
     "setUpEmail": "E-mail instellen",
     "switchedOn": "Gebruikersaccounts staan aan",
@@ -16,7 +16,7 @@
     "columns": {
       "name": "Naam",
       "email": "E-mail",
-      "status": "E-mailadres",
+      "status": "E-mail bevestigd",
       "since": "Sinds",
       "sessions": "Ingelogd"
     },

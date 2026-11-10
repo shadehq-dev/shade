@@ -76,7 +76,7 @@ const label = computed(() => (model.value ? t('media.focal.position', { x: Math.
       <img
         :src="src"
         :alt="alt"
-        class="block w-full"
+        class="bg-transparency block w-full"
         draggable="false"
       >
       <span

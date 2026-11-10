@@ -49,3 +49,9 @@ test('pages and an entry added to a release go live together', async ({ page }) 
     expect((await (await page.request.get(`/api/collections/${collection}/${id}`)).json() as { meta: { status: string } }).meta.status).toBe('published')
   }
 })
+
+test('shows an unknown release as not found, not as an empty page', async ({ page }) => {
+  await page.goto('/releases/00000000-0000-0000-0000-000000000000')
+  await expect(page.getByText('404')).toBeVisible()
+  await expect(page.getByText('Release not found')).toBeVisible()
+})

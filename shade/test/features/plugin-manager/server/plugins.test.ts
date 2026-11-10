@@ -68,7 +68,9 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
 
   it('lists the catalog: off, with settings to fill in', async () => {
     const [first, second] = await listPlugins(admin())
-    expect(first).toMatchObject({ name: 'billing', enabled: false, needsSetup: true, settings: { values: {}, secrets: { apiKey: false } } })
+    expect(first).toMatchObject({ name: 'billing', enabled: false, needsSetup: true, settings: { secrets: { apiKey: false } } })
+    // Never saved: the form shows what applies, each field's default (else its empty value), never the secret.
+    expect(first!.settings!.values).toEqual({ mode: 'test', days: 14, remind: false, notify: [] })
     expect(second).toMatchObject({ name: 'shop', enabled: false, needsSetup: false, requires: ['billing'] })
     expect(isPluginOn('billing')).toBe(false)
     // Off: its actions are refused, even for admins.

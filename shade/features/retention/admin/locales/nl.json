@@ -3,7 +3,7 @@
     "title": "Bewaartermijnen",
     "description": "Persoonsgegevens worden automatisch verwijderd zodra ze ouder zijn dan dit. Een wijziging geldt vanaf de volgende opschoning, binnen het uur.",
     "days": "dag | dagen",
-    "defaultAndMinimum": "Standaard {default} dagen, minimaal {minimum}.",
+    "defaultAndMinimum": "Standaard {default} dag, minimaal {minimum}. | Standaard {default} dagen, minimaal {minimum}.",
     "save": "Bewaartermijnen bijwerken",
     "saved": "Bewaartermijnen opgeslagen",
     "saveFailed": "De bewaartermijnen konden niet worden opgeslagen",

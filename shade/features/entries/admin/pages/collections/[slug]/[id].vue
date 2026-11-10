@@ -25,7 +25,7 @@ const router = useRouter()
 const { languages, load: loadLanguages, nameOf } = useLanguages()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
-if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection') })
+if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection'), fatal: true })
 const slug = collection.value.slug
 
 const id = computed(() => String(route.params.id))
@@ -99,7 +99,7 @@ async function load() {
       fetched = await $fetch<Entry>(path, { query: language.value ? { locale: language.value } : {} })
       defaults.value = language.value ? structuredClone((await $fetch<Entry>(path)).data) : {}
     } catch (error) {
-      throw createError({ statusCode: apiErrorOf(error)?.code === 'NOT_FOUND' ? 404 : 500, statusMessage: apiErrorMessage(error) })
+      throw createError({ statusCode: apiErrorOf(error)?.code === 'NOT_FOUND' ? 404 : 500, statusMessage: apiErrorMessage(error), fatal: true })
     }
     show(fetched)
   }

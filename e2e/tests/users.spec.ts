@@ -5,7 +5,7 @@ test('switches user accounts on and deletes an account', async ({ page }) => {
   // Users confirm their address by email: email first.
   await setUpEmail(page.request)
   await page.goto('/users')
-  const accounts = page.getByRole('switch', { name: 'User accounts on' })
+  const accounts = page.getByRole('switch', { name: 'Allow user accounts' })
   if (!await accounts.isChecked()) {
     await accounts.click()
     await expect(page.getByText('User accounts are on').first()).toBeVisible()

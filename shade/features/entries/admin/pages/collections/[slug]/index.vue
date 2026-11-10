@@ -20,7 +20,7 @@ const toast = useToast()
 const confirm = useConfirm()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
-if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection') })
+if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection'), fatal: true })
 if (collection.value.singleton) await navigateTo(`/collections/${collection.value.slug}/singleton`, { replace: true })
 const slug = computed(() => collection.value!.slug)
 const drafts = computed(() => collection.value?.drafts !== false)

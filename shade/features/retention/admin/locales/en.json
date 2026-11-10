@@ -3,7 +3,7 @@
     "title": "Data retention",
     "description": "Personal data is deleted automatically once it is older than this. Changes apply from the next clean-up, within the hour.",
     "days": "day | days",
-    "defaultAndMinimum": "Default {default} days, at least {minimum}.",
+    "defaultAndMinimum": "Default {default} day, at least {minimum}. | Default {default} days, at least {minimum}.",
     "save": "Update retention",
     "saved": "Retention saved",
     "saveFailed": "Could not save the retention",

@@ -17,7 +17,10 @@ const can = useCan()
 const { bySlug } = useCollections()
 
 const id = computed(() => String(route.params.id))
-const { data: release, refresh } = await useFetch<ReleaseWithItems>(() => `/api/releases/${id.value}`)
+const { data: release, error, refresh } = await useFetch<ReleaseWithItems>(() => `/api/releases/${id.value}`)
+// An unknown release (or one that failed to load) is the error page, never an empty page. Fatal: in the browser Nuxt
+// shows only a fatal error thrown while setting up, and Vue then renders this page without its setup.
+if (error.value) throw createError({ statusCode: apiErrorOf(error.value)?.code === 'NOT_FOUND' ? 404 : 500, statusMessage: apiErrorMessage(error.value), fatal: true })
 useSeoMeta({ title: () => release.value?.name ?? t('publishing.releases.title') })
 
 const manage = computed(() => can('releases.manage') && release.value?.status === 'open')
