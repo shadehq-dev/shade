@@ -124,6 +124,20 @@
         "greeting": {
           "label": "Greeting",
           "description": "A greeting and your quick actions: the media library, form submissions."
+        },
+        "waiting": {
+          "label": "Waiting for you",
+          "description": "Unread form submissions and what waits for review, each a count with a link.",
+          "submissions": "No unread form submissions | 1 unread form submission | {count} unread form submissions",
+          "reviews": "Nothing waits for review | 1 item waits for review | {count} items wait for review"
+        },
+        "reviews": {
+          "label": "Waiting for review",
+          "description": "The first five requests in the review queue, with who sent them and when.",
+          "none": "Nothing waits for review.",
+          "failed": "The review queue could not be loaded.",
+          "someone": "Someone",
+          "open": "Open the reviews"
         }
       },
       "customize": {
