@@ -6,4 +6,3 @@
 import './purge.ts'
 
 export * from './files.ts'
-export * from './files.sql.ts'

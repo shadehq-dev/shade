@@ -3,5 +3,4 @@
  * admin sets up, the events plugins send there, and the delivery log.
  */
 export * from './webhooks.ts'
-export * from './webhooks.sql.ts'
 export { generateWebhookSecret, signWebhook, webhookHeaders } from './signing.ts'

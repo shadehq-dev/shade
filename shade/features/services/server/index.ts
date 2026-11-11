@@ -6,4 +6,3 @@
 export * from './services.ts'
 export { callService } from './calls.ts'
 export { serviceHostState, serviceLogs, serviceMetrics, startService, stopService } from './host.ts'
-export * from './services.sql.ts'

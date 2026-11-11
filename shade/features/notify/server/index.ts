@@ -3,4 +3,3 @@
  * point 25), through channels; email is the only one so far.
  */
 export * from './notify.ts'
-export * from './notify.sql.ts'

@@ -67,11 +67,8 @@ export function tableOwners(graph: Graph, read: (file: string) => string): Map<s
   return owners
 }
 
-/**
- * Imports of another part's table in a file that is no `*.sql.ts`, as `file -> table (owner)`, sorted. An import
- * that breaks the layer map already (the kernel importing a feature's table) is the layer check's, not repeated.
- */
-export function tableImports(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS, mayUse: (from: string, to: string) => boolean = () => true): string[] {
+/** Looks tables up through the re-exports of the files of `graph`, reading each file once. */
+function resolver(graph: Graph, read: (file: string) => string) {
   const files = new Set(graph.files)
   const modules = new Map<string, Module>()
   const moduleOf = (file: string) => {
@@ -79,13 +76,13 @@ export function tableImports(graph: Graph, read: (file: string) => string, parts
     if (!mod) modules.set(file, mod = parse(read(file)))
     return mod
   }
-  /** The `*.sql.ts` that declares `name` as exported by `file`, followed through re-exports. */
-  const declaredIn = (file: string, name: string, seen = new Set<string>()): string | null => {
+  /** The `*.sql.ts` that declares `name` as exported by `file` (and the table's own name there), followed through re-exports. */
+  const declaredIn = (file: string, name: string, seen = new Set<string>()): { file: string, table: string } | null => {
     const key = `${file}#${name}`
     if (seen.has(key)) return null
     seen.add(key)
     const mod = moduleOf(file)
-    if (mod.tables.has(name)) return file.endsWith('.sql.ts') ? file : null
+    if (mod.tables.has(name)) return file.endsWith('.sql.ts') ? { file, table: name } : null
     const via = mod.named.get(name)
     if (via) {
       const target = resolveIn(files, file, via.spec)
@@ -98,6 +95,15 @@ export function tableImports(graph: Graph, read: (file: string) => string, parts
     }
     return null
   }
+  return { files, moduleOf, declaredIn }
+}
+
+/**
+ * Imports of another part's table in a file that is no `*.sql.ts`, as `file -> table (owner)`, sorted. An import
+ * that breaks the layer map already (the kernel importing a feature's table) is the layer check's, not repeated.
+ */
+export function tableImports(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS, mayUse: (from: string, to: string) => boolean = () => true): string[] {
+  const { files, moduleOf, declaredIn } = resolver(graph, read)
   const found = new Set<string>()
   for (const file of graph.files) {
     if (file.endsWith('.sql.ts')) continue
@@ -106,7 +112,7 @@ export function tableImports(graph: Graph, read: (file: string) => string, parts
     for (const [, { spec, name }] of moduleOf(file).imports) {
       const target = resolveIn(files, file, spec)
       if (!target || TABLE_GATHERERS.includes(target)) continue
-      const origin = declaredIn(target, name)
+      const origin = declaredIn(target, name)?.file
       if (!origin) continue
       const owner = TABLE_OWNERS[name] ?? partOf(origin)
       if (owner === from) continue
@@ -116,4 +122,54 @@ export function tableImports(graph: Graph, read: (file: string) => string, parts
     }
   }
   return [...found].sort()
+}
+
+/** The tables a front door exports, by the table's own name, through any re-export (`export * from`, `export { a as b } from`). */
+export function exportedTables(graph: Graph, read: (file: string) => string, door: string): string[] {
+  const { files, moduleOf, declaredIn } = resolver(graph, read)
+  const found = new Set<string>()
+  const seen = new Set<string>()
+  const visit = (file: string) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    const mod = moduleOf(file)
+    for (const name of [...mod.tables, ...mod.named.keys()]) {
+      const table = declaredIn(file, name)?.table
+      if (table) found.add(table)
+    }
+    for (const star of mod.stars) {
+      const target = resolveIn(files, file, star)
+      if (target) visit(target)
+    }
+  }
+  visit(door)
+  return [...found].sort()
+}
+
+/** The foreign keys of the `*.sql.ts` files (`.references(() => t.id)`, `foreignColumns: [t.id]`) that point at an imported table: the file and the table's own name. */
+export function foreignKeys(graph: Graph, read: (file: string) => string): { file: string, table: string }[] {
+  const { files, moduleOf, declaredIn } = resolver(graph, read)
+  const found: { file: string, table: string }[] = []
+  for (const file of graph.files) {
+    if (!file.endsWith('.sql.ts')) continue
+    const imports = moduleOf(file).imports
+    const target = (node: ts.Node | undefined) => {
+      if (!node || !ts.isPropertyAccessExpression(node) || !ts.isIdentifier(node.expression)) return
+      const bound = imports.get(node.expression.text)
+      const from = bound && resolveIn(files, file, bound.spec)
+      const origin = from ? declaredIn(from, bound.name) : null
+      if (origin) found.push({ file, table: origin.table })
+    }
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'references') {
+        const arrow = node.arguments[0]
+        if (arrow && ts.isArrowFunction(arrow)) target(arrow.body)
+      } else if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === 'foreignColumns' && ts.isArrayLiteralExpression(node.initializer)) {
+        node.initializer.elements.forEach(target)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(ts.createSourceFile('x.ts', read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS))
+  }
+  return found
 }
