@@ -1,5 +1,6 @@
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
 import { BACKOFF_JITTER, backoffDelay } from '../backoff.ts'
+import { metrics } from '../metrics.ts'
 import type { QueuedJob, WorkQueue } from '../ports.ts'
 
 /*
@@ -67,6 +68,14 @@ export const QUEUE_BACKOFF_MAX_MS = 60 * 60_000
 export const retryDelay = (backoffMs: number, attempt: number, random: () => number = Math.random): number =>
   backoffDelay(attempt, random, { firstMs: backoffMs, maxMs: QUEUE_BACKOFF_MAX_MS, jitter: BACKOFF_JITTER })
 
+/** The queues this process consumes: the only values the `queue` label of the job counter takes (decision 0033 point 4). */
+const CONSUMED = new Set<string>()
+const jobsTotal = metrics.counter({
+  name: 'shade_queue_jobs_total',
+  help: 'Queued jobs by queue and how a try ended: done, retried (back in the queue) or gave_up (out of tries).',
+  labels: { queue: CONSUMED, outcome: ['done', 'retried', 'gave_up'] }
+})
+
 /** Runs queued jobs (the plugin platform design §4.6). */
 export class QueueConsumer {
   readonly #options: QueueConsumerOptions
@@ -85,6 +94,7 @@ export class QueueConsumer {
   start(queues: readonly ConsumedQueue[]): void {
     for (const queue of queues) {
       if (queue.timeoutMs >= QUEUE_VISIBILITY_MS) throw new Error(`The queue ${queue.name} gives a try longer than a claim lasts`)
+      CONSUMED.add(queue.name)
       this.#queues.set(queue.name, { queue, running: new Set(), timer: undefined, retries: new Set(), claiming: false, again: false })
     }
     for (const name of this.#queues.keys()) void this.#claim(name)
@@ -152,9 +162,11 @@ export class QueueConsumer {
       let gaveUp = false
       if (failure === null) {
         await this.#options.queue.ack(queue.name, job.id)
+        jobsTotal.inc({ queue: queue.name, outcome: 'done' })
       } else if (job.attempt <= queue.retries) {
         const delay = retryDelay(queue.backoffMs, job.attempt, this.#random)
         await this.#options.queue.retry(queue.name, job, delay)
+        jobsTotal.inc({ queue: queue.name, outcome: 'retried' })
         // Claimed again when it comes due, not only at the next poll.
         const state = this.#queues.get(queue.name)!
         if (!this.#stopped) {
@@ -173,6 +185,7 @@ export class QueueConsumer {
         }
         await this.#options.queue.ack(queue.name, job.id)
         gaveUp = true
+        jobsTotal.inc({ queue: queue.name, outcome: 'gave_up' })
       }
       await this.#options.onSettled?.(job, gaveUp ? { gaveUp, attempts: job.attempt, error: failure!.error } : { gaveUp, attempts: job.attempt })
     } catch (error) {

@@ -7,9 +7,11 @@ import { listen } from './bootstrap/listen.ts'
 import { start } from './bootstrap/start.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
 import { endLiveStreams } from './http/live.ts'
-import { configureLog, latestRestartRequest, log } from '@shadestack/core/services'
+import { configureLog, latestRestartRequest, log, metrics } from '@shadestack/core/services'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
+import { registerCollectors } from './metrics/collectors.ts'
+import { startMetricsServer, type MetricsServer } from './metrics/server.ts'
 import { startTelemetry } from './telemetry/start.ts'
 
 /**
@@ -44,6 +46,22 @@ async function main(): Promise<void> {
     log.info('listening', { port: info.port })
   })
 
+  // The Prometheus endpoint on a port of its own, when the operator set one (decision 0033 point 4); it stops with the rest.
+  let metricsServer: MetricsServer | undefined
+  let unregisterCollectors = () => {}
+  if (config.metrics) {
+    metrics.setConstantLabels({ role: config.SHADE_API_ROLE })
+    unregisterCollectors = registerCollectors(runtime)
+    metricsServer = await startMetricsServer({
+      port: config.metrics.port,
+      hostname: config.HOST,
+      token: config.metrics.token,
+      registry: metrics,
+      onCollectorError: (collector, error) => log.warn('a metrics collector failed', { collector, error })
+    })
+    log.info('metrics listening', { port: config.metrics.port })
+  }
+
   // One shutdown for every role (bootstrap/shutdown.ts; decision 0034 point 3).
   let stopRoleWork = async () => {}
   const shutdown = createShutdown({
@@ -53,6 +71,8 @@ async function main(): Promise<void> {
     stopRoleWork: () => stopRoleWork(),
     // The runtime's last work is traced too, so the exporters go last.
     closeRuntime: async () => {
+      unregisterCollectors()
+      await metricsServer?.stop()
       await runtime.close()
       await telemetry?.stop()
     },

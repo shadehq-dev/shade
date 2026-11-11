@@ -1,4 +1,5 @@
 import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { metrics } from '../metrics.ts'
 import { span } from '../trace.ts'
 import { newRequestId, runWithRequestId, withRequestId } from '../log-context.ts'
 import type { Leases } from '../ports.ts'
@@ -101,6 +102,14 @@ class SchedulerStopped extends Error {
   }
 }
 
+/** The schedules started in this process: the only values the schedule label takes (decision 0033 point 4). */
+const STARTED = new Set<string>()
+const runsTotal = metrics.counter({
+  name: 'shade_schedule_runs_total',
+  help: 'Schedule runs on this worker by schedule and outcome: ok (committed) or failed. A due time skipped is no run.',
+  labels: { schedule: STARTED, outcome: ['ok', 'failed'] }
+})
+
 /** Runs schedules at their due times (the plugin platform design §4.8). */
 export class Scheduler {
   readonly #options: SchedulerOptions
@@ -137,6 +146,7 @@ export class Scheduler {
     const now = this.#clock.now()
     for (const schedule of schedules) {
       this.#names.add(schedule.name)
+      STARTED.add(schedule.name)
       if ('intervalMs' in schedule.timing) this.#next(schedule as IntervalWork)
       else void this.#cron(schedule as CronWork, now)
     }
@@ -241,11 +251,15 @@ export class Scheduler {
         // Given up at once, so the next due time (here or elsewhere) may take it.
         stop.abort()
       }
+      runsTotal.inc({ schedule: schedule.name, outcome: 'ok' })
       this.#options.onRun?.(schedule.name, { ok: true, at: this.#clock.now() })
     } catch (error) {
       if (!(error instanceof SchedulerStopped)) {
         onError(schedule.name, error)
-        if (started) this.#options.onRun?.(schedule.name, { ok: false, at: this.#clock.now() })
+        if (started) {
+          runsTotal.inc({ schedule: schedule.name, outcome: 'failed' })
+          this.#options.onRun?.(schedule.name, { ok: false, at: this.#clock.now() })
+        }
       }
     } finally {
       this.#running.delete(schedule.name)

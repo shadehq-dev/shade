@@ -140,3 +140,26 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     expect(() => consumer.start([queue])).toThrow(/longer than a claim lasts/)
   })
 })
+
+describe('the queue consumer metrics (decision 0033 point 4)', () => {
+  it('counts jobs done, retried and given up per queue', async () => {
+    const { metrics } = await import('../../../kernel/metrics.ts')
+    const { clock, ports, queue, consumer } = setup({
+      name: 'test.metrics',
+      retries: 1,
+      handle: async (job) => {
+        if ((job.payload as { fail?: boolean }).fail) throw new Error('no')
+      }
+    })
+    await ports.queue.add('test.metrics', { n: 1 })
+    await ports.queue.add('test.metrics', { fail: true })
+    consumer.start([queue])
+    await clock.advance(0)
+    await clock.advance(1000)
+    await consumer.stop()
+    const text = await metrics.render()
+    expect(text).toContain('shade_queue_jobs_total{queue="test.metrics",outcome="done"} 1\n')
+    expect(text).toContain('shade_queue_jobs_total{queue="test.metrics",outcome="retried"} 1\n')
+    expect(text).toContain('shade_queue_jobs_total{queue="test.metrics",outcome="gave_up"} 1\n')
+  })
+})

@@ -11,7 +11,7 @@ import { recordSpans } from '../../../testing/trace.ts'
 import { recordError } from '../../../../features/errors/server/errors.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
-import { cancelJob, consumedQueues, defineQueue, enqueue, OUTBOX_RESEND_MS, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
+import { cancelJob, consumedQueues, defineQueue, enqueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
 import '../../../../features/queue/server/kept-data.ts'
 
 /*
@@ -244,5 +244,33 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     const insert = test.db.insert(tables.queueOutbox).values({ queue: 'test.probe', payload: {}, finishedAt: new Date() })
     await expect(insert).rejects.toMatchObject({ cause: { code: '23514' } })
     await test.db.insert(tables.queueOutbox).values({ queue: 'test.probe', payload: {}, finishedAt: new Date(), outcome: 'done' })
+  })
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('the outbox backlog for the metrics (decision 0033 point 4)', () => {
+  let test: TestDatabase
+  beforeAll(async () => {
+    test = await createTestDatabase()
+  })
+  afterAll(async () => {
+    await test.drop()
+  })
+
+  it('counts the unfinished jobs whose time has come per queue, with the oldest one, and leaves later and finished ones out', async () => {
+    const now = new Date('2026-11-11T12:00:00Z')
+    const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000)
+    await test.db.insert(tables.queueOutbox).values([
+      { queue: 'test.probe', payload: {}, runAt: at(-30) },
+      { queue: 'test.probe', payload: {}, runAt: at(-5) },
+      { queue: 'test.probe', payload: {}, runAt: at(10) },
+      { queue: 'test.probe', payload: {}, runAt: at(-90), finishedAt: at(-80), outcome: 'done' },
+      { queue: 'test.asked', payload: {}, runAt: at(-1) }
+    ])
+    const backlog = (await queueBacklog(test.db, now)).sort((a, b) => a.queue.localeCompare(b.queue))
+    expect(backlog).toEqual([
+      { queue: 'test.asked', waiting: 1, oldestDueAt: at(-1) },
+      { queue: 'test.probe', waiting: 2, oldestDueAt: at(-30) }
+    ])
+    expect(queueNames()).toContain('test.probe')
   })
 })
