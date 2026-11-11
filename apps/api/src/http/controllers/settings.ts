@@ -1,5 +1,7 @@
 import {
   getLanguages,
+  getMaintenance,
+  setMaintenanceMode,
   getPublicSettings,
   getSettings,
   listFeatures,
@@ -7,7 +9,7 @@ import {
   setFeature,
   updateSettings
 } from '@shadestack/core/services'
-import { SetFeatureInput, type UpdateSiteSettingsInput } from '@shadestack/core/schema'
+import { SetFeatureInput, SetMaintenanceInput, type UpdateSiteSettingsInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { body, param, rawBody } from '../input.ts'
 
@@ -22,6 +24,10 @@ export const update = async (c: Ctx) => c.json(await updateSettings(c.var.ctx, a
 /** The optional core features and whether each is on, and the switch (decision 0032 point 5; `features.manage`, admins only). */
 export const features = async (c: Ctx) => c.json(await listFeatures(c.var.ctx))
 export const switchFeature = async (c: Ctx) => c.json(await setFeature(c.var.ctx, param(c, 'name'), await body(c, SetFeatureInput)))
+
+/** Maintenance mode (decision 0041): its state for any signed-in team member, the switch for `maintenance.manage` (audited). */
+export const maintenance = async (c: Ctx) => c.json(await getMaintenance(c.var.ctx))
+export const switchMaintenance = async (c: Ctx) => c.json(await setMaintenanceMode(c.var.ctx, await body(c, SetMaintenanceInput)))
 
 /** Resumes a feature SHADE paused after repeated failures (decision 0032 point 6; `features.manage`, audited). */
 export const resumeFeature = async (c: Ctx) => c.json(await resumeFeatureService(c.var.ctx, param(c, 'name')))

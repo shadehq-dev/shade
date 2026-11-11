@@ -1,5 +1,6 @@
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
 import { isFeatureOn } from '../features.ts'
+import { isMaintenanceOn } from '../maintenance.ts'
 import { BACKOFF_JITTER, backoffDelay } from '../backoff.ts'
 import { metrics } from '../metrics.ts'
 import type { QueuedJob, WorkQueue } from '../ports.ts'
@@ -136,8 +137,9 @@ export class QueueConsumer {
     let full = false
     try {
       const free = state.queue.concurrency - state.running.size
-      // A queue of a feature that is off waits (decision 0032 point 5): its jobs stay where they are.
-      const paused = !!state.queue.feature && !isFeatureOn(state.queue.feature)
+      // A queue of a feature that is off waits (decision 0032 point 5), and every queue in maintenance (decision 0041
+      // point 8): its jobs stay where they are.
+      const paused = isMaintenanceOn() || (!!state.queue.feature && !isFeatureOn(state.queue.feature))
       if (free > 0 && !paused) {
         const jobs = await this.#options.queue.claim(name, this.#options.consumer, { max: free, visibilityMs: QUEUE_VISIBILITY_MS })
         full = jobs.length === free

@@ -9,6 +9,7 @@ import { startRoleWork } from './bootstrap/worker.ts'
 import { endLiveStreams } from './http/live.ts'
 import { attachSockets, endSockets } from './http/sockets.ts'
 import { configureLog, latestRestartRequest, log, metrics } from '@shadestack/core/services'
+import { onMaintenanceChange, setMaintenanceForced } from '@shadestack/core/plugins'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
 import { registerCollectors } from './metrics/collectors.ts'
@@ -26,6 +27,8 @@ import { startTelemetry } from './telemetry/start.ts'
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
+  // SHADE_MAINTENANCE=true (decision 0041 point 1): this container is in maintenance whatever the switch says.
+  setMaintenanceForced(config.SHADE_MAINTENANCE)
   // Every line from here on is a JSON object with this container's role (decision 0033 point 2).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
   // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0033 point 3).
@@ -51,9 +54,10 @@ async function main(): Promise<void> {
   if (config.servePublic) attachSockets(server, app, runtime)
 
   // The Prometheus endpoint on a port of its own, when the operator set one (decision 0033 point 4); it stops with the rest.
+  // Not with SHADE_MAINTENANCE=true: its collectors read the database.
   let metricsServer: MetricsServer | undefined
   let unregisterCollectors = () => {}
-  if (config.metrics) {
+  if (config.metrics && !config.SHADE_MAINTENANCE) {
     metrics.setConstantLabels({ role: config.SHADE_API_ROLE })
     unregisterCollectors = registerCollectors(runtime)
     metricsServer = await startMetricsServer({
@@ -89,6 +93,21 @@ async function main(): Promise<void> {
   })
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
+
+  // Maintenance mode going on ends open live streams and sockets with a `reconnect` (decision 0041 point 2); new ones are refused.
+  onMaintenanceChange((on) => {
+    if (!on) return
+    endLiveStreams()
+    endSockets()
+  })
+
+  // SHADE_MAINTENANCE=true skips start-up: no database, no Redis, no plugins (decision 0041 point 1). The health checks
+  // answer and everything else is refused, until the container starts again without it.
+  if (config.SHADE_MAINTENANCE) {
+    runtime.lifecycle.starting = false
+    log.warn('SHADE_MAINTENANCE is set: start-up is skipped and every request but the health checks answers 503. Start the container again without it to serve.')
+    return
+  }
 
   try {
     await start(runtime)

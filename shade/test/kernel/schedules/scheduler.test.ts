@@ -7,6 +7,7 @@ import { can } from '../../../kernel/permissions.ts'
 import type { Leases } from '../../../kernel/ports.ts'
 import { recordSpans } from '../../testing/trace.ts'
 import { setFeatureSwitch } from '../../../kernel/features.ts'
+import { setMaintenance } from '../../../kernel/maintenance.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
 import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from '../../../kernel/schedules/scheduler.ts'
 
@@ -220,6 +221,28 @@ describe('Scheduler', () => {
       expect(forms).toHaveBeenCalledTimes(1)
     } finally {
       setFeatureSwitch([])
+      await scheduler.stop()
+    }
+  })
+
+  it('skips every due time in maintenance mode, core\'s and the plugins\', without catching up (decision 0041 point 8)', async () => {
+    const clock = manualClock(0)
+    const { leases } = memoryCoordination(clock)
+    const core = vi.fn(async () => {})
+    const plugin = vi.fn(async () => {})
+    const { scheduler } = worker(clock, leases, 'w1')
+    scheduler.start([every('retention.purge', 100, core), { ...every('probe.sync', 100, plugin), plugin: 'probe' }])
+    setMaintenance({ on: true, message: null, since: null, by: null })
+    try {
+      await clock.advance(300)
+      expect(core).not.toHaveBeenCalled()
+      expect(plugin).not.toHaveBeenCalled()
+      setMaintenance()
+      await clock.advance(100)
+      expect(core).toHaveBeenCalledTimes(1)
+      expect(plugin).toHaveBeenCalledTimes(1)
+    } finally {
+      setMaintenance()
       await scheduler.stop()
     }
   })

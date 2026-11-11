@@ -16,7 +16,7 @@ import {
   type ThreadFactory,
   type WantedProcess
 } from '@shadestack/core/services'
-import { isPluginOn } from '@shadestack/core/plugins'
+import { isMaintenanceOn, isPluginOn, onMaintenanceChange } from '@shadestack/core/plugins'
 import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../threads/thread-factory.ts'
 import type { Runtime } from './runtime.ts'
 import { log } from '@shadestack/core/services'
@@ -40,6 +40,8 @@ import { log } from '@shadestack/core/services'
  * in. Untrusted plugins have none (decision 0007 point 7): they are not among the plugins loaded at start.
  */
 export async function wantedProcesses(runtime: Runtime): Promise<WantedProcess[]> {
+  // In maintenance none runs: they stop as at shutdown, leases given back, and start again when it ends (decision 0041 point 8).
+  if (isMaintenanceOn()) return []
   const { plugins } = await runtime.plugins()
   const wanted: WantedProcess[] = []
   for (const plugin of plugins) {
@@ -128,6 +130,8 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
     onError: error => log.error('could not re-read which processes should run', { error })
   })
   await follower.ready
+  // This container's own view of maintenance mode (bootstrap/follow.ts reads it every 5 seconds) stops or starts them at once.
+  const unwatch = onMaintenanceChange(() => void follower.reread({ by: 'safety' }))
 
   // The rows of this worker stay current while it runs (the Plugins page, the purge of gone workers' rows).
   let touching = true
@@ -145,6 +149,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
     stop: async () => {
       touching = false
       clock.clearTimeout(timer)
+      unwatch()
       await follower.stop()
       await supervisor.stopAll()
     }

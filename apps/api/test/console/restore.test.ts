@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { emptyDatabase, isDatabaseEmpty, noopHooks, runBackup, SYSTEM_ACTOR_ID, log, trace, type ServiceContext } from '@shadestack/core/services'
-import { auditLog, media, pluginFileData, teamMembers } from '@shadestack/core/tables'
+import { auditLog, maintenance, media, pluginFileData, teamMembers } from '@shadestack/core/tables'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
-import { instanceName, runRestore, type RestoreDeps } from '../../src/console/restore.ts'
+import { instanceName, maintenanceAfterRestore, runRestore, type RestoreDeps } from '../../src/console/restore.ts'
 import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../../../../shade/test/testing/backups.ts'
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://admin.example.org' }
@@ -40,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0035 point 6)
   }
 
   /** The command's dependencies: restoring into `database`, and what it printed and asked. */
-  function deps(bucket: Awaited<ReturnType<typeof backedUp>>, database: TestDatabase, answers: string[] = []) {
+  function deps(bucket: Awaited<ReturnType<typeof backedUp>>, database: TestDatabase, answers: string[] = [], workerRunning: boolean | null = false) {
     const out: string[] = []
     const asked: string[] = []
     const media: Buffer[] = []
@@ -53,6 +53,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0035 point 6)
       restoreDatabase: rowsSink(database.db),
       mediaBucket: null,
       secrets: { backupKey: 'BACKUPKEYVALUE', appSecret: 'APPSECRETVALUE' },
+      workerRunning: async () => workerRunning,
+      switchMaintenanceOn: maintenanceAfterRestore,
       extractMedia: async (stream) => {
         for await (const part of stream) media.push(Buffer.from(part))
       },
@@ -89,12 +91,28 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0035 point 6)
     await emptyDatabase(other.db)
     const run = deps(bucket, other)
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(0)
-    expect(run.out).toEqual(expect.arrayContaining([expect.stringMatching(/^Restored backup-20261111T030000Z: \d+ tables, the migrations and the sample of private files match the backup\.$/), 'Start the API now: it applies any newer migrations.']))
+    expect(run.out).toEqual(expect.arrayContaining([expect.stringMatching(/^Restored backup-20261111T030000Z: \d+ tables, the migrations and the sample of private files match the backup\.$/), expect.stringMatching(/^Remove SHADE_MAINTENANCE and start every container now/)]))
     expect(run.out.some(line => line.startsWith('Erasures of personal data made after this backup'))).toBe(true)
     expect(Buffer.concat(run.media).toString()).toBe('tar bytes')
     expect(run.asked).toEqual([])
     const rows = await other.db.select().from(teamMembers)
     expect(rows.map(row => row.email)).toEqual(['anna@example.org'])
+    // The instance starts closed (decision 0041 point 5): on in the restored database, audited as the restore.
+    expect(await other.db.select().from(maintenance)).toMatchObject([{ on: true, byName: 'system: restore' }])
+    expect(run.out).toContain('Maintenance mode is on in the restored database: only admins can work until one switches it off (Settings, or node console/maintenance.mjs off).')
+  })
+
+  it('with --replace refuses while a worker wrote its heartbeat in the last two minutes, before it asks or empties anything', async () => {
+    const bucket = await backedUp()
+    const running = deps(bucket, other, ['admin.example.org'], true)
+    expect(await runRestore(['restore', bucket.manifest.id, '--replace'], running.real)).toBe(1)
+    expect(running.out.slice(-2)).toEqual(['A worker wrote its heartbeat in the last two minutes: the instance is running. Nothing was changed.', 'Set SHADE_MAINTENANCE=true on the admin and public containers, stop the worker, then restore.'])
+    expect(running.asked).toEqual([])
+    expect(await isDatabaseEmpty(other.db)).toBe(false)
+    // Redis that cannot be asked: said, and the restore goes on (asking for the name).
+    const unknown = deps(bucket, other, ['admin.example.org'], null)
+    expect(await runRestore(['restore', bucket.manifest.id, '--replace'], unknown.real)).toBe(0)
+    expect(unknown.out).toContain('Redis could not be asked whether a worker runs; go on only if every worker is stopped.')
   })
 
   it('refuses a database that is not empty, and with --replace asks for the instance\'s name before it empties anything', async () => {

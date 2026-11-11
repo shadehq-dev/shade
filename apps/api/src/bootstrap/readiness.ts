@@ -1,4 +1,5 @@
 import type { Database } from '@shadestack/core/db'
+import { isMaintenanceForced, isMaintenanceOn } from '@shadestack/core/plugins'
 import type { Runtime } from './runtime.ts'
 
 /** How long the answers of the outside checks (Redis, Postgres) are kept, so a stream of probes costs one round. */
@@ -9,14 +10,17 @@ export type CheckStatus = 'up' | 'down'
 /**
  * What `GET /health` reports, by name and status only (decision 0034): never an address, a version or an error's text.
  * `started` is down while start-up goes on, `migrations` while the database misses some of the image's, `running` once
- * the container is stopping.
+ * the container is stopping. `maintenance` says whether it is in maintenance mode and never makes it unready (decision
+ * 0041 point 9): a proxy keeps routing visitors to SHADE's own 503. With `SHADE_MAINTENANCE=true` there is no database
+ * or Redis to check, and those two are left out.
  */
 export interface ReadinessChecks {
-  redis: CheckStatus
-  database: CheckStatus
+  redis?: CheckStatus
+  database?: CheckStatus
   started: CheckStatus
   migrations: CheckStatus
   running: CheckStatus
+  maintenance: 'on' | 'off'
 }
 
 export interface Readiness {
@@ -53,12 +57,12 @@ export function readinessOf(runtime: Pick<Runtime, 'db' | 'redis' | 'lifecycle'>
   }
   return async () => {
     const { starting, migrations, stopping } = runtime.lifecycle
-    const checks: ReadinessChecks = {
-      ...await outside(),
+    const statuses = {
+      ...isMaintenanceForced() ? {} : await outside(),
       started: starting ? 'down' : 'up',
       migrations: migrations === 'applied' ? 'up' : 'down',
       running: stopping ? 'down' : 'up'
-    }
-    return { ok: Object.values(checks).every(status => status === 'up'), checks }
+    } as const
+    return { ok: Object.values(statuses).every(status => status === 'up'), checks: { ...statuses, maintenance: isMaintenanceOn() ? 'on' : 'off' } }
   }
 }

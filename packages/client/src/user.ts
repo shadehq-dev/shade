@@ -56,7 +56,7 @@ export async function callUserRoute<T = unknown>(plugin: string, path: string, o
   })
   if (!response.ok) {
     const error = (await response.json().catch(() => null) as Partial<ApiErrorBody> | null)?.error
-    throw new ShadeApiError(response.status, error?.message ?? `${response.status} ${response.statusText} for ${plugin}${path}`, error?.code, error?.issues)
+    throw new ShadeApiError(response.status, error?.message ?? `${response.status} ${response.statusText} for ${plugin}${path}`, error?.code, error?.issues, error?.key)
   }
   const text = await response.text()
   return (text ? JSON.parse(text) : null) as T

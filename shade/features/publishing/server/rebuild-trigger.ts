@@ -9,6 +9,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
 import { log } from '../../../kernel/log.ts'
+import { isMaintenanceOn, onMaintenanceChange } from '../../../kernel/maintenance.ts'
 
 // The rebuild port is the kernel's (kernel/ports.ts); `createRebuildTrigger` implements it.
 export type { RebuildTrigger }
@@ -47,6 +48,8 @@ export interface RebuildTriggerOptions {
  *   concurrent rebuilds).
  * - Never throws out of `request`; errors (a target that throws) go to `onError`, and the other targets still run.
  * - The timer must not keep the process alive (`timer.unref?.()`).
+ * - In maintenance (decision 0041 point 2) no build hook is called: what was asked is kept, and asked once when this
+ *   container leaves maintenance.
  */
 /** The rebuild port of a rebuild target's context: what it asks for is dropped. */
 const noRebuild: RebuildTrigger = { request: () => {}, flush: async () => {} }
@@ -91,7 +94,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   function fire(): Promise<void> {
     if (timer) clearTimeout(timer)
     timer = undefined
-    if (!reasons.length) return running
+    if (!reasons.length || isMaintenanceOn()) return running
     const burst = reasons
     const requestedById = actorId
     reasons = []
@@ -100,6 +103,11 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
     running = running.then(() => call(burst, requestedById)).catch(onError)
     return running
   }
+
+  // What was held in maintenance is asked for once it ends.
+  onMaintenanceChange((on) => {
+    if (!on && reasons.length) void fire()
+  })
 
   return {
     request(reason, requestedBy) {

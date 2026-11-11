@@ -61,7 +61,8 @@
       "featureOff": "Het onderdeel {feature} staat uit",
       "noFeature": "Er is geen onderdeel \"{feature}\"",
       "featureRequired": "\"{feature}\" kan niet uit: SHADE heeft het nodig",
-      "featurePaused": "Het onderdeel {feature} is gepauzeerd na herhaalde fouten; probeer het later opnieuw"
+      "featurePaused": "Het onderdeel {feature} is gepauzeerd na herhaalde fouten; probeer het later opnieuw",
+      "maintenanceMessage": "Het bericht is platte tekst op één regel, zonder punthaken"
     },
     "features": {
       "title": "Onderdelen",
@@ -133,6 +134,24 @@
       "resumeDescription": "Het achtergrondwerk en de adressen werken weer. Los eerst de oorzaak op: blijft het falen, dan pauzeert SHADE het opnieuw.",
       "resumed": "{feature} is hervat",
       "resumeFailed": "Kon het onderdeel niet hervatten"
+    },
+    "maintenance": {
+      "title": "Onderhoudsmodus",
+      "description": "Sluit SHADE voor een gegevensomzetting, een grote import of de controle na een herstel. Bezoekers en tokens krijgen “gesloten voor onderhoud”, andere teamleden een scherm “zo terug”; beheerders blijven werken. Gepubliceerde pagina’s die bestanden zijn blijven bereikbaar, en de content-API blijft leesvragen beantwoorden.",
+      "messageLabel": "Bericht",
+      "messageHelp": "Platte tekst, hoogstens 200 tekens, voor bezoekers en het team.",
+      "messageTooLong": "Hoogstens 200 tekens",
+      "switchOn": "Aanzetten",
+      "switchOff": "Uitzetten",
+      "saveMessage": "Bericht opslaan",
+      "confirmTitle": "Onderhoudsmodus aanzetten?",
+      "confirmDescription": "Formulieren, aanmelden op de site, afrekenen en API-tokens stoppen tot je het uitzet, net als planningen, werk in de wachtrij en processen. Opnieuw bouwen wacht tot dan. Alleen beheerders kunnen in de admin werken.",
+      "switchedOn": "Onderhoudsmodus staat aan",
+      "switchedOff": "Onderhoudsmodus staat uit",
+      "messageSaved": "Het bericht is opgeslagen",
+      "saveFailed": "Kon de onderhoudsmodus niet wijzigen",
+      "onSince": "Aan sinds {when}, door {who}.",
+      "forced": "SHADE_MAINTENANCE staat aan op deze container: alleen opnieuw starten zonder die variabele beëindigt de onderhoudsmodus."
     }
   }
 }

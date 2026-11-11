@@ -2,5 +2,5 @@ import { defineFeature } from '../../kernel/feature.ts'
 
 export default defineFeature({
   needs: ['audit', 'team', 'usage'],
-  tables: ['featureSwitches', 'settings']
+  tables: ['featureSwitches', 'maintenance', 'settings']
 })

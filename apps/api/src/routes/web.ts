@@ -46,6 +46,8 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
    */
   let reported = false
   app.get('/api/v1/openapi.json', async (c) => {
+    // With SHADE_MAINTENANCE=true no plugin is loaded (no database): core's routes only (decision 0041).
+    if (config.SHADE_MAINTENANCE) return c.json(apiDocument(config, NO_PLUGINS))
     const plugins = await c.var.runtime.plugins().then((loaded) => {
       // A load that works again ends the failure: the next one is logged too.
       reported = false

@@ -1,4 +1,5 @@
 import type { Database } from '@shadestack/core/db'
+import { setMaintenance, setMaintenanceForced } from '@shadestack/core/plugins'
 import { describe, expect, it, vi } from 'vitest'
 import { createLifecycle, type Lifecycle } from '../../src/bootstrap/lifecycle.ts'
 import { READINESS_KEPT_MS, readinessOf } from '../../src/bootstrap/readiness.ts'
@@ -32,7 +33,7 @@ function readiness(options: Options = {}) {
 
 describe('readinessOf', () => {
   it('is ready when Postgres and Redis answer, the migrations are applied and the container runs', async () => {
-    expect(await readiness().check()).toEqual({ ok: true, checks: { redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up' } })
+    expect(await readiness().check()).toEqual({ ok: true, checks: { redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up', maintenance: 'off' } })
   })
 
   it.each<[string, Options, Record<string, string>]>([
@@ -44,9 +45,23 @@ describe('readinessOf', () => {
   ])('is not ready when %s, naming only that check', async (_name, options, down) => {
     const answer = await readiness(options).check()
     expect(answer.ok).toBe(false)
-    expect(answer.checks).toEqual({ redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up', ...down })
+    expect(answer.checks).toEqual({ redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up', maintenance: 'off', ...down })
     // Names and statuses only: no address, no error text.
     expect(JSON.stringify(answer)).not.toMatch(/secret|ECONNREFUSED|postgres:/)
+  })
+
+  it('stays ready in maintenance mode, saying so (decision 0041 point 9), and with SHADE_MAINTENANCE=true asks neither Postgres nor Redis', async () => {
+    setMaintenance({ on: true, message: null, since: null, by: null })
+    try {
+      expect(await readiness().check()).toEqual({ ok: true, checks: { redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up', maintenance: 'on' } })
+      setMaintenanceForced(true)
+      const forced = readiness({ db: 'down', redis: false })
+      expect(await forced.check()).toEqual({ ok: true, checks: { started: 'up', migrations: 'up', running: 'up', maintenance: 'on' } })
+      expect(forced.asked).not.toHaveBeenCalled()
+    } finally {
+      setMaintenance()
+      setMaintenanceForced(false)
+    }
   })
 
   it('gives up on a Postgres that takes more than a second', async () => {

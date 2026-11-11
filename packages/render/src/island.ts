@@ -189,10 +189,17 @@ function routeAddress(plugin: string, route: string, query: Readonly<Record<stri
 /** The event a kept state's change is told to the page's other islands with. */
 const KEPT_EVENT = 'shade:kept'
 
-/** How a route call that didn't go well went: called too often, refused (a value, a sign-in, a role), or failed. */
+/** The maintenance refusal (decision 0041): 503 with the key `api.errors.maintenance`. */
+const MAINTENANCE_KEY = 'api.errors.maintenance'
+
+/**
+ * How a route call that didn't go well went: called too often, refused (a value, a sign-in, a role), closed for
+ * maintenance, or failed.
+ */
 function callStatus(error: unknown): Exclude<CallRouteStatus, 'sending' | 'done'> {
   const status = error && typeof error === 'object' && 'status' in error ? (error as { status: unknown }).status : undefined
   if (status === 429) return 'busy'
+  if (status === 503 && (error as { key?: unknown }).key === MAINTENANCE_KEY) return 'closed'
   return typeof status === 'number' && status >= 400 && status < 500 ? 'refused' : 'failed'
 }
 
@@ -208,8 +215,8 @@ export const SEARCH_RESULTS = 20
 /**
  * The default `sendForm`: posts to SHADE's user API, at the address the page names in its `shade-user-api` meta tag
  * (as forms do), else on the frontend's own origin (a proxy sending `/api/v1/user/*` to SHADE). Without
- * the visitor's cookies: sending a form is public. A refused value is `invalid`, too many sends `busy`, anything else
- * `failed`.
+ * the visitor's cookies: sending a form is public. A refused value is `invalid`, too many sends `busy`, SHADE in
+ * maintenance mode `closed` (decision 0041), anything else `failed`.
  */
 export async function sendToShade(form: string, body: FormSubmission): Promise<Exclude<SendFormStatus, 'sending'>> {
   const base = userApiBase()
@@ -221,6 +228,10 @@ export async function sendToShade(form: string, body: FormSubmission): Promise<E
       body: JSON.stringify(body)
     })
     if (response.ok) return 'sent'
+    if (response.status === 503) {
+      const answer = await response.json().catch(() => null) as { error?: { key?: unknown } } | null
+      if (answer?.error?.key === MAINTENANCE_KEY) return 'closed'
+    }
     return response.status === 429 ? 'busy' : response.status === 400 || response.status === 422 ? 'invalid' : 'failed'
   } catch {
     return 'failed'

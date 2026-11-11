@@ -94,7 +94,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     schedules; on the `admin` container role, `watchForWorker`, which records *Background work is not running: no
     worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the admin containers
     while no worker heartbeat came in for two minutes (`reportMissingWorker`,
-    `shade/features/errors/server/background.ts`).
+    `shade/features/errors/server/background.ts`). The worker keeps beating in maintenance mode (decision 0041), and
+    `workerHeartbeatFresh` tells `restore --replace` that an instance still runs.
   - `apps/api/src/sandbox/host.ts` — `onCrash(plugin, code)` when a plugin's process stops by itself.
   - `apps/api/src/server.ts` — `unhandledRejection` → `onUnhandledRejection`.
 - **API:**
