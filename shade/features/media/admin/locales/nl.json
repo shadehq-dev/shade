@@ -165,6 +165,10 @@
       "replaceVideo": "Vervang een video door een MP4- of WebM-video",
       "replaceAudio": "Vervang audio door een MP3-bestand",
       "replaceCaptions": "Vervang ondertitels door een WebVTT-bestand"
+    },
+    "preview": {
+      "font": "Voorbeeld van het lettertype {name}",
+      "fontSample": "Aa Bb Cc 123"
     }
   }
 }

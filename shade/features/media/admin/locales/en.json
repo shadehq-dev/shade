@@ -165,6 +165,10 @@
       "replaceVideo": "Replace a video with an MP4 or WebM video",
       "replaceAudio": "Replace audio with an MP3 file",
       "replaceCaptions": "Replace captions with a WebVTT file"
+    },
+    "preview": {
+      "font": "Sample of the font {name}",
+      "fontSample": "Aa Bb Cc 123"
     }
   }
 }
