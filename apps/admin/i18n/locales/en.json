@@ -359,6 +359,7 @@
       "invalidJson": "Invalid JSON",
       "invalidSignature": "Invalid signature",
       "liveUnavailable": "Live updates are not available just now",
+      "starting": "SHADE is starting up. Try again in a moment.",
       "mcpOnlyForAi": "MCP is only available to AI accounts",
       "noFileReceived": "No file received (expected multipart field \"file\")",
       "bodyNotJson": "Request body is not valid JSON",

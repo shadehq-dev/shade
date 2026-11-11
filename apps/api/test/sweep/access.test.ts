@@ -48,17 +48,18 @@ describe('the approval flow\'s setting (decision 0007 point 6)', () => {
 })
 
 describe('the worker container role (decision 0002 point 3)', () => {
-  it('the worker container role serves only /health', async () => {
+  it('the worker container role serves only the health checks', async () => {
     const app = createApp(scheduledRuntime('worker', manualClock()))
-    expect(app.routes.filter(route => route.method !== 'ALL').map(route => `${route.method} ${route.path}`)).toEqual(['GET /health'])
+    expect(app.routes.filter(route => route.method !== 'ALL').map(route => `${route.method} ${route.path}`)).toEqual(['GET /health/live', 'GET /health'])
     for (const path of ['/', '/api/auth/me', '/api/v1/content/pages', '/api/v1/user/forms', '/.well-known/security.txt', '/api/v1/openapi.json', '/uploads/a.png', '/api/mcp']) {
       expect((await app.request(path)).status, path).toBe(404)
     }
     expect((await app.request('/api/auth/login', { method: 'POST', body: '{}' })).status).toBe(404)
-    // Its health check says what it is, and whether Redis and Postgres answer (nothing listens on port 1).
+    // Its health check says what it is, and whether Redis and Postgres answer (nothing listens on port 1): not ready.
     const health = await app.request('/health')
-    expect(health.status).toBe(200)
-    expect(await health.json()).toEqual({ ok: true, role: 'worker', redis: 'up', database: 'down' })
+    expect(health.status).toBe(503)
+    expect(await health.json()).toEqual({ ok: false, role: 'worker', checks: { redis: 'up', database: 'down', started: 'up', migrations: 'up', running: 'up' } })
+    expect((await app.request('/health/live')).status).toBe(200)
   })
 
   it('runs no schedules or queued jobs on the admin container role', async () => {

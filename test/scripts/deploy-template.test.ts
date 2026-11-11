@@ -57,6 +57,16 @@ describe('the deployment template (decision 0019)', () => {
     for (const [name, service] of Object.entries(services)) expect(service.environment?.SHADE_API_ROLE, name).not.toBe('all')
   })
 
+  it.each(API)('gives the %s role time to stop after its own deadline (SHADE_STOP_GRACE_MS, 30 seconds; decision 0034)', (name) => {
+    expect(services[name]!.stop_grace_period).toBe('40s')
+    expect(services[name]!.environment?.SHADE_STOP_GRACE_MS ?? '30000').toBe('30000')
+  })
+
+  it('has the image check readiness, /health, the answer the depends_on conditions wait for', () => {
+    const dockerfile = readFileSync(new URL('../../apps/api/Dockerfile', import.meta.url), 'utf8')
+    expect(dockerfile).toContain('127.0.0.1:4000/health\')')
+  })
+
   it('always has a worker: the same image and settings, the instance\'s database and Redis, no port, and time to end a run (decision 0002 point 3)', () => {
     const worker = services.worker!
     expect(worker.image).toBe(services.admin!.image)

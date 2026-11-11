@@ -1,10 +1,10 @@
 # 0034 — Readiness and graceful shutdown
 
-**Status: Accepted** (11 November 2026; proposed 9 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the
+**Status: Accepted** (11 November 2026; proposed 9 November 2026), **built** the same day. Dimitri answered its questions on 11 November 2026 (see *As built* for what was built). Builds on [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the
 container roles; point 5, updates in waves with health checks; point 6, only the admin role migrates; point 13,
 scaling) and [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) (point 5, leases and work in flight). Once accepted, it amends
 [0002](0002-an-instance-anywhere-docker-runs.md) (points 3, 5 and 13, and the deploy template) in the pull request
-that builds it. Nothing is built yet.
+that builds it.
 
 ## Context
 **Health.** Every container role answers `GET /health` (`healthRoute`, `apps/api/src/routes/web.ts`): the admin and
@@ -91,10 +91,10 @@ process exits. Open live streams (Server-Sent Events, up to 5 minutes each, `LIV
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| The readiness answer telling an outsider about the database or Redis | Check names and up/down only; no addresses, versions or error text | to be built |
-| A flood of probes loading the database | Results kept for 2 seconds; liveness checks nothing outside the process | to be built |
-| A shutdown that never ends, holding a schedule lease | One deadline, then exit 1; leases given back at run end, or expiring by their TTL (`SCHEDULE_LEASE_TTL_MS`) when Redis doesn't answer | to be built |
-| A container serving on a database without its migrations (writes to columns that aren't there) | Not ready until every migration of the image is applied; exits after the wait | to be built |
+| The readiness answer telling an outsider about the database or Redis | Check names and up/down only; no addresses, versions or error text | see *As built* |
+| A flood of probes loading the database | Results kept for 2 seconds; liveness checks nothing outside the process | see *As built* |
+| A shutdown that never ends, holding a schedule lease | One deadline, then exit 1; leases given back at run end, or expiring by their TTL (`SCHEDULE_LEASE_TTL_MS`) when Redis doesn't answer | see *As built* |
+| A container serving on a database without its migrations (writes to columns that aren't there) | Not ready until every migration of the image is applied; exits after the wait | see *As built* |
 
 ## Consequences
 - An update or a restart no longer cuts requests in flight, and a container that lost Redis or the database stops
@@ -108,6 +108,44 @@ process exits. Open live streams (Server-Sent Events, up to 5 minutes each, `LIV
   liveness.
 - Deadlines as proposed: 30 seconds to stop, 5 minutes to wait for migrations, both settable.
 - RG Digital's instances on Coolify keep one compose resource per client and accept a few seconds' restart on update.
+
+## As built (11 November 2026)
+- **Two answers.** `GET /health/live` answers `{ ok: true, role }` and checks nothing. `GET /health` is readiness:
+  `{ ok, role, checks: { redis, database, started, migrations, running } }`, each `up` or `down`, 503 when any is
+  down. It is on every role, the worker included (which no longer reports Redis and Postgres without failing). The
+  Redis and Postgres answers are kept for 2 seconds (`bootstrap/readiness.ts`); `started`, `migrations` and `running`
+  are read fresh from the container's lifecycle (`bootstrap/lifecycle.ts`). The record's separate `/health/ready` and
+  its plugin, content model and files checks were left out: `/health` is the readiness answer (as answered), `started`
+  covers the plugins and content model (the server answers only the health checks until start-up is done), and a files
+  check would write to the storage on every probe. Not built: the "event loop is stuck" part of liveness.
+- **Migrations.** `missingMigrations` (`bootstrap/migrations.ts`) reads the image's drizzle journal
+  (`<MIGRATIONS_DIR>/meta/_journal.json`: each entry's `when`, the number drizzle stores as `created_at`) and the
+  applied `created_at` values in `drizzle.__drizzle_migrations`; the entries not applied are missing (a missing table
+  means all). A database with more than the image carries is ready. Every container that does not migrate itself
+  (`public`, `worker`, and `admin` or `all` without `MIGRATE_ON_START`) calls `waitForMigrations` in `start`: it checks
+  every 5 seconds, `lifecycle.migrations` is `waiting` meanwhile, and after `SHADE_MIGRATION_WAIT_MS` it stops with an
+  error naming the first missing migration. Plugins' migrations are not checked: only core's, which is what the
+  admin applies before anything else. To let `/health` answer while it waits, the server now listens *before* start-up;
+  until `lifecycle.starting` ends it answers only the two health checks and 503 (`Retry-After: 5`) to everything else.
+- **Settings.** `SHADE_STOP_GRACE_MS` (30000) and `SHADE_MIGRATION_WAIT_MS` (300000), read in `apps/api/src/config.ts`.
+  The scheduler's wait for runs in progress follows the first: `SHADE_STOP_GRACE_MS` less 5 seconds.
+- **Shutdown** (`bootstrap/shutdown.ts`, the same on every role; SIGTERM, SIGINT and a restart asked for): 1.
+  `lifecycle.stopping` makes `/health` 503; 2. `server.close()`, idle connections closed now and again every 250 ms, and
+  `endLiveStreams` sends every open live stream a `reconnect` event (`retry: 500`) and ends it; 3. in parallel the role's
+  work stops (the heartbeat, the scheduler, the queue consumer, the processes: `startRoleWork`'s function); 4. when
+  requests and work are done, `runtime.close()` (followers, sandbox, rebuild flush, Redis, the database), then exit 0.
+  At the deadline it logs what was still running (`requests in flight`, `background work`), closes the remaining
+  connections and exits 1. A second signal does nothing. A signal during start-up ends the wait for migrations and
+  closes the runtime without an error.
+- **Not built, from point 3:** thread tasks in flight are not ended early at the deadline (they end with the process),
+  and a queued job not done by the deadline is not given back at once; it comes back when its claim runs out
+  (`QUEUE_VISIBILITY_MS`).
+- **Template.** `stop_grace_period: 40s` on every API service (the shared `x-api` block), a comment on readiness in
+  `deploy/compose.yml`, and the Dockerfile's `HEALTHCHECK` keeps calling `/health`. `depends_on` is unchanged
+  (`public` and `worker` on the admin's health). Point 5 is documentation only, in *Run SHADE*: no host-specific code.
+- **Tests.** `apps/api/test/bootstrap/{readiness,migrations,shutdown,start}.test.ts`, `apps/api/test/routes/web.test.ts`,
+  `test/scripts/deploy-template.test.ts`; the access sweep gains `GET /health/live`; `e2e/tests/health.spec.ts`.
+  `pnpm deploy:smoke` reads the new answer's shape; its stop-under-load check is not added.
 
 ## Revisit when
 - A host that runs SHADE probes liveness and readiness itself (Kubernetes, Nomad): then the probes' timings in the

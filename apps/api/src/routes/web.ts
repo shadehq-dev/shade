@@ -1,6 +1,6 @@
-import type { Database } from '@shadestack/core/db'
 import type { ShadePlugin } from '@shadestack/core/plugins'
 import type { Hono } from 'hono'
+import { readinessOf } from '../bootstrap/readiness.ts'
 import type { Config } from '../config.ts'
 import * as admin from '../http/controllers/admin.ts'
 import * as icons from '../http/controllers/icons.ts'
@@ -14,33 +14,20 @@ import { securityTxt } from '../http/security-txt.ts'
 const NO_PLUGINS: readonly ShadePlugin[] = []
 
 /**
- * The health check, on every container role: the liveness probe for Docker or the container host. Reports whether Redis
- * answers (decision 0003: every instance has one) within a second, `up` or `down`, without failing: a Redis that is
- * away does not make the process unhealthy, and its restart would not bring Redis back. The `admin`, `public` and
- * `all` container roles never touch the database here; the `worker` container role, which serves nothing else, reports
- * whether Postgres answers too (plugin platform design §4.1).
+ * The health checks, on every container role (decision 0034). `GET /health/live`: the process answers, nothing else is
+ * checked, so a restart is never caused by a database or Redis outage. `GET /health`, the readiness answer Docker's
+ * HEALTHCHECK, the deploy template and the host's proxy call: 200 only when this container can do its role's work
+ * (Postgres answers within a second, Redis is up, the image's migrations are applied, start-up is done and the
+ * container is not stopping), else 503; the body names each check, up or down, and the role.
  */
 export function healthRoute(app: Hono<AppEnv>, config: Config): void {
+  app.get('/health/live', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
+  let readiness: ReturnType<typeof readinessOf> | undefined
   app.get('/health', async (c) => {
-    const { runtime } = c.var
-    const redis = runtime.redis.healthy().then(up => (up ? 'up' : 'down'))
-    if (!config.healthOnly) return c.json({ ok: true, role: config.SHADE_API_ROLE, redis: await redis })
-    const database = databaseAnswers(runtime.db).then(up => (up ? 'up' : 'down'))
-    return c.json({ ok: true, role: config.SHADE_API_ROLE, redis: await redis, database: await database })
+    readiness ??= readinessOf(c.var.runtime)
+    const { ok, checks } = await readiness()
+    return c.json({ ok, role: config.SHADE_API_ROLE, checks }, ok ? 200 : 503)
   })
-}
-
-/** Whether Postgres answers `select 1` within a second. */
-async function databaseAnswers(db: Database, timeoutMs = 1000): Promise<boolean> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), timeoutMs)
-  })
-  try {
-    return await Promise.race([db.$client`select 1`.then(() => true as const, () => false as const), late])
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 /**

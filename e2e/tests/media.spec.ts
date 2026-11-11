@@ -8,7 +8,7 @@ test('uploads an image and sets its alt text', async ({ page }) => {
   await page.goto('/media')
   await page.locator('input[type="file"]').setInputFiles('fixtures/sky.png')
 
-  const tile = page.getByRole('button', { name: 'sky.png, no alt text' })
+  const tile = page.getByRole('button', { name: 'No alt sky.png' })
   await expect(tile).toBeVisible()
   await tile.click()
 
@@ -21,7 +21,7 @@ test('uploads an image and sets its alt text', async ({ page }) => {
   await expect.poll(async () => (await (await page.request.get('/api/media?search=sky')).json()).items[0])
     .toMatchObject({ alt: 'Een blauwe lucht in de schemering', translations: { en: { alt: 'A blue sky at dusk' } } })
   await detail.getByRole('button', { name: 'Close' }).click()
-  await expect(page.getByRole('button', { name: 'sky.png', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Een blauwe lucht in de schemering sky.png', exact: true })).toBeVisible()
 })
 
 test('keeps the panel closed when a save is answered after closing it', async ({ page }) => {
@@ -29,7 +29,7 @@ test('keeps the panel closed when a save is answered after closing it', async ({
     multipart: { file: { name: 'slow-save.png', mimeType: 'image/png', buffer: readFileSync('fixtures/sky.png') } }
   })).json() as { id: string }[]
   await page.goto('/media')
-  await page.getByRole('button', { name: 'slow-save.png, no alt text' }).click()
+  await page.getByRole('button', { name: 'No alt slow-save.png' }).click()
   const detail = page.getByRole('dialog', { name: 'slow-save.png' })
 
   // The save's answer is held back until the panel is closed.
@@ -54,7 +54,7 @@ test('keeps the panel closed when a save is answered after closing it', async ({
 
   // The panel stays closed, and the list has the new alt text.
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'slow-save.png', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(?!No alt).*slow-save.png$/ })).toBeVisible()
   await page.unroute(`**/api/media/${item!.id}`)
 })
 
@@ -80,7 +80,7 @@ test('keeps a PDF as a document', async ({ page }) => {
 test('keeps an SVG that passes the check as an image, served with its sandbox policy, and refuses a hostile one', async ({ page }) => {
   await page.goto('/media')
   await page.locator('input[type="file"]').setInputFiles('fixtures/voorbeeld-logo.svg')
-  const tile = page.getByRole('button', { name: 'voorbeeld-logo.svg, no alt text' })
+  const tile = page.getByRole('button', { name: 'No alt voorbeeld-logo.svg' })
   await expect(tile).toBeVisible()
   // A hostile one: refused with the reason, nothing kept.
   await page.locator('input[type="file"]').setInputFiles({ name: 'onload.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" onload="alert(1)"/>') })
@@ -146,7 +146,7 @@ test('shows a wide logo whole in its tile, and remembers the tile size', async (
     mimeType: 'image/svg+xml',
     buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="48" viewBox="0 0 200 48"><rect width="200" height="48" fill="#171717"/><text x="100" y="32" font-size="24" text-anchor="middle" fill="#fafafa">Voorbeeld</text></svg>')
   })
-  const tile = page.getByRole('button', { name: 'wide-logo.svg, no alt text' })
+  const tile = page.getByRole('button', { name: 'No alt wide-logo.svg' })
   await expect(tile).toBeVisible()
 
   // Contained, not cropped: the whole logo shows, centred on the tile.

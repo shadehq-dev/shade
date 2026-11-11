@@ -241,7 +241,6 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
           :key="item.id"
           type="button"
           class="group relative aspect-square overflow-hidden rounded-md bg-elevated ring ring-default hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary"
-          :aria-label="item.alt || !isImageMime(item.mime) ? item.filename : t('media.library.itemLabelNoAlt', { name: item.filename })"
           @click="selected = item"
         >
           <span class="absolute inset-x-0 top-0 bottom-7">
@@ -255,7 +254,8 @@ const fileKind = (mime: string) => FILE_KIND_NAMES[mime] ?? (mime.split('/')[1] 
             :label="t('media.noAlt')"
             class="absolute top-2 left-2"
           />
-          <!-- The name on every tile, not only on hover (UI review 5d). -->
+          <!-- The name on every tile, not only on hover (UI review 5d). It and the badge are the tile's accessible name: an
+               aria-label would not hold what the tile shows (a font's sample), which screen readers and voice control need. -->
           <span class="absolute inset-x-0 bottom-0 truncate border-t border-default bg-default px-2 py-1 text-left text-xs">
             {{ item.filename }}
           </span>

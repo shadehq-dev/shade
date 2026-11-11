@@ -44,6 +44,6 @@ test('leads to the admin\'s own address, signs in there, and keeps the session o
   await expect(page.getByRole('heading', { name: 'Team' }).first()).toBeVisible()
 
   // The API's own address keeps what it serves: the health check and security.txt.
-  expect((await page.request.get(`${API}/health`)).status()).toBe(200)
+  expect((await page.request.get(`${API}/health/live`)).status()).toBe(200)
   expect((await page.request.get(`${API}/.well-known/security.txt`)).status()).toBe(200)
 })

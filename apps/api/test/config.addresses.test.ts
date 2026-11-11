@@ -64,7 +64,7 @@ describe('SHADE_API_URL and SHADE_ADMIN_URL', () => {
       expect(answer.headers.get('location'), path).toBe(`${ADMIN}${path}`)
     }
     // What the API serves at its own address stays there: the content API, files, the health check, security.txt.
-    expect((await api.request(`${API}/health`)).status).toBe(200)
+    expect((await api.request(`${API}/health/live`)).status).toBe(200)
     expect((await api.request(`${API}/.well-known/security.txt`)).status).toBe(200)
     expect((await api.request(`${API}/api/v1/content/site`)).status).not.toBe(308)
     expect((await api.request(`${API}/uploads/missing.png`)).status).toBe(404)

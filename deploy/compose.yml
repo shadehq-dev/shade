@@ -21,7 +21,12 @@
 # - Redis (the Valkey server, BSD-licensed; decision 0003) with a password, `noeviction` (a full Redis refuses writes instead of dropping a lease, which would let a
 #   schedule run twice) and no persistence: it holds only what can be rebuilt (decision 0003 point 5);
 # - memory, CPU and process limits on every container;
-# - restart unless stopped, and the image's health check.
+# - restart unless stopped, and the image's health check: `/health`, the readiness answer (200 only when Postgres and Redis
+#   answer, the image's migrations are applied and the container is not stopping; `/health/live` only says the process
+#   runs). `public` and `worker` start once the admin, which migrates, is healthy; on a host that starts them
+#   differently they wait for the migrations themselves (SHADE_MIGRATION_WAIT_MS, 5 minutes). Every service gets a stop
+#   grace over SHADE_STOP_GRACE_MS. One compose resource restarts in a few seconds on update; rolling updates need
+#   more than one `public` container behind the proxy, or separate resources per role (decision 0034 point 5).
 #
 # The image is SHADE's one image (apps/api/Dockerfile, decision 0002): set SHADE_IMAGE to the version to run. Without
 # it, `docker compose build` builds it from this repository.
@@ -42,6 +47,9 @@ x-api: &api
   mem_limit: 512m
   cpus: 1
   pids_limit: 256
+  # A stopping container turns /health to 503, finishes its requests and background work within SHADE_STOP_GRACE_MS (30
+  # seconds by default; decision 0034), then exits. The grace is a little over that. Raise both together.
+  stop_grace_period: 40s
   depends_on:
     postgres:
       condition: service_healthy
@@ -170,8 +178,6 @@ services:
     tmpfs:
       - /tmp:size=64m,mode=1777
       - /app/packages:size=128m,uid=1000,gid=1000,mode=0755
-    # A run in progress gets 30 seconds to end before it is aborted and rolled back; then the container stops.
-    stop_grace_period: 40s
     depends_on:
       postgres:
         condition: service_healthy

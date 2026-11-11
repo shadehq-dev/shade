@@ -19,6 +19,16 @@ export const LIVE_STREAMS_PER_IP = 10
 const LIVE_RETRY_MS = 5_000
 
 const openStreams = new Map<string, number>()
+/** Ends of the streams open now: each tells its page to reconnect and closes the stream. */
+const endings = new Set<() => void>()
+
+/**
+ * Ends every open stream with a `reconnect` event (a stopping container, decision 0034 point 3): the page opens a new
+ * stream at once, on another container, instead of waiting for this one's 5 minutes to pass.
+ */
+export function endLiveStreams(): void {
+  for (const end of [...endings]) end()
+}
 
 /** Whether this call asks for the route's live updates rather than its answer (the browser's `EventSource`). */
 export function wantsLiveUpdates(c: Context<AppEnv>): boolean {
@@ -44,8 +54,16 @@ export async function liveStream(c: Context<AppEnv>, channel: ShadeChannel, ip: 
       await stream.writeSSE({ event: 'ready', data: '{}', retry: LIVE_RETRY_MS })
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, LIVE_STREAM_MS)
+        const end = () => {
+          void stream.writeSSE({ event: 'reconnect', data: '{}', retry: 500 }).catch(() => {}).finally(() => {
+            clearTimeout(timer)
+            resolve()
+          })
+        }
+        endings.add(end)
         stream.onAbort(() => {
           clearTimeout(timer)
+          endings.delete(end)
           resolve()
         })
       })

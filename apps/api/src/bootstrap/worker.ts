@@ -111,7 +111,7 @@ export interface BackgroundOptions {
 
 /**
  * Starts the background work: writes the heartbeat at once and every 10 seconds, and runs the schedules. Resolves to a
- * function that stops it gracefully: no new runs, runs in progress get 30 seconds (the template's stop grace is 40).
+ * function that stops it gracefully: no new runs, runs in progress get the stop deadline less five seconds (`SHADE_STOP_GRACE_MS`, 30 s by default; the template's stop grace is 40).
  */
 export async function startBackground(runtime: Runtime, options: BackgroundOptions = {}): Promise<() => Promise<void>> {
   const holder = options.holder ?? workerId()
@@ -156,7 +156,9 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     },
     // The site setting, kept until a container announces a change to the site settings (`site`) or the 60-second
     // safety re-read: read only when a cron schedule names no time zone.
-    timeZone: () => runtime.siteTimeZone()
+    timeZone: () => runtime.siteTimeZone(),
+    // Runs in progress end inside the stop deadline (bootstrap/shutdown.ts), with five seconds left to roll back and close.
+    stopWaitMs: Math.max(1000, runtime.config.SHADE_STOP_GRACE_MS - 5000)
   })
   const schedules = (await backgroundSchedules(runtime)).filter(options.include ?? (() => true))
   scheduler.start(schedules)
@@ -170,8 +172,8 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   return async () => {
     beating = false
     clock.clearTimeout(heartbeatTimer)
-    // Runs in progress get 30 seconds, processes their stop timeout (at most 30), jobs theirs (at most 15): all within
-    // the 40-second stop grace.
+    // Runs in progress get the stop deadline less five seconds, processes their stop timeout (at most 30), jobs theirs
+    // (at most 15); bootstrap/shutdown.ts gives up at the deadline.
     await Promise.all([scheduler.stop(), processes?.stop(), queues()])
   }
 }

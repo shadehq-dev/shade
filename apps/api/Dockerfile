@@ -60,7 +60,8 @@ VOLUME ["/app/data"]
 
 USER node
 EXPOSE 4000
-# Slim has no wget or curl: Node asks.
+# Slim has no wget or curl: Node asks. /health is the readiness answer (decision 0034): 200 only when Postgres and Redis
+# answer, the image's migrations are applied and the container is not stopping; /health/live only says the process runs.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
   CMD ["node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server.mjs"]
