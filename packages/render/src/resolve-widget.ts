@@ -76,11 +76,7 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
       return [navigationMarkup(nextId(), nodeMarks, navLabel, [{ kind: 'text', text: toggle }], slot('items'))]
     }
     case 'shade:icon': {
-      // The icon set's SVG, written on the server: never in a client island, whose view is rendered in the browser.
-      if (ctx.island?.render === 'client') {
-        report(ctx, node.id, { code: 'widget', reason: 'An icon can\'t stand in an interactive part' })
-        return []
-      }
+      // The icon set's SVG, written on the server, in a client island's template too: its name is fixed when it renders.
       if (Object.keys(live).length) report(ctx, node.id, { code: 'widget', reason: 'An icon\'s properties are fixed when it renders' })
       const iconName = typeof values.name === 'string' ? values.name : ''
       const svg = iconSvg(iconName, typeof values.label === 'string' && values.label ? values.label : undefined)
@@ -108,9 +104,15 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
         report(ctx, node.id, { code: 'widget', reason: 'A mode switch can\'t stand in an interactive part' })
         return []
       }
-      const words = typeof values.label === 'string' && values.label ? values.label : (input.locale.startsWith('nl') ? 'Donkere modus' : 'Dark mode')
-      spendText(words)
-      return [modeSwitchMarkup(nodeMarks, [{ kind: 'text', text: words }])]
+      const dutch = input.locale.startsWith('nl')
+      const word = (value: unknown, nl: string, en: string) => (typeof value === 'string' && value ? value : dutch ? nl : en)
+      const label = word(values.label, 'Kleurmodus', 'Colour mode')
+      const light = word(values.light, 'Licht', 'Light')
+      const dark = word(values.dark, 'Donker', 'Dark')
+      // Each mode's icon, the icon set's own SVG, decorative: the word names the mode.
+      const icon = (name: string): TemplateNode[] => [{ kind: 'icon', name, svg: iconSvg(name)!, attributes: {} }, { kind: 'text', text: ' ' }]
+      for (const text of [label, light, dark]) spendText(text)
+      return [modeSwitchMarkup(nodeMarks, label, [...icon('sun'), { kind: 'text', text: light }], [...icon('moon'), { kind: 'text', text: dark }])]
     }
     case 'shade:pause-motion': {
       // As the mode switch: its words fixed when it renders, never in a client island.

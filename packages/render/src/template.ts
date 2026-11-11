@@ -102,6 +102,11 @@ export function evaluateTemplate(template: readonly TemplateNode[], scope: LiveS
           spendText(node.text)
           out.push(node)
           break
+        case 'icon':
+          // The SVG the server wrote (resolve-widget.ts): as it is.
+          spendText(node.svg)
+          out.push(node)
+          break
         case 'live-text': {
           const result = live(node.value, current, 'text')
           if (!result.ok) break

@@ -488,14 +488,21 @@ describe('resolvePage: widgets', () => {
     expect(interfaces.length).toBe(13)
   })
 
-  it('writes an icon from the icon set on the server, never in an interactive part, and never one it doesn\'t have', () => {
+  it('writes an icon from the icon set on the server, in an interactive part too, and never one it doesn\'t have', () => {
     const result = render([widget('i', 'shade:icon', { name: lit('mail'), label: lit({ en: '"><script>' }) })])
     expect(pageHtml(result)).toContain('role="img" aria-label="&quot;&gt;&lt;script&gt;"')
     expect(pageHtml(result)).not.toContain('<script>')
     expect(codes([widget('i', 'shade:icon', { name: lit('no-such-icon') })])).toEqual(['widget'])
     expect(codes([widget('i', 'shade:icon', { name: lit('../../etc/passwd') })])).toEqual(['widget'])
+    // In a client island (UI review 6b): its SVG written on the server into the island's template, nothing reported.
     const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('i', 'shade:icon', { name: lit('mail') })] } as TreeNode
-    expect(render([island]).issues.map(issue => issue.reason)).toContain('An icon can\'t stand in an interactive part')
+    const inIsland = render([island])
+    expect(inIsland.issues).toEqual([])
+    expect(pageHtml(inIsland)).toContain('<shade-icon')
+    expect(JSON.stringify(inIsland.islands)).toContain('"kind":"icon","name":"mail"')
+    // A name bound to the island's state is not fixed: refused.
+    const bound = { id: 'cb', type: 'island', render: 'client', state: { icon: { type: 'text', initial: lit('mail') } }, children: [widget('i', 'shade:icon', { name: { kind: 'binding', expression: { type: 'path', root: 'state', keys: ['icon'] } } })] } as TreeNode
+    expect(render([bound]).issues.map(issue => issue.reason)).toContain('An icon\'s properties are fixed when it renders')
   })
 
   it('writes this year in the site\'s time zone, never in an interactive part', () => {
@@ -506,10 +513,16 @@ describe('resolvePage: widgets', () => {
     expect(render([island]).issues.map(issue => issue.reason)).toContain('A year can\'t stand in an interactive part')
   })
 
-  it('writes a mode switch as a button hidden until its script shows it, never in an interactive part', () => {
-    expect(html([widget('m', 'shade:mode-switch', {})])).toBe('<shade-mode-switch><button type="button" class="shade-mode-switch" aria-pressed="false" hidden>Dark mode</button></shade-mode-switch>')
-    expect(html([widget('m', 'shade:mode-switch', {})], { locale: 'nl' })).toContain('>Donkere modus</button>')
-    expect(html([widget('m', 'shade:mode-switch', { label: lit({ en: 'Lights out' }) })])).toContain('>Lights out</button>')
+  it('writes a mode switch as a button showing the mode, hidden until its script shows it, never in an interactive part', () => {
+    // Both modes' icon and word, the dark one hidden; the name's start for the script; no pressed state (UI review 6b).
+    const written = html([widget('m', 'shade:mode-switch', {})])
+    expect(written).toMatch(/^<shade-mode-switch><button type="button" class="shade-mode-switch" data-label="Colour mode" hidden><span class="shade-mode-switch__light"><shade-icon><svg [^>]*aria-hidden="true">.*<\/svg><\/shade-icon> Light<\/span><span class="shade-mode-switch__dark" hidden><shade-icon><svg .*<\/svg><\/shade-icon> Dark<\/span><\/button><\/shade-mode-switch>$/)
+    expect(written).not.toContain('aria-pressed')
+    const dutch = html([widget('m', 'shade:mode-switch', {})], { locale: 'nl' })
+    expect(dutch).toContain('data-label="Kleurmodus"')
+    expect(dutch).toContain(' Licht</span>')
+    expect(dutch).toContain(' Donker</span>')
+    expect(html([widget('m', 'shade:mode-switch', { label: lit({ en: 'Theme' }), light: lit({ en: 'Day' }), dark: lit({ en: 'Night' }) })])).toMatch(/data-label="Theme".* Day<\/span>.* Night<\/span>/)
     const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('m', 'shade:mode-switch', {})] } as TreeNode
     expect(render([island]).issues.map(issue => issue.reason)).toContain('A mode switch can\'t stand in an interactive part')
   })

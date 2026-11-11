@@ -135,6 +135,7 @@ export interface TestPage {
   layout?: { before?: TreeNode[][], after?: TreeNode[][], main?: boolean }
   colors?: CheckInput['colors']
   limits?: CheckInput['limits']
+  reservedIds?: CheckInput['reservedIds']
   /** Leave out the check that the trees are valid (for the tests of what the checker refuses). */
   unchecked?: boolean
 }
@@ -162,6 +163,7 @@ export function checkPage(test: TestPage | TreeNode[]): AccessibilityReport {
     ...(input.languages ? { languages: input.languages } : {}),
     ...(input.colors ? { colors: input.colors } : {}),
     ...(input.limits ? { limits: input.limits } : {}),
+    ...(input.reservedIds ? { reservedIds: input.reservedIds } : {}),
     ...(input.layout
       ? { layout: {
           before: (input.layout.before ?? []).map((nodes, index) => ({ id: `before-${index}`, tree: tree(...nodes) })),

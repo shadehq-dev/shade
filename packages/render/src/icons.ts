@@ -4,7 +4,8 @@ import { icons } from '@iconify-json/lucide'
  * Icons (`shade:icon`, the site's header and footer as trees): Lucide's icons, inlined as SVG when the page renders on
  * the server, so nothing loads in the visitor's browser. The SVG is the icon set's own, never anything a tree holds: a
  * tree names an icon (`mail`, or `i-lucide-mail` as the admin's pickers write it), and its accessible name is escaped
- * text. Not in the islands' runtime: an icon never stands in a client island (`resolvePage` refuses it there).
+ * text. Not in the islands' runtime: in a client island the server writes the SVG into the template, and the DOM
+ * patcher rebuilds it from SVG's own elements and attributes (`dom/patch.ts`), never as HTML.
  */
 
 /** An icon's name as a tree gives it: `i-lucide-mail` or `mail`, Lucide's own names (aliases followed). */

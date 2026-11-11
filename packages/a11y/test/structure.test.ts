@@ -74,6 +74,14 @@ describe('ids', () => {
     expect(issuesOf(report, 'duplicate-id')).toMatchObject([{ nodeId: 'page-menu', treeId: 'page-1', related: [{ treeId: 'before-0', nodeId: 'layout-menu' }] }])
   })
 
+  it('refuses an id the frontend\'s layout keeps for itself, such as its skip link\'s target (UI review 6b)', () => {
+    const report = checkPage({ page: inMain(el('section', { id: 'content' }, [txt('x')], { id: 'anchor' })), reservedIds: ['content'] })
+    expect(issuesOf(report, 'duplicate-id')).toMatchObject([{ severity: 'error', nodeId: 'anchor' }])
+    expect(issuesOf(report, 'duplicate-id')[0]!.message).toContain('already the layout\'s')
+    expect(issuesOf(checkPage({ page: inMain(el('section', { id: 'contact' }, [txt('x')])), reservedIds: ['content'] }), 'duplicate-id')).toEqual([])
+    expect(rulesOf(checkPage({ page: inMain(el('p', {}, [txt('x')])), reservedIds: ['a b'] as never, unchecked: true }))).toContain('input')
+  })
+
   it('allows the same id in the two branches of one If', () => {
     expect(issuesOf(checkPage(inMain(iff(entry('x'), [el('p', { id: 'note' }, [txt('A')])], [el('p', { id: 'note' }, [txt('B')])]))), 'duplicate-id')).toEqual([])
   })

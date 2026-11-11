@@ -101,10 +101,10 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
     interactive: false,
     tags: []
   },
-  // A button that switches the site between its light and dark colours (the theme's `darkColors`), its label what it
-  // says; pressed while the page shows dark.
+  // A button that switches the site between its light and dark colours (the theme's `darkColors`), showing the mode
+  // the page is in: an icon and `light` or `dark`, named "`label`: Light" (UI review 6b).
   'shade:mode-switch': {
-    props: { label: { type: 'text' } },
+    props: { label: { type: 'text' }, light: { type: 'text' }, dark: { type: 'text' } },
     slots: {},
     phrasing: true,
     interactive: true,

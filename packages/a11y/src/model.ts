@@ -81,6 +81,11 @@ export interface CheckInput {
   components?: ComponentLibrary | undefined
   /** The site's styles (`@shadestack/styles`). Without them, contrast and focus styles aren't checked. */
   styles?: StyleSheet | undefined
+  /**
+   * Ids the frontend's own layout already uses around the page, such as its skip link's target (`content`): an element
+   * of the page with one of them is a `duplicate-id` error, instead of a link that silently leads elsewhere.
+   */
+  reservedIds?: readonly string[] | undefined
   /** The site's languages (decision 0005): every text is checked in each, as each language's page shows it. */
   languages?: { default: string, others?: readonly string[] | undefined } | undefined
   /**

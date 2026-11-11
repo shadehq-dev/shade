@@ -108,10 +108,14 @@ function checkFirstChildren(context: RuleContext): void {
   }
 }
 
-function checkIds(context: RuleContext): void {
+function checkIds(context: RuleContext, reservedIds: ReadonlySet<string>): void {
   const { page, reporter } = context
   for (const [id, elements] of page.ids) {
     elements.forEach((element, index) => {
+      if (reservedIds.has(id)) {
+        reporter.add('duplicate-id', element, `The id ${quote(id)} is already the layout's (the site's own, such as its skip link's target): a link to it would lead there. Pick another id`)
+        return
+      }
       if (repeated(element.choices)) {
         reporter.add('duplicate-id', element, `The id ${quote(id)} repeats with every item of its list: ids must be unique on the page. Leave it out, or move the element out of the list`)
         return
@@ -192,10 +196,10 @@ function checkLandmarks(context: RuleContext, layoutGiven: boolean): void {
   }
 }
 
-export function checkStructure(context: RuleContext, options: { layoutGiven: boolean }): void {
+export function checkStructure(context: RuleContext, options: { layoutGiven: boolean, reservedIds: ReadonlySet<string> }): void {
   checkNesting(context)
   checkFirstChildren(context)
-  checkIds(context)
+  checkIds(context, options.reservedIds)
   checkReferences(context)
   checkLandmarks(context, options.layoutGiven)
 }
