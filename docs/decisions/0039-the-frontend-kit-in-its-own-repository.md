@@ -78,7 +78,7 @@ plugins do today. A split before the first release would add a submodule and sav
    image. `shade-frontend` publishes the kit. A kit release needs no SHADE release, and a SHADE release needs no kit
    release unless its API changed in a way the kit uses.
 9. **When.** The move happens after SHADE's first publish to npm and the GitHub container registry (roadmap, "before
-   the first release", item 3), and before the repositories go public (item 6). `shade-frontend` then goes public
+   the first release", item 3), and before the repositories go public (item 7, "Public repositories and CI"). `shade-frontend` then goes public
    with the others under Apache-2.0.
 10. **Docs.** The developer pages for frontends name the new repository. The contributing page gets a "which repository"
     table: API, admin, core, SDK → `shade`; renderers, adapters, editor engine → `shade-frontend`; plugins → their own
