@@ -73,7 +73,7 @@ names keep the words they were written with.
 | [0037](0037-our-own-s3-client.md) | Our own S3 client | Accepted; built, with multipart upload |
 | [0038](0038-dashboard-modules.md) | Dashboard modules | Accepted |
 | [0039](0039-the-frontend-kit-in-its-own-repository.md) | The frontend kit in its own repository | Accepted |
-| [0040](0040-downloading-a-backup-from-the-admin.md) | Downloading a backup from the admin | Accepted |
+| [0040](0040-downloading-a-backup-from-the-admin.md) | Downloading a backup from the admin | Accepted; built |
 | [0041](0041-maintenance-mode.md) | Maintenance mode | Accepted; built |
 | [0042](0042-purging-caches-on-publish.md) | Purging frontends' HTTP caches on publish | Accepted |
 | [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Accepted |

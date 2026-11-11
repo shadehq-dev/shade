@@ -293,7 +293,8 @@
         "webhooks": "Webhooks",
         "protection": "Protection",
         "ai": "AI",
-        "maintenance": "Maintenance mode"
+        "maintenance": "Maintenance mode",
+        "backups": "Backups"
       },
       "verbs": {
         "read": "View",
@@ -350,7 +351,8 @@
           "delete": "Delete submissions"
         },
         "on": "Switch on",
-        "off": "Switch off"
+        "off": "Switch off",
+        "download": "Download"
       }
     },
     "maintenance": {

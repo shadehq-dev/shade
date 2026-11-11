@@ -163,6 +163,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'PATCH /api/retention': { body: { days: {} } },
   'PATCH /api/backups': { body: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } },
   'POST /api/backups/run': { body: {} },
+  'POST /api/backups/:id/download/confirm': { body: { password: 'wrong', code: '123456' } },
+  'POST /api/backups/:id/download': { body: { ticket: 'none' } },
   'GET /api/reviews/for': { query: { collection: POSTS, id: ID } },
   'POST /api/reviews': { body: { collection: POSTS, id: ID } },
   'POST /api/reviews/:id/send-back': { body: { comment: 'Not yet' } },

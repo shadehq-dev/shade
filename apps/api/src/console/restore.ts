@@ -40,18 +40,22 @@ import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, type Database } from '@shadestack/core/db'
-import { checkBackup, createS3Objects, log, noopHooks, switchMaintenanceAsSystem, systemContext, trace, workerHeartbeatFresh, type ServiceContext, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
+import { checkBackup, createS3Objects, parseBackupKey, log, noopHooks, switchMaintenanceAsSystem, systemContext, trace, workerHeartbeatFresh, type ServiceContext, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
 import type { BackupManifest } from '@shadestack/core/schema'
 import { appliedMigrations, extractMediaInto, restoreDatabaseInto, restoreSourceFor } from '../bootstrap/backups.ts'
 import { loadConfig, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { createRedisPorts } from '../redis/driver.ts'
+import { tarFileTarget } from './tar-source.ts'
 
-const USAGE = 'usage: restore list | check <backup> | restore <backup> [--replace] | handover <folder> [--show-secrets]'
+const USAGE = 'usage: restore list | check <backup> | check --from <file> | restore <backup> [--replace] | restore --from <file> [--replace] | handover <folder> [--show-secrets]'
 
 export interface RestoreDeps {
   config: Config
-  source: RestoreSource
+  /** The bucket (`SHADE_BACKUP_URL`); null where none is set, which only `--from` works without. */
+  source: RestoreSource | null
+  /** A downloaded backup (`--from <file>`, decision 0040) as a source, opened with `SHADE_BACKUP_KEY`. */
+  fromFile: (path: string) => Promise<RestoreSource>
   /** The instance's database (`DATABASE_URL`). */
   open: () => Database
   /** The migrations a database holds, as the manifest records them (`appliedMigrations`). */
@@ -80,17 +84,38 @@ const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`
 
 /** Runs the command; returns the exit code. */
 export async function runRestore(argv: string[], deps: RestoreDeps): Promise<number> {
-  const { source, out } = deps
-  let parsed: ReturnType<typeof parseArgs<{ options: { 'replace': { type: 'boolean' }, 'show-secrets': { type: 'boolean' } }, allowPositionals: true }>>
+  const { out } = deps
+  let parsed: ReturnType<typeof parseArgs<{ options: { 'replace': { type: 'boolean' }, 'show-secrets': { type: 'boolean' }, 'from': { type: 'string' } }, allowPositionals: true }>>
   try {
-    parsed = parseArgs({ args: argv, options: { 'replace': { type: 'boolean' }, 'show-secrets': { type: 'boolean' } }, allowPositionals: true })
+    parsed = parseArgs({ args: argv, options: { 'replace': { type: 'boolean' }, 'show-secrets': { type: 'boolean' }, 'from': { type: 'string' } }, allowPositionals: true })
   } catch {
     out(USAGE)
     return 1
   }
-  const [command, id, ...extra] = parsed.positionals
-  if (extra.length || (parsed.values.replace && command !== 'restore') || (parsed.values['show-secrets'] && command !== 'handover')) {
+  const [command, given, ...extra] = parsed.positionals
+  const from = parsed.values.from
+  if (extra.length || (parsed.values.replace && command !== 'restore') || (parsed.values['show-secrets'] && command !== 'handover')
+    || (from !== undefined && (given !== undefined || (command !== 'check' && command !== 'restore')))) {
     out(USAGE)
+    return 1
+  }
+
+  // A downloaded backup (decision 0040 point 7): the one backup in the file, read as the bucket is.
+  let source = deps.source
+  let id = given
+  if (from !== undefined) {
+    try {
+      source = await deps.fromFile(from)
+      const inFile = await listBackups(source)
+      if (inFile.length !== 1) throw new Error(`it holds ${inFile.length} backups, not one`)
+      id = inFile[0]!.id
+    } catch (error) {
+      out(`${from} cannot be read as a downloaded backup, so nothing was changed: ${(error as Error).message}`)
+      return 1
+    }
+  }
+  if (!source) {
+    out('SHADE_BACKUP_URL is not set: there is no bucket to read backups from. Give a downloaded backup with --from <file>.')
     return 1
   }
 
@@ -117,13 +142,13 @@ export async function runRestore(argv: string[], deps: RestoreDeps): Promise<num
     }
   }
 
-  if (command === 'restore' && id) return restore(id, parsed.values.replace === true, deps)
-  if (command === 'handover' && id) return handover(id, parsed.values['show-secrets'] === true, deps)
+  if (command === 'restore' && id) return restore(id, parsed.values.replace === true, { ...deps, source })
+  if (command === 'handover' && id) return handover(id, parsed.values['show-secrets'] === true, { ...deps, source })
   out(USAGE)
   return 1
 }
 
-async function restore(id: string, replace: boolean, deps: RestoreDeps): Promise<number> {
+async function restore(id: string, replace: boolean, deps: RestoreDeps & { source: RestoreSource }): Promise<number> {
   const { config, source, out } = deps
   const db = deps.open()
   try {
@@ -242,7 +267,7 @@ Docs: https://docs.shadehq.dev/run/updating-and-backups
  * every part and the manifest as they are in the bucket, still encrypted, each part checked against the manifest's size and hash
  * while it is written, and a README on how to restore. It says where the key is; it prints no secret unless `showSecrets`.
  */
-async function handover(folder: string, showSecrets: boolean, deps: RestoreDeps): Promise<number> {
+async function handover(folder: string, showSecrets: boolean, deps: RestoreDeps & { source: RestoreSource }): Promise<number> {
   const { source, out } = deps
   const manifest = (await listBackups(source)).find(backup => backup.manifest)?.manifest
   if (!manifest) {
@@ -352,15 +377,17 @@ function consoleContext(db: Database): ServiceContext {
 
 export async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
-  const config = loadConfig()
+  // With --from only the key is needed (decision 0040 point 7): a key without a bucket is not refused here.
+  const key = process.env.SHADE_BACKUP_KEY ?? ''
+  const config = loadConfig(process.env.SHADE_BACKUP_URL ? process.env : { ...process.env, SHADE_BACKUP_KEY: '' })
   const source = restoreSourceFor(config)
-  if (!source) {
-    console.error('SHADE_BACKUP_URL is not set: there is no bucket to read backups from.')
-    return 1
-  }
   return runRestore(argv, {
     config,
     source,
+    fromFile: async (path) => {
+      if (!key) throw new Error('SHADE_BACKUP_KEY is not set: the backup cannot be opened without it')
+      return { target: await tarFileTarget(path), key: parseBackupKey(key) }
+    },
     open: () => createDb(config.DATABASE_URL, { max: 2 }),
     migrations: tx => appliedMigrations(tx, config.MIGRATIONS_DIR),
     close: async (db) => {
@@ -380,7 +407,7 @@ export async function main(argv: string[]): Promise<number> {
           publicBaseUrl: config.storageBaseUrl
         })
       : null,
-    secrets: { backupKey: Buffer.from(source.key).toString('base64'), appSecret: config.APP_SECRET },
+    secrets: { backupKey: source ? Buffer.from(source.key).toString('base64') : key, appSecret: config.APP_SECRET },
     workerRunning: async () => {
       const redis = createRedisPorts(config.REDIS_URL, { name: 'shade-restore' })
       try {

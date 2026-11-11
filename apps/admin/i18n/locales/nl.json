@@ -293,7 +293,8 @@
         "webhooks": "Webhooks",
         "protection": "Beveiliging",
         "ai": "AI",
-        "maintenance": "Onderhoudsmodus"
+        "maintenance": "Onderhoudsmodus",
+        "backups": "Back-ups"
       },
       "verbs": {
         "read": "Bekijken",
@@ -350,7 +351,8 @@
           "delete": "Inzendingen verwijderen"
         },
         "on": "Aanzetten",
-        "off": "Uitzetten"
+        "off": "Uitzetten",
+        "download": "Downloaden"
       }
     },
     "maintenance": {

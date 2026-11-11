@@ -351,6 +351,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/backups', backups.show)
     .patch('/backups', backups.update)
     .post('/backups/run', backups.run)
+  // Downloading a backup (decision 0040): admins, signed in again; session only, never a token.
+  personal.get('/backups/downloads', backups.downloads)
+    .get('/backups/download/factors', backups.downloadFactors)
+    .post('/backups/download/options', backups.downloadPasskeyOptions)
+    .post('/backups/:id/download/confirm', backups.confirmDownload)
+    .post('/backups/:id/download', backups.download)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).
   api.get('/about', about.show)
 

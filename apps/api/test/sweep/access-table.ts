@@ -63,6 +63,8 @@ GET /api/audit/actions                                             401       401
 GET /api/auth/*                                                    404       404  404    404    401  401   401  401       401         401 401       401        404
 GET /api/auth/me                                                   401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/backups                                                   401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/backups/download/factors                                  401       401  403    403    401  401   401  401       401         401 401       401        200
+GET /api/backups/downloads                                         401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug                                         401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/collections/:slug#pages                                   401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/collections/:slug/:id                                     401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -208,6 +210,9 @@ POST /api/auth/login                                               200       200
 POST /api/auth/logout                                              200       200  200    200    401  401   401  401       401         401 401       401        200
 POST /api/auth/reset-password                                      422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/two-factor                                          401       401  401    401    401  401   401  401       401         401 401       401        401
+POST /api/backups/:id/download                                     401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/backups/:id/download/confirm                             401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/backups/download/options                                 401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/backups/run                                              401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/collections/:slug                                        401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/collections/:slug#pages                                  401       401  201    403    401  401   401  401       401         401 401       403        201

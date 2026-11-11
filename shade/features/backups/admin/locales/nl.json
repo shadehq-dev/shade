@@ -48,7 +48,12 @@
     "errors": {
       "cron": "Geen cron-uitdrukking: vijf velden, zoals 0 3 * * *",
       "busy": "Er loopt al een back-up of er is er een aangevraagd. Wacht tot die klaar is.",
-      "notSetUp": "Ingebouwde back-ups staan uit: er is geen SHADE_BACKUP_URL."
+      "notSetUp": "Ingebouwde back-ups staan uit: er is geen SHADE_BACKUP_URL.",
+      "needsSecondFactor": "Stel eerst tweestapsverificatie of een passkey in op je accountpagina voordat je een back-up downloadt",
+      "noBackup": "Er is geen back-up {id} in de bucket die opent",
+      "confirmationLapsed": "Meld je opnieuw aan om te downloaden: die bevestiging is gebruikt, verlopen of hoort bij een andere sessie of back-up",
+      "downloadRunning": "Er wordt al een back-up gedownload. Probeer het opnieuw als die klaar is.",
+      "downloadsPerDay": "Er kunnen hoogstens {count} back-ups per dag worden gedownload. Probeer het morgen opnieuw."
     },
     "now": {
       "label": "Nu een back-up maken",
@@ -56,6 +61,36 @@
       "help": "Vraagt de worker om een back-up. Die wordt op de achtergrond gemaakt; deze kaart toont wanneer hij klaar is.",
       "asked": "Er is een back-up onderweg",
       "failed": "De back-up kon niet worden aangevraagd"
+    },
+    "download": {
+      "title": "Een back-up downloaden",
+      "help": "Een eigen kopie, nog versleuteld. Om die te openen heb je de back-upsleutel nodig. Vraag die aan wie je server beheert.",
+      "none": "Nog geen back-up in de bucket.",
+      "label": "Downloaden",
+      "labelFor": "De back-up van {date} downloaden",
+      "reasons": {
+        "schedule": "gepland",
+        "migration": "voor een update",
+        "manual": "nu gemaakt"
+      },
+      "modalTitle": "Een back-up downloaden",
+      "what": "Back-up {id}, gemaakt {date}: één .tar-bestand van {size}, met een README over het terugzetten.",
+      "keyNote": "Het bestand is versleuteld. Om het te openen heb je de back-upsleutel nodig, die nooit in de admin staat. Vraag die aan wie je server beheert.",
+      "seen": "Elke download staat in de auditlog en gaat per e-mail naar elke beheerder. Er loopt één download tegelijk, en hoogstens vijf per dag.",
+      "loading": "Laden…",
+      "needsSecondFactor": "Een back-up downloaden vraagt om tweestapsverificatie of een passkey. Stel die eerst in op je accountpagina.",
+      "accountPage": "Accountpagina",
+      "reauthenticate": "Opnieuw aanmelden",
+      "password": "Wachtwoord",
+      "code": "Tweestapscode",
+      "passkey": "Je bevestigt met je passkey nadat je op Downloaden drukt.",
+      "usePasskey": "Een passkey gebruiken",
+      "useCode": "Een code gebruiken",
+      "confirm": "Downloaden",
+      "passkeyFailed": "De passkey heeft niet bevestigd",
+      "started": "De download is begonnen",
+      "startedHelp": "Je browser slaat het bestand op. Een grote back-up duurt even.",
+      "failed": "Kon de back-up niet downloaden"
     }
   }
 }
