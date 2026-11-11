@@ -1,6 +1,6 @@
 # 0048 — One client, several instances
 
-**Status: Proposed** (11 November 2026). Builds on [0001](0001-what-shade-is.md) (point 7: a client can always leave;
+**Status: Accepted** (11 November 2026; proposed the same day). Nothing to build until a client asks. Builds on [0001](0001-what-shade-is.md) (point 7: a client can always leave;
 point 8: one instance per client), [0002](0002-an-instance-anywhere-docker-runs.md) (point 13: scaling, and the
 rejected alternatives on sharding and multi-tenant instances), [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
 (Postgres is the only database of record), [0006](0006-accounts-roles-and-permissions.md) (accounts and signing in),
@@ -139,7 +139,9 @@ one instance never holds several clients (0002).
 - A client has several brands that want shared customer accounts.
 - Read replicas or partitioning stop being enough for one workload.
 
-## Questions for Dimitri
+## Answered (11 November 2026)
+Dimitri accepted every proposed answer on 11 November 2026. There is no client case yet; the record is preparation.
+
 1. **Split by function:** keep it allowed behind points 4 to 6, or decline it until a client proves one workload apart
    is not enough? [Proposed: keep it, nothing built until a client needs it.]
 2. **Shared customer accounts per link, off by default** (point 5)? [Proposed: yes.]
@@ -152,5 +154,11 @@ one instance never holds several clients (0002).
 6. **Write the partitioning of the append-only tables as its own record now,** or when the load test shows the need?
    [Proposed: with the load test.]
 
+### Delayed or declined, and why
+- Delayed: everything in points 3 to 7. Nothing is built until a client outgrows one instance or wants shared customer accounts.
+- Declined: one sign-in for the team across instances with an instance as provider (point 8). A client's own provider comes through a record of its own.
+- Delayed: the partitioning record, until the load test on the staging instance shows the need (question 6).
+
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: accepted by Dimitri.
