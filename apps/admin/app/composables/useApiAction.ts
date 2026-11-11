@@ -19,14 +19,15 @@ export interface ApiAction<A extends unknown[], R> {
 /**
  * One request from a screen (review API 1): busy while it runs, and a failure shown the same way everywhere, as a toast
  * with the API's message (`apiErrorMessage`), or on the form's fields when the API named them. What happens on
- * success (a toast, loading again, closing) is the action's own.
+ * success (a toast, loading again, closing) is the action's own. It runs once at a time: a call while it runs gets the
+ * running call's result.
  */
 export function useApiAction<A extends unknown[], R>(action: (...args: A) => Promise<R>, options: ApiActionOptions): ApiAction<A, R> {
   const { t } = useI18n()
   const toast = useToast()
   const busy = options.busy ?? ref(false)
 
-  async function run(...args: A): Promise<R | undefined> {
+  async function execute(...args: A): Promise<R | undefined> {
     busy.value = true
     try {
       return await action(...args)
@@ -38,6 +39,14 @@ export function useApiAction<A extends unknown[], R>(action: (...args: A) => Pro
     } finally {
       busy.value = false
     }
+  }
+  // One run at a time: a second call (a double click) while one runs gets that run's result and does not start another.
+  let running: Promise<R | undefined> | null = null
+  function run(...args: A): Promise<R | undefined> {
+    running ??= execute(...args).finally(() => {
+      running = null
+    })
+    return running
   }
   return { busy, run }
 }

@@ -101,7 +101,13 @@ async function approve() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('pluginManager.approval.modalTitle', { name: pending.name })" :ui="{ content: 'sm:max-w-2xl' }">
+  <UModal
+    v-model:open="open"
+    :dismissible="!busy"
+    :close="!busy"
+    :title="t('pluginManager.approval.modalTitle', { name: pending.name })"
+    :ui="{ content: 'sm:max-w-2xl' }"
+  >
     <template #body>
       <div class="flex flex-col gap-4 text-sm" data-testid="plugin-approval">
         <UAlert
@@ -319,6 +325,7 @@ async function approve() {
           color="neutral"
           variant="ghost"
           :label="t('common.actions.cancel')"
+          :disabled="busy"
           @click="open = false"
         />
         <UButton

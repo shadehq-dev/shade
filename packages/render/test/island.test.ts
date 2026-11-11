@@ -434,4 +434,70 @@ describe('client islands (decision 0017)', () => {
     }
     expect(toHtml(createIsland(forged, { onError: () => {} }).view())).toBe('<a href="/ok">x</a>')
   })
+
+  it('sends a form once at a time: a second send while the first is on its way does nothing', async () => {
+    class FakeForm {
+      elements = { namedItem: () => null, [Symbol.iterator]: function* () {} }
+      reportValidity = () => true
+      reset = vi.fn()
+    }
+    vi.stubGlobal('HTMLFormElement', FakeForm)
+    vi.stubGlobal('HTMLInputElement', FakeForm)
+    try {
+      const to = '0b4f6a52-6d2c-4f43-9f5e-3d1f9b7d2a11'
+      const data = islandOf([el('f', 'form', {}, [el('b', 'button', { type: 'submit' }, [text('s', 'Send')])], { events: [{ on: 'submit', actions: [{ action: 'sendForm', to, status: 'status' }] }] })], { status: { type: 'text', initial: lit('') } })
+      const form = new FakeForm()
+      const element = { closest: () => form } as unknown as Element
+      let finish: (outcome: 'sent') => void = () => {}
+      const sendForm = vi.fn(() => new Promise<'sent'>((resolve) => {
+        finish = resolve
+      }))
+      const island = createIsland(data, { sendForm })
+      const first = island.dispatch(0, 'submit', { value: '', checked: false }, element)
+      await island.dispatch(0, 'submit', { value: '', checked: false }, element)
+      expect(sendForm).toHaveBeenCalledTimes(1)
+      finish('sent')
+      await first
+      expect(island.state().status).toBe('sent')
+      // Settled: the form can be sent again.
+      const again = island.dispatch(0, 'submit', { value: '', checked: false }, element)
+      expect(sendForm).toHaveBeenCalledTimes(2)
+      finish('sent')
+      await again
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('stops: clears its waiting route call, stops listening to live updates and ignores a call still on its way', async () => {
+    const data = islandOf([
+      el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', result: 'order', repeat: { every: 30, while: ex('state.order.status == \'pending\''), live: true } }] }] })
+    ], { order: { type: 'answer', route: { plugin: 'shop', method: 'GET', route: '/status' }, initial: lit(null) } })
+    vi.useFakeTimers()
+    try {
+      const callRoute = vi.fn(async () => ({ status: 'pending' }))
+      const stopListening = vi.fn()
+      const island = createIsland(data, { callRoute, listen: () => stopListening })
+      await island.start()
+      expect(vi.getTimerCount()).toBe(1)
+      island.stop()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(stopListening).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(callRoute).toHaveBeenCalledTimes(1)
+      // A call on its way when it stops changes nothing and schedules nothing.
+      let answer: (value: unknown) => void = () => {}
+      const slow = createIsland(data, { callRoute: () => new Promise((resolve) => {
+        answer = resolve
+      }), listen: () => stopListening })
+      const starting = slow.start()
+      slow.stop()
+      answer({ status: 'pending' })
+      await starting
+      expect(slow.state().order).toBeNull()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

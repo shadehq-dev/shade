@@ -10,6 +10,8 @@ for (const path of screens) {
   test(`${path} meets WCAG 2.1 AA`, async ({ page }) => {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
+    // Fonts that load late (a font file's "Aa" sample on /media) change the page during the scan: wait for them.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await expectAccessible(page)
   })
 }

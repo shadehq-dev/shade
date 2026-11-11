@@ -88,7 +88,12 @@ async function removeFromRelease() {
     </UChip>
   </UTooltip>
 
-  <UModal v-model:open="open" :title="membership ? label : t('publishing.releases.add')">
+  <UModal
+    v-model:open="open"
+    :title="membership ? label : t('publishing.releases.add')"
+    :dismissible="!busy"
+    :close="!busy"
+  >
     <template #body>
       <div v-if="membership" class="flex flex-col gap-3 text-sm">
         <p>

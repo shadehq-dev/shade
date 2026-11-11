@@ -29,7 +29,12 @@ const { busy: busy, run: install } = useApiAction(async () => {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t(consent.installed ? 'pluginManager.untrusted.consent.updateTitle' : 'pluginManager.untrusted.consent.title', { name: consent.name })">
+  <UModal
+    v-model:open="open"
+    :dismissible="!busy"
+    :close="!busy"
+    :title="t(consent.installed ? 'pluginManager.untrusted.consent.updateTitle' : 'pluginManager.untrusted.consent.title', { name: consent.name })"
+  >
     <template #body>
       <div class="flex flex-col gap-4 text-sm" data-testid="plugin-consent">
         <div>
@@ -98,6 +103,7 @@ const { busy: busy, run: install } = useApiAction(async () => {
           color="neutral"
           variant="ghost"
           :label="t('common.actions.cancel')"
+          :disabled="busy"
           @click="open = false"
         />
         <UButton

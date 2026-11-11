@@ -105,7 +105,12 @@ const { busy: busy, run: create } = useApiAction(async () => {
         </section>
       </AdminPage>
 
-      <UModal v-model:open="creating" :title="t('publishing.releases.new')">
+      <UModal
+        v-model:open="creating"
+        :title="t('publishing.releases.new')"
+        :dismissible="!busy"
+        :close="!busy"
+      >
         <template #body>
           <!-- A form, so Enter in the name creates the release; the button in the footer submits it. -->
           <form id="release-create" class="flex flex-col gap-3" @submit.prevent="name.trim() && create()">
