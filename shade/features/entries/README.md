@@ -48,7 +48,8 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   token): `GET /api/v1/content/collections/:slug` and
   `GET /api/v1/content/collections/:slug/:idOrSlug` (id or slug field value, `?locale=`).
 - **Admin screens:** `shade/features/entries/admin/pages/collections/[slug]/index.vue` (list) and `[id].vue`
-  (editor), plus `components/EntryForm.vue`.
+  (editor), plus `components/EntryForm.vue`. The editor's publish bar follows one publish state, `publishStateOf` and
+  `publishButtonOf` (`shared/publish-state.ts`: new, draft, published, changed), with a busy overlay for publishing.
   - Sidebar and collection list: `apps/admin/app/composables/useCollections.ts` and `layouts/default.vue`.
   - Client-side permissions: `apps/admin/app/plugins/plugin-permissions.ts`.
 - **Item templates:** the website plugin's `server/pages.ts` (its save and publish checks) and

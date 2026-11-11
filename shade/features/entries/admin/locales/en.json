@@ -2,7 +2,9 @@
   "entries": {
     "actions": {
       "publish": "Publish",
-      "unpublish": "Unpublish"
+      "unpublish": "Unpublish",
+      "publishChanges": "Publish changes",
+      "published": "Published"
     },
     "status": {
       "draft": "draft",
@@ -135,7 +137,8 @@
       "missingTitle": "All text is translated into {language} | 1 text is not translated into {language} yet | {count} texts are not translated into {language} yet",
       "missingDescription": "They show the {language} text on the site until you translate them.",
       "restoreUnsaved": "Your unsaved changes are replaced by the restored version. Save first to keep them in the history.",
-      "restoreAnyway": "Restore anyway"
+      "restoreAnyway": "Restore anyway",
+      "needsAttention": "{count} field needs attention | {count} fields need attention"
     },
     "history": {
       "title": "Version history",

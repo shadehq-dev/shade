@@ -18,9 +18,30 @@ test('edits and publishes the menu, a singleton', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Publish' }).click()
   await expect(page.getByText('published', { exact: true })).toBeVisible()
+  // Live and up to date: nothing to publish (UI review 5d). A change makes it Publish changes.
+  await expect(page.getByTestId('entry-publish')).toHaveText('Published')
+  await expect(page.getByTestId('entry-publish')).toBeDisabled()
+  await page.getByRole('textbox', { name: 'Note' }).fill(`${copyright} later`)
+  await expect(page.getByTestId('entry-publish')).toHaveText('Publish changes')
+  await page.getByRole('textbox', { name: 'Note' }).fill(copyright)
 
   await page.reload()
   await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue(copyright)
+})
+
+test('says how many fields a refused publish needs, and takes the editor to the first one (UI review 5d)', async ({ page }) => {
+  const stamp = Date.now()
+  // A draft may miss what publishing needs: here its title.
+  const created = await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: '', slug: `zonder-titel-${stamp}` } } })
+  expect(created.ok()).toBe(true)
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/collections/entry-probe-posts/${id}`)
+  await page.getByTestId('entry-publish').click()
+  const attention = page.getByTestId('entry-issues')
+  await expect(attention).toHaveText('1 field needs attention')
+  await attention.click()
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused()
+  await expect(page.getByTestId('entry-publish')).toHaveText('Publish')
 })
 
 test('publishes when Publish is clicked while the save is still on its way', async ({ page }) => {
@@ -78,7 +99,7 @@ test('keeps the menu title in view next to the "Unpublished changes" badge, wide
     expect(titleBox.width).toBeGreaterThan(20)
     // Nothing on top of the title, the badge or each other.
     const boxes = [titleBox, (await badge.boundingBox())!]
-    for (const name of ['Collapse sidebar', 'Expand sidebar', 'Save draft', 'Publish']) {
+    for (const name of ['Collapse sidebar', 'Expand sidebar', 'Save draft', 'Publish changes']) {
       const button = editor.getByRole('button', { name, exact: true })
       if (await button.isVisible()) boxes.push((await button.boundingBox())!)
     }

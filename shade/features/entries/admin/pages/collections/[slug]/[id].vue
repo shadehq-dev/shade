@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildEntrySchema, toTranslation } from '../../../../shared'
+import { buildEntrySchema, publishButtonOf, publishStateOf, toTranslation } from '../../../../shared'
 import { hasTranslatable } from '../../../../../../fields'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Entry } from '../../../../shared/entries'
@@ -11,6 +11,8 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  * - Save: `new` → POST, then the URL becomes the new id; otherwise PUT …/:id { data, baseVersionId }. A 409 means
  *   someone else saved in between: the editor can reload their version or keep editing.
  * - Publish / unpublish / delete per can(); version history; unsaved-changes guard; Ctrl+S saves.
+ * - The publish bar shows one publish state (`publishStateOf`: new, draft, published, changed): Publish, Publish changes,
+ *   or Published (nothing to publish); a publish or unpublish under way is `busy`, so a second click does nothing.
  * - Languages (decision 0005): with other site languages and translatable fields, a switch edits another language
  *   (`?language=en`). The entry loads with `?locale=en`; text that is not translated yet shows the default
  *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
@@ -38,6 +40,10 @@ const data = ref<Record<string, unknown>>({})
 const dirty = ref(false)
 const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
+/** A publish or unpublish under way: its button shows it, and the bar's buttons wait. */
+const busy = ref<'publishing' | 'unpublishing' | null>(null)
+/** Bumped when the status row's parts (schedule, release) should read again: after a publish or unpublish. */
+const refreshes = ref(0)
 const historyOpen = ref(false)
 /** The entry as loaded (in the current language), and the text in it that is not translated yet. */
 const loaded = ref<Record<string, unknown>>({})
@@ -87,7 +93,11 @@ const title = computed(() => {
   return typeof value === 'string' && value.trim() ? value : collection.value?.labels.singular ?? t('entries.edit.fallbackTitle')
 })
 
+/** Bumped by every load and by a publish's or unpublish's answer: an older load that answers late is dropped. */
+let loadSeq = 0
+
 async function load() {
+  const seq = ++loadSeq
   issues.value = []
   if (isNew.value) {
     entry.value = null
@@ -101,6 +111,7 @@ async function load() {
     } catch (error) {
       throw createError({ statusCode: apiErrorOf(error)?.code === 'NOT_FOUND' ? 404 : 500, statusMessage: apiErrorMessage(error), fatal: true })
     }
+    if (seq !== loadSeq) return
     show(fetched)
   }
   dirty.value = false
@@ -138,6 +149,8 @@ useUnsavedGuard(dirty)
  * overwrite theirs with yours (a save on top of their version: theirs stays in the history), or copy yours first.
  */
 const conflictOpen = ref(false)
+/** What met the conflict: after Overwrite with mine, a publish goes on. */
+const conflictAfter = ref<'save' | 'publish'>('save')
 async function reloadTheirs() {
   conflictOpen.value = false
   dirty.value = false
@@ -146,9 +159,15 @@ async function reloadTheirs() {
 async function overwriteWithMine() {
   conflictOpen.value = false
   const path = isSingleton.value ? `/api/collections/${slug}/singleton` : entryPath.value
-  const theirs = await $fetch<Entry>(path, { query: language.value ? { locale: language.value } : {} })
+  let theirs: Entry
+  try {
+    theirs = await $fetch<Entry>(path, { query: language.value ? { locale: language.value } : {} })
+  } catch (error) {
+    toast.add({ title: t('entries.edit.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+    return
+  }
   if (entry.value) entry.value = { ...entry.value, meta: { ...entry.value.meta, latestVersionId: theirs.meta.latestVersionId } }
-  await save()
+  if (await save() && conflictAfter.value === 'publish') await publish()
 }
 async function copyMine() {
   await navigator.clipboard.writeText(JSON.stringify(data.value, null, 2))
@@ -159,7 +178,8 @@ async function copyMine() {
 async function handleSaveError(error: unknown, action: 'save' | 'publish'): Promise<void> {
   const failed = action === 'save' ? t('entries.edit.saveFailed') : t('entries.edit.publishFailed')
   const api = apiErrorOf(error)
-  if (api?.code === 'CONFLICT' && /changed by someone else/.test(api.message)) {
+  if (api?.code === 'CONFLICT' && api.key === 'entries.errors.changedElsewhere') {
+    conflictAfter.value = action
     conflictOpen.value = true
     return
   }
@@ -228,25 +248,39 @@ async function send(): Promise<boolean> {
 }
 
 async function publish() {
-  // The form stays dirty while a save is under way: save() then waits for it, and the version just saved is published.
-  if (dirty.value && !(await save())) return
-  if (isNew.value) return
+  if (busy.value) return
+  busy.value = 'publishing'
   try {
-    entry.value = await $fetch<Entry>(`${entryPath.value}/publish`, { method: 'POST', body: {} })
+    // The form stays dirty while a save is under way: save() then waits for it, and the version just saved is published.
+    if (dirty.value && !(await save())) return
+    if (isNew.value) return
+    const published = await $fetch<Entry>(`${entryPath.value}/publish`, { method: 'POST', body: {} })
+    loadSeq++
+    entry.value = published
+    issues.value = []
+    refreshes.value++
     toast.add({ title: t('entries.edit.published'), description: collection.value?.publicApi ? t('entries.edit.siteWillRebuild') : undefined, color: 'success' })
   } catch (error) {
     await handleSaveError(error, 'publish')
+  } finally {
+    busy.value = null
   }
 }
 
 async function unpublish() {
   const ok = await confirm({ title: t('entries.edit.unpublishConfirm', { name: collection.value?.labels.singular.toLowerCase() }), confirmLabel: t('entries.actions.unpublish'), danger: true })
-  if (!ok) return
+  if (!ok || busy.value) return
+  busy.value = 'unpublishing'
   try {
-    entry.value = await $fetch<Entry>(`${entryPath.value}/unpublish`, { method: 'POST' })
+    const unpublished = await $fetch<Entry>(`${entryPath.value}/unpublish`, { method: 'POST' })
+    loadSeq++
+    entry.value = unpublished
+    refreshes.value++
     toast.add({ title: t('entries.edit.unpublished'), color: 'success' })
   } catch (error) {
     toast.add({ title: t('entries.edit.unpublishFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    busy.value = null
   }
 }
 
@@ -299,6 +333,16 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
     ? [{ type: 'separator' as const }, { label: t('common.actions.delete'), icon: 'i-lucide-trash', color: 'error' as const, onSelect: remove }]
     : [])
 ])
+
+const publishState = computed(() => publishStateOf({ isNew: isNew.value, dirty: dirty.value, status: entry.value?.meta.status, hasUnpublishedChanges: entry.value?.meta.hasUnpublishedChanges }))
+const publishButton = computed(() => publishButtonOf(publishState.value, dirty.value))
+
+/** Takes the editor to the first field a save or publish refused, and puts the cursor in it. */
+function showFirstIssue() {
+  const field = document.querySelector<HTMLElement>('[aria-invalid="true"]')
+  field?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  field?.focus({ preventScroll: true })
+}
 
 const [DefineStatus, ReuseStatus] = createReusableTemplate()
 /**
@@ -403,6 +447,22 @@ watch([headerWidth, buttonsWidth, title], async () => {
       class="capitalize"
       :label="entry.meta.status === 'published' ? t('entries.status.published') : t('entries.status.draft')"
     />
+    <UButton
+      v-if="issues.length"
+      color="error"
+      variant="soft"
+      size="sm"
+      icon="i-lucide-circle-alert"
+      :label="t('entries.edit.needsAttention', { count: issues.length }, issues.length)"
+      data-testid="entry-issues"
+      @click="showFirstIssue"
+    />
+    <ReleaseChip
+      v-if="drafts && !isNew && entry && can('releases.read')"
+      :id="entry.id"
+      :key="`release-${refreshes}`"
+      :collection="slug"
+    />
   </DefineStatus>
   <UDashboardPanel :id="`entry-${collection?.slug}-${id}`">
     <template #header>
@@ -433,15 +493,17 @@ watch([headerWidth, buttonsWidth, title], async () => {
               :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
               @click="save"
             />
-            <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :target="{ type: 'entry', collection: slug, id: entry.id }" />
+            <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :key="`schedule-${refreshes}`" :target="{ type: 'entry', collection: slug, id: entry.id }" />
             <ReleaseAdd v-if="drafts && !isNew && entry && can('releases.manage')" :id="entry.id" :collection="slug" />
             <UButton
               v-if="drafts && verb('publish')"
-              :label="t('entries.actions.publish')"
-              :aria-label="t('entries.actions.publish')"
+              :label="t(`entries.actions.${publishButton.label}`)"
+              :aria-label="t(`entries.actions.${publishButton.label}`)"
               :ui="labels ? {} : { label: 'hidden' }"
-              icon="i-lucide-upload"
-              :disabled="isNew && !dirty"
+              :icon="publishButton.enabled ? 'i-lucide-upload' : 'i-lucide-check'"
+              :loading="busy === 'publishing'"
+              :disabled="!publishButton.enabled || !!busy"
+              data-testid="entry-publish"
               @click="publish"
             />
             <!-- Writers who may not publish submit for review instead (decision 0012). -->
