@@ -1,0 +1,1 @@
+ALTER TABLE "plugin_process_status" ADD COLUMN "connections" jsonb DEFAULT '[]'::jsonb NOT NULL;

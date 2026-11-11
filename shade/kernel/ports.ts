@@ -150,6 +150,74 @@ export interface ThreadTasks {
   run(run: ThreadTaskRun): Promise<ThreadTaskResult>
 }
 
+/** How a long-lived connection stands (decision 0030 point 4). */
+export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed'
+
+/** What a connection is: a WebSocket (`wss://`) or a stream read from an `https://` answer. */
+export type ConnectionKind = 'websocket' | 'stream'
+
+/** Why a connection that was open ended (`closed` event, decision 0030 points 3 and 4). */
+export type ConnectionCloseReason = 'server' | 'closed' | 'idle' | 'too-large' | 'too-slow' | 'protocol'
+
+/** What a plugin's process hears of a connection (decision 0030 point 4). */
+export interface ConnectionHandlers {
+  /** The connection opened (the first time, and after each reconnect). */
+  open?: (info: { reconnects: number }) => void | Promise<void>
+  /**
+   * One message (a WebSocket's text as a string, its binary as bytes) or one chunk of a stream (bytes), at most 1 MB,
+   * in order and one at a time: the next is not handed over until this returns. A process that cannot keep up gets the
+   * connection closed (`too-slow`).
+   */
+  message: (message: string | Uint8Array) => void | Promise<void>
+  /** An open connection ended: closed by the server, idle, too large, too slow, or by `close()`. */
+  closed?: (info: { reason: ConnectionCloseReason, code?: number, willReconnect: boolean }) => void
+  /** An attempt to connect failed (scrubbed, never the address's path), or the connection was refused and will not come back. */
+  failed?: (info: { error: string, willReconnect: boolean }) => void
+}
+
+export interface ConnectionOptions extends ConnectionHandlers {
+  /** Sent to the address's own origin only (an authorization header; there are no redirects to carry it elsewhere). */
+  headers?: Record<string, string>
+  /** A WebSocket's subprotocols. */
+  protocols?: string[]
+}
+
+/** One long-lived connection a process opened (decision 0030). */
+export interface Connection {
+  readonly kind: ConnectionKind
+  readonly state: ConnectionState
+  /** Sends a WebSocket message (at most 1 MB). False when the connection is not open, so nothing was sent; a stream has no `send`. */
+  send(data: string | Uint8Array): boolean
+  /** Closes it for good: no reconnect. Resolves once it ended. */
+  close(): Promise<void>
+}
+
+/**
+ * `ctx.connections` (decision 0030): long-lived connections out of a trusted plugin's process, under the `connections`
+ * capability and the same address rules as `pluginFetch`. Only a process's context has it.
+ */
+export interface Connections {
+  /**
+   * Opens a `wss://` WebSocket or reads an `https://` stream, to a host the `connections` capability names. Refused
+   * (FORBIDDEN) at once when the capability doesn't cover the address, or when the plugin already holds 8 connections.
+   * Resolves as the first attempt starts: it opens, fails or is refused later, through the handlers; a dropped one is
+   * opened again with backoff (1 second doubling to 5 minutes), the rules applied again at each attempt.
+   */
+  open(url: string | URL, options: ConnectionOptions): Promise<Connection>
+}
+
+/** One connection as the Plugins page shows it, next to its process (decision 0030 point 4). */
+export interface ConnectionStatus {
+  kind: ConnectionKind
+  /** The scheme and host, never the path or query (they can hold a token). */
+  target: string
+  state: ConnectionState
+  /** Attempts since it last held for a minute. */
+  reconnects: number
+  /** Scrubbed, at most 200 characters. */
+  lastError: string | null
+}
+
 /*
  * The ports for work in flight (decision 0003 point 3): leases, the queue, messages between containers, counters and
  * the cache. The kernel declares them only; the providers in foundation use them, and the driver that implements them

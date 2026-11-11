@@ -56,6 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL)('process status (decision 0010 point 16)', (
     lastErrorAt: null,
     startedAt: now,
     note: null,
+    connections: [],
     at: now,
     ...values
   })
@@ -83,6 +84,15 @@ describe.skipIf(!TEST_DATABASE_URL)('process status (decision 0010 point 16)', (
       { process: 'presence', status: 'backoff', restarts: 1, healthy: false },
       { process: 'presence', status: 'stopped', restarts: 0, healthy: true }
     ])
+  })
+
+  it('keeps the connections of a process with the status, their errors scrubbed (decision 0030 point 4)', async () => {
+    const connections = [{ kind: 'websocket' as const, target: 'wss://feed.example.test', state: 'reconnecting' as const, reconnects: 2, lastError: 'wss://feed.example.test could not be reached for ops@example.com at 10.1.2.3' }]
+    await recordProcessStatus(test.db, change({ connections }))
+    const [row] = await listProcessStatus(as())
+    expect(row?.connections).toEqual([{ ...connections[0], lastError: 'wss://feed.example.test could not be reached for [email] at [ip]' }])
+    await recordProcessStatus(test.db, change({ status: 'stopped' }))
+    expect((await listProcessStatus(as()))[0]?.connections).toEqual([])
   })
 
   it('lists processes for plugins.read and restarts one for plugins.manage only, on every worker, through the plugins message', async () => {

@@ -63,7 +63,7 @@ names keep the words they were written with.
 | [0027](0027-a-system-actor.md) | A system actor | Accepted |
 | [0028](0028-more-capabilities-for-untrusted-plugins.md) | More capabilities for untrusted plugins | Accepted |
 | [0029](0029-error-messages-by-key.md) | Error messages by key | Accepted |
-| [0030](0030-long-lived-connections-for-plugin-processes.md) | Long-lived connections for plugin processes | Accepted |
+| [0030](0030-long-lived-connections-for-plugin-processes.md) | Long-lived connections for plugin processes | Accepted (built) |
 | [0031](0031-two-way-connections-with-visitors.md) | Two-way connections with visitors | Accepted; built (the islands' socket action and state wait for the website plugin) |
 | [0032](0032-features-as-locked-boxes.md) | Features as locked boxes | Accepted (built) |
 | [0033](0033-logs-traces-and-metrics.md) | Logs, traces and metrics | Accepted; points 1 to 5 built, and the forwarding plugin |

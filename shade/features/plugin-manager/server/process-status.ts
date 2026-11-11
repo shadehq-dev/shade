@@ -45,6 +45,7 @@ export async function recordProcessStatus(db: DbOrTx, change: ProcessStatusChang
     lastErrorAt: fromEpoch(change.lastErrorAt),
     startedAt: fromEpoch(change.startedAt),
     note: change.note === null ? null : scrub(change.note, PROCESS_NOTE_MAX),
+    connections: change.connections.map(connection => ({ ...connection, lastError: connection.lastError === null ? null : scrub(connection.lastError, PROCESS_NOTE_MAX) })),
     updatedAt: new Date(change.at)
   }
   await db.insert(pluginProcessStatus).values({ plugin: change.plugin, process: change.process, holder: change.holder, ...values })
@@ -93,6 +94,7 @@ export async function listProcessStatus(ctx: ServiceContext, plugin?: string, no
     lastErrorAt: toIso(row.lastErrorAt),
     startedAt: toIso(row.startedAt),
     note: row.note,
+    connections: row.connections,
     updatedAt: row.updatedAt.toISOString(),
     seen: now.getTime() - row.updatedAt.getTime() < PROCESS_SEEN_MS
   }))

@@ -18,5 +18,5 @@ export { capabilityDefinition, capabilityNames, grewBy, registerCapability } fro
 export { derivedCapabilities, derivedLinesOf, linesWith, routeLine, scheduleLine } from './lines.ts'
 export { capabilitiesBeyond, capabilityDeclarationProblems, describeCapabilities, hasCapabilities, missingCapabilityMessages, resolveCapabilities } from './resolve.ts'
 export { DEFAULT_CAPABILITY_ENVIRONMENT, capabilityProblems, dataProblems, judgeCapability, validateCapabilities, type CapabilityVerdict } from './judge.ts'
-export { asksForMore, capabilityRefusal, networkRefusal, settingsOfCapabilities, widerCapabilityData, type NetworkRefusalReason } from './updates.ts'
+export { asksForMore, capabilityRefusal, connectionRefusal, networkRefusal, settingsOfCapabilities, widerCapabilityData, type NetworkRefusalReason } from './updates.ts'
 export { capabilityWords, pluginOf, requireCapability, requirePluginCapability, setCapabilityCheck, type CapabilityCheck } from './run-time.ts'

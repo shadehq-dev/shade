@@ -17,6 +17,7 @@ import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
 import { plugins as pluginsTable, services as servicesTable, settings as settingsTable } from '../exports/tables.ts'
+import { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
 import { memoryServiceHost } from '../features/services/server/memory-host.ts'
 import { ServiceDeclaration } from '../features/services/shared/services.ts'
 import type { ServiceHost, ServiceHostCall } from '../kernel/ports.ts'
@@ -127,10 +128,12 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
   const params = (plugin.capabilities?.process as { processes?: Record<string, { stopTimeoutMs?: number }> } | undefined)?.processes?.[name]
   const stop = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
-  const result = process.run(asPlugin(ctx, plugin.name), stop.signal).then(
+  // The process's own connections, as its thread has them (decision 0030); closed when it stops, however it ended.
+  const own = withProcessConnections(asPlugin(ctx, plugin.name))
+  const result = process.run(own.ctx, stop.signal).then(
     (): ProcessRunOnce => ({ ended: stop.signal.aborted ? 'stopped' : 'ended' }),
     (error: unknown): ProcessRunOnce => (stop.signal.aborted ? { ended: 'stopped', error } : { ended: 'threw', error })
-  )
+  ).finally(() => own.closeAll())
   const aborted = new Promise<void>((resolve) => {
     timer = setTimeout(() => {
       stop.abort()

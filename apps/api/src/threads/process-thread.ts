@@ -5,9 +5,12 @@ import {
   createRebuildTrigger,
   createPreviewTokens,
   createVault,
+  sharedConnectionLimiter,
+  withProcessConnections,
   refreshFeatureSwitch,
   refreshPluginSwitch,
   systemActor,
+  type ConnectionStatus,
   type RebuildTrigger,
   type ServiceContext
 } from '@shadestack/core/services'
@@ -15,6 +18,7 @@ import { createDb, type Database } from '@shadestack/core/db'
 import { loadPlugins, requiredPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import type { Config } from '../config.ts'
 import { registerPluginModules } from '../plugins/plugin-modules.ts'
+import { connectWebSocket } from './websocket-client.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
 import type { PluginEntry } from '../bootstrap/runtime.ts'
 import { createFilesFor } from '../bootstrap/files.ts'
@@ -48,10 +52,12 @@ export interface ProcessThreadData {
   plugins: readonly PluginEntry[]
   /** Where server packages are unpacked: the module hooks give them the API's own SDK, zod and drizzle. */
   packageRoots: readonly string[]
+  /** The plugin's count of open connections, shared by the threads of its processes: one slot of the buffer per thread (decision 0030 point 3); null in tests. */
+  connectionSlots: { buffer: SharedArrayBuffer, slot: number } | null
 }
 
 /** Messages a thread posts to the supervisor. */
-export type ProcessThreadMessage = { type: 'heartbeat' } | { type: 'ready' } | { type: 'error', error: string }
+export type ProcessThreadMessage = { type: 'heartbeat' } | { type: 'ready' } | { type: 'connections', connections: ConnectionStatus[] } | { type: 'error', error: string }
 
 /** Messages the supervisor posts to a thread. */
 export type ProcessThreadCommand = { type: 'stop' }
@@ -78,6 +84,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
   let redis: RedisPorts | undefined
   let rebuild: RebuildTrigger | undefined
   let heartbeat: ReturnType<typeof setInterval> | undefined
+  let closeConnections: (() => Promise<void>) | undefined
   const redisPorts = () => {
     redis ??= createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, name: `shade-process-${data.plugin}`, onError: () => {} })
     return redis.ports
@@ -154,7 +161,16 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
     }
     // The plugin's own actor: what its `uses` lists, nothing more (decision 0008).
-    const ctx = asPlugin(system, data.plugin)
+    // Only this context has connections (decision 0030): they are the plugin's own, never inherited by other plugins' hooks.
+    const withConnections = withProcessConnections(asPlugin(system, data.plugin), {
+      ...(data.connectionSlots ? { limiter: sharedConnectionLimiter(new Int32Array(data.connectionSlots.buffer), data.connectionSlots.slot) } : {}),
+      webSocket: connectWebSocket,
+      onChange: connections => post({ type: 'connections', connections })
+    })
+    const ctx = withConnections.ctx
+    closeConnections = withConnections.closeAll
+    // They close as soon as the stop is asked for, so the process has its whole grace to end.
+    stop.addEventListener('abort', () => void closeConnections?.().catch(() => {}), { once: true })
 
     if (stop.aborted) return 0
     post({ type: 'ready' })
@@ -172,6 +188,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     return 1
   } finally {
     if (heartbeat) clearInterval(heartbeat)
+    await closeConnections?.().catch(() => {})
     await rebuild?.flush().catch(() => {})
     await redis?.close().catch(() => {})
     if (!given.db) await db.$client.end({ timeout: 5 }).catch(() => {})

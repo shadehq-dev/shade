@@ -383,6 +383,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
       too: `Scheduler` in `kernel/schedules/scheduler.ts`, `ProcessSupervisor` in `kernel/processes/supervisor.ts` and
       `QueueConsumer` in `kernel/queue/consumer.ts`. They use the ports only.
     - "Worker" stays out of their names, so they are not confused with the worker container role or worker threads.
+    - **Long-lived connections** (built, 11 November 2026, [0030](0030-long-lived-connections-for-plugin-processes.md)): a
+      trusted plugin's process may hold WebSockets and https streams through `ctx.connections`, under the `connections`
+      capability and the address rules of `pluginFetch`; the connection manager reconnects with the process's backoff,
+      and each connection's state shows beside its process.
 17. **Cron or interval schedules** (built, 22 October 2026): a schedule may give a cron expression instead of an
     interval. The single-runner lock moved to a Redis lease, and schedules to the worker container role, with no
     fallback to the admin container role: the deployment template always has a worker, `all` runs everything for

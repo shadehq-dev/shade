@@ -287,6 +287,7 @@
         "queue": "Queues work to do in the background, tried again when it fails",
         "process": "Keeps processes running in the background",
         "network": "Connects to these internet addresses, over https",
+        "connections": "Keeps connections open to these internet addresses (WebSocket with wss://, stream with https://)",
         "files": "Keeps private files",
         "webhooks": "Sends these events as signed messages (webhooks) to the addresses an admin sets up on the Webhooks screen",
         "events": "Hears these events of other plugins, and acts on them",
@@ -361,6 +362,12 @@
       "standbyAlone": "Waiting for another worker to give it up",
       "leaseLost": "Stopped: another worker took it over",
       "notSeen": "Not seen since {date}",
+      "connection": {
+        "line": "{kind} {target}: {state}",
+        "kind": { "websocket": "WebSocket", "stream": "Stream" },
+        "state": { "connecting": "connecting", "open": "open", "reconnecting": "reconnecting", "closed": "closed", "failed": "refused" },
+        "attempts": "attempt {count}"
+      },
       "restart": "Restart",
       "restartLabel": "Restart the {process} process",
       "restarted": "Restarting {process}: the workers follow within seconds.",

@@ -1,5 +1,5 @@
 import { Worker, type ResourceLimits } from 'node:worker_threads'
-import type { ProcessThread, ProcessThreadSpec, ThreadFactory } from '@shadestack/core/services'
+import type { ConnectionStatus, ProcessThread, ProcessThreadSpec, ThreadFactory } from '@shadestack/core/services'
 import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } from './process-thread.ts'
 
 /*
@@ -16,7 +16,7 @@ export interface NodeThreadFactoryOptions {
   /** The worker thread entry: `process-thread.mjs` beside the built server, or its source in development (Node strips the types). */
   entry: URL
   /** What every thread gets besides its plugin, process and lease token: config values, never the environment. */
-  workerData: Omit<ProcessThreadData, 'plugin' | 'process' | 'leaseToken'>
+  workerData: Omit<ProcessThreadData, 'plugin' | 'process' | 'leaseToken' | 'connectionSlots'>
   /** The threads' Node flags; by default the process's own, so a development server runs the source too. */
   execArgv?: string[]
 }
@@ -41,10 +41,21 @@ function describeError(error: unknown, memoryMb: number): string {
   return String(error).slice(0, ERROR_MAX)
 }
 
+/** The threads of one plugin's processes at once that share its count of open connections (a slot each; decision 0030 point 3). */
+const CONNECTION_SLOTS = 32
+
 /** A `ThreadFactory` on `node:worker_threads`. */
 export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFactory {
+  /** Per plugin, the count its threads share, and which slots are taken. */
+  const counts = new Map<string, { buffer: SharedArrayBuffer, taken: Set<number> }>()
   return (spec: ProcessThreadSpec): ProcessThread => {
-    const data: ProcessThreadData = { ...options.workerData, plugin: spec.plugin, process: spec.process, leaseToken: spec.leaseToken ?? null }
+    const count = counts.get(spec.plugin) ?? { buffer: new SharedArrayBuffer(CONNECTION_SLOTS * Int32Array.BYTES_PER_ELEMENT), taken: new Set<number>() }
+    counts.set(spec.plugin, count)
+    let slot = 0
+    while (count.taken.has(slot)) slot++
+    if (slot >= CONNECTION_SLOTS) throw new Error(`The ${spec.plugin} plugin has more than ${CONNECTION_SLOTS} processes running at once`)
+    count.taken.add(slot)
+    const data: ProcessThreadData = { ...options.workerData, plugin: spec.plugin, process: spec.process, leaseToken: spec.leaseToken ?? null, connectionSlots: { buffer: count.buffer, slot } }
     const worker = new Worker(options.entry, {
       workerData: data,
       resourceLimits: processResourceLimits(spec.memoryMb),
@@ -54,11 +65,14 @@ export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFact
       ...(options.execArgv ? { execArgv: options.execArgv } : {})
     })
     const listeners: (() => void)[] = []
+    const connectionListeners: ((connections: ConnectionStatus[]) => void)[] = []
     let error: string | undefined
     let ended = false
     worker.on('message', (message: ProcessThreadMessage) => {
       if (message?.type === 'heartbeat' || message?.type === 'ready') {
         for (const listener of listeners) listener()
+      } else if (message?.type === 'connections') {
+        for (const listener of connectionListeners) listener(message.connections)
       } else if (message?.type === 'error' && error === undefined) {
         error = String(message.error).slice(0, ERROR_MAX)
       }
@@ -70,6 +84,9 @@ export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFact
     const exited = new Promise<{ code: number, error?: string }>((resolve) => {
       worker.once('exit', (code) => {
         ended = true
+        // Its connections died with it: its slot of the plugin's count is free again.
+        Atomics.store(new Int32Array(count.buffer), slot, 0)
+        count.taken.delete(slot)
         resolve(error === undefined ? { code } : { code, error })
       })
     })
@@ -77,6 +94,9 @@ export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFact
       exited,
       onHeartbeat(listener) {
         listeners.push(listener)
+      },
+      onConnections(listener) {
+        connectionListeners.push(listener)
       },
       stop() {
         if (ended) return

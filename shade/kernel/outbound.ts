@@ -126,7 +126,7 @@ export function hostOf(input: string | URL): string {
 }
 
 /** An answer before its body is read. */
-interface RawAnswer {
+export interface RawAnswer {
   status: number
   statusText: string
   headers: Headers
@@ -147,7 +147,7 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 /** The address to connect to: every address of the host must be public, unless the policy allowed an internal one. */
-async function checkedAddress(url: URL, internal: boolean, options: OutboundSeams, signal: AbortSignal): Promise<string> {
+export async function checkedAddress(url: URL, internal: boolean, options: OutboundSeams, signal: AbortSignal): Promise<string> {
   const host = url.hostname.replace(/^\[|\]$/g, '')
   let addresses: string[]
   if (isIP(host)) {
@@ -178,7 +178,7 @@ function decoded(stream: Readable, headers: Headers): Readable {
 }
 
 /** The connection, over Node's own http and https, to the checked address only: no second lookup. */
-function nodeSend(url: URL, request: OutboundRequest, options: OutboundSeams): Promise<RawAnswer> {
+export function nodeSend(url: URL, request: OutboundRequest, options: OutboundSeams): Promise<RawAnswer> {
   return new Promise((resolve, reject) => {
     const secure = url.protocol === 'https:'
     const port = Number(url.port || (secure ? 443 : 80))
@@ -221,7 +221,7 @@ function nodeSend(url: URL, request: OutboundRequest, options: OutboundSeams): P
 }
 
 /** A test's stand-in connection, its `Response` read as an answer. */
-async function seamSend(send: NonNullable<OutboundSeams['send']>, url: URL, request: OutboundRequest): Promise<RawAnswer> {
+export async function seamSend(send: NonNullable<OutboundSeams['send']>, url: URL, request: OutboundRequest): Promise<RawAnswer> {
   const response = await send(url, request)
   return {
     status: response.status,

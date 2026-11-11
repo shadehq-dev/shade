@@ -27,7 +27,7 @@ export default definePlugin({
       run: async (ctx: ServiceContext, signal: AbortSignal) => {
         const kv = pluginKv(ctx)
         // Who it runs as, and its lease's token: the thread's test reads them back.
-        await kv.set('started-as', { role: ctx.actor?.role ?? null, plugin: ctx.actor?.plugin ?? null, leaseToken: ctx.leaseToken ?? null })
+        await kv.set('started-as', { role: ctx.actor?.role ?? null, plugin: ctx.actor?.plugin ?? null, leaseToken: ctx.leaseToken ?? null, hasConnections: ctx.connections !== undefined })
         await kv.increment('starts')
         await untilStopped(signal)
       }

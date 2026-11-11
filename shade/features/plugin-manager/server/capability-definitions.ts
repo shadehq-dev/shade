@@ -2,6 +2,7 @@ import type * as z from 'zod'
 import { grewBy, linesWith, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts.ts'
 import {
+  ConnectionsParamsSchema,
   NetworkParamsSchema,
   NoCapabilityParams,
   ProcessCapabilityParamsSchema,
@@ -95,6 +96,18 @@ registerCapability<NetworkParams>({
     if (params.fromSettings?.length) problems.push('hosts from settings need a trusted plugin')
     return problems
   },
+  canBeOptional: true,
+  available: always
+})
+
+type ConnectionsParams = z.infer<typeof ConnectionsParamsSchema>
+// Long-lived connections out of a process (decision 0030): each host with its protocol is a line, so a new one asks again.
+registerCapability<ConnectionsParams>({
+  name: 'connections',
+  allowedFor: 'trusted',
+  params: ConnectionsParamsSchema,
+  lines: linesWith('connections', params => params.hosts),
+  words: () => ['at most 8 open at once, 1 MB per message, closed after 2 minutes without data'],
   canBeOptional: true,
   available: always
 })
