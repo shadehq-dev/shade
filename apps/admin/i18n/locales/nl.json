@@ -125,6 +125,34 @@
           "label": "Begroeting",
           "description": "Een begroeting en je snelle acties: de mediabibliotheek, formulierinzendingen."
         }
+      },
+      "customize": {
+        "open": "Aanpassen",
+        "intro": "Richt je dashboard in: voeg modules toe, verplaats ze, kies hun grootte en instellingen. Opslaan bewaart het voor jou; een beheerder kan het de standaard voor iedereen maken.",
+        "add": "Module toevoegen",
+        "addTitle": "Module toevoegen",
+        "empty": "Nog geen modules: voeg er een toe.",
+        "size": "Grootte van {name}",
+        "settings": "Instellingen van {name}",
+        "settingsTitle": "Instellingen van {name}",
+        "apply": "Toepassen",
+        "moveUp": "{name} omhoog",
+        "moveDown": "{name} omlaag",
+        "remove": "{name} verwijderen",
+        "sizes": {
+          "small": "Klein",
+          "medium": "Middel",
+          "wide": "Breed"
+        },
+        "preview": "Voorbeeld",
+        "saveDefault": "Opslaan als standaard voor iedereen",
+        "saved": "Dashboard opgeslagen",
+        "savedDefault": "Opgeslagen als standaard voor iedereen",
+        "saveFailed": "Het dashboard kon niet worden opgeslagen",
+        "reset": "Terug naar de standaard",
+        "resetTitle": "Je dashboard terugzetten?",
+        "resetDescription": "Je eigen indeling verdwijnt; je ziet weer de standaard.",
+        "wasReset": "Je dashboard is weer de standaard"
       }
     },
     "error": {

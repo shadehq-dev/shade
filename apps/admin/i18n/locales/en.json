@@ -125,6 +125,34 @@
           "label": "Greeting",
           "description": "A greeting and your quick actions: the media library, form submissions."
         }
+      },
+      "customize": {
+        "open": "Customize",
+        "intro": "Arrange your dashboard: add modules, move them, choose their size and settings. Save keeps it for you; an admin can make it everyone's default.",
+        "add": "Add a module",
+        "addTitle": "Add a module",
+        "empty": "No modules yet: add one.",
+        "size": "Size of {name}",
+        "settings": "Settings of {name}",
+        "settingsTitle": "{name} settings",
+        "apply": "Apply",
+        "moveUp": "Move {name} up",
+        "moveDown": "Move {name} down",
+        "remove": "Remove {name}",
+        "sizes": {
+          "small": "Small",
+          "medium": "Medium",
+          "wide": "Wide"
+        },
+        "preview": "Preview",
+        "saveDefault": "Save as default for everyone",
+        "saved": "Dashboard saved",
+        "savedDefault": "Saved as everyone's default",
+        "saveFailed": "Could not save the dashboard",
+        "reset": "Reset to the default",
+        "resetTitle": "Reset your dashboard?",
+        "resetDescription": "Your own arrangement goes; you see the default again.",
+        "wasReset": "Your dashboard is the default again"
       }
     },
     "error": {
