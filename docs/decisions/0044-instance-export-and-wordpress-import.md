@@ -1,6 +1,6 @@
 # 0044 — Exporting an instance, and importing from WordPress
 
-**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0001](0001-what-shade-is.md) (point 7: a client can always leave),
+**Status: Accepted** (11 November 2026; proposed the same day). Part 1's export (points 1 to 6) is built before the first release; point 7 and Part 2 later (see *Order*). Builds on [0001](0001-what-shade-is.md) (point 7: a client can always leave),
 [0035](0035-backups-with-a-tested-restore.md) and [0040](0040-downloading-a-backup-from-the-admin.md) (backups and
 downloading one), [0018](0018-privacy-and-the-european-market.md) (point 3: find, export and erase per person),
 [0005](0005-collections-fields-languages-and-media.md) (collections, languages, media),
@@ -41,6 +41,14 @@ call the address of one of its settings (`network.fromSettings`, `shade/features
 under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned, redirects checked, 10 seconds, 5 MB).
 
 ## Decision
+**Order** (amended 11 November 2026). The export (points 1 to 6) is built before the first release: it is what makes
+0001 point 7 true without SHADE, since only SHADE can restore a backup. The import of an export (point 7) waits until
+moving between hosts needs more than a restore. Part 2 waits for a survey of the WordPress sites of actual clients,
+which likely run more than plain WordPress: a page builder (Elementor, Divi, WPBakery), whose pages the REST API gives
+only as rendered HTML; ACF fields and custom post types, which appear in the REST API only when each is set to; WooCommerce,
+with its own API, whose products belong to the commerce plugin; Yoast or Rank Math SEO data; and WPML or Polylang.
+Points 8 to 11 are rewritten around what the survey finds before Part 2 is built.
+
 ### Part 1: exporting an instance
 1. **A readable export beside the backup, not instead of it.** One `.tar` file (Windows and macOS open it), streamed by
    the API, written by SHADE's own small tar writer: the one the backup download of 0040 uses, so no new dependency.
@@ -166,3 +174,4 @@ Dimitri accepted every proposed answer on 11 November 2026. Asked how this could
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
+- 11 November 2026: the export moved before the first release; Part 2 waits for a survey of clients' WordPress sites (*Order*).
