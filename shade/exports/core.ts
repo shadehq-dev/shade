@@ -174,6 +174,8 @@ export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server/index.ts'
 export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, registerUsageCount, setLimits, takeUsageSnapshot, usageForMetrics } from '../features/limits/server/index.ts'
 // Scheduled, encrypted backups (decision 0035): the schedules the worker adds where there is a target, and the status.
 export { backupDownloadFactors, backupDownloadPasskeyOptions, confirmBackupDownload, downloadReadme, listDownloadableBackups, startBackupDownload, BACKUP_DOWNLOADS_PER_DAY, BACKUP_DOWNLOAD_TICKET_TTL_MS, type BackupDownload, type DownloadIdentity } from '../features/backups/server/index.ts'
+// Exporting an instance (decision 0044): one readable .tar, after signing in again.
+export { confirmInstanceExport, instanceExportFactors, instanceExportPasskeyOptions, startInstanceExport, INSTANCE_EXPORTS_PER_DAY, INSTANCE_EXPORT_TICKET_TTL_MS, type InstanceExport, type InstanceExportIdentity, type InstanceExportParts } from '../features/instance-export/server/index.ts'
 export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../features/backups/server/index.ts'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
 export { pluginFiles } from '../features/files/server/index.ts'

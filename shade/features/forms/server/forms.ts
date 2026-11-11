@@ -19,6 +19,7 @@ import './kept-data.ts'
 import './email-watch.ts'
 import { announceJobs } from '../../queue/server/index.ts'
 import { deliveriesOf, queueDeliveries } from './deliveries.ts'
+import { formSubmissionsCsv } from './export.ts'
 import { formSubmissions } from './forms.sql.ts'
 import { log } from '../../../kernel/log.ts'
 
@@ -306,20 +307,9 @@ export async function exportFormSubmissions(ctx: ServiceContext, formId: string)
   assertCan(ctx.actor, 'collections.forms.read')
   const key = normalizeUuid(formId)
   if (!key) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
-  const rows = await ctx.db.select().from(formSubmissions).where(eq(formSubmissions.formId, key)).orderBy(formSubmissions.createdAt)
-  // Columns: every label that ever appeared, in order (fields are matched by label, so reordering keeps columns).
-  const columns = new Set<string>()
-  for (const row of rows) for (const answer of row.answers) columns.add(answer.label)
-  // Values starting with = + - @ would be formulas in a spreadsheet: prefix them.
-  const cell = (value: string) => {
-    const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
-    return /[",\n\r;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
-  }
-  const lines = [
-    ['Sent', ...columns].map(cell).join(','),
-    ...rows.map(row => [toIso(row.createdAt), ...[...columns].map(label => row.answers.find(answer => answer.label === label)?.value ?? '')].map(cell).join(','))
-  ]
-  return `\uFEFF${lines.join('\r\n')}\r\n`
+  let csv = ''
+  for await (const line of formSubmissionsCsv(ctx.db, key)) csv += line
+  return csv
 }
 
 /**

@@ -38,6 +38,8 @@ export {
 // User roles (decision 0011): what the manifest part `users` declares.
 export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers } from '../kernel/plugins/user-roles.ts'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
+// A plugin's own shape in an instance's export (decision 0044 point 4): the manifest's `export`.
+export type { PluginExportBody, PluginExportWrite } from '../features/instance-export/server/manifest.ts'
 // The capabilities declaration (decision 0008), and the plugin platform's types ahead of the parts that use them
 // (decision 0010): processes, the health check, a route's cache and kv.
 export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities/index.ts'

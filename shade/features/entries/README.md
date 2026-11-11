@@ -61,6 +61,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 - **Hooks:** `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`, `onEntryDelete` (run after commit).
 - **Audit actions:** `collections.<slug>.create|update|publish|delete`. Unpublish is recorded as `publish` with
   the summary "Unpublished …".
+- **An instance's export** (decision 0044): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests
 

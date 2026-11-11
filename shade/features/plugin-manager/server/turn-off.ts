@@ -19,6 +19,7 @@ import { enabledDependents, pluginInfo, switchPlugin } from './plugins.ts'
 import { languagesOf, publicAddresses } from '../../paths/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { activeAdmins } from '../../team/server/index.ts'
+import { pluginOwnedRows, pluginSettingsWithoutSecrets } from './export-data.ts'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 import { log } from '../../../kernel/log.ts'
@@ -172,8 +173,6 @@ export async function exportPluginData(ctx: ServiceContext, name: string): Promi
 }
 
 async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Promise<{ data: Record<string, unknown>, rows: number }> {
-  const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, plugin.name))
-  const secrets = new Set(plugin.settings?.secrets ?? [])
   const tablesData: Record<string, unknown[]> = {}
   let rows = 0
   for (const table of Object.values(plugin.db?.tables ?? {})) {
@@ -195,12 +194,9 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     rows += entries.length
   }
   // What core keeps for it in its own tables (`registerPluginOwnedData`): kv, files, calendars, notifications, roles.
-  for (const owned of pluginOwnedData()) {
-    for (const [table, kept] of Object.entries(await owned.backup?.(ctx.db, plugin.name) ?? {})) {
-      if (!kept.length) continue
-      tablesData[table] = kept
-      rows += kept.length
-    }
+  for (const [table, kept] of Object.entries(await pluginOwnedRows(ctx.db, plugin))) {
+    tablesData[table] = kept
+    rows += kept.length
   }
   return {
     rows,
@@ -208,7 +204,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
       plugin: plugin.name,
       version: plugin.version,
       exportedAt: new Date().toISOString(),
-      settings: Object.fromEntries(Object.entries(row?.settings ?? {}).filter(([key]) => !secrets.has(key))),
+      settings: await pluginSettingsWithoutSecrets(ctx.db, plugin),
       tables: tablesData,
       collections
     }
