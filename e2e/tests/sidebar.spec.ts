@@ -38,3 +38,33 @@ test('Reviews and AI changes are one queue in two tabs', async ({ page }) => {
   await expect(page).toHaveURL(/\/ai-changes$/)
   await expect(page.getByTestId('review-tabs').getByRole('link', { name: 'Reviews' })).toBeVisible()
 })
+
+test('search finds every screen and each card of the site\'s settings, and opens it there (navigation rework N2)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  await page.locator('#dashboard-sidebar-default').getByRole('button', { name: /Search/ }).click()
+  const search = page.getByRole('dialog')
+  await search.locator('input').first().fill('Data retention')
+  await search.getByRole('option', { name: 'Data retention' }).click()
+  await expect(page).toHaveURL(/\/settings#retention$/)
+  await expect(page.locator('#retention')).toBeInViewport()
+  // The AI changes tab of Reviews, which has no sidebar entry of its own.
+  await page.locator('#dashboard-sidebar-default').getByRole('button', { name: /Search/ }).click()
+  await page.getByRole('dialog').locator('input').first().fill('AI changes')
+  await expect(page.getByRole('dialog').getByRole('option', { name: 'AI changes' })).toBeVisible()
+})
+
+test('on a phone the menu opens from the left with the place it is in, and the account at its foot (navigation rework N2)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open sidebar' }).first().click()
+  const menu = page.getByRole('dialog')
+  await expect(menu.getByTestId('work-nav').getByRole('link', { name: 'Form submissions' })).toBeVisible()
+  const box = (await menu.boundingBox())!
+  expect(box.x).toBeLessThanOrEqual(1)
+  expect(box.height).toBeGreaterThan(700)
+  await menu.getByTestId('settings-link').getByRole('link', { name: 'Settings' }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await page.getByRole('button', { name: 'Open sidebar' }).first().click()
+  await expect(page.getByRole('dialog').getByTestId('settings-nav').getByRole('link', { name: 'Back to work' })).toBeVisible()
+})
