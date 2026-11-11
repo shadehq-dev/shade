@@ -39,7 +39,7 @@ describe('a plugin’s texts in both admin languages', () => {
     const copy = join(scratch, 'broken')
     cpSync(probe, copy, { recursive: true })
     writeFileSync(join(copy, 'admin', 'locales', 'labels.nl.json'), JSON.stringify({ 'Probe': 'Proef', 'Probe item': 'Proefitem', 'Probe items': 'Proefitems', 'Title': 'Titel', 'Gone': 'Weg' }))
-    writeFileSync(join(copy, 'admin', 'locales', 'nl.json'), JSON.stringify({ devProbe: { sidebar: 'Proef <naam>' } }))
+    writeFileSync(join(copy, 'admin', 'locales', 'nl.json'), JSON.stringify({ devProbe: { sidebar: 'Proef <naam>', help: 'Mail naam@voorbeeld.test', note: 'Mail naam{\'@\'}voorbeeld.test' } }))
     writeFileSync(join(copy, 'server', 'refuse.ts'), [
       'export const refuse = () => notFound(\'Note not found\')',
       // By key (decision 0029): the plugin's own key, in its admin texts; another's is refused.
@@ -51,11 +51,14 @@ describe('a plugin’s texts in both admin languages', () => {
       'nl.json lacks devProbe.title',
       // Text like HTML: the admin's i18n refuses the whole file, and every text of the language shows as its key.
       'nl.json\'s devProbe.sidebar looks like HTML (<n…): the admin refuses the whole file, so write it without angle brackets',
+      // A bare @ is a link to another text there: refused the same way. Written {'@'}, it is fine.
+      'nl.json\'s devProbe.help has a bare @: the admin refuses the whole file, so write it {\'@\'}',
       'labels.nl.json lacks "Body"',
       'labels.nl.json has "Gone", which no definition shows',
       'errors.nl.json lacks "Note not found"',
       'en.json lacks devProbe.errors.gone (an error\'s key)',
       'the error key otherProbe.errors.full is not the plugin\'s own: start it with devProbe.'
     ]))
+    expect(problems.filter(problem => problem.includes('devProbe.note '))).toEqual([])
   })
 })

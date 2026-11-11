@@ -21,11 +21,13 @@ const secretNames = computed(() => new Set(Object.keys(settings.value.secrets)))
 const toLabel = useLabel()
 const translate = (text: string | undefined) => (text ? toLabel(text) : text)
 const translated = (field: FieldDescriptor): FieldDescriptor => ({ ...field, label: translate(field.label) ?? field.name, help: translate(field.help) })
-const plainFields = computed(() => settings.value.fields.filter(field => !secretNames.value.has(field.name)).map(translated))
-/** The fields under their section's heading, in the order the sections first appear; those without one first. */
+/**
+ * The fields under their section's heading, in the order the sections first appear; those without one first. A secret
+ * stays where it is declared, in its section, beside the settings it belongs with (a server's address and its key).
+ */
 const sections = computed(() => {
   const out: { title: string | undefined, fields: FieldDescriptor[] }[] = []
-  for (const field of plainFields.value) {
+  for (const field of settings.value.fields.map(translated)) {
     const title = translate(field.section)
     const section = out.find(item => item.title === title)
     if (section) section.fields.push(field)
@@ -33,7 +35,6 @@ const sections = computed(() => {
   }
   return out.toSorted((a, b) => Number(a.title !== undefined) - Number(b.title !== undefined))
 })
-const secretFields = computed(() => settings.value.fields.filter(field => secretNames.value.has(field.name)).map(translated))
 
 const values = ref<Record<string, unknown>>(structuredClone(toRaw(settings.value.values)))
 /** Secret name → new value (typed), `null` (remove) or undefined (keep). */
@@ -73,41 +74,41 @@ async function save() {
         <h3 v-if="section.title" class="border-b border-default pb-1 text-sm font-semibold text-highlighted">
           {{ section.title }}
         </h3>
-        <FieldRenderer
-          v-for="field in section.fields"
-          :key="field.name"
-          :field="field"
-          :model-value="values[field.name]"
-          @update:model-value="values = { ...values, [field.name]: $event }"
-        />
+        <template v-for="field in section.fields" :key="field.name">
+          <UFormField
+            v-if="secretNames.has(field.name)"
+            :name="field.name"
+            :label="field.label"
+            :required="field.required"
+            :help="secrets[field.name] === null ? t('pluginManager.settings.secretRemoved') : settings.secrets[field.name] ? t('pluginManager.settings.secretSaved') : field.help"
+            :error="issues.find(issue => issue.path === field.name)?.message"
+          >
+            <div class="flex gap-2">
+              <UInput
+                :model-value="secrets[field.name] ?? ''"
+                type="password"
+                autocomplete="off"
+                class="flex-1"
+                :placeholder="settings.secrets[field.name] && secrets[field.name] !== null ? '••••••••' : ''"
+                @update:model-value="secrets = { ...secrets, [field.name]: String($event) }"
+              />
+              <UButton
+                v-if="settings.secrets[field.name] && secrets[field.name] !== null"
+                color="neutral"
+                variant="outline"
+                :label="t('common.actions.remove')"
+                @click="secrets = { ...secrets, [field.name]: null }"
+              />
+            </div>
+          </UFormField>
+          <FieldRenderer
+            v-else
+            :field="field"
+            :model-value="values[field.name]"
+            @update:model-value="values = { ...values, [field.name]: $event }"
+          />
+        </template>
       </section>
-      <UFormField
-        v-for="field in secretFields"
-        :key="field.name"
-        :name="field.name"
-        :label="field.label"
-        :required="field.required"
-        :help="secrets[field.name] === null ? t('pluginManager.settings.secretRemoved') : settings.secrets[field.name] ? t('pluginManager.settings.secretSaved') : field.help"
-        :error="issues.find(issue => issue.path === field.name)?.message"
-      >
-        <div class="flex gap-2">
-          <UInput
-            :model-value="secrets[field.name] ?? ''"
-            type="password"
-            autocomplete="off"
-            class="flex-1"
-            :placeholder="settings.secrets[field.name] && secrets[field.name] !== null ? '••••••••' : ''"
-            @update:model-value="secrets = { ...secrets, [field.name]: String($event) }"
-          />
-          <UButton
-            v-if="settings.secrets[field.name] && secrets[field.name] !== null"
-            color="neutral"
-            variant="outline"
-            :label="t('common.actions.remove')"
-            @click="secrets = { ...secrets, [field.name]: null }"
-          />
-        </div>
-      </UFormField>
       <div class="flex justify-end gap-2">
         <UButton type="submit" :loading="saving" :label="t('common.actions.save')" />
       </div>

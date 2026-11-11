@@ -134,6 +134,8 @@ export function checkPluginTexts(plugin: ShadePlugin, dir: string): string[] {
   for (const [file, texts] of [['en.json', en], ['nl.json', nl]] as const) {
     for (const [key, text] of textsOf(texts)) {
       if (HTML_LIKE.test(text)) problems.push(`${file}'s ${key} looks like HTML (${text.match(HTML_LIKE)![0]}…): the admin refuses the whole file, so write it without angle brackets`)
+      // The admin's i18n reads `@` as a link to another text and refuses the whole file on a bad one, as for HTML.
+      if (text.replaceAll('{\'@\'}', '').includes('@')) problems.push(`${file}'s ${key} has a bare @: the admin refuses the whole file, so write it {'@'}`)
     }
   }
 

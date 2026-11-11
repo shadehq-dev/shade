@@ -1,12 +1,12 @@
 # 0033 — Logs, traces and metrics
 
-**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 to 5 built (the forwarding plugin of 0019 point 8 is the next step). Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
+**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 to 5 built, and the forwarding plugin of 0019 point 8 (`shade-plugin-error-forwarding`). Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
 error log and what it scrubs; point 3, where errors are caught; point 8, forwarding), [0018](0018-privacy-and-the-european-market.md)
 (point 3, privacy by default) and [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the container roles; the
 deploy template). Once accepted, it amends [0019](0019-errors-alerts-and-security-testing.md) (points 3 and 8),
 [0018](0018-privacy-and-the-european-market.md) (point 3, what may leave an instance) and
 [0002](0002-an-instance-anywhere-docker-runs.md) (the deploy template's settings) in the pull requests that build it.
-Points 1 to 5 are built (11 November 2026, [As built](#as-built-11-november-2026)); the forwarding plugin itself is not.
+Points 1 to 5 are built (11 November 2026, [As built](#as-built-11-november-2026)); the forwarding plugin was built after (step e below).
 
 ## Context
 What an operator sees of a running instance today:
@@ -279,8 +279,11 @@ plugin declining: nothing is sent, so "never nowhere" needs the DSN as the fallb
 checks, `recordError` with personal data in the message), `apps/api/test/error-reporting/sentry.test.ts` (URL, header,
 envelope, frames, limits) and `apps/api/test/config.test.ts` (the refusals).
 
-**Left.** The forwarding plugin (`shade-plugin-error-forwarding`). A forwarder for the error log's repeats is called on every
-occurrence, as the port is; sampling is not built.
+**Left.** A forwarder for the error log's repeats is called on every occurrence, as the port is; sampling is not built.
+
+### Step e: the forwarding plugin (`shade-plugin-error-forwarding`, 11 November 2026)
+
+Built as an official trusted plugin (`plugins/error-forwarding`, manifest part `errorForwarding`, capability `network` only). Its settings: a default server (address and DSN), an optional second server, an environment name, whether browser errors are forwarded (off; core's `SHADE_ERROR_REPORTING_SITE` applies first) and up to 20 ordered rules (source, plugin, then default, other or don't forward); the first match wins, no match goes to the default. "Don't forward", a missing DSN or a browser error with the switch off answer `declined`, so core's port sends it when `SHADE_ERROR_REPORTING_DSN` is set; a non-2xx answer throws and core falls back. It builds the same Sentry envelope as the port and sends it with `pluginFetch`. Hosts come from settings: `network.fromSettings` allows the origin of a setting's value, and core refuses an address with a key in it, so each server is its address (a setting) plus its DSN (a secret setting), and there are two servers because each needs a named setting. Tests: rules, envelope, status handling, declines, and the manifest in the plugin loader.
 
 ## Revisit when
 - An instance runs more containers than a person can read logs from: then log shipping in the deploy template.
