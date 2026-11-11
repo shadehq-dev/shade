@@ -17,6 +17,7 @@ import { registerPluginModules } from '../plugins/plugin-modules.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
 import type { PluginEntry } from '../bootstrap/runtime.ts'
 import { createFilesFor } from '../bootstrap/files.ts'
+import { configureLog, log, newRequestId, runWithRequestId } from '@shadestack/core/services'
 
 /*
  * The worker thread entry of a plugin's process (decision 0010 point 16; plugin platform design §4.4), built next to
@@ -68,6 +69,9 @@ function errorText(error: unknown): string {
  */
 export async function runProcessThread(data: ProcessThreadData, post: (message: ProcessThreadMessage) => void, stop: AbortSignal, given: { db?: Database } = {}): Promise<number> {
   const { config } = data
+  // This thread's lines are written like the worker's own (decision 0033 point 2); a process has a request id of its own (point 1).
+  configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
+  const requestId = newRequestId()
   // Its own pool (tests give theirs, which they close themselves).
   const db = given.db ?? createDb(config.DATABASE_URL, { max: config.DATABASE_POOL_MAX })
   let redis: RedisPorts | undefined
@@ -98,7 +102,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       db,
       migrate: false,
       pluginDirs: Object.fromEntries(data.plugins.map(({ name, dir }) => [name, dir])),
-      onHookError: (plugin, hook, error) => console.error(`[process ${data.plugin}:${data.process}] the ${plugin} plugin's ${hook} hook failed`, error)
+      onHookError: (plugin, hook, error) => log.error(`the ${plugin} plugin's ${hook} hook failed`, { error })
     })
     await refreshPluginSwitch(db)
     const plugin = loaded.plugins.find(candidate => candidate.name === data.plugin)
@@ -111,6 +115,8 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       db,
       actor: systemActor(`process ${data.plugin}:${data.process}`),
       via: 'cli',
+      log,
+      requestId,
       get files() {
         files ??= createFilesFor(config)
         return files
@@ -150,7 +156,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     if (stop.aborted) return 0
     post({ type: 'ready' })
     heartbeat = setInterval(() => post({ type: 'heartbeat' }), THREAD_HEARTBEAT_MS)
-    await found.run(ctx, stop)
+    await runWithRequestId(requestId, () => found.run(ctx, stop))
     if (!stop.aborted) {
       post({ type: 'error', error: 'The process ended by itself: a process runs until it is stopped' })
       return 1

@@ -15,6 +15,7 @@ import { scheduledPublications } from '../../../../features/publishing/server/sc
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import type { PublishCheck, PublishPrecheck } from '../../../../features/entries/server/publish-checks.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * A plugin's publish prechecks (the `publishPrechecks` feature part, decision 0013): slow work a publish check needs (the
@@ -84,6 +85,7 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
 
   const context = (name: string): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name },
     via: 'admin',
     get files(): never {

@@ -9,6 +9,7 @@ import type { AppEnv } from '../http/env.ts'
 import { apiDocument } from '../http/openapi.ts'
 import { routes } from '../http/router.ts'
 import { securityTxt } from '../http/security-txt.ts'
+import { log } from '@shadestack/core/services'
 
 /** The one array every failed load describes: apiDocument keeps its document per array, so the cache hits. */
 const NO_PLUGINS: readonly ShadePlugin[] = []
@@ -50,7 +51,7 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
       reported = false
       return loaded.plugins
     }, (error: unknown) => {
-      if (!reported) console.error('[openapi] the plugins could not be loaded; describing only core\'s routes', error)
+      if (!reported) log.error('the plugins could not be loaded; describing only core\'s routes', { error })
       reported = true
       return NO_PLUGINS
     })

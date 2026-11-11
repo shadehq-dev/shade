@@ -10,6 +10,7 @@ import { createCustomRole } from '../../../../features/team/server/roles.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { addToRelease, createRelease, deleteRelease, getRelease, listReleases, publishRelease, releaseOfItem, removeFromRelease, updateRelease } from '../../../../features/publishing/server/releases.ts'
 import { createSchedule, listSchedules, runDueSchedules } from '../../../../features/publishing/server/schedules.ts'
+import { log } from '../../../../kernel/log.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   let test: TestDatabase
@@ -31,6 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
 
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
+    log,
     actor,
     via: 'admin',
     get files(): never {

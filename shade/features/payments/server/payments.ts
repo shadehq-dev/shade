@@ -16,6 +16,7 @@ import type { PaymentProvider } from './providers/types.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import { payments as paymentsTable } from './payments.sql.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * The payments service (decision 0010). Plugins call `createCheckout` and send the visitor to the
@@ -232,7 +233,7 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
       .set({ status, refundedCents: refunded, ...(status === 'paid' && !row.paidAt ? { paidAt: new Date() } : {}) })
       .where(eq(paymentsTable.id, row.id))
       .returning()
-    if (mismatch) console.warn(`[payments] ${row.id}: paid ${remote.amountCents} ${remote.currency}, expected ${row.amountCents} ${row.currency}; marked failed`)
+    if (mismatch) log.warn(`${row.id}: paid ${remote.amountCents} ${remote.currency}, expected ${row.amountCents} ${row.currency}; marked failed`)
     return changed!
   })
   if (!updated) return
@@ -262,7 +263,7 @@ export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: 
       await ctx.db.update(paymentsTable).set({ handledStatus: row.status }).where(eq(paymentsTable.id, row.id))
       delivered++
     } catch (error) {
-      console.error(`[payments] the ${row.status} status of payment ${row.id} could not be passed to ${source}`, error)
+      log.error(`the ${row.status} status of payment ${row.id} could not be passed to ${source}`, { error })
     }
   }
   return delivered
@@ -312,7 +313,7 @@ export async function cancelPayment(ctx: ServiceContext, id: string): Promise<bo
     await ctx.db.update(paymentsTable).set({ status: 'canceled' }).where(and(eq(paymentsTable.id, payment.id), inArray(paymentsTable.status, ['open', 'pending'])))
     return true
   } catch (error) {
-    console.warn(`[payments] payment ${payment.id} could not be cancelled at the provider`, error instanceof Error ? error.message : error)
+    log.warn(`payment ${payment.id} could not be cancelled at the provider`, { error: error instanceof Error ? error.message : error })
     return false
   }
 }

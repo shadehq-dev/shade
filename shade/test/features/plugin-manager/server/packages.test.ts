@@ -12,6 +12,7 @@ import { loadDevPlugins } from '../../../../kernel/plugins/dev.ts'
 import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities, type LoadedPluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
 import { generatePluginKeys } from '../../../../features/plugin-manager/server/signatures.ts'
 import type { InstallPluginPackageConsent, PackageConsentInput } from '../../../../features/plugin-manager/shared/capabilities.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /** The admin's consent to trust a package, with what its consent screen listed. */
 const trusting = (accepted?: PackageConsentInput): InstallPluginPackageConsent => ({ acceptTrusted: true, ...(accepted ? { accepted } : {}) })
@@ -105,6 +106,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
   let loaded: LoadedPluginPackage[]
   const as = (role: 'admin' | 'editor' | 'plugin' | null): ServiceContext => ({
     db: undefined as never,
+    log,
     actor: role === 'plugin' ? pluginActor('dev-probe') : role ? { id: 'u1', role, name: 'Ann' } : null,
     via: 'admin',
     get files(): never {
@@ -170,6 +172,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
 
   const ctx = (role: 'admin' | 'editor' = 'admin', trusted = trustedPluginKeys): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {

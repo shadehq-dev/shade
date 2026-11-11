@@ -7,6 +7,7 @@ import { assertCan } from '../../../../kernel/permissions.ts'
 import { countPermissionRefusal, recordError } from '../../../errors/server/index.ts'
 import type { McpToolSpec } from './spec.ts'
 import { isMcpForbidden, MCP_COLLECTION_VERBS, MCP_TOOLS } from './tools.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /** Builds the ServiceContext for one MCP request (actor = the token's ai user, `via: 'mcp'`). */
 export type McpContextFactory = () => ServiceContext | Promise<ServiceContext>
@@ -77,7 +78,7 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
     if (ctx.actor?.role !== 'ai') throw forbidden({ key: 'ai.errors.mcpAiOnly' }, 'MCP tools are only available to AI accounts')
     if (isForbidden(action) || (typeof spec.action === 'function' && !isAllowedComputed(action))) {
       // Reaching this means a tool definition is wrong, not that the model misbehaved.
-      console.error(`[mcp] tool "${spec.name}" computed forbidden action "${action}"`)
+      log.error(`tool "${spec.name}" computed forbidden action "${action}"`)
       throw forbidden(`"${action}" is never allowed over MCP`)
     }
     assertCan(ctx.actor, action)
@@ -91,7 +92,7 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
       return { isError: true, content: [{ type: 'text', text: errorText(error) }] }
     }
     // No stack traces or internals to the model.
-    console.error(`[mcp] tool "${spec.name}" failed`, error)
+    log.error(`tool "${spec.name}" failed`, { error })
     if (ctx) void recordError(ctx, { source: 'api', scope: `mcp:${spec.name}`, error })
     return { isError: true, content: [{ type: 'text', text: 'Internal error' }] }
   }

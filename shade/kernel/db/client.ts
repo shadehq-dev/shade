@@ -1,5 +1,6 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { log } from '../log.ts'
 
 /** Drizzle client; `$client` is the underlying postgres.js pool (used to close it on shutdown). */
 /** Drizzle client without a schema: services query tables they import (no relational `db.query`). */
@@ -18,7 +19,7 @@ export function createDb(url: string, options: { max?: number } = {}): Database 
     max: options.max ?? 10,
     // Plain notices ("schema already exists, skipping" from every migration run) are noise in the logs; warnings stay, on one line.
     onnotice: (notice) => {
-      if (notice.severity !== 'NOTICE') console.warn(`[db] ${notice.severity}: ${notice.message}`)
+      if (notice.severity !== 'NOTICE') log.warn(`${notice.severity}: ${notice.message}`)
     }
   })
   return drizzle(client)

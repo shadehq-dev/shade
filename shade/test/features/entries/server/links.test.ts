@@ -8,6 +8,7 @@ import { createLocalFiles } from '../../../../features/media/server/files/index.
 // Links resolve to paths through the address sources (decision 0013), as in the API.
 import '../../../../features/paths/server/index.ts'
 import { createEntry, deleteEntry, getPublicEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * Links point at an entry of any collection with an address, by collection and id, without a foreign key (cleanup
@@ -30,6 +31,7 @@ describe.skipIf(!TEST_DATABASE_URL)('links to entries', () => {
 
   const admin = (): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),

@@ -88,7 +88,7 @@ describe('createShutdown', () => {
     expect(exits).toEqual([])
     await vi.advanceTimersByTimeAsync(1)
     expect(exits).toEqual([1])
-    expect(logs).toEqual(['[shade] shutdown: 30 seconds passed; still running: requests in flight, background work'])
+    expect(logs).toEqual(['shutdown: 30 seconds passed; still running: requests in flight, background work'])
     expect(server.allClosed).toBe(1)
     expect(order).not.toContain('runtime closed')
   })

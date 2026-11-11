@@ -7,7 +7,7 @@ import { listen } from './bootstrap/listen.ts'
 import { start } from './bootstrap/start.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
 import { endLiveStreams } from './http/live.ts'
-import { latestRestartRequest } from '@shadestack/core/services'
+import { configureLog, latestRestartRequest, log } from '@shadestack/core/services'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
 
@@ -22,6 +22,8 @@ import { loadEnvFiles } from './env-file.ts'
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
+  // Every line from here on is a JSON object with this container's role (decision 0033 point 2).
+  configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
   // Trusted plugins' thread tasks (decision 0010 point 26): their entry is built next to the server, or its source in development.
   const runtime = createRuntime(config, { taskThread: new URL(import.meta.url.endsWith('.ts') ? './threads/task-thread.ts' : './task-thread.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at
@@ -36,7 +38,7 @@ async function main(): Promise<void> {
 
   // Every container role listens here, with keep-alive and headers timeouts above a proxy's (bootstrap/listen.ts).
   const server = listen(app.fetch, { port: config.PORT, hostname: config.HOST, keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS }, (info) => {
-    console.info(`[shade] api role ${config.SHADE_API_ROLE}, listening on http://${config.HOST}:${info.port}`)
+    log.info('listening', { port: info.port })
   })
 
   // One shutdown for every role (bootstrap/shutdown.ts; decision 0034 point 3).
@@ -80,12 +82,12 @@ async function main(): Promise<void> {
     startedAt: new Date(),
     onRequest: () => {
       if (config.restartOnRequest) shutdown('restart requested')
-      else console.info('[shade] a restart was asked for: stop and start pnpm dev to load the server packages')
+      else log.info('a restart was asked for: stop and start pnpm dev to load the server packages')
     }
   }).ready
 }
 
 main().catch((error: unknown) => {
-  console.error('[shade] start-up failed', error)
+  log.error('start-up failed', { error })
   process.exit(1)
 })

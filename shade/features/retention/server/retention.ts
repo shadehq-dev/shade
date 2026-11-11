@@ -13,6 +13,7 @@ import * as z from 'zod'
 import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention.ts'
 import { idempotencyKeys } from '../../../kernel/protection/protection.sql.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * Retention (decision 0018). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
@@ -185,7 +186,7 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
         })
       })
     } catch (error) {
-      console.error(`[retention] could not clean up ${target.key}`, error)
+      log.error(`could not clean up ${target.key}`, { error })
     }
   }
   for (const { key, plugin, purge } of capabilityTargets()) {
@@ -206,7 +207,7 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
         })
       })
     } catch (error) {
-      console.error(`[retention] could not purge the ${purge.capability} of ${plugin}`, error)
+      log.error(`could not purge the ${purge.capability} of ${plugin}`, { error })
     }
   }
   return deleted
@@ -233,7 +234,7 @@ export async function previewPurge(ctx: ServiceContext, now = new Date()): Promi
         throw PREVIEW
       })
     } catch (error) {
-      if (error !== PREVIEW) console.error(`[retention] could not count ${target.key}`, error)
+      if (error !== PREVIEW) log.error(`could not count ${target.key}`, { error })
     }
   }
   for (const { key, plugin, purge } of capabilityTargets()) {
@@ -246,7 +247,7 @@ export async function previewPurge(ctx: ServiceContext, now = new Date()): Promi
         throw PREVIEW
       })
     } catch (error) {
-      if (error !== PREVIEW) console.error(`[retention] could not count the ${purge.capability} of ${plugin}`, error)
+      if (error !== PREVIEW) log.error(`could not count the ${purge.capability} of ${plugin}`, { error })
     }
   }
   return due

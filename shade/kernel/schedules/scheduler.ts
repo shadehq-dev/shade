@@ -1,4 +1,5 @@
 import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { newRequestId, runWithRequestId, withRequestId } from '../log-context.ts'
 import type { Leases } from '../ports.ts'
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
 import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
@@ -253,13 +254,15 @@ export class Scheduler {
 
   /** One run: a transaction that commits only while the lease is still held. */
   async #run(schedule: ScheduledWork, signal: AbortSignal): Promise<void> {
-    const ctx = this.#options.contextFactory(schedule.name)
+    // A run has a request id of its own (decision 0033 point 1): its logs, the jobs it queues and its errors carry it.
+    const requestId = newRequestId()
+    const ctx = withRequestId(this.#options.contextFactory(schedule.name), requestId)
     // In a transaction SHADE runs, so what the run tells others (`afterCommit`) waits for its commit.
-    await inTransaction(ctx, async (run) => {
+    await runWithRequestId(requestId, () => inTransaction(ctx, async (run) => {
       // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
       await schedule.run(schedule.plugin ? asPlugin(run, schedule.plugin) : run, signal)
       // Lost meanwhile (another worker may run it now), or the worker stopped: nothing of this run is kept.
       signal.throwIfAborted()
-    })
+    }))
   }
 }

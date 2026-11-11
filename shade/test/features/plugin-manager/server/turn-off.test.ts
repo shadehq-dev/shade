@@ -8,6 +8,7 @@ import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/p
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * The plugin switch as a hook (decision 0013: plugin-manager → redirects became `onPluginSwitch`): the plugins
@@ -37,6 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
 
   const admin = (): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     get files(): never {

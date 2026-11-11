@@ -11,6 +11,7 @@ import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import '../../../../features/kv/server/manifest.ts'
 import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from '../../../../features/users/server/auth-loader.ts'
 import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
+import { log } from '../../../../kernel/log.ts'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const SITE = 'http://localhost:4321'
@@ -33,6 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
 
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {

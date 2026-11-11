@@ -1,4 +1,5 @@
 import type { Lifecycle } from './lifecycle.ts'
+import { log } from '@shadestack/core/services'
 
 /** The parts of the server a shutdown uses (node:http's Server). */
 export interface StoppableServer {
@@ -33,16 +34,16 @@ export interface ShutdownParts {
  * second call does nothing.
  */
 export function createShutdown(parts: ShutdownParts): (signal: string) => void {
-  const log = parts.log ?? ((line: string) => console.error(line))
+  const say = parts.log ?? ((line: string) => log.error(line))
   let begun = false
   return (signal) => {
     if (begun) return
     begun = true
-    console.info(`[shade] ${signal}: shutting down`)
+    log.info(`${signal}: shutting down`)
     parts.lifecycle.stopping = true
     const running = new Set(['requests in flight', 'background work'])
     const deadline = setTimeout(() => {
-      log(`[shade] shutdown: ${Math.round(parts.graceMs / 1000)} seconds passed; still running: ${[...running, ...(running.size ? [] : ['closing the runtime'])].join(', ')}`)
+      say(`shutdown: ${Math.round(parts.graceMs / 1000)} seconds passed; still running: ${[...running, ...(running.size ? [] : ['closing the runtime'])].join(', ')}`)
       parts.server.closeAllConnections()
       parts.exit(1)
     }, parts.graceMs)
@@ -67,7 +68,7 @@ export function createShutdown(parts: ShutdownParts): (signal: string) => void {
     }, (error: unknown) => {
       clearTimeout(deadline)
       clearTimeout(sweep)
-      log(`[shade] shutdown failed ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
+      say(`shutdown failed ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
       parts.exit(1)
     })
   }

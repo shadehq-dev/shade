@@ -142,6 +142,17 @@ const Env = z.object({
    * (sign-in, forms) count each visitor, not the host's address (http/client-ip.ts). Empty: those headers are ignored.
    */
   SHADE_PROXY_SECRET: z.union([z.string().min(32, 'SHADE_PROXY_SECRET must be at least 32 characters'), z.literal('')]).default(''),
+  /**
+   * The proxy in front of SHADE is the operator's own, so an incoming `X-Request-Id` (up to 64 letters, digits, `-` and `_`)
+   * is kept as the request's id and a trace can run through the proxy (decision 0033 point 1). Off: every request gets a
+   * new id, so a visitor can't choose the id their request is logged under.
+   */
+  SHADE_TRUST_PROXY_IDS: bool.default(false),
+  /**
+   * How log lines are written (decision 0033 point 2): `json`, one object per line (default), or `text`, readable
+   * lines for development.
+   */
+  SHADE_LOG_FORMAT: z.enum(['json', 'text']).default('json'),
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
   MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
   /**

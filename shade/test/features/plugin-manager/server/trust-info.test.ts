@@ -12,6 +12,7 @@ import { listPlugins } from '../../../../features/plugin-manager/server/plugins.
 import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
 import { instanceTrust, pluginTrustView } from '../../../../features/plugin-manager/server/trust-info.ts'
 import { installSandboxPackage, listUntrustedPluginRows, untrustedPluginOf, updateUntrustedPluginSettings } from '../../../../features/plugin-manager/server/untrusted.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * Trust made visible (decision 0007; plugin platform design §5 items 1 and 2): the instance's trust card and each
@@ -41,6 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('trust on the Plugins page (decision 0007)',
 
   const as = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => ({
     db: test.db,
+    log,
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     via: 'admin',
     get files(): never {

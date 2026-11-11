@@ -1,4 +1,5 @@
 import { pluginOfContext, type ServiceContext } from '../context.ts'
+import { currentRequestId } from '../log-context.ts'
 import type { ThreadTaskResult } from '../ports.ts'
 import { loadedThreadTask } from './loader.ts'
 
@@ -38,7 +39,8 @@ export async function runThreadTask(ctx: ServiceContext, task: string, input: un
   const { timeoutMs, memoryMb = THREAD_TASK_MEMORY_MB } = options
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > THREAD_TASK_MAX_TIMEOUT_MS) throw new Error(`A thread task's timeoutMs is a whole number from 1 to ${THREAD_TASK_MAX_TIMEOUT_MS}`)
   if (!Number.isInteger(memoryMb) || memoryMb < THREAD_TASK_MIN_MEMORY_MB || memoryMb > THREAD_TASK_MAX_MEMORY_MB) throw new Error(`A thread task's memoryMb is a whole number from ${THREAD_TASK_MIN_MEMORY_MB} to ${THREAD_TASK_MAX_MEMORY_MB}`)
-  if (ctx.threadTasks) return ctx.threadTasks.run({ plugin, task, input, timeoutMs, memoryMb })
+  const requestId = ctx.requestId ?? currentRequestId()
+  if (ctx.threadTasks) return ctx.threadTasks.run({ plugin, task, input, timeoutMs, memoryMb, ...(requestId ? { requestId } : {}) })
   try {
     return { status: 'done', result: structuredClone(await run(structuredClone(input))) }
   } catch (error) {

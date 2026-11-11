@@ -3,6 +3,7 @@ import { userUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
 import { missingMigrations } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
+import { log } from '@shadestack/core/services'
 
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
@@ -13,27 +14,27 @@ import type { Runtime } from './runtime.ts'
  */
 export async function start(runtime: Runtime): Promise<void> {
   const { config } = runtime
-  console.info('[shade] starting: checking the database')
+  log.info('starting: checking the database')
   await checkDatabase(runtime.db, config.DATABASE_URL)
-  console.info('[shade] checking Redis')
+  log.info('checking Redis')
   await checkRedis(runtime.redis, config.REDIS_URL)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
-    console.info(`[shade] applying migrations from ${config.MIGRATIONS_DIR}`)
+    log.info(`applying migrations from ${config.MIGRATIONS_DIR}`)
     await runMigrations(runtime.db, config.MIGRATIONS_DIR)
   } else {
     // This container never migrates: it waits for the admin to (decision 0034 point 2).
     await waitForMigrations(runtime, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
   }
   // Loading the plugins registers the content model too (the collections, with the plugins').
-  console.info('[shade] loading plugins')
+  log.info('loading plugins')
   await runtime.plugins()
   // What other containers change (the plugin switch, roles, the sandbox, the Site URL) is announced through Redis
   // (decision 0003 point 3), with a re-read every 60 seconds in case a message is lost.
-  console.info('[shade] following changes from other containers')
+  log.info('following changes from other containers')
   await runtime.follow()
   if (config.servePublic) {
     const warning = userUrlWarning(config.userUrl, await runtime.siteOrigin())
-    if (warning) console.warn(`[config] ${warning}`)
+    if (warning) log.warn(warning)
   }
 }
 
@@ -63,7 +64,7 @@ export async function waitForMigrations(runtime: Pick<Runtime, 'db' | 'lifecycle
         + `after waiting ${Math.round(options.waitMs / 1000)} seconds. Start the admin container (it migrates, MIGRATE_ON_START) or run the migrations, then start this one again.`
       )
     }
-    console.info(`[shade] waiting for the database to hold ${missing.length} migration${missing.length === 1 ? '' : 's'} of this image (the admin container applies them)`)
+    log.info(`waiting for the database to hold ${missing.length} migration${missing.length === 1 ? '' : 's'} of this image (the admin container applies them)`)
     await new Promise(resolve => setTimeout(resolve, everyMs))
     missing = await missingMigrations(db, config.MIGRATIONS_DIR)
   }

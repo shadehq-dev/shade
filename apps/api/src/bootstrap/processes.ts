@@ -19,6 +19,7 @@ import {
 import { isPluginOn } from '@shadestack/core/plugins'
 import { nodeThreadFactory, THREAD_DATABASE_POOL_MAX } from '../threads/thread-factory.ts'
 import type { Runtime } from './runtime.ts'
+import { log } from '@shadestack/core/services'
 
 /*
  * Plugins' processes on the worker container role (decision 0002 point 3, decision 0010 point 16; plugin platform
@@ -95,11 +96,11 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
     budgetMb: config.SHADE_PROCESSES_MEMORY_MB,
     onStatus: change => recordProcessStatus(runtime.db, change),
     onCrash: (crash) => {
-      console.error(`[processes] ${crash.plugin}:${crash.process} stopped (${crash.restarts} restart${crash.restarts === 1 ? '' : 's'}): ${crash.error}`)
+      log.error(`${crash.plugin}:${crash.process} stopped (${crash.restarts} restart${crash.restarts === 1 ? '' : 's'}): ${crash.error}`)
       void runtime.reportError({ source: `plugin:${crash.plugin}`, plugin: crash.plugin, scope: `process:${crash.process}`, error: crashError(crash) })
     },
     onError: (error) => {
-      if (!failing) console.error('[processes] could not write a process\'s status or read its lease', error)
+      if (!failing) log.error('could not write a process\'s status or read its lease', { error })
       failing = true
     }
   })
@@ -118,13 +119,13 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
         for (const [key, at] of requests) {
           if (at <= (seen.get(key) ?? 0)) continue
           const [plugin = '', process = ''] = key.split(':')
-          console.info(`[processes] restarting ${plugin}:${process}, as an admin asked`)
+          log.info(`restarting ${plugin}:${process}, as an admin asked`)
           await supervisor.restart(plugin, process)
         }
       }
       seen = requests
     },
-    onError: error => console.error('[processes] could not re-read which processes should run', error)
+    onError: error => log.error('could not re-read which processes should run', { error })
   })
   await follower.ready
 
@@ -137,7 +138,7 @@ export async function startProcesses(runtime: Runtime, options: ProcessesOptions
   }
   timer = clock.setTimeout(() => void touch(), PROCESS_STATUS_TOUCH_MS)
   const running = supervisor.summary()
-  console.info(`[worker] ${options.holder}: running ${running.length} process${running.length === 1 ? '' : 'es'}`)
+  log.info(`${options.holder}: running ${running.length} process${running.length === 1 ? '' : 'es'}`)
 
   return {
     supervisor,

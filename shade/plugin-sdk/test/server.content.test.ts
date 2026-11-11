@@ -28,6 +28,7 @@ import {
   type DataSource,
   type ServiceContext as SdkContext
 } from '../server.ts'
+import { log } from '../../kernel/log.ts'
 
 /*
  * The SDK's content services (decision 0008) are core's own: a plugin acting as itself may do exactly what its
@@ -116,6 +117,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   /** A context as core hands a plugin's code: `ctx.plugin` set, with this actor. */
   const context = (actor: Actor, plugin = actor.plugin ?? writer.name, withHooks = false): ServiceContext => forPlugin({
     db: test.db,
+    log,
     actor,
     via: 'api',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.test/uploads' }),

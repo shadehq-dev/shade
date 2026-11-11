@@ -7,6 +7,7 @@ import { baseContext } from '../../src/http/context.ts'
 import { hookFailures, onUnhandledRejection, sandboxCrashes } from '../../src/bootstrap/capture.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { startBackground } from '../../src/bootstrap/worker.ts'
+import { captureLog } from '../testing/log.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
@@ -17,9 +18,10 @@ import { testRuntime } from '../testing/runtime.ts'
 describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 0019)', () => {
   let test: TestDatabase
   let runtime: Runtime
+  let captured: ReturnType<typeof captureLog>
   beforeEach(async () => {
     test = await createTestDatabase()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    captured = captureLog()
     // Nothing listens on port 1: the runtime's own pool is never used, its error log is the test database.
     // Redis's ports in memory (the scheduler's leases, the worker's heartbeat).
     runtime = testRuntime({}, { redis: memoryRedis() })
@@ -30,6 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
   })
   afterEach(async () => {
     await runtime.close()
+    captured.restore()
     vi.restoreAllMocks()
     await test.drop()
   })
@@ -56,7 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
       throw new Error('GlitchTip is down')
     } } }])
     await runtime.reportError({ source: 'api', error: new Error('Saving failed') })
-    await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith('[plugins] forwarder hook onErrorReported failed', expect.any(Error)))
+    await vi.waitFor(() => expect(captured.lines).toContainEqual(expect.objectContaining({ msg: 'hook onErrorReported failed', plugin: 'forwarder', level: 'error' })))
     // Give a loop the time it would need, then: still the one error, heard once.
     await new Promise(resolve => setTimeout(resolve, 200))
     expect(await logged()).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
@@ -69,7 +72,6 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
       runs++
       throw new Error('The stock sync failed')
     } }])
-    vi.spyOn(console, 'info').mockImplementation(() => {})
     // The worker container role's background work, with only the test's schedule (bootstrap/worker.ts).
     const stop = await startBackground(runtime, { include: schedule => schedule.name === 'shop.sync' })
     try {
@@ -78,7 +80,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
       await stop()
     }
     expect(runs).toBeGreaterThan(0)
-    expect(console.error).toHaveBeenCalledWith('[plugins] job shop.sync failed', expect.any(Error))
+    expect(captured.lines).toContainEqual(expect.objectContaining({ msg: 'job shop.sync failed', plugin: 'shop', level: 'error' }))
   })
 
   it('runs a report\'s hooks on the test\'s plugins, never the real loader: one report, one row', async () => {
@@ -87,7 +89,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     // Give the real loader the time it would need to fail and report that too.
     await new Promise(resolve => setTimeout(resolve, 200))
     expect(await logged()).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
-    expect(console.error).not.toHaveBeenCalled()
+    expect(captured.lines.filter(line => line.level === 'error')).toEqual([])
   })
 
   it('records an uploaded plugin\'s process that stopped by itself as source sandbox', async () => {

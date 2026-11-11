@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
-import { describe, expect, it, vi } from 'vitest'
+import { captureLog } from '../testing/log.ts'
+import { describe, expect, it } from 'vitest'
 import { clientIp, proxiedClientIp, rateLimitSubject, sameSecret } from '../../src/http/client-ip.ts'
 import { requestMeta } from '../../src/http/middleware/auth.ts'
 import type { AppEnv } from '../../src/http/env.ts'
@@ -96,7 +97,7 @@ describe('a static host\'s proxy (SHADE_PROXY_SECRET)', () => {
   }
 
   it('counts the visitor the proxy names, and ignores the header without the secret', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const logged = captureLog()
     const viaHost = { 'x-forwarded-for': '198.51.100.50' } // Cloudflare's address, as the API's own proxy appended it
     expect(await ipOf(secret, { ...viaHost, 'x-shade-proxy-secret': secret, 'x-shade-client-ip': '203.0.113.7' })).toBe('203.0.113.7')
     // A visitor who writes the headers without the secret, or with a wrong one: the connecting address, as before.
@@ -105,8 +106,8 @@ describe('a static host\'s proxy (SHADE_PROXY_SECRET)', () => {
     // Without the setting nothing changes, whatever is sent.
     expect(await ipOf('', { ...viaHost, 'x-shade-proxy-secret': secret, 'x-shade-client-ip': '203.0.113.7' })).toBe('198.51.100.50')
     // The wrong secret is said once per process, not per request.
-    expect(warn).toHaveBeenCalledTimes(1)
-    expect(String(warn.mock.calls[0]![0])).toContain('SHADE_PROXY_SECRET')
-    warn.mockRestore()
+    logged.restore()
+    expect(logged.lines).toHaveLength(1)
+    expect(String(logged.lines[0]!.msg)).toContain('SHADE_PROXY_SECRET')
   })
 })

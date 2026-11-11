@@ -1,8 +1,7 @@
 import { Hono } from 'hono'
-import { logger } from 'hono/logger'
-import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
 import type { AppEnv } from '../http/env.ts'
+import { requestLog } from '../http/middleware/request-log.ts'
 import { onError } from '../http/errors.ts'
 import { finishPluginAnswer } from '../http/plugin-answers.ts'
 import { apiRoutes } from '../routes/api.ts'
@@ -28,8 +27,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   const { config } = runtime
   const app = new Hono<AppEnv>()
 
-  app.use(requestId())
-  app.use(logger())
+  // The request's id, its async context and its one JSON log line (decision 0033).
+  app.use(requestLog(config.SHADE_TRUST_PROXY_IDS))
   // API answers are data, so their policy loads nothing. Media may be loaded by the site's /preview, which runs on
   // the site's origin (uploads set their own policy); everything else is same-origin. The admin's pages get their
   // policy, with the hashes of their inline scripts, from the action that serves them (http/controllers/admin.ts).

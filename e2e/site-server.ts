@@ -32,6 +32,7 @@ import {
   updateMedia,
   updateSettings,
   uploadMedia,
+  log,
   type ServiceContext
 } from '@shadestack/core/services'
 import { builtinCollections, registerCollections } from '@shadestack/core/collections'
@@ -102,6 +103,7 @@ function seedContext(db: Database): ServiceContext {
     files: createLocalFiles({ root: uploads, publicBaseUrl: `${apiUrl}/uploads` }),
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
+    log,
     // The API's own vault, so the email and payment settings it reads are the ones sealed here.
     vault: createVault(appSecret, 'shade:plugin-settings'),
     // And its preview tokens, so a plugin's seed makes preview links the API accepts.

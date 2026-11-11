@@ -10,6 +10,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import type { AddressMove } from '../../../../features/paths/server/moves.ts'
 import { hasAddresses, isSitePath } from '../../../../features/paths/server/index.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * The paths feature part and moved addresses (decision 0013): a plugin's address sources say where entries live while it is
@@ -56,6 +57,7 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
 
   const admin = (): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     get files(): never {

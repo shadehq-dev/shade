@@ -22,6 +22,7 @@ import { parseCron, timeZoneProblem } from '../schedules/cron.ts'
 import * as z from 'zod'
 import { answerType, type AnswerType } from './answers.ts'
 import { contributionsAmong, contributionShapeProblems, type ContributionIssue, type PluginContribution } from './contributions.ts'
+import { log } from '../log.ts'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -178,7 +179,7 @@ const untrustedParts = () => new Set([...UNTRUSTED_CORE_PARTS, ...manifestParts(
  * (`untrustedParts`): settings, routes, hooks and email. A name a plugin loaded at start has, or one that fails
  * `validatePlugin`, is refused (Error) and nothing changes.
  */
-export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
+export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => log.error(`${pluginName} hook ${hook} failed`, { error })): void {
   for (const plugin of plugins) {
     if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Untrusted plugin "${plugin.name}" has the name of a trusted plugin`)
     const allowed = untrustedParts()
@@ -533,7 +534,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   setPluginRequirements(plugins.map(plugin => [plugin.name, Object.keys(requiredPlugins(plugin))] as const))
   routeTable = routes
 
-  const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))
+  const onHookError = options.onHookError ?? ((pluginName, hook, error) => log.error(`${pluginName} hook ${hook} failed`, { error }))
   const loadedHooks = createHookRunner(plugins, onHookError)
   // Untrusted plugins hear the same events, after the ones loaded at start (setUntrustedPlugins).
   const hooks: HookRunner = {

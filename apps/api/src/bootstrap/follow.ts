@@ -36,7 +36,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       channels: ['plugins', 'sandbox'],
       ...timing,
       reread: cause => runtime.reloadUntrustedPlugins({ action: rereadAction(cause, 'the plugins') }),
-      onError: error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error)
+      onError: error => reportOnce('plugin-switch', 'could not re-read which plugins are on', error)
     }),
     // Custom roles (decision 0006).
     follow({
@@ -44,7 +44,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       channels: ['roles'],
       ...timing,
       reread: () => loadCustomRoles(runtime.db),
-      onError: error => reportOnce('roles', '[roles] could not re-read the custom roles', error)
+      onError: error => reportOnce('roles', 'could not re-read the custom roles', error)
     }),
     // Untrusted plugins must not wait a minute for a lost message (decision 0007): every 5 seconds one small query
     // compares their switch and versions with what this container saw, and the sandbox reloads only when they
@@ -60,7 +60,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
         untrustedSeen = state
         await runtime.reloadUntrustedPlugins({ action: 'the 5-second re-read of the untrusted plugins\' switch' })
       },
-      onError: error => reportOnce('untrusted-switch', '[plugins] could not re-read the untrusted plugins\' switch', error)
+      onError: error => reportOnce('untrusted-switch', 'could not re-read the untrusted plugins\' switch', error)
     }),
     // The Site URL and time zone, the frontends and the admin's frames (decisions 0013, 0017): forgotten, so the next use reads
     // them again. A plugin switched on or off frames its addresses or stops.

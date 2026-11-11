@@ -1,5 +1,6 @@
 import {
   listUntrustedPluginRows,
+  log,
   refreshPluginSwitch,
   stopUntrustedPlugin,
   untrustedPluginOf,
@@ -56,7 +57,7 @@ export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin
           setUntrustedPlugins([...accepted, plugin], onHookError)
           accepted.push(plugin)
         } catch (error) {
-          if (reportOnce(`untrusted:${row.name}`, `[plugins] the untrusted ${row.name} plugin cannot be loaded`, error)) {
+          if (reportOnce(`untrusted:${row.name}`, `the untrusted ${row.name} plugin cannot be loaded`, error)) {
             await runtime().reportError({ source: `plugin:${row.name}`, plugin: row.name, error }, { hooks: false })
           }
         }
@@ -75,10 +76,10 @@ export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin
       for (const [name, ms] of Object.entries(timing.startMs)) steps[`starting ${name}`] = ms
     } catch (error) {
       step('the sync that failed (queue and starts)')
-      if (reportOnce('sandbox', '[sandbox] untrusted plugins could not start', error)) await runtime().reportError({ source: 'sandbox', error }, { hooks: false })
+      if (reportOnce('sandbox', 'untrusted plugins could not start', error)) await runtime().reportError({ source: 'sandbox', error }, { hooks: false })
     }
     const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
-    if (warning) console.warn(warning)
+    if (warning) log.warn(warning)
   }
 
   // One reload at a time (decision 0007): a reload reads the untrusted plugins and the switch, then syncs the sandbox. Two

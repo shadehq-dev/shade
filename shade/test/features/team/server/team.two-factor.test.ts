@@ -7,6 +7,7 @@ import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { confirmTwoFactor, createTeamMember, disableTwoFactor, resetTwoFactor, resolveSession, signIn, startTwoFactor, verifyTwoFactor } from '../../../../features/team/server/team.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
+import { log } from '../../../../kernel/log.ts'
 
 const PASSWORD = 'a long enough password'
 
@@ -24,6 +25,7 @@ describe.skipIf(!TEST_DATABASE_URL)('two-factor', () => {
 
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
+    log,
     actor,
     via: 'admin',
     get files(): never {

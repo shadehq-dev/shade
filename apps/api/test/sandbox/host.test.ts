@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { memoryCoordination, noopHooks, recordError } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { captureLog } from '../testing/log.ts'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { sandboxCrashes } from '../../src/bootstrap/capture.ts'
 import { configOf, overLimit, sandboxEnv, SandboxHost, slowReloadWarning, type ProcessUsage } from '../../src/sandbox/host.ts'
@@ -217,16 +218,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
   })
 
   it('leaves a plugin out whose process does not start, and still starts the others (state machines S1)', async () => {
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = captureLog()
     const other = new SandboxHost({ db: test.db, hooks: noopHooks, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000 })
     try {
       // Code workerd can't load: its process exits before it answers.
       await other.sync([{ name: 'broken', code: 'export default {' }, { name: 'counter', code: CODE }])
       expect(other.plugins).toEqual(['counter'])
-      expect(console.error).toHaveBeenCalledWith(expect.stringContaining('the broken plugin did not start'))
+      expect(logged.lines).toContainEqual(expect.objectContaining({ level: 'error', plugin: 'broken', error: expect.objectContaining({ message: expect.stringContaining('did not start') }) }))
     } finally {
       await other.close()
-      quiet.mockRestore()
+      logged.restore()
     }
   }, 60_000)
 

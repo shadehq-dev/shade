@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { asPlugin, forPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { runWithRequestId } from '../../../kernel/log-context.ts'
 import type { ThreadTaskRun, ThreadTasks } from '../../../kernel/ports.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { loadPlugins, validatePlugin } from '../../../exports/plugins.ts'
@@ -61,9 +62,12 @@ describe('runThreadTask', () => {
     }
     expect(await runThreadTask(own({ ...base, threadTasks }), 'double', { n: 2 }, { timeoutMs: 500 })).toEqual({ status: 'timeout', timeoutMs: 500 })
     expect(await runThreadTask(own({ ...base, threadTasks }), 'double', { n: 3 }, { timeoutMs: 60_000, memoryMb: 512 })).toEqual({ status: 'timeout', timeoutMs: 60_000 })
+    // Asked in a request, the run carries its id to the thread (decision 0033 point 1).
+    await runWithRequestId('req-task', () => runThreadTask(own({ ...base, threadTasks }), 'double', { n: 4 }, { timeoutMs: 500 }))
     expect(runs).toEqual([
       { plugin: 'task-probe', task: 'double', input: { n: 2 }, timeoutMs: 500, memoryMb: 256 },
-      { plugin: 'task-probe', task: 'double', input: { n: 3 }, timeoutMs: 60_000, memoryMb: 512 }
+      { plugin: 'task-probe', task: 'double', input: { n: 3 }, timeoutMs: 60_000, memoryMb: 512 },
+      { plugin: 'task-probe', task: 'double', input: { n: 4 }, timeoutMs: 500, memoryMb: 256, requestId: 'req-task' }
     ])
   })
 

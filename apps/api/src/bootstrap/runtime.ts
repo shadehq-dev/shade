@@ -42,6 +42,7 @@ import { followChanges } from './follow.ts'
 import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type PluginsAtStart } from './plugin-loading.ts'
 import { createUntrustedSync, type ReloadCause } from './untrusted.ts'
 import { createThreadTasks } from '../threads/task-threads.ts'
+import { log } from '@shadestack/core/services'
 
 export type { PluginEntry } from './plugin-loading.ts'
 export type { ReloadCause } from './untrusted.ts'
@@ -287,7 +288,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         const ctx = baseContext(runtime, 'api')
         await recordError(options.hooks === false ? Object.create(ctx, { hooks: { value: noopHooks } }) as ServiceContext : ctx, error)
       } catch (failure) {
-        console.error('[errors] could not record an error', failure)
+        log.error('could not record an error', { error: failure })
       }
     },
     hooks: {
@@ -297,7 +298,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         try {
           await (await runtime.plugins()).hooks.run(ctx, name, payload)
         } catch (error) {
-          reportOnce(`hooks:${name}`, `[plugins] ${name} hooks did not run`, error)
+          reportOnce(`hooks:${name}`, `${name} hooks did not run`, error)
         }
       }
     },
@@ -349,7 +350,7 @@ function redisErrors(): (error: Error) => void {
     if (error.message === last && Date.now() - at < 60_000) return
     last = error.message
     at = Date.now()
-    console.error(`[redis] ${error.message}`)
+    log.error('Redis failed', { error })
   }
 }
 
@@ -361,9 +362,9 @@ function rebuildTriggerOrLog(create: () => RebuildTrigger): RebuildTrigger {
   try {
     return create()
   } catch (error) {
-    reportOnce('rebuild', '[rebuild] automatic rebuilds are unavailable; publishing continues without rebuilding the site', error)
+    reportOnce('rebuild', 'automatic rebuilds are unavailable; publishing continues without rebuilding the site', error)
     return {
-      request: reason => console.info(`[rebuild] rebuild requested (not sent): ${reason}`),
+      request: reason => log.info(`rebuild requested (not sent): ${reason}`),
       flush: async () => {}
     }
   }

@@ -8,6 +8,7 @@ import { noopHooks } from '../../../kernel/hooks.ts'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
+import { log } from '../../../kernel/log.ts'
 
 // The rebuild port is the kernel's (kernel/ports.ts); `createRebuildTrigger` implements it.
 export type { RebuildTrigger }
@@ -25,7 +26,7 @@ export interface RebuildTriggerOptions {
   maxWaitMs?: number
   /** Stand-ins for the network the frontends' webhooks go out on (tests): a resolver, a dial or the connection. */
   network?: OutboundSeams
-  /** Where to report failures (a rebuild target that throws). Default console.error. */
+  /** Where to report failures (a rebuild target that throws). Default the logger. */
   onError?: (error: unknown) => void
 }
 
@@ -54,7 +55,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   const { db } = options
   const debounceMs = options.debounceMs ?? 30_000
   const maxWaitMs = Math.max(debounceMs, options.maxWaitMs ?? 120_000)
-  const onError = options.onError ?? ((error: unknown) => console.error('[rebuild] rebuild failed', error))
+  const onError = options.onError ?? ((error: unknown) => log.error('rebuild failed', { error }))
 
   let reasons: string[] = []
   let actorId: string | null = null

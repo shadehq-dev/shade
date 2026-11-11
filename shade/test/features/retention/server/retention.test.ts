@@ -7,7 +7,8 @@ import '../../../../features/payments/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureLog } from '../../../testing/log.ts'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -17,6 +18,7 @@ import { getRetention, previewPurge, purgeExpired, registerRetention, updateRete
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { entryProbePostsVersions } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { log } from '../../../../kernel/log.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date('2026-10-12T10:00:00Z')
@@ -37,6 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
 
   const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role, name },
     via: 'cli',
     get files(): never {
@@ -151,12 +154,12 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
       throw new Error('boom')
     }
     registerRetention({ key: 'test.broken', label: 'x', defaultDays: 1, minDays: 1, purge: broken })
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = captureLog()
     try {
       expect(await purgeExpired(ctx(), NOW)).toEqual({ 'email-log': 1 })
-      expect(error).toHaveBeenCalledTimes(1)
+      expect(logged.lines).toHaveLength(1)
     } finally {
-      error.mockRestore()
+      logged.restore()
     }
   })
 

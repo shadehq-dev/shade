@@ -2,6 +2,7 @@ import { PgTransaction } from 'drizzle-orm/pg-core'
 import { pluginActor, systemActor, type Actor, type Via } from './actor.ts'
 import type { Database, DbOrTx } from './db/index.ts'
 import type { HookRunner } from './hooks.ts'
+import { log, loggerFor, type Logger } from './log.ts'
 import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadTasks, WorkQueue } from './ports.ts'
 import type { Vault } from './vault.ts'
 
@@ -19,6 +20,16 @@ export interface ServiceContext {
   rebuild: RebuildTrigger
   /** Module lifecycle hooks. Services call `ctx.hooks.run(ctx, 'onPublish', …)` after commit. */
   hooks: HookRunner
+  /**
+   * The id of the request this work started from (decision 0033 point 1): set when the API makes the context for a
+   * request, and carried by the work the request starts (a queued job runs with it). Absent outside any request.
+   */
+  requestId?: string
+  /**
+   * The logger (decision 0033 point 2): one JSON line with the request id, scrubbed. On a plugin's context (`forPlugin`,
+   * `asPlugin`) every line carries the plugin's name. Never log a body, a cookie, a token or a person's details.
+   */
+  log: Logger
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
   vault?: Vault
   /**
@@ -154,7 +165,7 @@ export async function inTransaction<C extends ServiceContext, T>(ctx: C, work: (
     try {
       await step()
     } catch (error) {
-      console.warn(`[context] a step after a commit failed: ${error instanceof Error ? error.message : String(error)}`)
+      log.warn('a step after a commit failed', { error })
     }
   }
   return result
@@ -189,6 +200,7 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   const foreign = ctx.actor?.role === 'plugin' && ctx.actor.plugin !== plugin
   return recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
+    log: { value: loggerFor(plugin), enumerable: true },
     ...(foreign ? { actor: { value: pluginActor(plugin), enumerable: true } } : {})
   }) as C, plugin)
 }
@@ -201,6 +213,7 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
 export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   return recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
+    log: { value: loggerFor(plugin), enumerable: true },
     actor: { value: pluginActor(plugin), enumerable: true }
   }) as C, plugin)
 }

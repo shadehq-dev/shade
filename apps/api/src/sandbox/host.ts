@@ -10,6 +10,7 @@ import type { BridgeContext, SandboxCaller, SandboxRouteRequest } from '@shadest
 import type { SandboxHook } from '@shadestack/core/schema'
 import { createBridge } from './bridge.ts'
 import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers.ts'
+import { loggerFor } from '@shadestack/core/services'
 
 /*
  * The sandbox for untrusted plugins (decision 0007): one workerd child process per plugin that is on, its worker
@@ -230,7 +231,7 @@ export class SandboxHost implements SandboxCaller {
         await this.startOne(plugin)
       } catch (error) {
         // Not left registered: the next change starts it again (a plugin in the map counts as running).
-        console.error(error instanceof Error ? error.message : error)
+        loggerFor(plugin.name).error('could not start the plugin in the sandbox', { error })
       }
       startMs[plugin.name] = Date.now() - at
     }
@@ -252,15 +253,16 @@ export class SandboxHost implements SandboxCaller {
     writeFileSync(join(dir, 'config.capnp'), configOf(this.bridgePort, { name: plugin.name, port, token, inbound }, workerd.compatibilityDate, this.limits.memoryMb))
 
     const child = spawn(workerd.default, ['serve', join(dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'], env: sandboxEnv(process.env) })
-    const log = (chunk: Buffer) => {
-      for (const line of chunk.toString().split('\n')) if (line.trim()) console.info(`[sandbox:${plugin.name}] ${line}`)
+    const pluginLog = loggerFor(plugin.name)
+    const output = (chunk: Buffer) => {
+      for (const line of chunk.toString().split('\n')) if (line.trim()) pluginLog.info(line)
     }
-    child.stdout?.on('data', log)
-    child.stderr?.on('data', log)
+    child.stdout?.on('data', output)
+    child.stderr?.on('data', output)
     const running: Running = { name: plugin.name, code: plugin.code, port, token, inbound, process: child, dir, samples: [] }
     const gone = (code: number | null, why: string) => {
       if (this.running.get(plugin.name) !== running) return
-      console.error(`[sandbox] the ${plugin.name} plugin ${why}; it is unavailable until the next change`)
+      loggerFor(plugin.name).error(`${why}; the plugin is unavailable until the next change`)
       this.running.delete(plugin.name)
       rmSync(dir, { recursive: true, force: true })
       this.options.onCrash?.(plugin.name, code)
@@ -339,12 +341,12 @@ export class SandboxHost implements SandboxCaller {
       if (running.samples.length > WATCH_WINDOW) running.samples.shift()
       const reason = overLimit(running.samples, usage.rssBytes, this.limits)
       if (!reason) continue
-      console.error(`[sandbox] stopped the ${running.name} plugin: ${reason}`)
+      loggerFor(running.name).error(`stopped: ${reason}`)
       await this.stopOne(running)
       try {
         await this.options.onLimit?.(running.name, reason)
       } catch (error) {
-        console.error(`[sandbox] could not switch the ${running.name} plugin off`, error)
+        loggerFor(running.name).error('could not switch the plugin off', { error })
       }
     }
     this.watch()

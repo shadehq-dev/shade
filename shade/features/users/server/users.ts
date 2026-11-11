@@ -17,6 +17,7 @@ import type { UserMail } from './auth-loader.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import { userSessions, users } from './users.sql.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * User accounts as the admin manages them (decisions 0006, 0011): switching them on, the list of users,
@@ -224,6 +225,6 @@ export async function sendUserMail(ctx: ServiceContext, mail: UserMail): Promise
     const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
     await sendEmail(systemContext(ctx, 'user-account', ctx.via), { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, { source: 'user-accounts', link: true })
   } catch (error) {
-    console.error(`[users] the ${mail.kind} email could not be sent`, error)
+    log.error(`the ${mail.kind} email could not be sent`, { error })
   }
 }

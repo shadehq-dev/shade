@@ -6,6 +6,9 @@ import '../features/team/server/alerts.ts'
 import '../features/users/server/alerts.ts'
 
 export * from '../kernel/context.ts'
+// The structured logger and the request id of what is running (decision 0033).
+export { configureLog, log, loggerFor, type LogFields, type Logger, type LogLevel, type LogSettings, type LogWriter } from '../kernel/log.ts'
+export { acceptRequestId, currentRequestId, newRequestId, REQUEST_ID_PATTERN, runWithRequestId } from '../kernel/log-context.ts'
 // The actor a plugin acts as when no editor started its work (decision 0008).
 export { pluginActor, pluginReader } from '../kernel/actor.ts'
 // The actor of core's own work that no person started (decision 0027); contexts come from `systemContext`.

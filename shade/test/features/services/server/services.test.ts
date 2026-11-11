@@ -25,6 +25,7 @@ import { services } from '../../../../features/services/server/services.sql.ts'
 import { ServiceHostError } from '../../../../kernel/ports.ts'
 import { memoryServiceHost } from '../../../../features/services/server/memory-host.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * The client's services (decision 0024; shade-services plan step H2): an admin registers a declaration, approves it
@@ -58,6 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', ()
 
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
+    log,
     actor,
     via: 'admin',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),

@@ -15,6 +15,8 @@ import './hooks.ts'
 import './kept-data.ts'
 import { errorLog, errorLogHours, permissionRefusals, pluginRefusals } from './errors.sql.ts'
 import { cleanPath, describeError, fingerprint, MAX_MESSAGE, MAX_STACK, scrub } from './fingerprint.ts'
+import { log } from '../../../kernel/log.ts'
+import { currentRequestId } from '../../../kernel/log-context.ts'
 
 /*
  * The error log (decision 0019). The API, the hook runner, the jobs, the plugin loader and the sandbox report what
@@ -73,7 +75,8 @@ function prepare(report: ErrorReport, now: Date) {
       scope: report.scope ? report.scope.slice(0, 200) : null,
       reported: report.reported ?? 'server',
       ...sample,
-      requestId: report.request?.id ? report.request.id.slice(0, 100) : null,
+      // The request in the report, else the one running (a queued job runs under the id of the request that queued it).
+      requestId: (report.request?.id || (report.reported === 'browser' ? undefined : currentRequestId()))?.slice(0, 100) ?? null,
       method: report.request?.method ? report.request.method.slice(0, 10).toUpperCase() : null,
       path: report.request?.path ? cleanPath(report.request.path) : null,
       version: SHADE_VERSION,
@@ -112,14 +115,14 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
       return { row: row!, occurrence: !before ? 'new' as const : before.resolvedAt ? 'reopened' as const : 'repeat' as const }
     })
   } catch (error) {
-    console.error('[errors] could not record an error', error)
+    log.error('could not record an error', { error })
     return null
   }
   const group = toGroup(recorded.row, (await dailyCounts(ctx.db, [recorded.row.id], now).catch(() => new Map())).get(recorded.row.id))
   // Not waited for: a slow forwarder must never hold up the answer to the request that failed.
   void Promise.resolve()
     .then(() => ctx.hooks.run(ctx, 'onErrorReported', { group, occurrence: recorded.occurrence }))
-    .catch(error => console.error('[errors] the onErrorReported hooks failed', error))
+    .catch(error => log.error('the onErrorReported hooks failed', { error }))
   return group
 }
 
@@ -210,7 +213,7 @@ export async function countPermissionRefusal(db: DbOrTx, actor: Pick<Actor, 'id'
         set: { count: sql`${permissionRefusals.count} + 1`, lastAction: action.slice(0, 200), lastAt: now }
       })
   } catch (error) {
-    console.error('[errors] could not count a permission refusal', error)
+    log.error('could not count a permission refusal', { error })
   }
 }
 
@@ -241,7 +244,7 @@ export async function countPluginRefusal(db: DbOrTx, plugin: string, action: str
         set: { count: sql`${pluginRefusals.count} + 1`, lastAction: action.slice(0, 200), lastAt: now }
       })
   } catch (error) {
-    console.error('[errors] could not count a plugin\'s permission refusal', error)
+    log.error('could not count a plugin\'s permission refusal', { error })
   }
 }
 

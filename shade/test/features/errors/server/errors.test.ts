@@ -12,6 +12,7 @@ import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { purgeExpired, retentionTargets } from '../../../../features/retention/server/retention.ts'
 import { countPermissionRefusal, listErrors, PLUGIN_PART_GROUPS_PER_HOUR, recordError, reportPluginPartError, reportSiteError, setErrorResolved, SITE_GROUPS_PER_HOUR } from '../../../../features/errors/server/errors.ts'
+import { log } from '../../../../kernel/log.ts'
 
 const HOUR = 60 * 60 * 1000
 
@@ -36,6 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
   }
   const context = (actor: Actor | null = null): ServiceContext => ({
     db: test.db,
+    log,
     actor,
     via: 'admin',
     files: undefined as never,

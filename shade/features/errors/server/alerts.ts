@@ -17,6 +17,7 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors.ts'
 import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
 import { scrub } from './fingerprint.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * Security alerts (decision 0019): rules over what core already records (the audit log, the error log, the
@@ -296,7 +297,7 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
     }
     return true
   } catch (error) {
-    console.error(`[alerts] could not email the ${what} alert`, error)
+    log.error(`could not email the ${what} alert`, { error })
     return false
   }
 }
@@ -366,7 +367,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
         })
         if (alert?.raised) found.push({ rule, finding: alert.finding, id: alert.id })
       } catch (error) {
-        console.error(`[alerts] the ${rule} rule failed`, error)
+        log.error(`the ${rule} rule failed`, { error })
       }
     }
     await writeCoreSettings(tx, ctx, CHECKED, { at: now.toISOString() })
@@ -375,7 +376,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
   for (const { rule, finding, id } of raised) {
     if (!await emailAdmins(ctx, rule, words => ({ title: words.titles[rule], items: finding.items }))) continue
     await ctx.db.update(securityAlerts).set({ emailedAt: new Date() }).where(eq(securityAlerts.id, id))
-      .catch((error: unknown) => console.error(`[alerts] could not mark the ${rule} alert as emailed`, error))
+      .catch((error: unknown) => log.error(`could not mark the ${rule} alert as emailed`, { error }))
   }
   return raised.map(alert => alert.rule)
 }
@@ -395,7 +396,7 @@ export async function raiseAlert(ctx: ServiceContext, rule: AlertRule, finding: 
   if (!alert?.raised) return false
   if (await emailAdmins(ctx, rule, words => ({ title: words.titles[rule], items: finding.items.map(line) }))) {
     await ctx.db.update(securityAlerts).set({ emailedAt: new Date() }).where(eq(securityAlerts.id, alert.id))
-      .catch((error: unknown) => console.error(`[alerts] could not mark the ${rule} alert as emailed`, error))
+      .catch((error: unknown) => log.error(`could not mark the ${rule} alert as emailed`, { error }))
   }
   return true
 }

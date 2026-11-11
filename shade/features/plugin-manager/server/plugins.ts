@@ -30,6 +30,7 @@ import { pluginApprovals } from './approvals.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
 import { teamMembers } from '../../team/server/index.ts'
 import { pluginTrustView } from './trust-info.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * Switching plugins on and off, and their settings (decision 0007). Every plugin of the catalog is loaded at
@@ -210,7 +211,7 @@ export async function switchPlugin(
     try {
       await (enabled ? plugin.onEnable : plugin.onDisable)?.(ctx)
     } catch (error) {
-      console.error(`[plugins] ${name} ${enabled ? 'onEnable' : 'onDisable'} failed`, error)
+      log.error(`${name} ${enabled ? 'onEnable' : 'onDisable'} failed`, { error })
     }
     // Payments that changed while it was off: the provider does not repeat its webhooks.
     if (enabled) await deliverMissedPaymentStatuses(ctx, name)

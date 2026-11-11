@@ -11,6 +11,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, publishEntry, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
 import type { PublishCheck } from '../../../../features/entries/server/publish-checks.ts'
 import type { SaveCheck } from '../../../../features/entries/server/save-checks.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * A plugin's save checks on its own collections (the `saveChecks` feature part, decision 0013): every write path runs them in
@@ -58,6 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('save checks', () => {
 
   const context = (name: string): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name },
     via: 'admin',
     get files(): never {

@@ -16,7 +16,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     `permission_refusals` (count per actor per hour, the last action refused) and `security_alerts` (rule, count,
     items, `actor_ids` — the accounts it is about —, first and last time, when emailed). Migration
     `0001_errors_error_log_and_security_alerts`.
-  - `server/fingerprint.ts` — `scrub` (email and IP addresses, query strings, credentials in URLs as
+  - `server/fingerprint.ts` — `scrub` (defined in `kernel/scrub.ts`, which the logger uses too, decision 0033; email and IP addresses, query strings, credentials in URLs as
     `scheme://[credentials]@`, `shd_` tokens, bearer and basic credentials, and payment providers' keys `live_…`,
     `test_…`, `sk_live_…`, `sk_test_…` out), `cleanPath`, `describeError` (anything thrown), `topFrames` (V8 and
     Firefox/Safari stacks, the code's own frames before libraries' and Node's, no line numbers, hosts, folders or
@@ -70,7 +70,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   `meta.email`.
 - **Capture points (API):**
   - `apps/api/src/http/errors.ts` — `onError` records every 500 and every `UNAVAILABLE` (503) `ShadeError`
-    (`source: 'api'`, request id, method, path) and counts a refusal for `c.var.ctx.actor`, or for the plugin when a
+    (`source: 'api'`, request id, method, path; a report without a request takes the id of the request or queued job that is running, `kernel/log-context.ts`, a browser's report none) and counts a refusal for `c.var.ctx.actor`, or for the plugin when a
     plugin acting as itself was refused, neither waited for. The visitors' Better Auth instance hands errors that are
     not its own refusals on to it (`onAPIError` and `handleUserAuth`, `shade/features/users/server/auth.ts`).
   - `shade/features/ai/server/mcp/server.ts` — a tool call's refusal is counted for the ai user and an error that is

@@ -21,7 +21,7 @@ import { createInterface as createPrompt } from 'node:readline/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import type * as z from 'zod'
-import { createTeamMember, isShadeError, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, isShadeError, log, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
 import { CreateTeamMemberInput, Password } from '@shadestack/core/schema'
 import { readDatabaseUrl } from '../config.ts'
@@ -201,7 +201,8 @@ export async function main(argv: string[]): Promise<number> {
     get rebuild(): never {
       return unavailable('Rebuild')()
     },
-    hooks: noopHooks
+    hooks: noopHooks,
+    log
   }
   try {
     const user = await createTeamMember(ctx, { email, name, role: 'admin', password })

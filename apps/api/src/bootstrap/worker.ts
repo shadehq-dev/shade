@@ -29,6 +29,7 @@ import { baseContext } from '../http/context.ts'
 import { jobFailures } from './capture.ts'
 import { startProcesses } from './processes.ts'
 import type { Runtime } from './runtime.ts'
+import { log } from '@shadestack/core/services'
 
 /*
  * The worker container role's background work (decision 0002 point 3, decision 0010 point 16; plugin platform design
@@ -126,10 +127,10 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const beat = async () => {
     try {
       await writeWorkerHeartbeat(cache, holder, clock.now())
-      if (failing) console.info('[worker] the heartbeat is written again')
+      if (failing) log.info('the heartbeat is written again')
       failing = false
     } catch (error) {
-      if (!failing) console.error('[worker] could not write the heartbeat', error)
+      if (!failing) log.error('could not write the heartbeat', { error })
       failing = true
     }
     if (beating) heartbeatTimer = clock.setTimeout(() => void beat(), WORKER_HEARTBEAT_EVERY_MS)
@@ -147,10 +148,10 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     // How each run ended, for its plugin's health: logged once per outage while Redis does not answer.
     onRun: (name, run) => {
       recordScheduleRun(cache, name, run).then(() => {
-        if (runsUnrecorded) console.info('[worker] schedule runs are recorded again')
+        if (runsUnrecorded) log.info('schedule runs are recorded again')
         runsUnrecorded = false
       }, (error: unknown) => {
-        if (!runsUnrecorded) console.error('[worker] could not record a schedule\'s run', error)
+        if (!runsUnrecorded) log.error('could not record a schedule\'s run', { error })
         runsUnrecorded = true
       })
     },
@@ -162,7 +163,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   })
   const schedules = (await backgroundSchedules(runtime)).filter(options.include ?? (() => true))
   scheduler.start(schedules)
-  console.info(`[worker] ${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
+  log.info(`${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
   const queues = await startQueues(runtime, { holder, clock })
   // Plugins' processes (decision 0010 point 16): on the worker container role only, each in a worker thread.
   const processes = options.threads || options.processThread
@@ -198,7 +199,7 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
       if (plugin) void runtime.reportError({ source: `plugin:${plugin}`, scope: `queue: ${job.queue}`, error: outcome.error })
     },
     onError: (name, error) => {
-      console.error(`[worker] the queue ${name}:`, error)
+      log.error(`the queue ${name}:`, { error })
       report(error)
     }
   })
@@ -210,11 +211,11 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
     relaying ??= (async () => {
       try {
         if (await relayOutbox(runtime.db, queue)) consumer.wake()
-        if (failing) console.info('[worker] the outbox is sent again')
+        if (failing) log.info('the outbox is sent again')
         failing = false
       } catch (error) {
         // Logged once per outage: the jobs wait in the outbox meanwhile.
-        if (!failing) console.error('[worker] could not send the outbox to the queue', error)
+        if (!failing) log.error('could not send the outbox to the queue', { error })
         failing = true
       } finally {
         relaying = null
@@ -229,7 +230,7 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
     })
   }
   const unsubscribe = await messages.subscribe('queue', () => void relay(), () => void relay()).catch((error: unknown) => {
-    console.error('[worker] could not follow the queue channel; the outbox is read every 5 seconds', error)
+    log.error('could not follow the queue channel; the outbox is read every 5 seconds', { error })
     return null
   })
   consumer.start(consumedQueues(name => system(runtime, `queue.${name}`), { backoffMs: runtime.config.QUEUE_RETRY_WAIT_MS }))
@@ -259,9 +260,9 @@ export function watchForWorker(runtime: Runtime, options: { holder?: string, clo
     try {
       const { cache, leases } = runtime.redis.ports
       const ctx = systemContext({ ...baseContext(runtime, 'cli'), cache, leases }, 'background work')
-      if (await reportMissingWorker(ctx, holder, clock.now())) console.error('[shade] background work is not running: no worker container answers (start one with SHADE_API_ROLE=worker)')
+      if (await reportMissingWorker(ctx, holder, clock.now())) log.error('background work is not running: no worker container answers (start one with SHADE_API_ROLE=worker)')
     } catch (error) {
-      console.error('[shade] could not check the worker heartbeat', error)
+      log.error('could not check the worker heartbeat', { error })
     }
   }
   timer = clock.setTimeout(() => void check(), 2 * 60_000)
