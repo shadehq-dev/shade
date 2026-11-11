@@ -1,4 +1,4 @@
-import { assertCan, conflict, pluginActor, type ServiceContext } from '@shadestack/core/services'
+import { assertCan, breakerUnavailable, conflict, OutboundFailure, pluginActor, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -54,6 +54,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
     app.post('/test/keyed', () => {
       throw conflict({ key: 'team.errors.roleTaken', params: { key: 'blog' } }, 'A role "blog" already exists')
     })
+    // An outside service's open breaker (decision 0047), as a plugin's code meets it and as a core service answers it.
+    const open = () => new OutboundFailure('open', 'api.mollie.com', 'SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:32 UTC', Date.now() + 90_000)
+    app.post('/test/open', () => {
+      throw new Error('The shop could not reach its provider', { cause: open() })
+    })
+    app.post('/test/unavailable', () => {
+      throw breakerUnavailable(open(), { key: 'payments.errors.unavailable', message: 'Payments are not available just now. Try again in a few minutes.' })
+    })
     app.post('/test/refuse-plugin-bare', () => {
       assertCan(pluginActor('shop'), 'collections.posts.publish' as never)
       return new Response('never')
@@ -87,6 +95,19 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
   it('records the error of a plugin route as the plugin\'s, so it counts in its health (decision 0010 point 23)', async () => {
     expect((await app().request('/test/plugin-boom', { method: 'POST' })).status).toBe(500)
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', plugin: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
+  })
+
+  it('answers an open breaker 503 with when to try again, and records no error (decision 0047)', async () => {
+    const raw = await app().request('/test/open', { method: 'POST' })
+    expect(raw.status).toBe(503)
+    expect(Number(raw.headers.get('retry-after'))).toBeGreaterThanOrEqual(89)
+    expect(await raw.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'The shop could not reach its provider', key: 'common.errors.outsideServiceOpen', params: { host: 'api.mollie.com' } } })
+    const keyed = await app().request('/test/unavailable', { method: 'POST' })
+    expect(keyed.status).toBe(503)
+    expect(Number(keyed.headers.get('retry-after'))).toBeGreaterThanOrEqual(89)
+    expect(await keyed.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Payments are not available just now. Try again in a few minutes.', key: 'payments.errors.unavailable', params: { host: 'api.mollie.com' } } })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(await test.db.select().from(tables.errorLog)).toEqual([])
   })
 
   it('sends an error\'s key and values beside its message (decision 0029)', async () => {

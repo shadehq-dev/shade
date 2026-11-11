@@ -51,7 +51,9 @@ export type { ErrorReporter, PreviewTokenClaims, PreviewTokens, ReportedError, T
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState, ConnectionStatus } from '../kernel/ports.ts'
 export { CONNECTION_MAX_PER_PLUGIN, ConnectionLimitError, ConnectionManager, localConnectionLimiter, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionManagerOptions, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
 export { pluginConnections, withProcessConnections, type PluginConnections } from '../features/plugin-manager/server/connections.ts'
-export type { Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
+export type { BreakerOutcome, Breakers, BreakerState, BreakerView, Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
+// Circuit breakers for outside services (decision 0047).
+export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerUnavailable, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases.ts'
 export { checkDedupeKey, DEDUPE_TTL_MS, manualClock, memoryCoordination, readMessage, type ManualClock, type MemoryCoordination } from '../kernel/coordination/memory.ts'

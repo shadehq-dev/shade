@@ -35,6 +35,13 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
     return at >= 0 && at % 2 === 0 ? fields[at + 1] : undefined
   }
 
+  /** Takes a claimed job off the stream and puts it in the delayed set as `job` (its next attempt, or the same). */
+  async function settleLater(name: string, job: QueuedJob, delayMs: number): Promise<void> {
+    const keys = queueKeys(name)
+    const later = JSON.stringify({ id: job.id, payload: job.payload ?? null, attempt: job.attempt, enqueuedAt: job.enqueuedAt, ...(job.postponedSince === undefined ? {} : { postponedSince: job.postponedSince }) })
+    await client.eval(SETTLE, 3, keys.stream, keys.claimed, keys.delayed, job.id, GROUP, Date.now() + Math.max(0, delayMs), later)
+  }
+
   return {
     async add(name, payload, addOptions = {}) {
       const dedupeKey = checkDedupeKey(addOptions.dedupeKey)
@@ -76,7 +83,7 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
         if (!raw) continue
         const job = JSON.parse(raw) as Omit<QueuedJob, 'queue'>
         await client.hset(keys.claimed, job.id, `${entry}\n${field(fields, 'dedupe') ?? ''}`)
-        jobs.push({ id: job.id, queue: name, payload: job.payload, attempt: job.attempt, enqueuedAt: job.enqueuedAt })
+        jobs.push({ id: job.id, queue: name, payload: job.payload, attempt: job.attempt, enqueuedAt: job.enqueuedAt, ...(job.postponedSince === undefined ? {} : { postponedSince: job.postponedSince }) })
       }
       return jobs
     },
@@ -86,9 +93,11 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
       if (dedupe) await client.del(keys.dedupe(dedupe))
     },
     async retry(name, job, delayMs) {
-      const keys = queueKeys(name)
-      const retried = JSON.stringify({ id: job.id, payload: job.payload ?? null, attempt: job.attempt + 1, enqueuedAt: job.enqueuedAt })
-      await client.eval(SETTLE, 3, keys.stream, keys.claimed, keys.delayed, job.id, GROUP, Date.now() + Math.max(0, delayMs), retried)
+      // A job once postponed keeps when that began, so its tries go on counting past the day (decision 0047 point 8).
+      await settleLater(name, { ...job, attempt: job.attempt + 1 }, delayMs)
+    },
+    async postpone(name, job, delayMs) {
+      await settleLater(name, { ...job, postponedSince: job.postponedSince ?? Date.now() }, delayMs)
     },
     async depth(name) {
       const keys = queueKeys(name)

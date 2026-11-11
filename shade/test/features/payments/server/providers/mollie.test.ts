@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useBreakers } from '../../../../../kernel/breaker.ts'
 import { createMollieProvider, fromMollieAmount, toMollieAmount } from '../../../../../features/payments/server/providers/mollie.ts'
 
 /** A fake Mollie: records requests and answers from a table. */
@@ -15,6 +16,22 @@ function fakeMollie(answers: Record<string, { status?: number, body: unknown }>)
 }
 
 describe('Mollie', () => {
+  beforeEach(() => useBreakers(null))
+
+  it('stops calling Mollie once its breaker opens, and never for 4xx answers (decision 0047)', async () => {
+    const refusing = fakeMollie({})
+    const provider = createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: refusing.fetch })
+    // Wrong ids answer 404: Mollie is up, nothing opens.
+    for (let i = 0; i < 10; i++) await expect(provider.getPayment('tr_unknown')).rejects.toThrow('Mollie answered 404')
+    // Ten answers make five failures less than half: the counts start again for the outage below.
+    useBreakers(null)
+    const down = fakeMollie({ 'GET /payments/tr_abc123': { status: 503, body: { detail: 'Down' } } })
+    const failing = createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: down.fetch })
+    for (let i = 0; i < 5; i++) await expect(failing.getPayment('tr_abc123')).rejects.toThrow('Mollie answered 503')
+    await expect(failing.getPayment('tr_abc123')).rejects.toMatchObject({ name: 'OutboundFailure', reason: 'open', target: 'api.mollie.com' })
+    expect(down.requests).toHaveLength(5)
+  })
+
   it('converts amounts with integer math', () => {
     expect(toMollieAmount(1234)).toBe('12.34')
     expect(toMollieAmount(5)).toBe('0.05')

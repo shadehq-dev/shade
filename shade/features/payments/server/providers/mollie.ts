@@ -1,3 +1,4 @@
+import { throughBreaker } from '../../../../kernel/breaker.ts'
 import type { PaymentStatus } from '../../shared/payments.ts'
 import type { PaymentProvider } from './types.ts'
 
@@ -33,19 +34,19 @@ const STATUSES: Record<string, PaymentStatus> = {
 
 /**
  * Mollie over plain fetch, no SDK (https://docs.mollie.com/reference). Errors carry Mollie's `detail`, never the
- * API key; every call times out after 10 seconds.
+ * API key; every call times out after 10 seconds, through the `payments` breaker for Mollie's host (decision 0047).
  */
 export function createMollieProvider(options: MollieOptions): PaymentProvider {
   const base = (options.baseUrl ?? 'https://api.mollie.com/v2').replace(/\/+$/, '')
   const http = options.fetch ?? fetch
 
   async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
-    const response = await http(`${base}${path}`, {
+    const response = await throughBreaker('payments', base, () => http(`${base}${path}`, {
       method,
       headers: { authorization: `Bearer ${options.apiKey}`, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
       ...(body ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(10_000)
-    })
+    }), { timeoutMs: 10_000 })
     const text = await response.text()
     const data = text ? JSON.parse(text) as Record<string, unknown> : {}
     if (!response.ok) throw new Error(`Mollie answered ${response.status}: ${typeof data.detail === 'string' ? data.detail : response.statusText}`)

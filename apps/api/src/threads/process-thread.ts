@@ -12,8 +12,7 @@ import {
   systemActor,
   type ConnectionStatus,
   type RebuildTrigger,
-  type ServiceContext
-} from '@shadestack/core/services'
+  type ServiceContext, useBreakers } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
 import { loadPlugins, requiredPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import type { Config } from '../config.ts'
@@ -89,6 +88,8 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     redis ??= createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, name: `shade-process-${data.plugin}`, onError: () => {} })
     return redis.ports
   }
+  // A plugin's calls out from its process share the instance's breakers (decision 0047), connecting when first used.
+  useBreakers({ admit: (key, probeMs) => redisPorts().breakers.admit(key, probeMs), record: (key, outcome) => redisPorts().breakers.record(key, outcome) })
   try {
     // The plugin and the plugins it requires, as the worker loaded them: its actor gets exactly its `uses`, the
     // collections it may use are there, and its hooks and theirs hear what it does. Not the whole catalog: each thread

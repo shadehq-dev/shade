@@ -9,6 +9,7 @@ import { recordSpans } from '../../testing/trace.ts'
 import { setFeatureSwitch } from '../../../kernel/features.ts'
 import { setMaintenance } from '../../../kernel/maintenance.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
+import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
 import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from '../../../kernel/schedules/scheduler.ts'
 
 /*
@@ -101,6 +102,20 @@ describe('Scheduler', () => {
     await leases.once('schedule:demo.sync:3000', 60_000, 'w2')
     await clock.advance(1000)
     expect(onRun).toHaveBeenCalledTimes(2)
+    await scheduler.stop()
+  })
+
+  it('says a run that met an open breaker waited, without an error (decision 0047 point 8)', async () => {
+    const clock = manualClock(0)
+    const { leases } = memoryCoordination(clock)
+    const onRun = vi.fn()
+    const { scheduler, onError } = worker(clock, leases, 'w1', { onRun })
+    scheduler.start([every('demo.sync', 1000, async () => {
+      throw new Error('could not sync', { cause: new OutboundFailure('open', 'api.example.com', 'open', clock.now() + 30_000) })
+    }, 'demo')])
+    await clock.advance(1000)
+    expect(onRun).toHaveBeenLastCalledWith('demo.sync', { ok: true, waited: true, at: 1000 })
+    expect(onError).not.toHaveBeenCalled()
     await scheduler.stop()
   })
 

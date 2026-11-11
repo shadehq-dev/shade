@@ -1,3 +1,4 @@
+import { useBreakers } from '@shadestack/core/services'
 import { eq } from 'drizzle-orm'
 import { memoryCoordination, noopHooks, type Counters } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
@@ -31,7 +32,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
   const answers: Record<string, () => Response> = {
     '/ok': () => new Response('fine', { headers: { 'content-type': 'text/plain' } }),
     '/large': () => new Response(new Uint8Array(6 * 1024 * 1024)),
-    '/silent': () => new Response(new ReadableStream({ start() {} }))
+    '/silent': () => new Response(new ReadableStream({ start() {} })),
+    '/down': () => new Response('busy', { status: 503 })
   }
   let resolveTo: (host: string) => string[] = () => ['203.0.113.10']
   /** The instance's counters, the call limit's (in memory unless a case says otherwise). */
@@ -51,6 +53,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     await test?.drop()
   })
   beforeEach(async () => {
+    useBreakers(null)
     sent.length = 0
     resolveTo = () => ['203.0.113.10']
     counters = memoryCoordination().counters
@@ -78,6 +81,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
   const egress = (target: string) => bridge().request('/egress', { headers: { 'x-shade-token': 'token', 'x-shade-target': target } })
   const refusals = async () => (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'counter')))[0]?.count ?? 0
   const message = async (response: Response) => ((await response.json()) as { error: { message: string } }).error.message
+
+  it('answers 503 with when to try again once the host\'s breaker opens, and calls it no more (decision 0047)', async () => {
+    for (let i = 0; i < 5; i++) expect((await egress('https://api.example.test/down')).status).toBe(503)
+    const calls = sent.length
+    const answer = await egress('https://api.example.test/ok')
+    expect(answer.status).toBe(503)
+    expect(Number(answer.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(await answer.json()).toMatchObject({ error: { code: 'UNAVAILABLE', reason: 'open', retryAt: expect.any(String), message: expect.stringMatching(/^SHADE stopped calling api\.example\.test after repeated failures/) } })
+    expect(sent.length).toBe(calls)
+    // Not a refusal: nothing counted against the plugin.
+    expect(await refusals()).toBe(0)
+  })
 
   it('calls a declared host over https', async () => {
     const answer = await egress('https://api.example.test/ok')

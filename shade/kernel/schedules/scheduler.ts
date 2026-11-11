@@ -1,3 +1,4 @@
+import { openBreakerIn } from '../breaker.ts'
 import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
 import { isFeatureOn } from '../features.ts'
 import { isMaintenanceOn } from '../maintenance.ts'
@@ -32,6 +33,16 @@ import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
  */
 
 /** A schedule the scheduler runs: by interval, or by cron in a time zone. */
+/**
+ * How a schedule's run ended: `ok` unless it failed. `waited`: it met an outside service's open breaker (decision 0047
+ * point 8), which is no failure.
+ */
+export interface ScheduleRun {
+  ok: boolean
+  waited?: true
+  at: number
+}
+
 export interface ScheduledWork {
   /** Prefixed with the plugin's name for a plugin's schedule (`commerce.release-reservations`). */
   name: string
@@ -61,7 +72,7 @@ export interface SchedulerOptions {
    * Called after each run on this worker, with whether it committed (a plugin's health, decision 0010 point 23). A
    * due time skipped, or a run cut short because the worker stopped, is no run. Must not throw.
    */
-  onRun?: (name: string, run: { ok: boolean, at: number }) => void
+  onRun?: (name: string, run: ScheduleRun) => void
   /** The timers' clock (tests: `manualClock`); the leases' renewals run on the leases' own clock. */
   clock?: CoordinationClock
   /**
@@ -111,8 +122,8 @@ class SchedulerStopped extends Error {
 const STARTED = new Set<string>()
 const runsTotal = metrics.counter({
   name: 'shade_schedule_runs_total',
-  help: 'Schedule runs on this worker by schedule and outcome: ok (committed) or failed. A due time skipped is no run.',
-  labels: { schedule: STARTED, outcome: ['ok', 'failed'] }
+  help: 'Schedule runs on this worker by schedule and outcome: ok (committed), waited (an outside service\'s breaker was open) or failed. A due time skipped is no run.',
+  labels: { schedule: STARTED, outcome: ['ok', 'waited', 'failed'] }
 })
 
 /** Runs schedules at their due times (the plugin platform design §4.8). */
@@ -262,7 +273,12 @@ export class Scheduler {
       runsTotal.inc({ schedule: schedule.name, outcome: 'ok' })
       this.#options.onRun?.(schedule.name, { ok: true, at: this.#clock.now() })
     } catch (error) {
-      if (!(error instanceof SchedulerStopped)) {
+      if (started && openBreakerIn(error)) {
+        // An outside service's breaker was open (decision 0047 point 8): the run waited, it did not fail. Not an error,
+        // and not counted against its feature or plugin; the next due time tries again.
+        runsTotal.inc({ schedule: schedule.name, outcome: 'waited' })
+        this.#options.onRun?.(schedule.name, { ok: true, waited: true, at: this.#clock.now() })
+      } else if (!(error instanceof SchedulerStopped)) {
         onError(schedule.name, error)
         if (started) {
           runsTotal.inc({ schedule: schedule.name, outcome: 'failed' })

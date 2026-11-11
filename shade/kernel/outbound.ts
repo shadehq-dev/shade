@@ -4,7 +4,9 @@ import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import { pipeline, type Readable } from 'node:stream'
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib'
+import { throughBreaker } from './breaker.ts'
 import { isInternalAddress } from './internal-networks.ts'
+import { OUTBOUND_MAX_BYTES, OUTBOUND_MAX_REDIRECTS, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, hostOf, targetOf, type OutboundRefusalReason } from './outbound-errors.ts'
 import { span } from './trace.ts'
 
 /*
@@ -24,49 +26,7 @@ import { span } from './trace.ts'
  *   decompression, read up to the cap only.
  */
 
-export const OUTBOUND_TIMEOUT_MS = 10_000
-export const OUTBOUND_MAX_BYTES = 5 * 1024 * 1024
-export const OUTBOUND_MAX_REDIRECTS = 5
-
-/**
- * Why a call was refused: not an address (`address`), a scheme or port the policy doesn't allow, a host it doesn't
- * allow, an address inside the server's own network (`internal`), or too many redirects (`redirects`).
- */
-export type OutboundRefusalReason = 'address' | 'scheme' | 'port' | 'host' | 'internal' | 'redirects'
-
-/** A call the rules refuse. `target` is the scheme and host only: a path or query can hold a secret token. */
-export class OutboundRefusal extends Error {
-  override name = 'OutboundRefusal'
-  readonly reason: OutboundRefusalReason
-  readonly target: string
-  constructor(reason: OutboundRefusalReason, target: string) {
-    super(`Refused ${target} (${reason})`)
-    this.reason = reason
-    this.target = target
-  }
-}
-
-/** Why a call that was allowed did not give an answer: too slow, too large, a host not found, no connection. */
-export type OutboundFailureReason = 'timeout' | 'size' | 'unresolved' | 'connection'
-
-const FAILURE_WORDS: Record<OutboundFailureReason, (target: string) => string> = {
-  timeout: target => `The request to ${target} took longer than ${OUTBOUND_TIMEOUT_MS / 1000} seconds`,
-  size: target => `The answer from ${target} is larger than ${OUTBOUND_MAX_BYTES / (1024 * 1024)} MB`,
-  unresolved: target => `The host of ${target} was not found`,
-  connection: target => `${target} could not be reached`
-}
-
-/** A call that was allowed but failed (not a refusal: nothing is counted against the plugin). */
-export class OutboundFailure extends Error {
-  override name = 'OutboundFailure'
-  readonly reason: OutboundFailureReason
-  readonly target: string
-  constructor(reason: OutboundFailureReason, target: string, message = FAILURE_WORDS[reason](target)) {
-    super(message)
-    this.reason = reason
-    this.target = target
-  }
-}
+export { OUTBOUND_MAX_BYTES, OUTBOUND_MAX_REDIRECTS, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, type OutboundFailureReason, type OutboundRefusalReason } from './outbound-errors.ts'
 
 /** The policy's answer for one hop: allowed (`internal`: an address inside the network too), or refused and why. */
 export type OutboundVerdict = { allow: true, internal?: boolean } | { allow: false, reason: OutboundRefusalReason }
@@ -99,6 +59,11 @@ export interface OutboundSeams {
 }
 
 export interface OutboundOptions extends OutboundSeams {
+  /**
+   * Who calls, for the host's circuit breaker (decision 0047 point 3): a core feature (`webhooks`, `publishing`) or
+   * `plugin:<name>`.
+   */
+  owner: string
   timeoutMs?: number
   maxBytes?: number
   maxRedirects?: number
@@ -113,17 +78,7 @@ const CONNECTION_HEADERS = ['host', 'connection', 'content-length', 'transfer-en
 /** Credentials that stay with their own origin when a redirect leaves it (as `fetch` does). */
 const CREDENTIAL_HEADERS = ['authorization', 'cookie', 'proxy-authorization']
 
-/** The scheme and host of an address, for messages: never its path or query. */
-export const targetOf = (url: URL) => `${url.protocol}//${url.host}`
-
-/** The host an address points to, for a span (decision 0033 point 3): never its path, query or credentials; `invalid` for what isn't an address. */
-export function hostOf(input: string | URL): string {
-  try {
-    return new URL(String(input)).hostname
-  } catch {
-    return 'invalid'
-  }
-}
+export { hostOf, targetOf } from './outbound-errors.ts'
 
 /** An answer before its body is read. */
 export interface RawAnswer {
@@ -279,12 +234,14 @@ function parseTarget(input: string | URL): URL {
  * `fetch` under the rules above and the caller's `policy`. Throws `OutboundRefusal` for what the rules refuse,
  * `OutboundFailure` for a timeout, an answer over the cap, a host not found or no connection, and the caller's own
  * signal's reason when it aborts. The answer's body is read in full (at most `maxBytes`) before it is returned.
+ * The call goes through the breaker of `options.owner` and the host (decision 0047): while it is open nothing is sent
+ * and it throws `OutboundFailure` with reason `open`.
  */
-export function guardedFetch(input: string | URL, init: RequestInit, policy: OutboundPolicy, options: OutboundOptions = {}): Promise<Response> {
+export function guardedFetch(input: string | URL, init: RequestInit, policy: OutboundPolicy, options: OutboundOptions): Promise<Response> {
   // A span per call out (decision 0033 point 3): the host and the status, never the path or the query.
   return span('outbound', { host: hostOf(input) }, async (current) => {
     try {
-      const answer = await fetchGuarded(input, init, policy, options)
+      const answer = await throughBreaker(options.owner, String(input), () => fetchGuarded(input, init, policy, options), { timeoutMs: options.timeoutMs ?? OUTBOUND_TIMEOUT_MS })
       current.set('http.response.status_code', answer.status)
       return answer
     } catch (error) {

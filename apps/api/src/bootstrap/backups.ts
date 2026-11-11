@@ -114,6 +114,7 @@ export function backupOptionsFor(config: Config): Omit<BackupOptions, 'db' | 'si
   const backups = config.backups
   if (!backups) return null
   const target = createS3Objects({
+    owner: 'backups',
     bucket: backups.bucket,
     region: backups.region,
     ...(backups.endpoint ? { endpoint: backups.endpoint } : {}),

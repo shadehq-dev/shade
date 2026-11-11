@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Cache, CoordinationPorts, Counters, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../ports.ts'
+import { memoryBreakers } from './breakers.ts'
 import { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from './leases.ts'
 
 /*
@@ -83,7 +84,7 @@ export function readMessage(value: unknown): ShadeMessage | null {
   return { kind, ...(version === undefined ? {} : { version }), ...(data === undefined ? {} : { data }) }
 }
 
-/** The five ports (leases, queue, messages, counters, cache) in memory, for one test. */
+/** The six ports (leases, queue, messages, counters, cache, breakers) in memory, for one test. */
 export function memoryCoordination(clock: CoordinationClock = systemClock): MemoryCoordination {
   /** Keys with an expiry, as Redis keeps them. */
   const keys = new Map<string, { value: string, expiresAt: number }>()
@@ -192,6 +193,14 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
       const stored: StoredJob = { job: { ...entry.stored.job, attempt: job.attempt + 1 }, dedupeKey: entry.stored.dedupeKey }
       queue.delayed.push({ at: clock.now() + Math.max(0, delayMs), stored })
     },
+    async postpone(name, job, delayMs) {
+      const queue = queueOf(name)
+      const entry = queue.claimed.get(job.id)
+      if (!entry) return
+      queue.claimed.delete(job.id)
+      const stored: StoredJob = { job: { ...entry.stored.job, attempt: job.attempt, postponedSince: job.postponedSince ?? clock.now() }, dedupeKey: entry.stored.dedupeKey }
+      queue.delayed.push({ at: clock.now() + Math.max(0, delayMs), stored })
+    },
     async depth(name) {
       const queue = queueOf(name)
       return { ready: queue.ready.length, delayed: queue.delayed.length, claimed: queue.claimed.size }
@@ -259,6 +268,7 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
     messages,
     counters,
     cache,
+    breakers: memoryBreakers(clock),
     reconnect() {
       for (const set of subscribers.values()) {
         for (const subscriber of set) if (subscriber.onReconnect) queueMicrotask(subscriber.onReconnect)

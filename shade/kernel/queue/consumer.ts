@@ -1,3 +1,4 @@
+import { openBreakerIn } from '../breaker.ts'
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
 import { isFeatureOn } from '../features.ts'
 import { isMaintenanceOn } from '../maintenance.ts'
@@ -14,6 +15,9 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
  * - A job that fails goes back to the queue after `backoffMs × 2^(attempt − 1)` (1, 2, 4, 8… times the backoff), up to
  *   `retries` times after the first try; past them its queue's `giveUp` runs, and the job is done. Where it gave up is
  *   shown where it belongs (a form delivery on the Form submissions screen), never in a list of its own.
+ * - A job that meets an outside service's open breaker (decision 0047 point 8) is put back until the breaker's next
+ *   try without counting a try (`postpone`), and its queue's `giveUp` does not run. After `QUEUE_POSTPONE_MAX_MS` of
+ *   that, its tries count again, so a host gone for good still ends in `giveUp`.
  * - A job claimed and never acked (its worker died) comes back after `QUEUE_VISIBILITY_MS`, so handlers are
  *   idempotent: the queue gives a job at least once.
  * - It claims every `pollMs`, at once on `wake` (the outbox relay after it added jobs), and when a retry it put back
@@ -26,6 +30,8 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
 export const QUEUE_VISIBILITY_MS = 60_000
 /** How often each queue is claimed from when nothing wakes it. */
 export const QUEUE_POLL_MS = 5_000
+/** How long a job waits out open breakers without counting tries (decision 0047 point 8): a day. */
+export const QUEUE_POSTPONE_MAX_MS = 24 * 60 * 60_000
 
 /** A queue the consumer runs. */
 /** How a queue runs (review kernel 16): what its definition says and the consumer reads, kept in one place. */
@@ -79,8 +85,8 @@ export const retryDelay = (backoffMs: number, attempt: number, random: () => num
 const CONSUMED = new Set<string>()
 const jobsTotal = metrics.counter({
   name: 'shade_queue_jobs_total',
-  help: 'Queued jobs by queue and how a try ended: done, retried (back in the queue) or gave_up (out of tries).',
-  labels: { queue: CONSUMED, outcome: ['done', 'retried', 'gave_up'] }
+  help: 'Queued jobs by queue and how a try ended: done, retried (back in the queue), postponed (an open breaker, not counted) or gave_up (out of tries).',
+  labels: { queue: CONSUMED, outcome: ['done', 'retried', 'postponed', 'gave_up'] }
 })
 
 /** Runs queued jobs (the plugin platform design §4.6). */
@@ -170,22 +176,23 @@ export class QueueConsumer {
     const failure = await this.#try(queue, job)
     try {
       let gaveUp = false
+      const open = failure === null ? null : openBreakerIn(failure.error)
+      const now = this.#clock.now()
       if (failure === null) {
         await this.#options.queue.ack(queue.name, job.id)
         jobsTotal.inc({ queue: queue.name, outcome: 'done' })
+      } else if (open && (job.postponedSince === undefined || now - job.postponedSince < QUEUE_POSTPONE_MAX_MS)) {
+        // An open breaker (decision 0047 point 8): back until its next try, the attempt not counted, nothing given up.
+        const delay = Math.max(1_000, open.retryAt! - now)
+        await this.#options.queue.postpone(queue.name, job, delay)
+        jobsTotal.inc({ queue: queue.name, outcome: 'postponed' })
+        this.#claimAfter(queue.name, delay)
+        return
       } else if (job.attempt <= queue.retries) {
         const delay = retryDelay(queue.backoffMs, job.attempt, this.#random)
         await this.#options.queue.retry(queue.name, job, delay)
         jobsTotal.inc({ queue: queue.name, outcome: 'retried' })
-        // Claimed again when it comes due, not only at the next poll.
-        const state = this.#queues.get(queue.name)!
-        if (!this.#stopped) {
-          const timer = this.#clock.setTimeout(() => {
-            state.retries.delete(timer)
-            void this.#claim(queue.name)
-          }, delay)
-          state.retries.add(timer)
-        }
+        this.#claimAfter(queue.name, delay)
         return
       } else {
         try {
@@ -202,6 +209,17 @@ export class QueueConsumer {
       // Not acked: the job comes back after its claim runs out, and is tried again then.
       this.#options.onError(queue.name, error)
     }
+  }
+
+  /** Claims again when a job put back comes due, not only at the next poll. */
+  #claimAfter(name: string, delay: number): void {
+    const state = this.#queues.get(name)!
+    if (this.#stopped) return
+    const timer = this.#clock.setTimeout(() => {
+      state.retries.delete(timer)
+      void this.#claim(name)
+    }, delay)
+    state.retries.add(timer)
   }
 
   /** One try within the queue's timeout: null when it went well, else its error. */

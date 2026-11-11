@@ -40,6 +40,12 @@ export function egressVerdict(url: URL, hosts: readonly string[]): OutboundVerdi
 const refuse = (code: ErrorCode, message: string) =>
   new Response(JSON.stringify({ error: { code, message } }), { status: ERROR_STATUS[code], headers: { 'content-type': 'application/json' } })
 
+/** An open breaker's answer to an untrusted plugin's call: 503, `Retry-After`, and the reason and time in the body. */
+const unavailable = (message: string, retryAt: number) => new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message, reason: 'open', retryAt: new Date(retryAt).toISOString() } }), {
+  status: 503,
+  headers: { 'content-type': 'application/json', 'retry-after': String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000))) }
+})
+
 export function createBridge(options: BridgeOptions): Hono {
   const app = new Hono()
   const send = options.fetch
@@ -112,6 +118,7 @@ export function createBridge(options: BridgeOptions): Hono {
         headers,
         ...(method === 'GET' || method === 'HEAD' ? {} : { body: await c.req.arrayBuffer() })
       }, { check: url => egressVerdict(url, hosts) }, {
+        owner: `plugin:${plugin}`,
         ...(send ? { send: (url, request) => send(url, { method: request.method, headers: request.headers, ...(request.body ? { body: request.body } : {}), redirect: 'manual', signal: request.signal }) } : {}),
         ...(options.resolve ? { resolve: options.resolve } : {})
       })
@@ -126,6 +133,8 @@ export function createBridge(options: BridgeOptions): Hono {
         await countPluginRefusal(options.ctx.db, plugin, 'capability.network')
         return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason))
       }
+      // The host's breaker is open (decision 0047): a 503 with when SHADE calls it again, as a trusted plugin's throw says.
+      if (error instanceof OutboundFailure && error.reason === 'open' && error.retryAt !== null) return unavailable(error.message, error.retryAt)
       if (error instanceof OutboundFailure && error.reason === 'size') return refuse('VALIDATION', 'The answer is larger than 5 MB')
       if (error instanceof OutboundFailure && error.reason === 'timeout') return refuse('VALIDATION', 'The request took longer than 10 seconds')
       return refuse('VALIDATION', 'The request failed')

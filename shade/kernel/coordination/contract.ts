@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CoordinationPorts, ShadeMessage } from '../ports.ts'
+import { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_MAX_OPEN_MS } from './breakers.ts'
 
 /*
  * The contract every implementation of the ports for work in flight keeps (decision 0003 point 3; plugin platform
@@ -194,6 +195,28 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(retried).toMatchObject({ id, attempt: 2, payload: { n: 1 }, enqueuedAt: job!.enqueuedAt })
     }))
 
+    it('postpones a job without raising its attempt, and keeps when that began through later retries', run(async ({ ports: { queue }, wait }) => {
+      const id = await queue.add('q', { n: 1 })
+      const [job] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      expect(job!.postponedSince).toBeUndefined()
+      await queue.postpone('q', job!, TTL)
+      expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 1, claimed: 0 })
+      await wait(TTL * 1.5)
+      const [postponed] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      expect(postponed).toMatchObject({ id, attempt: 1, payload: { n: 1 } })
+      const since = postponed!.postponedSince!
+      expect(since).toBeGreaterThan(0)
+      // Postponed again: the first time stays.
+      await queue.postpone('q', postponed!, TTL)
+      await wait(TTL * 1.5)
+      const [again] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      expect(again).toMatchObject({ id, attempt: 1, postponedSince: since })
+      await queue.retry('q', again!, TTL)
+      await wait(TTL * 1.5)
+      const [retried] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      expect(retried).toMatchObject({ id, attempt: 2, postponedSince: since })
+    }))
+
     it('keeps one job per dedupe key until it is acked', run(async ({ ports: { queue } }) => {
       const id = await queue.add('q', { n: 1 }, { dedupeKey: 'order-7' })
       expect(await queue.add('q', { n: 2 }, { dedupeKey: 'order-7' })).toBe(id)
@@ -291,6 +314,63 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(await counters.hit('k', { limit: 1, windowMs: 60_000 })).toMatchObject({ count: 2, allowed: false })
       await counters.reset('k')
       expect(await counters.hit('k', { limit: 1, windowMs: 60_000 })).toMatchObject({ count: 1, allowed: true })
+    }))
+  })
+
+  describe(`the breakers of ${name}`, () => {
+    /*
+     * The open times are SHADE's (30 seconds and up), too long to wait for on Redis: these cases check what opens,
+     * what closes and the times given. The probe and the doubling are run with a test clock on the memory ports
+     * (`shade/test/kernel/coordination/breakers.test.ts`).
+     */
+    const fail = { ok: false, probe: false, note: 'timeout' }
+    const answer = { ok: true, probe: false }
+    /** The open time, measured from when it opened (each implementation's own clock). */
+    const opensFor = (view: { retryAt: number | null, since: number | null }, wait = BREAKER_FIRST_OPEN_MS) => {
+      const time = view.retryAt! - view.since!
+      expect(time).toBeGreaterThanOrEqual(wait)
+      expect(time).toBeLessThanOrEqual(Math.round(wait * (1 + BREAKER_JITTER)))
+    }
+
+    it('opens at five failures that are half the calls or more, and then refuses until its time', run(async ({ ports: { breakers } }) => {
+      for (let i = 0; i < 6; i++) await breakers.record('payments:api.mollie.com', answer)
+      for (let i = 0; i < 5; i++) expect(await breakers.record('payments:api.mollie.com', fail)).toMatchObject({ state: 'closed', opened: false })
+      // Five of eleven is less than half: still closed. The sixth failure makes it half.
+      const opened = await breakers.record('payments:api.mollie.com', fail)
+      expect(opened).toMatchObject({ state: 'open', opened: true })
+      opensFor(opened)
+      expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: false, retryAt: opened.retryAt })
+      // A call that went out before it opened and fails late changes nothing.
+      expect(await breakers.record('payments:api.mollie.com', fail)).toMatchObject({ state: 'open', retryAt: opened.retryAt, opened: false })
+      // Other keys are their own.
+      expect(await breakers.admit('plugin:shop:api.mollie.com', 10_000)).toEqual({ allowed: true, probe: false })
+    }))
+
+    it('never opens on answers, and closes on one', run(async ({ ports: { breakers } }) => {
+      for (let i = 0; i < 20; i++) expect(await breakers.record('webhooks:hooks.example.com', answer)).toMatchObject({ state: 'closed' })
+      for (let i = 0; i < 5; i++) await breakers.record('webhooks:down.example.com', fail)
+      expect((await breakers.admit('webhooks:down.example.com', 10_000)).allowed).toBe(false)
+      expect(await breakers.record('webhooks:down.example.com', answer)).toEqual({ state: 'closed', retryAt: null, since: null, opened: false })
+      expect(await breakers.admit('webhooks:down.example.com', 10_000)).toEqual({ allowed: true, probe: false })
+    }))
+
+    it('stays open as long as a 429 asks, up to five minutes', run(async ({ ports: { breakers } }) => {
+      let last = await breakers.record('email:api.brevo.com', { ...fail, note: '429', retryAfterMs: 120_000 })
+      for (let i = 0; i < 4; i++) last = await breakers.record('email:api.brevo.com', { ...fail, note: '429', retryAfterMs: 120_000 })
+      expect(last.state).toBe('open')
+      expect(last.retryAt! - last.since!).toBe(120_000)
+      for (let i = 0; i < 5; i++) last = await breakers.record('email:smtp.example.com:587', { ...fail, note: '429', retryAfterMs: 3_600_000 })
+      expect(last.retryAt! - last.since!).toBe(BREAKER_MAX_OPEN_MS)
+    }))
+
+    it('keeps at most a group\'s limit of keys, dropping the least used', run(async ({ ports: { breakers } }) => {
+      const group = { name: 'plugin:shop', limit: 2 }
+      for (let i = 0; i < 5; i++) await breakers.record('plugin:shop:a.example.com', { ...fail, group })
+      expect((await breakers.admit('plugin:shop:a.example.com', 10_000)).allowed).toBe(false)
+      await breakers.record('plugin:shop:b.example.com', { ...answer, group })
+      await breakers.record('plugin:shop:c.example.com', { ...answer, group })
+      // a was used least recently: forgotten, so it no longer refuses.
+      expect(await breakers.admit('plugin:shop:a.example.com', 10_000)).toEqual({ allowed: true, probe: false })
     }))
   })
 

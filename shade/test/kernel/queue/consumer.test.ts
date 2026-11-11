@@ -3,7 +3,8 @@ import { setFeatureSwitch } from '../../../kernel/features.ts'
 import { setMaintenance } from '../../../kernel/maintenance.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { QueuedJob } from '../../../kernel/ports.ts'
-import { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue } from '../../../kernel/queue/consumer.ts'
+import { QUEUE_POLL_MS, QUEUE_POSTPONE_MAX_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue } from '../../../kernel/queue/consumer.ts'
+import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
 
 /*
  * The queue consumer (decision 0010 point 19) on the memory queue and a test clock: jobs run and are acked, a failing
@@ -142,6 +143,45 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     // Capped at an hour, with up to 20 % jitter on top.
     expect(retryDelay(60_000, 20, () => 0)).toBe(3_600_000)
     expect(retryDelay(60_000, 1, () => 0.5)).toBe(66_000)
+    await consumer.stop()
+  })
+
+  it('puts a job that met an open breaker back until its time, its try not counted, for at most a day (decision 0047)', async () => {
+    const tries: number[] = []
+    const gaveUp: unknown[] = []
+    let open = true
+    const { clock, ports, settled, queue, consumer } = setup({
+      retries: 1,
+      handle: async (job) => {
+        tries.push(job.attempt)
+        // Wrapped by the work that called out, as a plugin's code may.
+        if (open) throw new Error('the delivery could not go out', { cause: new OutboundFailure('open', 'hooks.example.com', 'open', clock.now() + 30_000) })
+      },
+      giveUp: async (_job, error) => void gaveUp.push(error)
+    })
+    await ports.queue.add('test.jobs', { n: 1 })
+    consumer.start([queue])
+    await clock.advance(0)
+    // Waits until the breaker's time, as often as it takes, never using up its single retry.
+    for (let i = 0; i < 5; i++) await clock.advance(30_000)
+    expect(tries).toEqual([1, 1, 1, 1, 1, 1])
+    expect(gaveUp).toEqual([])
+    expect(settled).toEqual([])
+    open = false
+    await clock.advance(30_000)
+    expect(tries.at(-1)).toBe(1)
+    expect(settled).toHaveLength(1)
+
+    // After a day of waiting, tries count again: a host gone for good still ends in giveUp.
+    open = true
+    tries.length = 0
+    await ports.queue.add('test.jobs', { n: 2 })
+    consumer.wake()
+    await clock.advance(0)
+    await clock.advance(QUEUE_POSTPONE_MAX_MS)
+    await clock.advance(QUEUE_POLL_MS * 20)
+    expect(tries.at(-1)).toBe(2)
+    expect(gaveUp).toHaveLength(1)
     await consumer.stop()
   })
 

@@ -1,4 +1,5 @@
 // Every feature's manifest part, as the API loads them (decision 0004).
+import { OutboundFailure } from '../../../../kernel/outbound-errors.ts'
 import * as tables from '../../../../exports/tables.ts'
 import '../../../../exports/manifest-parts.ts'
 // The capability check the API runs (a plugin without `payments` is refused), as the plugin manager registers it.
@@ -128,6 +129,19 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     const payments = await listPayments(context(), {})
     expect(payments.items).toMatchObject([{ source: 'shop', reference: 'order-1', amountCents: 2550, status: 'open', mode: 'test' }])
     await expect(listPayments(context('editor'), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('says payments are not available while Mollie\'s breaker is open, and starts the same payment once it is back (decision 0047)', async () => {
+    const create = fake.provider.createPayment
+    fake.provider.createPayment = async () => {
+      throw new OutboundFailure('open', 'api.mollie.com', 'SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:32 UTC', Date.now() + 30_000)
+    }
+    await expect(checkout()).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'payments.errors.unavailable', params: { host: 'api.mollie.com' } })
+    // Nothing reached Mollie: the payment is not failed.
+    expect((await listPayments(context(), {})).items.map(item => item.status)).not.toContain('failed')
+    fake.provider.createPayment = create
+    expect((await checkout()).checkoutUrl).toMatch(/^https:\/\/mollie\.test\/checkout\//)
+    expect(fake.created).toHaveLength(1)
   })
 
   it('follows the provider on webhooks and tells the plugin each change once, as the plugin itself', async () => {

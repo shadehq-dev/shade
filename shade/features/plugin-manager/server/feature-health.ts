@@ -1,3 +1,4 @@
+import type { ScheduleRun } from '../../../kernel/schedules/scheduler.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isOptionalFeature, knownFeatures } from '../../../kernel/features.ts'
@@ -50,8 +51,8 @@ async function measureAll(db: DbOrTx, cache: Cache | undefined, schedules: Featu
     const errorsFrom = Math.max(hourOf(now).getTime() - HOUR_MS, resumedAt ? hourOf(resumedAt).getTime() + HOUR_MS : 0)
     const jobsFrom = Math.max(now.getTime() - FAILED_JOBS_WINDOW_MS, resumedAt?.getTime() ?? 0)
     const runs = await Promise.all(schedules.filter(schedule => schedule.feature === feature).map(async (schedule) => {
-      const run = await cache?.get<{ ok: boolean, at: number }>(scheduleRunKey(schedule.name)).catch(() => null)
-      return { schedule: schedule.name, lastRun: run ? { ok: run.ok, at: new Date(run.at).toISOString() } : null }
+      const run = await cache?.get<ScheduleRun>(scheduleRunKey(schedule.name)).catch(() => null)
+      return { schedule: schedule.name, lastRun: run ? { ok: run.ok, ...(run.waited ? { waited: true as const } : {}), at: new Date(run.at).toISOString() } : null }
     }))
     const errors = errorHours.filter(entry => entry.feature === feature && entry.hour.getTime() >= errorsFrom).reduce((sum, entry) => sum + entry.count, 0)
     const failedJobs = await failedJobsOfFeature(db, feature, new Date(jobsFrom))

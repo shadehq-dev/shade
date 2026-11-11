@@ -1,6 +1,7 @@
 # 0047 — Circuit breakers for outside services
 
-**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+**Status: Accepted** (11 November 2026; proposed the same day). Built in part (11 November 2026): the breakers and
+what waits for them (see *As built*); the admin's list, the alert rule and the metrics are the second pull request. Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
 (point 5: Redis holds nothing that cannot be rebuilt), [0008](0008-one-capabilities-declaration.md) (point 3: one way
 out for plugins), [0010](0010-services-shade-gives-plugins.md) (points 20 and 23: outgoing webhooks, plugin health),
 [0026](0026-later-work-on-one-queue.md) (one queue), [0032](0032-features-as-locked-boxes.md) (point 6: a fault boundary
@@ -116,15 +117,15 @@ not answer "is Mollie down right now?", and it should not pause the shop because
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| One plugin tripping a shared breaker for others | Keys per owner and host: a plugin's failures open only its own key (point 3) | to be built |
-| An attacker forcing a breaker open | Only timeouts, connection errors, 5xx and 429 count, never a 4xx (point 4); a visitor cannot choose core's hosts, and Mollie's open webhook only re-fetches by id, so a bad id is a 404; 5 failures and half the calls; open 30 seconds and only that key; request rate limits (0003) cap the calls | to be built |
-| A webhook endpoint answering 500 to make SHADE stop | It stops only that host's key; deliveries wait and are not lost (point 8) | to be built |
+| One plugin tripping a shared breaker for others | Keys per owner and host: a plugin's failures open only its own key (point 3) | `shade/test/kernel/breaker.test.ts`; `shade/test/kernel/outbound.test.ts` |
+| An attacker forcing a breaker open | Only timeouts, connection errors, 5xx and 429 count, never a 4xx (point 4); a visitor cannot choose core's hosts, and Mollie's open webhook only re-fetches by id, so a bad id is a 404; 5 failures and half the calls; open 30 seconds and only that key; request rate limits (0003) cap the calls | `shade/test/kernel/breaker.test.ts`; `shade/kernel/coordination/contract.ts` (memory and Redis); `shade/test/features/payments/server/providers/mollie.test.ts` (404s never open it) |
+| A webhook endpoint answering 500 to make SHADE stop | It stops only that host's key; deliveries wait and are not lost (point 8) | `shade/test/features/webhooks/server/webhooks.test.ts`; `shade/test/kernel/queue/consumer.test.ts` |
 | A breaker hiding a real outage | The `outside-service` alert after 10 minutes; the admin's list; the metrics | to be built |
-| Probes all at once after an outage | One probe at a time on a lease; jitter on the open time | to be built |
-| Postponed jobs piling up forever | Tries count again after 24 hours; queue depth and oldest job's age are already metrics (0033) | to be built |
-| Redis lost or down | In-memory fallback, calls go out (point 6); nothing that cannot be rebuilt (0003 point 5) | to be built |
+| Probes all at once after an outage | One probe at a time on a lease; jitter on the open time | `shade/test/kernel/coordination/breakers.test.ts` |
+| Postponed jobs piling up forever | Tries count again after 24 hours; queue depth and oldest job's age are already metrics (0033) | `shade/test/kernel/queue/consumer.test.ts`; `shade/kernel/coordination/contract.ts` (memory and Redis) |
+| Redis lost or down | In-memory fallback, calls go out (point 6); nothing that cannot be rebuilt (0003 point 5) | `shade/test/kernel/breaker.test.ts` (fails open) |
 | A double payment after a fast failure | The open error comes before any call; the payment's idempotency key is unchanged (`payments.ts`) | the existing payment tests, and `e2e/fake-mollie.ts` for the breaker |
-| The breaker leaking a secret | The key, the list, the logs and metrics hold the host only, never a path or query (`targetOf`, `hostOf`) | to be built |
+| The breaker leaking a secret | The key, the list, the logs and metrics hold the host only, never a path or query (`targetOf`, `hostOf`) | `shade/test/kernel/breaker.test.ts` (the key holds the host only) |
 
 ## Consequences
 - An outage costs one timeout per container role per window, then fast answers, instead of a timeout per call.
@@ -151,6 +152,62 @@ Dimitri accepted every proposed answer on 11 November 2026.
 - Declined: a library such as opossum. A new dependency for a small piece of code, and it keeps its state per process rather than shared in Redis.
 - Kept apart: a breaker never feeds 0032's feature pause, so an outside outage never pauses a feature.
 
+## As built (11 November 2026)
+
+The first of two pull requests: points 1 to 9 and 13. The admin's list and "Try now" (point 10), the alert rule (point
+11, 0019's amendment), the metrics and the span's `breaker` attribute (point 12, 0033's amendment), and the open breaker
+on a plugin's card follow in the second. No migration: the state is in Redis. Where the code is: `shade/kernel/breaker.ts`
+and the READMEs of email, payments, media, webhooks, forms, publishing and errors. Choices the record did not settle:
+
+1. **Where it lives.** The rules and the in-memory breakers are `shade/kernel/coordination/breakers.ts`; the Redis
+   driver runs the same rules in two Lua scripts (`apps/api/src/redis/breakers.ts`, `scripts.ts`), the numbers passed in
+   from the kernel; one contract suite (`shade/kernel/coordination/contract.ts`) holds both. `throughBreaker`, the local
+   cache and the fallback are `shade/kernel/breaker.ts`. `OutboundFailure` and `OutboundRefusal` moved to
+   `shade/kernel/outbound-errors.ts` (re-exported where they were) so the breaker needs no connection code.
+2. **The shared breakers are set once at start** (`useBreakers`, `bootstrap/start.ts`, and in each plugin process's
+   thread), as Dimitri chose on 11 November 2026; until then, and in tests, each process has its own in memory.
+   `guardedFetch` requires an `owner`; the key's host is the address's host with its port (`smtp.example.com:587`), and a
+   call that follows redirects counts for the first host.
+3. **What a call is.** It is counted when it ends. A 4xx (and a 501) is an answer and counts as a call in the window; an
+   answer over 5 MB is an answer too. A refusal by the rules, a call the caller stopped and a breaker's own refusal are
+   not counted at all. SMTP is judged by `judgeSmtp`: no connection, a time-out or a 421 is a failure, any other SMTP
+   answer (a refused recipient, a wrong password) the server up.
+4. **The window is fixed**, 60 seconds from its first call, as the rate limits' counters are, not sliding.
+5. **Open and half-open.** The open time is `min(30 s × 2^(n−1), 5 min)` plus up to 20 % jitter, n the opens in this
+   stretch; a 429's `Retry-After` (seconds or a date) when longer, up to 5 minutes. The probe's turn is the call's own
+   timeout (10 seconds for `guardedFetch` and Mollie, 15 for Brevo, 30 for SMTP, three times 30 for S3). Only the probe's
+   failure opens it again and doubles the time; a call that left before it opened and fails late changes nothing; any
+   success closes it and clears the counts. `since` stays the start of the stretch through reopenings.
+6. **What a container knows.** It refuses on its own only for a breaker it has seen open (through its own call's count or
+   a refused admit), until that time; a container that has not seen it learns on its next call. So an outage costs one
+   call per container role, as *Consequences* says.
+7. **Redis does not answer**: the step runs on the process's own breakers in memory, and a warning is logged at most once
+   a minute.
+8. **Kept while quiet**: a closed breaker with its window, an open one 15 minutes after its time; a plugin's index of keys
+   (a sorted set by last use) expires with them.
+9. **The words.** "SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:32 UTC": the time
+   in UTC, since the server does not know the reader's time zone.
+10. **Requests.** An open failure, thrown as such, in an error's causes, or as a service's UNAVAILABLE around it
+    (`breakerUnavailable`), is answered 503 with `Retry-After` in whole seconds and the key
+    `common.errors.outsideServiceOpen` (or the service's own, `payments.errors.unavailable`), and is recorded in no error
+    log. An untrusted plugin's `fetch` gets a 503 with `Retry-After` and `{ error: { code: 'UNAVAILABLE', reason: 'open',
+    retryAt } }`, not counted as a refusal.
+11. **Payments.** `createCheckout` leaves the payment as it was (not `failed`), so the same idempotency key starts it once
+    Mollie is back.
+12. **The queue.** `postpone` keeps the attempt and sets `postponedSince` the first time; it is kept through later retries,
+    so once a day has passed every open counts as a try. The wait is until the breaker's time, at least a second. The
+    job counter gains the outcome `postponed`. The test and console runner (`runQueuedJobs`) never gives up a job for an
+    open breaker either.
+13. **Delivery rows.** A webhook delivery or a form delivery that met an open breaker goes back to `queued` with its
+    attempt count as it was; a queued email's log entry keeps its attempts. A form submission an admin sends again by
+    hand is not queued work: an open breaker there is a failed try, as before.
+14. **Schedules.** A run that met an open breaker is `{ ok: true, waited: true }` for health (no failure), the outcome
+    `waited` in `shade_schedule_runs_total`, and no error.
+15. **Build hooks** are not retried (as before): an open breaker fails the rebuild at once with its words.
+16. **The SDK.** `OutboundFailureReason` gains `open` and `OutboundFailure` a `retryAt`, with a release note
+    (`plugin-sdk/contract.json`).
+
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
+- 11 November 2026: built in part (the breakers and what waits for them).

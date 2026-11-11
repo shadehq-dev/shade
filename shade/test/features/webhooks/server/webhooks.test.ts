@@ -1,4 +1,7 @@
 // What the delivery log keeps about people is registered with the services (as in the API).
+import { postWebhook } from '../../../../kernel/post-webhook.ts'
+import { webhookRedirectMessage } from '../../../../kernel/webhook-addresses.ts'
+import { useBreakers } from '../../../../kernel/breaker.ts'
 import '../../../../features/team/server/kept-data.ts'
 // The capability check the API runs (a plugin without `webhooks` is refused), as the plugin manager registers it.
 import '../../../../features/plugin-manager/server/capabilities.ts'
@@ -84,6 +87,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     received.length = 0
     answer = 200
     gate = null
+    useBreakers(null)
     setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
     for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.db.delete(table)
   })
@@ -178,7 +182,11 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
     // Not something to send again while it waits for its next try.
     await expect(resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
-    for (let attempt = 2; attempt <= WEBHOOK_RETRIES + 1; attempt++) await runQueuedJobs(ctx(), attempt)
+    // The tries are minutes apart, each past the time an open breaker waits (decision 0047): fresh breakers stand for that.
+    for (let attempt = 2; attempt <= WEBHOOK_RETRIES + 1; attempt++) {
+      useBreakers(null)
+      await runQueuedJobs(ctx(), attempt)
+    }
     ;[delivery] = (await listWebhookDeliveries(ctx(), endpoint.id)).items
     expect(delivery).toMatchObject({ status: 'failed', attempts: WEBHOOK_RETRIES + 1 })
     expect(received).toHaveLength(WEBHOOK_RETRIES + 1)
@@ -194,6 +202,21 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'delivered', attempts: 1 })
     expect(await failedWebhooksOf(test.db, 'shop')).toBe(0)
     expect((await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'webhooks.resend')))).toHaveLength(1)
+  })
+
+  it('leaves a delivery waiting, its try not counted and nothing logged, while the address\'s breaker is open (decision 0047)', async () => {
+    const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
+    await send('order.paid', { id: 'o1' })
+    const [queued] = await test.db.select().from(tables.webhookDeliveries)
+    // The host failed five times for other deliveries: its breaker is open.
+    answer = 503
+    for (let i = 0; i < 5; i++) await postWebhook('https://hooks.example/other', { owner: 'webhooks', redirectMessage: webhookRedirectMessage, resolve: async () => ['203.0.113.10'], send: async () => new Response('', { status: 503 }) })
+    const open = await webhookQueue.handle(ctx(null), { deliveryId: queued!.id }, { attempt: 1, last: true, signal: new AbortController().signal }).catch((error: unknown) => error)
+    expect(open).toMatchObject({ name: 'OutboundFailure', reason: 'open', target: 'hooks.example' })
+    expect(received).toEqual([])
+    expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'queued', attempts: 0 })
+    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    expect(await failedWebhooksOf(test.db, 'shop')).toBe(0)
   })
 
   it('lets a try that was cut off and finished late change nothing once its delivery was claimed again', async () => {

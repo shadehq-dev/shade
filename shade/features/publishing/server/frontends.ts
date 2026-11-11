@@ -114,7 +114,7 @@ export async function rebuildFrontends(db: DbOrTx, network: OutboundSeams = {}, 
   const rows = await db.select().from(frontendsTable).where(isNotNull(frontendsTable.buildHookUrl)).catch(() => [])
   await Promise.all(rows.map(async (row) => {
     // Another site's build hook is somewhere on the internet, never inside the server's own network.
-    const { ok, error } = await postWebhook(row.buildHookUrl!, { ...network, redirectMessage: buildHookRedirectMessage })
+    const { ok, error } = await postWebhook(row.buildHookUrl!, { ...network, owner: 'publishing', redirectMessage: buildHookRedirectMessage })
     await db.update(frontendsTable).set({ lastRebuildAt: new Date(), lastRebuildOk: ok, lastRebuildError: error }).where(eq(frontendsTable.id, row.id)).catch(() => {})
     if (!ok && onFailure) await onFailure(row.name, error ?? 'The build hook failed').catch(() => {})
   }))

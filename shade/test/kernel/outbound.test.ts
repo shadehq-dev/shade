@@ -2,7 +2,8 @@ import { createServer as createHttpsServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { gzipSync } from 'node:zlib'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { useBreakers } from '../../kernel/breaker.ts'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls.ts'
 import { isInternalAddress } from '../../kernel/internal-networks.ts'
 import { recordSpans } from '../testing/trace.ts'
@@ -61,6 +62,8 @@ describe('isInternalAddress', () => {
 describe('guardedFetch (decision 0008 point 3)', () => {
   let server: Server
   let port = 0
+  // Each case with fresh breakers: a failing host in one case does not stop the next one's calls.
+  beforeEach(() => useBreakers(null))
   /** Requests the local server saw: method, path, host and authorization header. */
   const seen: { method: string, path: string, host: string, authorization: string | null }[] = []
   const routes: Record<string, (request: IncomingMessage, response: ServerResponse) => void> = {
@@ -134,6 +137,7 @@ describe('guardedFetch (decision 0008 point 3)', () => {
   /** The seams: names resolve to `answers` (a public address by default), and every checked address dials the local server. */
   const dialed: string[] = []
   const local = (answers: (host: string) => string[] = () => [PUBLIC]): OutboundOptions => ({
+    owner: 'tests',
     resolve: async host => answers(host),
     dial: (address) => {
       dialed.push(address)
@@ -155,6 +159,19 @@ describe('guardedFetch (decision 0008 point 3)', () => {
     } finally {
       recording.restore()
     }
+  })
+
+  it('stops calling a host whose breaker opened, per owner (decision 0047)', async () => {
+    const failures = local(() => [PUBLIC])
+    for (let i = 0; i < 5; i++) await failure(guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...failures, resolve: async () => [] }))
+    const before = seen.length
+    const open = await guardedFetch('https://api.example.test/ok', {}, onlyApi, failures).catch((error: unknown) => error)
+    expect(open).toBeInstanceOf(OutboundFailure)
+    expect(open).toMatchObject({ reason: 'open', target: 'api.example.test' })
+    expect((open as OutboundFailure).retryAt).toBeGreaterThan(Date.now())
+    expect(seen.length).toBe(before)
+    // Another owner's calls to the same host still go out.
+    expect((await guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...failures, owner: 'plugin:other' })).status).toBe(200)
   })
 
   it('calls an allowed host over https, checking its certificate against the host\'s name', async () => {

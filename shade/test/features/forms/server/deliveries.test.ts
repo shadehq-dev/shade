@@ -1,4 +1,5 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
+import { OutboundFailure } from '../../../../kernel/outbound-errors.ts'
 import '../../../../features/team/server/kept-data.ts'
 import { and, eq, isNull } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,6 +34,8 @@ const received: { plugin: string, actor: Actor | null, ctxPlugin: string | undef
 let failing = false
 /** While set, the leads handler waits for it before it answers (one that never settles: a handler that hangs). */
 let hold: Promise<void> | null = null
+/** While true, the leads handler meets its CRM's open breaker (decision 0047). */
+let breakerOpen = false
 /** Called each time the leads handler starts. */
 let started: () => void = () => {}
 const leads = definePlugin({
@@ -43,6 +46,7 @@ const leads = definePlugin({
     started()
     if (hold) await hold
     if (failing) throw new Error('The CRM is down')
+    if (breakerOpen) throw new Error('The CRM could not be called', { cause: new OutboundFailure('open', 'crm.example.com', 'open', Date.now() + 30_000) })
     received.push({ plugin: 'leads', actor: ctx.actor, ctxPlugin: ctx.plugin, submission })
   } }
 })
@@ -247,6 +251,23 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'hook', plugin: 'leads', scope: 'forms.onSubmission', message: 'The CRM is down' }])
     expect(await test.db.select().from(tables.queueOutbox).where(isNull(tables.queueOutbox.finishedAt))).toEqual([])
     expect(FORM_DELIVERY_RETRIES).toBe(4)
+  })
+
+  it('leaves a delivery waiting, its try not counted and nothing logged, while the plugin meets an open breaker (decision 0047)', async () => {
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    breakerOpen = true
+    try {
+      // Even on what would be its last try: the try does not count, so it is not given up.
+      await submit(id, 'Ann', LAST_TRY)
+      expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'queued', attempts: 0 }])
+      expect(await test.db.select().from(tables.errorLog)).toEqual([])
+      expect(await test.db.select().from(tables.queueOutbox).where(isNull(tables.queueOutbox.finishedAt))).toHaveLength(1)
+    } finally {
+      breakerOpen = false
+    }
+    await runQueuedJobs(ctx(), 1)
+    expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'delivered', attempts: 1 }])
   })
 
   it('answers the visitor before any plugin, and records a handler that never answers as failed after its timeout', async () => {

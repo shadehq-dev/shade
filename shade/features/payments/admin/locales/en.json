@@ -56,7 +56,8 @@
       "pluginsOwn": "Payments are a plugin's own: use the context SHADE gave the plugin's code",
       "notSetUp": "Payments are not set up",
       "neededByPlugin": "Payments are still needed by a plugin that takes payments: switch it off first",
-      "needsApiUrl": "Payments need this instance's public address. Ask whoever runs this instance to set it."
+      "needsApiUrl": "Payments need this instance's public address. Ask whoever runs this instance to set it.",
+      "unavailable": "Payments are not available just now. Try again in a few minutes."
     }
   }
 }

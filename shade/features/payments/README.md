@@ -15,7 +15,10 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
   `refundPayment`, `registerPaymentHandler`.
 - `shade/features/payments/server/providers/types.ts`: the `PaymentProvider` interface (`createPayment`,
   `getPayment`, `refund`, `parseWebhook`), so Stripe or others can be added.
-- `shade/features/payments/server/providers/mollie.ts`: Mollie API v2 over `fetch`, no SDK.
+- `shade/features/payments/server/providers/mollie.ts`: Mollie API v2 over `fetch`, no SDK, each call through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`),
+  owner `payments`. While it is open `createCheckout` answers UNAVAILABLE (`payments.errors.unavailable`, 503 with
+  `Retry-After`) and leaves the payment as it was, so the same idempotency key starts it once Mollie is back; a webhook
+  answers 503 and Mollie sends it again.
 - `shade/features/payments/server/payments.sql.ts`: the `payments` table. Settings live in `provider_settings`
   (`shade/features/providers/server/settings.ts`).
 - `shade/features/payments/admin/pages/payments.vue` and `admin/locales/{en,nl}.json`.
@@ -38,6 +41,9 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
 Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('payments')` heads the `/api/payments` group and the provider's webhook (`/api/v1/user/payments/webhook`), which answer 404; a plugin's call into it is refused with NOT_FOUND (`CapabilityDefinition.feature`). Its Payments screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0032 point 6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
+
+- Decision 0047: `shade/test/features/payments/server/payments.test.ts` (UNAVAILABLE while the breaker is open, the
+  payment not failed) and `providers/mollie.test.ts` (it opens on 503s, never on 404s).
 
 - `shade/features/payments/server/payments.test.ts` (Postgres): the key is sealed and test/live detected; editors
   are refused; one checkout per idempotency key, with the right webhook address; webhooks follow the provider and

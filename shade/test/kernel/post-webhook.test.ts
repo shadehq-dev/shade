@@ -7,6 +7,7 @@ import type { OutboundSeams } from '../../kernel/outbound.ts'
 import { buildHookRedirectMessage } from '../../features/publishing/shared/build-hooks.ts'
 import { isInternalAddress, postWebhook as post } from '../../kernel/post-webhook.ts'
 import { webhookRedirectMessage } from '../../kernel/webhook-addresses.ts'
+import { useBreakers } from '../../kernel/breaker.ts'
 
 /** A build hook's call, as the frontends make it. */
 const postWebhook = (url: string, options: Omit<Parameters<typeof post>[1], 'redirectMessage'>) => post(url, { ...options, redirectMessage: buildHookRedirectMessage })
@@ -26,6 +27,8 @@ const HTTPS = 'The webhook address must start with https://'
 describe('postWebhook', () => {
   let server: Server
   let port = 0
+  // Each case with fresh breakers: a failing host in one case does not stop the next one's calls.
+  beforeEach(() => useBreakers(null))
   /** What the local server received (method, path and query), and the addresses the connections were dialled for. */
   const seen: { method: string, path: string }[] = []
   const dialed: string[] = []
@@ -57,13 +60,23 @@ describe('postWebhook', () => {
   })
 
   /** The seams: names resolve to `answers` (a public address by default), and every checked address dials the local server. */
-  const local = (answers: (host: string) => string[] = () => [PUBLIC]): OutboundSeams => ({
+  const local = (answers: (host: string) => string[] = () => [PUBLIC]): OutboundSeams & { owner: string } => ({
+    owner: 'webhooks',
     resolve: async host => answers(host),
     dial: (address) => {
       dialed.push(address)
       return { host: '127.0.0.1', port }
     },
     ca: TEST_TLS_CERT
+  })
+
+  it('says when the host\'s breaker is open, and sends nothing (decision 0047)', async () => {
+    for (let i = 0; i < 5; i++) expect(await postWebhook('https://deploy.example.test/status/500', local())).toMatchObject({ ok: false, status: 500 })
+    const sent = seen.length
+    const result = await postWebhook('https://deploy.example.test/hook', local())
+    expect(result).toMatchObject({ ok: false, status: null, open: { reason: 'open', target: 'deploy.example.test' } })
+    expect(result.error).toMatch(/^SHADE stopped calling deploy\.example\.test after repeated failures; it tries again at \d\d:\d\d UTC$/)
+    expect(seen.length).toBe(sent)
   })
 
   it('posts over https and reports the status only', async () => {

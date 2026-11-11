@@ -29,6 +29,7 @@
       "conflict": "Dit botst met een andere wijziging",
       "rateLimited": "Te veel verzoeken. Probeer het later opnieuw.",
       "serviceUnavailable": "Even niet beschikbaar. Probeer het zo opnieuw.",
+      "outsideServiceOpen": "SHADE belt {host} even niet meer na herhaalde fouten. Het probeert het over een paar minuten opnieuw.",
       "internal": "Er ging iets mis op de server",
       "required": "Verplicht",
       "expectedNumber": "Verwacht een getal",

@@ -1,8 +1,11 @@
+import { throughBreaker } from '../../../../kernel/breaker.ts'
 import { validation } from '../../../../kernel/errors.ts'
 import { signS3Request, uriEncode } from './s3-signing.ts'
 import type { FilesDriver } from './types.ts'
 
 export interface S3FilesOptions {
+  /** Who calls, for the bucket's circuit breaker (decision 0047): `media` or `backups`. */
+  owner: 'media' | 'backups'
   bucket: string
   region: string
   /** Custom endpoint for S3-compatible services (MinIO, R2, Scaleway, Hetzner). */
@@ -89,8 +92,13 @@ export function createS3Requester(options: S3FilesOptions): S3Requester {
     return url
   }
 
-  async function request(method: string, key: string | null, action: string, init: S3RequestInit = {}): Promise<Response> {
+  /** A request through the owner's breaker for the bucket's host, its three attempts counted as one call (decision 0047). */
+  function request(method: string, key: string | null, action: string, init: S3RequestInit = {}): Promise<Response> {
     const url = addressOf(key === null ? '' : objectKey(key), init.query)
+    return throughBreaker(options.owner, url, () => attempts(url, method, key, action, init), { timeoutMs: (init.timeoutMs ?? TIMEOUT_MS) * ATTEMPTS })
+  }
+
+  async function attempts(url: URL, method: string, key: string | null, action: string, init: S3RequestInit): Promise<Response> {
     const { body, headers = {}, signal } = init
     const named = key ?? 'the bucket'
     let last: unknown
