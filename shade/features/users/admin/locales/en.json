@@ -64,7 +64,8 @@
       "given": "Role given",
       "taken": "Role taken away",
       "failed": "Could not change the roles",
-      "noPlugins": "No installed plugin has user roles."
+      "noPlugins": "No installed plugin has user roles.",
+      "id": "Role id: {id}"
     },
     "errors": {
       "noUserRole": "The {plugin} plugin has no user role \"{role}\"",

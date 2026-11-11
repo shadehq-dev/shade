@@ -241,16 +241,24 @@ const columns = computed<TableColumn<ServiceView>[]>(() => [
         icon="i-lucide-info"
         color="neutral"
         variant="subtle"
-        :description="t('services.info')"
-      />
+      >
+        <template #description>
+          <p>{{ t('services.info') }}</p>
+          <TechnicalDetails>{{ t('services.infoTechnical') }}</TechnicalDetails>
+        </template>
+      </UAlert>
       <UAlert
         v-if="hostNote?.kind === 'none'"
         icon="i-lucide-server-off"
         color="warning"
         variant="subtle"
-        :description="t('services.host.noHost')"
         data-testid="services-no-host"
-      />
+      >
+        <template #description>
+          <p>{{ t('services.host.noHost') }}</p>
+          <TechnicalDetails>{{ t('services.host.noHostTechnical') }}</TechnicalDetails>
+        </template>
+      </UAlert>
       <UAlert
         v-else-if="hostNote?.kind === 'unreachable'"
         icon="i-lucide-server-crash"

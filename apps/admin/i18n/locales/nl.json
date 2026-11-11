@@ -59,7 +59,8 @@
     "validation": {
       "required": "Verplicht",
       "invalid": "Geen geldige waarde"
-    }
+    },
+    "technicalDetails": "Technische details"
   },
   "app": {
     "userMenu": {
@@ -203,8 +204,96 @@
     },
     "backgroundWork": {
       "title": "Achtergrondwerk draait niet: geen container met de containerrol worker antwoordt",
-      "description": "Gepland publiceren, bewaartermijnen, nieuwe e-mailpogingen en de planningen van plugins wachten tot er een container met de containerrol worker (SHADE_API_ROLE=worker) draait. Vraag wie deze omgeving beheert er een te starten.",
-      "lastSeen": "De laatste hartslag kwam binnen op {at}, van {worker}."
+      "description": "Gepland publiceren, bewaartermijnen, nieuwe e-mailpogingen en de planningen van plugins wachten tot er een worker draait. Vraag wie deze omgeving beheert er een te starten.",
+      "lastSeen": "De laatste hartslag kwam binnen op {at}, van {worker}.",
+      "technical": "Een worker is een container met de containerrol worker: SHADE_API_ROLE=worker."
+    },
+    "permissions": {
+      "areas": {
+        "content": "Content (gepubliceerde content en gedeelde onderdelen: layout, instellingen, statistieken)",
+        "media": "Media",
+        "theme": "Thema",
+        "settings": "Instellingen",
+        "rebuild": "Opnieuw bouwen",
+        "build": "Builds",
+        "redirects": "Doorverwijzingen",
+        "releases": "Releases",
+        "plugins": "Plugins",
+        "audit": "Auditlog",
+        "errors": "Foutenlog",
+        "private": "Persoonsgegevens",
+        "email": "E-mail",
+        "team": "Team",
+        "tokens": "API-tokens",
+        "roles": "Rollen",
+        "users": "Gebruikers",
+        "services": "Klantservices",
+        "calendars": "Agenda’s",
+        "forms": "Formulieren",
+        "payments": "Betalingen",
+        "privacy": "Privacy",
+        "publishing": "Publiceren",
+        "retention": "Bewaartermijnen",
+        "reviews": "Reviews",
+        "webhooks": "Webhooks",
+        "protection": "Beveiliging",
+        "ai": "AI"
+      },
+      "verbs": {
+        "read": "Bekijken",
+        "create": "Aanmaken",
+        "update": "Bewerken",
+        "publish": "Publiceren",
+        "delete": "Verwijderen",
+        "upload": "Uploaden",
+        "trigger": "Nu opnieuw bouwen",
+        "report": "Builds melden (buildtoken)",
+        "manage": "Beheren",
+        "request": "Opnieuw bouwen aanvragen",
+        "send": "Versturen",
+        "add": "Toevoegen",
+        "remove": "Weghalen",
+        "enable": "Aanzetten",
+        "disable": "Uitzetten",
+        "settings": "Instellingen wijzigen",
+        "login": "Aanmelding",
+        "login-failed": "Mislukte aanmelding",
+        "logout": "Afmelding",
+        "password": "Wachtwoord gewijzigd",
+        "security": "Beveiliging gewijzigd",
+        "purge": "Opruimen",
+        "alert": "Melding",
+        "submit": "Insturen",
+        "find": "Zoeken",
+        "erase": "Wissen",
+        "export": "Exporteren",
+        "export-own": "Eigen gegevens exporteren",
+        "rate-limited": "Te veel verzoeken",
+        "refund": "Terugbetalen",
+        "connect": "Koppelen",
+        "disconnect": "Ontkoppelen",
+        "resend": "Opnieuw versturen",
+        "approve": "Goedkeuren",
+        "revoke": "Intrekken",
+        "register": "Registreren",
+        "start": "Starten",
+        "stop": "Stoppen",
+        "schedule": "Inplannen",
+        "unschedule": "Planning weghalen",
+        "send-back": "Terugsturen",
+        "withdraw": "Terugtrekken",
+        "roles": "Rollen geven",
+        "confirm": "Bevestigen",
+        "install": "Installeren",
+        "uninstall": "Verwijderen",
+        "restart": "Herstarten",
+        "hours": {
+          "update": "Openingstijden bewerken"
+        },
+        "submissions": {
+          "delete": "Inzendingen verwijderen"
+        }
+      }
     }
   },
   "api": {

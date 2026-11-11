@@ -12,6 +12,7 @@ import type { Paginated } from '../../../../kernel/common'
 
 definePageMeta({ can: 'tokens.read' })
 const { t } = useI18n()
+const nameOf = useActionLabel()
 useSeoMeta({ title: () => t('team.tokens.title') })
 
 const UBadge = resolveComponent('UBadge')
@@ -134,7 +135,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
       // An automation token's actions (decision 0006 point 12): how many, each one on hover.
       if (row.original.kind === 'automation') {
         const actions = row.original.actions ?? []
-        return h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { 'class': 'text-xs text-muted', 'title': actions.join(', '), 'data-testid': 'token-actions' }, t('team.tokens.actionCount', actions.length))])
+        return h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { 'class': 'text-xs text-muted', 'title': actions.map(action => nameOf(action).label).join(', '), 'data-testid': 'token-actions' }, t('team.tokens.actionCount', actions.length))])
       }
       return grants.length ? h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { class: 'text-xs text-muted' }, grants.map(([slug, access]) => `${useCollections().bySlug.get(slug)?.labels.plural ?? slug}: ${t(`team.tokens.access.${access}`)}`).join(', '))]) : badge
     }

@@ -122,7 +122,7 @@
       "title": "Vertrouwde plugins",
       "help": "Serverpakketten ondertekend met een sleutel die deze installatie vertrouwt, zoals de plugins van SHADE zelf en die voor jou gemaakt zijn. Ze werken als SHADE zelf en gaan in na een herstart.",
       "install": "Serverpakket installeren",
-      "noKeys": "Voor deze installatie zijn geen vertrouwde sleutels ingesteld (SHADE_TRUSTED_PLUGIN_KEYS), dus er kan geen serverpakket worden geïnstalleerd.",
+      "noKeys": "Voor deze omgeving zijn geen vertrouwde sleutels ingesteld, dus er kan geen serverpakket worden geïnstalleerd. Vraag wie deze omgeving beheert er een toe te voegen.",
       "tooLarge": "Het serverpakket is groter dan 10 MB",
       "notAPackage": "Dit is geen SHADE-serverpakket",
       "installed": "{name} is geïnstalleerd. Het werkt na een herstart.",
@@ -200,7 +200,8 @@
       },
       "approvedBy": "Goedgekeurd door {name} op {date}",
       "approvedByUnknown": "Goedgekeurd op {date}",
-      "revoked": "Goedkeuring ingetrokken"
+      "revoked": "Goedkeuring ingetrokken",
+      "noKeysTechnical": "Vertrouwde sleutels staan in SHADE_TRUSTED_PLUGIN_KEYS."
     },
     "none": "Er zijn nog geen plugins geïnstalleerd.",
     "trust": {

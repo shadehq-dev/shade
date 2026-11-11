@@ -56,7 +56,7 @@
       "pluginsOwn": "Betalingen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
       "notSetUp": "Betalingen zijn niet ingesteld",
       "neededByPlugin": "Betalingen zijn nog nodig voor een plug-in die betalingen ontvangt: zet die eerst uit",
-      "needsApiUrl": "Betalingen hebben het adres van SHADE nodig (SHADE_API_URL)"
+      "needsApiUrl": "Betalingen hebben het openbare adres van deze omgeving nodig. Vraag wie deze omgeving beheert het in te stellen."
     }
   }
 }

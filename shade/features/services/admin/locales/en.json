@@ -1,11 +1,11 @@
 {
   "services": {
     "title": "Services",
-    "info": "Services are the client's own programs, in any language, that run beside this instance on its host (shade-services). Each one says in its declaration (service.json) what it needs: its image, its limits, the ports it serves, the hosts it calls, the actions it may perform here and the personal data it keeps. Approving a service hands its declaration to the host, where you start and stop it. Every start gives it a new token of its own that can do exactly those actions.",
+    "info": "Services are the client's own programs, in any language, that run beside this instance on its host. Each one says in its declaration what it needs: its image, its limits, the ports it serves, the hosts it calls, the actions it may perform here and the personal data it keeps. Approving a service hands its declaration to the host, where you start and stop it. Every start gives it a new token of its own that can do exactly those actions.",
     "add": "Add a service",
     "addTitle": "Add a service",
-    "declaration": "Declaration (service.json)",
-    "declarationHelp": "Paste the service's service.json. It waits for approval: nothing runs and no token is made.",
+    "declaration": "Declaration",
+    "declarationHelp": "Paste the declaration the service's developer gave you. It waits for approval: nothing runs and no token is made.",
     "register": "Add",
     "registered": "{name} is waiting for approval.",
     "registerFailed": "The service could not be added",
@@ -34,7 +34,7 @@
     "revokeFailed": "The service could not be revoked",
     "host": {
       "column": "On the host",
-      "noHost": "No host is set up for this instance, so services can be approved here but not run. Set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN to run them with shade-services.",
+      "noHost": "No host is set up for this instance, so services can be approved here but not run. Ask whoever runs this instance to set one up.",
       "unreachable": "The host could not be reached: {error}",
       "notOnHost": "Not on the host",
       "status": {
@@ -57,7 +57,8 @@
       "stopped": "{name} was stopped.",
       "startFailed": "The service could not be started",
       "stopFailed": "The service could not be stopped",
-      "approvedNotOnHost": "{name} is approved, but the host did not take it: {error}. Start it to try again."
+      "approvedNotOnHost": "{name} is approved, but the host did not take it: {error}. Start it to try again.",
+      "noHostTechnical": "Set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN to run services with shade-services."
     },
     "approval": {
       "modalTitle": "Approve {name}",
@@ -131,16 +132,17 @@
       "changed": "A new declaration of {name} was added meanwhile: review it again",
       "notApproved": "{name} is not approved",
       "personalDataPort": "A service that keeps personal data serves a port, where it answers find and erase",
-      "noHost": "No host is set up for services: set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN",
+      "noHost": "No host is set up for services. Ask whoever runs this instance to set one up.",
       "hostUnreachable": "The host of the services could not be reached: {message}",
       "notOnHost": "{name} is not on the host: start it from the Services screen",
       "hostRefused": "The host refused this for {name}: {message}",
       "serviceTimeout": "{name} did not answer in time",
       "serviceFailed": "{name} did not answer: {message}",
       "bodyTooLarge": "A call's body is at most 1 MB",
-      "personalDataNoHost": "The service {name} keeps personal data, and no host is set up to reach it: set SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN",
+      "personalDataNoHost": "The service {name} keeps personal data, and no host is set up to reach it. Ask whoever runs this instance to set one up.",
       "tokenStopped": "The admin who approved {name} is no longer active, so its token would not work: revoke it and approve it again",
       "notDeclaration": "This is not a service declaration"
-    }
+    },
+    "infoTechnical": "The host is shade-services. A declaration is the service's service.json file."
   }
 }

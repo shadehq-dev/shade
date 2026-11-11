@@ -13,6 +13,7 @@ definePageMeta({ can: 'audit.read' })
  * target and the extra data. Summaries are written by the server in English (decision 25). Admins only (`audit.read`).
  */
 const { t } = useI18n()
+const nameOf = useActionLabel()
 useSeoMeta({ title: () => t('audit.title') })
 
 const search = ref('')
@@ -46,7 +47,7 @@ const { list, page, error, refresh } = useApiList<AuditEntry>('/api/audit', {
 const { data: people } = await useFetch<Paginated<TeamMemberSummary>>('/api/team', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
 const { data: actions } = await useFetch<string[]>('/api/audit/actions', { default: () => [] })
 const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(user => ({ label: user.name, value: user.id }))])
-const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: value, value }))])
+const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: nameOf(value).label, value })).sort((a, b) => a.label.localeCompare(b.label))])
 const viaItems = computed(() => (['all', 'admin', 'api', 'mcp', 'cli'] as const).map(value => ({ label: t(`audit.via.${value}`), value })))
 const selected = ref<AuditEntry | null>(null)
 const open = computed({
@@ -157,8 +158,9 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
             <dt class="text-muted">
               {{ t('audit.action') }}
             </dt>
-            <dd class="font-mono">
-              {{ selected.action }}
+            <dd>
+              {{ nameOf(selected.action).label }}
+              <span class="block font-mono text-xs text-muted">{{ selected.action }}</span>
             </dd>
             <dt class="text-muted">
               {{ t('audit.target') }}

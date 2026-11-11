@@ -39,7 +39,11 @@ const description = computed(() => {
     variant="solid"
     icon="i-lucide-triangle-alert"
     :title="t('app.backgroundWork.title')"
-    :description="description"
     class="fixed bottom-4 right-4 z-50 max-w-md shadow-lg"
-  />
+  >
+    <template #description>
+      <p>{{ description }}</p>
+      <TechnicalDetails>{{ t('app.backgroundWork.technical') }}</TechnicalDetails>
+    </template>
+  </UAlert>
 </template>

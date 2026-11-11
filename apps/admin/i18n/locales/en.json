@@ -59,7 +59,8 @@
     "validation": {
       "required": "Required",
       "invalid": "Not a valid value"
-    }
+    },
+    "technicalDetails": "Technical details"
   },
   "app": {
     "userMenu": {
@@ -203,8 +204,96 @@
     },
     "backgroundWork": {
       "title": "Background work is not running: no worker container answers",
-      "description": "Scheduled publish, retention, email retries and the plugins' schedules wait until a container with the worker container role (SHADE_API_ROLE=worker) runs. Ask whoever runs this instance to start one.",
-      "lastSeen": "The last heartbeat came in at {at}, from {worker}."
+      "description": "Scheduled publish, retention, email retries and the plugins' schedules wait until a worker runs. Ask whoever runs this instance to start one.",
+      "lastSeen": "The last heartbeat came in at {at}, from {worker}.",
+      "technical": "A worker is a container with the worker container role: SHADE_API_ROLE=worker."
+    },
+    "permissions": {
+      "areas": {
+        "content": "Content (published content and shared parts: layout, settings, statistics)",
+        "media": "Media",
+        "theme": "Theme",
+        "settings": "Settings",
+        "rebuild": "Rebuilds",
+        "build": "Builds",
+        "redirects": "Redirects",
+        "releases": "Releases",
+        "plugins": "Plugins",
+        "audit": "Audit log",
+        "errors": "Error log",
+        "private": "Personal data",
+        "email": "Email",
+        "team": "Team",
+        "tokens": "API tokens",
+        "roles": "Roles",
+        "users": "Users",
+        "services": "Client services",
+        "calendars": "Calendars",
+        "forms": "Forms",
+        "payments": "Payments",
+        "privacy": "Privacy",
+        "publishing": "Publishing",
+        "retention": "Retention",
+        "reviews": "Reviews",
+        "webhooks": "Webhooks",
+        "protection": "Protection",
+        "ai": "AI"
+      },
+      "verbs": {
+        "read": "View",
+        "create": "Create",
+        "update": "Edit",
+        "publish": "Publish",
+        "delete": "Delete",
+        "upload": "Upload",
+        "trigger": "Rebuild now",
+        "report": "Report builds (build token)",
+        "manage": "Manage",
+        "request": "Ask for a rebuild",
+        "send": "Send",
+        "add": "Add",
+        "remove": "Remove",
+        "enable": "Switch on",
+        "disable": "Switch off",
+        "settings": "Change settings",
+        "login": "Sign-in",
+        "login-failed": "Failed sign-in",
+        "logout": "Sign-out",
+        "password": "Password change",
+        "security": "Security change",
+        "purge": "Clean up",
+        "alert": "Alert",
+        "submit": "Submit",
+        "find": "Find",
+        "erase": "Erase",
+        "export": "Export",
+        "export-own": "Export own data",
+        "rate-limited": "Rate limited",
+        "refund": "Refund",
+        "connect": "Connect",
+        "disconnect": "Disconnect",
+        "resend": "Send again",
+        "approve": "Approve",
+        "revoke": "Revoke",
+        "register": "Register",
+        "start": "Start",
+        "stop": "Stop",
+        "schedule": "Schedule",
+        "unschedule": "Unschedule",
+        "send-back": "Send back",
+        "withdraw": "Withdraw",
+        "roles": "Give roles",
+        "confirm": "Confirm",
+        "install": "Install",
+        "uninstall": "Uninstall",
+        "restart": "Restart",
+        "hours": {
+          "update": "Edit opening hours"
+        },
+        "submissions": {
+          "delete": "Delete submissions"
+        }
+      }
     }
   },
   "api": {
