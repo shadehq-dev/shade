@@ -50,6 +50,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0041_plugin_manager_process_connections` | Adds `plugin_process_status.connections` (the process's long-lived connections and their states, `[]` by default) | The Plugins page shows each connection next to its process (decision 0030 point 4) |
 | `0042_settings_maintenance` | Adds `maintenance` (one row: whether maintenance mode is on, the admin's message of at most 200 characters, since when and by whom) | Maintenance mode's switch, which every container follows (decision 0041) |
 | `0043_email_suppressions` | Adds `email_suppressions` (one row per address SHADE does not send to: the reason, where it came from, a short code, the soft-bounce count and until when, first and last time) and `email_log.provider_message_id` with an index; the log's statuses `suppressed`, `bounced` and `complained` need no change to the column | Bounces and complaints for SHADE's email (decision 0043) |
+| `0044_limits_usage` | Adds `limit_usage` (per limit and period: the count the worker took, when, and the last alert's day and level; one row per hour of API requests) | Usage limits per instance: the snapshot every 5 minutes and the API requests counted per hour (decision 0045) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the

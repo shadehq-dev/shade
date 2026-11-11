@@ -434,3 +434,7 @@ Facts the guide used to give, kept here for developers.
   per token, to avoid a database write on every request. A team member's `mcp` tokens are deleted in the same
   transaction as the role change away from `ai`; tokens are deleted with their owner (`on delete cascade`). Audit
   target type `api_token`, details with owner id, kind, prefix and expiry.
+
+## Usage limits
+
+- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts active team members; creating one, or making one active again, past the limit is refused (live, under a lock), and at the database limit for the team.

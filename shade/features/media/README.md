@@ -56,6 +56,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   `onMediaUpload` runs after an upload is committed. Updates may call `ctx.rebuild.request`.
 - **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.
 - **Site build**: `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
+- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts originals and variants toward storage; an upload, a replacement or a crop past it is refused (a replacement only for what it grows by), and the team's uploads also at the database limit (`assertTeamRoom`).
 
 ## Tests
 

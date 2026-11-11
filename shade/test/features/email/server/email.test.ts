@@ -20,6 +20,8 @@ import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { updateUserAccountSettings } from '../../../../features/users/server/users.ts'
 import { attachmentContent } from '../../../../features/email/shared/email.ts'
 import { log } from '../../../../kernel/log.ts'
+import { limitUsage } from '../../../../features/limits/server/limit-usage.sql.ts'
+import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 describe('Brevo driver', () => {
@@ -153,6 +155,22 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       [{ ...invoice, content: attachmentContent(new Uint8Array(6 * 1024 * 1024)) }, { ...invoice, content: attachmentContent(new Uint8Array(5 * 1024 * 1024)) }]
     ]) {
       await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Je factuur', text: 'x', attachments: attachments as never }, { source: 'shop' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
+  })
+
+  it('logs mail over the day\'s limit as limited and sends it not, but always sends SHADE\'s own account and security mail (decision 0045)', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    setLimits({ 'emails-per-day': 2 })
+    try {
+      await test.db.insert(limitUsage).values({ limit: 'emails-per-day', period: '', used: 2, takenAt: new Date() })
+      const result = await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je bestelling', text: 'x' }, { source: 'shop' })
+      expect(result).toEqual({ sent: [], suppressed: [], limited: true })
+      await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://admin.example.org/reset?token=x' }, { source: 'password-reset', link: true })
+      await sendEmail(context(), { to: ['admin@example.org'], subject: 'Waarschuwing', text: 'x' }, { source: 'alerts' })
+      expect(sent.map(message => message.subject)).toEqual(['Nieuw wachtwoord', 'Waarschuwing'])
+      expect((await listEmailLog(context(), { status: 'limited' })).items).toMatchObject([{ subject: 'Je bestelling', source: 'shop', status: 'limited' }])
+    } finally {
+      setLimits()
     }
   })
 

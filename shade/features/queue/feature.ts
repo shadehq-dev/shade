@@ -1,6 +1,6 @@
 import { defineFeature } from '../../kernel/feature.ts'
 
 export default defineFeature({
-  needs: ['retention'],
+  needs: ['limits', 'retention'],
   tables: ['queueOutbox']
 })

@@ -1,6 +1,6 @@
 # 0045 — Usage limits per instance
 
-**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0002](0002-an-instance-anywhere-docker-runs.md) (point 1, an
+**Status: Accepted** (11 November 2026; proposed the same day). Built (11 November 2026). Builds on [0002](0002-an-instance-anywhere-docker-runs.md) (point 1, an
 instance anywhere Docker runs; point 11, the small-server budget; the deploy template's container limits),
 [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) (point 5, Redis holds only work in flight, and its
 counters), [0010](0010-services-shade-gives-plugins.md) (points 18 and 21, plugins' kv and private files with their
@@ -108,14 +108,14 @@ So an instance has no limit on what it stores or sends, only on how fast and how
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| An admin raises their own limit | Limits only in the environment; no route writes them | to be built |
-| One instance fills the shared disk with media | `SHADE_LIMIT_STORAGE_MB`, checked in the upload's transaction under a lock | to be built |
-| Parallel uploads pass the limit together | One advisory lock per limit, as private files today | to be built |
-| A plugin floods email from the instance's address | `SHADE_LIMIT_EMAILS_PER_DAY`; over it, logged as `limited`, not sent | to be built |
-| The limit blocks a password reset or an alert | SHADE's own account and security emails are exempt | to be built |
+| An admin raises their own limit | Limits only in the environment; no route writes them | `apps/api/test/config.test.ts`: "reads each limit from the environment only, empty or missing for none"; `apps/api/test/sweep/access-table.ts`: `GET /api/settings/usage`, the only route |
+| One instance fills the shared disk with media | `SHADE_LIMIT_STORAGE_MB`, checked in the upload's transaction under a lock | `shade/test/features/media/server/media.test.ts`: "refuses an upload past the storage limit and keeps what is there; deleting makes room (decision 0045)" |
+| Parallel uploads pass the limit together | One advisory lock per limit, as private files today | `shade/test/features/limits/server/limits.test.ts`: "counts team members exactly: a new or reactivated one past the limit is refused, nothing is removed" (the same lock and live count as storage) |
+| A plugin floods email from the instance's address | `SHADE_LIMIT_EMAILS_PER_DAY`; over it, logged as `limited`, not sent | `shade/test/features/email/server/email.test.ts`: "logs mail over the day's limit as limited and sends it not, but always sends SHADE's own account and security mail (decision 0045)" |
+| The limit blocks a password reset or an alert | SHADE's own account and security emails are exempt | the same test |
 | A plugin's kv fills the database | Kv quotas per plugin; the database size limit | `shade/test/features/kv/server/kv.test.ts`: "keeps to its quota" |
-| A full database loses a visitor's order | Visitors' writes go on at the database limit; only the team's are refused | to be built |
-| A lowered limit deletes data | Nothing is ever deleted; only new things are refused | to be built |
+| A full database loses a visitor's order | Visitors' writes go on at the database limit; only the team's are refused | `shade/test/features/limits/server/limits.test.ts`: "holds the database limit against the team only, never a visitor, a plugin or the system" |
+| A lowered limit deletes data | Nothing is ever deleted; only new things are refused | `shade/test/features/limits/server/limits.test.ts`: "counts team members exactly…"; `shade/test/features/users/server/users.test.ts`: "refuses a sign-up past the users limit with its key, and keeps every account (decision 0045)" |
 | Limits used to lock a client in | No keys, no call home; empty means none; the client leaves with an instance without limits | no test: the code holds no plan |
 
 ## Consequences
@@ -142,6 +142,41 @@ Dimitri accepted every proposed answer on 11 November 2026.
 - Declined: refusing visitors' form submissions and orders when the database is full. Losing a customer's order is worse; the alerts at 80% and 100% tell the operator.
 - Left to the host: CPU, memory, disk quotas on volumes and bucket quotas. Docker, Coolify and the bucket do them better.
 
+## As built (11 November 2026)
+
+Every point, in one pull request, with migration `0044_limits_usage`. Where the code is: `shade/features/limits/README.md`.
+
+1. **The limits**: read in `apps/api/src/config.ts` (a whole number from 1, or empty) and handed to core at start by `server.ts`
+   (`setLimits`), in every container role. Core keeps them in memory; nothing stores or writes them.
+2. Nothing signed, nothing called.
+3. Kv and private files keep their quotas; private files count toward storage too.
+4. **Refusals**: `CONFLICT` with `limits.errors.<limit>`, the texts in `features/limits/admin/locales`.
+   - Storage: media uploads (originals and variants), a replaced or cropped file (only what it grows by) and private files (only what a
+     replacement grows by).
+   - The database: `assertTeamRoom` refuses entries, media and team members created by the team's roles (`admin`, `editor` with its custom
+     roles, `ai`, and their tokens); plugins, services, the system and visitors go on.
+   - Users: Better Auth's `databaseHooks.user.create.before` refuses with **409** (`LIMIT_USERS`, `limits.errors.users`): with a 403 Better
+     Auth answers with its made-up success for an address already taken, so the site would never know.
+   - Emails: logged as `limited` with no recipient sent to; `SendEmailResult.limited` says so, a planned `notify` ends `skipped` with
+     `limited`. Exempt: mail with a link and core's own sources `alerts`, `test`, `invitation`, `password-reset`, `email-change`,
+     `user-accounts`, `backups` and `plugins` (the plugins' approval mail), never a plugin's own mail.
+   - Queued jobs: a **plugin's** `enqueueJob` is refused. Core's own jobs (form deliveries, email, search, webhooks) are not: refusing them would
+     lose a visitor's submission, which point 4 rules out for the database too. They count toward the limit.
+5. **Requests**: `countRequests()` (`apps/api/src/http/middleware/usage.ts`) on the content API and the user API, one `hit` on the counters
+   port per request (`usage:requests:<UTC hour>`, kept 3 hours). The snapshot writes each hour's count as a row (`period` the hour, the larger
+   count kept, so taking it twice never counts twice) and keeps 62 days; the month is those rows added up, by UTC month.
+6. **Counting**: `registerUsageCount(limit, part, count)` per owning part (`limit-counts.ts` in media, files, entries, team, users, email and
+   queue); `assertRoom(db, limit, adding)` takes `pg_advisory_xact_lock` per limit for storage, team members and users and counts live, the
+   others read the snapshot. The snapshot is the core schedule `limits.snapshot`, every 5 minutes on the worker. Entries are counted over every
+   collection's main table; emails today in the site's time zone, as `sent`, `retrying`, `bounced` or `complained`.
+7. **Warnings**: `LimitsBanner` on every screen (both layouts) for `settings.read`, asked every 5 minutes; the `limits` alert rule
+   (`limitsToAlert`) marks each limit and level once a day in `limit_usage` (`period` `alert`).
+8. **Metrics**: `shade_limit_used` and `shade_limit_max` (label `limit`), the maximum only where one is set, from the worker's metrics.
+9. **The Usage card**: `UsageCard` in Settings (`#usage`, in the settings search too), from `GET /api/settings/usage` (`settings.read`; an
+   automation token with it too).
+10. Nothing measured that the host limits.
+
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
+- 11 November 2026: built; 0019 point 7 gained the `limits` rule.

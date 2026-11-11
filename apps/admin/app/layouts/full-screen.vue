@@ -13,6 +13,7 @@ const pagePlugin = computed(() => typeof route.meta.plugin === 'string' ? route.
   <div class="flex h-dvh flex-col">
     <BackgroundWorkAlert />
     <MaintenanceBanner />
+    <LimitsBanner />
     <PluginScope :plugin="pagePlugin">
       <slot />
     </PluginScope>

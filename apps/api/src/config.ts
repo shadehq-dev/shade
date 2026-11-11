@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import type { LimitName } from '@shadestack/core/schema'
 import { fileURLToPath } from 'node:url'
 import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type TrustedPluginKey } from '@shadestack/core/services'
 import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
@@ -7,6 +8,17 @@ import { servedFolderProblem } from './env-file.ts'
 import { securityContacts } from './http/security-txt.ts'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
+/** A usage limit (decision 0045): a whole number from 1, or empty for none. Said to the operator at start, in English. */
+const LIMIT_INVALID = 'A limit is a whole number from 1, or empty for none'
+const limit = z.string().default('').transform((value, context) => {
+  if (!value.trim()) return null
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    context.addIssue({ code: 'custom', message: LIMIT_INVALID })
+    return z.NEVER
+  }
+  return parsed
+})
 
 /** The shortest bearer token the metrics endpoint accepts. */
 export const METRICS_TOKEN_MIN = 32
@@ -231,6 +243,19 @@ const Env = z.object({
    * admin may approve such a package after signing in again with the password and two-factor or a passkey.
    */
   SHADE_PLUGIN_APPROVAL: bool.default(false),
+  /**
+   * Usage limits per instance (decision 0045): the operator's, read only from the environment so no admin raises their
+   * own. Empty means no limit. Storage and the database in megabytes; the others counts; API requests are counted per
+   * month and never refused.
+   */
+  SHADE_LIMIT_STORAGE_MB: limit,
+  SHADE_LIMIT_DATABASE_MB: limit,
+  SHADE_LIMIT_ENTRIES: limit,
+  SHADE_LIMIT_TEAM_MEMBERS: limit,
+  SHADE_LIMIT_USERS: limit,
+  SHADE_LIMIT_EMAILS_PER_DAY: limit,
+  SHADE_LIMIT_QUEUED_JOBS: limit,
+  SHADE_LIMIT_API_REQUESTS_PER_MONTH: limit,
   /** The sum of processes' `memoryMb` a worker container may start (decision 0010 point 16). */
   SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192),
 
@@ -361,6 +386,8 @@ export interface BackupConfig {
 }
 
 export interface Config extends Env {
+  /** The operator's usage limits (decision 0045), by name; a missing one has no limit. */
+  limits: Partial<Record<LimitName, number>>
   /** Whether this process serves the admin routes. */
   serveAdmin: boolean
   /** Whether this process serves the visitor-facing routes. */
@@ -569,6 +596,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     runsBackground: value.SHADE_API_ROLE === 'worker' || value.SHADE_API_ROLE === 'all',
     healthOnly: value.SHADE_API_ROLE === 'worker',
     pluginApprovals: value.SHADE_PLUGIN_APPROVAL,
+    limits: Object.fromEntries(Object.entries({
+      'storage': value.SHADE_LIMIT_STORAGE_MB,
+      'database': value.SHADE_LIMIT_DATABASE_MB,
+      'entries': value.SHADE_LIMIT_ENTRIES,
+      'team-members': value.SHADE_LIMIT_TEAM_MEMBERS,
+      'users': value.SHADE_LIMIT_USERS,
+      'emails-per-day': value.SHADE_LIMIT_EMAILS_PER_DAY,
+      'queued-jobs': value.SHADE_LIMIT_QUEUED_JOBS,
+      'api-requests': value.SHADE_LIMIT_API_REQUESTS_PER_MONTH
+    }).filter(([, max]) => max !== null)) as Partial<Record<LimitName, number>>,
     userUrl,
     apiUrl,
     adminUrl,

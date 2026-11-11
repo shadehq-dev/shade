@@ -13,6 +13,9 @@ import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { ConfirmUserAddressInput } from '../shared/users.ts'
+import { hasRoom } from '../../limits/server/index.ts'
+// What counts toward the users limit (decision 0045).
+import './limit-counts.ts'
 import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, USER_AUTH_PATH, USER_FRESH_SECONDS, USER_SESSION_TTL_SECONDS, type UserAuthOptions } from './auth-common.ts'
 
 /**
@@ -141,6 +144,14 @@ export function userBetterAuth(options: UserAuthOptions) {
     },
     databaseHooks: {
       user: {
+        create: {
+          // The users limit (decision 0045): a sign-up past it is refused with the limit's key, so the site can say so.
+          // 409, as every limit: Better Auth answers a 403 here with its made-up success for an address already taken.
+          before: async () => {
+            const room = await options.db.transaction(tx => hasRoom(tx, 'users'))
+            if (!room) throw new APIError('CONFLICT', { message: 'This site takes no new accounts just now.', key: 'limits.errors.users', code: 'LIMIT_USERS' })
+          }
+        },
         delete: {
           // A user deleting their own account: in the audit log like an admin's delete (no address: it is gone).
           after: async (user) => {

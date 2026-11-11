@@ -11,6 +11,8 @@ import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { countAuditEntries, findAuditEntries, findAuditSubjects, recordAudit, type AuditDistinct, type AuditFilter } from '../../audit/server/index.ts'
 import { isEmailConfigured, languageGroups, sendEmail, watchedSuppressionsSince } from '../../email/server/index.ts'
+import { limitsToAlert } from '../../limits/server/index.ts'
+import type { LimitName } from '../../limits/shared/index.ts'
 import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors.ts'
@@ -116,6 +118,18 @@ export function registeredAlertRules(): string[] {
 }
 
 // The rules about the error log, refusals and rate limits; the team's, users' and plugins' register with their parts.
+
+// A usage limit at 80% or 100% (decision 0045 point 7): once per limit and level a day, said in plain words.
+const LIMIT_WORDS: Record<LimitName, string> = {
+  'storage': 'Storage', 'database': 'The database', 'entries': 'Entries', 'team-members': 'Team members', 'users': 'Users',
+  'emails-per-day': 'Emails today', 'queued-jobs': 'Queued jobs', 'api-requests': 'API requests this month'
+}
+registerAlertRule('limits', async (db, _since, now) => {
+  const reached = await limitsToAlert(db, now)
+  return reached.length
+    ? { count: reached.length, items: reached.map(({ limit, level }) => `${LIMIT_WORDS[limit]}: ${level === 100 ? 'the limit is reached, new ones are refused' : 'at 80% of the limit'}`), actorIds: [] }
+    : null
+})
 
 // A blocked address the business relies on (decision 0043 point 3): named by who relies on it, never by the address.
 registerAlertRule('email-suppressed', async (db, since, now) => {
@@ -263,7 +277,8 @@ const WORDS = {
       'feature-health': 'A feature needs attention',
       'services': 'A service was approved or revoked',
       'backups': 'Backups are not running',
-      'email-suppressed': 'Email to your own address is blocked'
+      'email-suppressed': 'Email to your own address is blocked',
+      'limits': 'A usage limit is nearly or fully reached'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
     switchedOffBy: (rule: string, by: string) => `${rule}: switched off by ${by}`,
@@ -285,7 +300,8 @@ const WORDS = {
       'feature-health': 'Een onderdeel vraagt aandacht',
       'services': 'Een dienst is goedgekeurd of ingetrokken',
       'backups': 'Er worden geen back-ups gemaakt',
-      'email-suppressed': 'E-mail naar een eigen adres is geblokkeerd'
+      'email-suppressed': 'E-mail naar een eigen adres is geblokkeerd',
+      'limits': 'Een gebruikslimiet is bijna of helemaal bereikt'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',
     switchedOffBy: (rule: string, by: string) => `${rule}: uitgezet door ${by}`,

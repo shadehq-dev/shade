@@ -336,3 +336,7 @@ Facts the guide used to give, kept here for developers.
   permissions; the website MCP tools read and translate a page's texts with `locale`, `set_alt_text` sets alt text in
   one language, the collection tools work in the default language. Languages are read with `GET /api/languages`
   (`content.read`). Re-adding a removed language bringing its text back is tested in `translations.test.ts`.
+
+## Usage limits
+
+- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts every collection's entries for the worker's snapshot; `create` past the entries limit is refused, and the team's at the database limit (`assertTeamRoom`).

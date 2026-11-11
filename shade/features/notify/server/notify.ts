@@ -131,6 +131,8 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
     const result = await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
     // A blocked address (decision 0043): not sent, and said so.
     if (result.suppressed.length) throw new Skipped('suppressed')
+    // Over the instance's emails-per-day limit (decision 0045): not sent, and said so.
+    if (result.limited) throw new Skipped('limited')
     return 'sent'
   } catch (error) {
     const skipped = error instanceof Skipped

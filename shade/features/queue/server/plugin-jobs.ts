@@ -8,6 +8,7 @@ import { span } from '../../../kernel/trace.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { announceJobs, cancelJob, defineQueue, enqueue, unregisterQueue, type EnqueueOptions } from './queue.ts'
 import { queueOutbox } from './queue.sql.ts'
+import { assertRoom } from '../../limits/server/index.ts'
 
 /*
  * Plugins' jobs (decision 0026 point 4): a trusted plugin declares its kinds of job in its manifest (`jobs`, each
@@ -106,6 +107,8 @@ async function ownJob(ctx: ServiceContext, name: string): Promise<{ name: string
 export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, options: EnqueueOptions = {}): Promise<void> {
   const queue = await ownJob(ctx, name)
   await span('ctx.queue enqueue', { plugin: pluginOfContext(ctx) ?? undefined, job: name }, async () => {
+    // The instance's queued-jobs limit (decision 0045): a plugin's new job is refused; core's own work and jobs already waiting go on.
+    await assertRoom(ctx.db, 'queued-jobs')
     await enqueue(ctx.db, queue as never, data, options)
     await afterCommit(ctx, () => announceJobs(ctx))
   })

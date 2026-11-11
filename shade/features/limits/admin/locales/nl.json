@@ -1,0 +1,38 @@
+{
+  "limits": {
+    "title": "Gebruik",
+    "description": "Wat deze omgeving gebruikt van de limieten die de beheerder van je server instelde. Bij een limiet wordt nieuw geweigerd; er wordt niets verwijderd, en verwijderen maakt ruimte.",
+    "names": {
+      "storage": "Opslag",
+      "database": "Database",
+      "entries": "Items",
+      "team-members": "Teamleden",
+      "users": "Gebruikers",
+      "emails-per-day": "E-mails vandaag",
+      "queued-jobs": "Taken in de wachtrij",
+      "api-requests": "API-verzoeken deze maand"
+    },
+    "usedOf": "{used} van {max}",
+    "noLimit": "{used}, geen limiet",
+    "barLabel": "{limit}: {percent}% van de limiet",
+    "reached": "De limiet is bereikt: nieuw wordt geweigerd tot er weer ruimte is.",
+    "requestsOver": "Boven het maandaantal: alleen geteld, de site blijft antwoorden.",
+    "setBy": "Ingesteld door de beheerder van je server.",
+    "takenAt": "Geteld om {when}.",
+    "banner": {
+      "near": "Een gebruikslimiet is bijna bereikt",
+      "full": "Een gebruikslimiet is bereikt",
+      "which": "{names}. Vraag de beheerder van je server om hem te verhogen, of maak ruimte.",
+      "see": "Gebruik bekijken"
+    },
+    "errors": {
+      "storage": "De opslaglimiet is bereikt. Verwijder bestanden om ruimte te maken, of vraag de beheerder van je server om hem te verhogen.",
+      "database": "De databaselimiet is bereikt. Vraag de beheerder van je server om hem te verhogen.",
+      "entries": "De limiet voor items is bereikt. Verwijder items om ruimte te maken, of vraag de beheerder van je server om hem te verhogen.",
+      "team-members": "De limiet voor teamleden is bereikt. Zet een teamlid op inactief, of vraag de beheerder van je server om hem te verhogen.",
+      "users": "Deze site neemt nu geen nieuwe accounts aan.",
+      "emails-per-day": "De limiet voor e-mails per dag is bereikt. Vraag de beheerder van je server om hem te verhogen.",
+      "queued-jobs": "De limiet voor taken in de wachtrij is bereikt. Vraag de beheerder van je server om hem te verhogen."
+    }
+  }
+}

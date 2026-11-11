@@ -4,6 +4,8 @@
  */
 // What the queue keeps after a job, and for how long (decision 0026).
 import './kept-data.ts'
+// What counts toward the queued-jobs limit (decision 0045).
+import './limit-counts.ts'
 
 export * from './queue.ts'
 export { cancelPluginJob, enqueueJob, failedJobsOf, pluginJobQueue, pluginOfJobQueue, type PluginJob } from './plugin-jobs.ts'

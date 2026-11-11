@@ -8,7 +8,7 @@ import { start } from './bootstrap/start.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
 import { endLiveStreams } from './http/live.ts'
 import { attachSockets, endSockets } from './http/sockets.ts'
-import { configureLog, latestRestartRequest, log, metrics } from '@shadestack/core/services'
+import { configureLog, latestRestartRequest, log, metrics, setLimits } from '@shadestack/core/services'
 import { onMaintenanceChange, setMaintenanceForced } from '@shadestack/core/plugins'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
@@ -29,6 +29,8 @@ async function main(): Promise<void> {
   const config = loadConfig()
   // SHADE_MAINTENANCE=true (decision 0041 point 1): this container is in maintenance whatever the switch says.
   setMaintenanceForced(config.SHADE_MAINTENANCE)
+  // The operator's usage limits (decision 0045): from the environment only.
+  setLimits(config.limits)
   // Every line from here on is a JSON object with this container's role (decision 0033 point 2).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
   // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0033 point 3).

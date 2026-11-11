@@ -305,6 +305,8 @@ async function saveCard(card: Card) {
         <FeatureSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
         <!-- Saved on its own: maintenance mode (decision 0041); admins only. -->
         <MaintenanceSwitch v-if="can('maintenance.manage')" id="maintenance" class="scroll-mt-4" />
+        <!-- What this instance uses of the operator's limits (decision 0045); anyone who may read the settings. -->
+        <UsageCard v-if="can('settings.read')" id="usage" class="scroll-mt-4" />
       </DefineSite>
 
       <AdminPage width="narrow">

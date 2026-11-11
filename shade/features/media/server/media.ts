@@ -19,6 +19,9 @@ import { readLanguages } from '../../settings/server/index.ts'
 import './hooks.ts'
 import { pluginMediaUsers } from './manifest.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
+import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
+// What media count toward the storage limit (decision 0045).
+import './limit-counts.ts'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */
 export interface UploadedFile {
@@ -292,6 +295,9 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   let row: MediaRow
   try {
     row = await ctx.db.transaction(async (tx) => {
+      // The instance's limits (decision 0045): its storage, and the database for what the team adds.
+      await assertRoom(tx, 'storage', file.data.byteLength)
+      await assertTeamRoom(tx, ctx.actor)
       const [inserted] = await tx.insert(mediaTable).values({
         id, filename, storageKey, mime, size: file.data.byteLength, width: size.width, height: size.height, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
@@ -368,6 +374,9 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
       stored.push(variant.storageKey)
     }
     row = await ctx.db.transaction(async (tx) => {
+      // The instance's limits (decision 0045): the original and every variant, and the database for what the team adds.
+      await assertRoom(tx, 'storage', data.byteLength + variants.reduce((total, variant) => total + variant.size, 0))
+      await assertTeamRoom(tx, ctx.actor)
       const [inserted] = await tx.insert(mediaTable).values({
         id,
         filename,
@@ -584,6 +593,10 @@ async function swapFile(
   let updated: MediaRow
   try {
     updated = await ctx.db.transaction(async (tx) => {
+      // The storage limit (decision 0045), for what the new file adds over the old one.
+      const bytesOf = (sized: { size?: number, variants?: readonly { size: number }[] }) => (sized.size ?? 0) + (sized.variants ?? []).reduce((total, variant) => total + variant.size, 0)
+      const growth = bytesOf(set) - bytesOf(row)
+      if (growth > 0) await assertRoom(tx, 'storage', growth)
       const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
       await recordAudit(tx, ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: row.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
       return after!

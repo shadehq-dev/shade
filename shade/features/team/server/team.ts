@@ -1,4 +1,7 @@
 import { actorOf } from './actor.ts'
+import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
+// What counts toward the team members limit (decision 0045).
+import './limit-counts.ts'
 import { serviceActor } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
@@ -445,6 +448,9 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   let user: TeamMember
   try {
     user = await ctx.db.transaction(async (tx) => {
+      // The instance's limits (decision 0045): one more active team member, and the database.
+      await assertRoom(tx, 'team-members')
+      await assertTeamRoom(tx, ctx.actor)
       const [created] = await tx.insert(teamMembers).values({ email, name, role, customRole: customRole ?? null }).returning(publicTeamMemberColumns)
       if (passwordHash) {
         await tx.insert(authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
@@ -506,6 +512,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         active: changes.active ?? before.active
       }
       if (after.customRole && after.customRole !== before.customRole) await checkCustomRole(tx, role, after.customRole)
+      // Made active again: one more active team member (decision 0045).
+      if (after.active && !before.active) await assertRoom(tx, 'team-members')
       const diff: Record<string, { from: unknown, to: unknown }> = {}
       for (const key of ['email', 'name', 'role', 'customRole', 'active'] as const) {
         if (after[key] !== before[key]) diff[key] = { from: before[key], to: after[key] }

@@ -160,13 +160,14 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
     for (let i = 0; i < 4; i++) expect((await confirm(i % 2 ? one : two)).status).toBe(429)
     const entries = await test.db.select().from(tables.auditLog)
     expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'user.account.confirm', via: 'api', actorId: null }])
-    // Nothing in Redis lives forever: each window's counter expires two windows after its first hit, at most.
+    // Nothing in Redis lives forever: each window's counter expires two windows after its first hit, at most; the
+    // hour's count of API requests (decision 0045 point 5) after 3 hours, once the worker's snapshots have read it.
     const keys = await redis.keys()
     expect(keys.length).toBeGreaterThan(0)
     for (const key of keys) {
       const left = await redis.pttl(key)
       expect(left).toBeGreaterThan(0)
-      expect(left).toBeLessThanOrEqual(2 * 60_000)
+      expect(left, key).toBeLessThanOrEqual(key.includes('usage:requests:') ? 3 * 60 * 60_000 : 2 * 60_000)
     }
   })
 
