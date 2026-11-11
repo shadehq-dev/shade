@@ -3,7 +3,6 @@
     "siteWillRebuild": "De site wordt opnieuw opgebouwd.",
     "settings": {
       "title": "Instellingen",
-      "nothingChanged": "Er is niets gewijzigd",
       "saved": "Instellingen opgeslagen",
       "saveFailed": "De instellingen konden niet worden opgeslagen",
       "site": {
@@ -39,7 +38,7 @@
         "title": "In het {language}",
         "description": "Laat een veld leeg om de tekst van de standaardtaal te gebruiken."
       },
-      "savedApart": "Apart opgeslagen"
+      "nothingChanged": "Er is niets gewijzigd"
     },
     "about": {
       "title": "Over SHADE",

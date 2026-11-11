@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { FormSubmitEvent } from '@nuxt/ui'
 import { DEFAULT_SETTINGS, SiteSettings } from '../../shared/settings'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -24,7 +23,19 @@ const { state } = useSettingsForm(saved, {
   comparable: value => Object.fromEntries((Object.keys(value) as (keyof SiteSettings)[]).map(key => [key, comparable(key, value[key])]).filter(([, text]) => text !== 'null'))
 })
 
-const saving = ref(false)
+/**
+ * The cards and the settings each saves (UI review 5e: every card saves on its own). The per-language cards share
+ * `translations`. One unsaved-changes question covers them all (`useSettingsForm`).
+ */
+type Card = 'site' | 'languages' | 'seo' | 'translations'
+const CARDS: Record<Card, (keyof SiteSettings)[]> = {
+  site: ['siteName', 'siteUrl', 'timeZone'],
+  languages: ['languages'],
+  seo: ['defaultSeo'],
+  translations: ['translations']
+}
+/** The card saving now, if any: its button shows it, and the others wait. */
+const savingCard = ref<Card | null>(null)
 
 /** Every time zone the browser knows, the stored one first if it is not among them. */
 const timeZones = computed(() => {
@@ -51,14 +62,15 @@ function comparable(key: keyof SiteSettings, value: unknown): string {
   return JSON.stringify(filled.length ? Object.fromEntries(filled) : null)
 }
 
-/** Only the top-level keys that differ from what was loaded. */
-function changes(next: SiteSettings): Partial<SiteSettings> {
+/** A card's settings that differ from what was loaded. */
+function changes(card: Card): Partial<SiteSettings> {
   const out: Partial<SiteSettings> = {}
-  for (const key of Object.keys(next) as (keyof SiteSettings)[]) {
-    if (comparable(key, next[key]) !== comparable(key, saved.value[key])) (out as Record<string, unknown>)[key] = next[key]
+  for (const key of CARDS[card]) {
+    if (comparable(key, state.value[key]) !== comparable(key, saved.value[key])) (out as Record<string, unknown>)[key] = state.value[key]
   }
   return out
 }
+const cardDirty = (card: Card) => Object.keys(changes(card)).length > 0
 
 /**
  * The plugins' sections (decision 0009), a tab each after the site's own: plugin configuration, so admins only
@@ -79,17 +91,22 @@ const tab = computed<string>({
 })
 const sectionOf = (value: unknown) => pluginSections.value.find(section => `${section.plugin}-${section.id}` === value)
 const [DefineSite, ReuseSite] = createReusableTemplate()
+const [DefineCardSave, ReuseCardSave] = createReusableTemplate<{ card: Card }>()
 
-async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
-  const patch = changes(event.data)
-  if (!Object.keys(patch).length) {
-    toast.add({ title: t('settings.settings.nothingChanged') })
-    return
-  }
-  saving.value = true
+/** Saves one card: only its settings; what is typed in the other cards stays, unsaved. */
+async function saveCard(card: Card) {
+  const patch = changes(card)
+  if (savingCard.value || !Object.keys(patch).length) return
+  savingCard.value = card
   try {
     await $fetch('/api/settings', { method: 'PATCH', body: patch })
+    // Reloading replaces the whole draft: put back what the other cards hold.
+    const others = Object.fromEntries((Object.keys(state.value) as (keyof SiteSettings)[])
+      .filter(key => !CARDS[card].includes(key))
+      .map(key => [key, JSON.parse(JSON.stringify(state.value[key] ?? null))]))
     await refresh()
+    await nextTick()
+    Object.assign(state.value, others)
     if (patch.languages) await reloadLanguages()
     // The admin shows every date in the site's time zone, which comes with the signed-in team member.
     if (patch.timeZone) await useSession().fetch({ force: true })
@@ -99,7 +116,7 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
     if (fieldErrors.length) form.value?.setErrors(fieldErrors)
     else toast.add({ title: t('settings.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
-    saving.value = false
+    savingCard.value = null
   }
 }
 </script>
@@ -111,29 +128,30 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
-        <template #right>
-          <UButton
-            v-if="!readonly && tab === 'site'"
-            form="settings"
-            type="submit"
-            :label="t('common.actions.save')"
-            :loading="saving"
-          />
-        </template>
       </UDashboardNavbar>
     </template>
 
     <template #body>
+      <DefineCardSave v-slot="{ card }">
+        <div v-if="!readonly" class="flex justify-end">
+          <UButton
+            :label="t('common.actions.save')"
+            :loading="savingCard === card"
+            :disabled="!cardDirty(card) || !!savingCard"
+            :data-testid="`settings-save-${card}`"
+            @click="saveCard(card)"
+          />
+        </div>
+      </DefineCardSave>
       <DefineSite>
         <UForm
-          id="settings"
           ref="form"
           :validate-on="['input', 'change']"
           :disabled="readonly"
           :schema="SiteSettings"
           :state="state"
           class="flex flex-col gap-6"
-          @submit="onSubmit"
+          @submit.prevent
         >
           <UPageCard :title="t('settings.settings.site.title')" variant="subtle">
             <UFormField :label="t('settings.settings.site.siteName')" name="siteName" required>
@@ -159,6 +177,9 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
                 class="w-full sm:w-80"
               />
             </UFormField>
+            <template #footer>
+              <ReuseCardSave card="site" />
+            </template>
           </UPageCard>
 
           <UPageCard :title="t('settings.settings.languages.title')" :description="t('settings.settings.languages.description')" variant="subtle">
@@ -213,6 +234,9 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
                 {{ t('settings.settings.languages.hiddenHelp') }}
               </p>
             </div>
+            <template #footer>
+              <ReuseCardSave card="languages" />
+            </template>
           </UPageCard>
 
           <UPageCard :title="t('settings.settings.seo.title')" variant="subtle">
@@ -228,6 +252,9 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
                 :field="{ kind: 'image', name: 'image', label: t('settings.settings.seo.image'), aspectRatio: '1200/630' }"
               />
             </UFormField>
+            <template #footer>
+              <ReuseCardSave card="seo" />
+            </template>
           </UPageCard>
 
           <UPageCard
@@ -255,11 +282,11 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
                 class="w-full"
               />
             </UFormField>
+            <template #footer>
+              <ReuseCardSave card="translations" />
+            </template>
           </UPageCard>
         </UForm>
-
-        <!-- The navbar's Save is for the form above; the cards below save on their own, and say so. -->
-        <USeparator :label="t('settings.settings.savedApart')" />
 
         <!-- Saved on its own: other sites showing this content (decision 0017). -->
         <FrontendsCard />

@@ -50,6 +50,9 @@
     "errors": {
       "fixedPeriod": "This period cannot be changed",
       "unknownKind": "Unknown kind of data"
+    },
+    "groups": {
+      "shade": "SHADE"
     }
   }
 }

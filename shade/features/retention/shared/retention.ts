@@ -16,6 +16,8 @@ export type UpdateRetentionInput = z.infer<typeof UpdateRetentionInput>
 /** One kind of data as the admin shows it. */
 export interface RetentionKindView {
   key: string
+  /** The plugin whose kind it is; none for SHADE's own. */
+  plugin?: string
   /** Admin translation key of the kind's name. */
   label: string
   /** Admin translation key of what the period counts from; optional. */

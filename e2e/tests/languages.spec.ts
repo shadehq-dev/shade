@@ -6,7 +6,8 @@ test('adds a language that is being prepared', async ({ page }) => {
   await expect(page.getByText('Only the default language.')).toBeVisible()
   await page.getByRole('button', { name: 'Add language' }).click()
   await page.getByLabel('Language code').fill('en')
-  await page.getByRole('button', { name: 'Save' }).click()
+  // Each card saves on its own (UI review 5e): the Languages card's Save.
+  await page.getByTestId('settings-save-languages').click()
   await expect(page.getByText('Saved', { exact: false }).first()).toBeVisible()
 
   await page.reload()

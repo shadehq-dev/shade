@@ -35,7 +35,7 @@ registerManifestPart({
   register: (plugin) => {
     for (const target of plugin.retention ?? []) {
       const key = pluginKey(plugin.name, target.key)
-      registerRetention({ ...target, key })
+      registerRetention({ ...target, key, plugin: plugin.name })
       registered.push(key)
     }
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RetentionOverview } from '../../shared/retention'
+import type { RetentionKindView, RetentionOverview } from '../../shared/retention'
 
 /**
  * Settings card: how long each kind of personal data is kept, in days (decision 0018). Core and plugin kinds, each
@@ -23,6 +23,16 @@ const errors = ref<Record<string, string>>({})
 const saving = ref(false)
 /** Plugin labels come from the plugin's locales; an unknown key shows as-is rather than blank. */
 const label = (key: string) => (te(key) ? t(key) : key)
+
+/** SHADE's own kinds first, then each plugin's under its title, A to Z; within a group, the fixed periods last. */
+const groups = computed(() => {
+  const titleOf = (plugin: string) => label(`${plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`)
+  const byGroup = new Map<string, RetentionKindView[]>()
+  for (const kind of data.value.kinds) byGroup.set(kind.plugin ?? '', [...byGroup.get(kind.plugin ?? '') ?? [], kind])
+  return [...byGroup.entries()]
+    .map(([plugin, kinds]) => ({ key: plugin || 'shade', title: plugin ? titleOf(plugin) : t('retention.groups.shade'), kinds: kinds.toSorted((a, b) => Number(a.fixed) - Number(b.fixed)) }))
+    .toSorted((a, b) => (a.key === 'shade' ? -1 : b.key === 'shade' ? 1 : a.title.localeCompare(b.title)))
+})
 
 // The next clean-up, per kind: null until checked.
 const due = ref<Record<string, number> | null>(null)
@@ -72,35 +82,45 @@ async function save() {
 <template>
   <UPageCard :title="t('retention.title')" :description="t('retention.description')" variant="subtle">
     <div class="flex flex-col gap-4">
-      <UFormField
-        v-for="kind in data.kinds"
-        :key="kind.key"
-        :label="label(kind.label)"
-        :description="kind.help ? label(kind.help) : undefined"
-        :help="kind.fixed ? undefined : t('retention.defaultAndMinimum', { default: kind.defaultDays, minimum: kind.minDays }, kind.defaultDays)"
-        :error="errors[kind.key]"
+      <section
+        v-for="group in groups"
+        :key="group.key"
+        class="flex flex-col gap-4"
+        :data-testid="`retention-group-${group.key}`"
       >
-        <div class="flex items-center gap-2">
-          <UInputNumber
-            v-model="days[kind.key]"
-            :min="kind.minDays"
-            :max="36500"
-            :format-options="{ useGrouping: false }"
-            :disabled="readonly || kind.fixed"
-            :aria-label="label(kind.label)"
-            class="w-40"
-          />
-          <span class="text-sm text-muted">{{ t('retention.days', days[kind.key] ?? 0) }}</span>
-          <UBadge
-            v-if="due"
-            :color="due[kind.key] ? 'warning' : 'neutral'"
-            variant="subtle"
-            :data-testid="`retention-due-${kind.key}`"
-          >
-            {{ t('retention.due', { count: due[kind.key] ?? 0 }, due[kind.key] ?? 0) }}
-          </UBadge>
-        </div>
-      </UFormField>
+        <h3 v-if="groups.length > 1" class="text-sm font-semibold text-highlighted">
+          {{ group.title }}
+        </h3>
+        <UFormField
+          v-for="kind in group.kinds"
+          :key="kind.key"
+          :label="label(kind.label)"
+          :description="kind.help ? label(kind.help) : undefined"
+          :help="kind.fixed ? undefined : t('retention.defaultAndMinimum', { default: kind.defaultDays, minimum: kind.minDays }, kind.defaultDays)"
+          :error="errors[kind.key]"
+        >
+          <div class="flex items-center gap-2">
+            <UInputNumber
+              v-model="days[kind.key]"
+              :min="kind.minDays"
+              :max="36500"
+              :format-options="{ useGrouping: false }"
+              :disabled="readonly || kind.fixed"
+              :aria-label="label(kind.label)"
+              class="w-40"
+            />
+            <span class="text-sm text-muted">{{ t('retention.days', days[kind.key] ?? 0) }}</span>
+            <UBadge
+              v-if="due"
+              :color="due[kind.key] ? 'warning' : 'neutral'"
+              variant="subtle"
+              :data-testid="`retention-due-${kind.key}`"
+            >
+              {{ t('retention.due', { count: due[kind.key] ?? 0 }, due[kind.key] ?? 0) }}
+            </UBadge>
+          </div>
+        </UFormField>
+      </section>
       <div class="flex flex-wrap justify-end gap-2">
         <UButton
           :label="t('retention.check')"
