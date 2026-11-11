@@ -26,7 +26,8 @@
       "errorLog": "Error log",
       "errorLogKept": "The error log keeps no personal data: no bodies, headers, cookies, addresses or query strings, and email addresses are taken out of messages.",
       "securityRecords": "Security records: refused actions and alerts",
-      "securityRecordsKept": "Refused actions per hour and the alerts about the account (what it did, or what was done to it) are security records, kept for the error log's period (see Data retention)."
+      "securityRecordsKept": "Refused actions per hour and the alerts about the account (what it did, or what was done to it) are security records, kept for the error log's period (see Data retention).",
+      "emailSuppressions": "Blocked email address (erasing it lets mail reach the address again)"
     },
     "erase": {
       "button": "Delete everything that may go",

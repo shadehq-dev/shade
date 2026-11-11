@@ -1,7 +1,8 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq, sql, inArray } from 'drizzle-orm'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { audited, burst, FAILED_SIGN_IN_BURST, registerAlertRule, setTeamPeople } from '../../errors/server/index.ts'
 import { activeAdmins, teamMembersOf } from './directory.ts'
+import { registerAddressWatcher } from '../../email/server/index.ts'
 
 // The alert rules about the team (decision 0019; review foundation 9): read from the team's audit entries.
 
@@ -35,3 +36,8 @@ setTeamPeople({
   adminEmails: async db => (await activeAdmins(db)).map(admin => admin.email),
   accountIdOf: async (db, email) => (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))[0]?.id ?? null
 })
+
+// The team's own addresses (decision 0043 point 3): when one is blocked, the email-suppressed alert names the member.
+registerAddressWatcher('team', async (db, addresses) => (await db.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers)
+  .where(inArray(sql`lower(${teamMembers.email})`, [...addresses])))
+  .map(member => ({ address: member.email.toLowerCase(), label: `the team member ${member.name}` })))

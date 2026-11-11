@@ -76,7 +76,7 @@ names keep the words they were written with.
 | [0040](0040-downloading-a-backup-from-the-admin.md) | Downloading a backup from the admin | Accepted; built |
 | [0041](0041-maintenance-mode.md) | Maintenance mode | Accepted; built |
 | [0042](0042-purging-caches-on-publish.md) | Purging frontends' HTTP caches on publish | Accepted |
-| [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Accepted |
+| [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Accepted; built |
 | [0044](0044-instance-export-and-wordpress-import.md) | Exporting an instance, and importing from WordPress | Accepted |
 | [0045](0045-usage-limits-per-instance.md) | Usage limits per instance | Accepted |
 | [0046](0046-exporting-the-audit-log.md) | Exporting the audit log | Accepted |

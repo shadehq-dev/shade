@@ -128,7 +128,9 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
       throw new Skipped('The plugin no longer has the notify capability')
     })
     // The email service: core's own send, as the plugin's message (the notify capability covers its channel).
-    await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
+    const result = await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
+    // A blocked address (decision 0043): not sent, and said so.
+    if (result.suppressed.length) throw new Skipped('suppressed')
     return 'sent'
   } catch (error) {
     const skipped = error instanceof Skipped

@@ -12,12 +12,15 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
 import { readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
-import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView } from '../shared/email.ts'
-import { createBrevoDriver } from './drivers/brevo.ts'
-import { createSmtpDriver } from './drivers/smtp.ts'
-import type { EmailDriver } from './drivers/types.ts'
+import { EmailLogQuery, EmailMessage, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView, type SendEmailResult } from '../shared/email.ts'
+import { EmailRejectedError } from '../../../kernel/ports.ts'
+import { randomBytes } from 'node:crypto'
+import { emailEventSeenLately, liftAfterLinkDelivery, recordSuppression, suppressedAmong } from './suppressions.ts'
+import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './drivers/chosen.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
+// Bounces and complaints (decision 0043): the webhook's confirmations and the hourly run.
+import './events.ts'
 import { editorLanguages, type EmailLanguage } from './editors.ts'
 import { emailLog } from './email.sql.ts'
 import { log } from '../../../kernel/log.ts'
@@ -26,17 +29,6 @@ import { log } from '../../../kernel/log.ts'
  * The email service (decision 0010). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
  * and enters the settings on the Email screen. Every attempt is logged without its body.
  */
-
-const PROVIDER = 'email'
-
-async function stored(db: DbOrTx): Promise<{ settings: EmailSettings | null, secrets: EmailSettingsView['secrets'] }> {
-  const { settings, secrets } = await readProviderSettings(db, PROVIDER)
-  const parsed = EmailSettings.safeParse(settings)
-  return { settings: parsed.success ? parsed.data : null, secrets: { smtpPassword: !!secrets.smtpPassword, brevoApiKey: !!secrets.brevoApiKey } }
-}
-
-const isConfigured = (settings: EmailSettings | null, secrets: EmailSettingsView['secrets']): boolean =>
-  !!settings && (settings.driver === 'brevo' ? secrets.brevoApiKey : !!settings.smtp.host)
 
 /** True when email can be sent (other services and plugins check it for "needs setup"). */
 export async function isEmailConfigured(db: DbOrTx): Promise<boolean> {
@@ -53,7 +45,37 @@ export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettin
   const { settings, secrets } = await stored(ctx.db)
   const needed = settings?.driver === 'brevo' ? (secrets.brevoApiKey ? 'brevoApiKey' : null) : (settings && secrets.smtpPassword ? 'smtpPassword' : null)
   const secretUnreadable = needed !== null && !(await readProviderSecrets(ctx, PROVIDER, [needed]))[needed]
-  return { settings, secrets, configured: isConfigured(settings, secrets) && !secretUnreadable, secretUnreadable }
+  const webhook = settings?.driver === 'brevo'
+    ? { set: !!(await readProviderSecrets(ctx, PROVIDER, [WEBHOOK_SECRET]))[WEBHOOK_SECRET], address: null, eventLately: await emailEventSeenLately(ctx.cache) }
+    : null
+  return { settings, secrets, configured: isConfigured(settings, secrets) && !secretUnreadable, secretUnreadable, webhook }
+}
+
+/** The webhook's address for a token: on the user API, which Brevo reaches (`ctx.userUrl`). */
+const webhookAddress = (ctx: ServiceContext, token: string) => `${(ctx.userUrl ?? '').replace(/\/+$/, '')}/api/v1/user/email/events/${token}`
+
+/** A new random token, sealed; the address is in this answer only. */
+async function newWebhookToken(tx: DbOrTx, ctx: ServiceContext): Promise<string> {
+  const token = randomBytes(24).toString('base64url')
+  await writeProviderSettings(tx, ctx, PROVIDER, (await readProviderSettings(tx, PROVIDER)).settings ?? {}, { [WEBHOOK_SECRET]: token })
+  return token
+}
+
+/**
+ * A new webhook address for Brevo, replacing the old one (which stops working at once): for when the address was lost
+ * or leaked. Permission: `settings.update`; audited. CONFLICT unless Brevo is the driver.
+ */
+export async function renewEmailWebhook(ctx: ServiceContext): Promise<EmailSettingsView> {
+  assertCan(ctx.actor, 'settings.update')
+  const token = await ctx.db.transaction(async (tx) => {
+    const { settings } = await stored(tx)
+    if (settings?.driver !== 'brevo') throw conflict({ key: 'email.errors.webhookBrevoOnly' }, 'Only Brevo reports bounces to a webhook')
+    const made = await newWebhookToken(tx, ctx)
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: 'Made a new webhook address for Brevo', meta: { secrets: [WEBHOOK_SECRET] } })
+    return made
+  })
+  const view = await getEmailSettings(ctx)
+  return { ...view, webhook: { set: true, address: webhookAddress(ctx, token), eventLately: view.webhook?.eventLately ?? false } }
 }
 
 registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured })
@@ -67,7 +89,8 @@ registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured })
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const { smtpPassword, brevoApiKey, ...settings } = parseInput(UpdateEmailSettingsInput, input)
-  await ctx.db.transaction(async (tx) => {
+  const hadToken = !!(await readProviderSecrets(ctx, PROVIDER, [WEBHOOK_SECRET]))[WEBHOOK_SECRET]
+  const token = await ctx.db.transaction(async (tx) => {
     const before = await stored(tx)
     const after = {
       smtpPassword: smtpPassword === undefined ? before.secrets.smtpPassword : !!smtpPassword,
@@ -82,19 +105,15 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
       if (plugins) throw conflict({ key: 'email.errors.neededByPlugin' }, 'Email is still needed by a plugin that sends email: switch it off first')
     }
     const changedSecrets = await writeProviderSettings(tx, ctx, PROVIDER, settings, { smtpPassword, brevoApiKey })
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: changedSecrets } })
+    // Brevo reports bounces to a webhook (decision 0043): its address is made once, when Brevo is chosen.
+    const made = settings.driver === 'brevo' && !hadToken
+      ? await newWebhookToken(tx, ctx)
+      : null
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: made ? [...changedSecrets, WEBHOOK_SECRET] : changedSecrets } })
+    return made
   })
-  return getEmailSettings(ctx)
-}
-
-async function driverFor(ctx: ServiceContext, settings: EmailSettings): Promise<EmailDriver> {
-  if (ctx.mail) return ctx.mail
-  const secrets = await readProviderSecrets(ctx, PROVIDER, ['smtpPassword', 'brevoApiKey'])
-  if (settings.driver === 'brevo') {
-    if (!secrets.brevoApiKey) throw conflict({ key: 'email.errors.noBrevoKey' }, 'Email is not set up: the Brevo API key is missing')
-    return createBrevoDriver({ apiKey: secrets.brevoApiKey })
-  }
-  return createSmtpDriver({ ...settings.smtp, password: secrets.smtpPassword ?? null })
+  const view = await getEmailSettings(ctx)
+  return token ? { ...view, webhook: { set: true, address: webhookAddress(ctx, token), eventLately: view.webhook?.eventLately ?? false } } : view
 }
 
 /** The languages emails to the business are written in (decision 0018). */
@@ -123,8 +142,14 @@ export async function languageGroups(db: DbOrTx, recipients: readonly string[]):
  * default), each composed by `compose` for its language: the business's side of a form, an order or a booking. Sends
  * nothing without recipients. As `sendEmail` otherwise (`options`).
  */
-export async function sendEmailInLanguages(ctx: ServiceContext, recipients: readonly string[], compose: (language: EmailLanguage) => Omit<z.input<typeof EmailMessage>, 'to'>, options: SendEmailOptions = {}): Promise<void> {
-  for (const { language, to } of await languageGroups(ctx.db, recipients)) await sendEmail(ctx, { ...compose(language), to }, options)
+export async function sendEmailInLanguages(ctx: ServiceContext, recipients: readonly string[], compose: (language: EmailLanguage) => Omit<z.input<typeof EmailMessage>, 'to'>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
+  const result: SendEmailResult = { sent: [], suppressed: [] }
+  for (const { language, to } of await languageGroups(ctx.db, recipients)) {
+    const one = await sendEmail(ctx, { ...compose(language), to }, options)
+    result.sent.push(...one.sent)
+    result.suppressed.push(...one.suppressed)
+  }
+  return result
 }
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
@@ -155,8 +180,12 @@ export interface SendEmailOptions {
  *   working link.
  * - A refusal before sending (not set up, an invalid message) is logged as `failed` too, then thrown, so the Email
  *   screen shows mails that never left.
+ * - Blocked addresses (decision 0043) are skipped, unless the mail has a link: the others still get it, and one with
+ *   nobody left is not sent (`suppressed` in the log). It never throws for a blocked address: the result says who was
+ *   skipped. A link mail that went out lifts a hard or soft bounce of its addresses; a complaint stays.
+ * - A mail server's permanent refusal (an SMTP 5xx) is a hard bounce: those addresses are blocked and it is not tried again.
  */
-export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}): Promise<void> {
+export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
   // A plugin sends email only with the email capability (decision 0008); core's own mail passes.
   await requireCapability(ctx, 'email')
   const plugin = pluginOfContext(ctx)
@@ -183,9 +212,26 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   }
   const { settings, secrets } = await stored(ctx.db)
   if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw await refused(conflict({ key: 'email.errors.notSetUp' }, 'Email is not set up'))
+  // Blocked addresses are skipped, but never for a link someone just asked for (decision 0043 point 3).
+  const blocked = options.link ? new Set<string>() : await suppressedAmong(ctx.db, message.to)
+  const suppressed = message.to.filter(address => blocked.has(address.toLowerCase()))
+  if (suppressed.length) {
+    await ctx.db.insert(emailLog).values({ to: suppressed, subject: message.subject, source, status: 'suppressed', error: `Blocked: ${suppressed.join(', ')}`.slice(0, 500) })
+  }
+  const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
+  if (!to.length) return { sent: [], suppressed }
+  message = { ...message, to }
+  let sent
   try {
-    await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
+    sent = (await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
   } catch (error) {
+    if (error instanceof EmailRejectedError) {
+      // Hard bounces: never tried again, and blocked.
+      for (const address of error.addresses) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp', code: error.code })
+      await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'bounced', error: reasonOf(error) })
+      if (options.retry === false) throw error
+      return { sent: message.to.filter(address => !error.addresses.includes(address.toLowerCase())), suppressed: [...suppressed, ...error.addresses] }
+    }
     const retry = options.retry !== false && !options.link
     const [entry] = await ctx.db.insert(emailLog).values({
       to: message.to,
@@ -201,12 +247,17 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     if (options.retry === false) throw error
     if (!retry) {
       log.warn(`${source} email with a link could not be sent; it is not kept: ${reasonOf(error)}`)
-      return
+      return { sent: [], suppressed }
     }
     log.warn(`${source} email could not be sent, will try again: ${reasonOf(error)}`)
-    return
+    return { sent: [], suppressed }
   }
-  await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'sent', error: null })
+  await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'sent', error: null, providerMessageId: sent.messageId ?? null })
+  // Recipients the server refused at once while the others got it: hard bounces.
+  const rejected = sent.rejected ?? []
+  for (const address of rejected) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp' })
+  if (options.link) await liftAfterLinkDelivery(ctx.db, message.to.filter(address => !rejected.includes(address.toLowerCase())))
+  return { sent: message.to.filter(address => !rejected.includes(address.toLowerCase())), suppressed: [...suppressed, ...rejected] }
 }
 
 /**
@@ -227,8 +278,16 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
     try {
       const { settings, secrets } = await stored(ctx.db)
       if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
-      await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
+      const sent = (await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
+      for (const address of sent.rejected ?? []) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp' })
+      if (sent.messageId) await ctx.db.update(emailLog).set({ providerMessageId: sent.messageId }).where(eq(emailLog.id, logId))
     } catch (error) {
+      if (error instanceof EmailRejectedError) {
+        // Hard bounces (decision 0043): blocked, and not tried again.
+        for (const address of error.addresses) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp', code: error.code })
+        await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'bounced', error: reasonOf(error), attempts: attempt + 1 }, { status: 'retrying' })
+        return
+      }
       await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { attempts: attempt + 1, error: reasonOf(error) }, { status: 'retrying' })
       throw error
     }
@@ -250,7 +309,8 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
     ? { subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' }
     : { subject: 'SHADE test email', text: 'This is a test email from your SHADE site. Email works.' }
   try {
-    await sendEmail(systemContext(ctx, 'test', ctx.via), { to: [to], ...words }, { source: 'test', retry: false })
+    const result = await sendEmail(systemContext(ctx, 'test', ctx.via), { to: [to], ...words }, { source: 'test', retry: false })
+    if (result.suppressed.length) throw conflict({ key: 'email.errors.testBlocked' }, 'That address is blocked: unblock it under Blocked addresses to send to it')
   } catch (error) {
     if (error instanceof Error && error.name !== 'ShadeError') throw conflict({ key: 'email.errors.sendingFailed', params: { reason: error.message } }, `Sending failed: ${error.message}`)
     throw error
@@ -274,7 +334,7 @@ export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof Em
       to: row.to,
       subject: row.subject,
       source: row.source,
-      status: row.status as 'sent' | 'failed' | 'retrying',
+      status: row.status as EmailLogEntry['status'],
       error: row.error,
       attempts: row.attempts,
       createdAt: toIso(row.createdAt)

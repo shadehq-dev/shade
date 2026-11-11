@@ -33,9 +33,55 @@ export interface OutgoingEmail {
   from: { name: string, address: string }
 }
 
-/** Sends one message. Throws with a readable message when delivery fails. */
+/** What a driver knows once a message went out (decision 0043): its id at the provider, and the recipients refused at once. */
+export interface SentEmail {
+  /** The provider's id of the message (Brevo's `messageId`), to match a later bounce or complaint to the log. */
+  messageId?: string
+  /** Recipients the mail server refused with a permanent (5xx) answer while sending: hard bounces. */
+  rejected?: string[]
+}
+
+/** A bounce or a complaint a provider tells about (decision 0043): only a hint until the provider confirms it. */
+export interface EmailEvent {
+  kind: 'hard' | 'soft' | 'complaint'
+  /** The address, lower case. */
+  address: string
+  messageId?: string
+}
+
+/** Sending was refused for every recipient with a permanent answer (an SMTP 5xx): hard bounces, never retried. */
+export class EmailRejectedError extends Error {
+  override readonly name = 'EmailRejectedError'
+  readonly addresses: string[]
+  readonly code: string
+  constructor(addresses: string[], code: string) {
+    super(`The mail server refused ${addresses.length === 1 ? 'the address' : 'the addresses'} (${code})`)
+    this.addresses = addresses
+    this.code = code
+  }
+}
+
+/** The provider asks to wait: try again after `retryAfterMs` (Brevo's `x-sib-ratelimit-reset`). */
+export class EmailRateLimitedError extends Error {
+  override readonly name = 'EmailRateLimitedError'
+  readonly retryAfterMs: number
+  constructor(retryAfterMs: number) {
+    super(`The email provider asks to wait ${Math.ceil(retryAfterMs / 1000)} seconds`)
+    this.retryAfterMs = retryAfterMs
+  }
+}
+
+/**
+ * Sends one message. Throws with a readable message when delivery fails (`EmailRejectedError` for a permanent refusal
+ * of every recipient). A driver whose provider reports bounces and complaints (decision 0043) also reads its webhook's
+ * body (`parseEvent`), confirms an event with the provider (`confirmEvent`), and lists what happened lately
+ * (`recentEvents`: the hourly backstop).
+ */
 export interface EmailDriver {
-  send(message: OutgoingEmail): Promise<void>
+  send(message: OutgoingEmail): Promise<SentEmail | undefined>
+  parseEvent?(body: unknown): EmailEvent | null
+  confirmEvent?(event: EmailEvent, now: Date): Promise<boolean>
+  recentEvents?(since: Date, now: Date): Promise<EmailEvent[]>
 }
 
 /** A payment's state, as providers report it and SHADE stores it. */

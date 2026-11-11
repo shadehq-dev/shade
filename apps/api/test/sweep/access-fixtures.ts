@@ -76,6 +76,8 @@ export const sandboxProbe = untrustedPluginOf({
 /** What each path parameter is called with. */
 export const PARAMS: Record<string, string> = {
   id: ID,
+  // Not the instance's webhook token (decision 0043): every actor gets 404.
+  token: 'not-the-webhook-token',
   versionId: ID,
   itemId: ID,
   submission: ID,
@@ -121,6 +123,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'PUT /api/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
   'POST /api/collections/:slug/:id/versions/:versionId/restore': { body: { baseVersionId: null } },
   'POST /api/email/test': { body: { to: 'nobody@example.test' } },
+  'POST /api/email/suppressions': { body: { address: 'sweep-blocked@example.test' } },
+  'POST /api/v1/user/email/events/:token': { body: { event: 'hard_bounce', email: 'nobody@example.test' } },
   'PUT /api/email/settings': { body: { driver: 'smtp', fromName: 'Sweep', fromAddress: 'sweep@example.test', smtp: { host: '', port: 587, secure: false, username: '' } } },
   'POST /api/errors/plugin-parts': { body: { plugin: 'slot-probe', part: 'widget', id: 'sweep', message: 'Swept', path: '/' } },
   'PUT /api/errors/:id/resolved': { body: { resolved: true } },

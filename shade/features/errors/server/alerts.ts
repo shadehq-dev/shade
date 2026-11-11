@@ -10,7 +10,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { countAuditEntries, findAuditEntries, findAuditSubjects, recordAudit, type AuditDistinct, type AuditFilter } from '../../audit/server/index.ts'
-import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
+import { isEmailConfigured, languageGroups, sendEmail, watchedSuppressionsSince } from '../../email/server/index.ts'
 import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors.ts'
@@ -116,6 +116,12 @@ export function registeredAlertRules(): string[] {
 }
 
 // The rules about the error log, refusals and rate limits; the team's, users' and plugins' register with their parts.
+
+// A blocked address the business relies on (decision 0043 point 3): named by who relies on it, never by the address.
+registerAlertRule('email-suppressed', async (db, since, now) => {
+  const items = await watchedSuppressionsSince(db, since, now)
+  return items.length ? { count: items.length, items: items.map(label => `Email to ${label} is blocked after a bounce or a complaint`), actorIds: [] } : null
+})
 registerAlertRule('rate-limited', burst('protection.rate-limited', RATE_LIMITED_REPEAT,
   (total, routes) => `${total} clients refused for too many requests in the last hour, on ${routes} ${routes === 1 ? 'route' : 'routes'}`,
   'target'))
@@ -256,7 +262,8 @@ const WORDS = {
       'plugin-health': 'A plugin needs attention',
       'feature-health': 'A feature needs attention',
       'services': 'A service was approved or revoked',
-      'backups': 'Backups are not running'
+      'backups': 'Backups are not running',
+      'email-suppressed': 'Email to your own address is blocked'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
     switchedOffBy: (rule: string, by: string) => `${rule}: switched off by ${by}`,
@@ -277,7 +284,8 @@ const WORDS = {
       'plugin-health': 'Een plugin vraagt aandacht',
       'feature-health': 'Een onderdeel vraagt aandacht',
       'services': 'Een dienst is goedgekeurd of ingetrokken',
-      'backups': 'Er worden geen back-ups gemaakt'
+      'backups': 'Er worden geen back-ups gemaakt',
+      'email-suppressed': 'E-mail naar een eigen adres is geblokkeerd'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',
     switchedOffBy: (rule: string, by: string) => `${rule}: uitgezet door ${by}`,

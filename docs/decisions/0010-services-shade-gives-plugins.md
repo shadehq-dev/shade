@@ -246,6 +246,10 @@ What changed with this rewrite:
      second driver. Another mail API is another driver, written when a client needs it.
    - `email_log` records every attempt without its body (it may be personal); an email with a sign-in or reset link is
      never kept, not even to try again. Its retention is in [0018](0018-privacy-and-the-european-market.md).
+   - *Amended by [0043](0043-email-bounces-and-complaints.md) (11 November 2026):* `sendEmail` resolves to `{ sent, suppressed }`;
+     an address blocked after a hard bounce, a complaint or an admin's block is skipped unless the mail has a link; an SMTP
+     5xx is a hard bounce, not retried; Brevo's webhook, confirmed with Brevo's API, and an hourly check block bounced and
+     complaining addresses.
    - An Email screen with a test email, in the admin's language, for admins (`settings.update`).
    - Email cannot be switched off while user accounts or a plugin need it.
    - Untrusted plugins: `email` reaches only the instance's admins, never other addresses

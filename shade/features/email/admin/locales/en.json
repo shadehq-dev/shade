@@ -55,7 +55,10 @@
         "email-change": "Email change",
         "plugins": "Plugins",
         "user-accounts": "User accounts"
-      }
+      },
+      "suppressed": "Blocked",
+      "bounced": "Bounced",
+      "complained": "Marked as spam"
     },
     "secretUnreadable": "Enter the secret again",
     "errors": {
@@ -65,7 +68,51 @@
       "noBrevoKey": "Email is not set up: the Brevo API key is missing",
       "neededByPlugin": "Email is still needed by a plugin that sends email: switch it off first",
       "neededByAccountsAndPlugin": "Email is still needed by user accounts and a plugin that sends email: switch them off first",
-      "neededByAccounts": "Email is still needed by user accounts: switch them off first"
+      "neededByAccounts": "Email is still needed by user accounts: switch them off first",
+      "noSuppression": "That address is not blocked",
+      "webhookBrevoOnly": "Only Brevo reports bounces to a webhook",
+      "testBlocked": "That address is blocked: unblock it under Blocked addresses to send to it"
+    },
+    "webhook": {
+      "title": "Bounces and complaints",
+      "paste": "Paste this address into Brevo, under Transactional, Settings, Webhooks, for the events Hard bounce, Soft bounce and Spam. SHADE checks every event with Brevo before it acts on it.",
+      "address": "Webhook address",
+      "once": "It is shown only now. If you lose it, make a new one: the old one stops working.",
+      "arriving": "The webhook is set up, and events arrived in the last 30 days.",
+      "quiet": "The webhook is set up. No event arrived in the last 30 days: that is normal when nothing bounced. Once an hour SHADE also asks Brevo itself.",
+      "afterSave": "Save the Brevo settings to get the address to paste into Brevo.",
+      "renew": "New webhook address",
+      "renewTitle": "Make a new webhook address?",
+      "renewDescription": "The current address stops working at once. Paste the new one into Brevo.",
+      "renewFailed": "Could not make a new address"
+    },
+    "suppressions": {
+      "title": "Blocked addresses",
+      "description": "SHADE no longer sends to these addresses after a hard bounce, a spam complaint, three soft bounces in a week, or a block by hand. Mail with a sign-in, reset or confirmation link still goes, and lifts a bounce once it is delivered.",
+      "address": "Address",
+      "reason": "Why",
+      "since": "Since",
+      "until": "Until",
+      "untilLifted": "Until unblocked",
+      "actions": "Actions",
+      "reasons": {
+        "hard": "Hard bounce",
+        "soft": "Soft bounces",
+        "complaint": "Marked as spam",
+        "manual": "Blocked by an admin"
+      },
+      "empty": "No blocked addresses.",
+      "blockLabel": "Block an address",
+      "block": "Block",
+      "blocked": "The address is blocked",
+      "blockFailed": "Could not block the address",
+      "unblock": "Unblock",
+      "unblockAddress": "Unblock {address}",
+      "unblockTitle": "Unblock {address}?",
+      "unblockDescription": "SHADE sends to it again. If it still bounces, it is blocked again.",
+      "unblockComplaint": "This person marked your mail as spam. Unblock only when they asked for mail again: mail they do not want hurts your sender reputation.",
+      "unblocked": "The address is unblocked",
+      "unblockFailed": "Could not unblock the address"
     }
   }
 }

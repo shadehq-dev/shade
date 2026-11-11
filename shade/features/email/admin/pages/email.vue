@@ -14,6 +14,7 @@ definePageMeta({ can: 'settings.update' })
 const { t, te } = useI18n()
 const can = useCan()
 const toast = useToast()
+const confirm = useConfirm()
 useSeoMeta({ title: () => t('email.title') })
 
 const { data: view, refresh } = await useFetch<EmailSettingsView>('/api/email/settings')
@@ -46,15 +47,26 @@ const drivers = computed(() => [
   { label: t('email.drivers.brevo'), value: 'brevo' }
 ])
 
+/** Brevo's webhook address, shown only in the answer that made it (decision 0043): kept here until the page is left. */
+const shownWebhook = ref<string | null>(null)
 const { busy: saving, run: save } = useApiAction(async () => {
-  await $fetch('/api/email/settings', {
+  const saved = await $fetch<EmailSettingsView>('/api/email/settings', {
     method: 'PUT',
     body: { ...state.value, ...(secrets.smtpPassword ? { smtpPassword: secrets.smtpPassword } : {}), ...(secrets.brevoApiKey ? { brevoApiKey: secrets.brevoApiKey } : {}) }
   })
   Object.assign(secrets, { smtpPassword: '', brevoApiKey: '' })
+  shownWebhook.value = saved.webhook?.address ?? shownWebhook.value
   await refresh()
   toast.add({ title: t('email.saved'), color: 'success' })
 }, { failed: 'email.saveFailed' })
+
+const { busy: renewing, run: renewWebhook } = useApiAction(async () => {
+  const sure = await confirm({ title: t('email.webhook.renewTitle'), description: t('email.webhook.renewDescription'), confirmLabel: t('email.webhook.renew') })
+  if (!sure) return
+  const renewed = await $fetch<EmailSettingsView>('/api/email/webhook/renew', { method: 'POST' })
+  shownWebhook.value = renewed.webhook?.address ?? null
+  await refresh()
+}, { failed: 'email.webhook.renewFailed' })
 
 async function sendTest() {
   testing.value = true
@@ -75,8 +87,12 @@ const statusFilter = computed(() => [
   { label: t('email.log.allStatuses'), value: 'all' },
   { label: t('email.log.sent'), value: 'sent' },
   { label: t('email.log.retrying'), value: 'retrying' },
-  { label: t('email.log.failed'), value: 'failed' }
+  { label: t('email.log.failed'), value: 'failed' },
+  { label: t('email.log.suppressed'), value: 'suppressed' },
+  { label: t('email.log.bounced'), value: 'bounced' },
+  { label: t('email.log.complained'), value: 'complained' }
 ])
+const statusColor = (status: EmailLogEntry['status']) => (status === 'sent' ? 'success' : status === 'retrying' || status === 'suppressed' ? 'warning' : 'error')
 /** What sent it, translated where the admin knows the name (plugins may add their own). */
 /** Core's sources by name; a plugin's (its name) by its own text `<camelName>.email.source`, else the name itself. */
 const pluginSource = (source: string) => `${source.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.email.source`
@@ -91,7 +107,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
     header: t('email.log.status'),
     // The reason is shown as text (not only a tooltip).
     cell: ({ row }) => h('div', { class: 'flex flex-col items-start gap-1' }, [
-      h(UBadge, { variant: 'subtle', color: row.original.status === 'sent' ? 'success' : row.original.status === 'retrying' ? 'warning' : 'error' }, () => t(`email.log.${row.original.status}`)),
+      h(UBadge, { variant: 'subtle', color: statusColor(row.original.status) }, () => t(`email.log.${row.original.status}`)),
       row.original.error ? h('span', { 'class': 'max-w-80 text-xs whitespace-normal text-error', 'data-testid': 'email-error' }, row.original.error) : null
     ])
   }
@@ -199,6 +215,41 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
               />
             </UFormField>
           </fieldset>
+          <!-- Bounces and complaints (decision 0043): the address to paste into Brevo, shown once. -->
+          <section class="mt-4 flex flex-col gap-2 text-sm" data-testid="email-webhook">
+            <h3 class="font-medium text-highlighted">
+              {{ t('email.webhook.title') }}
+            </h3>
+            <template v-if="shownWebhook">
+              <p>{{ t('email.webhook.paste') }}</p>
+              <UInput
+                :model-value="shownWebhook"
+                readonly
+                class="w-full font-mono"
+                :aria-label="t('email.webhook.address')"
+                data-testid="email-webhook-address"
+              />
+              <p class="text-muted">
+                {{ t('email.webhook.once') }}
+              </p>
+            </template>
+            <p v-else-if="view?.webhook?.set" class="text-muted">
+              {{ view.webhook.eventLately ? t('email.webhook.arriving') : t('email.webhook.quiet') }}
+            </p>
+            <p v-else class="text-muted">
+              {{ t('email.webhook.afterSave') }}
+            </p>
+            <UButton
+              v-if="!readonly && view?.webhook?.set"
+              :label="t('email.webhook.renew')"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              class="self-start"
+              :loading="renewing"
+              @click="renewWebhook"
+            />
+          </section>
         </UPageCard>
 
         <UPageCard
@@ -225,6 +276,8 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
             />
           </div>
         </UPageCard>
+
+        <EmailSuppressions v-if="!readonly" />
 
         <section class="flex flex-col gap-2">
           <div class="flex flex-wrap items-center justify-between gap-2">

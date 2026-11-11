@@ -15,6 +15,7 @@ import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { cancelNotification, forgetNotifications, notify, notifyQueue, scheduledNotifications, sendDueNotifications } from '../../../../features/notify/server/notify.ts'
@@ -92,6 +93,15 @@ describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 poi
     expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 0, skipped: 1, failed: 0 })
     expect(sent).toEqual([])
     expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:e5')))[0]).toMatchObject({ status: 'skipped', error: 'The plugin is off' })
+  })
+
+  it('skips a planned message to a blocked address, with the error suppressed (decision 0043)', async () => {
+    const at = new Date(Date.now() + hour)
+    await notify(salonCtx(), reminder('blocked@example.org'), { key: 'reminder:z9', at })
+    await recordSuppression(test.db, { kind: 'complaint', address: 'blocked@example.org', source: 'brevo' })
+    expect(await sendDueNotifications(ctx(system), new Date(at.getTime() + 1000))).toEqual({ sent: 0, skipped: 1, failed: 0 })
+    expect(sent).toEqual([])
+    expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:z9')))[0]).toMatchObject({ status: 'skipped', error: 'suppressed' })
   })
 
   it('waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0026)', async () => {

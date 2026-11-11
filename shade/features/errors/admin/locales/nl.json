@@ -75,7 +75,8 @@
         "plugin-health": "Een plugin vraagt aandacht",
         "feature-health": "Een onderdeel vraagt aandacht",
         "services": "Een dienst goedgekeurd of ingetrokken",
-        "backups": "Er worden geen back-ups gemaakt"
+        "backups": "Er worden geen back-ups gemaakt",
+        "email-suppressed": "E-mail naar een eigen adres is geblokkeerd"
       },
       "help": {
         "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
@@ -90,7 +91,8 @@
         "plugin-health": "Een plugin vraagt al 10 minuten aandacht: een proces dat stopte, een planning waarvan de laatste keer mislukte, veel fouten, of zijn eigen controle. Bekijk de plugin op de pagina Plugins.",
         "feature-health": "Een optioneel onderdeel is gepauzeerd na herhaalde fouten (het achtergrondwerk stopte en de adressen antwoorden \"probeer het later opnieuw\"), of een onderdeel dat SHADE nodig heeft faalt al 10 minuten. Hervat een gepauzeerd onderdeel onder Instellingen, Onderdelen.",
         "services": "Een dienst is goedgekeurd, waarmee hij een eigen token krijgt, of ingetrokken.",
-        "backups": "In de afgelopen 26 uur is geen back-up gelukt. De fouten zeggen waarom de laatste mislukte."
+        "backups": "In de afgelopen 26 uur is geen back-up gelukt. De fouten zeggen waarom de laatste mislukte.",
+        "email-suppressed": "Het adres van een teamlid, of een adres waar een formulier zijn inzendingen naartoe stuurt, is geblokkeerd na een bounce of een spamklacht. De inzendingen staan nog op het scherm Formulieren."
       },
       "settings": {
         "title": "Beveiligingsmeldingen",

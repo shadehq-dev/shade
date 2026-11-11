@@ -352,7 +352,10 @@
         },
         "on": "Switch on",
         "off": "Switch off",
-        "download": "Download"
+        "download": "Download",
+        "suppressions": {
+          "update": "Block or unblock an address"
+        }
       }
     },
     "maintenance": {

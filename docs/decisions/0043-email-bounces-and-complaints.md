@@ -1,6 +1,6 @@
 # 0043 — Bounces and complaints for SHADE's email
 
-**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0010](0010-services-shade-gives-plugins.md) (point 7: email with
+**Status: Accepted** (11 November 2026; proposed the same day). Built (11 November 2026). Builds on [0010](0010-services-shade-gives-plugins.md) (point 7: email with
 SMTP and Brevo; point 25: notify), [0026](0026-later-work-on-one-queue.md) (email's retries),
 [0018](0018-privacy-and-the-european-market.md) (personal data and retention), [0019](0019-errors-alerts-and-security-testing.md)
 (alerts) and [0008](0008-one-capabilities-declaration.md) (capabilities). It amends 0010 point 7 and adds a row to
@@ -110,14 +110,14 @@ that it stops sending to them. SMTP hosts vary.
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| A forged bounce webhook blocks someone's mail | The body is only a hint; SHADE asks Brevo with its own key and drops what Brevo does not confirm | to be built |
-| The webhook address guessed or replayed in bulk | A random token per instance, sealed; its own rate limit; a wrong token answers 404 | to be built |
-| A plugin learns who bounced | Plugins see only their own send result; no events, no list | to be built |
-| Personal data in the webhook body or the provider's diagnostic kept | Only kind, address and message id read; the code scrubbed (0019 `scrub`); body never stored | to be built |
-| A suppressed address kept forever | Retention kind `email-suppressions`; found, exported and erased with the address | to be built |
-| A team member locked out by a stale suppression | Link mails always go and lift `hard` and `soft`; admins can unblock | to be built |
-| The business silently misses form submissions | Alert `email-suppressed` for team and form addresses; submissions stay on the Forms screen | to be built |
-| A mail server's 5xx misread as a hard bounce on a time-out | Only `EENVELOPE` with a 5xx `responseCode` counts; connection errors stay retries | to be built |
+| A forged bounce webhook blocks someone's mail | The body is only a hint; SHADE asks Brevo with its own key and drops what Brevo does not confirm | `shade/test/features/email/server/events.test.ts` |
+| The webhook address guessed or replayed in bulk | A random token per instance, sealed; its own rate limit; a wrong token answers 404 | `shade/test/features/email/server/events.test.ts`, the access sweep, `e2e/tests/email-bounces.spec.ts` |
+| A plugin learns who bounced | Plugins see only their own send result; no events, no list | `shade/test/features/email/server/suppressions.test.ts` (the result); nothing else is exported to plugins |
+| Personal data in the webhook body or the provider's diagnostic kept | Only kind, address and message id read; only a short code kept; body never stored | `shade/test/features/email/server/events.test.ts`, `suppressions.test.ts` |
+| A suppressed address kept forever | Retention kind `email-suppressions`; found, exported and erased with the address | `shade/test/features/email/server/suppressions.test.ts` |
+| A team member locked out by a stale suppression | Link mails always go and lift `hard` and `soft`; admins can unblock | `shade/test/features/email/server/suppressions.test.ts` |
+| The business silently misses form submissions | Alert `email-suppressed` for team and form addresses; submissions stay on the Forms screen | `shade/test/features/errors/server/alerts.test.ts`, `suppressions.test.ts` |
+| A mail server's 5xx misread as a hard bounce on a time-out | Only `EENVELOPE` with a 5xx `responseCode` counts; connection errors stay retries | `shade/test/features/email/server/drivers/smtp.test.ts` |
 
 ## Consequences
 - One migration: `email_suppressions`, `email_log.provider_message_id` and three statuses.
@@ -144,6 +144,41 @@ Dimitri accepted every proposed answer on 11 November 2026. Question 6 was check
 - Changed by Brevo's rate limits: soft bounces are confirmed in one query an hour, not one call per webhook (point 1).
 - Kept: a delivered mail never lifts a complaint; only an admin does.
 
+## As built (11 November 2026)
+
+Every point, in one pull request, with migration `0043_email_suppressions`. Where the code is: `shade/features/email/README.md`.
+
+1. **The driver interface** (`kernel/ports.ts`): `send` returns `{ messageId?, rejected? }` (or nothing, so test drivers stay as
+   they are), with optional `parseEvent`, `confirmEvent` and `recentEvents`; `EmailRejectedError` and `EmailRateLimitedError`.
+   - **Brevo** (`drivers/brevo.ts`): the message id is kept on the log entry. The webhook (`POST /api/v1/user/email/events/<token>`,
+     rate limit `email.events`, 300 a minute per address) reads `event`, `email` and `message-id` only, and answers at once. A
+     hard bounce or complaint becomes a queued job (`email.events`) that asks the blocked list for the last six hours; a `429`
+     queues the same confirmation again for Brevo's reset time, five times at most. The token is made when Brevo is saved,
+     sealed as a provider secret, and its address is in that answer only; **New webhook address** replaces it. The webhook
+     also marks, in the cache, that an event arrived (30 days), for the screen.
+   - **The hourly run** (`email.events`, a core schedule): soft bounces from the events endpoint and the blocked list, since the
+     last run (kept in the cache; two hours back when it is not known), so a soft bounce is counted once.
+   - **SMTP** (`drivers/smtp.ts`): `EENVELOPE` with a 5xx `responseCode` for every recipient throws `EmailRejectedError`; for some
+     of them, `rejectedErrors` names them in `rejected` and the others get the mail.
+2. **The list**: `email_suppressions` (`server/suppressions.ts`). A complaint is the strongest reason and is never weakened; an
+   admin's block next; then a hard bounce; a soft bounce on an address blocked for another reason only moves `last_at`.
+   Only a code of up to 20 letters, digits and `.-_` is kept, never the provider's whole answer.
+3. **What stops**: `sendEmail` skips blocked addresses unless `link: true`, logs the skipped ones as `suppressed`, and a
+   delivered link mail lifts `hard` and `soft`. The test email to a blocked address is refused with a message that says so.
+   The `email-suppressed` alert (errors) asks the email part which recently blocked addresses someone relies on: the team
+   and forms register an *address watcher* each (`registerAddressWatcher`), which names "the team member Ann" or "the form
+   Contact", never the address. Forms are read with the entries' list (working data), all pages.
+4. **The log**: `provider_message_id` with an index; the statuses are text, so `suppressed`, `bounced` and `complained`
+   needed no column change. A permanent SMTP refusal is logged `bounced` at once.
+5. **The admin**: the Email screen's **Blocked addresses** card (block, unblock, paged) and the webhook on the Brevo card.
+   Audit `email.suppressions.update` with the entry's id and `meta.change` (`block`, `unblock`), never the address.
+6. **Plugins**: `SendEmailResult` in the SDK (contract note). An untrusted plugin's `email.toAdmins` resolves to counts only
+   (`{ sent, suppressed }` as numbers), so a sandbox never learns the admins' addresses.
+7. **Personal data and retention**: as decided; the Personal data screen's label for the kind says that erasing it lets mail
+   reach the address again.
+8. **No `List-Unsubscribe`**: unchanged.
+
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
+- 11 November 2026: built.

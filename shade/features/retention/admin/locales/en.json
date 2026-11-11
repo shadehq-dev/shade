@@ -34,7 +34,8 @@
       "expiredSessions": "Expired sign-ins of team members",
       "expiredSessionsHelp": "Sessions and sign-in codes of team members, counted from when they expired; an expired one no longer works.",
       "expiredUserSessions": "Expired website sign-ins",
-      "expiredUserSessionsHelp": "Sessions and sign-in codes of website users, counted from when they expired; an expired one no longer works."
+      "expiredUserSessionsHelp": "Sessions and sign-in codes of website users, counted from when they expired; an expired one no longer works.",
+      "emailSuppressions": "Blocked email addresses"
     },
     "check": "Check what goes",
     "checkFailed": "Could not check the next clean-up",

@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text } from 'drizzle-orm/pg-core'
+import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns.ts'
 
 /**
@@ -11,11 +11,42 @@ export const emailLog = pgTable('email_log', {
   subject: text('subject').notNull(),
   /** What sent it: `forms`, `test`. */
   source: text('source').notNull(),
-  /** `sent`, `failed` (given up), or `retrying` (on the queue, known issue 3.8). */
+  /**
+   * `sent`, `failed` (given up), `retrying` (on the queue, known issue 3.8), `suppressed` (not sent: every address was
+   * blocked; `error` names them), or `bounced` and `complained` (sent, then a confirmed event, decision 0043).
+   */
   status: text('status').notNull(),
   error: text('error'),
   attempts: integer('attempts').notNull().default(1),
+  /** The provider's id of the message (Brevo's `messageId`), so a later bounce or complaint finds its entry. */
+  providerMessageId: text('provider_message_id'),
   createdAt: createdAt()
 }, t => [
-  index('email_log_created_at_idx').on(t.createdAt)
+  index('email_log_created_at_idx').on(t.createdAt),
+  index('email_log_provider_message_id_idx').on(t.providerMessageId)
+])
+
+/**
+ * Addresses SHADE does not send to (decision 0043): a hard bounce, a complaint or an admin's block until an admin lifts
+ * it (or, for a bounce, a mail with a link to it is delivered); soft bounces only after three in seven days, for seven
+ * days. One row per address, lower case. No message text and no provider diagnostic beyond a short scrubbed code.
+ */
+export const emailSuppressions = pgTable('email_suppressions', {
+  id: id(),
+  address: text('address').notNull(),
+  /** `hard`, `soft`, `complaint` or `manual`. */
+  reason: text('reason').notNull(),
+  /** `brevo`, `smtp` or `admin`. */
+  source: text('source').notNull(),
+  /** A short code (`550`), never the provider's whole answer. */
+  code: text('code'),
+  /** Soft bounces in the current seven days. */
+  softCount: integer('soft_count').notNull().default(0),
+  /** Until when a soft bounce suppresses it; null for the other reasons (until lifted). */
+  until: timestamp('until', { withTimezone: true }),
+  firstAt: timestamp('first_at', { withTimezone: true }).notNull().defaultNow(),
+  lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [
+  uniqueIndex('email_suppressions_address_idx').on(t.address),
+  index('email_suppressions_last_at_idx').on(t.lastAt)
 ])

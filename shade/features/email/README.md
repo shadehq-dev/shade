@@ -92,3 +92,38 @@ Facts the guide used to give, kept here for developers.
   reply-to; callers strip line breaks from header values (subject, reply-to, names). Admin screen:
   `shade/features/email/admin/pages/email.vue`, sidebar entry `/email` (icon `i-lucide-mail`), shown with
   `settings.update`.
+
+## Bounces and complaints (decision 0043)
+
+- `shade/kernel/ports.ts`: `EmailDriver.send` returns `SentEmail` (`messageId`, `rejected`) or nothing; the optional
+  `parseEvent`, `confirmEvent` and `recentEvents`; `EmailEvent`, `EmailRejectedError` (a permanent refusal of every
+  recipient) and `EmailRateLimitedError` (Brevo's `429`, with its reset time).
+- `server/drivers/chosen.ts`: the stored settings (`stored`, `isConfigured`) and the driver they choose (`driverFor`),
+  shared by `email.ts` and `events.ts`, not exported beyond the part.
+- `server/drivers/brevo.ts`: keeps `messageId`; `parseEvent` reads `event`, `email` and `message-id` only;
+  `confirmEvent` looks in the blocked list (`/v3/smtp/blockedContacts`, hard bounces and complaints, last six hours);
+  `recentEvents` reads soft bounces (`/v3/smtp/statistics/events`) and the blocked list since the last hourly run.
+- `server/drivers/smtp.ts`: `permanentRefusal` (an `EENVELOPE` with a 5xx `responseCode`); a partly refused send names
+  the refused recipients in `rejected`.
+- `server/suppressions.ts`: table `email_suppressions` (`email.sql.ts`); `suppressedAmong`, `recordSuppression` (the
+  reasons' order: complaint, manual, hard, soft; three soft bounces in seven days block for seven days),
+  `liftAfterLinkDelivery`, `markLogEntry`, `listEmailSuppressions`, `blockEmailAddress`, `unblockEmailAddress`
+  (`settings.update`, audit `email.suppressions.update` with the entry's id), the address watchers
+  (`registerAddressWatcher`: the team's in `team/server/alerts.ts`, forms' in `forms/server/email-watch.ts`;
+  `watchedSuppressionsSince` for the `email-suppressed` alert in `errors/server/alerts.ts`), personal data
+  `email-suppressions` and retention `email-suppressions` (365 days, at least 30).
+- `server/events.ts`: `handleEmailWebhook` (the token compared in constant time, NOT_FOUND when wrong), the queue
+  `email.events` (confirms one hard bounce or complaint; a `429` queues it again for the reset time, five times at most),
+  `checkEmailEvents` and the hourly core schedule `email.events`.
+- `server/email.ts`: `sendEmail` and `sendEmailInLanguages` resolve to `SendEmailResult`; blocked addresses are skipped
+  unless `link: true` and logged `suppressed`; `EmailRejectedError` blocks and logs `bounced`, never retried; the
+  provider's message id on the entry; `renewEmailWebhook`, and the webhook token (`brevoWebhookToken`, sealed) made when
+  Brevo is saved, its address only in that answer.
+- API: `GET/POST /api/email/suppressions`, `DELETE /api/email/suppressions/:id`, `POST /api/email/webhook/renew`
+  (`apps/api/src/http/controllers/email.ts`), and `POST /api/v1/user/email/events/:token` (`routes/user.ts`, rate
+  limit `email.events`).
+- Admin: `admin/components/EmailSuppressions.vue` (Blocked addresses), the webhook on the Brevo card and the new
+  statuses in `admin/pages/email.vue`.
+- Tests: `shade/test/features/email/server/suppressions.test.ts`, `events.test.ts`, `drivers/smtp.test.ts`;
+  `shade/test/features/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
+  `shade/test/features/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.

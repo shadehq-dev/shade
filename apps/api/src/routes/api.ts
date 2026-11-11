@@ -276,6 +276,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/email/settings', email.updateSettings)
     .post('/email/test', email.test)
     .get('/email/log', email.log)
+    .get('/email/suppressions', email.suppressions)
+    .post('/email/suppressions', email.block)
+    .delete('/email/suppressions/:id', email.unblock)
+    .post('/email/webhook/renew', email.renewWebhook)
 
   // Payments (an optional feature, decision 0032 point 5): not found while an admin has it switched off.
   api.group({ prefix: '/payments', middleware: [featureOn('payments')] }, group => group

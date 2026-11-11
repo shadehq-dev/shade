@@ -36,6 +36,12 @@ export interface EmailSettingsView {
    * entered again. `configured` is then false.
    */
   secretUnreadable: boolean
+  /**
+   * Brevo's webhook for bounces and complaints (decision 0043); null with SMTP. `address` is the address to paste into
+   * Brevo, given only in the answer that made it (a new one replaces it); `set` says one exists, `eventLately` whether an
+   * event arrived in the last 30 days.
+   */
+  webhook: { set: boolean, address: string | null, eventLately: boolean } | null
 }
 
 /** Secrets: a string replaces the stored one, `null` removes it, absent keeps it. */
@@ -91,6 +97,10 @@ export type EmailMessage = z.infer<typeof EmailMessage>
 export const SendTestEmailInput = z.object({ to: z.email().max(254) })
 
 /** One sent (or failed) email in the log; no body, it may hold personal data. */
+/** An email log entry's status: `suppressed`, `bounced` and `complained` come with decision 0043. */
+export const EmailStatus = z.enum(['sent', 'failed', 'retrying', 'suppressed', 'bounced', 'complained'])
+export type EmailStatus = z.infer<typeof EmailStatus>
+
 export const EmailLogEntry = z.object({
   id: Id,
   to: z.array(z.string()),
@@ -98,7 +108,7 @@ export const EmailLogEntry = z.object({
   /** What sent it: `forms`, `test`. */
   source: z.string(),
   /** `retrying`: it failed and is tried again later, on the queue; `failed`: every attempt failed. */
-  status: z.enum(['sent', 'failed', 'retrying']),
+  status: EmailStatus,
   error: z.string().nullable(),
   /** How often it was tried. */
   attempts: z.number().int(),
@@ -108,5 +118,33 @@ export type EmailLogEntry = z.infer<typeof EmailLogEntry>
 
 export const EmailLogQuery = ListQuery.pick({ page: true, perPage: true }).extend({
   /** Only entries with this status. */
-  status: z.enum(['sent', 'failed', 'retrying']).optional()
+  status: EmailStatus.optional()
 })
+
+/** Why an address is blocked (decision 0043). */
+export const SuppressionReason = z.enum(['hard', 'soft', 'complaint', 'manual'])
+export type SuppressionReason = z.infer<typeof SuppressionReason>
+
+/** One blocked address, for the Email screen's Blocked addresses card. */
+export interface EmailSuppression {
+  id: string
+  address: string
+  reason: SuppressionReason
+  source: 'brevo' | 'smtp' | 'admin'
+  /** When it began, and the last event. */
+  since: string
+  lastAt: string
+  /** Until when a soft bounce blocks it; null for the others (until an admin unblocks it). */
+  until: string | null
+}
+
+export const EmailSuppressionQuery = ListQuery.pick({ page: true, perPage: true })
+
+/** What `sendEmail` did (decision 0043): who it went to, and who was skipped because the address is blocked. */
+export interface SendEmailResult {
+  sent: string[]
+  suppressed: string[]
+}
+
+export const BlockEmailAddressInput = z.strictObject({ address: z.email().max(254) })
+export type BlockEmailAddressInput = z.infer<typeof BlockEmailAddressInput>
