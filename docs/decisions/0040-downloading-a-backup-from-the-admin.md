@@ -37,7 +37,7 @@ never holds it, so a stolen admin session cannot open a backup.
 4. **The key is not in the admin.** The download is useless without `SHADE_BACKUP_KEY`, and the admin never shows it.
    The card says so next to the action: "To open it you need the backup key. Ask whoever runs your server." The
    operator hands the key over separately, as 0035 point 9 says.
-5. **Seen by every admin.** Each download is audited (`backups.download`: who, which backup, its size, and the IP address as the keyed hash every audit entry keeps)
+5. **Seen by every admin.** Each download is audited (`backups.download`: who, which backup, its size, and the IP address as a keyed hash, `ipHash`, like a sign-in, never in clear; amended by [0046](0046-exporting-the-audit-log.md))
    and emailed to every admin, as the security alerts are (0019 point 7), so a download nobody expected is noticed the
    same day.
 6. **Limits.** One download at a time per instance, and at most five a day. A download that stops part way counts.
@@ -127,3 +127,4 @@ the test instance has no bucket; the stream itself is tested through the API wit
 ## History
 - 11 November 2026: proposed and accepted by Dimitri.
 - 11 November 2026: built.
+- 11 November 2026: point 5 amended by 0046: the IP is kept as a keyed hash in this entry, not in every audit entry.

@@ -34,6 +34,11 @@ export const CORE_ACTIONS = [
   'tokens.manage',
 
   'audit.read',
+  /**
+   * Export the audit log as CSV or NDJSON after signing in again (decision 0046). The admin role only: never a custom
+   * role's, a token's, a plugin's or MCP's.
+   */
+  'audit.export',
   /** Read the error log and the security alerts (decision 0019). Admins only, never part of a custom role. */
   'errors.read',
   /**

@@ -18,3 +18,18 @@ export function downloadJson(c: Ctx, filename: string, data: unknown): Response 
   for (const [name, value] of Object.entries(attachmentHeaders(filename))) c.header(name, value)
   return c.json(data)
 }
+
+/** A response body pulled from `chunks`; a browser that stops reading ends the iterator (its `finally` runs). */
+export function streamOf(chunks: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array> {
+  const iterator = chunks[Symbol.asyncIterator]()
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await iterator.next()
+      if (next.done) controller.close()
+      else controller.enqueue(next.value)
+    },
+    async cancel() {
+      await iterator.return?.()
+    }
+  })
+}

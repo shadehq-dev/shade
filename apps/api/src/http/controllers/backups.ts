@@ -1,7 +1,7 @@
 import { backupDownloadFactors, backupDownloadPasskeyOptions, confirmBackupDownload, getBackupOverview, listDownloadableBackups, log, requestBackupNow, startBackupDownload, updateBackupSettings, type BackupEnvironment } from '@shadestack/core/services'
 import { ConfirmBackupDownloadInput, UpdateBackupSettingsInput } from '@shadestack/core/schema'
 import { restoreSourceFor } from '../../bootstrap/backups.ts'
-import { attachmentHeaders } from '../download.ts'
+import { attachmentHeaders, streamOf } from '../download.ts'
 import { forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
 import type { Config } from '../../config.ts'
 import type { Ctx } from '../env.ts'
@@ -68,20 +68,5 @@ export async function download(c: Ctx) {
   }
   return new Response(streamOf(reported()), {
     headers: { ...attachmentHeaders(started.filename), 'content-type': 'application/x-tar', 'content-length': String(started.bytes) }
-  })
-}
-
-/** A response body pulled from `chunks`; a browser that stops reading ends the iterator (its `finally` runs). */
-function streamOf(chunks: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array> {
-  const iterator = chunks[Symbol.asyncIterator]()
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const next = await iterator.next()
-      if (next.done) controller.close()
-      else controller.enqueue(next.value)
-    },
-    async cancel() {
-      await iterator.return?.()
-    }
   })
 }

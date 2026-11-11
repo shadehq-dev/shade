@@ -61,6 +61,7 @@ GET /api/about                                                     401       401
 GET /api/ai-changes                                                401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/audit                                                     401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/audit/actions                                             401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/audit/export/factors                                      401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/auth/*                                                    404       404  404    404    401  401   401  401       401         401 401       401        404
 GET /api/auth/me                                                   401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/backups                                                   401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -205,6 +206,9 @@ POST /api/account/two-factor/disable                               401       401
 POST /api/account/two-factor/start                                 401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/ai-changes/:versionId/revert                             401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/ai-changes/:versionId/revert#pages                       401       401  404    403    401  401   401  401       401         401 401       403        404
+POST /api/audit/export                                             401       401  403    403    401  401   401  401       401         401 401       401        403
+POST /api/audit/export/confirm                                     401       401  403    403    401  401   401  401       401         401 401       401        403
+POST /api/audit/export/options                                     401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/auth/*                                                   404       404  404    404    401  401   401  401       401         401 401       401        404
 POST /api/auth/confirm-email                                       422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/forgot-password                                     200       200  200    200    401  401   401  401       401         401 401       401        200

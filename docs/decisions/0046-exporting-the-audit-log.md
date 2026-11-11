@@ -1,6 +1,6 @@
 # 0046 — Exporting the audit log
 
-**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0006](0006-accounts-roles-and-permissions.md)
+**Status: Accepted** (11 November 2026; proposed the same day). Built (11 November 2026). Builds on [0006](0006-accounts-roles-and-permissions.md)
 (signing in again before a sensitive action), [0018](0018-privacy-and-the-european-market.md) (personal data, erasure
 and point 4's retention), [0019](0019-errors-alerts-and-security-testing.md) (security signals and the emails to every
 admin), [0033](0033-logs-traces-and-metrics.md) (logs and traces over OTLP) and follows the pattern of
@@ -92,15 +92,15 @@ database query on the server.
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| A stolen admin session exports the log | Signing in again with the password and a second factor; a five-minute ticket for one export | to be built |
-| An admin takes the log unseen | Every export audited with its hash and filters, and emailed to every active admin | to be built |
-| CSV formula injection: a name, title or tried address starting with `=`, `+`, `-` or `@` runs in a spreadsheet | Such cells start with `'` in CSV | to be built |
-| A token, a plugin or the MCP exporting | Session only and `assertInPerson`; `audit.` forbidden to plugins; `audit.export` in the MCP's forbidden actions | to be built (the plugin rule: `shade/kernel/permissions.ts`, `PLUGIN_FORBIDDEN_PREFIXES`) |
-| An editor or a custom role exporting | `audit.export` only on the admin role and not givable to custom roles | to be built |
+| A stolen admin session exports the log | Signing in again with the password and a second factor; a five-minute ticket for one export | `shade/test/features/team/server/audit-export.test.ts` (second factor, password, ticket used once, a full session) |
+| An admin takes the log unseen | Every export audited with its hash and filters, and emailed to every active admin | `shade/test/features/team/server/audit-export.test.ts` (the entry) |
+| CSV formula injection: a name, title or tried address starting with `=`, `+`, `-` or `@` runs in a spreadsheet | Such cells start with `'` in CSV | `shade/test/features/audit/server/export.test.ts` |
+| A token, a plugin or the MCP exporting | Session only and `assertInPerson`; `audit.` forbidden to plugins; `audit.export` in the MCP's forbidden actions | `shade/test/features/team/server/audit-export.test.ts`; `apps/api/test/sweep/access-table.ts` |
+| An editor or a custom role exporting | `audit.export` only on the admin role and not givable to custom roles | `shade/test/features/team/server/audit-export.test.ts`; `apps/api/test/sweep/access-table.ts` |
 | An IP address in clear in a file | IPs are stored only as keyed hashes; the key stays on the server | `shade/test/features/team/server/team.test.ts` (sign-in IP only hashed) |
-| A file changed before it reaches the auditor | SHA-256 shown, audited and emailed | to be built |
-| Exports used to load the database | Keyset pages, 366 days at most, one at a time, ten a day | to be built |
-| A cut-off file taken as whole | The entry count in the audit entry and the email | to be built |
+| A file changed before it reaches the auditor | SHA-256 shown, audited and emailed | `shade/test/features/team/server/audit-export.test.ts`; `apps/api/test/http/controllers/team.audit-export.test.ts`; `e2e/tests/audit-export.spec.ts` |
+| Exports used to load the database | Keyset pages, 366 days at most, one at a time, ten a day | `shade/test/features/team/server/audit-export.test.ts`; `shade/test/features/audit/server/export.test.ts` |
+| A cut-off file taken as whole | The entry count in the audit entry and the email | `shade/test/features/team/server/audit-export.test.ts` (the count is the whole file's) |
 
 ## Consequences
 - An admin can hand an auditor or a SIEM import a file without a database query on the server.
@@ -129,6 +129,50 @@ Dimitri accepted every proposed answer on 11 November 2026.
 - Delayed: a hash chain on the audit log. Its own decision if an auditor asks; the export's SHA-256 covers the file only.
 - Declined: an export without names and addresses. An audit without names answers nothing; the screen warns instead.
 
+## As built (11 November 2026)
+
+Every point, in one pull request, with 0040's amendment. No migration: the limits are in Redis, the record in the audit
+log. Where the code is: `shade/features/audit/README.md`. Choices the record did not settle:
+
+1. **Where it lives.** The file (`writeAuditExport`, the CSV and NDJSON writers) is the audit part's
+   (`shade/features/audit/server/export.ts`); the service that signs in again, limits and emails is the team's
+   (`shade/features/team/server/audit-export.ts`), beside `/api/audit`'s controller, because the audit part is the
+   lowest in its layer and may use neither the team nor email. `listAudit` and the export share one filter
+   (`screenFilter`), so the screen and the file cannot drift apart.
+2. **Routes.** `GET /api/audit/export/factors` (the admin's second factors and the first day the log holds),
+   `POST /api/audit/export/options` (a passkey challenge), `POST /api/audit/export/confirm` (the password, the second
+   factor, the format and the filters: a ticket) and `POST /api/audit/export` (the ticket: the file), all session only.
+   The ticket is bound to the admin, the session, the format and the filters; the export takes only the ticket, so the
+   filters are the ones confirmed.
+3. **One snapshot, read twice.** The hash and the count must be in the audit entry and the email (points 6 to 8),
+   which 0040's pattern writes before the first byte. So the export opens a read-only transaction in `repeatable read`,
+   reads the file once to count its entries and hash it (keeping nothing), writes the audit entry and the emails, then
+   streams the same file from the same snapshot, its hash checked again at the end (a mismatch ends the stream with an
+   error). The count in the entry is the whole file's, and the export's own entry is never in its file. The transaction
+   holds one connection while the file streams; one export runs at a time.
+4. **The hash in the browser.** The dialog fetches the file instead of posting a form, works out its SHA-256 with Web
+   Crypto and compares it with the server's (`x-shade-sha256`; the count is in `x-shade-entries`); only then does it
+   save the file and show the hash and the count. A file that does not match is not saved. The browser holds the file
+   while it checks it; the server never does.
+5. **The days in the dialog.** The screen's days, or the last 30 when the screen has none (one given alone is
+   completed: today as the last, or 30 days back as the first). Days are UTC, as the screen's. The first day offered
+   is the oldest entry the log still holds (point 10's "no day before the oldest one kept"), from `earliestAuditDay`.
+6. **The file.** Named `audit-log-<from>-to-<to>.csv` or `.ndjson`. CSV lines end in CRLF, as RFC 4180 has them; a
+   null field is an empty cell; `meta` is one cell of JSON. NDJSON lines end in LF and hold the fields in the record's
+   order. `createdAt` is ISO 8601 to the millisecond, as `GET /api/audit` gives it.
+7. **Keyset pages** of 500 entries, the cursor's time kept as Postgres's text, so entries in the same microsecond are
+   neither skipped nor repeated.
+8. **The audit entry**: `audit.export`, target type `audit_log`, no target id; meta `format`, `query` (the filters),
+   `entries`, `bytes`, `sha256` and `ipHash`. The summary names the count, the format and the days.
+9. **Limits** as 0040's: a lease `audit.export` (renewed while it streams, given back when the stream ends, fails or
+   the browser stops reading), a counter of ten in 24 hours counted at the start, and tries at signing in again limited
+   to 5 in 15 minutes per admin, every try counted.
+10. **The email** goes to every active admin in their own language where email is set up, with the format, the days,
+    the count and the SHA-256, and says the file holds personal data.
+11. **0040's amendment**: its point 5 no longer says every audit entry keeps a hashed IP; `backups.download` keeps it
+    as `ipHash`, as it already did, like a sign-in.
+
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
+- 11 November 2026: built.

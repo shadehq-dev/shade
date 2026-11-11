@@ -1,0 +1,162 @@
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { can, isForbiddenToAutomation, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
+import { createVault } from '../../../../kernel/vault.ts'
+import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
+import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import type { AuditExportFormat, AuditExportQuery } from '../../../../features/audit/shared/audit.ts'
+import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
+import type { TeamMember } from '../../../../features/team/shared/auth.ts'
+import { isAssignable } from '../../../../features/team/shared/roles.ts'
+import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
+import { AUDIT_EXPORTS_PER_DAY, auditExportFactors, confirmAuditExport, startAuditExport } from '../../../../features/team/server/audit-export.ts'
+import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor } from '../../../../features/team/server/team.ts'
+import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
+import { cookiesOf, totp } from '../../../testing/team-auth.ts'
+
+/*
+ * Exporting the audit log (decision 0046): admins only, after signing in again with the password and a second factor;
+ * a ticket for one export (its format and filters), one session, five minutes, used once; the file read in one
+ * snapshot, its SHA-256 and count audited with the IP as a keyed hash; one at a time and ten a day. Real team sign-in
+ * and codes.
+ */
+
+const PASSWORD = 'a long enough password'
+const TODAY = new Date().toISOString().slice(0, 10)
+
+describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', () => {
+  let test: TestDatabase
+  let auth: TeamAuth
+  let ports: ReturnType<typeof memoryCoordination>
+  let clock: ReturnType<typeof manualClock>
+  let ann: TeamMember
+  let annCookie: Headers
+  let annApp: { totpURI: string }
+  const vault = createVault('v'.repeat(32))
+
+  const context = (actor: ServiceContext['actor']): ServiceContext => ({
+    db: test.db,
+    log,
+    trace,
+    actor,
+    via: 'admin',
+    files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),
+    rebuild: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks,
+    cache: ports.cache,
+    messages: ports.messages,
+    counters: ports.counters,
+    leases: ports.leases,
+    vault
+  })
+  const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
+  const as = (member: TeamMember) => context({ id: member.id, role: member.role, name: member.name })
+  let step = 0
+  const code = () => totp(annApp.totpURI, Date.now() + 30_000 * (step++ % 2))
+  const signInAs = async (email: string) => cookiesOf((await signIn(context(null), auth, { email, password: PASSWORD }, new Headers())).headers)
+  const identity = (cookie: Headers) => ({ auth, headers: cookie })
+  const ticketFor = async (query: AuditExportQuery = { from: TODAY, to: TODAY }, format: AuditExportFormat = 'csv') =>
+    (await confirmAuditExport(as(ann), identity(annCookie), { password: PASSWORD, code: code(), format, query })).ticket
+  const exportWith = async (ticket: string) => startAuditExport(as(ann), identity(annCookie), { ticket }, { ip: '203.0.113.7' })
+  const read = async (body: AsyncIterable<Uint8Array>) => {
+    const parts: Buffer[] = []
+    for await (const chunk of body) parts.push(Buffer.from(chunk))
+    return Buffer.concat(parts)
+  }
+
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
+    clock = manualClock(Date.now())
+    ports = memoryCoordination(clock)
+    ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
+    const cookie = await signInAs('ann@example.com')
+    const setup = await startTwoFactor(as(ann), auth, { password: PASSWORD }, cookie)
+    const confirmed = await confirmTwoFactor(as(ann), auth, { code: totp(setup.totpURI) }, cookie)
+    annCookie = confirmed.headers.getSetCookie().length ? cookiesOf(confirmed.headers) : cookie
+    annApp = setup
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  it('stays with the admin role: never a custom role\'s, a plugin\'s, an automation token\'s or MCP\'s', async () => {
+    expect(can({ role: 'admin' }, 'audit.export')).toBe(true)
+    expect(can({ role: 'editor' }, 'audit.export')).toBe(false)
+    expect(can({ role: 'ai' }, 'audit.export')).toBe(false)
+    expect(isAssignable('audit.export')).toBe(false)
+    expect(isForbiddenToPlugins('audit.export')).toBe(true)
+    expect(isForbiddenToAutomation('audit.export')).toBe(true)
+    expect(isMcpForbidden('audit.export')).toBe(true)
+    const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
+    await expect(auditExportFactors(as(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // An automation token acts for its owner but is never them.
+    await expect(auditExportFactors(context({ id: ann.id, role: 'admin', name: 'Ann', automation: ['audit.read'] }))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('asks for a second factor that is set up, the right password and days the export takes', async () => {
+    expect(await auditExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, earliest: TODAY })
+    const bob = await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
+    const bobCookie = await signInAs('bob@example.com')
+    const query = { from: TODAY, to: TODAY }
+    await expect(confirmAuditExport(as(bob), identity(bobCookie), { password: PASSWORD, code: '123456', format: 'csv', query })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'audit.export.errors.needsSecondFactor' })
+    await expect(confirmAuditExport(as(ann), identity(annCookie), { password: 'wrong password', code: code(), format: 'csv', query })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(confirmAuditExport(as(ann), identity(annCookie), { password: PASSWORD, code: code(), format: 'csv', query: { from: '2025-01-01', to: '2026-01-02' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(confirmAuditExport(as(ann), identity(annCookie), { password: PASSWORD, code: code(), format: 'csv', query: { to: TODAY } as AuditExportQuery })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('streams the file its audit entry describes: count, size and SHA-256, the filters, and the IP only hashed', async () => {
+    await recordAudit(test.db, as(ann), { action: 'settings.update', targetType: 'settings', summary: '=1+1 changed the site name' })
+    await recordAudit(test.db, as(ann), { action: 'settings.update', targetType: 'settings', summary: 'Changed the time zone' })
+    const query = { from: TODAY, to: TODAY, action: 'settings.update' }
+    const started = await exportWith(await ticketFor(query, 'csv'))
+    const file = await read(started.body)
+    expect(started).toMatchObject({ filename: `audit-log-${TODAY}-to-${TODAY}.csv`, contentType: 'text/csv; charset=utf-8', entries: 2, bytes: file.length })
+    expect(createHash('sha256').update(file).digest('hex')).toBe(started.sha256)
+    const lines = file.toString('utf8').replace('\uFEFF', '').trimEnd().split('\r\n')
+    expect(lines).toHaveLength(3)
+    expect(lines[1]).toContain(',\'=1+1 changed the site name,')
+
+    const entries = await listAudit(system(), { action: 'audit.export' })
+    expect(entries.items).toMatchObject([{ actorName: 'Ann', targetType: 'audit_log', meta: { format: 'csv', query, entries: 2, bytes: file.length, sha256: started.sha256, ipHash: vault.hash('203.0.113.7') } }])
+    expect(JSON.stringify(entries.items)).not.toContain('203.0.113.7')
+
+    // The export's own entry is not in its file: the file is what the log held when it began.
+    const second = await exportWith(await ticketFor({ from: TODAY, to: TODAY }, 'ndjson'))
+    const ndjson = (await read(second.body)).toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line) as { action: string })
+    expect(second.entries).toBe(ndjson.length)
+    expect(ndjson.filter(line => line.action === 'audit.export')).toHaveLength(1)
+  })
+
+  it('takes a ticket once, and only with a full session', async () => {
+    const ticket = await ticketFor()
+    await read((await exportWith(ticket)).body)
+    await expect(exportWith(ticket)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'audit.export.errors.confirmationLapsed' })
+    // A sign-in still waiting for its second factor is no session to export with.
+    const halfway = await signInAs('ann@example.com')
+    await expect(startAuditExport(as(ann), identity(halfway), { ticket: await ticketFor() }, { ip: null })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  it('runs one export at a time, gives the lease back when a stream ends or is dropped, and allows ten a day', async () => {
+    // Signing in again is limited too (5 tries in 15 minutes): each ticket here comes 16 minutes after the one before.
+    const ticket = async () => {
+      await clock.advance(16 * 60_000)
+      return ticketFor()
+    }
+    const first = await exportWith(await ticket())
+    await expect(exportWith(await ticket())).rejects.toMatchObject({ code: 'CONFLICT', key: 'audit.export.errors.running' })
+    await read(first.body)
+    // A browser that stops reading: the iterator is returned, and the lease and the snapshot go back.
+    const dropped = (await exportWith(await ticket())).body[Symbol.asyncIterator]()
+    await dropped.next()
+    await dropped.return?.()
+    for (let i = 2; i < AUDIT_EXPORTS_PER_DAY; i++) await read((await exportWith(await ticket())).body)
+    await expect(exportWith(await ticket())).rejects.toMatchObject({ code: 'RATE_LIMITED', key: 'audit.export.errors.perDay' })
+  })
+})

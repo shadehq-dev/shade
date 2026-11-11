@@ -1,5 +1,7 @@
-import { createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
-import { AuditQuery, CreateApiTokenInput, CreateTeamMemberInput, UpdateTeamMemberInput, TeamListQuery } from '@shadestack/core/schema'
+import { auditExportFactors, auditExportPasskeyOptions, confirmAuditExport, log, startAuditExport, createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
+import { AuditExportInput, AuditQuery, ConfirmAuditExportInput, CreateApiTokenInput, CreateTeamMemberInput, UpdateTeamMemberInput, TeamListQuery } from '@shadestack/core/schema'
+import { attachmentHeaders, streamOf } from '../download.ts'
+import { forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
 import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
 
@@ -29,3 +31,46 @@ export async function revokeToken(c: Ctx) {
 
 export const audit = async (c: Ctx) => c.json(await listAudit(c.var.ctx, query(c, AuditQuery)))
 export const auditActions = async (c: Ctx) => c.json(await listAuditActions(c.var.ctx))
+
+/*
+ * Exporting the audit log (decision 0046): admins only (`audit.export`), after signing in again; session only. The file
+ * is streamed from one snapshot of the log, with its SHA-256 and entry count in headers for the admin to check.
+ */
+const identity = async (c: Ctx) => ({ auth: await c.var.runtime.auth, headers: c.req.raw.headers })
+
+/** The admin's own second factors and the first day the log holds, for the dialog. */
+export const auditExportFactorsOf = async (c: Ctx) => c.json(await auditExportFactors(c.var.ctx))
+
+/** A passkey challenge for signing in again, with its cookie. */
+export async function auditExportPasskey(c: Ctx) {
+  const result = await auditExportPasskeyOptions(c.var.ctx, await identity(c))
+  forwardAuthHeaders(c, result.headers)
+  return c.json(result.value)
+}
+
+/** Signing in again for one export, its format and its filters: a ticket for five minutes. */
+export const confirmExport = async (c: Ctx) => c.json(await confirmAuditExport(c.var.ctx, await identity(c), await body(c, ConfirmAuditExportInput)))
+
+/** The export itself, audited and emailed before the first byte. A body that does not match its hash ends with an error. */
+export async function exportAudit(c: Ctx) {
+  const started = await startAuditExport(c.var.ctx, await identity(c), await body(c, AuditExportInput), { ip: requestMeta(c).ip })
+  const runtime = c.var.runtime
+  async function* reported(): AsyncIterable<Uint8Array> {
+    try {
+      yield* started.body
+    } catch (error) {
+      log.error('an audit log export stopped', { error })
+      void runtime.reportError({ source: 'api', scope: 'audit: export', error })
+      throw error
+    }
+  }
+  return new Response(streamOf(reported()), {
+    headers: {
+      ...attachmentHeaders(started.filename),
+      'content-type': started.contentType,
+      'content-length': String(started.bytes),
+      'x-shade-sha256': started.sha256,
+      'x-shade-entries': String(started.entries)
+    }
+  })
+}

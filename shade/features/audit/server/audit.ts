@@ -66,6 +66,23 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
   assertCan(ctx.actor, 'audit.read')
   const parsed = parseInput(AuditQuery, query)
   const log = auditLog
+  const where = screenFilter(parsed)
+  const direction = parsed.order === 'asc' ? asc : desc
+  const { limit, offset } = pageOf(parsed)
+
+  const [rows, [total]] = await Promise.all([
+    ctx.db.select().from(log).where(where).orderBy(direction(log.createdAt), direction(log.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(log).where(where)
+  ])
+  return { items: rows.map(toAuditEntry), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** The audit screen's filters (decision 0046 point 2: an export takes the same ones). */
+export type ScreenFilters = Pick<AuditQuery, 'actorId' | 'action' | 'targetType' | 'targetId' | 'via' | 'search' | 'from' | 'to'>
+
+/** The screen's filters as a condition: `from` and `to` are whole days in UTC, both inclusive. */
+export function screenFilter(parsed: ScreenFilters): SQL | undefined {
+  const log = auditLog
   const filters: SQL[] = []
   if (parsed.actorId) filters.push(eq(log.actorId, parsed.actorId))
   if (parsed.action) filters.push(eq(log.action, parsed.action))
@@ -75,15 +92,12 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
   if (parsed.search) filters.push(ilike(log.summary, likePattern(parsed.search)))
   if (parsed.from) filters.push(gte(log.createdAt, new Date(`${parsed.from}T00:00:00Z`)))
   if (parsed.to) filters.push(lt(log.createdAt, new Date(new Date(`${parsed.to}T00:00:00Z`).getTime() + 86_400_000)))
-  const where = filters.length ? and(...filters) : undefined
-  const direction = parsed.order === 'asc' ? asc : desc
-  const { limit, offset } = pageOf(parsed)
+  return filters.length ? and(...filters) : undefined
+}
 
-  const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(log).where(where).orderBy(direction(log.createdAt), direction(log.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(log).where(where)
-  ])
-  const items: AuditEntry[] = rows.map(row => ({
+/** A row as `GET /api/audit` gives it. */
+export function toAuditEntry(row: typeof auditLog.$inferSelect): AuditEntry {
+  return {
     id: row.id,
     actorId: row.actorId,
     actorName: row.actorName,
@@ -95,8 +109,7 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
     meta: row.meta,
     via: row.via,
     createdAt: toIso(row.createdAt)
-  }))
-  return { items, total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  }
 }
 
 /** The actions recorded so far, A–Z: what the audit screen's action filter offers. Permission: `audit.read`. */
