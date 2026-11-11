@@ -25,7 +25,8 @@
       "saved": "Settings saved",
       "saveFailed": "Could not save the settings",
       "secretSaved": "Saved. Type a new value to replace it.",
-      "secretRemoved": "Will be removed when you save."
+      "secretRemoved": "Will be removed when you save.",
+      "missing": "There is no plugin called {name} here."
     },
     "export": "Export data",
     "turnOff": {

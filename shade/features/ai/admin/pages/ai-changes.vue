@@ -116,6 +116,7 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
           <UDashboardSidebarCollapse />
         </template>
       </UDashboardNavbar>
+      <ReviewTabs />
       <UDashboardToolbar>
         <template #left>
           <USwitch v-model="pendingOnly" :label="t('ai.changes.awaitingReviewOnly')" />

@@ -140,14 +140,12 @@ test('puts its panel beside the form editor: it reads the entry, and changes it 
   await expect(page.getByTestId('entry-panels')).toHaveCount(0)
 })
 
-test('gives an admin its settings section as a tab of Settings', async ({ page }) => {
+test('gives an admin its settings section on the plugin\'s settings page', async ({ page }) => {
+  // In the settings area's Plugins group (navigation rework N1), with its fields above.
   await page.goto('/settings')
-  const tabs = page.getByTestId('settings-tabs')
-  await expect(tabs.getByRole('tab', { name: 'Site' })).toHaveAttribute('aria-selected', 'true')
-  // The site's own settings are where they were.
-  await expect(page.locator('input[name="siteName"]')).toBeVisible()
-  await tabs.getByRole('tab', { name: 'Slot probe' }).click()
-  await expect(page).toHaveURL(/tab=slot-probe-general/)
+  await page.getByTestId('settings-nav').getByRole('link', { name: 'Slot probe' }).click()
+  await expect(page).toHaveURL(/\/plugin-settings\/slot-probe$/)
+  await expect(page.getByTestId('plugin-settings-form')).toBeVisible()
   const section = page.getByTestId('slot-probe-settings')
   await section.getByLabel('Greeting').fill(`Hallo ${stamp}`)
   await section.getByRole('button', { name: 'Save probe settings' }).click()
@@ -160,17 +158,14 @@ test('gives an admin its settings section as a tab of Settings', async ({ page }
   await page.waitForLoadState('networkidle')
   await expectAccessible(page)
 
-  // The broken section: a notice in its tab, which shows nothing of the error, and the screen around it as it was.
-  await tabs.getByRole('tab', { name: 'Broken settings' }).click()
+  // The broken section: a notice in its place, which shows nothing of the error, and the screen around it as it was.
   const broken = page.getByTestId('plugin-part-failed-slot-probe-broken')
   await expect(broken).toContainText('Broken settings could not be shown')
   await expect(broken).not.toContainText('on purpose')
   await expect(async () => {
-    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe settings section is broken on purpose', scope: 'settings broken', path: '/settings', reported: 'browser' })]))
+    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe settings section is broken on purpose', scope: 'settings broken', path: '/plugin-settings/slot-probe', reported: 'browser' })]))
   }).toPass()
-  await tabs.getByRole('tab', { name: 'Site' }).click()
-  await expect(page.locator('input[name="siteName"]')).toBeVisible()
-  await tabs.getByRole('tab', { name: 'Slot probe' }).click()
+  await expect(page.getByTestId('plugin-settings-form')).toBeVisible()
   await expect(page.getByTestId('slot-probe-settings').getByLabel('Greeting')).toHaveValue(`Hallo ${stamp}`)
 })
 
@@ -211,7 +206,7 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   await editor.context().close()
 
   // A custom role that may read Settings and holds the plugin's own action: the panel shows, the plugin's settings
-  // tab never does (plugin configuration stays with admins, whatever the plugin's actions).
+  // page never does (plugin configuration stays with admins, whatever the plugin's actions).
   const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, actions: ['content.read', 'settings.read', 'collections.forms.read', 'slot-probe.read'] } })
   expect(role.ok()).toBe(true)
   const readerEmail = `slots-reader-${stamp}@shade.test`
@@ -221,8 +216,8 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   await expect(reader.getByTestId('panel-slot-probe-facts')).toBeVisible()
   await reader.goto('/settings')
   await expect(reader.locator('input[name="siteName"]')).toBeVisible()
-  await expect(reader.getByTestId('settings-tabs')).toHaveCount(0)
-  await reader.goto('/settings?tab=slot-probe-general')
+  await expect(reader.getByTestId('settings-nav').getByRole('link', { name: 'Slot probe' })).toHaveCount(0)
+  await reader.goto('/plugin-settings/slot-probe')
   await expect(reader.getByTestId('slot-probe-settings')).toHaveCount(0)
   expect((await reader.request.put('/api/plugins/catalog/slot-probe/settings', { data: { values: { greeting: 'Not mine' } } })).status()).toBe(403)
   // Nor the section's own route: the server checks plugins.manage, not the plugin's own action the role holds.
@@ -235,9 +230,9 @@ test('shows nothing of the plugin once it is off', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.getByTestId('dashboard-widgets')).toHaveCount(0)
-  await page.goto('/settings')
-  await expect(page.locator('input[name="siteName"]')).toBeVisible()
-  await expect(page.getByTestId('settings-tabs')).toHaveCount(0)
+  await page.goto('/plugin-settings/slot-probe')
+  await expect(page.getByTestId('plugin-settings-form')).toBeVisible()
+  await expect(page.getByTestId('slot-probe-settings')).toHaveCount(0)
 })
 
 test.afterAll(async ({ browser }, testInfo) => {

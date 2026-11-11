@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
-import type { Action, UntrustedPluginPageLink } from '@shadestack/core/schema'
+import type { Action, PluginInfo, UntrustedPluginPageLink } from '@shadestack/core/schema'
 import { nav } from '#build/shade-feature-nav.mjs'
-import type { AdminNavEntry } from '~/utils/admin-nav'
+import { SETTINGS_GROUPS, type AdminNavEntry } from '~/utils/admin-nav'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
 const open = ref(false)
@@ -20,9 +20,10 @@ interface SidebarLink extends NavigationMenuItem {
   requires?: Action
 }
 
-/**
- * Core's screens, from each feature's `admin/nav.ts` (review API 6), in their section's order. Content work is what
- * editors use every day; the admin screens run the instance, shown only to roles that may (admins by default).
+/*
+ * Two places (navigation rework N1): work, the main sidebar with what editors use every day (the inbox, the content,
+ * each plugin's work pages under its own title), and settings, running the instance, with a menu of its own in
+ * five groups and "Back to work" at its top. A Settings link at the foot of the main sidebar opens it.
  */
 const coreNav = [...nav].sort((a, b) => a.order - b.order)
 const coreLink = (entry: AdminNavEntry): SidebarLink => ({
@@ -32,10 +33,10 @@ const coreLink = (entry: AdminNavEntry): SidebarLink => ({
   requires: entry.requires as Action | undefined,
   ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
 })
+const entriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => coreNav.filter(entry => entry.area === area && entry.group === group)
+const sidebarEntriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => entriesOf(area, group).filter(entry => entry.inSidebar !== false).map(coreLink)
 const dashboard = (): SidebarLink => ({ label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true })
-/** Content entries before the collections (order below 50) or after them. */
-const content = (after: boolean): SidebarLink[] => coreNav.filter(entry => entry.section === 'content' && (entry.order > 50) === after).map(coreLink)
-const admin = (): SidebarLink[] => coreNav.filter(entry => entry.section === 'admin').map(coreLink)
+const label = (text: string): NavigationMenuItem => ({ label: text, type: 'label' })
 
 // Keyboard shortcuts: `g` then a letter jumps to a screen (the dashboard, and the entries that name one).
 const router = useRouter()
@@ -44,23 +45,24 @@ defineShortcuts(Object.fromEntries([
   ...coreNav.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)])
 ]))
 
-/** Admin pages of untrusted plugins that are on (decision 0007), after the Plugins link; admins only. */
+/** Admin pages of untrusted plugins that are on (decision 0007), in the settings area's Plugins group; admins only. */
 const pluginPages = ref<UntrustedPluginPageLink[]>([])
-async function loadPluginPages() {
+/** The plugins with settings of their own, each a page in the settings area's Plugins group; admins only. */
+const configurable = ref<PluginInfo[]>([])
+async function loadPluginPlaces() {
   if (!can('plugins.manage')) return
-  pluginPages.value = await $fetch<UntrustedPluginPageLink[]>('/api/plugins/uploads/pages').catch(() => [])
+  const [pages, catalog] = await Promise.all([
+    $fetch<UntrustedPluginPageLink[]>('/api/plugins/uploads/pages').catch(() => []),
+    $fetch<PluginInfo[]>('/api/plugins/catalog').catch(() => [])
+  ])
+  pluginPages.value = pages
+  configurable.value = catalog
 }
-onMounted(() => void loadPluginPages())
+onMounted(() => void loadPluginPlaces())
 // Read again when they can have changed (review API 7): a plugin switched on or off, installed or removed here (the
 // switch is read again then), or elsewhere while this window was in the background.
-watch(() => usePluginSwitch().enabled.value?.join(','), () => void loadPluginPages())
-useEventListener(window, 'focus', () => void loadPluginPages())
-const pluginPageLinks = (): SidebarLink[] => pluginPages.value.map(page => ({
-  label: (locale.value === 'nl' ? page.title.nl : undefined) ?? page.title.en,
-  icon: page.icon,
-  to: `/plugin-pages/${page.plugin}/${page.slug}`,
-  requires: 'plugins.manage'
-}))
+watch(() => usePluginSwitch().enabled.value?.join(','), () => void loadPluginPlaces())
+useEventListener(window, 'focus', () => void loadPluginPlaces())
 
 function visible(items: SidebarLink[]): NavigationMenuItem[] {
   return items
@@ -77,6 +79,7 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 // entries of plugins that are off disappear because their `requires` action is refused.
 // Server packages' and development plugins' (usePluginContributions).
 const { sidebar: pluginSidebar } = usePluginContributions()
+const { settings: settingsSections } = usePluginParts()
 /** Counts of new items next to core's entries (the forms inbox, what waits for the reviewer) and the plugins' own. */
 const badges = ref<Record<string, number>>({})
 async function loadBadges() {
@@ -93,15 +96,16 @@ watch(() => route.path, (to, from) => {
 })
 useEventListener(window, 'focus', () => void loadBadges())
 useIntervalFn(() => void loadBadges(), 60_000)
+const textOf = (text: string) => (te(text) ? t(text) : text)
 const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
-  label: te(entry.label) ? t(entry.label) : entry.label,
+  label: textOf(entry.label),
   icon: entry.icon,
   to: entry.to,
   requires: entry.requires as Action,
   ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
 })
-/** Entries of plugins without a group of their own, in "Extensions". */
-const moduleLinks = computed<SidebarLink[]>(() => pluginSidebar.value.filter(entry => !entry.group).map(linkOf))
+/** A plugin's own title (`<camelName>.plugin.title` in its admin texts), else its name. */
+const titleOf = (plugin: string) => textOf(`${plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`)
 
 // Collections from the content model and modules, grouped by `admin.group` (phase 09).
 // Computed so the label of the ungrouped collections follows the admin language.
@@ -118,60 +122,87 @@ const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.ma
     }))
 })).filter(group => group.children.length > 0))
 
-/**
- * The plugins' own screens, in a group of their own instead of among the content (frontend plan step 6): "Extensions",
- * then a group for each plugin that names one (`admin.sidebar.group`, decision 0009), after core's groups.
- */
-const pluginGroup = computed<SidebarLink[]>(() => {
-  const children = visible(moduleLinks.value)
-  const extensions: SidebarLink[] = children.length ? [{ label: t('app.nav.extensions'), icon: 'i-lucide-blocks', value: 'extensions', children }] : []
-  const named = [...new Set(pluginSidebar.value.filter(entry => entry.group).map(entry => entry.plugin))].flatMap((plugin) => {
-    const entries = pluginSidebar.value.filter(entry => entry.plugin === plugin && entry.group)
-    const group = entries[0]!.group!
+/** Each plugin's work pages under its own title (or the group it names, decision 0009), after the content. */
+const pluginGroups = computed<NavigationMenuItem[]>(() => {
+  const work = pluginSidebar.value.filter(entry => (entry.area ?? 'work') === 'work')
+  return [...new Set(work.map(entry => entry.plugin))].flatMap((plugin) => {
+    const entries = work.filter(entry => entry.plugin === plugin)
+    const group = entries.find(entry => entry.group)?.group
     const links = visible(entries.map(linkOf))
-    return links.length ? [{ label: te(group.label) ? t(group.label) : group.label, icon: group.icon, value: `plugin:${plugin}`, children: links }] : []
+    return links.length ? [{ label: group ? textOf(group.label) : titleOf(plugin), icon: group?.icon ?? 'i-lucide-blocks', value: `plugin:${plugin}`, children: links }] : []
   })
-  return [...extensions, ...named]
 })
-const contentLinks = computed(() => [
-  ...visible([dashboard(), ...content(false), ...collectionLinks.value, ...content(true)]),
-  ...pluginGroup.value
+
+const inbox = computed(() => visible(sidebarEntriesOf('work', 'inbox')))
+const workLinks = computed<NavigationMenuItem[]>(() => {
+  const content = [...visible(collectionLinks.value), ...visible(sidebarEntriesOf('work', 'content'))]
+  return [
+    ...visible([dashboard()]),
+    ...(inbox.value.length ? [label(t('app.nav.inbox')), ...inbox.value] : []),
+    ...(content.length ? [label(t('app.nav.content')), ...content] : []),
+    ...pluginGroups.value
+  ]
+})
+
+/** The settings area's groups, each with its entries; Plugins also lists each plugin's settings and pages. */
+const settingsGroups = computed(() => SETTINGS_GROUPS.map((group) => {
+  const own = sidebarEntriesOf('settings', group)
+  const extra: SidebarLink[] = group !== 'plugins'
+    ? []
+    : [
+        ...configurable.value
+          .filter(plugin => plugin.settings || settingsSections.value.some(section => section.plugin === plugin.name))
+          .map(plugin => ({ label: titleOf(plugin.name), icon: 'i-lucide-sliders-horizontal', to: `/plugin-settings/${plugin.name}`, requires: 'plugins.manage' as Action })),
+        ...pluginPages.value.map(page => ({
+          label: (locale.value === 'nl' ? page.title.nl : undefined) ?? page.title.en,
+          icon: page.icon,
+          to: `/plugin-pages/${page.plugin}/${page.slug}`,
+          requires: 'plugins.manage' as Action
+        })),
+        ...pluginSidebar.value.filter(entry => entry.area === 'settings').map(linkOf)
+      ]
+  return { group, links: visible([...own, ...extra]) }
+}).filter(group => group.links.length))
+const settingsLinks = computed<NavigationMenuItem[]>(() => [
+  { label: t('app.nav.backToWork'), icon: 'i-lucide-arrow-left', to: '/', onSelect: () => { open.value = false } },
+  ...settingsGroups.value.flatMap(group => [label(t(`app.nav.groups.${group.group}`)), ...group.links])
 ])
-const adminLinks = computed(() => {
-  const links = admin()
-  const at = links.findIndex(link => link.to === '/plugins') + 1
-  return visible([...links.slice(0, at), ...pluginPageLinks(), ...links.slice(at)])
+/** The first settings page this user may open: where the Settings link leads. */
+const settingsHome = computed(() => settingsGroups.value[0]?.links[0]?.to as string | undefined)
+
+/** Whether this screen is in the settings area: one of its entries' screens (or under one), else work. */
+const inSettings = computed(() => {
+  const path = route.path
+  const under = (to: string) => path === to || (to !== '/plugins' && path.startsWith(`${to}/`))
+  return settingsGroups.value.some(group => group.links.some(link => typeof link.to === 'string' && under(link.to)))
+    || path.startsWith('/plugin-settings/') || path.startsWith('/plugin-pages/')
 })
-/** The admin screens as one group that opens and closes, so the sidebar fits a laptop screen. */
-const adminGroup = computed<NavigationMenuItem[]>(() => adminLinks.value.length
-  ? [{ label: t('app.nav.admin'), icon: 'i-lucide-settings-2', value: 'admin', children: adminLinks.value }]
-  : [])
 
 /**
- * Which groups are open (frontend plan step 6): remembered per browser once someone opens or closes one. Until then
- * the content groups are open (editors use them every day) and Admin is closed, so the sidebar fits a laptop screen.
- * The group of the current screen opens too, without that being remembered.
+ * Which collection and plugin groups are open (frontend plan step 6): remembered per browser once someone opens or
+ * closes one; until then all are open. The group of the current screen opens too, without that being remembered.
  */
 const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null)
 /** Groups holding the current screen, opened for it; closing one by hand takes it out. */
 const currentGroups = ref<string[]>([])
-watch([() => route.path, contentLinks, adminGroup], () => {
-  currentGroups.value = [...contentLinks.value, ...adminGroup.value]
+watch([() => route.path, workLinks], () => {
+  currentGroups.value = workLinks.value
     .filter(item => item.value && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))
     .map(item => String(item.value))
 }, { immediate: true })
 const openGroups = computed<string[]>({
-  get: () => [...new Set([...(storedGroups.value ?? contentLinks.value.filter(item => item.value).map(item => String(item.value))), ...currentGroups.value])],
+  get: () => [...new Set([...(storedGroups.value ?? workLinks.value.filter(item => item.value).map(item => String(item.value))), ...currentGroups.value])],
   set: (value) => {
     currentGroups.value = currentGroups.value.filter(group => value.includes(group))
     storedGroups.value = value
   }
 })
 
-const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : [item])
+// Search (Ctrl+K) finds every screen of both places by name, the AI changes tab of Reviews too.
+const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
 const groups = computed<CommandPaletteGroup[]>(() => [
-  { id: 'content', label: t('app.nav.content'), items: flat(contentLinks.value).map(({ label, icon, to }) => ({ label, icon, to })) },
-  { id: 'admin', label: t('app.nav.admin'), items: adminLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) }
+  { id: 'work', label: t('app.nav.content'), items: [...flat(workLinks.value), ...visible(entriesOf('work', 'inbox').filter(entry => entry.inSidebar === false).map(coreLink))].map(({ label, icon, to }) => ({ label, icon, to })) },
+  ...settingsGroups.value.map(group => ({ id: `settings-${group.group}`, label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`, items: group.links.map(({ label, icon, to }) => ({ label, icon, to })) }))
 ].filter(group => group.items.length > 0))
 </script>
 
@@ -207,26 +238,35 @@ const groups = computed<CommandPaletteGroup[]>(() => [
       <template #default="{ collapsed }">
         <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
 
-        <UNavigationMenu
-          v-model="openGroups"
-          :collapsed="collapsed"
-          :items="contentLinks"
-          orientation="vertical"
-          tooltip
-          popover
-        />
-
-        <div v-if="adminGroup.length" class="mt-auto flex flex-col gap-1">
-          <USeparator v-if="collapsed" />
+        <nav v-if="inSettings" :aria-label="t('app.nav.settingsArea')" data-testid="settings-nav">
+          <UNavigationMenu
+            :collapsed="collapsed"
+            :items="settingsLinks"
+            orientation="vertical"
+            tooltip
+          />
+        </nav>
+        <template v-else>
           <UNavigationMenu
             v-model="openGroups"
             :collapsed="collapsed"
-            :items="adminGroup"
+            :items="workLinks"
             orientation="vertical"
             tooltip
             popover
+            data-testid="work-nav"
           />
-        </div>
+          <div v-if="settingsHome" class="mt-auto flex flex-col gap-1">
+            <USeparator v-if="collapsed" />
+            <UNavigationMenu
+              :collapsed="collapsed"
+              :items="[{ label: t('app.nav.settingsArea'), icon: 'i-lucide-settings', to: settingsHome, onSelect: () => { open = false } }]"
+              orientation="vertical"
+              tooltip
+              data-testid="settings-link"
+            />
+          </div>
+        </template>
       </template>
 
       <template #footer="{ collapsed }">

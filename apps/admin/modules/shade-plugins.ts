@@ -26,8 +26,10 @@ function optionalPackageInstalled(name: string, file: string): boolean {
 
 export interface ClientPluginSidebarEntry {
   plugin: string
-  /** The plugin's own sidebar group (decision 0009); without one, the entry is in "Extensions". */
+  /** The plugin's own sidebar group (decision 0009); without one, the entry is under the plugin's title. */
   group?: { label: string, icon: string } | null
+  /** The main sidebar (`work`, the default) or the settings area (navigation rework N1). */
+  area?: 'work' | 'settings'
   label: string
   icon: string
   to: string
@@ -157,7 +159,8 @@ function sidebarOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginSidebarEnt
       icon: entry.icon,
       to: entry.to,
       requires: entry.requires,
-      ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {})
+      ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {}),
+      ...(entry.area ? { area: entry.area } : {})
     }))
   )
 }

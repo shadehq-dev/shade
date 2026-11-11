@@ -4,6 +4,8 @@
 and its consequences), old 0050, old 0056 and old 0057, with the SDK's parts of old 0044 (point 5), old 0047, old 0053,
 old 0055, old 0059 and old 0070.
 
+*Amended* on 11 November 2026 (navigation rework N1, Dimitri's choices of 11 November 2026): the admin has two places, work (the main sidebar) and settings (a menu of its own in five groups: Site, People, Connections, Plugins, Records). A plugin's sidebar entries stand under its own title (or the group it names) in work, or, with `area: 'settings'`, in the settings area's Plugins group; "Extensions" is gone. A plugin's settings form and its settings sections are on its settings page in the Plugins group, no longer a slideover and tabs of Settings.
+
 *Amended* in place on 21 October 2026, settled with Dimitri: the code names of core parts and feature parts
 (*Context*, names).
 

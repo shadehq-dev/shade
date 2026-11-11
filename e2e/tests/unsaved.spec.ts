@@ -13,7 +13,9 @@ test('settings ask before leaving unsaved changes', async ({ page, request }) =>
   const before = await name.inputValue()
   await name.fill(`${before} (changed)`)
 
-  await page.getByRole('link', { name: 'Media', exact: true }).click()
+  // Settings is in the settings area: its menu leads elsewhere (navigation rework N1).
+  const team = page.getByTestId('settings-nav').getByRole('link', { name: 'Team', exact: true })
+  await team.click()
   const dialog = page.getByRole('dialog', { name: 'Leave without saving?' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Keep editing' }).click()
@@ -22,6 +24,6 @@ test('settings ask before leaving unsaved changes', async ({ page, request }) =>
 
   // Back as it was: nothing to ask about.
   await name.fill(before)
-  await page.getByRole('link', { name: 'Media', exact: true }).click()
-  await expect(page).toHaveURL(/\/media$/)
+  await team.click()
+  await expect(page).toHaveURL(/\/team$/)
 })

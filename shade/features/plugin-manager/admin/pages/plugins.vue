@@ -43,7 +43,9 @@ onBeforeUnmount(() => clearInterval(processTimer))
 const refresh = () => Promise.all([refreshPlugins(), refreshTrust(), refreshHealth()])
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
-const settingsOf = ref<PluginInfo | null>(null)
+/** A plugin's settings sections (`admin.settings`) are on its settings page too (navigation rework N1). */
+const { settings: settingsSections } = usePluginParts()
+const hasSections = (plugin: PluginInfo) => settingsSections.value.some(section => section.plugin === plugin.name)
 const turningOff = ref<PluginInfo | null>(null)
 const uninstalling = ref<PluginInfo | null>(null)
 const removing = ref<PluginInfo | null>(null)
@@ -89,11 +91,6 @@ async function onApprovalsChanged() {
 /** An untrusted plugin installed: the list, and the switch (its pages join the sidebar once it is on). */
 async function onInstalled() {
   await Promise.all([refresh(), reloadSwitch()])
-}
-
-async function onSaved() {
-  await refresh()
-  settingsOf.value = null
 }
 
 async function onTurnedOff(plugin: PluginInfo) {
@@ -269,13 +266,13 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
                 />
               </template>
               <UButton
-                v-if="plugin.settings && manage"
+                v-if="(plugin.settings || hasSections(plugin)) && manage"
                 color="neutral"
                 variant="outline"
                 size="sm"
                 icon="i-lucide-settings"
                 :label="t('pluginManager.settings.open')"
-                @click="settingsOf = plugin"
+                :to="`/plugin-settings/${plugin.name}`"
               />
               <USwitch
                 :model-value="plugin.enabled"
@@ -324,13 +321,6 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
           </ul>
         </section>
       </AdminPage>
-      <PluginSettingsSlideover
-        v-if="settingsOf"
-        :plugin="settingsOf"
-        :title="titleOf(settingsOf)"
-        @close="settingsOf = null"
-        @saved="onSaved"
-      />
       <PluginTurnOffModal
         v-if="turningOff"
         :name="turningOff.name"
