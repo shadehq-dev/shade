@@ -37,7 +37,7 @@ never holds it, so a stolen admin session cannot open a backup.
 4. **The key is not in the admin.** The download is useless without `SHADE_BACKUP_KEY`, and the admin never shows it.
    The card says so next to the action: "To open it you need the backup key. Ask whoever runs your server." The
    operator hands the key over separately, as 0035 point 9 says.
-5. **Seen by every admin.** Each download is audited (`backups.download`: who, which backup, its size, the IP address)
+5. **Seen by every admin.** Each download is audited (`backups.download`: who, which backup, its size, and the IP address as the keyed hash every audit entry keeps)
    and emailed to every admin, as the security alerts are (0019 point 7), so a download nobody expected is noticed the
    same day.
 6. **Limits.** One download at a time per instance, and at most five a day. A download that stops part way counts.

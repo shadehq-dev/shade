@@ -1,0 +1,126 @@
+# 0046 — Exporting the audit log
+
+**Status: Proposed** (11 November 2026). To be built. Builds on [0006](0006-accounts-roles-and-permissions.md)
+(signing in again before a sensitive action), [0018](0018-privacy-and-the-european-market.md) (personal data, erasure
+and point 4's retention), [0019](0019-errors-alerts-and-security-testing.md) (security signals and the emails to every
+admin), [0033](0033-logs-traces-and-metrics.md) (logs and traces over OTLP) and follows the pattern of
+[0040](0040-downloading-a-backup-from-the-admin.md) (an admin download after signing in again, audited and emailed). It
+amends 0040 point 5 (the IP address in its audit entry) in the pull request that builds it.
+
+## Context
+The audit log is the record of who did what on an instance. Today it can only be read, not taken out:
+
+- One table, `audit_log` (`shade/features/audit/server/audit.sql.ts`): `id`, `actor_id` (null for visitors, the system
+  and a removed account), `actor_name` (the name at the time), `actor_plugin`, `action`, `target_type`, `target_id`,
+  `summary` (English), `meta` (JSON, "never secrets"), `via` and `created_at`.
+- `GET /api/audit` (`apps/api/src/routes/api.ts`, `apps/api/src/http/controllers/team.ts`) calls `listAudit`
+  (`shade/features/audit/server/audit.ts`): permission `audit.read`, session only, at most 100 entries a page.
+  Filters (`AuditQuery`, `shade/features/audit/shared/audit.ts`): `actorId`, `action`, `targetType`, `targetId`, `via`,
+  `search` on the summary, and `from`/`to` as whole days in UTC, both inclusive.
+- The audit screen (`shade/features/audit/admin/pages/audit.vue`) offers search, Person, Action, Through and the two
+  days; `e2e/tests/audit.spec.ts` covers them. It has no download.
+- Editors have no audit log (`shade/kernel/permissions.ts`), no plugin may hold an `audit.` action, and `audit.read` is
+  in the MCP's forbidden actions.
+- Personal data in entries: team members' names; `team.login` and `team.login-failed` keep the IP only as a keyed hash
+  (`meta.ipHash`, `shade/features/team/server/auth.ts`, `team.ts`); a failed sign-in keeps the address that was tried
+  (`meta.email`), typed by anyone on the internet; summaries quote titles editors typed.
+- Erasing a person (`erasePersonalData`, `shade/features/privacy/server/privacy.ts`) does not touch the audit log: it
+  is registered as kept, with a reason (`shade/features/team/server/kept-data.ts`). Entries of a removed account keep
+  the name, not the account.
+- Retention (`shade/features/retention/server/retention.ts`): the kind `audit-log`, 730 days by default, at least 180,
+  purged hourly by `purgeAuditLog`. It is in the *SHADE* group of the Data retention card.
+- 0033 sends log lines over OTLP when an operator sets an exporter. Those lines may carry no personal data (point 6),
+  and a send that fails is dropped. Nothing sends audit entries anywhere.
+
+Admins ask for a copy for their own records, for an auditor, or for a security tool (a SIEM). Today that takes a
+database query on the server.
+
+## Decision
+1. **An Export action on the audit screen**, for team members allowed the new action `audit.export`. Only the admin
+   role has it; it cannot be given to a custom role or a token, and it joins `audit.read` in the MCP's forbidden
+   actions. The route is session only and the service calls `assertInPerson`.
+2. **The screen's filters, nothing new.** The export takes the same `AuditQuery` as `listAudit` (Person, Action,
+   Through, search and the days), without `page`, `perPage` and `order`. The days are required; the dialog fills in the
+   screen's current ones, or the last 30 days. Entries come oldest first, in one stable order (`created_at`, `id`).
+3. **Two formats.**
+   - **CSV** for people and spreadsheets: UTF-8 with a byte order mark, commas, quoting per RFC 4180, one header row.
+   - **NDJSON** for tools: one JSON object per line, the `AuditEntry` shape as `GET /api/audit` gives it.
+   - The fields, in this order: `id`, `createdAt` (ISO 8601, UTC), `actorId`, `actorName`, `actorPlugin`, `via`,
+     `action`, `targetType`, `targetId`, `summary`, `meta`. In CSV, `meta` is one column of JSON text.
+4. **CSV cells are made safe.** A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading
+   `'`, so a spreadsheet shows it as text and runs no formula. NDJSON is left as stored.
+5. **Sign in again first**, as 0040 point 2: the password and a second factor (`confirmIdentity`), a ticket for five
+   minutes, used once, for this one export with these filters.
+6. **The export is audited and seen.** Each export writes `audit.export` (format, filters, how many entries, the
+   file's SHA-256) and is emailed to every active admin, as 0040 point 5. The entry keeps the IP as a keyed hash
+   (`ipHash`), like a sign-in, never in clear; 0040's `backups.download` entry does the same (the amendment).
+7. **A hash, not a signature.** The admin shows the file's SHA-256 when it is done, and the same value is in the audit
+   entry and the email. An auditor can check the file they got is the one that was exported. A signature from the
+   same server would prove no more than the entry does (see *Rejected alternatives*).
+8. **Limits.** At most 366 days per export, read in pages by keyset and streamed, so no export holds the log in
+   memory. One export at a time per instance, at most ten a day. An export that stops part way counts. The last line
+   of an NDJSON file and the last row of a CSV file are not a marker: the count in the audit entry is how to tell the
+   file is whole.
+9. **Personal data goes as stored.** The export is a copy of the record, made by an admin of the business that keeps
+   it: names, `meta.email` of failed sign-ins and hashed IPs stay. The dialog says so: "This file holds personal data.
+   Keep it as carefully as the audit log, and delete it when you no longer need it." Hashed IPs stay hashes; the key
+   never leaves the server.
+10. **Erasure and retention are unchanged.** Erasing a person still keeps their audit entries (0018), so an export
+    after an erase holds what the screen shows. The file's own lifetime is the business's: SHADE cannot reach a copy
+    once it is downloaded, which the docs page on erasure says. Retention purges the log as before; an export never
+    keeps an entry longer inside SHADE, and offers no day before the oldest one kept.
+11. **No stream in this record.** Sending audit entries to an outside system as they happen is left to a later
+    decision (see *Rejected alternatives* and question 5). 0033's OTLP logs stay free of personal data and are not
+    the audit log.
+
+## Rejected alternatives
+- **Sending audit entries over 0033's OTLP logs.** Logs are best effort: a failed send is dropped, and nothing tells a
+  missing line from a quiet hour. The audit log is the record, written in the same transaction as the change. Entries
+  hold names and addresses, which 0033 point 6 keeps out of every log line on purpose.
+- **A token that reads `/api/audit` for a SIEM, now.** The audit log is session only, and a token that reads it is a
+  standing way to read who did what without signing in again. Worth its own record, with a token kind for it.
+- **Signing the file with a key of the instance.** There is no such key for files, and a signature made on the same
+  server only says the server made it. What an auditor needs is that the file was not changed after export: the hash
+  in the audit entry and the email gives that. Proving the log itself was never changed in the database (a hash chain)
+  is a separate question.
+- **Leaving names out, or replacing them with ids.** An audit log without names does not answer "who did it", which
+  is what the auditor asks. A business that sends the file further can remove columns itself.
+- **XLSX or PDF.** A dependency each, and CSV opens in every spreadsheet.
+- **Exporting everything, with no day range.** The log may hold two years or more; a range keeps each file sized and
+  each export easy to audit.
+
+## Threat model
+| Threat | Mitigation | Test |
+| --- | --- | --- |
+| A stolen admin session exports the log | Signing in again with the password and a second factor; a five-minute ticket for one export | to be built |
+| An admin takes the log unseen | Every export audited with its hash and filters, and emailed to every active admin | to be built |
+| CSV formula injection: a name, title or tried address starting with `=`, `+`, `-` or `@` runs in a spreadsheet | Such cells start with `'` in CSV | to be built |
+| A token, a plugin or the MCP exporting | Session only and `assertInPerson`; `audit.` forbidden to plugins; `audit.export` in the MCP's forbidden actions | to be built (the plugin rule: `shade/kernel/permissions.ts`, `PLUGIN_FORBIDDEN_PREFIXES`) |
+| An editor or a custom role exporting | `audit.export` only on the admin role and not givable to custom roles | to be built |
+| An IP address in clear in a file | IPs are stored only as keyed hashes; the key stays on the server | `shade/test/features/team/server/team.test.ts` (sign-in IP only hashed) |
+| A file changed before it reaches the auditor | SHA-256 shown, audited and emailed | to be built |
+| Exports used to load the database | Keyset pages, 366 days at most, one at a time, ten a day | to be built |
+| A cut-off file taken as whole | The entry count in the audit entry and the email | to be built |
+
+## Consequences
+- An admin can hand an auditor or a SIEM import a file without a database query on the server.
+- One new action and audit entry (`audit.export`), one new email, two formats and a CSV writer with the cell rule.
+- Copies of personal data leave SHADE. Retention and erasure cannot follow them; the dialog and the docs say so.
+- The audit screen's filters become part of a file format: changing them changes what exports can ask for.
+- A live feed for a SIEM is still missing; a business that needs one waits for the later record.
+
+## Questions for Dimitri
+1. Sign in again for an export, as for a backup? [Yes: the file holds every team member's actions and tried
+   addresses.]
+2. Email every admin on each export, or only audit it? [Email too, as 0040: an export nobody expected is noticed the
+   same day.]
+3. The limits: 366 days per file, one at a time, ten a day? [Yes.]
+4. Keep names and `meta.email` in the file, with a warning, rather than offer a version without them? [Keep them; an
+   audit without names answers nothing.]
+5. A stream to a SIEM: a later record with a read-only token kind that pulls new entries by cursor, or never? [A later
+   record, pull not push, after this export is built.]
+6. Should the log itself get a hash chain, so an auditor can tell no entry was changed in the database? [Not now; a
+   record of its own if an auditor asks for it.]
+
+## History
+- 11 November 2026: proposed.
