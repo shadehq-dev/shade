@@ -35,6 +35,10 @@
     "@iconify-json/lucide": "^1.2.148",
     "@shadestack/expressions": "workspace:*",
     "@shadestack/styles": "workspace:*",
-    "@shadestack/tree": "workspace:*"
+    "@shadestack/tree": "workspace:*",
+    "prismjs": "^1.30.0"
+  },
+  "devDependencies": {
+    "@types/prismjs": "^1.26.6"
   }
 }
