@@ -91,3 +91,25 @@ describe('KEEP_ALIVE_TIMEOUT_MS', () => {
     }
   })
 })
+
+describe('the metrics endpoint\'s settings (decision 0033 point 4)', () => {
+  const redis = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
+
+  it('is off without a port, whatever else is set', () => {
+    expect(loadConfig(redis).metrics).toBeNull()
+    expect(loadConfig({ ...redis, SHADE_METRICS_PORT: '' }).metrics).toBeNull()
+  })
+
+  it('refuses a port without a token, with a short token, with a token without a port, and a port that is not one', () => {
+    expect(refusal({ ...redis, SHADE_METRICS_PORT: '9464' })[0]).toContain('[config] SHADE_METRICS_TOKEN: SHADE_METRICS_TOKEN is required with SHADE_METRICS_PORT')
+    expect(refusal({ ...redis, SHADE_METRICS_PORT: '9464', SHADE_METRICS_TOKEN: 'short' })[0]).toContain('at least 32 characters')
+    expect(refusal({ ...redis, SHADE_METRICS_TOKEN: 'm'.repeat(40) })[0]).toContain('without SHADE_METRICS_PORT')
+    expect(refusal({ ...redis, SHADE_METRICS_PORT: 'abc', SHADE_METRICS_TOKEN: 'm'.repeat(40) })[0]).toContain('SHADE_METRICS_PORT')
+    expect(refusal({ ...redis, SHADE_METRICS_PORT: '70000', SHADE_METRICS_TOKEN: 'm'.repeat(40) })[0]).toContain('1 to 65535')
+    expect(refusal({ ...redis, PORT: '4000', SHADE_METRICS_PORT: '4000', SHADE_METRICS_TOKEN: 'm'.repeat(40) })[0]).toContain('same as PORT')
+  })
+
+  it('reads the port and the token', () => {
+    expect(loadConfig({ ...redis, SHADE_METRICS_PORT: '9464', SHADE_METRICS_TOKEN: 'm'.repeat(40) }).metrics).toEqual({ port: 9464, token: 'm'.repeat(40) })
+  })
+})

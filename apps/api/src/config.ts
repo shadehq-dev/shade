@@ -8,6 +8,9 @@ import { securityContacts } from './http/security-txt.ts'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
 
+/** The shortest bearer token the metrics endpoint accepts. */
+export const METRICS_TOKEN_MIN = 32
+
 /** Said when REDIS_URL is missing: what it is, and how development gets one. */
 export const REDIS_URL_MISSING = 'REDIS_URL is required: every instance has a Redis (decision 0003), e.g. redis://:<password>@redis:6379. '
   + 'In development: docker compose up -d redis, and REDIS_URL=redis://:shade@localhost:6379 in .env (.env.example).'
@@ -165,6 +168,15 @@ const Env = z.object({
   OTEL_EXPORTER_OTLP_HEADERS: z.string().max(2000).default(''),
   /** The service name the signals carry. */
   OTEL_SERVICE_NAME: z.string().min(1).max(100).default('shade'),
+  /*
+   * Metrics (decision 0033 point 4): a Prometheus endpoint on a port of its own, off until SHADE_METRICS_PORT is set. Every
+   * container role serves it about itself. The port stays inside the network (the deploy template never publishes it) and
+   * the token is asked as well.
+   */
+  /** The port GET /metrics listens on, beside the API's own. Empty: no metrics endpoint. */
+  SHADE_METRICS_PORT: z.union([z.literal(''), z.string().regex(/^[0-9]{1,5}$/, 'SHADE_METRICS_PORT is a port number')]).default(''),
+  /** The bearer token Prometheus sends, at least 32 characters; required with the port. */
+  SHADE_METRICS_TOKEN: z.string().default(''),
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
   MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
   /**
@@ -216,6 +228,16 @@ const Env = z.object({
 }).superRefine((value, context) => {
   if (!value.SHADE_SERVICES_URL !== !value.SHADE_SERVICES_TOKEN) {
     context.addIssue({ code: 'custom', path: [value.SHADE_SERVICES_URL ? 'SHADE_SERVICES_TOKEN' : 'SHADE_SERVICES_URL'], message: 'SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
+  }
+  if (value.SHADE_METRICS_PORT) {
+    const port = Number(value.SHADE_METRICS_PORT)
+    if (port < 1 || port > 65535) context.addIssue({ code: 'custom', path: ['SHADE_METRICS_PORT'], message: 'SHADE_METRICS_PORT is a port number from 1 to 65535', params: { key: 'api.errors.metricsPort' } })
+    else if (port === value.PORT) context.addIssue({ code: 'custom', path: ['SHADE_METRICS_PORT'], message: 'SHADE_METRICS_PORT must not be the same as PORT: the metrics have a port of their own', params: { key: 'api.errors.metricsPortClash' } })
+    if (value.SHADE_METRICS_TOKEN.length < METRICS_TOKEN_MIN) {
+      context.addIssue({ code: 'custom', path: ['SHADE_METRICS_TOKEN'], message: `SHADE_METRICS_TOKEN is required with SHADE_METRICS_PORT and must be at least ${METRICS_TOKEN_MIN} characters (openssl rand -hex 32)` })
+    }
+  } else if (value.SHADE_METRICS_TOKEN) {
+    context.addIssue({ code: 'custom', path: ['SHADE_METRICS_TOKEN'], message: 'SHADE_METRICS_TOKEN is set without SHADE_METRICS_PORT: set the port to serve the metrics, or leave the token out', params: { key: 'api.errors.metricsTokenUnused' } })
   }
   if (otlpHeaders(value.OTEL_EXPORTER_OTLP_HEADERS) === null) {
     context.addIssue({ code: 'custom', path: ['OTEL_EXPORTER_OTLP_HEADERS'], message: 'OTEL_EXPORTER_OTLP_HEADERS is name=value pairs separated by commas, such as authorization=Bearer%20abc', params: { key: 'api.errors.otlpHeaders' } })
@@ -273,6 +295,8 @@ export interface Config extends Env {
   securityContacts: string[]
   /** `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` (decision 0024), or null without a host. */
   serviceHost: { url: string, token: string } | null
+  /** The metrics endpoint (decision 0033 point 4), or null while SHADE_METRICS_PORT is not set. */
+  metrics: { port: number, token: string } | null
   /** The OpenTelemetry exporter (decision 0033 point 3), or null: the standard `OTEL_*` settings, parsed. */
   telemetry: { endpoint: string, headers: Record<string, string>, serviceName: string } | null
 }
@@ -368,6 +392,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     restartOnRequest: env.NODE_ENV === 'production',
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${apiUrl}/uploads`,
     securityContacts: securityContacts(value.SHADE_SECURITY_CONTACT),
+    metrics: value.SHADE_METRICS_PORT ? { port: Number(value.SHADE_METRICS_PORT), token: value.SHADE_METRICS_TOKEN } : null,
     telemetry: value.OTEL_EXPORTER_OTLP_ENDPOINT
       ? { endpoint: value.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/+$/, ''), headers: otlpHeaders(value.OTEL_EXPORTER_OTLP_HEADERS) ?? {}, serviceName: value.OTEL_SERVICE_NAME }
       : null,

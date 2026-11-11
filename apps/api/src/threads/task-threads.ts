@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads'
-import type { ThreadTaskResult, ThreadTasks } from '@shadestack/core/services'
+import { metrics, type ThreadTaskResult, type ThreadTasks } from '@shadestack/core/services'
+import { installedPlugins } from '@shadestack/core/plugins'
 import { processResourceLimits } from './thread-factory.ts'
 import type { TaskThreadAnswer, TaskThreadData } from './task-thread.ts'
 
@@ -9,6 +10,20 @@ import type { TaskThreadAnswer, TaskThreadData } from './task-thread.ts'
  * (`terminate`, which stops even a busy loop) once it answers or past its time budget. `resourceLimits` caps the V8
  * heap only, as for processes (thread-factory.ts).
  */
+
+const pluginNames = () => installedPlugins().map(plugin => plugin.name)
+const taskLabels = { plugin: pluginNames, task: { max: 100 } }
+const tasksTotal = metrics.counter({
+  name: 'shade_thread_tasks_total',
+  help: 'Thread tasks of plugins by plugin, task and how they ended: done, failed or timeout.',
+  labels: { ...taskLabels, outcome: ['done', 'failed', 'timeout'] }
+})
+const taskSeconds = metrics.histogram({
+  name: 'shade_thread_task_duration_seconds',
+  help: 'How long thread tasks took from the ask to the answer, by plugin and task.',
+  labels: taskLabels,
+  buckets: [0.05, 0.25, 1, 2.5, 5, 10, 30, 60]
+})
 
 /** How many thread tasks run at once in one API process, by default: the others wait their turn. */
 export const THREAD_TASKS_AT_ONCE = 2
@@ -48,11 +63,14 @@ export function createThreadTasks(options: ThreadTasksOptions): ThreadTasks {
   return {
     run: ({ plugin, task, input, timeoutMs, memoryMb, requestId }) => new Promise<ThreadTaskResult>((resolve) => {
       let settled = false
+      const asked = performance.now()
       let worker: Worker | undefined
       let holding = false
       const done = (result: ThreadTaskResult) => {
         if (settled) return
         settled = true
+        tasksTotal.inc({ plugin, task, outcome: result.status })
+        taskSeconds.observe({ plugin, task }, (performance.now() - asked) / 1000)
         clearTimeout(timer)
         if (worker) void worker.terminate()
         if (holding) nextTurn()

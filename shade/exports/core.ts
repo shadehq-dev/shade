@@ -8,6 +8,7 @@ import '../features/users/server/alerts.ts'
 export * from '../kernel/context.ts'
 // The structured logger and the request id of what is running (decision 0033).
 export { configureLog, log, loggerFor, type LogFields, type Logger, type LogLevel, type LogSettings, type LogWriter } from '../kernel/log.ts'
+export { Counter, DURATION_BUCKETS, Gauge, Histogram, metrics, MetricsRegistry, type CollectorOptions, type LabelValues, type MetricOptions } from '../kernel/metrics.ts'
 export { SHADE_VERSION } from '../kernel/version.ts'
 export { activeSpan, configureTrace, currentTraceId, currentTraceParent, isTracing, parseTraceParent, span, trace, traceFor, type ActiveSpan, type SpanAttributes, type SpanHandle, type SpanOptions, type SpanValue, type TraceDriver, type TraceFn, type TraceLevel, type TraceParent } from '../kernel/trace.ts'
 export { acceptRequestId, currentRequestId, newRequestId, REQUEST_ID_PATTERN, runWithRequestId } from '../kernel/log-context.ts'
@@ -172,7 +173,7 @@ export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMembership
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
-export { consumedQueues, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, relayOutbox, settleJob } from '../features/queue/server/index.ts'
+export { consumedQueues, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'
 // The client's services (decision 0024): the Services screen's services, and their tokens.

@@ -2,6 +2,7 @@ import { hostname } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import {
   asPlugin,
+  metrics,
   capabilityActive,
   consumedQueues,
   coreSchedules,
@@ -45,6 +46,12 @@ import { log } from '@shadestack/core/services'
  * accessibility check in the one that publishes, the worker too when a schedule publishes), and the sandbox of
  * untrusted plugins with its 5-second re-read (`Runtime.follow`): the hooks a schedule fires (a scheduled publish) reach untrusted plugins on the worker as they do on the admin.
  */
+
+const processesByState = metrics.gauge({
+  name: 'shade_processes',
+  help: 'Processes of plugins on this worker by state.',
+  labels: { state: ['starting', 'running', 'backoff', 'failed', 'stopped'] }
+})
 
 /** This process's name as a holder of leases and in the heartbeat: the container's host name, the process and a random part. */
 export function workerId(): string {
@@ -170,7 +177,20 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     ? await startProcesses(runtime, { holder, entry: options.processThread, ...(options.threads ? { threads: options.threads } : {}), ...(options.clock ? { clock: options.clock } : {}) })
     : undefined
 
+  // Counted at each scrape, from the supervisor (decision 0033 point 4).
+  const unregisterProcesses = processes
+    ? metrics.collector({
+        name: 'processes',
+        gauges: [processesByState],
+        collect: async (set) => {
+          const summary = processes.supervisor.summary()
+          for (const state of ['starting', 'running', 'backoff', 'failed', 'stopped'] as const) set(processesByState, { state }, summary.filter(row => row.status === state).length)
+        }
+      })
+    : undefined
+
   return async () => {
+    unregisterProcesses?.()
     beating = false
     clock.clearTimeout(heartbeatTimer)
     // Runs in progress get the stop deadline less five seconds, processes their stop timeout (at most 30), jobs theirs

@@ -214,3 +214,21 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
   }
   return ran
 }
+
+/** The names of the queues defined in this process (core's and the loaded plugins'), for the metrics' fixed set of queues. */
+export function queueNames(): string[] {
+  return queues.names()
+}
+
+/**
+ * What waits in the outbox, per queue, for the metrics (decision 0033 point 4): the jobs not finished whose time has come
+ * and the oldest one's time. One grouped read over the unfinished jobs (`queue_outbox_due_idx`, which holds only those).
+ */
+export async function queueBacklog(db: DbOrTx, now = new Date()): Promise<{ queue: string, waiting: number, oldestDueAt: Date }[]> {
+  const rows = await db
+    .select({ queue: queueOutbox.queue, waiting: sql<number>`count(*)::int`, oldest: sql<Date>`min(${queueOutbox.runAt})` })
+    .from(queueOutbox)
+    .where(and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now)))
+    .groupBy(queueOutbox.queue)
+  return rows.map(row => ({ queue: row.queue, waiting: row.waiting, oldestDueAt: new Date(row.oldest) }))
+}

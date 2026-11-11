@@ -1,12 +1,12 @@
 # 0033 — Logs, traces and metrics
 
-**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 to 3 built. Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
+**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 to 4 built. Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
 error log and what it scrubs; point 3, where errors are caught; point 8, forwarding), [0018](0018-privacy-and-the-european-market.md)
 (point 3, privacy by default) and [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the container roles; the
 deploy template). Once accepted, it amends [0019](0019-errors-alerts-and-security-testing.md) (points 3 and 8),
 [0018](0018-privacy-and-the-european-market.md) (point 3, what may leave an instance) and
 [0002](0002-an-instance-anywhere-docker-runs.md) (the deploy template's settings) in the pull requests that build it.
-Points 1 to 3 are built (11 November 2026, [As built](#as-built-11-november-2026)); points 4 and 5 and the metrics are not.
+Points 1 to 4 are built (11 November 2026, [As built](#as-built-11-november-2026)); point 5 is not.
 
 ## Context
 What an operator sees of a running instance today:
@@ -91,10 +91,10 @@ That is enough while one developer watches a few instances. It is not enough to 
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| Anyone reading `/metrics` and learning what runs and how busy it is | Off by default; its own port, never published or routed; a bearer token compared in constant time | to be built |
+| Anyone reading `/metrics` and learning what runs and how busy it is | Off by default; its own port, never published or routed; a bearer token compared in constant time | `apps/api/test/metrics/server.test.ts` |
 | Personal data leaving the instance in logs, spans or reports | No bodies, headers, cookies, addresses or ids; route patterns only; `scrub` on every message; a test that sends personal data through a request and finds none of it in the output | to be built |
 | A forged `X-Request-Id` or `traceparent` writing into logs (log injection) or joining someone else's trace | Incoming ids and `traceparent` ignored unless the operator trusts the proxy, and then checked for length and characters | to be built |
-| A plugin or visitor blowing up metrics' memory with labels | Labels from fixed sets only; plugin names from the installed list | to be built |
+| A plugin or visitor blowing up metrics' memory with labels | Labels from fixed sets only; plugin names from the installed list | `shade/test/kernel/metrics.test.ts` |
 | An exporter or DSN pointed somewhere by a plugin | Set only through the environment (`config.ts`); plugins can't change it | to be built |
 
 ## Consequences
@@ -203,6 +203,48 @@ event, link, resource or log record (`apps/api/test/http/middleware/request-log.
 
 **Left.** Spans from a process's own thread and a thread task's thread, a `trace` call for the sandbox, sampling settings
 (the SDK's default keeps every span of a sampled parent), and spans for the error log's writes and the relay.
+
+### Step c: metrics (point 4)
+
+**The registry.** `kernel/metrics.ts`: no dependency and no Node import. `metrics` is the process's registry
+(`MetricsRegistry`); `counter`, `gauge` and `histogram` take `{ name, help, labels }` and give the metric already made
+under that name. Every label is declared with the values it may take: a list, a live set (queues, schedules), a function
+(the installed plugins) or `{ max }` for names only the code makes (route patterns). Any other value, one over 100
+characters or a label left out is counted as `other`, so a visitor or a plugin cannot add a series. `render()` writes
+the text format 0.0.4 (`# HELP`, `# TYPE`, escaped label values, `_bucket{le}`, `_sum`, `_count`). A scrape-time number is
+a collector (`metrics.collector({ name, gauges, collect, timeoutMs })`): it runs at each scrape in parallel with the
+others, with its own time limit (2 s by default); its gauges are replaced whole when it answers and emptied when it fails or
+runs out of time, and `shade_collector_up{collector}` says which.
+
+**The endpoint.** `SHADE_METRICS_PORT` (off when empty) and `SHADE_METRICS_TOKEN` (at least 32 characters, required with
+the port, refused without a port), read in `config.ts` (`config.metrics`; the refusals have locale keys
+`api.errors.metrics*`). `apps/api/src/metrics/server.ts` is a `node:http` server on that port, started in `server.ts` right
+after the main server listens and stopped with the runtime at shutdown: `GET /metrics` only (404 for every other path,
+405 for another method), `Authorization: Bearer <token>` compared in constant time (both sides hashed with SHA-256, then
+`timingSafeEqual`), 401 otherwise, `text/plain; version=0.0.4`. Every container role serves it about itself, with the
+constant label `role`. `deploy/compose.yml` says the port is internal only and publishes nothing.
+
+**What is measured.** Counters recorded where things happen: `shade_http_requests_total{method,route,status}` and
+`shade_http_request_duration_seconds{method,route,status_class}` (the request-log middleware, the route's pattern,
+`unmatched` for a catch-all), `shade_queue_jobs_total{queue,outcome=done|retried|gave_up}` (`QueueConsumer`),
+`shade_schedule_runs_total{schedule,outcome=ok|failed}` (`Scheduler`), `shade_thread_tasks_total{plugin,task,outcome}` and
+`shade_thread_task_duration_seconds{plugin,task}` (`createThreadTasks`). Gauges read at the scrape
+(`apps/api/src/metrics/collectors.ts`, and the worker for processes): `shade_database_up`, `shade_redis_up`,
+`shade_process_memory_bytes{kind}`, `shade_event_loop_delay_seconds{stat}` (`monitorEventLoopDelay`, reset at each scrape),
+`shade_processes{state}` (the supervisor's `summary()`), and on the `worker` and `all` roles only, because the numbers are the
+instance's and every container would repeat them: `shade_queue_jobs{queue,state}` (the queue port's `depth`),
+`shade_queue_waiting_jobs{queue}` and `shade_queue_oldest_job_age_seconds{queue}` (`queueBacklog`, one grouped read over the
+unfinished jobs), `shade_error_groups_opened_last_hour` (`countErrorGroupsOpenedSince`) and `shade_plugin_healthy{plugin}`
+(`listPluginHealth`, as the Plugins page).
+
+**Left out.** The database pool's connection counts: postgres.js keeps none to read, so only `shade_database_up` exists.
+Job and schedule counters are per container and start over at a restart. Thread tasks of the thread itself and the
+sandbox report nothing of their own.
+
+**Tests.** `shade/test/kernel/metrics.test.ts` (format, escaping, buckets, folding, collectors),
+`shade/test/kernel/queue/consumer.test.ts` (job counters), `shade/test/features/queue/server/queue.test.ts` (the backlog),
+`apps/api/test/metrics/server.test.ts` (the endpoint, route patterns, privacy, a failing collector) and
+`apps/api/test/config.test.ts` (the refusals).
 
 ## Revisit when
 - An instance runs more containers than a person can read logs from: then log shipping in the deploy template.

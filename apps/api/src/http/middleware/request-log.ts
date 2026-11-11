@@ -1,9 +1,23 @@
-import { acceptRequestId, log, parseTraceParent, runWithRequestId, span } from '@shadestack/core/services'
+import { acceptRequestId, DURATION_BUCKETS, log, metrics, parseTraceParent, runWithRequestId, span } from '@shadestack/core/services'
 import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
 
 /** The methods a span is named after: anything else is `OTHER`, so a visitor can't put text in a name. */
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])
+
+const STATUSES = Array.from({ length: 500 }, (_, index) => String(index + 100))
+const METHOD_LABELS = [...METHODS, 'OTHER']
+const requestsTotal = metrics.counter({
+  name: 'shade_http_requests_total',
+  help: 'Requests by method, the route pattern (never the path; unmatched for a catch-all) and status.',
+  labels: { method: METHOD_LABELS, route: { max: 500 }, status: STATUSES }
+})
+const requestSeconds = metrics.histogram({
+  name: 'shade_http_request_duration_seconds',
+  help: 'How long requests took, by method, route pattern and status class.',
+  labels: { method: METHOD_LABELS, route: { max: 500 }, status_class: ['1xx', '2xx', '3xx', '4xx', '5xx'] },
+  buckets: DURATION_BUCKETS
+})
 
 /**
  * The first middleware of every request (decision 0033 points 1 and 2): gives the request its id, sends it back as
@@ -30,6 +44,9 @@ export function requestLog(trustIds: boolean): MiddlewareHandler<AppEnv> {
       const pattern = c.req.routePath
       const route = pattern === '/*' || pattern === '*' ? 'unmatched' : pattern
       const status = c.res.status
+      const seconds = (performance.now() - started) / 1000
+      requestsTotal.inc({ method, route, status: String(status) })
+      requestSeconds.observe({ method, route, status_class: `${Math.floor(status / 100)}xx` }, seconds)
       current.rename(`${method} ${route}`)
       current.set('http.route', route)
       current.set('http.response.status_code', status)

@@ -334,3 +334,9 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
   })
   return toGroup(row, (await dailyCounts(ctx.db, [row.id], now)).get(row.id))
 }
+
+/** How many error groups were first seen since `since` (`error_log_first_seen_at_idx`), for the metrics (decision 0033 point 4). */
+export async function countErrorGroupsOpenedSince(db: DbOrTx, since: Date): Promise<number> {
+  const [row] = await db.select({ value: count() }).from(errorLog).where(gte(errorLog.firstSeenAt, since))
+  return row?.value ?? 0
+}
