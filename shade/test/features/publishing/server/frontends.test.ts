@@ -11,6 +11,7 @@ import { createRebuildTrigger } from '../../../../features/publishing/server/reb
 import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type RebuildBurst } from '../../../../features/publishing/server/rebuild.ts'
 import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, updateFrontend } from '../../../../features/publishing/server/frontends.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * More than one frontend (decision 0017): listed by admins; their origins for CORS; their webhooks called on rebuild.
@@ -31,6 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
   const as = (role: 'admin' | 'editor'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {

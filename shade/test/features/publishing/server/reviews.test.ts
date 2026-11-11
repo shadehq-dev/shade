@@ -13,6 +13,7 @@ import { createTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from '../../../../features/publishing/server/reviews.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /** A page's tree of one heading. */
 const hero = (id: string, headline: string) => ({ version: 2, nodes: [{ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: headline } } }] }] })
@@ -44,6 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     return {
       db: test.db,
       log,
+      trace,
       actor,
       via: 'admin',
       get files(): never {

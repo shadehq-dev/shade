@@ -16,6 +16,7 @@ import { noopHooks } from '../../../../kernel/hooks.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData, registerPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
   let test: TestDatabase
@@ -33,6 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'Admin' },
     via: 'admin',
     get files(): never {

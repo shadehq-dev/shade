@@ -13,7 +13,7 @@ import {
   setPluginEnabled,
   SYSTEM_ACTOR_ID,
   updateSettings,
-  log,
+  log, trace,
   type ManualClock,
   type ServiceContext
 } from '@shadestack/core/services'
@@ -75,6 +75,7 @@ const adminOn = (runtime: Runtime): ServiceContext => ({
   rebuild: { request: () => {}, flush: async () => {} },
   hooks: noopHooks,
   log,
+  trace,
   messages: runtime.redis.ports.messages
 })
 

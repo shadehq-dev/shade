@@ -11,6 +11,7 @@ import { createLocalFiles } from '../../../../features/media/server/files/index.
 import type { FieldDescriptor } from '../../../../fields/index.ts'
 import { clearDataSources, dataSourceParameterIssues, dataSourceShape, filterWhere, findDataSource, listDataSources, registerDataSource, resolveDataSource, type Filter } from '../../../../features/data/server/sources.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   let test: TestDatabase
@@ -35,6 +36,7 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   const admin = (): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),

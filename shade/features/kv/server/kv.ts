@@ -3,6 +3,7 @@ import { advisoryLock } from '../../../kernel/db/index.ts'
 import { and, asc, eq, getTableName, gt, inArray, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { isTracing, span } from '../../../kernel/trace.ts'
 import { conflict, forbidden, notFound, validation } from '../../../kernel/errors.ts'
 import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { keyPage, normalizeUuid, startsWithPattern } from '../../../kernel/service-helpers.ts'
@@ -259,7 +260,21 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
  */
 export function pluginKv(ctx: ServiceContext): PluginKv {
   const plugin = pluginOf(ctx, () => forbidden({ key: 'kv.errors.pluginsOwn' }, 'kv is a plugin\'s own: use the context SHADE gave the plugin\'s code'))
-  return scopedKv(ctx, { plugin, userId: null }, async () => limitsOf(await requireCapability(ctx, 'kv')))
+  const kv = scopedKv(ctx, { plugin, userId: null }, async () => limitsOf(await requireCapability(ctx, 'kv')))
+  return isTracing() ? tracedKv(kv, plugin) : kv
+}
+
+/** The plugin's kv with each call a span (decision 0033 point 3): `ctx.kv <call>` with `plugin`, never the key or the value. */
+function tracedKv(kv: PluginKv, plugin: string): PluginKv {
+  const call = <T>(name: string, work: () => Promise<T>) => span(`ctx.kv ${name}`, { plugin }, work)
+  return {
+    get: <T extends KvValue = KvValue>(key: string) => call('get', () => kv.get<T>(key)),
+    set: (key, value, options) => call('set', () => kv.set(key, value, options)),
+    delete: key => call('delete', () => kv.delete(key)),
+    list: options => call('list', () => kv.list(options)),
+    increment: (key, by) => call('increment', () => kv.increment(key, by)),
+    forUser: userId => tracedKv(kv.forUser(userId), plugin)
+  }
 }
 
 // ── For core: privacy, uninstalling, the purge ──────────────────────────────────────────────────────────────

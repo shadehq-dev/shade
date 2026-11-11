@@ -10,6 +10,7 @@ import { endLiveStreams } from './http/live.ts'
 import { configureLog, latestRestartRequest, log } from '@shadestack/core/services'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
+import { startTelemetry } from './telemetry/start.ts'
 
 /**
  * The API's own server (decision 0004): parses the environment (exits on invalid configuration), starts up
@@ -24,6 +25,8 @@ async function main(): Promise<void> {
   const config = loadConfig()
   // Every line from here on is a JSON object with this container's role (decision 0033 point 2).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
+  // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0033 point 3).
+  const telemetry = await startTelemetry(config)
   // Trusted plugins' thread tasks (decision 0010 point 26): their entry is built next to the server, or its source in development.
   const runtime = createRuntime(config, { taskThread: new URL(import.meta.url.endsWith('.ts') ? './threads/task-thread.ts' : './task-thread.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at
@@ -48,7 +51,11 @@ async function main(): Promise<void> {
     server,
     endLiveStreams,
     stopRoleWork: () => stopRoleWork(),
-    closeRuntime: () => runtime.close(),
+    // The runtime's last work is traced too, so the exporters go last.
+    closeRuntime: async () => {
+      await runtime.close()
+      await telemetry?.stop()
+    },
     graceMs: config.SHADE_STOP_GRACE_MS,
     exit: code => process.exit(code)
   })

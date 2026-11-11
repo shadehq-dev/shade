@@ -1,4 +1,5 @@
 import { forPlugin, type ServiceContext } from './context.ts'
+import { span } from './trace.ts'
 import { isPluginOn } from './plugins/switch.ts'
 
 /**
@@ -55,7 +56,7 @@ export function createHookRunner(
       for (const { module, handler } of handlers.get(name) ?? []) {
         if (!isPluginOn(module)) continue
         try {
-          await (handler as HookHandler<typeof name>)(forPlugin(ctx, module), payload)
+          await span(`hook ${name}`, { hook: name, plugin: module }, () => (handler as HookHandler<typeof name>)(forPlugin(ctx, module), payload))
         } catch (error) {
           onError(module, name, error)
         }

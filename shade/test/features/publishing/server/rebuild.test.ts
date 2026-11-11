@@ -4,6 +4,7 @@ import { pluginActor, serviceActor } from '../../../../kernel/actor.ts'
 import { resetPermissions, setPluginGrants } from '../../../../kernel/permissions.ts'
 import { requestRebuild } from '../../../../features/publishing/server/rebuild.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * A plugin asks for a rebuild after a change of its own (decision 0013): gathered with every other request by the
@@ -17,6 +18,7 @@ describe('requestRebuild', () => {
     const ctx = {
       db: undefined as never,
       log,
+      trace,
       actor,
       via: 'admin',
       get files(): never {

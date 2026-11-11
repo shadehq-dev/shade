@@ -1,5 +1,6 @@
 import { pluginOfContext, type ServiceContext } from '../context.ts'
 import { currentRequestId } from '../log-context.ts'
+import { span } from '../trace.ts'
 import type { ThreadTaskResult } from '../ports.ts'
 import { loadedThreadTask } from './loader.ts'
 
@@ -40,10 +41,18 @@ export async function runThreadTask(ctx: ServiceContext, task: string, input: un
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > THREAD_TASK_MAX_TIMEOUT_MS) throw new Error(`A thread task's timeoutMs is a whole number from 1 to ${THREAD_TASK_MAX_TIMEOUT_MS}`)
   if (!Number.isInteger(memoryMb) || memoryMb < THREAD_TASK_MIN_MEMORY_MB || memoryMb > THREAD_TASK_MAX_MEMORY_MB) throw new Error(`A thread task's memoryMb is a whole number from ${THREAD_TASK_MIN_MEMORY_MB} to ${THREAD_TASK_MAX_MEMORY_MB}`)
   const requestId = ctx.requestId ?? currentRequestId()
-  if (ctx.threadTasks) return ctx.threadTasks.run({ plugin, task, input, timeoutMs, memoryMb, ...(requestId ? { requestId } : {}) })
-  try {
-    return { status: 'done', result: structuredClone(await run(structuredClone(input))) }
-  } catch (error) {
-    return { status: 'failed', error: errorText(error, 'The thread task failed') }
+  const execute = async (): Promise<ThreadTaskResult> => {
+    if (ctx.threadTasks) return ctx.threadTasks.run({ plugin, task, input, timeoutMs, memoryMb, ...(requestId ? { requestId } : {}) })
+    try {
+      return { status: 'done', result: structuredClone(await run(structuredClone(input))) }
+    } catch (error) {
+      return { status: 'failed', error: errorText(error, 'The thread task failed') }
+    }
   }
+  // A span of the run (decision 0033 point 3); the thread itself exports nothing of its own yet.
+  return span(`thread task ${task}`, { plugin, task }, async (current) => {
+    const outcome = await execute()
+    if (outcome.status !== 'done') current.fail(outcome.status)
+    return outcome
+  })
 }

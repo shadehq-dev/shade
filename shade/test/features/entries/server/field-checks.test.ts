@@ -16,6 +16,7 @@ import type { FieldCheck, FieldCheckContext } from '../../../../features/entries
 import type { FieldDescriptor } from '../../../../fields/index.ts'
 import type { CollectionConfig } from '../../../../features/entries/shared/index.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * json fields (decision 0005): the plugin that registers a field's check (`fieldChecks`) decides its value at every
@@ -78,6 +79,7 @@ describe.skipIf(!TEST_DATABASE_URL)('json fields', () => {
   const admin = (): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),

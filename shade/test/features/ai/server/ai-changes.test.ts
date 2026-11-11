@@ -9,6 +9,7 @@ import { createTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { listAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /** A page's tree of one rule (`<hr>`), its id given; `size` names its class, so two sizes are two versions. */
 const spacer = (id: string, size = 'md') => ({ version: 2, nodes: [{ id, type: 'element', tag: 'hr', attributes: { title: { kind: 'literal', value: { nl: size } } } }] })
@@ -33,6 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
     return {
       db: test.db,
       log,
+      trace,
       actor,
       via: 'admin',
       get files(): never {

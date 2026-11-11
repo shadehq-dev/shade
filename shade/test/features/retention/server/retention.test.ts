@@ -19,6 +19,7 @@ import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixture
 import { entryProbePostsVersions } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date('2026-10-12T10:00:00Z')
@@ -40,6 +41,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
   const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name },
     via: 'cli',
     get files(): never {

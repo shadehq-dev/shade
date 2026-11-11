@@ -13,6 +13,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, listEntries, listPublicEntries, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { getPublicSite, readPluginModel } from '../../../../features/publishing/server/public.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * The read API's manifest part (decision 0013): a plugin's read models under its own prefix, /api/v1/content/<plugin>, and its
@@ -102,6 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor,
     via: 'api',
     get files(): never {

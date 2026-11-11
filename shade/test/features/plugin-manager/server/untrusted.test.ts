@@ -32,6 +32,7 @@ import {
 import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
 import { getUntrustedPluginPage, listUntrustedPluginPages, saveUntrustedPluginPage } from '../../../../features/plugin-manager/server/plugin-pages.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 const builtIn = definePlugin({
   name: 'billing',
@@ -110,6 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
   const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {

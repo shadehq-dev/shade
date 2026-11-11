@@ -8,6 +8,8 @@ import '../features/users/server/alerts.ts'
 export * from '../kernel/context.ts'
 // The structured logger and the request id of what is running (decision 0033).
 export { configureLog, log, loggerFor, type LogFields, type Logger, type LogLevel, type LogSettings, type LogWriter } from '../kernel/log.ts'
+export { SHADE_VERSION } from '../kernel/version.ts'
+export { activeSpan, configureTrace, currentTraceId, currentTraceParent, isTracing, parseTraceParent, span, trace, traceFor, type ActiveSpan, type SpanAttributes, type SpanHandle, type SpanOptions, type SpanValue, type TraceDriver, type TraceFn, type TraceLevel, type TraceParent } from '../kernel/trace.ts'
 export { acceptRequestId, currentRequestId, newRequestId, REQUEST_ID_PATTERN, runWithRequestId } from '../kernel/log-context.ts'
 // The actor a plugin acts as when no editor started its work (decision 0008).
 export { pluginActor, pluginReader } from '../kernel/actor.ts'

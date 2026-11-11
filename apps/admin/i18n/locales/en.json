@@ -365,6 +365,7 @@
       "bodyNotJson": "Request body is not valid JSON",
       "otherSitesRefused": "Requests from other sites are refused",
       "hostUrlAndToken": "SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither",
+      "otlpHeaders": "OTEL_EXPORTER_OTLP_HEADERS is name=value pairs separated by commas, such as authorization=Bearer%20abc",
       "idempotencyKeyFormat": "Send an Idempotency-Key header of 8–128 printable characters",
       "sendEmailAddress": "Send an email address",
       "pluginNotRunning": "The plugin is not running",

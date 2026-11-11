@@ -1,8 +1,10 @@
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import { pluginActor, systemActor, type Actor, type Via } from './actor.ts'
 import type { Database, DbOrTx } from './db/index.ts'
+import { tracedDb } from './db/traced.ts'
 import type { HookRunner } from './hooks.ts'
 import { log, loggerFor, type Logger } from './log.ts'
+import { span, traceFor, type TraceFn } from './trace.ts'
 import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadTasks, WorkQueue } from './ports.ts'
 import type { Vault } from './vault.ts'
 
@@ -30,6 +32,12 @@ export interface ServiceContext {
    * `asPlugin`) every line carries the plugin's name. Never log a body, a cookie, a token or a person's details.
    */
   log: Logger
+  /**
+   * Runs work in a span (decision 0033 point 3): `ctx.trace('name', work, attributes?)`. On a plugin's context the span
+   * has `plugin` set. The name and attributes are scrubbed, and a field named like a body, a header, a token or a person
+   * is left out; never put personal data in them. Without an exporter it runs `work` and nothing more.
+   */
+  trace: TraceFn
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
   vault?: Vault
   /**
@@ -126,7 +134,8 @@ export function pluginOfContext(ctx: object): string | null {
  */
 export function withDb<C extends ServiceContext>(ctx: C, db: DbOrTx): C {
   // A transaction is not a `Database` in drizzle's types, but answers everything a service asks of one.
-  return Object.create(ctx, { db: { value: db, enumerable: true } }) as C
+  const plugin = pluginOfContext(ctx)
+  return Object.create(ctx, { db: { value: plugin ? tracedDb(db, plugin) : db, enumerable: true } }) as C
 }
 
 /** What `afterCommit` keeps for a transaction `inTransaction` runs: its steps, until it is over. */
@@ -135,8 +144,19 @@ interface AfterCommit {
   open: boolean
 }
 
-/** By transaction handle, not by context: any context on the transaction (`withDb`, a copy) finds its steps. */
+/**
+ * By transaction handle, not by context: any context on the transaction (`withDb`, a copy) finds its steps. A plugin's
+ * handle with its queries traced (`tracedDb`) derives from the transaction, so the lookup follows the prototypes.
+ */
 const pendingSteps = new WeakMap<object, AfterCommit>()
+
+function pendingOf(db: object): AfterCommit | undefined {
+  for (let current: object | null = db; current; current = Object.getPrototypeOf(current) as object | null) {
+    const pending = pendingSteps.get(current)
+    if (pending) return pending
+  }
+  return undefined
+}
 
 /**
  * Runs `work` in a transaction of `ctx`'s database, with `ctx` on that transaction (`withDb`), then, once it committed,
@@ -145,14 +165,14 @@ const pendingSteps = new WeakMap<object, AfterCommit>()
  * commit.
  */
 export async function inTransaction<C extends ServiceContext, T>(ctx: C, work: (ctx: C) => Promise<T>): Promise<T> {
-  const outer = pendingSteps.get(ctx.db)
+  const outer = pendingOf(ctx.db)
   const mine: AfterCommit = { steps: [], open: true }
   let result: T
   try {
-    result = await ctx.db.transaction((tx) => {
+    result = await span('db.transaction', { plugin: pluginOfContext(ctx) ?? undefined }, () => ctx.db.transaction((tx) => {
       pendingSteps.set(tx, mine)
       return work(withDb(ctx, tx))
-    })
+    }))
   } finally {
     mine.open = false
   }
@@ -178,7 +198,7 @@ export async function inTransaction<C extends ServiceContext, T>(ctx: C, work: (
  * (`ctx.db.transaction(…)`): SHADE only knows when the transactions it runs commit, so open it with `inTransaction`.
  */
 export async function afterCommit(ctx: ServiceContext, step: () => void | Promise<void>): Promise<void> {
-  const pending = pendingSteps.get(ctx.db)
+  const pending = pendingOf(ctx.db)
   if (pending) {
     if (!pending.open) throw new Error('afterCommit: this transaction is over')
     pending.steps.push(step)
@@ -201,6 +221,8 @@ export function forPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   return recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
+    trace: { value: traceFor(plugin), enumerable: true },
+    db: { value: tracedDb(ctx.db, plugin), enumerable: true },
     ...(foreign ? { actor: { value: pluginActor(plugin), enumerable: true } } : {})
   }) as C, plugin)
 }
@@ -214,6 +236,8 @@ export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
   return recorded(Object.create(ctx, {
     plugin: { value: plugin, enumerable: true },
     log: { value: loggerFor(plugin), enumerable: true },
+    trace: { value: traceFor(plugin), enumerable: true },
+    db: { value: tracedDb(ctx.db, plugin), enumerable: true },
     actor: { value: pluginActor(plugin), enumerable: true }
   }) as C, plugin)
 }

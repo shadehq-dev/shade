@@ -1,4 +1,5 @@
 import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { span } from '../trace.ts'
 import { newRequestId, runWithRequestId, withRequestId } from '../log-context.ts'
 import type { Leases } from '../ports.ts'
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
@@ -258,11 +259,12 @@ export class Scheduler {
     const requestId = newRequestId()
     const ctx = withRequestId(this.#options.contextFactory(schedule.name), requestId)
     // In a transaction SHADE runs, so what the run tells others (`afterCommit`) waits for its commit.
-    await runWithRequestId(requestId, () => inTransaction(ctx, async (run) => {
+    // A span of its own, a trace of its own (decision 0033 point 3).
+    await runWithRequestId(requestId, () => span(`schedule ${schedule.name}`, { schedule: schedule.name, plugin: schedule.plugin }, () => inTransaction(ctx, async (run) => {
       // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
       await schedule.run(schedule.plugin ? asPlugin(run, schedule.plugin) : run, signal)
       // Lost meanwhile (another worker may run it now), or the worker stopped: nothing of this run is kept.
       signal.throwIfAborted()
-    }))
+    }), { root: true }))
   }
 }

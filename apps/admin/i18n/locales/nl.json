@@ -365,6 +365,7 @@
       "bodyNotJson": "De inhoud van het verzoek is geen geldige JSON",
       "otherSitesRefused": "Verzoeken van andere sites worden geweigerd",
       "hostUrlAndToken": "SHADE_SERVICES_URL en SHADE_SERVICES_TOKEN horen bij elkaar: stel ze allebei in om diensten te draaien, of geen van beide",
+      "otlpHeaders": "OTEL_EXPORTER_OTLP_HEADERS bestaat uit naam=waarde-paren gescheiden door komma's, zoals authorization=Bearer%20abc",
       "idempotencyKeyFormat": "Stuur een Idempotency-Key-header van 8–128 leesbare tekens",
       "sendEmailAddress": "Stuur een e-mailadres mee",
       "pluginNotRunning": "De plugin draait niet",

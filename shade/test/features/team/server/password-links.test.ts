@@ -11,6 +11,7 @@ import { verifyPassword } from '../../../../features/team/server/crypto.ts'
 import { confirmEmailChange, requestEmailChange, requestPasswordReset, resetPasswordWithLink, sendInvitation } from '../../../../features/team/server/password-links.ts'
 import { createTeamMember, getCurrentTeamMember, resetTwoFactor, updateOwnProfile } from '../../../../features/team/server/team.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
@@ -32,6 +33,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
   const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor,
     via: actor ? 'admin' : 'api',
     get files(): never {

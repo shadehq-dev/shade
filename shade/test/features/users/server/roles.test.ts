@@ -19,6 +19,7 @@ import { forgetUserRolesOf } from '../../../../features/users/server/index.ts'
 import { userProbeTasks } from '../../../testing/fixtures/plugins/user-probe/server/places.sql.ts'
 import { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../../../../features/users/server/roles.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * User roles (decision 0011) on Postgres, with core's user-probe fixture: helpers of a place read its tasks,
@@ -73,6 +74,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
   const ctx = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: admin.id, role, name: 'Anna' },
     via: 'admin',
     get files(): never {

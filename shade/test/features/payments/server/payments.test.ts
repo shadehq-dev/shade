@@ -18,6 +18,7 @@ import type { Payment, PaymentStatus } from '../../../../features/payments/share
 import { cancelPayment, clearPaymentHandlers, createCheckout, deliverMissedPaymentStatuses, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from '../../../../features/payments/server/payments.ts'
 import type { PaymentProvider } from '../../../../features/payments/server/providers/types.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /** A provider in memory: payments are created open; tests set their status and amount at "the provider". */
 function fakeProvider() {
@@ -77,6 +78,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
   const context = (role: 'admin' | 'editor' | null = 'admin', provider: PaymentProvider | undefined = fake.provider): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     via: 'api',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
