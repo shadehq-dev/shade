@@ -4,8 +4,9 @@ import type { BackupOverview, BackupRunRow } from '../../shared/backups'
 /**
  * Settings card: how backups are doing and when they run (decision 0035). Shows when the last good backup and the last good
  * restore rehearsal were, the recent runs with how each ended, and the two things an admin sets: when backups run (a cron
- * expression, in the site's time zone) and how many are kept. Saved on its own (PATCH /api/backups, audited). The bucket, its
- * keys and the encryption key stay in the environment. Shown to admins (`errors.read`); saving needs `settings.update`.
+ * expression, in the site's time zone) and how many are kept. Saved on its own (PATCH /api/backups, audited). "Back up now" asks
+ * the worker for a backup (POST /api/backups/run, audited); it waits while one runs. The bucket, its keys and the encryption
+ * key stay in the environment. Shown to admins (`errors.read`); saving and backing up need `settings.update`.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -50,6 +51,30 @@ function reset() {
   form.weekly = data.value.defaults.keep.weekly
   form.monthly = data.value.defaults.keep.monthly
 }
+
+// "Back up now": the worker takes the job from its queue, so the card looks again every few seconds until nothing is running.
+const asking = ref(false)
+async function backUpNow() {
+  asking.value = true
+  try {
+    data.value = await $fetch<BackupOverview>('/api/backups/run', { method: 'POST' })
+    toast.add({ title: t('backups.now.asked'), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('backups.now.failed'), description: apiErrorMessage(error), color: 'error' })
+    await refresh()
+  } finally {
+    asking.value = false
+  }
+}
+let looking: ReturnType<typeof setInterval> | undefined
+watch(() => data.value?.busy, (busy) => {
+  clearInterval(looking)
+  if (busy) looking = setInterval(() => void refresh(), 4000)
+}, { immediate: true })
+onBeforeUnmount(() => clearInterval(looking))
+
+/** A run asked for in the admin has `-manual` after its time (the backup's folder name). */
+const isManual = (run: BackupRunRow) => run.kind === 'backup' && !!run.backupId?.endsWith('-manual')
 
 const sizeOf = (bytes: number | null) => (bytes === null ? '' : `${(bytes / 1_048_576).toFixed(1)} MB`)
 const outcomeColor = (run: BackupRunRow) => (run.outcome === 'ok' ? 'success' : run.outcome === 'failed' ? 'error' : 'neutral')
@@ -97,6 +122,17 @@ const outcomeColor = (run: BackupRunRow) => (run.outcome === 'ok' ? 'success' : 
             </dd>
           </div>
         </dl>
+        <div v-if="!readonly" class="flex flex-wrap items-center gap-3">
+          <UButton
+            :label="data.busy ? t('backups.now.busy') : t('backups.now.label')"
+            icon="i-lucide-archive"
+            :loading="asking || data.busy"
+            :disabled="data.busy"
+            data-testid="backups-now"
+            @click="backUpNow"
+          />
+          <span class="text-sm text-muted">{{ t('backups.now.help') }}</span>
+        </div>
         <UAlert
           v-if="data.status.lastBackup?.outcome === 'failed'"
           color="error"
@@ -162,6 +198,14 @@ const outcomeColor = (run: BackupRunRow) => (run.outcome === 'ok' ? 'success' : 
                 </td>
                 <td class="py-2">
                   <span class="font-mono text-xs">{{ run.backupId }}</span>
+                  <UBadge
+                    v-if="isManual(run)"
+                    color="neutral"
+                    variant="outline"
+                    class="ms-2"
+                  >
+                    {{ t('backups.runs.manual') }}
+                  </UBadge>
                   <span v-if="run.bytes" class="ms-2 text-muted">{{ sizeOf(run.bytes) }}</span>
                 </td>
               </tr>

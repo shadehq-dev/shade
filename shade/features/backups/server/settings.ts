@@ -8,6 +8,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
 import { BackupSettings, UpdateBackupSettingsInput, type BackupOverview, type BackupRunRow } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
+import { isBackupBusy } from './manual.ts'
 import { getBackupStatus } from './status.ts'
 
 /*
@@ -51,7 +52,7 @@ export async function getBackupOverview(ctx: ServiceContext, environment: Backup
     readBackupSettings(ctx.db, environment.defaults),
     ctx.db.select().from(backupRuns).orderBy(desc(backupRuns.startedAt)).limit(RUNS_SHOWN)
   ])
-  return { status, rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
+  return { status, busy: await isBackupBusy(ctx.db), rehearsalEnabled: environment.rehearsalEnabled, settings, defaults: environment.defaults, runs: runs.map(runRow) }
 }
 
 /** Saves when backups run and how many are kept. Needs `settings.update`; audited. The cron is checked here, as the worker will read it. */

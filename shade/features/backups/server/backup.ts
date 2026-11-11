@@ -9,6 +9,7 @@ import { scrub } from '../../../kernel/scrub.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { sampleFileHashes } from '../../files/server/index.ts'
+import { mediaStorageKeys } from '../../media/server/index.ts'
 import { BACKUP_FORMAT, type BackupKeep, type BackupManifest, type BackupReason } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 import { encryptStream } from './crypto.ts'
@@ -51,7 +52,7 @@ export interface BackupOptions {
   /** The migrations applied, read inside the snapshot. */
   migrations: (tx: DbOrTx) => Promise<BackupManifest['migrations']>
   reason?: BackupReason
-  /** A note after the time in the backup's name (`from-0038`: a backup before migrations, named by the last migration it holds). */
+  /** A note after the time in the backup's name: `from-0038` for a backup before migrations (the last migration it holds), `manual` for one an admin asked for. */
   note?: string
   /**
    * Whether to keep a record in `backup_runs` and the audit log (default true). A backup before the migrations of a new
@@ -125,7 +126,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
       const migrations = await options.migrations(tx)
 
       const parts: BackupManifest['parts'] = []
-      const store = async (name: 'database' | 'media', object: string, source: AsyncIterable<Uint8Array>) => {
+      const store = async (name: BackupManifest['parts'][number]['name'], object: string, source: AsyncIterable<Uint8Array>) => {
         const hash = createHash('sha256')
         let bytes = 0
         async function* sealed() {
@@ -140,6 +141,17 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
       }
       await store('database', 'database.dump.enc', options.dump(snapshot!.snapshot))
       if (options.media) await store('media', 'media.tar.enc', options.media())
+      // With S3 media the bucket is the client's and is not copied, but the keys the database points at are recorded (read in the
+      // snapshot, so they match the dump), for a restore to say which of them the bucket lacks now.
+      let mediaKeys = 0
+      async function* keyLines() {
+        for await (const key of mediaStorageKeys(tx)) {
+          mediaKeys++
+          yield Buffer.from(`${key}
+`)
+        }
+      }
+      if (options.mediaDriver === 's3') await store('mediaKeys', 'media-keys.txt.enc', keyLines())
 
       const made: BackupManifest = {
         format: BACKUP_FORMAT,
@@ -152,7 +164,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
         files,
         tables,
         parts,
-        media: { driver: options.mediaDriver }
+        media: { driver: options.mediaDriver, ...(options.mediaDriver === 's3' ? { keys: mediaKeys } : {}) }
       }
       // Encrypted like the parts: a reader of the bucket learns sizes and times, not table names or counts.
       async function* text() {

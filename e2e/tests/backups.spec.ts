@@ -54,3 +54,14 @@ test('the backups alert rule is listed with the other security alerts', async ({
   await page.goto('/settings')
   await expect(page.getByText('Backups are not running', { exact: true })).toBeVisible()
 })
+
+test('Back up now is for admins, and refused where there is no backup target', async ({ page }) => {
+  await page.goto('/settings')
+  const card = page.getByTestId('backups-card')
+  // The test instance has no target: the card says so and offers no button; the server refuses all the same.
+  await expect(card.getByTestId('backups-off')).toBeVisible()
+  await expect(card.getByTestId('backups-now')).toHaveCount(0)
+  const refused = await page.request.post('/api/backups/run')
+  expect(refused.status()).toBe(422)
+  expect((await (await page.request.get('/api/backups')).json() as { busy: boolean }).busy).toBe(false)
+})

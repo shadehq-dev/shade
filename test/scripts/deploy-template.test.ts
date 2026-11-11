@@ -27,10 +27,12 @@ interface Service {
   network_mode?: string
   restart?: string
   environment?: Record<string, string | null>
+  configs?: { source: string, target: string }[]
   user?: string
   command?: string[] | string
   depends_on?: Record<string, { condition: string }>
   stop_grace_period?: string
+  healthcheck?: { test: string[] }
 }
 
 function template(): Record<string, Service> {
@@ -41,6 +43,7 @@ function template(): Record<string, Service> {
 }
 
 const services = template()
+const compose = readFileSync(`${root}deploy/compose.yml`, 'utf8')
 const API = ['admin', 'public', 'worker'] as const
 
 describe('the deployment template (decision 0019)', () => {
@@ -173,6 +176,23 @@ describe('the deployment template (decision 0019)', () => {
     // The admin migrates, so it takes the backup before a new image's migrations; the public role needs no backup settings.
     expect(services.admin!.environment?.SHADE_BACKUP_BEFORE_MIGRATE).toBe('true')
     expect(services.public!.environment?.SHADE_BACKUP_URL).toBeUndefined()
+  })
+
+  it('connects SHADE as a role that is not a superuser, made by an init script, and keeps the bootstrap superuser to itself (decision 0035, step 3)', () => {
+    const postgres = services.postgres!
+    // The image's bootstrap user is a superuser: only the init script and the health check meet it, never SHADE.
+    expect(postgres.environment).toMatchObject({ POSTGRES_USER: 'postgres', POSTGRES_DB: 'postgres' })
+    for (const role of API) expect(services[role]!.environment?.DATABASE_URL, role).toBe('postgres://shade:password@postgres:5432/shade')
+    expect(postgres.configs).toEqual([{ source: 'postgres-init', target: '/docker-entrypoint-initdb.d/10-shade-role.sh' }])
+    const script = compose.slice(compose.indexOf('\n  postgres-init:'), compose.indexOf('\nvolumes:\n  postgres:'))
+    // The role may log in and is none of the rest; it owns its database, so pg_dump and pg_restore work as it.
+    expect(script).toContain('CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD')
+    expect(script).toContain('CREATE DATABASE shade OWNER shade;')
+    expect(script).not.toMatch(/(?<!NO)(SUPERUSER|CREATEDB|CREATEROLE)/)
+    // The password reaches psql as a variable, never inside the SQL text.
+    expect(script).toContain(':\'password\'')
+    // Ready only when the real server answers: not the temporary one the image runs while it makes the role.
+    expect(String(services.postgres!.healthcheck?.test)).toContain('-h 127.0.0.1')
   })
 
   it('asks for a Redis password its address can hold', () => {

@@ -3,8 +3,8 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Updating and backups](https://docs.shadehq.dev/run/updating-and-backups) in the docs is made of in the code, and its tests. Decision 0035; steps 1
-and 2 of 3 are built (backups, restore, the weekly rehearsal, the backup before migrations and the admin card).
+What [Updating and backups](https://docs.shadehq.dev/run/updating-and-backups) in the docs is made of in the code, and its tests. Decision 0035; all
+three steps are built (backups, restore, the weekly rehearsal, the backup before migrations, the admin card, Back up now, media keys and the handover).
 
 ## Code
 
@@ -32,6 +32,11 @@ and 2 of 3 are built (backups, restore, the weekly rehearsal, the backup before 
 - Before migrations: `apps/api/src/bootstrap/backups.ts`, `backupBeforeMigrating`, called by `bootstrap/start.ts` on the admin container; no record in `backup_runs` (the table may be about to be migrated).
 - Settings: `server/settings.ts`: `getBackupOverview` (`errors.read`), `updateBackupSettings` (`settings.update`, audited; the cron checked by `parseCron`), stored in `provider_settings` row `backups`.
   API: `GET`/`PATCH /api/backups` (`apps/api/src/http/controllers/backups.ts`). Admin: `admin/components/BackupSettings.vue`, the card on Settings.
+- Back up now: `server/manual.ts`: `requestBackupNow` (`settings.update`; refused with no target or while `isBackupBusy`; audited `backups.request`) writes the queue job `backups.manual`; the worker's job takes the lease `schedule:backups.run`, starts `runBackup` (reason `manual`, name `backup-<time>-manual`) and ends, the backup going on under the lease. `provideManualBackup` is set by `backupSchedules`. API: `POST /api/backups/run`.
+- Media keys: with S3 media a third part, `media-keys.txt.enc` (`mediaKeys` in the manifest, `media.keys` its count), read in the snapshot by `mediaStorageKeys` (`features/media/server/keys.ts`). `restore` (console) lists the media bucket (read-only) and names the recorded keys it lacks: `readMediaKeys`, `missingMediaKeys` in `server/restore.ts`.
+- Handover: `handover <folder> [--show-secrets]` in `apps/api/src/console/restore.ts`: the latest backup that opens, copied still encrypted and hash-checked, with a README; no secret printed without the flag.
+- Side containers: not part of a backup (decision 0035, step 3): their volumes are the operator's to back up.
+- Database user: `deploy/compose.yml` makes the role `shade` (no superuser, no CREATEDB) with an init script; `test/scripts/deploy-template.test.ts` holds it.
 - Shared: `shared/backups.ts`: the manifest's schema (`BackupManifest`), `BackupKeep` with its defaults, the status types.
 - Node parts and settings (in the API): `apps/api/src/bootstrap/backups.ts` (`streamOf` for `pg_dump` and `tar` as child processes, `pgEnvironment`,
   `appliedMigrations`, `backupOptionsFor`) and `SHADE_BACKUP_*` in `apps/api/src/config.ts`. The image carries `pg_dump` (`apps/api/Dockerfile`).
@@ -51,6 +56,7 @@ and 2 of 3 are built (backups, restore, the weekly rehearsal, the backup before 
 - `shade/test/features/backups/server/settings.test.ts`: when a backup is due, the settings saved, audited and refused, the runs listed, `backups.run` and `backups.rehearse` over a clock.
 - `apps/api/test/console/restore.test.ts` (the command end to end: list, check, refusals, `--replace` with the name typed back, the erasures listed, exit code 2), `apps/api/test/config.backups.test.ts`,
   `apps/api/test/bootstrap/backups.test.ts` (child streams in and out, `PG*` variables, the schedules, the snapshot id check), `backups.migrations.test.ts` and `backups.migrate.test.ts` (the backup before migrations: named, skipped, failing).
-- `e2e/tests/backups.spec.ts`: the Backups card (written, run by the reviewer).
+- `shade/test/features/backups/server/manual.test.ts`: Back up now (the request, its refusals and audit, the job under the lease); `backup.test.ts` also covers the media keys part.
+- `e2e/tests/backups.spec.ts`: the Backups card and Back up now (written, run by the reviewer).
 - The S3 client's multipart upload and listing: `shade/test/features/media/server/files/s3.test.ts`; by hand against a real bucket: `pnpm s3:check`.
-- Not run: `pg_dump` and `pg_restore` against a real database and the image build (no client tools or Docker build in the runs that made this).
+- Not run: `pg_dump` and `pg_restore` against a real database (also as the template's non-superuser role), the init script in a Postgres container, the image build, and `pnpm s3:check` against AWS, R2 and RustFS.
