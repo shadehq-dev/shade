@@ -112,9 +112,10 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  * - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing (decision 0032
  *   point 6), raised by the features' health round on the worker;
  * - `plugin-health`: a plugin unhealthy for 10 minutes (decision 0010 point 23), raised by the plugins' health checks
- *   (`raiseAlert`), not by a rule of its own over the log.
+ *   (`raiseAlert`), not by a rule of its own over the log;
+ * - `backups`: no good backup in the last 26 hours (decision 0035 point 8), raised by the backups' check on the worker.
  */
-export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'feature-health', 'services'] as const
+export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'feature-health', 'services', 'backups'] as const
 export const AlertRule = z.enum(ALERT_RULES)
 export type AlertRule = z.infer<typeof AlertRule>
 

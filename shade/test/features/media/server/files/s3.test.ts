@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { createS3Files } from '../../../../../features/media/server/files/s3.ts'
+import { createS3Objects } from '../../../../../features/media/server/files/s3-objects.ts'
 import { signS3Request } from '../../../../../features/media/server/files/s3-signing.ts'
 
 /**
@@ -12,6 +13,10 @@ function fakeS3(credentials = { accessKeyId: 'key-id', secretAccessKey: 'secret'
   const objects = new Map<string, { body: Uint8Array, type: string | null, cache: string | null, disposition: string | null }>()
   const requests: { method: string, url: string }[] = []
   const fail: number[] = []
+  /** Multipart uploads under way: their parts by number; the ones aborted; part numbers to answer 500 to. */
+  const uploads = new Map<string, { path: string, parts: Map<number, Uint8Array> }>()
+  const aborted: string[] = []
+  const failParts: number[] = []
   const answer = (status: number, body: string | null = null) => new Response(body, { status })
   const fetch = (async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = new URL(String(input))
@@ -27,6 +32,54 @@ function fakeS3(credentials = { accessKeyId: 'key-id', secretAccessKey: 'secret'
     if (headers.authorization !== expected.authorization) return answer(403, '<Error><Code>SignatureDoesNotMatch</Code><Message>no</Message></Error>')
     if (headers['x-amz-content-sha256'] !== createHash('sha256').update(body ?? new Uint8Array()).digest('hex')) return answer(400, '<Error><Code>XAmzContentSHA256Mismatch</Code></Error>')
     const path = url.pathname
+    const uploadId = url.searchParams.get('uploadId')
+    if (method === 'GET' && url.searchParams.get('list-type') === '2') {
+      // Two keys a page, so paging is exercised.
+      const bucketPath = path.replace(/\/$/, '')
+      const prefix = url.searchParams.get('prefix') ?? ''
+      const keys = [...objects.keys()].filter(stored => stored.startsWith(`${bucketPath}/`)).map(stored => decodeURIComponent(stored.slice(bucketPath.length + 1))).filter(key => key.startsWith(prefix)).sort()
+      const from = Number(url.searchParams.get('continuation-token') ?? 0)
+      const more = from + 2 < keys.length
+      const contents = keys.slice(from, from + 2).map(key => `<Contents><Key>${key.replace(/&/g, '&amp;')}</Key><LastModified>2026-11-11T03:00:00.000Z</LastModified><Size>${objects.get(`${bucketPath}/${key.split('/').map(encodeURIComponent).join('/')}`)?.body.length ?? 0}</Size></Contents>`).join('')
+      return answer(200, `<ListBucketResult>${contents}<IsTruncated>${more}</IsTruncated>${more ? `<NextContinuationToken>${from + 2}</NextContinuationToken>` : ''}</ListBucketResult>`)
+    }
+    if (method === 'POST' && url.searchParams.has('uploads')) {
+      const id = `upload-${uploads.size + aborted.length + 1}`
+      uploads.set(id, { path, parts: new Map() })
+      return answer(200, `<InitiateMultipartUploadResult><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`)
+    }
+    if (uploadId) {
+      const upload = uploads.get(uploadId)
+      if (!upload) return answer(404, '<Error><Code>NoSuchUpload</Code></Error>')
+      if (method === 'PUT') {
+        const number = Number(url.searchParams.get('partNumber'))
+        if (failParts.includes(number)) {
+          failParts.splice(failParts.indexOf(number), 1)
+          return answer(500, '<Error><Code>InternalError</Code></Error>')
+        }
+        upload.parts.set(number, body!)
+        const response = answer(200)
+        response.headers.set('etag', `"${createHash('md5').update(body!).digest('hex')}"`)
+        return response
+      }
+      if (method === 'DELETE') {
+        uploads.delete(uploadId)
+        aborted.push(uploadId)
+        return answer(204)
+      }
+      if (method === 'POST') {
+        const listed = [...new TextDecoder().decode(body).matchAll(/<PartNumber>(\d+)<\/PartNumber><ETag>"([0-9a-f]+)"<\/ETag>/g)].map(match => [Number(match[1]), match[2]] as const)
+        const numbers = [...upload.parts.keys()].sort((a, b) => a - b)
+        // Every part but the last is at least 5 MiB, as S3 insists.
+        if (numbers.slice(0, -1).some(number => upload.parts.get(number)!.length < 5 * 1024 * 1024)) return answer(400, '<Error><Code>EntityTooSmall</Code></Error>')
+        const matches = listed.length === numbers.length && listed.every(([number, etag], index) => number === numbers[index] && etag === createHash('md5').update(upload.parts.get(number)!).digest('hex'))
+        // S3 can answer 200 and say in the body that it failed.
+        if (!matches) return answer(200, '<Error><Code>InvalidPart</Code></Error>')
+        objects.set(upload.path, { body: Buffer.concat(numbers.map(number => upload.parts.get(number)!)), type: headers['content-type'] ?? null, cache: null, disposition: null })
+        uploads.delete(uploadId)
+        return answer(200, '<CompleteMultipartUploadResult><ETag>"x-2"</ETag></CompleteMultipartUploadResult>')
+      }
+    }
     if (method === 'PUT') {
       objects.set(path, { body: body ?? new Uint8Array(), type: headers['content-type'] ?? null, cache: headers['cache-control'] ?? null, disposition: headers['content-disposition'] ?? null })
       return answer(200)
@@ -40,7 +93,7 @@ function fakeS3(credentials = { accessKeyId: 'key-id', secretAccessKey: 'secret'
     if (method === 'HEAD') return answer(200)
     return new Response(object.body as BodyInit, { status: 200 })
   }) as typeof globalThis.fetch
-  return { fetch, objects, requests, fail }
+  return { fetch, objects, requests, fail, uploads, aborted, failParts }
 }
 
 describe('S3 request signing (Signature Version 4)', () => {
@@ -111,6 +164,93 @@ describe('S3 storage', () => {
     const error = await storage.put('media/x.png', new Uint8Array([1])).catch((caught: Error) => caught)
     expect((error as Error).message).toBe('S3 put of "media/x.png" failed: 403 SignatureDoesNotMatch')
     expect((error as Error).message).not.toContain('wrong')
+  })
+})
+
+describe('S3 objects: streamed upload, multipart and listing (decisions 0035, 0037)', () => {
+  const MIB = 1024 * 1024
+  const options = { bucket: 'voorbeeld-backups', region: 'nl-ams', endpoint: 'https://s3.nl-ams.scw.cloud', accessKeyId: 'key-id', secretAccessKey: 'secret', publicBaseUrl: 'https://example.invalid', prefix: 'backups', forcePathStyle: true, partSize: 5 * MIB }
+  const bytesOf = (length: number) => Uint8Array.from({ length }, (_, index) => (index * 7) % 251)
+  /** A stream of chunks of `size` bytes, never one buffer of the whole. */
+  async function* chunks(total: number, size = 1_000_000) {
+    const all = bytesOf(total)
+    for (let offset = 0; offset < total; offset += size) yield all.subarray(offset, Math.min(total, offset + size))
+  }
+
+  it('sends a stream that fits one part as one PUT, and an empty one as an empty object', async () => {
+    const s3 = fakeS3()
+    const objects = createS3Objects({ ...options, fetch: s3.fetch })
+    expect(await objects.put('a/small.bin', chunks(300_000))).toEqual({ bytes: 300_000, parts: 0 })
+    expect(await objects.put('a/empty.bin', chunks(0))).toEqual({ bytes: 0, parts: 0 })
+    expect(s3.requests.map(request => request.method)).toEqual(['PUT', 'PUT'])
+    expect(await objects.get('a/small.bin')).toEqual(bytesOf(300_000))
+  })
+
+  it('uploads a longer stream in parts and completes it, the object being the stream', async () => {
+    const s3 = fakeS3()
+    const objects = createS3Objects({ ...options, fetch: s3.fetch })
+    const total = 12 * MIB + 345
+    expect(await objects.put('a/big.bin', chunks(total, 3 * MIB + 17), { contentType: 'application/octet-stream' })).toEqual({ bytes: total, parts: 3 })
+    expect(s3.requests.map(request => `${request.method} ${new URL(request.url).search}`)).toEqual([
+      'POST ?uploads=', 'PUT ?partNumber=1&uploadId=upload-1', 'PUT ?partNumber=2&uploadId=upload-1', 'PUT ?partNumber=3&uploadId=upload-1', 'POST ?uploadId=upload-1'
+    ])
+    expect(Buffer.from(s3.objects.get('/voorbeeld-backups/backups/a/big.bin')!.body).equals(Buffer.from(bytesOf(total)))).toBe(true)
+    expect(s3.aborted).toEqual([])
+  })
+
+  it('tries a failing part again, and aborts the upload when a part or the stream fails for good', async () => {
+    const s3 = fakeS3()
+    const objects = createS3Objects({ ...options, fetch: s3.fetch })
+    s3.failParts.push(2)
+    await objects.put('a/retried.bin', chunks(11 * MIB))
+    expect(s3.requests.filter(request => request.url.includes('partNumber=2'))).toHaveLength(2)
+    expect(s3.objects.has('/voorbeeld-backups/backups/a/retried.bin')).toBe(true)
+
+    s3.failParts.push(2, 2, 2)
+    await expect(objects.put('a/failed.bin', chunks(11 * MIB))).rejects.toThrow('S3 upload of part 2 of "a/failed.bin" failed: 500')
+    expect(s3.aborted).toHaveLength(1)
+    expect(s3.objects.has('/voorbeeld-backups/backups/a/failed.bin')).toBe(false)
+
+    // The stream itself breaks (pg_dump died): aborted too, with the stream's own error.
+    async function* broken() {
+      yield bytesOf(6 * MIB)
+      yield bytesOf(6 * MIB)
+      yield bytesOf(1 * MIB)
+      throw new Error('pg_dump failed')
+    }
+    await expect(objects.put('a/broken.bin', broken())).rejects.toThrow('pg_dump failed')
+    expect(s3.aborted).toHaveLength(2)
+    expect(s3.objects.has('/voorbeeld-backups/backups/a/broken.bin')).toBe(false)
+  })
+
+  it('stops when its signal aborts, and aborts the upload', async () => {
+    const s3 = fakeS3()
+    const objects = createS3Objects({ ...options, fetch: s3.fetch })
+    const stop = new AbortController()
+    async function* slow() {
+      yield bytesOf(6 * MIB)
+      yield bytesOf(6 * MIB)
+      stop.abort(new Error('lease lost'))
+      yield bytesOf(6 * MIB)
+    }
+    await expect(objects.put('a/stopped.bin', slow(), { signal: stop.signal })).rejects.toThrow('lease lost')
+    expect(s3.aborted).toHaveLength(1)
+  })
+
+  it('refuses a part size below what S3 takes', () => {
+    expect(() => createS3Objects({ ...options, partSize: 1024 })).toThrow('at least 5242880')
+  })
+
+  it('lists the keys under a prefix, across pages, without the configured prefix', async () => {
+    const s3 = fakeS3()
+    const objects = createS3Objects({ ...options, fetch: s3.fetch })
+    for (const key of ['b-1/manifest', 'b-1/database', 'b-2/manifest', 'b-2/database', 'b-2/media', 'other/x & y']) await objects.put(key, chunks(10))
+    const listed = await objects.list('b-')
+    expect(listed.map(object => object.key)).toEqual(['b-1/database', 'b-1/manifest', 'b-2/database', 'b-2/manifest', 'b-2/media'])
+    expect(listed[0]).toMatchObject({ size: 10, lastModified: new Date('2026-11-11T03:00:00.000Z') })
+    expect((await objects.list('other/')).map(object => object.key)).toEqual(['other/x & y'])
+    await objects.delete('b-1/manifest')
+    expect((await objects.list('b-1/')).map(object => object.key)).toEqual(['b-1/database'])
   })
 })
 

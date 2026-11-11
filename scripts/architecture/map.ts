@@ -81,6 +81,9 @@ export const PARTS: Record<string, Part> = {
   // The client's services (decision 0024): their declarations, an admin's approval and a token each.
   'services': { layer: 'management', role: 'the client\'s services: their declarations, approval and tokens, the host, calls and their personal data' },
 
+  // Scheduled, encrypted backups (decision 0035); raises the `backups` alert, so it sits above the errors part.
+  'backups': { layer: 'management', role: 'backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health' },
+
   'exports': { layer: 'entry', role: 'the package\'s entry points' },
   'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },
   'sdk': { layer: 'entry', role: 'the read client for sites' }

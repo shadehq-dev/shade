@@ -7,7 +7,7 @@ always leave) and [0018](0018-privacy-and-the-european-market.md) (points 3 and 
 accepted, it amends [0002](0002-an-instance-anywhere-docker-runs.md) (point 6 and the deploy template),
 [0018](0018-privacy-and-the-european-market.md) (point 4, backups and erasure) and
 [0019](0019-errors-alerts-and-security-testing.md) (point 7, a backup alert rule) in the pull requests that build it.
-Nothing is built yet.
+Built in three steps: step 1 (the backup engine, with multipart upload in the S3 client of [0037](0037-our-own-s3-client.md)) is built; steps 2 and 3 are next (see *As built*).
 
 ## Context
 SHADE takes no backups of an instance today. The docs tell the operator what to keep and how (shade-docs:
@@ -107,6 +107,72 @@ backup nobody has restored is a hope: no instance has had its restore tried.
 - Defaults as proposed: daily at 03:00; 7 daily, 4 weekly and 6 monthly kept; the rehearsal weekly.
 - The scratch database is the operator's: the deploy template ships a small second Postgres for rehearsals, and
   SHADE's database user gets no `CREATEDB`.
+
+## As built (11 November 2026, step 1 of 3)
+
+The three steps, by the points above:
+
+1. **Built: the backup engine** (points 1 to 4 and 8, without the rehearsal half of 8). Multipart upload and listing in the S3 client, the schedule on the
+   worker, `pg_dump` and a tar streamed through encryption to the bucket, a manifest, retention, the `backups` alert, health and metrics, the image's
+   `pg_dump`, the settings and the operator's docs.
+2. **Next: restore and rehearsal** (points 5, 6 and 7). The console's restore command (`apps/api/src/console/restore.ts`: list, check hashes and
+   manifest, refuse a database that is not empty unless `--replace`, restore the database and the media, list the erasures made after the backup); the
+   weekly rehearsal into the operator's scratch database (`SHADE_BACKUP_REHEARSAL_DATABASE_URL`: the manifest's hashes, migrations and row counts, a
+   sample of private files read back; the scratch database emptied), with the deploy template's second Postgres and no `CREATEDB` for SHADE's user;
+   the backup before migrations (`SHADE_BACKUP_BEFORE_MIGRATE`, named with the version it came from, the container stopping with the reason when it
+   fails); the rehearsal half of the `backups` alert; the admin screen (the last good backup and rehearsal, a Back up now button, the retention
+   and schedule as settings).
+3. **Next: what remains**: the media keys an S3 instance's backup refers to (point 2), the operator's restore procedure rewritten around the
+   command, side containers ([0002](0002-an-instance-anywhere-docker-runs.md) point 9), handing a client who leaves the latest backup and its key
+   (point 9), and the runs by hand against AWS S3, R2 and RustFS of `pnpm s3:check` (which now also checks multipart).
+
+What step 1 is:
+
+- **Where**: a core feature, `shade/features/backups` (layer management, needs `audit` and `errors`; table `backup_runs`, migration 0038: another
+  branch may have taken the number, renumbered at merge), with the Node parts (`pg_dump` and `tar` as child processes, the settings, the migrations read
+  from the journal) in `apps/api/src/bootstrap/backups.ts`. The engine reads no environment and starts no process: it is given a target, a key and the
+  streams.
+- **Schedule**: `backups.run` on the kernel's scheduler, at `SHADE_BACKUP_CRON` (default `0 3 * * *`) in `SHADE_BACKUP_TIME_ZONE` or the site's, one
+  run per due time on a Redis lease; and `backups.check`, every 10 minutes. Both exist only where `SHADE_BACKUP_URL` is set, and work on the API's own
+  pool, not on the scheduler's transaction. `SHADE_BACKUP_*` are read only in `apps/api/src/config.ts`.
+- **One snapshot**: the run opens a read-only transaction in `repeatable read`, exports its snapshot (`pg_export_snapshot`) and runs
+  `pg_dump --format=custom --snapshot=<id>` joined to it. The row counts and the migrations of the manifest are read in the same transaction, so a
+  restore's counts will match exactly while the instance keeps working. The password goes to `pg_dump` in `PGPASSWORD`, never on a command line.
+- **Parts and stream**: `database.dump.enc`, `media.tar.enc` (a `tar -c` of the local volume, when the driver is local and the folder exists) and
+  `manifest.json.enc`, in a folder `backup-<UTC time>/` under the prefix. The manifest goes last: a folder without one is unfinished. A child that
+  exits with an error after writing some makes the stream throw, so a half dump is never stored as good. Memory: two upload parts (16 MiB each) and
+  one frame of 1 MiB.
+- **Encryption** (`features/backups/server/crypto.ts`, Node's `crypto` only, no dependency): AES-256-GCM in frames of 1 MiB under a key per part
+  (HKDF-SHA-256 of `SHADE_BACKUP_KEY` and a random salt in the part's header). Each frame is authenticated alone, so restore can refuse a changed frame
+  before using any of its bytes; a frame's number is its nonce and a last-frame flag its additional data, so a frame moved or repeated, and a part cut
+  short, fail. The manifest is encrypted too. The key is 32 random bytes in base64.
+- **Manifest**: format, id, reason (`schedule`, `migration`, `manual`), time, SHADE's version, Postgres' version, the migrations applied (core's tags,
+  and each plugin's history stamps), every table's row count, and each part's name, size and SHA-256 **of the stored (encrypted) bytes**, so damage is
+  found before anything is decrypted.
+- **Retention**: after a good backup, the newest of each of the last 7 days, 4 weeks and 6 months (UTC, weeks from Monday; `SHADE_BACKUP_KEEP_*`)
+  stay; the others are deleted, the manifest first. Unfinished folders a day old go too. A failed run deletes nothing.
+- **Health and alert**: `backup_runs` records each run (a run still `running` after a day is marked failed by the next one). `GET /api/health/backups`
+  (`errors.read`) answers the last backup, the last good one, and the same for rehearsals. The `backups` alert rule (`ALERT_RULES`, raised by
+  `backups.check` through `raiseAlert`: throttled, audited and emailed like the others) fires when no good backup is younger than 26 hours; with none
+  yet, 26 hours after the first attempt or the worker's start. A failed run is also in the error log, with its reason, scrubbed.
+- **Metrics** (the registry of 0033): `shade_backup_runs_total{outcome}`, `shade_backup_last_success_timestamp_seconds`, `shade_backup_last_bytes` and
+  `shade_backup_last_duration_seconds`; logs through the kernel's logger; the audit action `backups.run`.
+- **Image**: `postgresql-client-16` (build argument `POSTGRES_CLIENT_MAJOR`) from PostgreSQL's own apt repository, its key checked against the
+  published fingerprint, `curl` and `gnupg` removed again. **A change from the answer above**: Debian's own `postgresql-client` on bookworm is
+  version 15, and `pg_dump` refuses a server of a newer version (the template runs 16), so "matched to the database's major version" needs that
+  repository. **Not run**: no Docker build was made and no `pg_dump` was on the machine that built this; the engine is tested with an injected dump
+  and an injected stream, and the snapshot join against the real test database. The Dockerfile and a real dump of a real database are for the first
+  build to show.
+- **Settings** (read by the worker): `SHADE_BACKUP_URL` (`s3://bucket/prefix`), `SHADE_BACKUP_KEY`, `SHADE_BACKUP_S3_REGION`, `_ENDPOINT`,
+  `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_FORCE_PATH_STYLE`, `SHADE_BACKUP_CRON`, `SHADE_BACKUP_TIME_ZONE`, `SHADE_BACKUP_KEEP_DAILY`, `_WEEKLY`,
+  `_MONTHLY` and `SHADE_BACKUP_PG_DUMP`. A key without a target, a target without the key or the bucket's keys, a cron or time zone that is none:
+  refused at start. The retention and the cron are environment settings for now; the admin screen of step 2 makes them settable there ("settable" in
+  point 1 and 4).
+- **Tests**: `shade/test/features/backups/server/{crypto,keep,backup}.test.ts` (round trips and refusals; which backups stay; the engine on Postgres
+  with a bucket in memory: layout, decrypted manifest, hashes, the snapshot, a failed dump, retention, status and alert),
+  `apps/api/test/config.backups.test.ts`, `apps/api/test/bootstrap/backups.test.ts` and `backups.migrations.test.ts`, and the access sweep's line for
+  `GET /api/health/backups`. Of the threat model, the first and fourth rows (encrypted before upload; a tampered backup refused by the frames and,
+  at restore, the hashes) have their tests in the encryption's; the rest wait for steps 2 and 3.
 
 ## Revisit when
 - A client needs less than a day of possible loss: then point-in-time recovery.

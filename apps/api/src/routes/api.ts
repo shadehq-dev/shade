@@ -341,6 +341,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .patch('/errors/alert-rules', errors.updateRules)
   // Whether a worker container answers (decision 0002 point 3): every admin screen asks.
   api.get('/health/worker', health.backgroundWork)
+  // When the last good backup and restore rehearsal were (decision 0035 point 8): admins.
+  api.get('/health/backups', health.backups)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).
   api.get('/about', about.show)
 

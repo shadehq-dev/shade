@@ -255,7 +255,8 @@ const WORDS = {
       'new-error': 'A new error',
       'plugin-health': 'A plugin needs attention',
       'feature-health': 'A feature needs attention',
-      'services': 'A service was approved or revoked'
+      'services': 'A service was approved or revoked',
+      'backups': 'Backups are not running'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
     switchedOffBy: (rule: string, by: string) => `${rule}: switched off by ${by}`,
@@ -275,7 +276,8 @@ const WORDS = {
       'new-error': 'Een nieuwe fout',
       'plugin-health': 'Een plugin vraagt aandacht',
       'feature-health': 'Een onderdeel vraagt aandacht',
-      'services': 'Een dienst is goedgekeurd of ingetrokken'
+      'services': 'Een dienst is goedgekeurd of ingetrokken',
+      'backups': 'Er worden geen back-ups gemaakt'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',
     switchedOffBy: (rule: string, by: string) => `${rule}: uitgezet door ${by}`,

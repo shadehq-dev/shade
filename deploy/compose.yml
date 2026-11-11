@@ -173,6 +173,20 @@ services:
       STORAGE_DRIVER: local
       # Its own copy of the server packages, unpacked at every start: never the admin's, which it would empty.
       PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
+      # Built-in backups (decision 0035), taken by this container: off until SHADE_BACKUP_URL is set. The database and the
+      # media on the data volume, encrypted with SHADE_BACKUP_KEY, to the bucket.
+      SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
+      SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
+      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-auto}
+      SHADE_BACKUP_S3_ENDPOINT: ${SHADE_BACKUP_S3_ENDPOINT:-}
+      SHADE_BACKUP_S3_ACCESS_KEY_ID: ${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
+      SHADE_BACKUP_S3_SECRET_ACCESS_KEY: ${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}
+      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-false}
+      SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}
+      SHADE_BACKUP_TIME_ZONE: ${SHADE_BACKUP_TIME_ZONE:-}
+      SHADE_BACKUP_KEEP_DAILY: ${SHADE_BACKUP_KEEP_DAILY:-7}
+      SHADE_BACKUP_KEEP_WEEKLY: ${SHADE_BACKUP_KEEP_WEEKLY:-4}
+      SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
     # The admin's data volume: the media its schedules clean up (left-behind files, retention).
     volumes:
       - data:/app/data

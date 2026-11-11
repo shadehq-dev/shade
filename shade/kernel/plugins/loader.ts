@@ -247,7 +247,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23). `uploads` keeps
   // its old name in the admin API (decision 0004 point 18).
   'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'approvals', 'processes', 'health',
-  'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'backup', 'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'calendar', 'custom', 'error', 'feature', 'form', 'frontends', 'idempotency', 'instance', 'media',
   'notifications', 'permission', 'plugin', 'provider', 'queue', 'release', 'releases', 'review', 'scheduled', 'security', 'settings',

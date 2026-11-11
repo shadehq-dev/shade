@@ -5,9 +5,11 @@
 //   STORAGE_S3_BUCKET=… STORAGE_S3_REGION=… [STORAGE_S3_ENDPOINT=…] [STORAGE_S3_FORCE_PATH_STYLE=true] \
 //   STORAGE_S3_ACCESS_KEY_ID=… STORAGE_S3_SECRET_ACCESS_KEY=… pnpm s3:check
 //
-// It writes and deletes one object under `shade-s3-check/`, and prints only what it did: never the keys.
-import { randomUUID } from 'node:crypto'
+// It also streams 11 MiB as a multipart upload (3 parts of 5 MiB, decision 0037), lists it and reads it back.
+// It writes and deletes its objects under `shade-s3-check/`, and prints only what it did: never the keys.
+import { createHash, randomUUID } from 'node:crypto'
 import { createS3Files } from '../shade/features/media/server/files/s3.ts'
+import { createS3Objects } from '../shade/features/media/server/files/s3-objects.ts'
 
 const env = (name: string) => process.env[name] ?? ''
 const required = ['STORAGE_S3_BUCKET', 'STORAGE_S3_ACCESS_KEY_ID', 'STORAGE_S3_SECRET_ACCESS_KEY']
@@ -53,6 +55,23 @@ await step('delete, twice (a missing key is fine)', async () => {
   await storage.delete(key)
   await storage.delete(key)
   return !(await storage.exists(key))
+})
+await step('a stream of 11 MiB goes up as a multipart upload (parts of 5 MiB), is listed and reads back the same', async () => {
+  const objects = createS3Objects({ ...options, partSize: 5 * 1024 * 1024 })
+  const source = Uint8Array.from({ length: 11 * 1024 * 1024 }, (_, index) => (index * 7) % 251)
+  async function* stream() {
+    for (let offset = 0; offset < source.length; offset += 1_000_000) yield source.subarray(offset, offset + 1_000_000)
+  }
+  const multipartKey = `${randomUUID()}/multipart.bin`
+  const result = await objects.put(multipartKey, stream())
+  try {
+    const listed = await objects.list(multipartKey)
+    const read = await objects.get(multipartKey)
+    const sameHash = !!read && createHash('sha256').update(read).digest('hex') === createHash('sha256').update(source).digest('hex')
+    return result.parts === 3 && listed.length === 1 && listed[0]!.size === source.length && sameHash
+  } finally {
+    await objects.delete(multipartKey)
+  }
 })
 await step('a wrong secret is refused with S3\'s code, without the secret', async () => {
   const error = await createS3Files({ ...options, secretAccessKey: 'not-the-secret' }).put(key, new Uint8Array([1])).then(() => null, (caught: unknown) => caught)
