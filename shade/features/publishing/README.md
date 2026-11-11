@@ -59,8 +59,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `{ type: 'release', id }`;
   - table: `server/schedules.sql.ts` (`scheduled_publications`, one pending per item and action; `version_id`: the version a publish puts live, kept when scheduling);
   - service: `server/schedules.ts`. `createSchedule`, `listSchedules`, `listUpcomingSchedules`, `cancelSchedule`
-    (audit `publishing.schedule` / `publishing.unschedule`), and `runDueSchedules`, which runs as the scheduling
-    editor via `cli` and records done, failed or canceled;
+    (audit `publishing.schedule` / `publishing.unschedule`), and `runDueSchedules`, which claims each due
+    schedule (`pending` → `running`, `claimed_at`; one left `running` for `RUNNING_GIVES_UP_MS`, 10 minutes, is due again), runs it as the scheduling
+    editor via `cli` and records done, failed or canceled only while it is still in its claim;
   - job: `scheduledPublishSchedule(db)` (every minute), one of core's schedules on the worker container role
     (`apps/api/src/bootstrap/worker.ts`, [The worker container role](https://docs.shadehq.dev/developers/worker)); it runs the schedules on
     the API's own pool, not on the scheduler's transaction for the run, so each publish commits by itself and a later
@@ -164,7 +165,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - all or nothing: a deleted page and a post the role may not publish make nothing go live, with both reasons;
   - scheduled through `runDueSchedules`, and a scheduled empty release failing visibly;
   - one open release per item, deleting cancels the schedule, the ai role refused.
-- `schedules.test.ts` also checks that a scheduled publish runs with the editor's custom role as it is then.
+- `schedules.test.ts` also checks that a scheduled publish runs with the editor's custom role as it is then, and that two runs at once publish once, a stale `running` claim is run again and a fresh one is not.
 - `e2e/tests/releases.spec.ts`: two pages (Inspector) and a post (entry editor) added to a release, published
   together with **Publish now**.
 - `shade/features/publishing/server/frontends.test.ts` (Postgres): listing (origin only, once per address, admins

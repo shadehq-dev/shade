@@ -11,7 +11,7 @@ import { localParts } from '../../../../kernel/time.ts'
 import { createCustomRole, updateCustomRole } from '../../../../features/team/server/roles.ts'
 import { createTeamMember, updateTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
-import { cancelSchedule, createSchedule, listSchedules, runDueSchedules } from '../../../../features/publishing/server/schedules.ts'
+import { cancelSchedule, createSchedule, listSchedules, runDueSchedules, RUNNING_GIVES_UP_MS } from '../../../../features/publishing/server/schedules.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   let test: TestDatabase
@@ -171,5 +171,28 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     expect(await runDueSchedules(system(), new Date(Date.now() + 20 * 60_000))).toBe(0)
     const actions = (await test.db.select().from(tables.auditLog)).map(entry => entry.action)
     expect(actions).toEqual(expect.arrayContaining(['publishing.schedule', 'publishing.unschedule']))
+  })
+
+  it('claims a schedule before it runs: two runs at once publish once, a stale claim is run again, a fresh one is not', async () => {
+    const eva = await editor()
+    const page = await createPage(as(eva), { title: 'Winter sale', slug: 'winter-sale' })
+    const schedule = await createSchedule(as(eva), { target: { type: 'entry', collection: PAGES, id: page.id }, action: 'publish', ...inMinutes(10) })
+    const later = new Date(Date.now() + 11 * 60_000)
+    const ran = await Promise.all([runDueSchedules(system(), later), runDueSchedules(system(), later)])
+    expect(ran.reduce((sum, count) => sum + count, 0)).toBe(1)
+    expect(rebuilds).toEqual(['publish page "Winter sale"'])
+    expect(await test.db.select().from(tables.scheduledPublications)).toMatchObject([{ id: schedule.id, status: 'done' }])
+
+    // A run that crashed left its claim: a fresh one is waited for, one past the time-out is run again.
+    const again = await createSchedule(as(eva), { target: { type: 'entry', collection: PAGES, id: page.id }, action: 'unpublish', ...inMinutes(20) })
+    const due = new Date(Date.now() + 21 * 60_000)
+    const claim = (claimedAt: Date) => test.db.update(tables.scheduledPublications).set({ status: 'running', claimedAt }).where(eq(tables.scheduledPublications.id, again.id))
+    await claim(new Date(due.getTime() - RUNNING_GIVES_UP_MS + 60_000))
+    expect(await runDueSchedules(system(), due)).toBe(0)
+    expect((await getPage(as(eva), page.id)).status).toBe('published')
+    await claim(new Date(due.getTime() - RUNNING_GIVES_UP_MS - 60_000))
+    expect(await runDueSchedules(system(), due)).toBe(1)
+    expect((await getPage(as(eva), page.id)).status).toBe('draft')
+    expect(await test.db.select().from(tables.scheduledPublications).where(eq(tables.scheduledPublications.id, again.id))).toMatchObject([{ status: 'done' }])
   })
 })

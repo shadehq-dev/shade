@@ -6,7 +6,7 @@ import { Id } from '../../../kernel/common.ts'
 export const ScheduleAction = z.enum(['publish', 'unpublish'])
 export type ScheduleAction = z.infer<typeof ScheduleAction>
 
-export const ScheduleStatus = z.enum(['pending', 'done', 'failed', 'canceled'])
+export const ScheduleStatus = z.enum(['pending', 'running', 'done', 'failed', 'canceled'])
 export type ScheduleStatus = z.infer<typeof ScheduleStatus>
 
 /** What is scheduled: an entry of a collection with drafts (pages too), or a release (decision 0012; publish only). */

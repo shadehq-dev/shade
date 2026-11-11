@@ -17,7 +17,7 @@ import { clearCollections } from '../../../../features/entries/shared/index.ts'
 import { createEntry, deleteEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
 import type { PluginFormSubmission } from '../../../../features/forms/shared/forms.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
-import { connectFormPlugin, disconnectFormPlugin, FORM_DELIVERY_RETRIES, listFormPlugins, resendFormSubmission, SUBMISSION_HANDLER_TIMEOUT_MS } from '../../../../features/forms/server/deliveries.ts'
+import { connectFormPlugin, disconnectFormPlugin, formDeliveries, FORM_DELIVERY_RETRIES, listFormPlugins, resendFormSubmission, SUBMISSION_HANDLER_TIMEOUT_MS } from '../../../../features/forms/server/deliveries.ts'
 import { listFormSubmissions, submitForm } from '../../../../features/forms/server/forms.ts'
 
 /*
@@ -435,5 +435,36 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     expect(await deliveries()).toEqual([])
     await deleteEntry(ctx(), 'forms', id)
     expect(await test.db.select().from(tables.formPluginConnections).where(and(eq(tables.formPluginConnections.formId, id)))).toEqual([])
+  })
+
+  it('lets a try that was cut off and finished late change nothing once its delivery was claimed again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    await submitForm(ctx(null), id, { values: { f0: 'Ann', f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    const job = { submissionId: row!.id, plugin: 'leads' }
+    // The first try hangs in the handler, and fails when it finally answers.
+    let release: () => void = () => {}
+    hold = new Promise((resolve) => {
+      release = resolve
+    })
+    const reached = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    failing = true
+    const first = formDeliveries.handle(ctx(), job, { attempt: 1, last: true, signal: new AbortController().signal })
+    await reached
+    // Its claim ran out; the queue gives the job again, and the second try delivers.
+    await test.db.update(tables.formSubmissionDeliveries).set({ at: new Date(Date.now() - 10 * 60_000) })
+    hold = null
+    failing = false
+    await formDeliveries.handle(ctx(), job, { attempt: 2, last: true, signal: new AbortController().signal })
+    expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'delivered', attempts: 2 }])
+    failing = true
+    release()
+    await first
+    expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'delivered', attempts: 2 }])
+    vi.restoreAllMocks()
   })
 })

@@ -1,8 +1,9 @@
-import { and, count, desc, eq } from 'drizzle-orm'
+import { count, desc, eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
 import { afterCommit, pluginOfContext, systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { settleDelivery } from '../../../kernel/deliveries.ts'
 import { conflict, forbidden, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
@@ -227,13 +228,15 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
       if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
       await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
     } catch (error) {
-      await ctx.db.update(emailLog).set({ attempts: attempt + 1, error: reasonOf(error) }).where(eq(emailLog.id, logId))
+      await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { attempts: attempt + 1, error: reasonOf(error) }, { status: 'retrying' })
       throw error
     }
-    await ctx.db.update(emailLog).set({ status: 'sent', error: null, attempts: attempt + 1 }).where(eq(emailLog.id, logId))
+    // An email that went out is sent, also when a slower try gave the entry up meanwhile: what happened wins. Never over
+    // an entry already sent (a try that finishes twice).
+    await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'sent', error: null, attempts: attempt + 1 }, { status: ['retrying', 'failed'] })
   },
   giveUp: async (ctx, { logId }, error) => {
-    await ctx.db.update(emailLog).set({ status: 'failed', error: reasonOf(error) }).where(and(eq(emailLog.id, logId), eq(emailLog.status, 'retrying')))
+    await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'failed', error: reasonOf(error) }, { status: 'retrying' })
   }
 })
 

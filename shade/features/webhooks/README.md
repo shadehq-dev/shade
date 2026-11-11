@@ -22,6 +22,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     enabled address that takes `<plugin>.<event>`, and a job of `webhooks.deliver` for each (`enqueue`), in `ctx.db`:
     the change's transaction, from `inTransaction`. The worker is woken once it commits (`afterCommit`); on a
     transaction opened by hand it refuses.
+  - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing.
   - `webhookQueue` (`webhooks.deliver`, core's queue): each try claims its delivery (`queued` → `sending`), signs the
     message and sends it with `postWebhook` (`kernel/post-webhook.ts`, with a `body`, `headers` and the redirect wording
     `webhookRedirectMessage` of `kernel/webhook-addresses.ts`: a redirect is never followed, and says where it points in a webhook's words); a failed
@@ -60,6 +61,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
   quiet while off; past its last try it is in the error log as its own; a listener of its own events, one without the
   capability, and odd listeners are refused.
 
+- `webhooks.test.ts` also: a try cut off and claimed again, finishing late, does not overwrite the second try's `delivered`.
 - `shade/features/webhooks/server/signing.test.ts`: the Standard Webhooks spec's own example signature; a secret of
   32 random bytes; each try's id, timestamp and signature.
 - `shade/features/webhooks/server/webhooks.test.ts` (Postgres): the events of the plugins that are on, addresses only

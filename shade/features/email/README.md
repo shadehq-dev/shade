@@ -10,6 +10,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
 - `shade/features/email/shared/email.ts`: schemas `EmailSettings`, `UpdateEmailSettingsInput`, `EmailMessage` (with
   `attachments`: at most 5 and 10 MB together, PDF, calendar, CSV, PNG or JPEG, each in base64), `EmailAttachment`,
   `SendTestEmailInput`, `EmailLogEntry`, `EmailLogQuery`; `attachmentContent(bytes)`; type `EmailSettingsView`.
+- A retry settles its log entry through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false) while it is still `retrying`, so a try that finishes late changes nothing.
 - `shade/features/email/server/email.ts`: `getEmailSettings`, `updateEmailSettings`, `sendEmail`, `sendTestEmail`,
   `listEmailLog` (`private.read`), and `isEmailConfigured(db)` (used by visitors and the plugin catalog).
   `sendEmail(ctx, message, { source, retry, link })`: core names its label in `source`; with a plugin's context the
@@ -54,6 +55,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
     `sendEmail` refused before setup (CONFLICT); mail sent with the configured sender and reply-to; a failed test
     email returns "Sending failed: …"; the log lists both attempts newest first, without the body; attachments sent,
     kept while a message waits to be tried again, and odd ones refused.
+  - A try that failed late, after another try sent the email, does not overwrite the sent entry.
 - `e2e/tests/email.spec.ts` (Playwright): fills the SMTP settings and saves, the badge turns to **Ready**, the
   password field is empty again; a test to a non-existent server shows the failure toast and a **Failed** row in
   the log.
