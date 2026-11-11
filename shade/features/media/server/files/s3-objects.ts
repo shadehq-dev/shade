@@ -15,6 +15,9 @@ import { createS3Files, createS3Requester, errorCodeOf, S3HttpError, type S3File
 export const MIN_PART_SIZE = 5 * 1024 * 1024
 /** S3's most parts in one upload. */
 export const MAX_PARTS = 10_000
+/** What one part of an upload, and a whole stream being read, may take. */
+const PART_TIMEOUT_MS = 5 * 60_000
+const STREAM_TIMEOUT_MS = 6 * 3_600_000
 export const DEFAULT_PART_SIZE = 16 * 1024 * 1024
 
 export interface S3ObjectsOptions extends S3FilesOptions {
@@ -39,6 +42,8 @@ export interface S3Objects {
   /** Stores a stream under `key`; aborts when `signal` does. */
   put: (key: string, body: AsyncIterable<Uint8Array>, options?: { contentType?: string, signal?: AbortSignal }) => Promise<PutStreamResult>
   get: (key: string) => Promise<Uint8Array | null>
+  /** The object as a stream, for what is too large to hold (a backup part), or null when it is not there. Not retried once it has started. */
+  getStream: (key: string, options?: { signal?: AbortSignal }) => Promise<AsyncIterable<Uint8Array> | null>
   delete: (key: string) => Promise<void>
   /** Every object whose key starts with `prefix`, in key order. */
   list: (prefix: string, options?: { signal?: AbortSignal }) => Promise<S3Object[]>
@@ -93,7 +98,7 @@ export function createS3Objects(options: S3ObjectsOptions): S3Objects {
       while (current) {
         const number = done.length + 1
         if (number > MAX_PARTS) throw new Error(`S3 multipart upload of "${key}" is over ${MAX_PARTS} parts of ${partSize} bytes`)
-        const response = await request('PUT', key, `upload of part ${number}`, { body: current, query: { partNumber: String(number), uploadId }, ...withSignal })
+        const response = await request('PUT', key, `upload of part ${number}`, { body: current, query: { partNumber: String(number), uploadId }, timeoutMs: PART_TIMEOUT_MS, ...withSignal })
         if (!response.ok) await fail(response, `upload of part ${number}`, key)
         await response.body?.cancel()
         const etag = response.headers.get('etag')
@@ -152,6 +157,16 @@ export function createS3Objects(options: S3ObjectsOptions): S3Objects {
       }
     },
     get: key => files.get(key),
+    async getStream(key, streamOptions = {}) {
+      const response = await request('GET', key, 'get', { timeoutMs: STREAM_TIMEOUT_MS, ...(streamOptions.signal ? { signal: streamOptions.signal } : {}) })
+      if (response.status === 404) {
+        await response.body?.cancel()
+        return null
+      }
+      if (!response.ok) return fail(response, 'get', key)
+      if (!response.body) throw new S3HttpError(response.status, `S3 get of "${key}" gave no body`)
+      return response.body as unknown as AsyncIterable<Uint8Array>
+    },
     delete: key => files.delete(key),
     async list(listPrefix, listOptions = {}) {
       const found: S3Object[] = []

@@ -1,0 +1,51 @@
+{
+  "backups": {
+    "title": "Back-ups",
+    "description": "SHADE maakt een versleutelde back-up van de database en de media naar een bucket van jou, en zet elke week de laatste terug in een proefdatabase om te controleren dat hij werkt. De bucket, de sleutels en de versleutelingssleutel stel je in de omgeving in.",
+    "off": {
+      "title": "Ingebouwde back-ups staan uit",
+      "description": "Stel SHADE_BACKUP_URL, SHADE_BACKUP_KEY en de sleutels van de bucket in op de worker om ze aan te zetten. Je eigen back-ups van de database blijven zoals ze zijn."
+    },
+    "lastGoodBackup": "Laatste goede back-up",
+    "lastGoodRehearsal": "Laatste goede herstelproef",
+    "rehearsalOff": "Niet ingesteld (geen proefdatabase)",
+    "never": "Nooit",
+    "lastBackupFailed": "De laatste back-up is mislukt ({date})",
+    "lastRehearsalFailed": "De laatste herstelproef is mislukt ({date})",
+    "runs": {
+      "caption": "Recente back-ups en herstelproeven",
+      "kind": "Wat",
+      "started": "Gestart",
+      "outcome": "Resultaat",
+      "backup": "Back-up",
+      "empty": "Er is nog geen back-up gemaakt.",
+      "kinds": {
+        "backup": "Back-up",
+        "rehearsal": "Herstelproef"
+      },
+      "outcomes": {
+        "running": "Bezig",
+        "ok": "Goed",
+        "failed": "Mislukt"
+      }
+    },
+    "cron": {
+      "label": "Wanneer back-ups draaien",
+      "description": "Een cron-uitdrukking met vijf velden, in de tijdzone van de site: minuut, uur, dag, maand, weekdag.",
+      "default": "Begint als {cron}, uit de omgeving."
+    },
+    "keep": {
+      "daily": "Dagelijkse back-ups bewaard",
+      "weekly": "Wekelijkse back-ups bewaard",
+      "monthly": "Maandelijkse back-ups bewaard",
+      "help": "De nieuwste back-up van elk van de laatste dagen, weken en maanden blijft staan. Oudere worden verwijderd zodra er een nieuwere goede is."
+    },
+    "reset": "Waarden uit de omgeving gebruiken",
+    "save": "Back-ups bijwerken",
+    "saved": "Back-upinstellingen opgeslagen",
+    "saveFailed": "De back-upinstellingen konden niet worden opgeslagen",
+    "errors": {
+      "cron": "Geen cron-uitdrukking: vijf velden, zoals 0 3 * * *"
+    }
+  }
+}

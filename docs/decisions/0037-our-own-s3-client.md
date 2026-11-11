@@ -111,6 +111,8 @@ service.
   and a complete that does not list every part, and can fail chosen parts) and listing in pages: one PUT for a short stream and an empty one; three parts completed
   into the same bytes; a part retried; a part failing three times, a broken stream and an aborted signal each aborting the upload and storing nothing; a part size
   under 5 MiB refused; listing across pages with a prefix and a key with `&`.
+- `getStream(key)` reads an object as a stream, for what is too large to hold (a backup part being restored or checked); a request may set its own time limit (`timeoutMs`): a part
+  of an upload gets 5 minutes and a stream being read 6 hours, where every other request keeps its 30 seconds (decision 0035, step 2).
 - `pnpm s3:check` has a multipart step (11 MiB streamed as three parts, listed, read back and its hash compared, deleted). **Still not run against AWS S3,
   Cloudflare R2 or RustFS** (answer 3): for Dimitri, with the keys, before merging.
 

@@ -31,19 +31,29 @@ export async function getBackupStatus(ctx: ServiceContext, enabled: boolean): Pr
   return { enabled, lastBackup, lastGoodBackupAt: lastGoodBackup?.at ?? null, lastRehearsal, lastGoodRehearsalAt: lastGoodRehearsal?.at ?? null }
 }
 
+/** A failed rehearsal raises the alert once: only while it is this recent (two checks), so the week until the next one is not a week of emails. */
+const REHEARSAL_FAILURE_WINDOW_MS = 20 * 60_000
+
 /**
- * Raises the `backups` alert when no good backup is younger than 26 hours (decision 0035 point 8). With no backup yet,
- * the clock starts at the first attempt, or at `since` (when the worker started) when there was none: a schedule that
- * never runs is caught too. Throttled, audited and emailed as every alert. Needs `errors.read` (the system). Returns
- * whether a new alert was raised.
+ * Raises the `backups` alert (decision 0035 point 8) when no good backup is younger than 26 hours, or when a restore
+ * rehearsal has just failed. With no backup yet, the clock starts at the first attempt, or at `since` (when the worker
+ * started) when there was none: a schedule that never runs is caught too. Throttled, audited and emailed as every alert.
+ * Needs `errors.read` (the system). Returns whether a new alert was raised.
  */
 export async function checkBackups(ctx: ServiceContext, since: Date, now = new Date()): Promise<boolean> {
+  const items: string[] = []
   const good = await lastRun(ctx.db, 'backup', true)
   const [first] = await ctx.db.select({ at: backupRuns.startedAt }).from(backupRuns).where(eq(backupRuns.kind, 'backup')).orderBy(backupRuns.startedAt).limit(1)
   const reference = good ? new Date(good.at) : first ? new Date(Math.min(first.at.getTime(), since.getTime())) : since
-  if (now.getTime() - reference.getTime() <= BACKUP_STALE_HOURS * 3_600_000) return false
-  const last = await lastRun(ctx.db, 'backup', false)
-  const items = [good ? `No backup succeeded in the last ${BACKUP_STALE_HOURS} hours.` : `No backup has succeeded yet, ${BACKUP_STALE_HOURS} hours after backups were switched on.`]
-  if (last?.outcome === 'failed' && last.error) items.push(`The last attempt failed: ${last.error}`)
-  return raiseAlert(ctx, 'backups', { count: 1, items, actorIds: [] }, now)
+  if (now.getTime() - reference.getTime() > BACKUP_STALE_HOURS * 3_600_000) {
+    const last = await lastRun(ctx.db, 'backup', false)
+    items.push(good ? `No backup succeeded in the last ${BACKUP_STALE_HOURS} hours.` : `No backup has succeeded yet, ${BACKUP_STALE_HOURS} hours after backups were switched on.`)
+    if (last?.outcome === 'failed' && last.error) items.push(`The last attempt failed: ${last.error}`)
+  }
+  const rehearsal = await lastRun(ctx.db, 'rehearsal', false)
+  if (rehearsal?.outcome === 'failed' && now.getTime() - new Date(rehearsal.at).getTime() <= REHEARSAL_FAILURE_WINDOW_MS) {
+    items.push(`The restore rehearsal of ${rehearsal.backupId ?? 'the latest backup'} failed${rehearsal.error ? `: ${rehearsal.error}` : '.'}`)
+  }
+  if (!items.length) return false
+  return raiseAlert(ctx, 'backups', { count: items.length, items, actorIds: [] }, now)
 }

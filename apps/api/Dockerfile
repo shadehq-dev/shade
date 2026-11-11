@@ -63,7 +63,7 @@ ENV NODE_ENV=production \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
 
-# server.mjs, console/ (create-admin), admin/ (the admin screens), node_modules/ (sharp, workerd).
+# server.mjs, console/ (create-admin, restore), admin/ (the admin screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
 COPY --from=build /repo/shade/kernel/db/migrations ./migrations
 

@@ -51,6 +51,8 @@ export interface S3RequestInit {
   query?: Record<string, string>
   /** Aborts the request and its retries (a lost lease, a stopping worker). */
   signal?: AbortSignal
+  /** Per attempt, the body included (default 30 seconds): a part of a large upload or a stream being read takes longer. */
+  timeoutMs?: number
 }
 
 /** What the media driver and the object client (`s3-objects.ts`) share: signed requests with their retries, and errors. */
@@ -97,7 +99,7 @@ export function createS3Requester(options: S3FilesOptions): S3Requester {
       if (attempt > 1) await new Promise(resolve => setTimeout(resolve, 100 * 2 ** (attempt - 2)))
       try {
         const signed = signS3Request({ method, url, headers, ...(body ? { body } : {}), region: options.region, credentials })
-        const timeout = AbortSignal.timeout(TIMEOUT_MS)
+        const timeout = AbortSignal.timeout(init.timeoutMs ?? TIMEOUT_MS)
         const response = await send(url, { method, headers: signed, ...(body ? { body: body as BodyInit } : {}), signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
         if (retryable(response.status) && attempt < ATTEMPTS) {
           await response.body?.cancel()

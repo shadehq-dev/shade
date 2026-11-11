@@ -47,6 +47,18 @@ describe('the settings of backups (decision 0035)', () => {
     expect(refusal({ ...BACKUPS, SHADE_BACKUP_KEEP_DAILY: '0' })[0]).toContain('SHADE_BACKUP_KEEP_DAILY')
   })
 
+  it('give the rehearsal its scratch database and the backup before migrations by default, and refuse a scratch database that is the one in use', () => {
+    expect(loadConfig(BACKUPS).backups).toMatchObject({ rehearsalDatabaseUrl: undefined, beforeMigrate: true, pgRestore: 'pg_restore' })
+    const scratch = 'postgres://rehearsal:secret@postgres-rehearsal:5432/rehearsal'
+    expect(loadConfig({ ...BACKUPS, SHADE_BACKUP_REHEARSAL_DATABASE_URL: scratch, SHADE_BACKUP_BEFORE_MIGRATE: 'false' }).backups).toMatchObject({ rehearsalDatabaseUrl: scratch, beforeMigrate: false })
+    // The same server with another database is fine; the same database is not, whatever the user or password.
+    expect(loadConfig({ ...BACKUPS, SHADE_BACKUP_REHEARSAL_DATABASE_URL: 'postgres://shade:shade@localhost:5432/rehearsal' }).backups!.rehearsalDatabaseUrl).toBeDefined()
+    expect(refusal({ ...BACKUPS, SHADE_BACKUP_REHEARSAL_DATABASE_URL: 'postgres://other:secret@LOCALHOST/shade' })[0]).toContain('is the instance\'s own database')
+    expect(refusal({ ...BACKUPS, SHADE_BACKUP_REHEARSAL_DATABASE_URL: 'mysql://x/y' })[0]).toContain('is not a Postgres address')
+    // Without a backup target it is ignored: the deployment template always sets it.
+    expect(loadConfig({ ...BASE, SHADE_BACKUP_REHEARSAL_DATABASE_URL: scratch }).backups).toBeNull()
+  })
+
   it('refuse a key without a target: it would never be used', () => {
     expect(refusal({ ...BASE, SHADE_BACKUP_KEY: key })[0]).toContain('SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL')
   })

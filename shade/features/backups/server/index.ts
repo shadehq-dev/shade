@@ -1,9 +1,13 @@
 // The backups part's front door for other parts' server code (decision 0004): scheduled, encrypted backups of the
-// database and the local media to an S3 bucket (decision 0035).
+// database and the local media to an S3 bucket, their restore and the weekly rehearsal (decision 0035).
+
 import './alerts.ts'
 
 export { applyRetention, runBackup, type BackupOptions, type BackupTarget } from './backup.ts'
-export { backupSchedules, BACKUPS_CHECK_EVERY_MS } from './schedules.ts'
+export { backupSchedules, isBackupDue, BACKUPS_CHECK_EVERY_MS, BACKUPS_DUE_EVERY_MS, REHEARSAL_EVERY_MS, type BackupScheduleOptions } from './schedules.ts'
 export { checkBackups, getBackupStatus } from './status.ts'
+export { getBackupOverview, readBackupSettings, updateBackupSettings, type BackupEnvironment } from './settings.ts'
+export { runRehearsal, type RehearsalOptions } from './rehearsal.ts'
+export { checkBackup, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, readManifest, restoreBackup, verifyRestored, type ListedBackup, type RestoredChecks, type RestoreSinks, type RestoreSource } from './restore.ts'
 export { decryptStream, encryptStream, parseBackupKey } from './crypto.ts'
 export { backupIdAt, backupsToKeep, backupTime } from './keep.ts'
