@@ -8,6 +8,7 @@ import {
   sendUserMail,
   createVault,
   loadCustomRoles,
+  refreshFeatureSwitch,
   limitPasswordHashing,
   noopHooks,
   recordError,
@@ -260,6 +261,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       }).then(async (loaded) => {
         // Custom roles (decision 0006), once the plugins registered their actions.
         await loadCustomRoles(db)
+        // Which optional core features are off (decision 0032 point 5), before anything is served.
+        await refreshFeatureSwitch(db)
         await runtime.reloadUntrustedPlugins({ action: 'starting the untrusted plugins' })
         return loaded
       })

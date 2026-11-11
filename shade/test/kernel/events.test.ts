@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../kernel/context.ts'
 import { emitCoreEvent, onCoreEvent } from '../../kernel/events.ts'
+import { setFeatureSwitch } from '../../kernel/features.ts'
 
 declare module '../../kernel/events' {
   interface CoreEvents {
@@ -23,6 +24,23 @@ describe('core events (decision 0004)', () => {
     onCoreEvent('test.happened', 'second', (_ctx, { what }) => void heard.push(`second ${what}`))
     await emitCoreEvent(ctx, 'test.happened', { what: 'publish' })
     expect(heard).toEqual(['first publish', 'second publish'])
+  })
+
+  it('skips the listener of a feature that is switched off (decision 0032 point 5)', async () => {
+    const heard: string[] = []
+    onCoreEvent('test.happened', 'of-forms', () => void heard.push('forms'), { feature: 'forms' })
+    onCoreEvent('test.happened', 'of-core', () => void heard.push('core'))
+    setFeatureSwitch(['forms'])
+    try {
+      await emitCoreEvent(ctx, 'test.happened', { what: 'x' })
+      expect(heard.filter(name => name !== 'first' && name !== 'second')).toEqual(['core'])
+      setFeatureSwitch([])
+      heard.length = 0
+      await emitCoreEvent(ctx, 'test.happened', { what: 'x' })
+      expect(heard).toContain('forms')
+    } finally {
+      setFeatureSwitch([])
+    }
   })
 
   it('passes a listener’s error to the caller, as a direct call would', async () => {

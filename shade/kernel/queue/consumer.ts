@@ -1,4 +1,5 @@
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
+import { isFeatureOn } from '../features.ts'
 import { BACKOFF_JITTER, backoffDelay } from '../backoff.ts'
 import { metrics } from '../metrics.ts'
 import type { QueuedJob, WorkQueue } from '../ports.ts'
@@ -38,6 +39,11 @@ export interface QueueSettings {
   backoffMs: number
   /** How long one try may take. Below `QUEUE_VISIBILITY_MS`. */
   timeoutMs: number
+  /**
+   * The core feature it belongs to (decision 0032 point 5). While an admin has that feature switched off its jobs are
+   * not sent to the queue and not claimed: they wait, and run when the feature is on again.
+   */
+  feature?: string
 }
 
 export interface ConsumedQueue extends QueueSettings {
@@ -130,7 +136,9 @@ export class QueueConsumer {
     let full = false
     try {
       const free = state.queue.concurrency - state.running.size
-      if (free > 0) {
+      // A queue of a feature that is off waits (decision 0032 point 5): its jobs stay where they are.
+      const paused = !!state.queue.feature && !isFeatureOn(state.queue.feature)
+      if (free > 0 && !paused) {
         const jobs = await this.#options.queue.claim(name, this.#options.consumer, { max: free, visibilityMs: QUEUE_VISIBILITY_MS })
         full = jobs.length === free
         for (const job of jobs) {

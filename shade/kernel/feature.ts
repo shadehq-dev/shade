@@ -17,7 +17,10 @@ export interface FeatureManifest {
    * table of the part (`shade/exports/tables.ts` gathers them all).
    */
   referenceable?: readonly string[]
-  /** The feature can be switched off for an instance (point 5); the switch is not built yet, nothing reads this. */
+  /**
+   * The feature can be switched off for an instance (point 5, `kernel/features.ts`): an admin does it on the Settings
+   * screen; its tables and rows stay. Only the features the decision names are optional.
+   */
   optional?: true
 }
 

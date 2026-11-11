@@ -28,6 +28,11 @@ export interface AdminNavEntry {
   shortcut?: string
   /** `false`: reached another way (a tab of another screen), only in search. */
   inSidebar?: boolean
+  /**
+   * The core feature it belongs to (the folder it is declared in; set by modules/shade-features.ts): hidden while an admin
+   * has that feature switched off (decision 0032 point 5).
+   */
+  feature?: string
 }
 
 export type WorkGroup = 'inbox' | 'content'

@@ -5,6 +5,7 @@ import {
   createRebuildTrigger,
   createPreviewTokens,
   createVault,
+  refreshFeatureSwitch,
   refreshPluginSwitch,
   systemActor,
   type RebuildTrigger,
@@ -105,6 +106,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       onHookError: (plugin, hook, error) => log.error(`the ${plugin} plugin's ${hook} hook failed`, { error })
     })
     await refreshPluginSwitch(db)
+    await refreshFeatureSwitch(db)
     const plugin = loaded.plugins.find(candidate => candidate.name === data.plugin)
     const found = plugin?.processes?.find(candidate => candidate.name === data.process)
     if (!found) throw new Error(`The ${data.plugin} plugin has no process named ${data.process}`)

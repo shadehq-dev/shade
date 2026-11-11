@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
 import * as tables from '../../../../exports/tables.ts'
+import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../kernel/actor.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
@@ -51,6 +53,18 @@ const probe = defineQueue<{ text: string }>({
     seen.push(text)
   },
   giveUp: async (_ctx, { text }) => void seen.push(`gave up ${text}`)
+})
+
+/** A queue of an optional core feature (decision 0032 point 5). */
+const ofForms = defineQueue<{ text: string }>({
+  name: 'test.of-forms',
+  feature: 'forms',
+  concurrency: 1,
+  retries: 0,
+  backoffMs: 1000,
+  timeoutMs: 1000,
+  handle: async (_ctx, { text }) => void seen.push(text),
+  giveUp: async () => {}
 })
 
 describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', () => {
@@ -116,6 +130,25 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect(seen).toEqual(['gave up late'])
     expect(await waiting()).toEqual([])
     expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'gave-up', attempts: 2, error: 'Not yet', payload: {} }])
+  })
+
+  it('leaves the jobs of a feature that is switched off in the outbox, unsent and kept, until it is on again (decision 0032 point 5)', async () => {
+    const ports = memoryCoordination(manualClock())
+    await enqueue(test.db, ofForms, { text: 'later' })
+    await enqueue(test.db, probe, { text: 'now' })
+    setFeatureSwitch(['forms'])
+    try {
+      expect(await relayOutbox(test.db, ports.queue)).toBe(1)
+      expect(await runQueuedJobs(ctx())).toEqual(['test.probe'])
+      expect(await ports.queue.depth('test.of-forms')).toMatchObject({ ready: 0, delayed: 0 })
+      expect(await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'test.of-forms'))).toMatchObject([{ sentAt: null, finishedAt: null }])
+      setFeatureSwitch([])
+      expect(await relayOutbox(test.db, ports.queue)).toBe(1)
+      expect(await runQueuedJobs(ctx())).toEqual(['test.of-forms'])
+      expect(seen).toEqual(['now', 'later'])
+    } finally {
+      setFeatureSwitch([])
+    }
   })
 
   it('keeps a job for later in Postgres until it is due (decision 0026)', async () => {

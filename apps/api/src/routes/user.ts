@@ -12,6 +12,7 @@ import * as privacy from '../http/controllers/privacy.ts'
 import * as users from '../http/controllers/users.ts'
 import type { AppEnv } from '../http/env.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
+import { featureOn } from '../http/middleware/features.ts'
 import { rateLimit } from '../http/middleware/protection.ts'
 import { doc, routes, type DescribedRoute } from '../http/router.ts'
 
@@ -73,7 +74,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     // User accounts (decision 0006): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
     .on(['GET', 'POST'], '/auth/*', users.auth)
     // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.
-    .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), rateLimit(LIMITS.formSubmit), forms.submit)
+    .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), featureOn('forms'), rateLimit(LIMITS.formSubmit), forms.submit)
     // Browser errors from the site's own pages (decision 0019): the site's origin only, 16 KB, 30 per IP per ten minutes.
     .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.reportLimit, rateLimit(LIMITS.siteErrors), errors.report)
     // Confirming an address with the link's token and the account's password (decision 0006): 10 per IP a minute.
@@ -82,7 +83,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), rateLimit(LIMITS.userData), privacy.ownData)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
     // call Mollie endlessly.
-    .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), rateLimit(LIMITS.paymentsWebhook), payments.webhook)
+    .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), featureOn('payments'), rateLimit(LIMITS.paymentsWebhook), payments.webhook)
     // The plugins' public and user routes (`auth: 'public'` and `'user'`); described from the plugins (http/openapi.ts).
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['public', 'user'], PREFIX))
 }

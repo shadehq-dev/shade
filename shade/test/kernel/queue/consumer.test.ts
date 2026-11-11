@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { setFeatureSwitch } from '../../../kernel/features.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { QueuedJob } from '../../../kernel/ports.ts'
 import { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue } from '../../../kernel/queue/consumer.ts'
@@ -50,6 +51,24 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     expect(handled).toHaveLength(3)
     expect(errors).toEqual([])
     await consumer.stop()
+  })
+
+  it('leaves the jobs of a feature that is switched off waiting, and runs them when it is on (decision 0032 point 5)', async () => {
+    const { clock, ports, handled, queue, consumer } = setup({ feature: 'forms' })
+    await ports.queue.add('test.jobs', { n: 1 })
+    setFeatureSwitch(['forms'])
+    try {
+      consumer.start([queue])
+      await clock.advance(QUEUE_POLL_MS * 2)
+      expect(handled).toEqual([])
+      expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 1, delayed: 0, claimed: 0 })
+      setFeatureSwitch([])
+      await clock.advance(QUEUE_POLL_MS)
+      expect(handled).toEqual([{ n: 1 }])
+    } finally {
+      setFeatureSwitch([])
+      await consumer.stop()
+    }
   })
 
   it('tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error', async () => {

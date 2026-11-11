@@ -63,6 +63,11 @@ export const CORE_ACTIONS = [
   'plugins.read',
   /** Switch plugins on and off, change their settings (decision 0007). */
   'plugins.manage',
+  /**
+   * Switch the optional core features (calendars, payments, data sources, forms, webhooks, live updates, notify, files) on
+   * and off (decision 0032 point 5). Admins only, never a custom role's, a plugin's or MCP's.
+   */
+  'features.manage',
 
   /** See the client's services and their declarations (decision 0024). Admins only, never a custom role's. */
   'services.read',

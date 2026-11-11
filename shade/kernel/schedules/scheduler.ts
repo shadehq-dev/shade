@@ -1,4 +1,5 @@
 import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
+import { isFeatureOn } from '../features.ts'
 import { metrics } from '../metrics.ts'
 import { span } from '../trace.ts'
 import { newRequestId, runWithRequestId, withRequestId } from '../log-context.ts'
@@ -10,8 +11,9 @@ import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
  * The scheduler (decision 0010 points 16 and 17; plugin platform design §4.5, §4.8): runs core's and plugins' schedules
  * on the worker container role (and `all`), one run per due time across workers, each run holding the schedule's
  * lease. It replaced `startSchedules`' timers and advisory locks (kernel/plugins/loader.ts) and keeps their behaviour:
- * a due time is skipped while the previous run goes on, plugins that are off skip, errors go to `onError`, a plugin's
- * schedule runs as the plugin's own actor, and a run is one transaction.
+ * a due time is skipped while the previous run goes on, plugins that are off skip (and so do schedules of a core feature
+ * an admin switched off, decision 0032 point 5), errors go to `onError`, a plugin's schedule runs as the plugin's own
+ * actor, and a run is one transaction.
  *
  * - Due times are the multiples of a schedule's interval since the epoch (`dueTime`), the same on every worker. Each
  *   due time takes `once:schedule:<name>:<due>` (SET NX PX), so one worker runs it; the others skip it.
@@ -34,6 +36,8 @@ export interface ScheduledWork {
   name: string
   /** The plugin it belongs to; none for core's schedules. */
   plugin?: string | undefined
+  /** The core feature it belongs to; its due times are skipped while that feature is switched off (decision 0032 point 5). */
+  feature?: string | undefined
   /**
    * Every `intervalMs`, or at the cron's due times in `timeZone` (IANA); in the instance's time zone
    * (`SchedulerOptions.timeZone`) when it names none.
@@ -230,6 +234,7 @@ export class Scheduler {
     // Still running here: this due time is skipped, wherever it would run.
     if (this.#stopped || this.#running.has(schedule.name)) return
     if (schedule.plugin && !this.#options.isPluginOn(schedule.plugin)) return
+    if (schedule.feature && !isFeatureOn(schedule.feature)) return
     const stop = new AbortController()
     let finish: () => void = () => {}
     const done = new Promise<void>((resolve) => {

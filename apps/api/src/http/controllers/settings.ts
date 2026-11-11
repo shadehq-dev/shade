@@ -2,11 +2,13 @@ import {
   getLanguages,
   getPublicSettings,
   getSettings,
+  listFeatures,
+  setFeature,
   updateSettings
 } from '@shadestack/core/services'
-import type { UpdateSiteSettingsInput } from '@shadestack/core/schema'
+import { SetFeatureInput, type UpdateSiteSettingsInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
-import { rawBody } from '../input.ts'
+import { body, param, rawBody } from '../input.ts'
 
 /** Site settings and languages (routes/api.ts: /api/settings, /api/languages). */
 export const show = async (c: Ctx) => c.json(await getSettings(c.var.ctx))
@@ -15,3 +17,7 @@ export const publicSettings = async (c: Ctx) => c.json(await getPublicSettings(c
 export const languages = async (c: Ctx) => c.json(await getLanguages(c.var.ctx))
 // Raw: the service keeps only the keys that were sent (parsing here would fill in defaults and reset the rest).
 export const update = async (c: Ctx) => c.json(await updateSettings(c.var.ctx, await rawBody(c) as UpdateSiteSettingsInput))
+
+/** The optional core features and whether each is on, and the switch (decision 0032 point 5; `features.manage`, admins only). */
+export const features = async (c: Ctx) => c.json(await listFeatures(c.var.ctx))
+export const switchFeature = async (c: Ctx) => c.json(await setFeature(c.var.ctx, param(c, 'name'), await body(c, SetFeatureInput)))

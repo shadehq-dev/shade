@@ -25,6 +25,7 @@ import { deliverMissedPaymentStatuses } from '../../payments/server/index.ts'
 import './kept-data.ts'
 import './hooks.ts'
 import { readyProviders } from '../../providers/server/index.ts'
+import { listOffFeatures } from '../../settings/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { pluginApprovals } from './approvals.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
@@ -58,11 +59,14 @@ export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   setPluginSwitch(installedPlugins().map(plugin => plugin.name), enabled)
 }
 
-/** What the admin switches on and off: the installed plugins and the ones that are on. Any signed-in user. */
-export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[] }> {
+/**
+ * What the admin switches on and off: the installed plugins and the ones that are on, and the optional core features
+ * that are off (decision 0032 point 5), so their screens are hidden. Any signed-in user.
+ */
+export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[], offFeatures: string[] }> {
   // Every installed plugin, whatever kind (a server package, a development folder, a sandbox package): the admin's switch
   // knows them all, so a plugin that is off is off there too (cleanup step 6).
-  return { known: installedPlugins().map(plugin => plugin.name), plugins: await listEnabledPlugins(ctx) }
+  return { known: installedPlugins().map(plugin => plugin.name), plugins: await listEnabledPlugins(ctx), offFeatures: await listOffFeatures(ctx) }
 }
 
 const secretNames = (plugin: ShadePlugin) => new Set(plugin.settings?.secrets ?? [])

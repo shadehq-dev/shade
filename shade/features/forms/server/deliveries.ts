@@ -207,6 +207,7 @@ async function claimDelivery(db: DbOrTx, submissionId: string, plugin: string, f
  */
 export const formDeliveries = defineQueue<{ submissionId: string, plugin: string }>({
   name: 'forms.deliver',
+  feature: 'forms',
   concurrency: 4,
   retries: FORM_DELIVERY_RETRIES,
   backoffMs: FORM_DELIVERY_BACKOFF_MS,

@@ -144,6 +144,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
  */
 export const notifyQueue = defineQueue<{ id: string }>({
   name: 'notify.send',
+  feature: 'notify',
   concurrency: 2,
   retries: 3,
   backoffMs: 60_000,

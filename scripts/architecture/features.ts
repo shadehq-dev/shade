@@ -126,3 +126,37 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
   }
   return [...found].sort()
 }
+
+/** The list of every feature's manifest the kernel's switch reads (decision 0032, point 5). */
+export const FEATURE_LIST = 'exports/features.ts'
+
+/**
+ * `exports/features.ts` registers every feature's `feature.ts` with the kernel (`registerFeatures({ forms, … })`), where
+ * the switch learns which features exist and which are optional. It must list each part that has a manifest, under its
+ * folder name, imported from that part's `feature.ts`, and nothing else. Read with the TypeScript parser, never run.
+ */
+export function featureListFindings(source: string, parts: Record<string, Part> = PARTS): string[] {
+  const sf = ts.createSourceFile(FEATURE_LIST, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
+  const imports = new Map<string, string>()
+  for (const node of sf.statements) {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.importClause?.name) imports.set(node.importClause.name.text, node.moduleSpecifier.text)
+  }
+  const call = sf.statements.flatMap(node => ts.isExpressionStatement(node) ? [node.expression] : [])
+    .find((expression): expression is ts.CallExpression => ts.isCallExpression(expression) && ts.isIdentifier(expression.expression) && expression.expression.text === 'registerFeatures')
+  const object = call?.arguments[0]
+  if (!object || !ts.isObjectLiteralExpression(object)) return [`${FEATURE_LIST}: it must call \`registerFeatures({ … })\` with an object literal`]
+  const found = new Set<string>()
+  const listed = new Map<string, string | undefined>()
+  for (const property of object.properties) {
+    if (ts.isShorthandPropertyAssignment(property)) listed.set(property.name.text, imports.get(property.name.text))
+    else if (ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) && ts.isIdentifier(property.initializer)) listed.set(property.name.text, imports.get(property.initializer.text))
+    else found.add(`${FEATURE_LIST}: registerFeatures takes \`name\` or \`'name': imported\` properties`)
+  }
+  for (const name of Object.keys(parts)) {
+    if (!hasManifest(name, parts)) continue
+    if (!listed.has(name)) found.add(`${FEATURE_LIST}: "${name}" is not listed (import its feature.ts and add it to registerFeatures)`)
+    else if (listed.get(name) !== `../${manifestPath(name)}`) found.add(`${FEATURE_LIST}: "${name}" must be imported from ../${manifestPath(name)}`)
+  }
+  for (const name of listed.keys()) if (!hasManifest(name, parts)) found.add(`${FEATURE_LIST}: "${name}" is no feature`)
+  return [...found].sort()
+}

@@ -193,6 +193,11 @@ export interface CapabilityDefinition<P = unknown> {
   settings?: string
   /** Its name in the sandbox's list, for an untrusted plugin that has it (`content:read`, `email:send`, `kv`). */
   sandboxName?: string
+  /**
+   * The core feature that gives it, when an admin can switch that feature off (decision 0032 point 5): while it is off, a
+   * plugin's call into the capability is refused with NOT_FOUND (`requireCapability`).
+   */
+  feature?: string
 }
 
 /** Why an optional capability is skipped (stored in `plugin_capabilities.reason`). */

@@ -173,6 +173,7 @@
       "title": "Page not found",
       "description": "We are sorry but this page could not be found.",
       "pluginOff": "This plugin is switched off.",
+      "featureOff": "This part of SHADE is switched off.",
       "forbidden": "You do not have access to this page.",
       "toDashboard": "Back to the dashboard"
     },

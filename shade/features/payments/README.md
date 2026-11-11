@@ -33,6 +33,10 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
 - Tests and local development: `ServiceContext.payments` replaces the provider, `ServiceContext.providerUrls.mollie`
   points Mollie elsewhere, and `ServiceContext.apiUrl` gives the webhook address.
 
+## The switch
+
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('payments')` heads the `/api/payments` group and the provider's webhook (`/api/v1/user/payments/webhook`), which answer 404; a plugin's call into it is refused with NOT_FOUND (`CapabilityDefinition.feature`). Its Payments screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+
 ## Tests
 
 - `shade/features/payments/server/payments.test.ts` (Postgres): the key is sealed and test/live detected; editors

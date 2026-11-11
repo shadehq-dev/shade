@@ -1,7 +1,7 @@
 import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, liveChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
@@ -31,8 +31,8 @@ export type PluginAuth = PluginRouteAuthKind
  * sets them from the route once the answer is final (`finishPluginAnswer`, http/plugin-answers.ts): a public GET route's
  * declared `cache` on a 200 answer that sets no cookie, `no-store` on everything else, and the SVG policy on an SVG.
  * A live route (decision 0010 point 24) asked for `text/event-stream` runs as any call, then streams its answer's
- * topic's updates instead of the answer (http/live.ts); while its plugin's optional `live` capability is off, it
- * answers as usual, and the page's repeat asks again instead.
+ * topic's updates instead of the answer (http/live.ts); while its plugin's optional `live` capability is off, or an admin
+ * has the live feature switched off (decision 0032 point 5), it answers as usual, and the page's repeat asks again instead.
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/user') {
   return async (c: Context<AppEnv>): Promise<Response> => {
@@ -125,7 +125,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       const result = await route.handler(forPlugin(ctx, match.plugin), request)
       // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's);
       // a page asking a live route for its updates listens instead (an untrusted plugin's routes answer a Response).
-      const listening = route.live && wantsLiveUpdates(c)
+      const listening = route.live && wantsLiveUpdates(c) && isFeatureOn('live')
       if (result instanceof Response && !listening) return new Response(result.body, result)
       // A route that says what it answers sends only what fits (decision 0014): pages keep the answer as that type.
       const answer = route.answer && !(result instanceof Response) ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null

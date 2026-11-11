@@ -10,6 +10,7 @@ import {
   resetPermissions,
   SAFETY_REREAD_MS,
   setCustomRoles,
+  setFeature,
   setPluginEnabled,
   SYSTEM_ACTOR_ID,
   updateSettings,
@@ -17,7 +18,7 @@ import {
   type ManualClock,
   type ServiceContext
 } from '@shadestack/core/services'
-import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '@shadestack/core/plugins'
+import { definePlugin, isFeatureOn, isPluginOn, loadPlugins, setFeatureSwitch, setPluginSwitch } from '@shadestack/core/plugins'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
@@ -124,6 +125,7 @@ describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, 
     await Promise.all(open.map(({ runtime }) => runtime.close().catch(() => {})))
     open = []
     setPluginSwitch([], [])
+    setFeatureSwitch([])
     setCustomRoles([])
     resetPermissions()
     await test.drop()
@@ -193,6 +195,20 @@ describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, 
     await eventually(() => expect(isPluginOn('message-probe')).toBe(true))
   })
 
+  it('switches a feature off in another container at once', async () => {
+    const { a, b } = instance()
+    await b.follow()
+    expect(isFeatureOn('forms')).toBe(true)
+    const { ctx, held, send } = holdingMessages(adminOn(a))
+    await setFeature(ctx, 'forms', { enabled: false })
+    expect(held).toContainEqual(['features', { kind: 'disabled' }])
+    // As if B still had the switch from before.
+    setFeatureSwitch([])
+    expect(isFeatureOn('forms')).toBe(true)
+    await send()
+    await eventually(() => expect(isFeatureOn('forms')).toBe(false))
+  })
+
   it('restarts another container at once when an admin asks', async () => {
     const { a, b } = instance()
     let restarts = 0
@@ -235,6 +251,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the 60-second safety re-read', () => {
   afterEach(async () => {
     await runtime?.close().catch(() => {})
     runtime = undefined
+    setFeatureSwitch([])
     setCustomRoles([])
     resetPermissions()
     await test.drop()
@@ -274,6 +291,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the 60-second safety re-read', () => {
     reloads.length = 0
     // Nothing changed: the 5-second re-read reloads nothing.
     await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)
+    // Its read of the switch goes on in real time: let it end before the rows change.
+    await new Promise(resolve => setTimeout(resolve, 100))
     expect(reloads).toEqual([])
     // The watchdog in another container stopped it, and the message was lost; the Site URL changed too, also unheard.
     await test.db.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'greeter'))
@@ -289,6 +308,19 @@ describe.skipIf(!TEST_DATABASE_URL)('the 60-second safety re-read', () => {
     expect(await runtime.siteOrigin()).toBe('http://localhost:4321')
     await clock.advance(1)
     await eventually(async () => expect(await runtime!.siteOrigin()).toBe(SITE))
+  })
+
+  it('catches a lost message about a feature switch within 60 seconds', async () => {
+    const clock = manualClock()
+    const { redis } = inMemory(clock)
+    runtime = container(test, redis, clock)
+    await runtime.follow()
+    await setFeature(lost(adminOn(runtime)), 'files', { enabled: false })
+    setFeatureSwitch([])
+    await clock.advance(SAFETY_REREAD_MS - 1)
+    expect(isFeatureOn('files')).toBe(true)
+    await clock.advance(1)
+    await eventually(() => expect(isFeatureOn('files')).toBe(false))
   })
 
   it('re-reads at once after a reconnect', async () => {

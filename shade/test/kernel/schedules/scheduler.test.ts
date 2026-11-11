@@ -6,6 +6,7 @@ import { manualClock, memoryCoordination, type ManualClock } from '../../../kern
 import { can } from '../../../kernel/permissions.ts'
 import type { Leases } from '../../../kernel/ports.ts'
 import { recordSpans } from '../../testing/trace.ts'
+import { setFeatureSwitch } from '../../../kernel/features.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
 import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from '../../../kernel/schedules/scheduler.ts'
 
@@ -181,6 +182,27 @@ describe('Scheduler', () => {
     await clock.advance(100)
     expect(plugin).toHaveBeenCalledTimes(1)
     await scheduler.stop()
+  })
+
+  it('skips schedules of a core feature that is switched off, and runs them again when it is on (decision 0032 point 5)', async () => {
+    const clock = manualClock(0)
+    const { leases } = memoryCoordination(clock)
+    const core = vi.fn(async () => {})
+    const forms = vi.fn(async () => {})
+    const { scheduler } = worker(clock, leases, 'w1')
+    scheduler.start([every('retention.purge', 100, core), { ...every('forms.tidy', 100, forms), feature: 'forms' }])
+    setFeatureSwitch(['forms'])
+    try {
+      await clock.advance(100)
+      expect(core).toHaveBeenCalledTimes(1)
+      expect(forms).not.toHaveBeenCalled()
+      setFeatureSwitch([])
+      await clock.advance(100)
+      expect(forms).toHaveBeenCalledTimes(1)
+    } finally {
+      setFeatureSwitch([])
+      await scheduler.stop()
+    }
   })
 
   it('aborts a run whose lease is lost, and rolls its transaction back', async () => {

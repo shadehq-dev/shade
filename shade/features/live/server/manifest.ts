@@ -6,6 +6,7 @@ import { linesWith, registerCapability } from '../../../kernel/plugins/capabilit
 // too (decision 0028): a live update says only "ask again", to pages that may already read the route.
 registerCapability<Record<string, never>>({
   name: 'live',
+  feature: 'live',
   allowedFor: 'both',
   params: z.strictObject({}),
   lines: linesWith('live'),
