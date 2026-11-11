@@ -47,6 +47,10 @@ export type { PluginProcess } from '../kernel/processes/supervisor.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
 export type { ThreadTaskResult } from '../kernel/ports.ts'
+// Forwarding errors to a server the client chose, before core's own error reporting (decision 0033 point 5): the manifest's `errorForwarding`.
+export type { PluginErrorForwarding } from '../features/errors/server/manifest.ts'
+export type { ErrorForwardAnswer } from '../features/errors/server/forwarding.ts'
+export type { ReportedError } from '../kernel/ports.ts'
 // The logger on a plugin's context, `ctx.log` (decision 0033 point 2).
 export type { Logger as PluginLogger } from '../kernel/log.ts'
 // Spans on a plugin's context, `ctx.trace` (decision 0033 point 3).

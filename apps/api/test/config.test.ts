@@ -113,3 +113,34 @@ describe('the metrics endpoint\'s settings (decision 0033 point 4)', () => {
     expect(loadConfig({ ...redis, SHADE_METRICS_PORT: '9464', SHADE_METRICS_TOKEN: 'm'.repeat(40) }).metrics).toEqual({ port: 9464, token: 'm'.repeat(40) })
   })
 })
+
+describe('error reporting settings (decision 0033 point 5)', () => {
+  const redis = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
+  const dsn = 'https://0123456789abcdef0123456789abcdef@errors.example.org/7'
+
+  it('is off by default: no DSN, server errors only, no environment', () => {
+    expect(loadConfig(redis).errorReporting).toEqual({ dsn: null, site: false, environment: null })
+  })
+
+  it('reads the DSN, the site setting and the environment', () => {
+    expect(loadConfig({ ...redis, SHADE_ERROR_REPORTING_DSN: dsn, SHADE_ERROR_REPORTING_SITE: 'true', SHADE_ERROR_REPORTING_ENVIRONMENT: 'production' }).errorReporting).toEqual({
+      dsn: { key: '0123456789abcdef0123456789abcdef', origin: 'https://errors.example.org', project: '7', envelopeUrl: 'https://errors.example.org/api/7/envelope/' },
+      site: true,
+      environment: 'production'
+    })
+    expect(loadConfig({ ...redis, SHADE_ERROR_REPORTING_DSN: 'https://abcdefgh@errors.example.org:8443/glitch/12' }).errorReporting.dsn?.envelopeUrl).toBe('https://errors.example.org:8443/glitch/api/12/envelope/')
+  })
+
+  it('refuses a DSN that is not one, without printing its key, and takes http for this machine', () => {
+    for (const bad of ['errors.example.org', 'http://abcdefgh@errors.example.org/7', 'https://errors.example.org/7', 'https://abcdefgh:secretsecret@errors.example.org/7', 'https://abcdefgh@errors.example.org/project', 'https://abcdefgh@errors.example.org/', 'https://abcdefgh@errors.example.org/7?x=1']) {
+      const lines = refusal({ ...redis, SHADE_ERROR_REPORTING_DSN: bad })
+      expect(lines[0], bad).toContain('SHADE_ERROR_REPORTING_DSN is not a Sentry DSN')
+      expect(lines.join('\n')).not.toContain('secretsecret')
+    }
+    expect(loadConfig({ ...redis, SHADE_ERROR_REPORTING_DSN: 'http://abcdefgh@localhost:8000/1' }).errorReporting.dsn?.envelopeUrl).toBe('http://localhost:8000/api/1/envelope/')
+  })
+
+  it('refuses an environment with odd characters', () => {
+    expect(refusal({ ...redis, SHADE_ERROR_REPORTING_ENVIRONMENT: 'pro duction' })[0]).toContain('SHADE_ERROR_REPORTING_ENVIRONMENT')
+  })
+})

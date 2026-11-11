@@ -366,6 +366,7 @@
       "otherSitesRefused": "Requests from other sites are refused",
       "hostUrlAndToken": "SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither",
       "otlpHeaders": "OTEL_EXPORTER_OTLP_HEADERS is name=value pairs separated by commas, such as authorization=Bearer%20abc",
+      "errorReportingDsn": "SHADE_ERROR_REPORTING_DSN is not a Sentry DSN: it looks like https://KEY{'@'}HOST/PROJECT",
       "metricsPort": "SHADE_METRICS_PORT is a port number from 1 to 65535",
       "metricsPortClash": "SHADE_METRICS_PORT must not be the same as PORT: the metrics have a port of their own",
       "metricsTokenUnused": "SHADE_METRICS_TOKEN is set without SHADE_METRICS_PORT: set the port to serve the metrics, or leave the token out",

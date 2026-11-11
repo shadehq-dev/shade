@@ -51,6 +51,12 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   - `server/kept-data.ts` — retention kind `error-log` (30 days, at least 7: groups by last seen, hours, refusals
     per account and per plugin, alerts) and the privacy sources `error-log` (no personal data, `keepReason`) and `security-records` (an editor's
     refusals, and the alerts whose `actor_ids` hold the editor's account).
+  - `server/forwarding.ts` — `reportOutside(ctx, group, occurrence)`, called by `recordError` after the hook and never awaited
+    (decision 0033 point 5): the forwarding plugin (`registerErrorForwarder`, on and loaded) first with a 5 second limit, its
+    `'sent'` ends it, else the port `ctx.errorReporter.send` (`ErrorReporter`, `ReportedError` in `kernel/ports.ts`); browser
+    errors only when the port's `browserErrors` is set; a failure is a `log.warn` at most once a minute, never recorded.
+    `server/manifest.ts` — the manifest part `errorForwarding` (`PluginErrorForwarding`): one trusted plugin, refused for untrusted
+    ones. The sender is `apps/api/src/error-reporting/sentry.ts`.
   - `server/hooks.ts` — declares `onErrorReported` (`{ group, occurrence: 'new' | 'reopened' | 'repeat' }`) on
     `HookPayloads`; loaded by `exports/manifest-parts.ts`.
   - `shared/errors.ts` — `ErrorGroup`, `ErrorSource`, `ErrorListQuery`, `ResolveErrorInput`, `SiteErrorInput`,
@@ -167,6 +173,11 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   by a short name inside other text; no email when email is not set up; editors, anonymous callers and read tokens
   refused. The clock is pinned (`vi.useFakeTimers({ toFake: ['Date'] })`) to ten minutes into the hour, so nothing
   depends on when the tests run.
+- `shade/test/features/errors/server/forwarding.test.ts` — the port and the forwarding plugin (decision 0033 point 5): nothing
+  without a DSN, the scrubbed fields through the port once, browser errors only when allowed, `'sent'` keeps the port quiet,
+  `'declined'`, a throw, a timeout, the plugin off or never loaded send through the port once, a failing or slow send logged
+  once, two forwarders and an untrusted one refused, `recordError` returning at once with personal data scrubbed.
+  `apps/api/test/error-reporting/sentry.test.ts` — the envelope, URL and auth header; `apps/api/test/config.test.ts` — the DSN's refusals.
 - `shade/features/team/server/team.test.ts` — failed sign-ins audited with the lowercase address and the hashed IP,
   never the IP itself.
 - `shade/features/ai/server/mcp/tools.test.ts` — over HTTP, a refused tool call counted for the ai user and not

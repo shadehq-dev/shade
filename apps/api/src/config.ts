@@ -177,6 +177,17 @@ const Env = z.object({
   SHADE_METRICS_PORT: z.union([z.literal(''), z.string().regex(/^[0-9]{1,5}$/, 'SHADE_METRICS_PORT is a port number')]).default(''),
   /** The bearer token Prometheus sends, at least 32 characters; required with the port. */
   SHADE_METRICS_TOKEN: z.string().default(''),
+  /*
+   * Error reporting (decision 0033 point 5), off until SHADE_ERROR_REPORTING_DSN is set: each stored error also goes,
+   * scrubbed, to a Sentry-compatible endpoint (a self-hosted GlitchTip or Sentry) the operator chose, in the EU or the
+   * client's own and known to the client (decision 0018 point 3). A forwarding plugin, when on, is tried first.
+   */
+  /** The endpoint's DSN, `https://<key>@<host>/<project>`. Empty: nothing is sent by core. */
+  SHADE_ERROR_REPORTING_DSN: z.string().default(''),
+  /** Also send errors browsers wrote (sites, plugins' admin parts). Default: server errors only. */
+  SHADE_ERROR_REPORTING_SITE: bool.default(false),
+  /** The `environment` the reports carry (`production`, `staging`); empty: none. */
+  SHADE_ERROR_REPORTING_ENVIRONMENT: z.string().max(64).regex(/^[A-Za-z0-9._-]*$/, 'SHADE_ERROR_REPORTING_ENVIRONMENT is letters, digits, ".", "_" and "-"').default(''),
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
   MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
   /**
@@ -239,6 +250,10 @@ const Env = z.object({
   } else if (value.SHADE_METRICS_TOKEN) {
     context.addIssue({ code: 'custom', path: ['SHADE_METRICS_TOKEN'], message: 'SHADE_METRICS_TOKEN is set without SHADE_METRICS_PORT: set the port to serve the metrics, or leave the token out', params: { key: 'api.errors.metricsTokenUnused' } })
   }
+  if (value.SHADE_ERROR_REPORTING_DSN && !parseSentryDsn(value.SHADE_ERROR_REPORTING_DSN)) {
+    // The DSN holds a key: the message never repeats it.
+    context.addIssue({ code: 'custom', path: ['SHADE_ERROR_REPORTING_DSN'], message: 'SHADE_ERROR_REPORTING_DSN is not a Sentry DSN: it looks like https://<key>@<host>/<project>', params: { key: 'api.errors.errorReportingDsn' } })
+  }
   if (otlpHeaders(value.OTEL_EXPORTER_OTLP_HEADERS) === null) {
     context.addIssue({ code: 'custom', path: ['OTEL_EXPORTER_OTLP_HEADERS'], message: 'OTEL_EXPORTER_OTLP_HEADERS is name=value pairs separated by commas, such as authorization=Bearer%20abc', params: { key: 'api.errors.otlpHeaders' } })
   }
@@ -299,6 +314,39 @@ export interface Config extends Env {
   metrics: { port: number, token: string } | null
   /** The OpenTelemetry exporter (decision 0033 point 3), or null: the standard `OTEL_*` settings, parsed. */
   telemetry: { endpoint: string, headers: Record<string, string>, serviceName: string } | null
+  /** Error reporting (decision 0033 point 5): the parsed DSN (null while none is set), and the two other settings. */
+  errorReporting: { dsn: SentryDsn | null, site: boolean, environment: string | null }
+}
+
+/** A Sentry DSN, taken apart: where its envelopes go and the key that signs them. */
+export interface SentryDsn {
+  key: string
+  /** `<scheme>://<host>[:port]`, with any path before the project. */
+  origin: string
+  project: string
+  /** `<origin>/api/<project>/envelope/` */
+  envelopeUrl: string
+}
+
+/**
+ * `https://<key>@<host>/<project>` as a DSN, or null when it is not one. https only (http for this machine, to try it),
+ * a public key without a secret, a numeric project id, and no query or fragment.
+ */
+export function parseSentryDsn(text: string): SentryDsn | null {
+  let url: URL
+  try {
+    url = new URL(text.trim())
+  } catch {
+    return null
+  }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null
+  if (!/^[A-Za-z0-9]{8,64}$/.test(url.username) || url.password || url.search || url.hash) return null
+  const segments = url.pathname.split('/').filter(Boolean)
+  const project = segments.pop()
+  if (!project || !/^[0-9]{1,18}$/.test(project)) return null
+  const origin = `${url.protocol}//${url.host}${segments.length ? `/${segments.join('/')}` : ''}`
+  return { key: url.username, origin, project, envelopeUrl: `${origin}/api/${project}/envelope/` }
 }
 
 /** `OTEL_EXPORTER_OTLP_HEADERS` (`a=b,c=d`, values percent-encoded) as headers, or null when a pair is not `name=value`. */
@@ -396,6 +444,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     telemetry: value.OTEL_EXPORTER_OTLP_ENDPOINT
       ? { endpoint: value.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/+$/, ''), headers: otlpHeaders(value.OTEL_EXPORTER_OTLP_HEADERS) ?? {}, serviceName: value.OTEL_SERVICE_NAME }
       : null,
+    errorReporting: {
+      dsn: value.SHADE_ERROR_REPORTING_DSN ? parseSentryDsn(value.SHADE_ERROR_REPORTING_DSN) : null,
+      site: value.SHADE_ERROR_REPORTING_SITE,
+      environment: value.SHADE_ERROR_REPORTING_ENVIRONMENT || null
+    },
     serviceHost: value.SHADE_SERVICES_URL ? { url: value.SHADE_SERVICES_URL.replace(/\/+$/, ''), token: value.SHADE_SERVICES_TOKEN } : null
   }
 }

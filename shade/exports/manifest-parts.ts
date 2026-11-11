@@ -13,6 +13,8 @@ import '../features/data/server/manifest.ts'
 // The email capability (decision 0008): email registers the capability it gives.
 import '../features/email/server/manifest.ts'
 import '../features/entries/server/manifest.ts'
+// Forwarding errors (decision 0033 point 5): errors registers the part a trusted plugin forwards them with.
+import '../features/errors/server/manifest.ts'
 // The capabilities of files, live updates, notify and webhooks (decision 0010 points 20, 21, 24, 25).
 import '../features/files/server/manifest.ts'
 import '../features/forms/server/manifest.ts'

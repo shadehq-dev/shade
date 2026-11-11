@@ -19,6 +19,7 @@ import {
   type Follower,
   type TeamAuth,
   type HookRunner,
+  type ErrorReporter,
   type PreviewTokens,
   type ServiceHost,
   type ThreadTasks,
@@ -43,6 +44,7 @@ import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type
 import { createUntrustedSync, type ReloadCause } from './untrusted.ts'
 import { createThreadTasks } from '../threads/task-threads.ts'
 import { log } from '@shadestack/core/services'
+import { createErrorReporter } from '../error-reporting/sentry.ts'
 
 export type { PluginEntry } from './plugin-loading.ts'
 export type { ReloadCause } from './untrusted.ts'
@@ -138,6 +140,8 @@ export interface Runtime {
   readonly previews: PreviewTokens
   /** Trusted plugins' thread tasks (decision 0010 point 26), when the server knows its thread entry. */
   readonly threadTasks?: ThreadTasks
+  /** Copies stored errors to the operator's error endpoint (decision 0033 point 5): on every context. */
+  readonly errorReporter: ErrorReporter
   /** The host of the client's services (decision 0024): the adapter `host` on SHADE_SERVICES_URL, or none. */
   readonly serviceHost?: ServiceHost
   /** Hook runner that waits for the plugins to load. */
@@ -207,6 +211,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     adminFrames: frames.get,
     previews,
     ...(threadTasks ? { threadTasks } : {}),
+    errorReporter: createErrorReporter(config),
     ...(config.serviceHost ? { serviceHost: createHostAdapter(config.serviceHost) } : {}),
     get redis() {
       // Its connection errors are logged once per outage; the client reconnects on its own.

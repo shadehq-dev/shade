@@ -66,7 +66,7 @@ names keep the words they were written with.
 | [0030](0030-long-lived-connections-for-plugin-processes.md) | Long-lived connections for plugin processes | Accepted |
 | [0031](0031-two-way-connections-with-visitors.md) | Two-way connections with visitors | Accepted |
 | [0032](0032-features-as-locked-boxes.md) | Features as locked boxes | Accepted |
-| [0033](0033-logs-traces-and-metrics.md) | Logs, traces and metrics | Accepted; points 1 to 4 built |
+| [0033](0033-logs-traces-and-metrics.md) | Logs, traces and metrics | Accepted; points 1 to 5 built (the forwarding plugin is next) |
 | [0034](0034-readiness-and-graceful-shutdown.md) | Readiness and graceful shutdown | Accepted |
 | [0035](0035-backups-with-a-tested-restore.md) | Backups with a tested restore | Accepted |
 | [0036](0036-full-text-search-in-postgres.md) | Full-text search in Postgres | Accepted |
