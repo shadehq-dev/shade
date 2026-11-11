@@ -287,6 +287,7 @@
         "queue": "Zet werk in een wachtrij op de achtergrond, dat opnieuw wordt geprobeerd als het mislukt",
         "process": "Houdt processen draaiende op de achtergrond",
         "network": "Maakt verbinding met deze internetadressen, via https",
+        "connections": "Houdt verbindingen open met deze internetadressen (WebSocket met wss://, stream met https://)",
         "files": "Bewaart eigen, niet-openbare bestanden",
         "webhooks": "Stuurt deze gebeurtenissen als ondertekende berichten (webhooks) naar de adressen die een beheerder instelt op het scherm Webhooks",
         "events": "Hoort deze gebeurtenissen van andere plugins, en doet er iets mee",
@@ -360,6 +361,12 @@
       "standby": "Wacht: {holder} draait het",
       "standbyAlone": "Wacht tot een andere worker het loslaat",
       "leaseLost": "Gestopt: een andere worker nam het over",
+      "connection": {
+        "line": "{kind} {target}: {state}",
+        "kind": { "websocket": "WebSocket", "stream": "Stream" },
+        "state": { "connecting": "verbindt", "open": "open", "reconnecting": "verbindt opnieuw", "closed": "gesloten", "failed": "geweigerd" },
+        "attempts": "poging {count}"
+      },
       "notSeen": "Niet gezien sinds {date}",
       "restart": "Herstarten",
       "restartLabel": "Het proces {process} herstarten",

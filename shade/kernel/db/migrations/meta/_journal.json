@@ -288,6 +288,13 @@
       "when": 1794409522631,
       "tag": "0040_search_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1794411523967,
+      "tag": "0041_plugin_manager_process_connections",
+      "breakpoints": true
     }
   ]
 }

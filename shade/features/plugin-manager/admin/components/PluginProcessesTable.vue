@@ -95,6 +95,14 @@ async function restart(row: ProcessStatusView) {
             :data-testid="`plugin-process-status-${plugin}-${row.original.process}`"
           />
           <span v-if="noteOf(row.original)" class="text-xs text-muted">{{ noteOf(row.original) }}</span>
+          <ul v-if="row.original.connections.length" class="text-xs text-muted" :data-testid="`plugin-process-connections-${plugin}-${row.original.process}`">
+            <li v-for="(connection, index) in row.original.connections" :key="index">
+              {{ t('pluginManager.processes.connection.line', { kind: t(`pluginManager.processes.connection.kind.${connection.kind}`), target: connection.target, state: t(`pluginManager.processes.connection.state.${connection.state}`) }) }}<template v-if="connection.reconnects > 0">
+                ({{ t('pluginManager.processes.connection.attempts', { count: connection.reconnects }) }})
+              </template>
+              <span v-if="connection.lastError" class="block whitespace-normal">{{ connection.lastError }}</span>
+            </li>
+          </ul>
         </div>
       </template>
       <template #lastError-cell="{ row }">

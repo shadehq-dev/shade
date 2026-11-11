@@ -1,6 +1,6 @@
 import type { ServiceContext } from '../context.ts'
 import type { ProcessParams } from '../plugins/capabilities/index.ts'
-import type { Lease, Leases } from '../ports.ts'
+import type { ConnectionStatus, Lease, Leases } from '../ports.ts'
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
 import { backoffDelay } from '../backoff.ts'
 import { span } from '../trace.ts'
@@ -59,6 +59,8 @@ export interface ProcessThread {
   readonly exited: Promise<{ code: number, error?: string }>
   /** Called at the thread's 'ready' and at every heartbeat. */
   onHeartbeat(listener: () => void): void
+  /** Called when the states of the process's long-lived connections change (decision 0030): all of them, each time. */
+  onConnections?(listener: (connections: ConnectionStatus[]) => void): void
   /** Posts 'stop' (the worker thread aborts its signal). */
   stop(): void
   terminate(): Promise<void>
@@ -93,6 +95,8 @@ export interface ProcessStatusChange {
   startedAt: number | null
   /** A note beside the status, such as "standby on <holder>" for a singleton another worker runs. */
   note: string | null
+  /** The process's long-lived connections and their states (decision 0030 point 4); none while it is not running. */
+  connections: ConnectionStatus[]
   at: number
 }
 
@@ -169,6 +173,7 @@ interface Entry {
   lastErrorAt: number | null
   startedAt: number | null
   note: string | null
+  connections: ConnectionStatus[]
   /** No longer wanted, or the supervisor stopped: nothing starts it again. */
   removed: boolean
   /** Changes on every thread started and every stop, so callbacks of an earlier thread do nothing. */
@@ -223,7 +228,7 @@ export class ProcessSupervisor {
       keys.add(key)
       const existing = this.#entries.get(key)
       if (!existing) {
-        const entry: Entry = { key, wanted: process, status: 'stopped', restarts: 0, lastError: null, lastErrorAt: null, startedAt: null, note: null, removed: false, generation: 0, reservedMb: 0, stopping: false, queue: Promise.resolve() }
+        const entry: Entry = { key, wanted: process, status: 'stopped', restarts: 0, lastError: null, lastErrorAt: null, startedAt: null, note: null, connections: [], removed: false, generation: 0, reservedMb: 0, stopping: false, queue: Promise.resolve() }
         this.#entries.set(key, entry)
         work.push(this.#enqueue(entry, () => this.#launch(entry)))
       } else if (JSON.stringify(existing.wanted.params) !== JSON.stringify(process.params)) {
@@ -358,6 +363,9 @@ export class ProcessSupervisor {
     entry.thread = thread
     entry.reservedMb = params.memoryMb
     thread.onHeartbeat(() => this.#beat(entry, generation))
+    thread.onConnections?.((connections) => {
+      if (entry.generation === generation && !entry.stopping && entry.thread === thread) this.#set(entry, { connections })
+    })
     this.#watch(entry, generation)
     thread.exited.then(
       result => this.#exited(entry, generation, result),
@@ -395,6 +403,7 @@ export class ProcessSupervisor {
     this.#clearRunTimers(entry)
     entry.thread = undefined
     entry.reservedMb = 0
+    entry.connections = []
     if (entry.stopping) return
     const reason = entry.crashReason
       ?? result.error
@@ -407,6 +416,7 @@ export class ProcessSupervisor {
     entry.crashReason = undefined
     entry.thread = undefined
     entry.reservedMb = 0
+    entry.connections = []
     if (this.#stopped || entry.removed) return
     const restarts = entry.restarts + 1
     const { plugin, process, params } = entry.wanted
@@ -478,6 +488,7 @@ export class ProcessSupervisor {
     } finally {
       entry.thread = undefined
       entry.reservedMb = 0
+      entry.connections = []
       entry.stopping = false
     }
   }
@@ -503,7 +514,7 @@ export class ProcessSupervisor {
   }
 
   /** Changes the entry's state and sends it to `onStatus` when it differs from what was last sent. */
-  #set(entry: Entry, change: Partial<Pick<Entry, 'status' | 'restarts' | 'lastError' | 'lastErrorAt' | 'startedAt' | 'note'>>): void {
+  #set(entry: Entry, change: Partial<Pick<Entry, 'status' | 'restarts' | 'lastError' | 'lastErrorAt' | 'startedAt' | 'note' | 'connections'>>): void {
     Object.assign(entry, change)
     const { plugin, process, params } = entry.wanted
     const status: ProcessStatusChange = {
@@ -517,9 +528,10 @@ export class ProcessSupervisor {
       lastErrorAt: entry.lastErrorAt,
       startedAt: entry.startedAt,
       note: entry.note,
+      connections: entry.connections,
       at: this.#clock.now()
     }
-    const sent = JSON.stringify([status.status, status.restarts, status.lastError, status.lastErrorAt, status.startedAt, status.note])
+    const sent = JSON.stringify([status.status, status.restarts, status.lastError, status.lastErrorAt, status.startedAt, status.note, status.connections])
     if (sent === entry.sent) return
     entry.sent = sent
     this.#writes = this.#writes.then(() => this.#options.onStatus(status)).catch((error: unknown) => this.#options.onError?.(error))

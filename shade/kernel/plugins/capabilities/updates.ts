@@ -70,6 +70,18 @@ export function networkRefusal(plugin: string, target: string, why: NetworkRefus
   return `The ${plugin} plugin does not have the network capability for ${target} (${NETWORK_WHY[why]})`
 }
 
+const CONNECTION_WHY: Record<NetworkRefusalReason, string> = {
+  ...NETWORK_WHY,
+  scheme: 'wss or https only',
+  host: 'not a declared host with that protocol',
+  redirects: 'a connection never follows a redirect'
+}
+
+/** The plain sentence that refuses one connection (decision 0030): the address's scheme and host only. */
+export function connectionRefusal(plugin: string, target: string, why: NetworkRefusalReason): string {
+  return `The ${plugin} plugin does not have the connections capability for ${target} (${CONNECTION_WHY[why]})`
+}
+
 /**
  * The provider settings a declaration needs (decision 0008 point 1): those of its required capabilities (each
  * definition's `settings`), and of optional ones only while they are active.

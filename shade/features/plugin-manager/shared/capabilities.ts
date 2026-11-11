@@ -57,6 +57,17 @@ export const NetworkParamsSchema = z.strictObject({
   fromSettings: z.array(SettingName).max(20).optional()
 })
 
+/**
+ * `connections` (decision 0030 point 1): each host with its protocol, `wss://stream.example.com` for a WebSocket or
+ * `https://events.example.com` for a stream (`*.example.com` for any name under it), on the default port.
+ */
+const CONNECTION_SCHEME = /^(?:wss|https):\/\//
+export const ConnectionsParamsSchema = z.strictObject({
+  hosts: z.array(z.string().max(260)
+    .regex(CONNECTION_SCHEME, 'Start with wss:// or https://')
+    .refine(entry => HostPattern.safeParse(entry.replace(CONNECTION_SCHEME, '')).success, 'Use a host name such as wss://stream.example.com')).min(1).max(20)
+})
+
 /** `process` (decision 0010 point 16): each process with its mode and limits. */
 export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.record(ShortName, ProcessParamsSchema) })
 

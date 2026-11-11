@@ -3,6 +3,8 @@
  * one row per process and worker, from `GET /api/plugins/processes`. Browser-safe.
  */
 
+import type { ConnectionStatus } from '../../../kernel/ports.ts'
+
 /** A process's state (`plugin_process_status.status`). */
 export type ProcessStatusName = 'starting' | 'running' | 'backoff' | 'failed' | 'stopped'
 
@@ -21,6 +23,8 @@ export interface ProcessStatusView {
   startedAt: string | null
   /** Beside the status: "standby on <holder>" for a singleton another worker runs, "lease lost: …". */
   note: string | null
+  /** Its long-lived connections and their states (decision 0030 point 4). */
+  connections: ConnectionStatus[]
   updatedAt: string
   /** Its worker wrote or touched the row in the last few minutes: false for a worker that is gone. */
   seen: boolean

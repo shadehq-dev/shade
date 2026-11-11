@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { leasesOn, leaseValue, type CoordinationClock, type LeaseStore } from '../../../kernel/coordination/leases.ts'
 import { manualClock, type ManualClock } from '../../../kernel/coordination/memory.ts'
-import type { Leases } from '../../../kernel/ports.ts'
+import type { ConnectionStatus, Leases } from '../../../kernel/ports.ts'
 import {
   PROCESS_LEASE_TTL_MS,
   PROCESS_STABLE_MS,
@@ -29,6 +29,7 @@ class FakeThread implements ProcessThread {
   ended = false
   #end: (result: { code: number, error?: string }) => void = () => {}
   readonly #listeners: (() => void)[] = []
+  readonly #connectionListeners: ((connections: ConnectionStatus[]) => void)[] = []
   readonly #obeysStop: boolean
 
   constructor(spec: ProcessThreadSpec, obeysStop: boolean) {
@@ -41,6 +42,15 @@ class FakeThread implements ProcessThread {
 
   onHeartbeat(listener: () => void): void {
     this.#listeners.push(listener)
+  }
+
+  onConnections(listener: (connections: ConnectionStatus[]) => void): void {
+    this.#connectionListeners.push(listener)
+  }
+
+  /** The process's connections changed (its thread told the supervisor). */
+  connections(connections: ConnectionStatus[]): void {
+    for (const listener of this.#connectionListeners) listener(connections)
   }
 
   beat(): void {
@@ -186,6 +196,27 @@ describe('ProcessSupervisor', () => {
     expect(states()).toHaveLength(2)
     await supervisor.stopAll()
     expect(states().at(-1)).toBe('stopped 0')
+  })
+
+  it('carries the states of the connections of a process into its status, and drops them when it stops or crashes (decision 0030 point 4)', async () => {
+    const clock = manualClock(0)
+    const { supervisor, threads, changes } = worker(clock, sharedLeases(clock).view().leases, 'w1')
+    await supervisor.sync([process('presence')])
+    threads.last.beat()
+    const open: ConnectionStatus[] = [{ kind: 'websocket', target: 'wss://feed.example.test', state: 'open', reconnects: 0, lastError: null }]
+    threads.last.connections(open)
+    await settle(clock)
+    expect(changes.at(-1)).toMatchObject({ status: 'running', connections: open })
+    // The same states again send nothing new.
+    const before = changes.length
+    threads.last.connections(open)
+    await settle(clock)
+    expect(changes).toHaveLength(before)
+    threads.last.exit(1, 'boom')
+    await settle(clock)
+    expect(changes.at(-1)).toMatchObject({ status: 'backoff', connections: [] })
+    await supervisor.stopAll()
+    expect(changes.at(-1)).toMatchObject({ status: 'stopped', connections: [] })
   })
 
   it('restarts a crashed process with exponential backoff and records backoff between starts', async () => {

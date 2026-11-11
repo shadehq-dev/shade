@@ -57,6 +57,9 @@ export function stubPluginNetwork(stand: OutboundSeams | null): () => void {
   }
 }
 
+/** The stand-ins in force (the connections use the same ones). */
+export const networkSeams = (): OutboundSeams => seams
+
 /** Whether `host` is one the capability names: the same name, or a name under a `*.` wildcard's domain. */
 export function isDeclaredHost(host: string, hosts: readonly string[]): boolean {
   const name = host.toLowerCase()
