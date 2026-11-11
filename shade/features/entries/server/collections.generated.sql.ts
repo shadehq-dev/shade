@@ -9,6 +9,7 @@ import {
   childColumns,
   entryId,
   localeColumns,
+  publishedVersionCheck,
   publishingColumns,
   versionColumns,
   versionUuidParent
@@ -26,6 +27,7 @@ export const forms = pgTable('forms', {
   ...publishingColumns((): AnyPgColumn => formsVersions.id),
   ...auditColumns()
 }, t => [
+  publishedVersionCheck('forms', t.status, t.publishedVersionId),
   index('forms_status_idx').on(t.status),
   index('forms_updated_at_idx').on(t.updatedAt)
 ])

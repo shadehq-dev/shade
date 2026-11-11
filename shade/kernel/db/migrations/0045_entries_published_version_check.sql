@@ -1,0 +1,1 @@
+ALTER TABLE "forms" ADD CONSTRAINT "forms_published_version" CHECK ("forms"."status" <> 'published' or "forms"."published_version_id" is not null);
