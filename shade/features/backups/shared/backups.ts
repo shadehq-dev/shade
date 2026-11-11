@@ -7,6 +7,9 @@ import * as z from 'zod'
 
 export const BACKUP_FORMAT = 1
 
+/** A backup's folder name: `backup-<UTC time>`, with a note after it for one taken before migrations (`-from-0038`: the last migration it held). */
+export const BACKUP_ID = /^backup-\d{8}T\d{6}Z(-[a-z0-9-]{1,40})?$/
+
 /** Why a backup was taken: the schedule, a new image's migrations (0035 point 5) or an admin's own asking. */
 export const BackupReason = z.enum(['schedule', 'migration', 'manual'])
 export type BackupReason = z.infer<typeof BackupReason>
@@ -24,7 +27,7 @@ export const BackupPart = z.object({
 export const BackupManifest = z.object({
   format: z.literal(BACKUP_FORMAT),
   /** The folder's name: `backup-<UTC time>`. */
-  id: z.string().regex(/^backup-\d{8}T\d{6}Z$/),
+  id: z.string().regex(BACKUP_ID),
   reason: BackupReason,
   createdAt: z.iso.datetime(),
   shadeVersion: z.string(),
@@ -34,6 +37,8 @@ export const BackupManifest = z.object({
     core: z.array(z.string()),
     plugins: z.record(z.string(), z.array(z.number()))
   }),
+  /** A sample of the private files with the SHA-256 of what was stored, for a rehearsal to read back. */
+  files: z.array(z.object({ plugin: z.string(), key: z.string(), size: z.number().int().min(0), sha256: z.string().regex(/^[0-9a-f]{64}$/) })),
   /** The rows of every table in the snapshot the dump was taken from, so a restore can check it got them all. */
   tables: z.record(z.string(), z.number().int().min(0)),
   parts: z.array(BackupPart).min(1),
@@ -67,4 +72,41 @@ export interface BackupStatus {
   lastGoodBackupAt: string | null
   lastRehearsal: BackupRunView | null
   lastGoodRehearsalAt: string | null
+}
+
+/** The settings an admin can change (decision 0035 points 1 and 4); the environment's values are the defaults. */
+export const BackupSettings = z.object({
+  /** A five-field cron expression, in the site's time zone. */
+  cron: z.string().trim().min(1).max(100),
+  keep: z.object({
+    daily: z.number().int().min(1).max(366),
+    weekly: z.number().int().min(0).max(104),
+    monthly: z.number().int().min(0).max(120)
+  })
+})
+export type BackupSettings = z.infer<typeof BackupSettings>
+export const UpdateBackupSettingsInput = BackupSettings
+export type UpdateBackupSettingsInput = z.input<typeof UpdateBackupSettingsInput>
+
+/** One run in the history the admin shows. */
+export interface BackupRunRow {
+  id: string
+  kind: 'backup' | 'rehearsal'
+  outcome: 'running' | 'ok' | 'failed'
+  backupId: string | null
+  bytes: number | null
+  error: string | null
+  startedAt: string
+  finishedAt: string | null
+}
+
+/** What the admin's Backups card shows. */
+export interface BackupOverview {
+  status: BackupStatus
+  /** Whether the weekly restore rehearsal has a scratch database. */
+  rehearsalEnabled: boolean
+  settings: BackupSettings
+  /** Where the settings start from (the environment). */
+  defaults: BackupSettings
+  runs: BackupRunRow[]
 }

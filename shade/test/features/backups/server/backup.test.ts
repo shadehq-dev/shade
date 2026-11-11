@@ -16,30 +16,7 @@ import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { captureLog } from '../../../testing/log.ts'
-
-/** A bucket in memory: objects by key, listed with their sizes. */
-function fakeTarget() {
-  const objects = new Map<string, Uint8Array>()
-  const target: BackupTarget = {
-    put: async (key, body) => {
-      const chunks: Buffer[] = []
-      for await (const chunk of body) chunks.push(Buffer.from(chunk))
-      const all = Buffer.concat(chunks)
-      objects.set(key, all)
-      return { bytes: all.length }
-    },
-    get: async key => objects.get(key) ?? null,
-    delete: async (key) => {
-      objects.delete(key)
-    },
-    list: async prefix => [...objects].filter(([key]) => key.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, body]) => ({ key, size: body.length, lastModified: new Date(0) }))
-  }
-  return { objects, target }
-}
-
-async function* chunks(...parts: string[]) {
-  for (const part of parts) yield Buffer.from(part)
-}
+import { chunks, fakeTarget } from '../../../testing/backups.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('backups (decision 0035)', () => {
   let test: TestDatabase

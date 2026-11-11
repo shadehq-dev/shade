@@ -259,7 +259,17 @@ const Env = z.object({
   SHADE_BACKUP_KEEP_WEEKLY: z.coerce.number().int().min(0).max(104).default(4),
   SHADE_BACKUP_KEEP_MONTHLY: z.coerce.number().int().min(0).max(120).default(6),
   /** The `pg_dump` program (the image has the client matching the database's version). */
-  SHADE_BACKUP_PG_DUMP: z.string().min(1).default('pg_dump')
+  SHADE_BACKUP_PG_DUMP: z.string().min(1).default('pg_dump'),
+  /** The `pg_restore` program, for the restore command and the rehearsal. */
+  SHADE_BACKUP_PG_RESTORE: z.string().min(1).default('pg_restore'),
+  /**
+   * An empty database of its own, on the same Postgres server or another, where the worker restores the latest backup
+   * every week to check it (decision 0035 point 7), and empties it again. Never the instance's own database. The deployment
+   * template has a small Postgres for it and always sets this; without SHADE_BACKUP_URL it is ignored.
+   */
+  SHADE_BACKUP_REHEARSAL_DATABASE_URL: z.string().default(''),
+  /** Whether the admin container takes a backup before it applies a new image's migrations (decision 0035 point 5). */
+  SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true)
 }).superRefine((value, context) => {
   if (!value.SHADE_SERVICES_URL !== !value.SHADE_SERVICES_TOKEN) {
     context.addIssue({ code: 'custom', path: [value.SHADE_SERVICES_URL ? 'SHADE_SERVICES_TOKEN' : 'SHADE_SERVICES_URL'], message: 'SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
@@ -284,6 +294,10 @@ const Env = z.object({
     }
     const zone = value.SHADE_BACKUP_TIME_ZONE ? timeZoneProblem(value.SHADE_BACKUP_TIME_ZONE) : null
     if (zone) context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_TIME_ZONE'], message: `SHADE_BACKUP_TIME_ZONE: ${zone}` })
+    if (value.SHADE_BACKUP_REHEARSAL_DATABASE_URL) {
+      const problem = rehearsalDatabaseProblem(value.SHADE_BACKUP_REHEARSAL_DATABASE_URL, value.DATABASE_URL)
+      if (problem) context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_REHEARSAL_DATABASE_URL'], message: problem })
+    }
   } else if (value.SHADE_BACKUP_KEY) {
     context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_KEY'], message: 'SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL: set the target to take backups, or leave the key out', params: { key: 'api.errors.backupKeyUnused' } })
   }
@@ -334,6 +348,10 @@ export interface BackupConfig {
   timeZone: string | undefined
   keep: { daily: number, weekly: number, monthly: number }
   pgDump: string
+  pgRestore: string
+  /** The scratch database for restore rehearsals, or undefined: none runs. */
+  rehearsalDatabaseUrl: string | undefined
+  beforeMigrate: boolean
 }
 
 export interface Config extends Env {
@@ -459,6 +477,24 @@ export function readDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | 
   return parsed.success ? parsed.data : null
 }
 
+/** The same database, by where it is: host, port and name (the user and the password do not make another database). */
+const placeOf = (address: string): string | null => {
+  try {
+    const url = new URL(address)
+    return `${url.hostname.toLowerCase()}:${url.port || '5432'}/${decodeURIComponent(url.pathname.replace(/^\//, ''))}`
+  } catch {
+    return null
+  }
+}
+
+/** What is wrong with the rehearsal's database address, or null: a Postgres address, and not the instance's own database. */
+export function rehearsalDatabaseProblem(rehearsal: string, own: string): string | null {
+  const place = placeOf(rehearsal)
+  if (!place || !/^postgres(ql)?:/.test(rehearsal)) return 'SHADE_BACKUP_REHEARSAL_DATABASE_URL is not a Postgres address: postgres://user:password@host:5432/database'
+  if (place === placeOf(own)) return 'SHADE_BACKUP_REHEARSAL_DATABASE_URL is the instance\'s own database: the rehearsal empties its database after each run, so it needs a database of its own'
+  return null
+}
+
 /** `SHADE_BACKUP_*`, once `SHADE_BACKUP_URL` is set (the checks above have passed). */
 function backupConfig(value: Env): BackupConfig {
   const [bucket = '', ...path] = value.SHADE_BACKUP_URL.slice('s3://'.length).split('/')
@@ -474,7 +510,10 @@ function backupConfig(value: Env): BackupConfig {
     cron: value.SHADE_BACKUP_CRON,
     timeZone: value.SHADE_BACKUP_TIME_ZONE || undefined,
     keep: { daily: value.SHADE_BACKUP_KEEP_DAILY, weekly: value.SHADE_BACKUP_KEEP_WEEKLY, monthly: value.SHADE_BACKUP_KEEP_MONTHLY },
-    pgDump: value.SHADE_BACKUP_PG_DUMP
+    pgDump: value.SHADE_BACKUP_PG_DUMP,
+    pgRestore: value.SHADE_BACKUP_PG_RESTORE,
+    rehearsalDatabaseUrl: value.SHADE_BACKUP_REHEARSAL_DATABASE_URL || undefined,
+    beforeMigrate: value.SHADE_BACKUP_BEFORE_MIGRATE
   }
 }
 

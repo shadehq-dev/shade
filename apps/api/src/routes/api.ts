@@ -22,6 +22,7 @@ import * as pluginTrust from '../http/controllers/plugin-trust.ts'
 import * as pluginHealth from '../http/controllers/plugin-health.ts'
 import * as featureHealth from '../http/controllers/feature-health.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
+import * as backups from '../http/controllers/backups.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
 import * as frontends from '../http/controllers/frontends.ts'
@@ -343,6 +344,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/health/worker', health.backgroundWork)
   // When the last good backup and restore rehearsal were (decision 0035 point 8): admins.
   api.get('/health/backups', health.backups)
+  // The Backups card on Settings: status, the runs, and the cron and retention an admin sets (decision 0035).
+  api.get('/backups', backups.show)
+    .patch('/backups', backups.update)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).
   api.get('/about', about.show)
 

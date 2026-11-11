@@ -1,0 +1,95 @@
+import { randomBytes } from 'node:crypto'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { noopHooks, SYSTEM_ACTOR_ID, log, trace, type BackupTarget, type ServiceContext } from '@shadestack/core/services'
+import { auditLog, backupRuns } from '@shadestack/core/tables'
+import { sql } from 'drizzle-orm'
+import { resolve } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { backupBeforeMigrating, backupOptionsFor } from '../../src/bootstrap/backups.ts'
+import { readJournal } from '../../src/bootstrap/migrations.ts'
+import { loadConfig } from '../../src/config.ts'
+import { chunks, fakeTarget } from '../../../../shade/test/testing/backups.ts'
+
+const MIGRATIONS = resolve(import.meta.dirname, '../../../../shade/kernel/db/migrations')
+const ENV = {
+  DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade',
+  APP_SECRET: 'x'.repeat(32),
+  REDIS_URL: 'redis://:secret@redis:6379',
+  MIGRATIONS_DIR: MIGRATIONS,
+  SHADE_BACKUP_URL: 's3://voorbeeld-backups',
+  SHADE_BACKUP_KEY: randomBytes(32).toString('base64'),
+  SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id',
+  SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret'
+}
+
+describe.skipIf(!TEST_DATABASE_URL)('the backup before a new image\'s migrations (decision 0035 point 5)', () => {
+  let test: TestDatabase
+  const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.migrate' } as const
+  const context = (): ServiceContext => ({ db: test.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks })
+  beforeEach(async () => {
+    test = await createTestDatabase()
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  /** The engine's settings with a bucket in memory and a stand-in dump. */
+  function options(config = loadConfig(ENV), over: Partial<NonNullable<ReturnType<typeof backupOptionsFor>>> = {}) {
+    const bucket = fakeTarget()
+    return { bucket, options: { ...backupOptionsFor(config)!, target: bucket.target, dump: () => chunks('dump'), ...over } }
+  }
+  /** The database as it was before the image's last migration: that one is not applied yet. */
+  async function oneBehind() {
+    const journal = await readJournal(MIGRATIONS)
+    await test.db.execute(sql`delete from drizzle.__drizzle_migrations where created_at = ${journal.at(-1)!.when}`)
+    return journal
+  }
+
+  it('takes a backup named after the last migration the database holds, and keeps no record in tables that may not be there yet', async () => {
+    const journal = await oneBehind()
+    const { bucket, options: engine } = options()
+    await backupBeforeMigrating(loadConfig(ENV), test.db, context(), engine)
+    const stamp = journal.at(-2)!.tag.split('_')[0]
+    const folders = [...new Set([...bucket.objects.keys()].map(name => name.split('/')[0]))]
+    expect(folders).toHaveLength(1)
+    expect(folders[0]).toMatch(new RegExp(`^backup-\\d{8}T\\d{6}Z-from-${stamp}$`))
+    expect(bucket.objects.has(`${folders[0]}/manifest.json.enc`)).toBe(true)
+    expect(await test.db.select().from(backupRuns)).toEqual([])
+    expect(await test.db.select().from(auditLog).where(sql`action = 'backups.run'`)).toEqual([])
+  })
+
+  it('takes none when nothing is pending, when the database is new, or when the operator switched it off', async () => {
+    const config = loadConfig(ENV)
+    const idle = options(config)
+    await backupBeforeMigrating(config, test.db, context(), idle.options)
+    expect(idle.bucket.objects.size).toBe(0)
+
+    await oneBehind()
+    const off = options(loadConfig({ ...ENV, SHADE_BACKUP_BEFORE_MIGRATE: 'false' }))
+    await backupBeforeMigrating(loadConfig({ ...ENV, SHADE_BACKUP_BEFORE_MIGRATE: 'false' }), test.db, context(), off.options)
+    expect(off.bucket.objects.size).toBe(0)
+
+    // A database that never migrated has nothing in it to keep.
+    await test.db.execute(sql`delete from drizzle.__drizzle_migrations`)
+    const fresh = options(config)
+    await backupBeforeMigrating(config, test.db, context(), fresh.options)
+    expect(fresh.bucket.objects.size).toBe(0)
+  })
+
+  it('does nothing without a backup target', async () => {
+    await oneBehind()
+    const { SHADE_BACKUP_URL: _target, SHADE_BACKUP_KEY: _key, ...rest } = ENV
+    await expect(backupBeforeMigrating(loadConfig(rest), test.db, context())).resolves.toBeUndefined()
+  })
+
+  it('throws, so the container stops and the migrations do not run, when the backup fails', async () => {
+    await oneBehind()
+    const failing: BackupTarget = { ...fakeTarget().target, put: async () => {
+      throw new Error('S3 put of "x" failed: 403 AccessDenied')
+    } }
+    const { options: engine } = options(loadConfig(ENV), { target: failing })
+    await expect(backupBeforeMigrating(loadConfig(ENV), test.db, context(), engine)).rejects.toThrow(
+      'The backup before the migrations failed, so they were not applied: S3 put of "x" failed: 403 AccessDenied. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.'
+    )
+  })
+})

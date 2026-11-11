@@ -8,6 +8,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { scrub } from '../../../kernel/scrub.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
+import { sampleFileHashes } from '../../files/server/index.ts'
 import { BACKUP_FORMAT, type BackupKeep, type BackupManifest, type BackupReason } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 import { encryptStream } from './crypto.ts'
@@ -29,6 +30,8 @@ import { backupIdAt, backupsToKeep, backupTime } from './keep.ts'
 export interface BackupTarget {
   put: (key: string, body: AsyncIterable<Uint8Array>, options?: { contentType?: string, signal?: AbortSignal }) => Promise<{ bytes: number }>
   get: (key: string) => Promise<Uint8Array | null>
+  /** An object as a stream (a part is too large to hold), null when it is not there. */
+  getStream: (key: string, options?: { signal?: AbortSignal }) => Promise<AsyncIterable<Uint8Array> | null>
   delete: (key: string) => Promise<void>
   list: (prefix: string, options?: { signal?: AbortSignal }) => Promise<{ key: string, size: number, lastModified: Date }[]>
 }
@@ -48,6 +51,13 @@ export interface BackupOptions {
   /** The migrations applied, read inside the snapshot. */
   migrations: (tx: DbOrTx) => Promise<BackupManifest['migrations']>
   reason?: BackupReason
+  /** A note after the time in the backup's name (`from-0038`: a backup before migrations, named by the last migration it holds). */
+  note?: string
+  /**
+   * Whether to keep a record in `backup_runs` and the audit log (default true). A backup before the migrations of a new
+   * image runs on a database that may not have those tables yet, so it keeps none: it is logged and counted.
+   */
+  record?: boolean
   now?: () => Date
   /** Aborts the run (a lost lease, a stopping worker). */
   signal?: AbortSignal
@@ -77,9 +87,11 @@ const RUNNING_STALE_MS = 24 * 3_600_000
 /** Runs older than this are forgotten. */
 const RUNS_KEPT_MS = 400 * 86_400_000
 const PREFIX = 'backup-'
+/** How many private files the manifest carries the hashes of. */
+const FILE_SAMPLE = 25
 
 /** The tables of the public schema and their rows, read in the snapshot. */
-async function countTables(tx: DbOrTx): Promise<Record<string, number>> {
+export async function countTables(tx: DbOrTx): Promise<Record<string, number>> {
   const names = await tx.execute<{ tablename: string }>(sql`select tablename from pg_tables where schemaname = 'public' order by tablename`)
   const tables: Record<string, number> = {}
   for (const { tablename } of names) {
@@ -95,19 +107,21 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
   const { db, target, key, signal } = options
   const now = options.now ?? (() => new Date())
   const startedAt = now()
-  const id = backupIdAt(startedAt)
+  const id = backupIdAt(startedAt, options.note)
+  const record = options.record !== false
   const reason = options.reason ?? 'schedule'
 
   // Runs cut off earlier are failed now, so the health line is not stuck on "running".
-  await db.update(backupRuns).set({ outcome: 'failed', error: 'The run was cut off before it ended', finishedAt: startedAt })
+  if (record) await db.update(backupRuns).set({ outcome: 'failed', error: 'The run was cut off before it ended', finishedAt: startedAt })
     .where(and(eq(backupRuns.outcome, 'running'), lt(backupRuns.startedAt, new Date(startedAt.getTime() - RUNNING_STALE_MS))))
-  const [run] = await db.insert(backupRuns).values({ kind: 'backup', backupId: id, startedAt }).returning({ id: backupRuns.id })
+  const [run] = record ? await db.insert(backupRuns).values({ kind: 'backup', backupId: id, startedAt }).returning({ id: backupRuns.id }) : []
 
   try {
     const manifest = await db.transaction(async (tx) => {
       const [snapshot] = await tx.execute<{ snapshot: string }>(sql`select pg_export_snapshot() as snapshot`)
       const [version] = await tx.execute<{ server_version: string }>(sql`show server_version`)
       const tables = await countTables(tx)
+      const files = record ? await sampleFileHashes(tx, FILE_SAMPLE) : []
       const migrations = await options.migrations(tx)
 
       const parts: BackupManifest['parts'] = []
@@ -135,6 +149,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
         shadeVersion: SHADE_VERSION,
         postgresVersion: version!.server_version,
         migrations,
+        files,
         tables,
         parts,
         media: { driver: options.mediaDriver }
@@ -149,7 +164,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
 
     const finishedAt = now()
     const bytes = manifest.parts.reduce((total, part) => total + part.bytes, 0)
-    await db.transaction(async (tx) => {
+    if (record) await db.transaction(async (tx) => {
       await tx.update(backupRuns).set({ outcome: 'ok', bytes, finishedAt }).where(eq(backupRuns.id, run!.id))
       await recordAudit(tx, ctx, { action: 'backups.run', targetType: 'backup', targetId: id, summary: `Took backup ${id}`, meta: { reason, bytes, parts: manifest.parts.map(part => part.name) } })
     })
@@ -161,12 +176,12 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
 
     // Only now, with a newer good backup in place, the older ones go. A failure here does not undo the backup.
     await applyRetention(options).catch((error: unknown) => log.error('could not apply the retention of backups', { error }))
-    await db.delete(backupRuns).where(lt(backupRuns.startedAt, new Date(finishedAt.getTime() - RUNS_KEPT_MS)))
+    if (record) await db.delete(backupRuns).where(lt(backupRuns.startedAt, new Date(finishedAt.getTime() - RUNS_KEPT_MS)))
     return manifest
   } catch (error) {
     runsTotal.inc({ outcome: 'failed' })
     const message = scrub(error instanceof Error ? error.message : 'The backup failed', ERROR_CHARS)
-    await db.update(backupRuns).set({ outcome: 'failed', error: message, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
+    if (record) await db.update(backupRuns).set({ outcome: 'failed', error: message, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
       .catch((cause: unknown) => log.error('could not record the failed backup', { error: cause }))
     log.error(`backup ${id} failed: ${message}`)
     throw error

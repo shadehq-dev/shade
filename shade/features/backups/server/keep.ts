@@ -2,11 +2,11 @@ import type { BackupKeep } from '../shared/backups.ts'
 
 /** The moment a backup's folder name stands for: `backup-20261111T030000Z`. */
 export function backupTime(id: string): Date | null {
-  const match = /^backup-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(id)
+  const match = /^backup-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z(?:-[a-z0-9-]{1,40})?$/.exec(id)
   return match ? new Date(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}Z`) : null
 }
 
-export const backupIdAt = (time: Date) => `backup-${time.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`
+export const backupIdAt = (time: Date, note?: string) => `backup-${time.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}${note ? `-${note}` : ''}`
 
 /** The Monday of the week a day is in, as `YYYY-MM-DD` (UTC). */
 function weekOf(time: Date): string {

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { backupOptionsFor, backupSchedulesFor, pgEnvironment, streamOf } from '../../src/bootstrap/backups.ts'
+import { backupOptionsFor, backupSchedulesFor, pgEnvironment, pipeInto, rehearsalOptionsFor, streamOf } from '../../src/bootstrap/backups.ts'
 import { loadConfig } from '../../src/config.ts'
 
 const node = process.execPath
@@ -34,6 +34,31 @@ describe('streaming a child process (pg_dump, tar)', () => {
   })
 })
 
+describe('giving a stream to a child process (pg_restore, tar -x)', () => {
+  const echo = ['-e', 'let n=0;process.stdin.on("data",c=>n+=c.length).on("end",()=>{console.error("got "+n);process.exit(Number(process.env.EXIT||0))})']
+  async function* pieces(count: number) {
+    for (let index = 0; index < count; index++) yield Buffer.alloc(100_000, index)
+  }
+
+  it('hands it all the bytes and waits for it to end', async () => {
+    await expect(pipeInto(node, echo, { EXIT: '0' }, pieces(30))).resolves.toBeUndefined()
+  })
+
+  it('throws, with what it said, when it ends with an error, and when it stops reading early', async () => {
+    await expect(pipeInto(node, echo, { EXIT: '4' }, pieces(3))).rejects.toThrow(/failed \(exit 4\): got 300000/)
+    await expect(pipeInto(node, ['-e', 'console.error("pg_restore: error: bad dump");process.exit(1)'], {}, pieces(300))).rejects.toThrow(/exit 1\): pg_restore: error: bad dump/)
+    await expect(pipeInto('shade-no-such-program', [], {}, pieces(1))).rejects.toThrow()
+  })
+
+  it('stops the process when the stream it is given throws', async () => {
+    async function* broken() {
+      yield Buffer.from('some')
+      throw new Error('the dump failed')
+    }
+    await expect(pipeInto(node, ['-e', 'setInterval(()=>{},1000)'], {}, broken())).rejects.toThrow('the dump failed')
+  })
+})
+
 describe('the settings for pg_dump', () => {
   it('come from DATABASE_URL as PG* variables, so the password is on no command line', () => {
     expect(pgEnvironment(BASE.DATABASE_URL, '/usr/bin')).toEqual({ PATH: '/usr/bin', PGHOST: 'db.example.org', PGPORT: '5433', PGUSER: 'shade', PGPASSWORD: 'p@ss/word', PGDATABASE: 'shade', PGSSLMODE: 'require' })
@@ -43,12 +68,16 @@ describe('the settings for pg_dump', () => {
   it('are built only where an operator gave a target, and then the worker gets both schedules', () => {
     expect(backupOptionsFor(loadConfig(BASE))).toBeNull()
     const db = {} as never
-    expect(backupSchedulesFor(loadConfig(BASE), db)).toEqual([])
-    const schedules = backupSchedulesFor(loadConfig(BACKUPS), db)
+    const zone = async () => 'Europe/Amsterdam'
+    expect(backupSchedulesFor(loadConfig(BASE), db, zone)).toEqual([])
+    const schedules = backupSchedulesFor(loadConfig(BACKUPS), db, zone)
     expect(schedules.map(schedule => schedule.name)).toEqual(['backups.run', 'backups.check'])
-    expect(schedules[0]).toMatchObject({ cron: '0 3 * * *' })
+    expect(schedules[0]).toMatchObject({ intervalMs: 300_000 })
     expect(schedules[1]).toMatchObject({ intervalMs: 600_000 })
     // A snapshot id goes on a command line: only what Postgres writes is accepted.
+    // The rehearsal has a scratch database only when the operator gave one.
+    expect(rehearsalOptionsFor(loadConfig(BACKUPS))).toBeNull()
+    expect(backupSchedulesFor(loadConfig({ ...BACKUPS, SHADE_BACKUP_REHEARSAL_DATABASE_URL: 'postgres://r:r@scratch:5432/rehearsal' }), db, zone).map(schedule => schedule.name)).toEqual(['backups.run', 'backups.check', 'backups.rehearse'])
     const options = backupOptionsFor(loadConfig(BACKUPS))!
     expect(() => options.dump('00000003-0000001B-1; rm -rf /')).toThrow('not one')
   })

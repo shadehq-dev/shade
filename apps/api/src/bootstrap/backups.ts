@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { sql } from 'drizzle-orm'
-import type { DbOrTx } from '@shadestack/core/db'
-import { backupSchedules, createS3Objects, type BackupOptions } from '@shadestack/core/services'
+import { createDb, type Database, type DbOrTx } from '@shadestack/core/db'
+import { backupSchedules, createS3Objects, log, runBackup, type BackupOptions, type RehearsalOptions, type RestoreSource, type ServiceContext } from '@shadestack/core/services'
 import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import type { Config } from '../config.ts'
-import { readJournal } from './migrations.ts'
+import { missingMigrations, readJournal } from './migrations.ts'
 
 /*
  * Backups on the worker (decision 0035): where the settings, the child processes and the files of the instance meet the
@@ -35,6 +35,48 @@ export async function* streamOf(command: string, args: readonly string[], env: N
   ended.catch(() => {})
   try {
     for await (const chunk of child.stdout as AsyncIterable<Buffer>) yield chunk
+    const result = await ended
+    if (result !== 0) throw new Error(`${command} failed (${typeof result === 'number' ? `exit ${result}` : result}): ${stderr.trim() || 'no message'}`)
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill()
+  }
+}
+
+/**
+ * Gives a stream to a child process as its input (`pg_restore`, `tar -x`) and waits for it to end. It throws, with the
+ * end of what the process said on its error output, when it cannot start or ends with an error; a stream that throws
+ * stops the process.
+ */
+export async function pipeInto(command: string, args: readonly string[], env: NodeJS.ProcessEnv, source: AsyncIterable<Uint8Array>): Promise<void> {
+  const child = spawn(command, args, { env, stdio: ['pipe', 'ignore', 'pipe'] })
+  let stderr = ''
+  child.stderr.on('data', (chunk: Buffer) => {
+    stderr = (stderr + chunk.toString('utf8')).slice(-STDERR_BYTES)
+  })
+  const ended = new Promise<number | string>((resolve, reject) => {
+    child.once('error', reject)
+    child.once('close', (code, signal) => resolve(code ?? signal ?? 'unknown'))
+  })
+  ended.catch(() => {})
+  // The process may stop reading before the end (an error in the dump): the write then fails with EPIPE, and its own message is the one to give.
+  child.stdin.on('error', () => {})
+  try {
+    for await (const chunk of source) {
+      if (child.stdin.destroyed) break
+      if (!child.stdin.write(chunk)) {
+        // Wait for the pipe to drain (or to close), and leave no listener behind.
+        await new Promise<void>((resolve) => {
+          const done = () => {
+            child.stdin.off('drain', done)
+            child.stdin.off('close', done)
+            resolve()
+          }
+          child.stdin.once('drain', done)
+          child.stdin.once('close', done)
+        })
+      }
+    }
+    child.stdin.end()
     const result = await ended
     if (result !== 0) throw new Error(`${command} failed (${typeof result === 'number' ? `exit ${result}` : result}): ${stderr.trim() || 'no message'}`)
   } finally {
@@ -97,9 +139,73 @@ export function backupOptionsFor(config: Config): Omit<BackupOptions, 'db' | 'si
   }
 }
 
-/** The backups' schedules for this worker (core's `backups.run` and `backups.check`), none without `SHADE_BACKUP_URL`. */
-export function backupSchedulesFor(config: Config, db: Parameters<typeof backupSchedules>[0]['db']): BackgroundSchedule[] {
+/** Where the backups are: the target and the key, as the restore command, the rehearsal and the migrations' backup read them. */
+export function restoreSourceFor(config: Config): RestoreSource | null {
+  const options = backupOptionsFor(config)
+  return options ? { target: options.target, key: options.key } : null
+}
+
+/** What restoring the database part into `databaseUrl` runs: `pg_restore` reading the dump from its input. */
+export function restoreDatabaseInto(config: Config, databaseUrl: string) {
+  const program = config.backups?.pgRestore ?? 'pg_restore'
+  // No owners or privileges: the database's own user owns what comes back. Stops at the first error, so a half restore is never a good one.
+  return (stream: AsyncIterable<Uint8Array>) => pipeInto(program, ['--no-owner', '--no-privileges', '--no-password', '--exit-on-error', '--dbname', pgEnvironment(databaseUrl).PGDATABASE ?? ''], pgEnvironment(databaseUrl), stream)
+}
+
+/** What restoring the media tar into the local volume runs. */
+export function extractMediaInto(config: Config) {
+  return (stream: AsyncIterable<Uint8Array>) => pipeInto('tar', ['-x', '-C', config.STORAGE_LOCAL_ROOT], { PATH: process.env.PATH ?? '' }, stream)
+}
+
+/** The rehearsal's settings, where an operator gave a scratch database (`SHADE_BACKUP_REHEARSAL_DATABASE_URL`), else null. */
+export function rehearsalOptionsFor(config: Config): Omit<RehearsalOptions, 'db' | 'signal'> | null {
+  const url = config.backups?.rehearsalDatabaseUrl
+  const source = restoreSourceFor(config)
+  if (!url || !source) return null
+  return {
+    scratch: createDb(url, { max: 2 }),
+    source,
+    restoreDatabase: restoreDatabaseInto(config, url),
+    migrations: tx => appliedMigrations(tx, config.MIGRATIONS_DIR)
+  }
+}
+
+/** The backups' schedules for this worker (`backups.run`, `backups.check` and, with a scratch database, `backups.rehearse`), none without `SHADE_BACKUP_URL`. */
+export function backupSchedulesFor(config: Config, db: Database, siteTimeZone: () => Promise<string>): BackgroundSchedule[] {
   const backup = backupOptionsFor(config)
-  if (!backup || !config.backups) return []
-  return backupSchedules({ db, cron: config.backups.cron, ...(config.backups.timeZone ? { timeZone: config.backups.timeZone } : {}), backup })
+  const backups = config.backups
+  if (!backup || !backups) return []
+  const rehearsal = rehearsalOptionsFor(config)
+  return backupSchedules({
+    db,
+    defaults: { cron: backups.cron, keep: backups.keep },
+    timeZone: async () => backups.timeZone ?? await siteTimeZone(),
+    backup,
+    ...(rehearsal ? { rehearsal } : {})
+  })
+}
+
+/**
+ * The backup before a new image's migrations (decision 0035 point 5; `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where
+ * backups are set up): taken by the admin container before it applies migrations the database lacks, named after the last
+ * migration the database holds (`backup-<time>-from-0038`). When it fails it throws, so the container stops with the
+ * reason and the migrations are not applied. A database with no migrations yet (a new instance) has nothing to back up.
+ * It keeps no record in `backup_runs`: that table may be one of the migrations about to run.
+ */
+export async function backupBeforeMigrating(config: Config, db: Database, ctx: ServiceContext, options = backupOptionsFor(config)): Promise<void> {
+  if (!options || !config.backups?.beforeMigrate) return
+  const pending = new Set(await missingMigrations(db, config.MIGRATIONS_DIR))
+  if (!pending.size) return
+  const held = (await readJournal(config.MIGRATIONS_DIR)).filter(entry => !pending.has(entry.tag))
+  const last = held.at(-1)
+  if (!last) {
+    log.info('a new database: no backup before the first migrations')
+    return
+  }
+  log.info(`taking a backup before applying ${pending.size} migration${pending.size === 1 ? '' : 's'} (the database holds up to ${last.tag})`)
+  try {
+    await runBackup(ctx, { ...options, db, reason: 'migration', note: `from-${last.tag.split('_')[0]}`, record: false })
+  } catch (cause) {
+    throw new Error(`The backup before the migrations failed, so they were not applied: ${cause instanceof Error ? cause.message : 'unknown error'}. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.`, { cause })
+  }
 }

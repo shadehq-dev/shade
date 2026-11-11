@@ -79,6 +79,30 @@ services:
       timeout: 5s
       retries: 20
 
+  # The scratch database of the weekly restore rehearsal (decision 0035 point 7): a small Postgres of its own, so SHADE's database
+  # user never needs CREATEDB and a rehearsal can never reach the instance's database. The worker restores the latest
+  # backup into it, checks it and empties it again; nothing in it is served or kept. Its password is
+  # REHEARSAL_POSTGRES_PASSWORD, or POSTGRES_PASSWORD when that is not set (letters and digits only, as there).
+  postgres-rehearsal:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rehearsal
+      POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}
+      POSTGRES_DB: rehearsal
+    volumes:
+      - rehearsal:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rehearsal -d rehearsal']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   redis:
     image: valkey/valkey:9.1-alpine@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
     restart: unless-stopped
@@ -122,6 +146,16 @@ services:
       SHADE_SERVICES_TOKEN: ${SHADE_SERVICES_TOKEN:-}
       MIGRATE_ON_START: 'true'
       STORAGE_DRIVER: local
+      # Built-in backups (decision 0035): the admin takes the backup before it applies a new image's migrations (it migrates),
+      # so it needs the target too. Off until SHADE_BACKUP_URL is set.
+      SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
+      SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
+      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-auto}
+      SHADE_BACKUP_S3_ENDPOINT: ${SHADE_BACKUP_S3_ENDPOINT:-}
+      SHADE_BACKUP_S3_ACCESS_KEY_ID: ${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
+      SHADE_BACKUP_S3_SECRET_ACCESS_KEY: ${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}
+      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-false}
+      SHADE_BACKUP_BEFORE_MIGRATE: ${SHADE_BACKUP_BEFORE_MIGRATE:-true}
     volumes:
       - data:/app/data
 
@@ -187,6 +221,8 @@ services:
       SHADE_BACKUP_KEEP_DAILY: ${SHADE_BACKUP_KEEP_DAILY:-7}
       SHADE_BACKUP_KEEP_WEEKLY: ${SHADE_BACKUP_KEEP_WEEKLY:-4}
       SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
+      # The weekly restore rehearsal (decision 0035 point 7) restores the latest backup here and empties it again.
+      SHADE_BACKUP_REHEARSAL_DATABASE_URL: ${SHADE_BACKUP_REHEARSAL_DATABASE_URL:-postgres://rehearsal:${REHEARSAL_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}@postgres-rehearsal:5432/rehearsal}
     # The admin's data volume: the media its schedules clean up (left-behind files, retention).
     volumes:
       - data:/app/data
@@ -205,3 +241,4 @@ services:
 volumes:
   postgres:
   data:
+  rehearsal:

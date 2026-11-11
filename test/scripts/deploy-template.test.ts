@@ -45,7 +45,7 @@ const API = ['admin', 'public', 'worker'] as const
 
 describe('the deployment template (decision 0019)', () => {
   it('runs Postgres, Redis and the three container roles as separate containers', () => {
-    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'public', 'redis', 'worker'])
+    expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'postgres-rehearsal', 'public', 'redis', 'worker'])
     for (const role of API) expect(services[role]!.environment?.SHADE_API_ROLE).toBe(role)
     // Only the admin role migrates; the public and worker roles start after it.
     expect(services.admin!.environment?.MIGRATE_ON_START).toBe('true')
@@ -157,6 +157,22 @@ describe('the deployment template (decision 0019)', () => {
     expect(services.admin!.environment?.DATABASE_URL).toBe('postgres://shade:password@postgres:5432/shade')
     const password = 'a1'.repeat(32)
     expect(new URL(`postgres://shade:${password}@postgres:5432/shade`).password).toBe(password)
+  })
+
+  it('ships a second Postgres for the weekly restore rehearsal, apart from the instance\'s database (decision 0035 point 7)', () => {
+    const rehearsal = services['postgres-rehearsal']!
+    expect(rehearsal.image).toBe(services.postgres!.image)
+    expect(rehearsal.ports ?? []).toEqual([])
+    // Its own volume, user, database and (by default) the instance's password: nothing is shared with the database of record.
+    expect(rehearsal.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['rehearsal:/var/lib/postgresql/data'])
+    expect(rehearsal.environment).toMatchObject({ POSTGRES_USER: 'rehearsal', POSTGRES_DB: 'rehearsal', POSTGRES_PASSWORD: 'password' })
+    // The worker's rehearsal points at it, and never at the instance's own database.
+    const worker = services.worker!.environment!
+    expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBe('postgres://rehearsal:password@postgres-rehearsal:5432/rehearsal')
+    expect(worker.SHADE_BACKUP_REHEARSAL_DATABASE_URL).not.toBe(worker.DATABASE_URL)
+    // The admin migrates, so it takes the backup before a new image's migrations; the public role needs no backup settings.
+    expect(services.admin!.environment?.SHADE_BACKUP_BEFORE_MIGRATE).toBe('true')
+    expect(services.public!.environment?.SHADE_BACKUP_URL).toBeUndefined()
   })
 
   it('asks for a Redis password its address can hold', () => {

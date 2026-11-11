@@ -3,12 +3,12 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What [Updating and backups](https://docs.shadehq.dev/run/updating-and-backups) in the docs is made of in the code, and its tests. Decision 0035; step 1
-of 3 is built (the restore, the rehearsal, the backup before migrations and the admin screen are next).
+What [Updating and backups](https://docs.shadehq.dev/run/updating-and-backups) in the docs is made of in the code, and its tests. Decision 0035; steps 1
+and 2 of 3 are built (backups, restore, the weekly rehearsal, the backup before migrations and the admin card).
 
 ## Code
 
-- Table: `shade/features/backups/server/backup-runs.sql.ts`, `backup_runs`: every backup (and, from step 2, restore rehearsal) the worker started, with
+- Table: `shade/features/backups/server/backup-runs.sql.ts`, `backup_runs`: every backup and restore rehearsal the worker started, with
   its outcome, the backup's folder name, size, error and times.
 - Engine: `server/backup.ts`, `runBackup(ctx, options)` (needs `settings.update`; the system runs it) and `applyRetention`. It is given a `BackupTarget`
   (the S3 client's `createS3Objects`, `features/media/server/files/s3-objects.ts`, fits), the key, the dump's and the media's streams and the migrations
@@ -18,11 +18,20 @@ of 3 is built (the restore, the rehearsal, the backup before migrations and the 
   HKDF) and `parseBackupKey`. Node's `crypto` only.
 - Retention: `server/keep.ts`, `backupsToKeep` (the newest of each of the last days, weeks and months, UTC) and the folder names (`backupIdAt`,
   `backupTime`).
-- Schedules: `server/schedules.ts`, `backupSchedules`: `backups.run` (cron) and `backups.check` (every 10 minutes), built by the worker only when a target
+- Schedules: `server/schedules.ts`, `backupSchedules`: `backups.run` (every 5 minutes it looks whether the cron, saved by an admin or from the environment, came due since the last
+  backup began, `isBackupDue`), `backups.rehearse` (hourly look, one rehearsal a week, only with a scratch database) and `backups.check` (every 10 minutes), built by the worker only when a target
   is set (`apps/api/src/bootstrap/backups.ts`, `backupSchedulesFor`, called from `backgroundSchedules` in `bootstrap/worker.ts`).
 - Status and alert: `server/status.ts`, `getBackupStatus` (`errors.read`) and `checkBackups` (the `backups` alert rule, through `raiseAlert`, when no good
   backup is younger than 26 hours); the rule is registered in `server/alerts.ts`. API: `GET /api/health/backups`
   (`apps/api/src/http/controllers/health.ts`).
+- Restore: `server/restore.ts`: `listBackups`, `readManifest`, `checkBackup`, `restoreBackup` (through sinks the caller gives), `verifyRestored` (migrations, rows, a sample of private
+  files read back with their hashes; hashes by `features/files/server/hashes.ts`), `isDatabaseEmpty`, `emptyDatabase`, `erasuresSince`. The console command is `apps/api/src/console/restore.ts`
+  (`list`, `check <backup>`, `restore <backup> [--replace]`).
+- Rehearsal: `server/rehearsal.ts`, `runRehearsal`: the newest backup restored into the operator's scratch database (`SHADE_BACKUP_REHEARSAL_DATABASE_URL`), verified, and the scratch database emptied;
+  a scratch database that held something is refused and left alone. Recorded in `backup_runs`, audited (`backups.rehearse`).
+- Before migrations: `apps/api/src/bootstrap/backups.ts`, `backupBeforeMigrating`, called by `bootstrap/start.ts` on the admin container; no record in `backup_runs` (the table may be about to be migrated).
+- Settings: `server/settings.ts`: `getBackupOverview` (`errors.read`), `updateBackupSettings` (`settings.update`, audited; the cron checked by `parseCron`), stored in `provider_settings` row `backups`.
+  API: `GET`/`PATCH /api/backups` (`apps/api/src/http/controllers/backups.ts`). Admin: `admin/components/BackupSettings.vue`, the card on Settings.
 - Shared: `shared/backups.ts`: the manifest's schema (`BackupManifest`), `BackupKeep` with its defaults, the status types.
 - Node parts and settings (in the API): `apps/api/src/bootstrap/backups.ts` (`streamOf` for `pg_dump` and `tar` as child processes, `pgEnvironment`,
   `appliedMigrations`, `backupOptionsFor`) and `SHADE_BACKUP_*` in `apps/api/src/config.ts`. The image carries `pg_dump` (`apps/api/Dockerfile`).
@@ -37,7 +46,11 @@ of 3 is built (the restore, the rehearsal, the backup before migrations and the 
 - `shade/test/features/backups/server/backup.test.ts` (Postgres, a bucket in memory): the layout, the decrypted manifest and its hashes, the one snapshot
   (a row written during the dump is in neither), a failed dump (no manifest, the error scrubbed, the status, the alert after 26 hours, throttled), the
   alert with an old good backup, a run cut off, retention after a good backup only, unfinished folders.
-- `apps/api/test/config.backups.test.ts`, `apps/api/test/bootstrap/backups.test.ts` (child streams, `PG*` variables, the schedules, the snapshot id
-  check) and `backups.migrations.test.ts` (Postgres).
+- `shade/test/features/backups/server/rehearsal.test.ts` (Postgres; the dump is every table's rows as JSON and the sink rebuilds a scratch database from it with the real migrations, `shade/test/testing/backups.ts`):
+  listing, checking a changed, cut or missing part, restoring into sinks, what `verifyRestored` finds, the rehearsal passing, failing and refusing, the alert for a failed rehearsal, `erasuresSince`.
+- `shade/test/features/backups/server/settings.test.ts`: when a backup is due, the settings saved, audited and refused, the runs listed, `backups.run` and `backups.rehearse` over a clock.
+- `apps/api/test/console/restore.test.ts` (the command end to end: list, check, refusals, `--replace` with the name typed back, the erasures listed, exit code 2), `apps/api/test/config.backups.test.ts`,
+  `apps/api/test/bootstrap/backups.test.ts` (child streams in and out, `PG*` variables, the schedules, the snapshot id check), `backups.migrations.test.ts` and `backups.migrate.test.ts` (the backup before migrations: named, skipped, failing).
+- `e2e/tests/backups.spec.ts`: the Backups card (written, run by the reviewer).
 - The S3 client's multipart upload and listing: `shade/test/features/media/server/files/s3.test.ts`; by hand against a real bucket: `pnpm s3:check`.
-- Not run: `pg_dump` against a real database and the image build (no client tools or Docker build in the run that made this).
+- Not run: `pg_dump` and `pg_restore` against a real database and the image build (no client tools or Docker build in the runs that made this).

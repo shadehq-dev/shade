@@ -7,7 +7,7 @@ always leave) and [0018](0018-privacy-and-the-european-market.md) (points 3 and 
 accepted, it amends [0002](0002-an-instance-anywhere-docker-runs.md) (point 6 and the deploy template),
 [0018](0018-privacy-and-the-european-market.md) (point 4, backups and erasure) and
 [0019](0019-errors-alerts-and-security-testing.md) (point 7, a backup alert rule) in the pull requests that build it.
-Built in three steps: step 1 (the backup engine, with multipart upload in the S3 client of [0037](0037-our-own-s3-client.md)) is built; steps 2 and 3 are next (see *As built*).
+Built in three steps: steps 1 (the backup engine, with multipart upload in the S3 client of [0037](0037-our-own-s3-client.md)) and 2 (restore, rehearsal, the backup before migrations and the admin card) are built; step 3 is next (see *As built*).
 
 ## Context
 SHADE takes no backups of an instance today. The docs tell the operator what to keep and how (shade-docs:
@@ -115,14 +115,14 @@ The three steps, by the points above:
 1. **Built: the backup engine** (points 1 to 4 and 8, without the rehearsal half of 8). Multipart upload and listing in the S3 client, the schedule on the
    worker, `pg_dump` and a tar streamed through encryption to the bucket, a manifest, retention, the `backups` alert, health and metrics, the image's
    `pg_dump`, the settings and the operator's docs.
-2. **Next: restore and rehearsal** (points 5, 6 and 7). The console's restore command (`apps/api/src/console/restore.ts`: list, check hashes and
+2. **Built (step 2 below): restore and rehearsal** (points 5, 6 and 7). The console's restore command (`apps/api/src/console/restore.ts`: list, check hashes and
    manifest, refuse a database that is not empty unless `--replace`, restore the database and the media, list the erasures made after the backup); the
    weekly rehearsal into the operator's scratch database (`SHADE_BACKUP_REHEARSAL_DATABASE_URL`: the manifest's hashes, migrations and row counts, a
    sample of private files read back; the scratch database emptied), with the deploy template's second Postgres and no `CREATEDB` for SHADE's user;
    the backup before migrations (`SHADE_BACKUP_BEFORE_MIGRATE`, named with the version it came from, the container stopping with the reason when it
    fails); the rehearsal half of the `backups` alert; the admin screen (the last good backup and rehearsal, a Back up now button, the retention
    and schedule as settings).
-3. **Next: what remains**: the media keys an S3 instance's backup refers to (point 2), the operator's restore procedure rewritten around the
+3. **Next: what remains** (the list under step 2 is the current one): the media keys an S3 instance's backup refers to (point 2), the operator's restore procedure rewritten around the
    command, side containers ([0002](0002-an-instance-anywhere-docker-runs.md) point 9), handing a client who leaves the latest backup and its key
    (point 9), and the runs by hand against AWS S3, R2 and RustFS of `pnpm s3:check` (which now also checks multipart).
 
@@ -173,6 +173,58 @@ What step 1 is:
   `apps/api/test/config.backups.test.ts`, `apps/api/test/bootstrap/backups.test.ts` and `backups.migrations.test.ts`, and the access sweep's line for
   `GET /api/health/backups`. Of the threat model, the first and fourth rows (encrypted before upload; a tampered backup refused by the frames and,
   at restore, the hashes) have their tests in the encryption's; the rest wait for steps 2 and 3.
+
+## As built (11 November 2026, step 2 of 3)
+
+Points 5, 6 and 7, the rehearsal half of point 8 and the admin screen. No new table, so no migration: `backup_runs` already had the `rehearsal` kind.
+
+- **Restore** (`shade/features/backups/server/restore.ts`, in core, with the sinks given by the API): `listBackups`, `readManifest`, `checkBackup` (every part's
+  size and SHA-256 against the manifest, and every encrypted frame, so a changed byte is found as "does not match its manifest"), `restoreBackup` (the check
+  first, unless the caller did it; then each part decrypted into its sink, and its hash checked again at the end, so a part that changed between the two reads
+  is found), `verifyRestored` (the migrations the manifest lists, every table's rows and no table it does not list, and each sampled private file read back
+  with the SHA-256 it had), `isDatabaseEmpty` and `emptyDatabase`, and `erasuresSince`. The manifest now carries `files`: up to 25 private files with the hash of what was stored
+  (hashed by Postgres, `features/files/server/hashes.ts`), which is what "a sample of private files reads back with its stored hash" needs: the files table
+  keeps no hash. A backup's folder may now end in a note (`-from-0038`).
+- **The console command** (`apps/api/src/console/restore.ts`, built to `console/restore.mjs`; `pnpm --filter @shadestack/api restore` in a checkout): `list`,
+  `check <backup>` and `restore <backup> [--replace]`, with the API's own settings, the API stopped. It refuses a database that is not empty. `--replace` checks
+  the backup first (a bad one never costs the database), asks for the instance's address (the host of `SHADE_API_URL`) typed back, reads the erasures
+  (`privacy.erase`) the old database recorded after the backup, empties it (`drop schema … cascade`, then an empty `public`), restores with `pg_restore --no-owner
+  --no-privileges --exit-on-error` reading the decrypted stream on its input, restores the uploads with `tar -x` when the backup holds media and the instance stores them
+  locally, compares the result with the manifest (exit code 2 when it differs), and lists the erasures to do again. Into an empty database it cannot know
+  which erasures came after the backup, and says to check the operator's own records. S3 media are not part of a backup (the bucket is the client's).
+- **Rehearsal** (`server/rehearsal.ts`, `runRehearsal`, the schedule `backups.rehearse`, hourly look, one a week): the newest backup that opens is checked through, restored into the
+  scratch database with `pg_restore`, verified with `verifyRestored`, and the scratch database emptied again, whatever the outcome. It is recorded in
+  `backup_runs` (kind `rehearsal`), audited (`backups.rehearse`) and counted (`shade_backup_rehearsals_total`, `shade_backup_last_rehearsal_success_timestamp_seconds`). It runs only
+  where `SHADE_BACKUP_REHEARSAL_DATABASE_URL` is set; the address may not be the instance's own database (host, port and name, refused at start), and a scratch database
+  that holds anything when the rehearsal begins is refused and left as it was (SHADE empties only what it filled). The deployment template ships `postgres-rehearsal`
+  (a second small Postgres, its own volume; password `REHEARSAL_POSTGRES_PASSWORD` or the instance's) and sets the address for the worker. **SHADE's own database user is
+  the image's bootstrap user of the first Postgres, a superuser (unchanged); the scratch database is on a server of its own, so it needs no `CREATEDB` there either.** Moving the first Postgres
+  to a user without superuser rights is a change of the template that this step leaves alone.
+- **Backup before migrations** (point 5; `apps/api/src/bootstrap/backups.ts`, `backupBeforeMigrating`, called from `bootstrap/start.ts` before `runMigrations` on the admin
+  container): taken when the image carries migrations the database lacks and the database holds some, named `backup-<time>-from-<last migration number>`,
+  reason `migration`. It keeps no record in `backup_runs` and no audit entry: those tables may be among the migrations about to run. When it fails, start-up throws
+  ("The backup before the migrations failed, so they were not applied: … Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false"), so the container stops with the reason.
+  `SHADE_BACKUP_BEFORE_MIGRATE` is true by default where backups are set up. The template gives the admin the `SHADE_BACKUP_*` settings too.
+- **Settable** (points 1 and 4): an admin saves the cron and how many are kept in the Backups card (`PATCH /api/backups`, `settings.update`, audited; stored in `provider_settings` under `backups`).
+  The environment's values are the defaults. For the cron to be changeable, `backups.run` is no longer a cron schedule: every 5 minutes it looks whether the cron's time came since the last
+  backup began (or since the worker started), in `SHADE_BACKUP_TIME_ZONE` or the site's time zone, and takes one then, with the retention saved at that moment; several missed
+  times make one backup.
+- **Alert** (point 8): `backups.check` also raises the `backups` alert for a rehearsal that failed within the last 20 minutes (once per failure, not for the week until the next).
+- **Admin**: the Backups card on Settings (`features/backups/admin/components/BackupSettings.vue`, texts in `admin/locales/{en,nl}.json`, `GET /api/backups`): when the last good backup and rehearsal
+  were, how the last of each ended, the last 20 runs, and the form. There is no "Back up now": the admin container has no worker and a run on demand needs the queue; a next step if wanted.
+- **S3 client** (0037): `getStream` for reading a part without holding it; a request may set its own time limit (a part of an upload 5 minutes, a stream being read 6 hours; the
+  30 seconds of the other requests stay).
+- **Tests**: `shade/test/features/backups/server/{rehearsal,settings}.test.ts` (real Postgres; a bucket in memory and a dump of every table's rows as JSON that a sink rebuilds
+  with the real migrations, since the machine had no `pg_dump`, `pg_restore` or Docker build), `apps/api/test/console/restore.test.ts`, `bootstrap/backups.migrate.test.ts`, `pipeInto` and the rehearsal settings
+  in `bootstrap/backups.test.ts` and `config.backups.test.ts`, the deployment template's test, and the Playwright spec `e2e/tests/backups.spec.ts`.
+  Of the threat model: a tampered backup, a restore over a live database, a restore bringing back erased data (the erasures are listed) and the rehearsal reaching the live database
+  each have tests; the last by the configuration's refusal and the scratch database's emptiness check. **Not run**: `pg_dump`/`pg_restore` against a real database and the Dockerfile.
+
+The three steps, as they stand:
+
+1. **Built**: the backup engine (above, step 1).
+2. **Built**: restore, rehearsal, the backup before migrations and the admin card (this section).
+3. **Next: what remains**: the media keys an S3 instance's backup refers to (point 2); a button to back up now; side containers ([0002](0002-an-instance-anywhere-docker-runs.md) point 9); handing a client who leaves the latest backup and its key (point 9) as one command; moving the instance's own database user off superuser; and the runs by hand against AWS S3, R2 and RustFS of `pnpm s3:check`.
 
 ## Revisit when
 - A client needs less than a day of possible loss: then point-in-time recovery.

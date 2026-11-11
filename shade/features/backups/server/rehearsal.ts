@@ -1,0 +1,85 @@
+import { eq } from 'drizzle-orm'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { Database } from '../../../kernel/db/index.ts'
+import { log } from '../../../kernel/log.ts'
+import { metrics } from '../../../kernel/metrics.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { scrub } from '../../../kernel/scrub.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import type { BackupManifest } from '../shared/backups.ts'
+import { backupRuns } from './backup-runs.sql.ts'
+import { emptyDatabase, isDatabaseEmpty, listBackups, restoreBackup, verifyRestored, type RestoreSource, type RestoredChecks, type RestoreSinks } from './restore.ts'
+
+/*
+ * The restore rehearsal (decision 0035 point 7): the latest good backup restored into a scratch database the operator
+ * provides, and checked: the manifest's hashes (every part is read through before anything is restored), the migrations it
+ * lists, each table's rows and a sample of private files read back with the hash they were stored with. Then the scratch
+ * database is emptied again. Nothing in it is served, and nothing ever touches the live database but the record of the run.
+ */
+
+const rehearsalsTotal = metrics.counter({
+  name: 'shade_backup_rehearsals_total',
+  help: 'Restore rehearsals started on this worker by outcome: ok or failed.',
+  labels: { outcome: ['ok', 'failed'] }
+})
+const lastRehearsal = metrics.gauge({
+  name: 'shade_backup_last_rehearsal_success_timestamp_seconds',
+  help: 'When the last good restore rehearsal on this worker finished (Unix time); 0 before the first.'
+})
+
+const ERROR_CHARS = 500
+
+export interface RehearsalOptions {
+  /** The API's own pool: the record of the run. */
+  db: Database
+  /** The scratch database's connection. It must be a database of its own, empty. */
+  scratch: Database
+  source: RestoreSource
+  /** Restores the database part into the scratch database (`pg_restore`, in the API). */
+  restoreDatabase: RestoreSinks['database']
+  migrations: RestoredChecks['migrations']
+  now?: () => Date
+  signal?: AbortSignal
+}
+
+/**
+ * Rehearses the restore of the newest backup that opens. Returns what it checked, or null when the target holds no
+ * backup yet (nothing to rehearse, nothing recorded). A failure is recorded, logged and thrown. Needs `settings.update`
+ * (the system runs it).
+ */
+export async function runRehearsal(ctx: ServiceContext, options: RehearsalOptions): Promise<{ backupId: string, tables: number } | null> {
+  assertCan(ctx.actor, 'settings.update')
+  const { db, scratch, source, signal } = options
+  const now = options.now ?? (() => new Date())
+  const newest = (await listBackups(source, signal)).find(backup => backup.manifest)
+  if (!newest?.manifest) return null
+  const manifest: BackupManifest = newest.manifest
+
+  const [run] = await db.insert(backupRuns).values({ kind: 'rehearsal', backupId: manifest.id, startedAt: now() }).returning({ id: backupRuns.id })
+  // Never emptied unless it was empty when the rehearsal began: what is in it is not ours.
+  let owned = false
+  try {
+    if (!await isDatabaseEmpty(scratch)) throw new Error('The scratch database for restore rehearsals is not empty: it must be a database of its own, and SHADE empties it only after it filled it')
+    owned = true
+    await restoreBackup(source, manifest.id, { database: options.restoreDatabase }, signal)
+    const { problems, tables } = await verifyRestored(scratch, manifest, { migrations: options.migrations })
+    if (problems.length) throw new Error(`The restored database does not match the backup: ${problems.slice(0, 5).join('; ')}${problems.length > 5 ? `; and ${problems.length - 5} more` : ''}`)
+    await db.transaction(async (tx) => {
+      await tx.update(backupRuns).set({ outcome: 'ok', tables, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
+      await recordAudit(tx, ctx, { action: 'backups.rehearse', targetType: 'backup', targetId: manifest.id, summary: `Restored backup ${manifest.id} into the scratch database and checked it`, meta: { tables, files: manifest.files.length } })
+    })
+    rehearsalsTotal.inc({ outcome: 'ok' })
+    lastRehearsal.set(undefined, now().getTime() / 1000)
+    log.info(`restore rehearsal of ${manifest.id} passed: ${tables} tables`)
+    return { backupId: manifest.id, tables }
+  } catch (error) {
+    rehearsalsTotal.inc({ outcome: 'failed' })
+    const message = scrub(error instanceof Error ? error.message : 'The rehearsal failed', ERROR_CHARS)
+    await db.update(backupRuns).set({ outcome: 'failed', error: message, finishedAt: now() }).where(eq(backupRuns.id, run!.id))
+      .catch((cause: unknown) => log.error('could not record the failed rehearsal', { error: cause }))
+    log.error(`restore rehearsal of ${manifest.id} failed: ${message}`)
+    throw error
+  } finally {
+    if (owned) await emptyDatabase(scratch).catch((cause: unknown) => log.error('could not empty the scratch database after the rehearsal', { error: cause }))
+  }
+}
