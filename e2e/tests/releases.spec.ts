@@ -17,6 +17,8 @@ async function addToRelease(page: Page, name: string, isNew: boolean) {
   }
   await dialog.getByRole('button', { name: 'Add to release' }).click()
   await expect(page.getByTestId('release-add')).toHaveAccessibleName(`In release: ${name}`)
+  // And beside the publish bar, as a link to the release (UI review 5d).
+  await expect(page.getByTestId('release-chip')).toHaveText(`In release: ${name}`)
 }
 
 test('pages and an entry added to a release go live together', async ({ page }) => {

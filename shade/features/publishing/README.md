@@ -118,7 +118,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `GET|PUT|DELETE /api/releases/:id`, `POST /api/releases/:id/items`, `DELETE /api/releases/:id/items/:itemId`,
     `POST /api/releases/:id/publish` (`controllers/releases.ts`);
   - admin: `admin/pages/releases/index.vue` and `[id].vue` (the schedule through `PublishSchedule` with
-    `publishOnly`), `admin/components/ReleaseAdd.vue` (Inspector *Page* tab, `block`; the entry editor's bar).
+    `publishOnly`), `admin/components/ReleaseAdd.vue` (Inspector *Page* tab, `block`; the entry editor's bar) and
+    `admin/components/ReleaseChip.vue` (the open release as a link beside the entry editor's publish bar; one request with
+    `ReleaseAdd`, the same `useFetch` key).
 
 ### Tests
 
