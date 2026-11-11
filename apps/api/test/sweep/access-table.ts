@@ -27,6 +27,7 @@ export type Actor = typeof ACTORS[number]
 
 const TABLE = `
 route                                                              anonymous user editor custom read build data data-read data-custom mcp mcp-admin automation admin
+DELETE /api/dashboard/layout                                       401       401  200    200    401  401   401  401       401         401 401       403        200
 DELETE /api/collections/:slug/:id                                  401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/collections/:slug/:id#pages                            401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/forms/:id/plugins/:plugin                              401       401  403    403    401  401   401  401       401         401 401       403        404
@@ -124,6 +125,7 @@ GET /api/releases                                                  401       401
 GET /api/releases/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/releases/for                                              401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/releases/for#pages                                        401       401  200    403    401  401   401  401       401         401 401       403        200
+GET /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
 GET /api/retention                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/retention/preview                                         401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/reviews                                                   401       401  200    200    401  401   401  401       401         401 401       200        200
@@ -298,6 +300,7 @@ PUT /api/account/locale                                            401       401
 PUT /api/account/profile                                           401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404        404
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
+PUT /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
 PUT /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/errors/:id/resolved                                       401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/forms/:id/submissions/:submission/read                    401       401  404    403    401  401   401  401       401         401 401       403        404

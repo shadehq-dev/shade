@@ -239,7 +239,7 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
  */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
+  'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin', 'dashboard',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
   // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23). `uploads` keeps
   // its old name in the admin API (decision 0004 point 18).

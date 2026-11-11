@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import type { CollectionConfig } from '@shadestack/core/collections'
-import type { AdminPartKind, PluginPackageAdmin, PluginWidgetSize } from '@shadestack/core/schema'
+import type { AdminPartKind, FieldDescriptor, PluginPackageAdmin, PluginWidgetSize } from '@shadestack/core/schema'
 import { parts as devParts } from '#build/shade-dev-plugin-parts.mjs'
 import type { ClientPluginCollections, ClientPluginParts, ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
@@ -13,7 +13,13 @@ export interface PluginPartItem {
   label: string
   /** The action an editor needs to see it; settings sections need `plugins.manage`. */
   requires: string
+  /** A widget's default size on the dashboard (decision 0038); `wide` for the others. */
   size: PluginWidgetSize
+  /** A widget's: what it shows, the sizes it may take, whether it is in the default layout, its settings' fields. */
+  description?: string
+  sizes?: PluginWidgetSize[]
+  inDefault?: boolean
+  settings?: FieldDescriptor[]
   collections: string[]
   /** Loads its component: a server package's compiled module, or a development plugin's file. */
   load: () => Promise<Component>
@@ -56,12 +62,12 @@ export function usePluginContributions() {
     ...fromDevelopment(config.pluginParts as ClientPluginParts[]).flatMap(plugin => [
       ...plugin.widgets.map(widget => ({ plugin: plugin.plugin, kind: 'widget' as const, ...widget, collections: [], load: devPart(plugin.plugin, 'widget', widget.id) })),
       ...plugin.panels.map(panel => ({ plugin: plugin.plugin, kind: 'panel' as const, ...panel, size: 'small' as const, load: devPart(plugin.plugin, 'panel', panel.id) })),
-      ...plugin.settings.map(section => ({ plugin: plugin.plugin, kind: 'settings' as const, ...section, requires: 'plugins.manage', size: 'large' as const, collections: [], load: devPart(plugin.plugin, 'settings', section.id) }))
+      ...plugin.settings.map(section => ({ plugin: plugin.plugin, kind: 'settings' as const, ...section, requires: 'plugins.manage', size: 'wide' as const, collections: [], load: devPart(plugin.plugin, 'settings', section.id) }))
     ]),
     ...(packages.value ?? []).flatMap(pkg => [
-      ...pkg.widgets.map(widget => ({ plugin: pkg.name, kind: 'widget' as const, id: widget.id, label: widget.label, requires: widget.requires, size: widget.size, collections: [], load: importModule(widget.module) })),
+      ...pkg.widgets.map(({ module, ...widget }) => ({ plugin: pkg.name, kind: 'widget' as const, ...widget, collections: [], load: importModule(module) })),
       ...pkg.panels.map(panel => ({ plugin: pkg.name, kind: 'panel' as const, id: panel.id, label: panel.label, requires: panel.requires, size: 'small' as const, collections: panel.collections, load: importModule(panel.module) })),
-      ...pkg.settings.map(section => ({ plugin: pkg.name, kind: 'settings' as const, id: section.id, label: section.label, requires: 'plugins.manage', size: 'large' as const, collections: [], load: importModule(section.module) }))
+      ...pkg.settings.map(section => ({ plugin: pkg.name, kind: 'settings' as const, id: section.id, label: section.label, requires: 'plugins.manage', size: 'wide' as const, collections: [], load: importModule(section.module) }))
     ])
   ])
 

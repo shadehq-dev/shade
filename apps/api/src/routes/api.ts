@@ -22,6 +22,7 @@ import * as pluginTrust from '../http/controllers/plugin-trust.ts'
 import * as pluginHealth from '../http/controllers/plugin-health.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
 import * as retention from '../http/controllers/retention.ts'
+import * as dashboard from '../http/controllers/dashboard.ts'
 import * as frontends from '../http/controllers/frontends.ts'
 import * as releases from '../http/controllers/releases.ts'
 import * as reviews from '../http/controllers/reviews.ts'
@@ -304,6 +305,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id', webhooks.destroy)
     .get('/:id/deliveries', webhooks.deliveries)
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
+
+  // Dashboard layouts (decision 0038): the signed-in team member's own, and the instance default.
+  api.get('/dashboard/layout', dashboard.show)
+    .put('/dashboard/layout', dashboard.update)
+    .delete('/dashboard/layout', dashboard.reset)
 
   api.get('/retention', retention.show)
     .patch('/retention', retention.update)

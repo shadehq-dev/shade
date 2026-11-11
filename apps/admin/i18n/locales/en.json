@@ -119,6 +119,12 @@
       "actions": {
         "mediaLibrary": "Media library",
         "formSubmissions": "Form submissions"
+      },
+      "modules": {
+        "greeting": {
+          "label": "Greeting",
+          "description": "A greeting and your quick actions: the media library, form submissions."
+        }
       }
     },
     "error": {

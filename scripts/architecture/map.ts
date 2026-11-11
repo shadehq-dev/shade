@@ -73,6 +73,8 @@ export const PARTS: Record<string, Part> = {
   // Payments it delivers missed statuses of; the calendars and the user roles' memberships (decision 0011)
   // of a plugin it backs up and removes.
   'plugin-manager': { layer: 'management', uses: ['payments', 'calendars', 'users'], role: 'installing and switching plugins' },
+  // Dashboard layouts (decision 0038): each team member's own and the instance default; checks plugin widgets' settings.
+  'dashboard': { layer: 'management', uses: ['plugin-manager'], role: 'dashboard layouts: the modules each team member and the instance show, with their sizes and settings' },
   // The client's services (decision 0024): their declarations, an admin's approval and a token each.
   'services': { layer: 'management', role: 'the client\'s services: their declarations, approval and tokens, the host, calls and their personal data' },
 

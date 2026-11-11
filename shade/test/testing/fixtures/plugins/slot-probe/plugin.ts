@@ -63,7 +63,7 @@ export default definePlugin({
     widgets: [
       { id: 'everyone', label: 'slotProbe.widgets.everyone', file: 'admin/EveryoneWidget.vue', requires: 'content.read', size: 'medium' },
       { id: 'admins', label: 'slotProbe.widgets.admins', file: 'admin/AdminsWidget.vue', requires: 'slot-probe.read' },
-      { id: 'broken', label: 'slotProbe.widgets.broken', file: 'admin/BrokenWidget.vue', requires: 'content.read', size: 'large' }
+      { id: 'broken', label: 'slotProbe.widgets.broken', file: 'admin/BrokenWidget.vue', requires: 'content.read', size: 'wide' }
     ],
     panels: [
       { id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['forms'], requires: 'slot-probe.read' },
