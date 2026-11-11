@@ -160,4 +160,10 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
   it('defines a queue once', () => {
     expect(() => defineQueue({ ...probe })).toThrow('The queue test.probe is registered twice')
   })
+
+  it('refuses a finished job without an outcome (check violation)', async () => {
+    const insert = test.db.insert(tables.queueOutbox).values({ queue: 'test.probe', payload: {}, finishedAt: new Date() })
+    await expect(insert).rejects.toMatchObject({ cause: { code: '23514' } })
+    await test.db.insert(tables.queueOutbox).values({ queue: 'test.probe', payload: {}, finishedAt: new Date(), outcome: 'done' })
+  })
 })
