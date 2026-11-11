@@ -22,7 +22,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
     checked before anything else: kept as uploaded, metadata and all (decision 0005, 7 November 2026).
   - `server/files/`: the `files` port's drivers (`FilesDriver`: `put`, `get`, `delete`, `exists`, `url`; was
-    `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (which imports the AWS SDK on its first call, not with core),
+    `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (its four calls with `fetch`, signed by `s3-signing.ts`: Signature Version 4 with `node:crypto`, decision 0037; `pnpm s3:check` runs it against a real bucket),
     on the service context as `ctx.files`. The driver is chosen
     in `apps/api/src/bootstrap/files.ts`, used by `runtime.ts`; config in
     `apps/api/src/config.ts`.

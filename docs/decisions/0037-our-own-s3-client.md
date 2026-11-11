@@ -1,6 +1,6 @@
 # 0037 — Our own S3 client
 
-**Status: Accepted** (11 November 2026; proposed 10 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0005](0005-collections-fields-languages-and-media.md) (media
+**Status: Accepted** (11 November 2026; proposed 10 November 2026), **built** the same day. Dimitri answered its questions on 11 November 2026. Builds on [0005](0005-collections-fields-languages-and-media.md) (media
 storage behind `FilesDriver`; S3 through `@aws-sdk/client-s3`) and
 [0035](0035-backups-with-a-tested-restore.md) (point 1, backups uploaded with the same S3 client). Once accepted, it
 amends [0005](0005-collections-fields-languages-and-media.md) (the S3 point, its rejected alternative "our own S3
@@ -84,6 +84,16 @@ service.
   so a streamed dump goes to S3 without a temporary file or a 5 GB cap.
 - A scripted check against AWS S3 and Cloudflare R2, beside the RustFS one, run by hand with Dimitri's keys before
   merging and after changes to the client.
+
+## As built (11 November 2026)
+- `files/s3-signing.ts` (`signS3Request`, `uriEncode`) and `files/s3.ts` (`createS3Files`, its options as before plus an
+  injected `fetch` for tests). The signer matches AWS's published Signature Version 4 example for S3 (GET Object with a
+  range) to the byte; the driver's tests check every request's signature with the signer's own maths, the retries (503
+  and 429 tried again, a 403 never) and the addresses (path-style, virtual-hosted, AWS by region).
+- `pnpm s3:check` (`scripts/s3-check.ts`): put, read, check and delete one object under `shade-s3-check/`, and a refused
+  signature, with the `STORAGE_S3_*` settings. **Not yet run against AWS S3, Cloudflare R2 or RustFS**: no keys or
+  server on the machine that built it; Dimitri runs it (answer 3). No instance stores its media in S3 yet.
+- `@aws-sdk/client-s3` is gone from `shade/package.json` and the lockfile. Multipart upload comes with backups (0035).
 
 ## Revisit when
 - SHADE needs much more of S3 (presigned uploads from the browser, listing, lifecycle rules, object versioning): then
