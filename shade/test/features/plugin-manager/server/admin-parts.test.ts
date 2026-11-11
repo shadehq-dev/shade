@@ -47,7 +47,7 @@ afterEach(() => resetPermissions())
 describe('the admin slot (decision 0009)', () => {
   it('takes widgets, panels, settings sections and a sidebar group of the plugin’s own', () => {
     expect(() => validatePlugin(withAdmin({
-      widgets: [widget, { ...widget, id: 'site', requires: 'content.read', size: 'large' }],
+      widgets: [widget, { ...widget, id: 'site', requires: 'content.read', size: 'wide' }],
       panels: [panel, { ...panel, id: 'more', requires: 'collections.forms.update', collections: ['forms'] }],
       settings: [section],
       sidebar: { group: { label: 'Slot test', icon: 'i-lucide-box' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read' }] },
@@ -189,7 +189,7 @@ describe('the admin parts the server knows of', () => {
     const as = (actor: Actor | null): ServiceContext => ({ actor } as ServiceContext)
     const admin = pluginPackagesAdmin(as({ id: 'a', role: 'admin', name: 'Ada' }), loaded)[0]!
     expect(admin.widgets.map(part => part.id)).toEqual(['everyone', 'admins', 'broken'])
-    expect(admin.widgets[0]).toEqual({ id: 'everyone', label: 'slotProbe.widgets.everyone', requires: 'content.read', size: 'medium', module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/EveryoneWidget.mjs' })
+    expect(admin.widgets[0]).toEqual({ id: 'everyone', label: 'slotProbe.widgets.everyone', requires: 'content.read', size: 'medium', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/EveryoneWidget.mjs' })
     expect(admin.panels[0]).toEqual({ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['forms'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' })
     expect(admin.panels.map(part => part.id)).toEqual(['facts', 'broken'])
     expect(admin.settings.map(part => part.id)).toEqual(['general', 'broken'])
@@ -209,7 +209,8 @@ describe('the admin parts the server knows of', () => {
   it('gives a plugin without a group of its own none, and every part a default size', () => {
     expect(adminPartsView({ sidebar: [], widgets: [widget] as never }, file => file, true)).toEqual({
       sidebarGroup: null,
-      widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', module: 'admin/Counts.vue' }],
+      // A module's defaults (decision 0038): every size, in the default layout, no settings.
+      widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: 'admin/Counts.vue' }],
       panels: [],
       settings: []
     })

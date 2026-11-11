@@ -1,0 +1,29 @@
+# Dashboard layouts
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+What the dashboard's modules and layouts are (decision 0038): a list of modules, each with a size and settings, an
+instance default that admins set and a layout of each team member on top of it.
+
+## Code
+
+- Shared: `shade/features/dashboard/shared/dashboard.ts`: `DashboardModule`, `SaveDashboardLayoutInput`,
+  `DashboardLayoutView`, `DASHBOARD_SIZES` (`small`, `medium`, `wide`) and `MAX_DASHBOARD_MODULES` (24).
+- Table: `shade/features/dashboard/server/dashboard.sql.ts`: `dashboard_layouts` (migration `0032_dashboard_layouts`):
+  one row per team member (`owner_id`, cascade) and at most one without an owner, the instance default.
+- Services: `shade/features/dashboard/server/dashboard.ts`: `getDashboardLayout` (own, else the default, else
+  `built-in` with no modules, which the admin builds from the modules it knows), `saveDashboardLayout` and
+  `resetDashboardLayout`. Only a team member in person: FORBIDDEN for tokens, plugins, services and the system. The
+  default (`scope: 'default'`) needs `settings.update`. Core modules (`core:*`) take no settings; an installed plugin's
+  widget settings are checked against its fields (`settingsSchema`, plugin manager's front door); modules of plugins
+  that are not installed are kept as they are. Audited as `dashboard.update` and `dashboard.reset`, target type
+  `dashboard`, target id the member's id or `default`.
+- API: `GET`, `PUT` and `DELETE /api/dashboard/layout` (`?scope=own|default` on delete),
+  `apps/api/src/http/controllers/dashboard.ts`.
+
+## Tests
+
+- `shade/test/features/dashboard/server/dashboard.test.ts` (Postgres): the built-in layout, own and default layouts,
+  permissions, fallbacks and reset, other members' layouts, the limit of 24 modules, module ids, settings of core and
+  plugin modules, and who may call at all.

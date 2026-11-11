@@ -15,7 +15,8 @@ import type { PluginTrust } from '../../../kernel/plugins/trust.ts'
 import { setPluginSwitch } from '../../../kernel/plugins/switch.ts'
 import { openSealed } from '../../../kernel/vault.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { type FieldDescriptor, buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared/index.ts'
+import { getCollection } from '../../entries/shared/index.ts'
+import { settingsSchema } from './settings-schema.ts'
 import { resolveModel } from '../../entries/server/index.ts'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins.ts'
 import type { UntrustedPluginInfo } from '../shared/untrusted.ts'
@@ -64,9 +65,6 @@ export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[
 }
 
 const secretNames = (plugin: ShadePlugin) => new Set(plugin.settings?.secrets ?? [])
-
-const settingsSchema = (fields: readonly FieldDescriptor[], mode: 'draft' | 'publish' | 'patch') =>
-  buildEntrySchema({ slug: 'plugin-settings', labels: { singular: 'Settings', plural: 'Settings' }, fields } as unknown as CollectionConfig, mode)
 
 /** The settings as the plugin's fields see them, with set secrets as a placeholder (to check completeness). */
 function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {

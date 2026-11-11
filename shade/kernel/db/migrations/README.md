@@ -38,6 +38,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0029_team_automation_tokens` | Adds the token kind `automation` (its actions in `api_tokens.actions`, as a service token's) | An admin's trusted scripts, such as the workspace's `pnpm site:content`, use the admin API with a token that acts as the admin, limited to the actions chosen for it and always expiring (decision 0006 point 12, roadmap item 9) |
 | `0030_forms_radio_field` | Lets a form field's `type` be `radio` (`forms_fields_type_check`) | A choice shown as radio buttons in a fieldset, beside the list (`select`), for SHADE's own site (roadmap step 9) |
 | `0031_providers_settings_renamed` | Renames `capability_settings` to `provider_settings`, with its keys; the rows stay. Rewrites the target type `service` of the audit entries of a settings change (`settings.update`) to `provider`. Tested in `test/migrations/providers-migration.test.ts` | The capability registry is the provider registry, `features/providers`, and its settings are provider settings (naming pull request 14, decision 0004 point 18) |
+| `0032_dashboard_layouts` | Adds `dashboard_layouts` (a team member's own layout, or the instance default as the one row without an owner; the modules as JSON) | Dashboard modules: each member arranges their dashboard on top of the default admins set (decision 0038) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the

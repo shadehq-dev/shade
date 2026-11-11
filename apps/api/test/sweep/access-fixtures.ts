@@ -155,6 +155,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'PUT /api/releases/:id': { body: { name: 'Sweep' } },
   'GET /api/releases/for': { query: { collection: POSTS, id: ID } },
   'POST /api/releases/:id/items': { body: { collection: POSTS, id: ID } },
+  'PUT /api/dashboard/layout': { body: { modules: [], scope: 'own' } },
+  'DELETE /api/dashboard/layout': { query: { scope: 'own' } },
   'PATCH /api/retention': { body: { days: {} } },
   'GET /api/reviews/for': { query: { collection: POSTS, id: ID } },
   'POST /api/reviews': { body: { collection: POSTS, id: ID } },

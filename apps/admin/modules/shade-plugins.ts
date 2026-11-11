@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { Nuxt } from 'nuxt/schema'
 import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadestack/core/schema'
+import type { PluginWidgetView } from '@shadestack/core/schema'
 import { cachedPlugin, DEV_PLUGINS_CACHE_VERSION, filesToStamp, installRecord, readDevPluginsCache, stampsOf, writeDevPluginsCache, type CachedDevPlugin } from './shade-plugins/dev-plugins-cache.ts'
 import { ADMIN_LOCALES } from './shade-features.ts'
 
@@ -44,7 +45,7 @@ export interface ClientPluginSidebarEntry {
  */
 export interface ClientPluginParts {
   plugin: string
-  widgets: { id: string, label: string, requires: string, size: 'small' | 'medium' | 'large' }[]
+  widgets: Omit<PluginWidgetView, 'module'>[]
   panels: { id: string, label: string, requires: string, collections: string[] }[]
   settings: { id: string, label: string }[]
 }

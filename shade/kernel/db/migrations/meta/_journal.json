@@ -225,6 +225,13 @@
       "when": 1794002745182,
       "tag": "0031_providers_settings_renamed",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794377664007,
+      "tag": "0032_dashboard_layouts",
+      "breakpoints": true
     }
   ]
 }

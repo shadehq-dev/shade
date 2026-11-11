@@ -119,6 +119,12 @@
       "actions": {
         "mediaLibrary": "Mediabibliotheek",
         "formSubmissions": "Formulierinzendingen"
+      },
+      "modules": {
+        "greeting": {
+          "label": "Begroeting",
+          "description": "Een begroeting en je snelle acties: de mediabibliotheek, formulierinzendingen."
+        }
       }
     },
     "error": {

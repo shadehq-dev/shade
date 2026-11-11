@@ -1,26 +1,17 @@
 <script setup lang="ts">
+import type { DashboardLayoutView } from '@shadestack/core/schema'
+
 const { t } = useI18n()
 
 useSeoMeta({ title: () => t('app.dashboard.title') })
 
-const can = useCan()
-const { user } = useSession()
-
 /**
- * Overview for editors: a greeting, quick actions, and the plugins' cards (PluginWidgets, decision 0009): the website
- * plugin's pages waiting to be published and its site's builds among them (decision 0013).
+ * The dashboard (decision 0038): the editor's layout of modules (their own, else the instance's default, else the
+ * built-in one: the greeting, then every module in the default layout), on a 12-column grid.
  */
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  const part = hour < 12 ? t('app.dashboard.greeting.morning') : hour < 18 ? t('app.dashboard.greeting.afternoon') : t('app.dashboard.greeting.evening')
-  const first = user.value?.name.split(' ')[0]
-  return first ? t('app.dashboard.greeting.withName', { greeting: part, name: first }) : part
-})
-
-const quickActions = computed(() => [
-  { label: t('app.dashboard.actions.mediaLibrary'), icon: 'i-lucide-image', to: '/media', show: can('media.read') },
-  { label: t('app.dashboard.actions.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', show: can('collections.forms.read') }
-].filter(action => action.show))
+const { data: layout } = await useFetch<DashboardLayoutView>('/api/dashboard/layout', { key: 'dashboard:layout' })
+const { builtIn, resolve } = useDashboardModules()
+const items = computed(() => resolve(layout.value && layout.value.source !== 'built-in' ? layout.value.modules : builtIn.value))
 </script>
 
 <template>
@@ -35,29 +26,7 @@ const quickActions = computed(() => [
 
     <template #body>
       <AdminPage width="wide">
-        <div>
-          <h1 class="text-xl font-semibold text-highlighted">
-            {{ greeting }}
-          </h1>
-          <p class="text-sm text-muted">
-            {{ t('app.dashboard.intro') }}
-          </p>
-        </div>
-
-        <div v-if="quickActions.length" class="flex flex-wrap gap-2">
-          <UButton
-            v-for="action in quickActions"
-            :key="action.label"
-            :label="action.label"
-            :icon="action.icon"
-            :to="action.to"
-            color="neutral"
-            variant="outline"
-          />
-        </div>
-
-        <!-- The plugins' cards (decision 0009), each on its own: a failing one leaves the rest working. -->
-        <PluginWidgets />
+        <DashboardModules :items="items" />
       </AdminPage>
     </template>
   </UDashboardPanel>

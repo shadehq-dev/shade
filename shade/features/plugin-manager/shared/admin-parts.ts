@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import type { FieldDescriptor } from '../../../fields/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import type { PluginAction } from '../../../kernel/plugins/define.ts'
 
@@ -49,21 +50,35 @@ export interface PluginSidebarGroup {
   icon?: string
 }
 
-/** How wide a dashboard card is: a third, two thirds or the whole width of the dashboard (on wide screens). */
-export const WIDGET_SIZES = ['small', 'medium', 'large'] as const
+/**
+ * How wide a dashboard module is on a 12-column grid (decision 0038): `small` 4 columns, `medium` 6, `wide` 12; on
+ * narrow screens every module takes the full width.
+ */
+export const WIDGET_SIZES = ['small', 'medium', 'wide'] as const
 export type PluginWidgetSize = (typeof WIDGET_SIZES)[number]
 
-/** A card on the dashboard (decision 0009). Shown to editors who may perform `requires`, while the plugin is on. */
+/**
+ * A dashboard module (decision 0038; decision 0009's widget). Shown to editors who may perform `requires`, while the
+ * plugin is on, where their dashboard's layout places it.
+ */
 export interface PluginWidget<N extends string = string> {
-  /** kebab-case, unique among the plugin's widgets. */
+  /** kebab-case, unique among the plugin's widgets; the module's id is `<plugin>:<id>`. */
   id: string
   /** The card's heading: a translation key from the plugin's admin texts, or plain text. */
   label: string
-  /** The card's .vue file, relative to the plugin's folder. It gets no props. */
+  /** What it shows, for the list it is added from (Customize): a translation key or plain text. */
+  description?: string
+  /** The card's .vue file, relative to the plugin's folder. It gets its settings as the prop `settings`. */
   file: string
   requires: PluginAction<N> | Action
-  /** `small` (the default), `medium` or `large`. */
+  /** Its default size: `small` (the default), `medium` or `wide`. */
   size?: PluginWidgetSize
+  /** The sizes it may take; all three when left out. */
+  sizes?: PluginWidgetSize[]
+  /** Whether it is in the built-in default layout; default true. */
+  inDefault?: boolean
+  /** Its own settings (which form, which period), filled in on the dashboard and kept with the layout. */
+  settings?: FieldDescriptor[]
 }
 
 /**
@@ -141,7 +156,18 @@ export const PluginAdminPart = z.strictObject({
     z.array(SidebarEntry).max(20),
     z.strictObject({ group: z.strictObject({ label: Label, icon: Icon.optional() }), entries: z.array(SidebarEntry).min(1).max(20) })
   ]).optional(),
-  widgets: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, size: z.enum(WIDGET_SIZES).optional() })).max(20).optional(),
+  widgets: z.array(z.strictObject({
+    id: Id,
+    label: Label,
+    description: Label.optional(),
+    file: VueFile,
+    requires: Requires,
+    size: z.enum(WIDGET_SIZES).optional(),
+    sizes: z.array(z.enum(WIDGET_SIZES)).min(1).max(3).optional(),
+    inDefault: z.boolean().optional(),
+    // Field descriptors, typed by the SDK; checked again where the settings are saved (dashboard.ts).
+    settings: z.array(z.looseObject({ kind: z.string().max(40), name: z.string().max(40) })).max(20).optional()
+  })).max(20).optional(),
   panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50) })).max(20).optional(),
   settings: z.array(z.strictObject({ id: Id, label: Label, file: VueFile })).max(10).optional()
 })
@@ -192,8 +218,13 @@ export function adminFilesOf(admin: PluginAdmin | undefined): string[] {
 export interface PluginWidgetView {
   id: string
   label: string
+  description?: string
   requires: string
+  /** Its default size. */
   size: PluginWidgetSize
+  sizes: PluginWidgetSize[]
+  inDefault: boolean
+  settings: FieldDescriptor[]
   module: string
 }
 
@@ -227,7 +258,17 @@ export interface PluginAdminPartsView {
 export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: string) => string, admin: boolean): PluginAdminPartsView {
   return {
     sidebarGroup: sidebarGroupOf(part),
-    widgets: (part?.widgets ?? []).map(widget => ({ id: widget.id, label: widget.label, requires: widget.requires, size: widget.size ?? 'small', module: moduleOf(widget.file) })),
+    widgets: (part?.widgets ?? []).map(widget => ({
+      id: widget.id,
+      label: widget.label,
+      ...(widget.description ? { description: widget.description } : {}),
+      requires: widget.requires,
+      size: widget.size ?? 'small',
+      sizes: widget.sizes ? [...widget.sizes] : [...WIDGET_SIZES],
+      inDefault: widget.inDefault ?? true,
+      settings: [...(widget.settings ?? [])],
+      module: moduleOf(widget.file)
+    })),
     panels: (part?.panels ?? []).map(panel => ({ id: panel.id, label: panel.label, requires: panel.requires, collections: [...panel.collections], module: moduleOf(panel.file) })),
     settings: admin ? (part?.settings ?? []).map(section => ({ id: section.id, label: section.label, module: moduleOf(section.file) })) : []
   }

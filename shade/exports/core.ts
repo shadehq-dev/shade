@@ -178,6 +178,7 @@ export { ServiceHostError, type HostedService, type HostedServiceStatus, type Pe
 export { liveChannel, sendLiveUpdate } from '../features/live/server/index.ts'
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer.ts'
 export * from '../features/retention/server/retention.ts'
+export * from '../features/dashboard/server/dashboard.ts'
 export * from '../features/consent/server/consent.ts'
 export * from '../features/privacy/server/privacy.ts'
 export * from '../features/errors/server/errors.ts'

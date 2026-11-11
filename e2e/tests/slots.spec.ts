@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 test('shows an admin the plugin’s cards, and a widget that throws leaves the dashboard working, its error in the log', async ({ page }) => {
   await page.goto('/')
-  const widgets = page.getByTestId('dashboard-widgets')
+  const widgets = page.getByTestId('dashboard-modules')
   await expect(widgets.getByTestId('slot-probe-everyone')).toHaveText('Shown to everyone who may read the site.')
   await expect(widgets.getByTestId('slot-probe-admins')).toHaveText('Shown to admins only.')
   await expect(widgets.getByTestId('widget-slot-probe-admins')).toContainText('For admins')
@@ -229,7 +229,8 @@ test('shows nothing of the plugin once it is off', async ({ page }) => {
   expect((await page.request.put('/api/plugins/catalog/slot-probe/enabled', { data: { enabled: false } })).ok()).toBe(true)
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-  await expect(page.getByTestId('dashboard-widgets')).toHaveCount(0)
+  await expect(page.getByTestId('dashboard-greeting')).toBeVisible()
+  await expect(page.getByTestId('dashboard-modules').locator('[data-testid^="widget-slot-probe"]')).toHaveCount(0)
   await page.goto('/plugin-settings/slot-probe')
   await expect(page.getByTestId('plugin-settings-form')).toBeVisible()
   await expect(page.getByTestId('slot-probe-settings')).toHaveCount(0)
