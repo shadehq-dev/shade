@@ -136,3 +136,6 @@ export function shrink(findings: Findings, baseline: Baseline): Baseline {
   const cycle = findings.cycle.filter(current => coveringCycle(baseline.cycle, current))
   return { layer: keep('layer'), door: keep('door'), cycle: cycle.sort() }
 }
+
+/** Why the baseline may not list an import past a front door (decision 0032 point 1): fix the import instead. */
+export const NO_DOOR_LINES = 'The baseline lists no imports past a front door and never will again (decision 0032, point 1): enter the part through its front door (index.ts, shared/index.ts, server/index.ts) or give it one.'

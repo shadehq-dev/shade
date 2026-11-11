@@ -5,7 +5,7 @@ front doors; point 7, inverting a dependency; points 8 and 9, the architecture t
 [0010](0010-services-shade-gives-plugins.md) (point 2, dormant until used; point 23, health per plugin). Once
 accepted, it amends [0004](0004-the-code-and-the-api.md) (points 6, 8 and 9, and a point on tables, the feature
 manifest and the switch) and [0019](0019-errors-alerts-and-security-testing.md) (point 7, a health rule for features)
-in the pull requests that build it. Nothing is built yet.
+in the pull requests that build it. Status of the build: point 1 built (11 November 2026); the rest is not built yet.
 
 ## Context
 Core's parts live in `shade/features/<name>/` and are entered through front doors (`index.ts`, `server/index.ts`,
@@ -121,6 +121,17 @@ plugin the sandbox's watchdog stops is switched off (`stopUntrustedPlugin`, audi
 - A paused optional feature's routes answer `UNAVAILABLE` (503, try again later); a feature that is off answers
   `NOT_FOUND`.
 - The feature manifest is a file of its own, `feature.ts`, apart from the plugin manifest part in `server/manifest.ts`.
+
+## As built: point 1 (11 November 2026)
+- The fields' server half moved to `fields/server/index.ts` (it was `fields/server.ts`; nothing else changed in it), a
+  front door by the existing rule; the textarea's `linesOf` is exported from `fields/index.ts`. The four imports in
+  `features/entries/server` use them.
+- Consent has `shared/index.ts` (the schemas) and `server/index.ts` (`publicConsentCategories`); forms and publishing
+  use those. `updateMedia` is exported from `media/server/index.ts` and `actorOf` from `team/server/index.ts` (moved to its own file, `team/server/actor.ts`: exporting it from `team.ts` closed an import cycle through the front door).
+- `baseline.json` has an empty `door` list. `check.ts` has `NO_DOOR_LINES`; the architecture test fails when the
+  baseline lists a door line or the code has a finding past a front door, and `pnpm architecture:baseline` (with or
+  without `--init`) refuses to run while there is one and never writes door lines. `layer` and `cycle` keep
+  their rules (they only shrink).
 
 ## Revisit when
 - A feature needs another's table for a report that can't be answered through services without a measured cost.

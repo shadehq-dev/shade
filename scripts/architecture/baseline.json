@@ -1,17 +1,5 @@
 {
   "layer": [],
-  "door": [
-    "features/ai/server/mcp/tools.ts -> features/media/server/media.ts",
-    "features/entries/server/filters.ts -> fields/server.ts",
-    "features/entries/server/mapping.ts -> fields/server.ts",
-    "features/entries/server/refs.ts -> fields/server.ts",
-    "features/entries/server/translations.ts -> fields/server.ts",
-    "features/entries/server/translations.ts -> fields/textarea/shared.ts",
-    "features/forms/server/forms.sql.ts -> features/consent/shared/consent.ts",
-    "features/forms/shared/forms.ts -> features/consent/shared/consent.ts",
-    "features/publishing/server/public.ts -> features/consent/server/consent.ts",
-    "features/publishing/server/schedules.ts -> features/team/server/team.ts",
-    "features/publishing/shared/public.ts -> features/consent/shared/consent.ts"
-  ],
+  "door": [],
   "cycle": []
 }

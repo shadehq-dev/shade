@@ -9,7 +9,7 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
 
 - One folder per kind: `shade/fields/<kind>/shared.ts` (descriptor, Zod schema, column plan, model checks, empty
   value, list cell), `server.ts` (row mapping, filter, references), `admin/` (component). Registries:
-  `shade/fields/shared.ts` (`FIELD_TYPES`, `isTranslatable`, `emptyValue`) and `shade/fields/server.ts`.
+  `shade/fields/shared.ts` (`FIELD_TYPES`, `isTranslatable`, `emptyValue`) and `shade/fields/server/index.ts`.
   Interfaces: `shade/fields/types.ts`, `shade/fields/server-types.ts`; what a field produces (columns, tables,
   schema modes) in `shade/fields/plan.ts` (decision 0005). The json field (`shade/fields/json`, decision 0005
   point 6a) holds a JSON value that the plugin registering its `check` decides
@@ -26,7 +26,7 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
   `Id` in `shade/kernel/common.ts`.
 - Admin: `apps/admin/app/components/field/FieldRenderer.vue`,
   `shade/features/entries/admin/components/EntryForm.vue`.
-- Adding a kind: a folder, its kind in `FIELD_KINDS`, one line in `fields/shared.ts` and `fields/server.ts`.
+- Adding a kind: a folder, its kind in `FIELD_KINDS`, one line in `fields/shared.ts` and `fields/server/index.ts`.
   Storage details and schema changes: [Collections](https://docs.shadehq.dev/developers/collections); folder layout:
   [Architecture](https://docs.shadehq.dev/developers/architecture).
 

@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { check, compare, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from '../../../scripts/architecture/check.ts'
+import { check, compare, NO_DOOR_LINES, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from '../../../scripts/architecture/check.ts'
 import { importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decision 0004, scripts/architecture/map.ts) held against every import in `shade/`.
- * What breaks them today is in baseline.json and may only shrink:
+ * What breaks them today is in baseline.json and may only shrink (imports past a front door: none, never; decision 0032):
  * - a new violation fails: fix it, or change the map in review;
  * - a fixed one that the baseline still lists fails too: run `pnpm architecture:baseline` to remove it.
  */
@@ -36,6 +36,12 @@ describe('SHADE’s architecture', () => {
     const found = movedParts(graph)
     expect(found, `The website's parts (${MOVED_PARTS.join(', ')}) are the website plugin's:\n${list(found)}`).toEqual([])
     for (const part of MOVED_PARTS) expect(PARTS[part], `map.ts maps "${part}"`).toBeUndefined()
+  })
+
+  // Decision 0032 point 1: the front-door baseline is zero and stays there, even if the rules change.
+  it('lists no import past a front door in the baseline', () => {
+    expect(baseline.door, [NO_DOOR_LINES, list(baseline.door)].join('\n')).toEqual([])
+    expect(findings.door, [NO_DOOR_LINES, list(findings.door)].join('\n')).toEqual([])
   })
 
   it('lists only what still breaks the rules in the baseline', () => {

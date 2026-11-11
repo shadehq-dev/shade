@@ -1,5 +1,5 @@
 // The fields part's front door for other parts (decision 0004): what a field is and the values fields hold.
-// Browser-safe: the shared half of the field type registry too; its server half (fields/server.ts) is not in here.
+// Browser-safe: the shared half of the field type registry too; its server half (fields/server/index.ts) is not in here.
 export * from './descriptor.ts'
 export * from './values.ts'
 export { fieldType, hasTranslatable, isTranslatable } from './shared.ts'
@@ -11,3 +11,5 @@ export { FIELD_CHECK_NAME, holdsJson, jsonValueType } from './json/shared.ts'
 export { findEntryLinks, findMediaReferences } from './references.ts'
 // Money in euros kept as cents (UI review 5e): how the admin shows and takes it.
 export { formatMoney, toCents, toEuros } from './money/shared.ts'
+// The non-empty lines of a `lines` textarea (entries translate them line by line).
+export { linesOf } from './textarea/shared.ts'

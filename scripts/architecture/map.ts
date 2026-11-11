@@ -1,7 +1,7 @@
 /*
  * The layer map of SHADE's core (`shade/`): every part, its layer, and what it may use (decision 0004). The
  * architecture test (architecture.test.ts) holds every import to it; what breaks it today is listed in baseline.json
- * and may only shrink.
+ * and may only shrink (imports past a front door: none may be listed, decision 0032).
  *
  * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
  * - The kernel uses nothing: the rest plugs into it.

@@ -7,7 +7,7 @@ import { settingsIn } from '../../settings/shared/index.ts'
 import { publicLanguage, readSiteSettings } from '../../settings/server/index.ts'
 import { getPublicMedia } from '../../media/server/index.ts'
 import { languagesOf, type PublishedLanguages } from '../../paths/server/index.ts'
-import { publicConsentCategories } from '../../consent/server/consent.ts'
+import { publicConsentCategories } from '../../consent/server/index.ts'
 import { PublishedSiteData } from '../shared/public.ts'
 import { matchPluginRead, pluginSiteParts, runAsReader } from './read-api.ts'
 
