@@ -1,4 +1,4 @@
-import { backgroundWorkStatus } from '@shadestack/core/services'
+import { backgroundWorkStatus, getBackupStatus } from '@shadestack/core/services'
 import type { Ctx } from '../env.ts'
 
 /**
@@ -7,3 +7,6 @@ import type { Ctx } from '../env.ts'
  * Never an error on `all`.
  */
 export const backgroundWork = async (c: Ctx) => c.json(await backgroundWorkStatus(c.var.ctx, { here: c.var.runtime.config.runsBackground }))
+
+/** When the last good backup and restore rehearsal were, for admins (GET /api/health/backups; decision 0035 point 8); `enabled` is false without SHADE_BACKUP_URL. */
+export const backups = async (c: Ctx) => c.json(await getBackupStatus(c.var.ctx, c.var.runtime.config.backups !== null))

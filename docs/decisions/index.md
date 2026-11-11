@@ -68,9 +68,9 @@ names keep the words they were written with.
 | [0032](0032-features-as-locked-boxes.md) | Features as locked boxes | Accepted (built) |
 | [0033](0033-logs-traces-and-metrics.md) | Logs, traces and metrics | Accepted; points 1 to 5 built, and the forwarding plugin |
 | [0034](0034-readiness-and-graceful-shutdown.md) | Readiness and graceful shutdown | Accepted |
-| [0035](0035-backups-with-a-tested-restore.md) | Backups with a tested restore | Accepted |
+| [0035](0035-backups-with-a-tested-restore.md) | Backups with a tested restore | Accepted; step 1 of 3 built (backups and multipart upload) |
 | [0036](0036-full-text-search-in-postgres.md) | Full-text search in Postgres | Accepted |
-| [0037](0037-our-own-s3-client.md) | Our own S3 client | Accepted |
+| [0037](0037-our-own-s3-client.md) | Our own S3 client | Accepted; built, with multipart upload |
 | [0038](0038-dashboard-modules.md) | Dashboard modules | Accepted |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the

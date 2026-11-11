@@ -34,14 +34,93 @@ const TIMEOUT_MS = 30_000
 const retryable = (status: number) => status === 429 || status >= 500
 
 /** S3's error code from an error body (`<Code>NoSuchBucket</Code>`), read with a pattern: no XML parser. */
-const errorCodeOf = (body: string) => /<Code>([A-Za-z0-9.]{1,64})<\/Code>/.exec(body)?.[1]
+export const errorCodeOf = (body: string) => /<Code>([A-Za-z0-9.]{1,64})<\/Code>/.exec(body)?.[1]
 
-class S3HttpError extends Error {
+export class S3HttpError extends Error {
   readonly status: number
   constructor(status: number, message: string) {
     super(message)
     this.status = status
   }
+}
+
+export interface S3RequestInit {
+  body?: Uint8Array
+  headers?: Record<string, string>
+  /** Query parameters (multipart upload, listing), signed with the request. */
+  query?: Record<string, string>
+  /** Aborts the request and its retries (a lost lease, a stopping worker). */
+  signal?: AbortSignal
+}
+
+/** What the media driver and the object client (`s3-objects.ts`) share: signed requests with their retries, and errors. */
+export interface S3Requester {
+  /** The key as stored: `prefix` in front, the key checked like local storage's. */
+  objectKey: (key: string) => string
+  /** The configured prefix with its trailing slash, or ''. */
+  prefix: string
+  /** One signed request, tried up to three times; the answer, whatever its status (the caller reads it). `key` null: the bucket itself. */
+  request: (method: string, key: string | null, action: string, init?: S3RequestInit) => Promise<Response>
+  /** An answer that isn't a success, as an error with the status and S3's code (HEAD has no body: the status only). */
+  fail: (response: Response, action: string, key: string) => Promise<never>
+}
+
+export function createS3Requester(options: S3FilesOptions): S3Requester {
+  const prefix = options.prefix ? options.prefix.replace(/^\/+|\/+$/g, '') + '/' : ''
+  const objectKey = (key: string) => `${prefix}${checkKey(key)}`
+  const send = options.fetch ?? fetch
+  const credentials = { accessKeyId: options.accessKeyId, secretAccessKey: options.secretAccessKey }
+
+  /** The address of an object, or of the bucket itself (an empty key). */
+  function addressOf(key: string, query: Record<string, string> = {}): URL {
+    const path = key.split('/').map(segment => uriEncode(segment, false)).join('/')
+    let url: URL
+    if (!options.endpoint) url = new URL(`https://${options.bucket}.s3.${options.region}.amazonaws.com/${path}`)
+    else {
+      const endpoint = new URL(options.endpoint)
+      const base = endpoint.pathname.replace(/\/+$/, '')
+      url = options.forcePathStyle
+        ? new URL(`${endpoint.protocol}//${endpoint.host}${base}/${uriEncode(options.bucket, false)}/${path}`)
+        : new URL(`${endpoint.protocol}//${options.bucket}.${endpoint.host}${base}/${path}`)
+    }
+    for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value)
+    return url
+  }
+
+  async function request(method: string, key: string | null, action: string, init: S3RequestInit = {}): Promise<Response> {
+    const url = addressOf(key === null ? '' : objectKey(key), init.query)
+    const { body, headers = {}, signal } = init
+    const named = key ?? 'the bucket'
+    let last: unknown
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+      signal?.throwIfAborted()
+      if (attempt > 1) await new Promise(resolve => setTimeout(resolve, 100 * 2 ** (attempt - 2)))
+      try {
+        const signed = signS3Request({ method, url, headers, ...(body ? { body } : {}), region: options.region, credentials })
+        const timeout = AbortSignal.timeout(TIMEOUT_MS)
+        const response = await send(url, { method, headers: signed, ...(body ? { body: body as BodyInit } : {}), signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+        if (retryable(response.status) && attempt < ATTEMPTS) {
+          await response.body?.cancel()
+          last = new S3HttpError(response.status, `S3 ${action} of "${named}" failed: ${response.status}`)
+          continue
+        }
+        return response
+      } catch (error) {
+        // Stopped on purpose: not tried again.
+        if (signal?.aborted) throw signal.reason
+        last = error
+      }
+    }
+    if (last instanceof S3HttpError) throw last
+    throw new Error(`S3 ${action} of "${named}" failed: ${last instanceof Error ? last.name : 'error'}`)
+  }
+
+  async function fail(response: Response, action: string, key: string): Promise<never> {
+    const code = response.body ? errorCodeOf(await response.text().catch(() => '')) : undefined
+    throw new S3HttpError(response.status, `S3 ${action} of "${key}" failed: ${response.status}${code ? ` ${code}` : ''}`)
+  }
+
+  return { objectKey, prefix, request, fail }
 }
 
 /**
@@ -59,59 +138,20 @@ class S3HttpError extends Error {
  * - Errors name the action, the key, the status and S3's error code; never the credentials or the request's headers.
  */
 export function createS3Files(options: S3FilesOptions): FilesDriver {
-  const prefix = options.prefix ? options.prefix.replace(/^\/+|\/+$/g, '') + '/' : ''
-  const objectKey = (key: string) => `${prefix}${checkKey(key)}`
-  const send = options.fetch ?? fetch
-  const credentials = { accessKeyId: options.accessKeyId, secretAccessKey: options.secretAccessKey }
-
-  /** The object's address, as the bucket is reached. */
-  function addressOf(key: string): URL {
-    const path = key.split('/').map(segment => uriEncode(segment, false)).join('/')
-    if (!options.endpoint) return new URL(`https://${options.bucket}.s3.${options.region}.amazonaws.com/${path}`)
-    const endpoint = new URL(options.endpoint)
-    const base = endpoint.pathname.replace(/\/+$/, '')
-    if (options.forcePathStyle) return new URL(`${endpoint.protocol}//${endpoint.host}${base}/${uriEncode(options.bucket, false)}/${path}`)
-    return new URL(`${endpoint.protocol}//${options.bucket}.${endpoint.host}${base}/${path}`)
-  }
-
-  /** One signed request, tried up to three times; the answer, whatever its status (the caller reads it). */
-  async function request(method: string, key: string, action: string, body?: Uint8Array, headers: Record<string, string> = {}): Promise<Response> {
-    const url = addressOf(objectKey(key))
-    let last: unknown
-    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      if (attempt > 1) await new Promise(resolve => setTimeout(resolve, 100 * 2 ** (attempt - 2)))
-      try {
-        const signed = signS3Request({ method, url, headers, ...(body ? { body } : {}), region: options.region, credentials })
-        const response = await send(url, { method, headers: signed, ...(body ? { body: body as BodyInit } : {}), signal: AbortSignal.timeout(TIMEOUT_MS) })
-        if (retryable(response.status) && attempt < ATTEMPTS) {
-          await response.body?.cancel()
-          last = new S3HttpError(response.status, `S3 ${action} of "${key}" failed: ${response.status}`)
-          continue
-        }
-        return response
-      } catch (error) {
-        last = error
-      }
-    }
-    if (last instanceof S3HttpError) throw last
-    throw new Error(`S3 ${action} of "${key}" failed: ${last instanceof Error ? last.name : 'error'}`)
-  }
-
-  /** An answer that isn't a success, as an error with the status and S3's code (HEAD has no body: the status only). */
-  async function fail(response: Response, action: string, key: string): Promise<never> {
-    const code = response.body ? errorCodeOf(await response.text().catch(() => '')) : undefined
-    throw new S3HttpError(response.status, `S3 ${action} of "${key}" failed: ${response.status}${code ? ` ${code}` : ''}`)
-  }
+  const { objectKey, request, fail } = createS3Requester(options)
 
   return {
     async put(key, body, putOptions) {
       const contentType = putOptions?.contentType ?? 'application/octet-stream'
-      const response = await request('PUT', key, 'put', body, {
-        'content-type': contentType,
-        'cache-control': 'public, max-age=31536000, immutable',
-        // A bucket serves no Content-Security-Policy: an SVG opened on its own is downloaded, not shown at the bucket's
-        // address (an <img> shows it all the same). The SVG passed the upload check; this is the second layer.
-        ...(contentType === 'image/svg+xml' ? { 'content-disposition': 'attachment' } : {})
+      const response = await request('PUT', key, 'put', {
+        body,
+        headers: {
+          'content-type': contentType,
+          'cache-control': 'public, max-age=31536000, immutable',
+          // A bucket serves no Content-Security-Policy: an SVG opened on its own is downloaded, not shown at the bucket's
+          // address (an <img> shows it all the same). The SVG passed the upload check; this is the second layer.
+          ...(contentType === 'image/svg+xml' ? { 'content-disposition': 'attachment' } : {})
+        }
       })
       if (!response.ok) await fail(response, 'put', key)
       await response.body?.cancel()

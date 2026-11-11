@@ -45,6 +45,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0036_queue_outbox_trace_parent` | Adds `queue_outbox.trace_parent`, the `traceparent` of the span that asked for the job (null when no exporter was set) | A queued job's span links to the span that queued it (decision 0033 point 3). Tested in `test/features/queue/server/queue.test.ts` |
 | `0037_settings_feature_switches` | Adds `feature_switches` (a feature's name, whether it is on, who changed it and when); a feature without a row is on | An admin switches the optional core features (calendars, payments, data sources, forms, webhooks, live, notify, files) off and on, a setting every container follows (decision 0032 point 5). Tested in `test/features/settings/server/features.test.ts` |
 | `0038_settings_feature_pause` | Adds `feature_switches.paused_at`, `paused_reason` and `resumed_at`, and `error_log.feature` | A feature that keeps failing is paused until an admin resumes it, counted from the errors of its schedules and queued jobs (decision 0032 point 6) |
+| `0039_backups_runs` | Adds `backup_runs` (each backup and restore rehearsal the worker started: its kind, outcome, the backup it made or checked, its size, error and times) | The health line and the `backups` alert of scheduled backups (decision 0035, step 1). Another branch may take 0038: renumbered at merge |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the

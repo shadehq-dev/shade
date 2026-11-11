@@ -74,7 +74,8 @@
         "new-error": "Een nieuwe fout",
         "plugin-health": "Een plugin vraagt aandacht",
         "feature-health": "Een onderdeel vraagt aandacht",
-        "services": "Een dienst goedgekeurd of ingetrokken"
+        "services": "Een dienst goedgekeurd of ingetrokken",
+        "backups": "Er worden geen back-ups gemaakt"
       },
       "help": {
         "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
@@ -88,7 +89,8 @@
         "new-error": "Een fout die nog niet in de log stond.",
         "plugin-health": "Een plugin vraagt al 10 minuten aandacht: een proces dat stopte, een planning waarvan de laatste keer mislukte, veel fouten, of zijn eigen controle. Bekijk de plugin op de pagina Plugins.",
         "feature-health": "Een optioneel onderdeel is gepauzeerd na herhaalde fouten (het achtergrondwerk stopte en de adressen antwoorden \"probeer het later opnieuw\"), of een onderdeel dat SHADE nodig heeft faalt al 10 minuten. Hervat een gepauzeerd onderdeel onder Instellingen, Onderdelen.",
-        "services": "Een dienst is goedgekeurd, waarmee hij een eigen token krijgt, of ingetrokken."
+        "services": "Een dienst is goedgekeurd, waarmee hij een eigen token krijgt, of ingetrokken.",
+        "backups": "In de afgelopen 26 uur is geen back-up gelukt. De fouten zeggen waarom de laatste mislukte."
       },
       "settings": {
         "title": "Beveiligingsmeldingen",

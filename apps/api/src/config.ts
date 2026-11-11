@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseTrustedKeys, type TrustedPluginKey } from '@shadestack/core/services'
+import { parseBackupKey, parseCron, parseTrustedKeys, timeZoneProblem, type TrustedPluginKey } from '@shadestack/core/services'
 import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
 import * as z from 'zod'
 import { servedFolderProblem } from './env-file.ts'
@@ -235,10 +235,57 @@ const Env = z.object({
   /** Where shade-services' API answers, on the instance's own network: `http://shade-services:8090`. */
   SHADE_SERVICES_URL: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default(''),
   /** The token shade-services was started with (its own `SHADE_SERVICES_TOKEN`), at least 32 characters. */
-  SHADE_SERVICES_TOKEN: z.union([z.string().min(32, 'SHADE_SERVICES_TOKEN must be at least 32 characters'), z.literal('')]).default('')
+  SHADE_SERVICES_TOKEN: z.union([z.string().min(32, 'SHADE_SERVICES_TOKEN must be at least 32 characters'), z.literal('')]).default(''),
+
+  /*
+   * Backups (decision 0035): off until the operator gives a target. The worker takes one on the cron, encrypts it with
+   * SHADE_BACKUP_KEY (not APP_SECRET) and sends it to the bucket: the database, and the local media volume.
+   */
+  /** Where backups go: `s3://<bucket>` or `s3://<bucket>/<prefix>`. Empty: no built-in backups. */
+  SHADE_BACKUP_URL: z.string().default(''),
+  /** The key backups are encrypted with: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it with APP_SECRET, never in the bucket. */
+  SHADE_BACKUP_KEY: z.string().default(''),
+  SHADE_BACKUP_S3_REGION: z.string().default('auto'),
+  /** The bucket's address for a service other than AWS (Scaleway, Hetzner, R2, MinIO). */
+  SHADE_BACKUP_S3_ENDPOINT: z.string().default(''),
+  SHADE_BACKUP_S3_ACCESS_KEY_ID: z.string().default(''),
+  SHADE_BACKUP_S3_SECRET_ACCESS_KEY: z.string().default(''),
+  SHADE_BACKUP_S3_FORCE_PATH_STYLE: bool.default(false),
+  /** When backups run: a five-field cron expression, in the site's time zone unless SHADE_BACKUP_TIME_ZONE says one. */
+  SHADE_BACKUP_CRON: z.string().default('0 3 * * *'),
+  SHADE_BACKUP_TIME_ZONE: z.string().default(''),
+  /** How many backups are kept: the newest of each of the last days, weeks and months. */
+  SHADE_BACKUP_KEEP_DAILY: z.coerce.number().int().min(1).max(366).default(7),
+  SHADE_BACKUP_KEEP_WEEKLY: z.coerce.number().int().min(0).max(104).default(4),
+  SHADE_BACKUP_KEEP_MONTHLY: z.coerce.number().int().min(0).max(120).default(6),
+  /** The `pg_dump` program (the image has the client matching the database's version). */
+  SHADE_BACKUP_PG_DUMP: z.string().min(1).default('pg_dump')
 }).superRefine((value, context) => {
   if (!value.SHADE_SERVICES_URL !== !value.SHADE_SERVICES_TOKEN) {
     context.addIssue({ code: 'custom', path: [value.SHADE_SERVICES_URL ? 'SHADE_SERVICES_TOKEN' : 'SHADE_SERVICES_URL'], message: 'SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
+  }
+  if (value.SHADE_BACKUP_URL) {
+    if (!/^s3:\/\/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](\/[^\s?#]*)?$/.test(value.SHADE_BACKUP_URL)) {
+      context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_URL'], message: 'SHADE_BACKUP_URL is s3://<bucket> or s3://<bucket>/<prefix>', params: { key: 'api.errors.backupUrl' } })
+    }
+    try {
+      parseBackupKey(value.SHADE_BACKUP_KEY)
+    } catch {
+      // The key is never repeated.
+      context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_KEY'], message: 'SHADE_BACKUP_KEY is required with SHADE_BACKUP_URL: 32 random bytes in base64 (openssl rand -base64 32)', params: { key: 'api.errors.backupKey' } })
+    }
+    for (const name of ['SHADE_BACKUP_S3_ACCESS_KEY_ID', 'SHADE_BACKUP_S3_SECRET_ACCESS_KEY'] as const) {
+      if (!value[name]) context.addIssue({ code: 'custom', path: [name], message: `${name} is required with SHADE_BACKUP_URL` })
+    }
+    try {
+      parseCron(value.SHADE_BACKUP_CRON)
+    } catch (error) {
+      context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_CRON'], message: `SHADE_BACKUP_CRON: ${(error as Error).message}` })
+    }
+    const zone = value.SHADE_BACKUP_TIME_ZONE ? timeZoneProblem(value.SHADE_BACKUP_TIME_ZONE) : null
+    if (zone) context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_TIME_ZONE'], message: `SHADE_BACKUP_TIME_ZONE: ${zone}` })
+  } else if (value.SHADE_BACKUP_KEY) {
+    context.addIssue({ code: 'custom', path: ['SHADE_BACKUP_KEY'], message: 'SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL: set the target to take backups, or leave the key out', params: { key: 'api.errors.backupKeyUnused' } })
   }
   if (value.SHADE_METRICS_PORT) {
     const port = Number(value.SHADE_METRICS_PORT)
@@ -270,6 +317,24 @@ const Env = z.object({
 })
 
 export type Env = z.infer<typeof Env>
+
+/** `SHADE_BACKUP_*` as the worker uses them. */
+export interface BackupConfig {
+  bucket: string
+  /** The key prefix inside the bucket, without slashes at the ends ('' for none). */
+  prefix: string
+  region: string
+  endpoint: string | undefined
+  accessKeyId: string
+  secretAccessKey: string
+  forcePathStyle: boolean
+  /** The 32 bytes of `SHADE_BACKUP_KEY`. */
+  key: Buffer
+  cron: string
+  timeZone: string | undefined
+  keep: { daily: number, weekly: number, monthly: number }
+  pgDump: string
+}
 
 export interface Config extends Env {
   /** Whether this process serves the admin routes. */
@@ -310,6 +375,8 @@ export interface Config extends Env {
   securityContacts: string[]
   /** `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` (decision 0024), or null without a host. */
   serviceHost: { url: string, token: string } | null
+  /** The built-in backups (decision 0035), or null while SHADE_BACKUP_URL is not set. */
+  backups: BackupConfig | null
   /** The metrics endpoint (decision 0033 point 4), or null while SHADE_METRICS_PORT is not set. */
   metrics: { port: number, token: string } | null
   /** The OpenTelemetry exporter (decision 0033 point 3), or null: the standard `OTEL_*` settings, parsed. */
@@ -392,6 +459,25 @@ export function readDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | 
   return parsed.success ? parsed.data : null
 }
 
+/** `SHADE_BACKUP_*`, once `SHADE_BACKUP_URL` is set (the checks above have passed). */
+function backupConfig(value: Env): BackupConfig {
+  const [bucket = '', ...path] = value.SHADE_BACKUP_URL.slice('s3://'.length).split('/')
+  return {
+    bucket,
+    prefix: path.join('/').replace(/^\/+|\/+$/g, ''),
+    region: value.SHADE_BACKUP_S3_REGION,
+    endpoint: value.SHADE_BACKUP_S3_ENDPOINT || undefined,
+    accessKeyId: value.SHADE_BACKUP_S3_ACCESS_KEY_ID,
+    secretAccessKey: value.SHADE_BACKUP_S3_SECRET_ACCESS_KEY,
+    forcePathStyle: value.SHADE_BACKUP_S3_FORCE_PATH_STYLE,
+    key: parseBackupKey(value.SHADE_BACKUP_KEY),
+    cron: value.SHADE_BACKUP_CRON,
+    timeZone: value.SHADE_BACKUP_TIME_ZONE || undefined,
+    keep: { daily: value.SHADE_BACKUP_KEEP_DAILY, weekly: value.SHADE_BACKUP_KEEP_WEEKLY, monthly: value.SHADE_BACKUP_KEEP_MONTHLY },
+    pgDump: value.SHADE_BACKUP_PG_DUMP
+  }
+}
+
 /** Parses the environment; prints every problem and exits on invalid configuration. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = Env.safeParse(env)
@@ -449,6 +535,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       site: value.SHADE_ERROR_REPORTING_SITE,
       environment: value.SHADE_ERROR_REPORTING_ENVIRONMENT || null
     },
+    backups: value.SHADE_BACKUP_URL ? backupConfig(value) : null,
     serviceHost: value.SHADE_SERVICES_URL ? { url: value.SHADE_SERVICES_URL.replace(/\/+$/, ''), token: value.SHADE_SERVICES_TOKEN } : null
   }
 }

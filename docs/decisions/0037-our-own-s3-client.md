@@ -93,7 +93,26 @@ service.
 - `pnpm s3:check` (`scripts/s3-check.ts`): put, read, check and delete one object under `shade-s3-check/`, and a refused
   signature, with the `STORAGE_S3_*` settings. **Not yet run against AWS S3, Cloudflare R2 or RustFS**: no keys or
   server on the machine that built it; Dimitri runs it (answer 3). No instance stores its media in S3 yet.
-- `@aws-sdk/client-s3` is gone from `shade/package.json` and the lockfile. Multipart upload comes with backups (0035).
+- `@aws-sdk/client-s3` is gone from `shade/package.json` and the lockfile. Multipart upload came with backups (0035), see below.
+
+## As built, multipart upload (11 November 2026, with backups step 1)
+- `files/s3-objects.ts` (`createS3Objects`, `S3Objects`), on the same signed requests as the media driver (`createS3Requester` in `s3.ts`, which the
+  driver now uses too, unchanged in what it does):
+  - `put(key, stream, { contentType?, signal? })` takes any `AsyncIterable<Uint8Array>` (a Node stream, a web stream, a generator). A stream that fits one
+    part (`partSize`, 16 MiB by default, at least S3's 5 MiB) is one PUT; a longer one is a multipart upload: initiate (`POST ?uploads`), one `PUT
+    ?partNumber&uploadId` per part, complete (`POST ?uploadId` with the parts and their ETags; an `<Error>` in a 200 answer counts as failed). Parts go one
+    after the other, so memory holds at most two parts (the one on its way, the next being read); at most 10,000 parts, 160 GB with the default.
+  - Each request is tried three times as before (a 5xx, a 429 or a network error), and a part is sent again from the buffer it is held in. A part that
+    fails for good, a stream that throws (a dump that failed) or an aborted `signal` (a lost lease, a stopping worker) aborts the upload
+    (`DELETE ?uploadId`), so no parts are left to be paid for; the error thrown is the original one.
+  - `list(prefix)` pages through ListObjectsV2 (`list-type=2`, continuation tokens; keys, sizes and times read with patterns, XML entities decoded);
+    `get` and `delete` are the driver's. Backups need `list` for retention: the point in "Revisit when" about listing is met in this small way.
+- Tests in `shade/test/features/media/server/files/s3.test.ts`: the signature-checking fake S3 now answers multipart (it refuses parts under 5 MiB, wrong ETags
+  and a complete that does not list every part, and can fail chosen parts) and listing in pages: one PUT for a short stream and an empty one; three parts completed
+  into the same bytes; a part retried; a part failing three times, a broken stream and an aborted signal each aborting the upload and storing nothing; a part size
+  under 5 MiB refused; listing across pages with a prefix and a key with `&`.
+- `pnpm s3:check` has a multipart step (11 MiB streamed as three parts, listed, read back and its hash compared, deleted). **Still not run against AWS S3,
+  Cloudflare R2 or RustFS** (answer 3): for Dimitri, with the keys, before merging.
 
 ## Revisit when
 - SHADE needs much more of S3 (presigned uploads from the browser, listing, lifecycle rules, object versioning): then

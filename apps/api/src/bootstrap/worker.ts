@@ -29,6 +29,7 @@ import {
 } from '@shadestack/core/services'
 import { installedPlugins, isPluginOn, type BackgroundSchedule } from '@shadestack/core/plugins'
 import { baseContext } from '../http/context.ts'
+import { backupSchedulesFor } from './backups.ts'
 import { jobFailures } from './capture.ts'
 import { startProcesses } from './processes.ts'
 import type { Runtime } from './runtime.ts'
@@ -76,7 +77,8 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   })
   // Core's own (each feature registers its schedule where it lives, `registerCoreSchedule`), the plugins' health
   // checks (decision 0010 point 23, the API's), then the plugins', and the features' health round (decision 0032 point 6).
-  const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...gated]
+  // The backups (decision 0035) only where an operator gave a target (SHADE_BACKUP_URL).
+  const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...backupSchedulesFor(runtime.config, runtime.db), ...gated]
   all.push(featuresHealthSchedule(runtime, all))
   return all.map(schedule => ({
     name: schedule.name,

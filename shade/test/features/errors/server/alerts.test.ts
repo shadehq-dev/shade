@@ -228,10 +228,10 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
 
   /**
    * What makes each rule fire once, at a given minute (a second call within the hour makes it fire again).
-   * `plugin-health` and `feature-health` are raised by the health rounds on the worker (`raiseAlert`), tested below and in the
-   * plugin manager.
+   * `plugin-health`, `feature-health` and `backups` are raised from outside the rules (`raiseAlert`): tested below, in the
+   * plugin manager and in the backups' tests.
    */
-  const triggers: Record<Exclude<AlertRule, 'plugin-health' | 'feature-health'>, (minute: number) => Promise<unknown>> = {
+  const triggers: Record<Exclude<AlertRule, 'plugin-health' | 'feature-health' | 'backups'>, (minute: number) => Promise<unknown>> = {
     'failed-sign-ins': async (minute) => {
       for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(minute), { email: 'a@example.org' })
     },
@@ -254,7 +254,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute))
   }
 
-  it.each(ALERT_RULES.filter(rule => rule !== 'plugin-health' && rule !== 'feature-health'))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
+  it.each(ALERT_RULES.filter(rule => rule !== 'plugin-health' && rule !== 'feature-health' && rule !== 'backups'))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
     await triggers[rule](0.5)
     expect(await checkAlerts(context(), at(1))).toEqual([rule])
     expect(sent).toHaveLength(2)
