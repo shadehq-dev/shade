@@ -1,6 +1,6 @@
 # 0037 — Our own S3 client
 
-**Status: Proposed** (10 November 2026). Builds on [0005](0005-collections-fields-languages-and-media.md) (media
+**Status: Accepted** (11 November 2026; proposed 10 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0005](0005-collections-fields-languages-and-media.md) (media
 storage behind `FilesDriver`; S3 through `@aws-sdk/client-s3`) and
 [0035](0035-backups-with-a-tested-restore.md) (point 1, backups uploaded with the same S3 client). Once accepted, it
 amends [0005](0005-collections-fields-languages-and-media.md) (the S3 point, its rejected alternative "our own S3
@@ -78,11 +78,12 @@ service.
   provide.
 - About a day of work with tests, plus the runs against AWS and R2.
 
-## Open questions for Dimitri
-- Is losing the SDK's familiarity for whoever takes an instance over a price worth paying for 26 fewer packages?
-- Backups: build multipart upload into this client when backups are built, or cap a backup at one 5 GB PUT until a
-  client needs more?
-- Run the check against AWS S3 and R2 by hand before merging, or keep a scripted check beside the RustFS one?
+## Answered (11 November 2026)
+- Accepted: the SDK goes, for 26 fewer packages.
+- Multipart upload is built into the client together with backups ([0035](0035-backups-with-a-tested-restore.md)),
+  so a streamed dump goes to S3 without a temporary file or a 5 GB cap.
+- A scripted check against AWS S3 and Cloudflare R2, beside the RustFS one, run by hand with Dimitri's keys before
+  merging and after changes to the client.
 
 ## Revisit when
 - SHADE needs much more of S3 (presigned uploads from the browser, listing, lifecycle rules, object versioning): then

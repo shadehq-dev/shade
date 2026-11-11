@@ -1,6 +1,6 @@
 # 0036 — Full-text search in Postgres
 
-**Status: Proposed** (9 November 2026). Builds on [0005](0005-collections-fields-languages-and-media.md)
+**Status: Accepted** (11 November 2026; proposed 9 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0005](0005-collections-fields-languages-and-media.md)
 (collections, field kinds, languages; json fields checked by their plugin), [0017](0017-frontends-and-the-rendering-core.md)
 (point 10, search on SHADE's own site), [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) (point 1,
 Postgres the only database) and [0026](0026-later-work-on-one-queue.md) (later work on one queue). Once accepted, it
@@ -97,15 +97,11 @@ The entries part already fires a hook when an entry is published, unpublished or
   thousands of entries an instance of this size holds.
 - About four days of work with tests; admin search (point 7) can follow the site search as its own pull request.
 
-## Open questions for Dimitri
-- Its own part (`features/search`) or inside entries? A part of its own is easier to switch off
-  ([0032](0032-features-as-locked-boxes.md)).
-- Accent folding (`café` = `cafe`) needs Postgres' `unaccent` extension. Use it where the database allows it, or
-  leave accents as they are?
-- Who is the first user: a client's server-rendered site, the admin's lists, or the website plugin's pages (which
-  needs `searchText` on its tree first)?
-- Should plugins be able to put their own records into the index (products, appointments' services), through a
-  manifest part `search`, or only collections for now?
+## Answered (11 November 2026)
+- A part of its own, `features/search`, switchable under [0032](0032-features-as-locked-boxes.md).
+- `unaccent` where the database allows it; otherwise search works, accent-sensitive.
+- The first user is the admin's lists; the search route for sites follows in the same step.
+- Collections only for now; a manifest part `search` for plugins' records when a plugin needs it.
 
 ## Revisit when
 - A client needs typo tolerance or facets that Postgres does poorly: then trigrams, or an outside search service as a side

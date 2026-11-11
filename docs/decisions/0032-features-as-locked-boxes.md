@@ -1,6 +1,6 @@
 # 0032 — Features as locked boxes
 
-**Status: Proposed** (9 November 2026). Builds on [0004](0004-the-code-and-the-api.md) (point 5, layers; point 6,
+**Status: Accepted** (11 November 2026; proposed 9 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0004](0004-the-code-and-the-api.md) (point 5, layers; point 6,
 front doors; point 7, inverting a dependency; points 8 and 9, the architecture test and its baseline) and
 [0010](0010-services-shade-gives-plugins.md) (point 2, dormant until used; point 23, health per plugin). Once
 accepted, it amends [0004](0004-the-code-and-the-api.md) (points 6, 8 and 9, and a point on tables, the feature
@@ -113,15 +113,14 @@ plugin the sandbox's watchdog stops is switched off (`stopUntrustedPlugin`, audi
   starts from.
 - Phase one is about three days of work with tests; phase two about a week.
 
-## Open questions for Dimitri
-- Which features may be switched off? Proposed: calendars, payments, data sources, forms, webhooks, live, notify and
-  files; never the kernel, team, audit, settings, errors, privacy, retention, entries or publishing.
-- Should the team's names for an id (`createdBy` shown on versions, releases, reviews, plugins) be a service call,
-  as point 2 says, or one allowed read of `team_members`' name column, since nearly every part shows who did what?
-- Does a paused optional feature's route answer `UNAVAILABLE` (503, "try again later") or `NOT_FOUND`, as a feature
-  that is off?
-- The feature manifest in each feature's `server/manifest.ts`, or a file of its own (`feature.ts`) so the plugin
-  manifest part and the feature's own declaration stay apart?
+## Answered (11 November 2026)
+- Switchable: calendars, payments, data sources, forms, webhooks, live, notify and files, as proposed; never the
+  kernel, team, audit, settings, errors, privacy, retention, entries or publishing.
+- A team member's name for an id is a service call (batched, `team.namesOf(ids)`), as point 2 says; no part reads
+  `team_members` from outside.
+- A paused optional feature's routes answer `UNAVAILABLE` (503, try again later); a feature that is off answers
+  `NOT_FOUND`.
+- The feature manifest is a file of its own, `feature.ts`, apart from the plugin manifest part in `server/manifest.ts`.
 
 ## Revisit when
 - A feature needs another's table for a report that can't be answered through services without a measured cost.
