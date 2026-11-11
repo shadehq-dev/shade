@@ -100,6 +100,7 @@ GET /api/mcp                                                       401       401
 GET /api/media                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/media/:id                                                 401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/media/:id/usage                                           401       401  404    404    401  401   401  401       401         401 401       404        404
+GET /api/outside-services                                          401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/payments                                                  401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/payments/settings                                         401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/plugins/access-probe/build                                401       401  401    401    200  200   401  401       401         401 401       401        401
@@ -241,6 +242,7 @@ POST /api/mcp#tools                                                401       401
 POST /api/media                                                    401       401  201    403    401  401   401  401       401         401 401       201        201
 POST /api/media/:id/crop                                           401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/media/:id/replace                                        401       401  404    403    401  401   401  401       401         401 401       403        404
+POST /api/outside-services/retry                                   401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/plugins/access-probe/hook                                404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/approvals                                        401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/plugins/approvals/:name/approve                          401       401  403    403    401  401   401  401       401         401 401       401        422

@@ -363,6 +363,22 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(last.retryAt! - last.since!).toBe(BREAKER_MAX_OPEN_MS)
     }))
 
+    it('lists the breakers that are not closed, and lets "Try now" make the next call the probe', run(async ({ ports: { breakers } }) => {
+      expect(await breakers.list()).toEqual([])
+      for (let i = 0; i < 5; i++) await breakers.record('payments:api.mollie.com', { ...fail, note: '503' })
+      await breakers.record('webhooks:hooks.example.com', fail)
+      const [listed, ...rest] = await breakers.list()
+      expect(rest).toEqual([])
+      expect(listed).toMatchObject({ key: 'payments:api.mollie.com', state: 'open', lastFailure: '503' })
+      expect(listed!.retryAt - listed!.since).toBeGreaterThanOrEqual(BREAKER_FIRST_OPEN_MS)
+      expect(await breakers.reset('webhooks:hooks.example.com')).toBe(false)
+      expect(await breakers.reset('payments:api.mollie.com')).toBe(true)
+      expect(await breakers.list()).toMatchObject([{ key: 'payments:api.mollie.com', state: 'half-open', since: listed!.since }])
+      expect(await breakers.admit('payments:api.mollie.com', 10_000)).toEqual({ allowed: true, probe: true })
+      await breakers.record('payments:api.mollie.com', { ...answer, probe: true })
+      expect(await breakers.list()).toEqual([])
+    }))
+
     it('keeps at most a group\'s limit of keys, dropping the least used', run(async ({ ports: { breakers } }) => {
       const group = { name: 'plugin:shop', limit: 2 }
       for (let i = 0; i < 5; i++) await breakers.record('plugin:shop:a.example.com', { ...fail, group })

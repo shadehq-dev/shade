@@ -20,6 +20,7 @@ import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './
 import { scrub } from './fingerprint.ts'
 import { teamPeople } from './team-people.ts'
 import { log } from '../../../kernel/log.ts'
+import { listBreakers } from '../../../kernel/breaker.ts'
 
 /*
  * Security alerts (decision 0019): rules over what core already records (the audit log, the error log, the
@@ -135,6 +136,20 @@ registerAlertRule('limits', async (db, _since, now) => {
 registerAlertRule('email-suppressed', async (db, since, now) => {
   const items = await watchedSuppressionsSince(db, since, now)
   return items.length ? { count: items.length, items: items.map(label => `Email to ${label} is blocked after a bounce or a complaint`), actorIds: [] } : null
+})
+/** How long a breaker is open in one stretch before the `outside-service` alert names it (decision 0047 point 11). */
+export const OUTSIDE_SERVICE_ALERT_MS = 10 * 60_000
+
+// An outside service SHADE stopped calling (decision 0047 point 11): once per stretch, when its tenth minute falls in this
+// check's window. Named by who calls it and its host, never a path.
+registerAlertRule('outside-service', async (_db, since, now) => {
+  const due = (await listBreakers()).filter(breaker => breaker.since + OUTSIDE_SERVICE_ALERT_MS > since.getTime() && breaker.since + OUTSIDE_SERVICE_ALERT_MS <= now.getTime())
+  if (!due.length) return null
+  return {
+    count: due.length,
+    items: due.map(breaker => line(`${breaker.owner.startsWith('plugin:') ? `The ${breaker.owner.slice('plugin:'.length)} plugin` : `SHADE's ${breaker.owner} feature`} has not called ${breaker.host} for ${Math.floor((now.getTime() - breaker.since) / 60_000)} minutes: it kept failing${breaker.lastFailure ? ` (last: ${breaker.lastFailure})` : ''}. SHADE tries it again every few minutes; see Outside services on the Plugins page.`)),
+    actorIds: []
+  }
 })
 registerAlertRule('rate-limited', burst('protection.rate-limited', RATE_LIMITED_REPEAT,
   (total, routes) => `${total} clients refused for too many requests in the last hour, on ${routes} ${routes === 1 ? 'route' : 'routes'}`,
@@ -278,7 +293,8 @@ const WORDS = {
       'services': 'A service was approved or revoked',
       'backups': 'Backups are not running',
       'email-suppressed': 'Email to your own address is blocked',
-      'limits': 'A usage limit is nearly or fully reached'
+      'limits': 'A usage limit is nearly or fully reached',
+      'outside-service': 'An outside service keeps failing'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
     switchedOffBy: (rule: string, by: string) => `${rule}: switched off by ${by}`,
@@ -301,7 +317,8 @@ const WORDS = {
       'services': 'Een dienst is goedgekeurd of ingetrokken',
       'backups': 'Er worden geen back-ups gemaakt',
       'email-suppressed': 'E-mail naar een eigen adres is geblokkeerd',
-      'limits': 'Een gebruikslimiet is bijna of helemaal bereikt'
+      'limits': 'Een gebruikslimiet is bijna of helemaal bereikt',
+      'outside-service': 'Een externe dienst blijft falen'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',
     switchedOffBy: (rule: string, by: string) => `${rule}: uitgezet door ${by}`,

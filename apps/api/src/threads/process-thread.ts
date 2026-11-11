@@ -89,7 +89,12 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     return redis.ports
   }
   // A plugin's calls out from its process share the instance's breakers (decision 0047), connecting when first used.
-  useBreakers({ admit: (key, probeMs) => redisPorts().breakers.admit(key, probeMs), record: (key, outcome) => redisPorts().breakers.record(key, outcome) })
+  useBreakers({
+    admit: (key, probeMs) => redisPorts().breakers.admit(key, probeMs),
+    record: (key, outcome) => redisPorts().breakers.record(key, outcome),
+    list: () => redisPorts().breakers.list(),
+    reset: key => redisPorts().breakers.reset(key)
+  })
   try {
     // The plugin and the plugins it requires, as the worker loaded them: its actor gets exactly its `uses`, the
     // collections it may use are there, and its hooks and theirs hear what it does. Not the whole catalog: each thread

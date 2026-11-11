@@ -165,7 +165,10 @@ describe('guardedFetch (decision 0008 point 3)', () => {
     const failures = local(() => [PUBLIC])
     for (let i = 0; i < 5; i++) await failure(guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...failures, resolve: async () => [] }))
     const before = seen.length
-    const open = await guardedFetch('https://api.example.test/ok', {}, onlyApi, failures).catch((error: unknown) => error)
+    const recording = recordSpans()
+    const open = await guardedFetch('https://api.example.test/ok', {}, onlyApi, failures).catch((error: unknown) => error).finally(() => recording.restore())
+    // The span says the breaker refused it (decision 0047 point 12).
+    expect(recording.spans.map(span => [span.name, span.attributes, span.failed])).toEqual([['outbound', { host: 'api.example.test', breaker: 'open' }, true]])
     expect(open).toBeInstanceOf(OutboundFailure)
     expect(open).toMatchObject({ reason: 'open', target: 'api.example.test' })
     expect((open as OutboundFailure).retryAt).toBeGreaterThan(Date.now())

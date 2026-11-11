@@ -295,7 +295,8 @@
         "protection": "Beveiliging",
         "ai": "AI",
         "maintenance": "Onderhoudsmodus",
-        "backups": "Back-ups"
+        "backups": "Back-ups",
+        "breakers": "Externe diensten"
       },
       "verbs": {
         "read": "Bekijken",
@@ -356,7 +357,8 @@
         "download": "Downloaden",
         "suppressions": {
           "update": "Een adres blokkeren of deblokkeren"
-        }
+        },
+        "reset": "Opnieuw proberen"
       }
     },
     "maintenance": {

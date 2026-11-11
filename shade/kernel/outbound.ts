@@ -245,6 +245,8 @@ export function guardedFetch(input: string | URL, init: RequestInit, policy: Out
       current.set('http.response.status_code', answer.status)
       return answer
     } catch (error) {
+      // A call its breaker refused (decision 0047 point 12): never sent, so said so on the span.
+      if (error instanceof OutboundFailure && error.reason === 'open') current.set('breaker', 'open')
       current.fail(error instanceof Error ? error.name : undefined)
       throw error
     }

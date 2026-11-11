@@ -226,8 +226,11 @@ constant label `role`. `deploy/compose.yml` says the port is internal only and p
 
 **What is measured.** Counters recorded where things happen: `shade_http_requests_total{method,route,status}` and
 `shade_http_request_duration_seconds{method,route,status_class}` (the request-log middleware, the route's pattern,
-`unmatched` for a catch-all), `shade_queue_jobs_total{queue,outcome=done|retried|gave_up}` (`QueueConsumer`),
-`shade_schedule_runs_total{schedule,outcome=ok|failed}` (`Scheduler`), `shade_thread_tasks_total{plugin,task,outcome}` and
+`unmatched` for a catch-all), `shade_queue_jobs_total{queue,outcome=done|retried|postponed|gave_up}` (`QueueConsumer`),
+`shade_schedule_runs_total{schedule,outcome=ok|waited|failed}` (`Scheduler`), the circuit breakers'
+`shade_breaker_state{owner,host}`, `shade_breaker_opens_total{owner,host}` and `shade_breaker_refused_total{owner,host}`
+(`kernel/breaker.ts`, added by [0047](0047-circuit-breakers-for-outside-services.md) point 12; the `outbound` span
+gains `breaker: open` when a call was refused), `shade_thread_tasks_total{plugin,task,outcome}` and
 `shade_thread_task_duration_seconds{plugin,task}` (`createThreadTasks`). Gauges read at the scrape
 (`apps/api/src/metrics/collectors.ts`, and the worker for processes): `shade_database_up`, `shade_redis_up`,
 `shade_process_memory_bytes{kind}`, `shade_event_loop_delay_seconds{stat}` (`monitorEventLoopDelay`, reset at each scrape),

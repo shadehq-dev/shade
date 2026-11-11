@@ -20,11 +20,13 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { ALERT_RULES, type AlertRule } from '../../../../features/errors/shared/errors.ts'
-import { ALERT_THROTTLE_MS, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from '../../../../features/errors/server/alerts.ts'
+import { ALERT_THROTTLE_MS, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, OUTSIDE_SERVICE_ALERT_MS, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from '../../../../features/errors/server/alerts.ts'
 import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
 import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPartError, reportSiteError } from '../../../../features/errors/server/errors.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { memoryBreakers, useBreakers } from '../../../../kernel/breaker.ts'
+import type { BreakerStatus } from '../../../../kernel/ports.ts'
 
 const MINUTE = 60_000
 
@@ -254,8 +256,32 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     // A new group each time: another name.
     // A team member's address blocked after a hard bounce (decision 0043): named, never by the address.
     'email-suppressed': async minute => recordSuppression(test.db, { kind: 'hard', address: (await user('ed@example.org')).email, source: 'smtp' }, at(minute)),
-    'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute))
+    'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute)),
+    // A breaker that has been open for ten minutes at that minute (decision 0047 point 11).
+    'outside-service': async (minute) => {
+      openBreakers.push({ key: `payments:api-${minute}.example.org`, state: 'open', since: at(minute).getTime() - OUTSIDE_SERVICE_ALERT_MS, retryAt: at(minute + 1).getTime(), lastFailure: '503' })
+    }
   }
+  /** The breakers the `outside-service` rule lists, as a test sets them. */
+  const openBreakers: BreakerStatus[] = []
+  beforeEach(() => {
+    openBreakers.length = 0
+    useBreakers({ ...memoryBreakers(), list: async () => openBreakers })
+  })
+  afterEach(() => useBreakers(null))
+
+  it('names an outside service open for ten minutes once per stretch, by its caller and host, never a path (decision 0047)', async () => {
+    openBreakers.push(
+      { key: 'plugin:shop:api.example.com', state: 'open', since: at(0.5).getTime() - OUTSIDE_SERVICE_ALERT_MS, retryAt: at(2).getTime(), lastFailure: 'timeout' },
+      { key: 'email:smtp.example.org:587', state: 'half-open', since: at(0.5).getTime() - 5 * MINUTE, retryAt: at(2).getTime(), lastFailure: '421' }
+    )
+    expect(await checkAlerts(context(), at(1))).toEqual(['outside-service'])
+    const [alert] = await listAlerts(context())
+    expect(alert).toMatchObject({ rule: 'outside-service', count: 1 })
+    expect(sent[0]!.text).toContain('The shop plugin has not called api.example.com for 10 minutes: it kept failing (last: timeout)')
+    // Still open a while later: no second alert for the same stretch.
+    expect(await checkAlerts(context(), at(3))).toEqual([])
+  })
 
   it.each(ALERT_RULES.filter(rule => rule !== 'plugin-health' && rule !== 'feature-health' && rule !== 'backups' && rule !== 'limits'))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
     await triggers[rule](0.5)

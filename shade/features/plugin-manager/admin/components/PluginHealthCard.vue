@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type { HealthProblem, PluginHealth } from '../../shared/health'
+import type { HealthProblem, OutsideService, PluginHealth } from '../../shared/health'
 
 /**
  * A plugin's health (decision 0010 point 23; plugin platform design §5 item 4), inside its card on the Plugins page.
  * Admins are often the client, not a developer: a badge with what SHADE checks behind its info icon, and only when
  * something is wrong, what happened in plain words, whether the rest still works and what to do (Restart, Errors, the
  * plugin's developer). The plugin's own note shows beside its check, with when it last answered. Its data comes from
- * the Plugins page (`GET /api/plugins/health`, refreshed with the processes).
+ * the Plugins page (`GET /api/plugins/health`, refreshed with the processes). The hosts SHADE stopped calling for the
+ * plugin for a while (`outside`, decision 0047) are said under it, without making the plugin unhealthy.
  */
-const props = defineProps<{ health: PluginHealth }>()
+const props = withDefaults(defineProps<{ health: PluginHealth, outside?: OutsideService[] }>(), { outside: () => [] })
 
 const { t } = useI18n()
 
@@ -44,6 +45,14 @@ const ownNote = computed(() => props.health.own?.note ?? null)
         <UIcon name="i-lucide-info" class="size-4 text-dimmed" :aria-label="t('pluginManager.health.about')" />
       </UTooltip>
     </div>
+    <p
+      v-for="service in outside"
+      :key="service.key"
+      class="text-muted"
+      :data-testid="`plugin-outside-${service.key}`"
+    >
+      {{ t('pluginManager.outsideServices.onPlugin', { host: service.host, next: formatDate(service.retryAt) }) }}
+    </p>
     <p v-if="health.problems.length" class="text-error">
       {{ t('pluginManager.health.intro') }}
     </p>

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BREAKER_FIRST_OPEN_MS, breakerKey, breakerUnavailable, judgeCall, memoryBreakers, openBreakerIn, retryAfterOf, throughBreaker, useBreakers } from '../../kernel/breaker.ts'
 import { OutboundFailure, OutboundRefusal } from '../../kernel/outbound-errors.ts'
 import type { Breakers } from '../../kernel/ports.ts'
+import { metrics } from '../../kernel/metrics.ts'
 
 /*
  * A call through a breaker (decision 0047): what counts as a failure, refusing without calling while open, the probe,
@@ -73,6 +74,15 @@ describe('a call through a breaker (decision 0047)', () => {
     expect(calls).toBe(3)
   })
 
+  it('counts opens and refused calls, and the state, per owner and host (decision 0047 point 12)', async () => {
+    await openIt('payments', 'https://metrics.example.com')
+    await expect(throughBreaker('payments', 'https://metrics.example.com', answering, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
+    const text = await metrics.render()
+    expect(text).toMatch(/shade_breaker_opens_total\{owner="payments",host="metrics\.example\.com"\} 1\n/)
+    expect(text).toMatch(/shade_breaker_refused_total\{owner="payments",host="metrics\.example\.com"\} 1\n/)
+    expect(text).toMatch(/shade_breaker_state\{owner="payments",host="metrics\.example\.com"\} 2\n/)
+  })
+
   it('never opens on 4xx answers or refusals', async () => {
     for (let i = 0; i < 10; i++) await throughBreaker('webhooks', 'https://hooks.example.com/x', () => Promise.resolve(new Response('', { status: 400 })), { timeoutMs: 10_000 })
     for (let i = 0; i < 10; i++) {
@@ -84,7 +94,7 @@ describe('a call through a breaker (decision 0047)', () => {
   it('gives a plugin\'s breakers a group of at most 50 keys', async () => {
     const recorded: unknown[] = []
     const breakers = memoryBreakers()
-    useBreakers({ admit: breakers.admit, record: async (key, outcome) => {
+    useBreakers({ ...breakers, record: async (key, outcome) => {
       recorded.push(outcome.group)
       return breakers.record(key, outcome)
     } })
@@ -94,7 +104,8 @@ describe('a call through a breaker (decision 0047)', () => {
   })
 
   it('fails open when the shared breakers do not answer: this container keeps its own', async () => {
-    const down: Breakers = { admit: () => Promise.reject(new Error('Redis is not connected')), record: () => Promise.reject(new Error('Redis is not connected')) }
+    const unreachable = () => Promise.reject(new Error('Redis is not connected'))
+    const down: Breakers = { admit: unreachable, record: unreachable, list: unreachable, reset: unreachable }
     useBreakers(down)
     await expect(throughBreaker('email', 'https://api.brevo.com', answering, { timeoutMs: 15_000 })).resolves.toBeInstanceOf(Response)
     await openIt('email', 'https://api.brevo.com')

@@ -185,9 +185,12 @@ What changed against the old records:
      health checks, once per stretch; the plugin's own note is never quoted;
    - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing for 10
      minutes ([0032](0032-features-as-locked-boxes.md) point 6, built). Raised by the worker's round of feature health,
-     with the same thresholds as a plugin's.
+     with the same thresholds as a plugin's;
    - `limits`: one of the instance's usage limits reached 80% or 100% ([0045](0045-usage-limits-per-instance.md) point 7), once per limit and
-     level a day.
+     level a day;
+   - `outside-service`: SHADE has not called an outside service for 10 minutes in one stretch because its circuit
+     breaker is open, named by the feature or plugin that calls it and its host, once per stretch (added by
+     [0047](0047-circuit-breakers-for-outside-services.md) point 11, built).
    An alert is listed on the Errors screen and emailed to every active admin in their admin language. At most one alert
    and one email per rule per hour; repeats are counted on it. Each new alert is audited (`errors.alert`). The check is
    one transaction with each rule in its own savepoint, on the API's pool (not the job runner's transaction); emails go

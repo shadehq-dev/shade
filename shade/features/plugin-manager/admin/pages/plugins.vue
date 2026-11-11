@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FeatureHealth, PluginHealth } from '../../shared/health'
+import type { FeatureHealth, OutsideService, PluginHealth } from '../../shared/health'
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
 import type { ProcessStatusView } from '../../shared/processes'
 import type { TrustInfo } from '../../shared/trust'
@@ -36,9 +36,12 @@ const { data: health, refresh: refreshHealth } = await useFetch<PluginHealth[]>(
 // The core features' health beside it (decision 0032 point 6): a paused or failing feature shows on top of the list.
 const { data: featureHealth, refresh: refreshFeatureHealth } = await useFetch<FeatureHealth[]>('/api/features/health', { default: () => [] })
 const healthOf = (plugin: PluginInfo) => health.value.find(row => row.plugin === plugin.name)
+// The outside services SHADE stopped calling for a while (decision 0047 point 10): on top, and a plugin's on its card.
+const { data: outsideServices, refresh: refreshOutsideServices } = await useFetch<OutsideService[]>('/api/outside-services', { default: () => [] })
+const outsideOf = (plugin: PluginInfo) => outsideServices.value.filter(service => service.owner === `plugin:${plugin.name}`)
 let processTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth(), refreshFeatureHealth()]), 10_000)
+  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth(), refreshFeatureHealth(), refreshOutsideServices()]), 10_000)
 })
 onBeforeUnmount(() => clearInterval(processTimer))
 /** The plugins, the counts and switch of the trust card, and the health of the plugins that are on change together. */
@@ -145,6 +148,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
     <template #body>
       <AdminPage :intro="t('pluginManager.intro')">
         <FeatureHealthCard :features="featureHealth" />
+        <OutsideServicesCard :services="outsideServices" @changed="services => (outsideServices = services)" />
         <InstanceTrustCard v-if="trust" :trust="trust" />
         <PluginPackagesPanel v-if="manage" :key="packagesKey" @changed="refresh" />
         <!-- Approvals (decision 0007 point 6): only while the operator switched them on. -->
@@ -235,6 +239,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
               <PluginHealthCard
                 v-if="plugin.enabled && healthOf(plugin)"
                 :health="healthOf(plugin)!"
+                :outside="outsideOf(plugin)"
                 class="mt-2"
               />
             </div>
