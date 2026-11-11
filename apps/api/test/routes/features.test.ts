@@ -26,6 +26,21 @@ describe('featureOn', () => {
     setFeatureSwitch([])
     expect((await api.request('/forms')).status).toBe(200)
   })
+
+  it('answers UNAVAILABLE (503) while the feature is paused, and works again once it is resumed (decision 0032 point 6)', async () => {
+    let handled = 0
+    const api = new Hono<AppEnv>().onError(onError).get('/forms', featureOn('forms'), (c) => {
+      handled++
+      return c.json({ ok: true })
+    })
+    setFeatureSwitch([], ['forms'])
+    const paused = await api.request('/forms')
+    expect(paused.status).toBe(503)
+    expect(await paused.json()).toMatchObject({ error: { code: 'UNAVAILABLE', key: 'settings.errors.featurePaused', params: { feature: 'forms' } } })
+    expect(handled).toBe(0)
+    setFeatureSwitch([])
+    expect((await api.request('/forms')).status).toBe(200)
+  })
 })
 
 describe.skipIf(!TEST_DATABASE_URL)('the routes of an optional feature, in the real app', () => {
@@ -57,5 +72,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the routes of an optional feature, in the r
     expect((await webhook()).status).toBe(404)
     setFeatureSwitch([])
     expect([(await submit()).status, (await webhook()).status]).toEqual(before)
+  })
+
+  it('answers 503 on the form submit route and the payment webhook while they are paused', async () => {
+    const api = app()
+    setFeatureSwitch([], ['forms', 'payments'])
+    const paused = await api.request('/api/v1/user/forms/00000000-0000-4000-8000-000000000001/submit', asVisitor)
+    expect(paused.status).toBe(503)
+    expect(await paused.json()).toMatchObject({ error: { code: 'UNAVAILABLE', key: 'settings.errors.featurePaused' } })
+    expect((await api.request('/api/v1/user/payments/webhook', { ...asVisitor, headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': 'https://www.example.test' }, body: 'id=tr_1' })).status).toBe(503)
   })
 })

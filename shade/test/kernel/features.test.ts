@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
 import type { ServiceContext } from '../../kernel/context.ts'
 import { defineFeature } from '../../kernel/feature.ts'
-import { assertFeatureOn, isFeatureOn, isOptionalFeature, knownFeatures, offFeatures, optionalFeatures, registerFeatures, setFeatureSwitch } from '../../kernel/features.ts'
+import { assertFeatureOn, featureState, isFeatureOn, isOptionalFeature, knownFeatures, offFeatures, optionalFeatures, pausedFeatures, registerFeatures, setFeatureSwitch } from '../../kernel/features.ts'
 import { registerCapability, requireCapability } from '../../kernel/plugins/capabilities/index.ts'
 
 /* The kernel's feature switch (decision 0032, point 5): what is optional, what is off, and what a plugin's call meets. */
@@ -27,10 +27,29 @@ describe('the feature switch', () => {
     expect(isFeatureOn('payments')).toBe(true)
   })
 
+  it('answers UNAVAILABLE (503) for a feature that is paused, and treats it as not on for background work (decision 0032 point 6)', () => {
+    setFeatureSwitch([], ['forms'])
+    expect(pausedFeatures()).toEqual(['forms'])
+    expect(featureState('forms')).toBe('paused')
+    expect(isFeatureOn('forms')).toBe(false)
+    expect(() => assertFeatureOn('forms')).toThrowError(expect.objectContaining({ code: 'UNAVAILABLE', key: 'settings.errors.featurePaused' }))
+    expect(featureState('payments')).toBe('on')
+  })
+
+  it('says off before paused when a feature is both', () => {
+    setFeatureSwitch(['forms'], ['forms'])
+    expect(featureState('forms')).toBe('off')
+    expect(pausedFeatures()).toEqual([])
+    expect(() => assertFeatureOn('forms')).toThrowError(expect.objectContaining({ code: 'NOT_FOUND' }))
+  })
+
   it('refuses a plugin’s call into the capability of a feature that is off, with NOT_FOUND', async () => {
     registerCapability({ name: 'live', feature: 'live', allowedFor: 'both', params: z.strictObject({}), lines: () => [], canBeOptional: true, available: () => true })
     const ctx = { actor: { id: 'p', role: 'plugin', name: 'shop' } } as unknown as ServiceContext
     setFeatureSwitch(['live'])
     await expect(requireCapability(ctx, 'live')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    // Paused: the same refusal, but try again later.
+    setFeatureSwitch([], ['live'])
+    await expect(requireCapability(ctx, 'live')).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   })
 })

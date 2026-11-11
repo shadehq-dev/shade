@@ -254,6 +254,7 @@ const WORDS = {
       'plugin-refusals': 'Many refused actions by one plugin',
       'new-error': 'A new error',
       'plugin-health': 'A plugin needs attention',
+      'feature-health': 'A feature needs attention',
       'services': 'A service was approved or revoked'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
@@ -273,6 +274,7 @@ const WORDS = {
       'plugin-refusals': 'Veel geweigerde acties door één plugin',
       'new-error': 'Een nieuwe fout',
       'plugin-health': 'Een plugin vraagt aandacht',
+      'feature-health': 'Een onderdeel vraagt aandacht',
       'services': 'Een dienst is goedgekeurd of ingetrokken'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',

@@ -35,7 +35,7 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('payments')` heads the `/api/payments` group and the provider's webhook (`/api/v1/user/payments/webhook`), which answer 404; a plugin's call into it is refused with NOT_FOUND (`CapabilityDefinition.feature`). Its Payments screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('payments')` heads the `/api/payments` group and the provider's webhook (`/api/v1/user/payments/webhook`), which answer 404; a plugin's call into it is refused with NOT_FOUND (`CapabilityDefinition.feature`). Its Payments screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0032 point 6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 

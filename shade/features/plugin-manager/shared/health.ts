@@ -2,6 +2,7 @@
  * Each plugin's health as the Plugins page shows it (decision 0010 point 23; plugin platform design §5 item 4): what
  * SHADE measured beside the plugin's own check, from `GET /api/plugins/health`. Browser-safe.
  */
+import type { FeatureProblem, FeatureState } from '../../settings/shared/index.ts'
 
 /** Why SHADE counts a plugin as unhealthy; the admin shows each in its own words. */
 export type HealthProblem
@@ -41,4 +42,32 @@ export interface PluginHealth {
   own: { ok: boolean, outcome: HealthCheckOutcome, note: string | null, checkedAt: string } | null
   /** Whether the plugin has a `health` check at all. */
   hasCheck: boolean
+}
+
+/*
+ * Each core feature's health, beside the plugins' (decision 0032, point 6): from `GET /api/features/health`. Measured the
+ * same way as a plugin's, from the feature's schedules, queued jobs and the errors SHADE recorded for them.
+ */
+
+/** One core feature's health. */
+export interface FeatureHealth {
+  feature: string
+  /** Only an optional feature is paused; a required one is reported. */
+  optional: boolean
+  /** `paused` after repeated failures, until an admin resumes it (Settings, Features); `off` when an admin switched it off. */
+  state: FeatureState
+  /** False while it is paused, or on with a problem. A feature that is off is not measured as failing. */
+  healthy: boolean
+  /** What is failing now (counted from the last resume); for a paused feature, what it was paused for is in `pausedReason`. */
+  problems: FeatureProblem[]
+  measured: {
+    /** Its schedules, with how their last run on any worker ended; `null` before one ran (or Redis forgot it). */
+    schedules: { schedule: string, lastRun: { ok: boolean, at: string } | null }[]
+    /** Errors SHADE recorded for its schedules and jobs in this hour and the hour before. */
+    errors: number
+    /** Its queued jobs that gave up after all their tries in the last 7 days. */
+    failedJobs: number
+  }
+  pausedAt: string | null
+  pausedReason: FeatureProblem[]
 }

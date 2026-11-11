@@ -4,14 +4,15 @@ import '../../../../exports/features.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { isFeatureOn, offFeatures, optionalFeatures, setFeatureSwitch } from '../../../../kernel/features.ts'
+import { featureState, isFeatureOn, offFeatures, optionalFeatures, pausedFeatures, setFeatureSwitch } from '../../../../kernel/features.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../../kernel/ports.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { systemContext } from '../../../../kernel/context.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { listFeatures, listOffFeatures, refreshFeatureSwitch, setFeature } from '../../../../features/settings/server/features.ts'
+import { listFeatures, listOffFeatures, pauseFeature, refreshFeatureSwitch, resumeFeature, setFeature } from '../../../../features/settings/server/features.ts'
 
 /*
  * The switch per optional feature (decision 0032, point 5): off is a row in `feature_switches`, audited, announced to
@@ -54,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
   it('lists the eight optional features, all on at first', async () => {
     const list = await listFeatures(context())
     expect(list.map(feature => feature.name).sort()).toEqual(['calendars', 'data', 'files', 'forms', 'live', 'notify', 'payments', 'webhooks'])
-    expect(list.every(feature => feature.enabled)).toBe(true)
+    expect(list.every(feature => feature.enabled && feature.state === 'on' && feature.pausedAt === null && !feature.pausedReason.length)).toBe(true)
     expect(optionalFeatures().sort()).toEqual(['calendars', 'data', 'files', 'forms', 'live', 'notify', 'payments', 'webhooks'])
   })
 
@@ -121,5 +122,79 @@ describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
     await refreshFeatureSwitch(test.db)
     expect(offFeatures()).toEqual(['files'])
     expect(isFeatureOn('audit')).toBe(true)
+  })
+  describe('pausing and resuming (decision 0032, point 6)', () => {
+    const reason = [{ kind: 'errors' as const, count: 12 }]
+    const system = () => systemContext(context(), 'features.health')
+
+    it('pauses an optional feature as the system: stored with why, audited, announced and followed by every container', async () => {
+      expect(await pauseFeature(system(), 'forms', reason)).toBe(true)
+      expect(featureState('forms')).toBe('paused')
+      expect(pausedFeatures()).toEqual(['forms'])
+      expect(published).toEqual([['features', { kind: 'paused' }]])
+      expect(await test.db.select().from(tables.featureSwitches)).toMatchObject([{ name: 'forms', enabled: true, pausedReason: reason }])
+      const listed = (await listFeatures(context())).find(feature => feature.name === 'forms')
+      expect(listed).toMatchObject({ enabled: true, state: 'paused', pausedReason: reason })
+      expect(listed?.pausedAt).toEqual(expect.any(String))
+      expect(await auditOf()).toEqual([{ action: 'features.pause', targetType: 'feature', targetId: 'forms' }])
+      // The admin keeps the screens of a paused feature (it only hides those that are off).
+      expect(await listOffFeatures(context())).toEqual([])
+      // Another container reads it from Postgres.
+      setFeatureSwitch([])
+      await refreshFeatureSwitch(test.db)
+      expect(featureState('forms')).toBe('paused')
+    })
+
+    it('does not pause twice, a feature that is off, or one that is required, and refuses anyone but the system', async () => {
+      await pauseFeature(system(), 'forms', reason)
+      expect(await pauseFeature(system(), 'forms', reason)).toBe(false)
+      await setFeature(context(), 'live', { enabled: false })
+      expect(await pauseFeature(system(), 'live', reason)).toBe(false)
+      expect(await pauseFeature(system(), 'entries', reason)).toBe(false)
+      await expect(pauseFeature(context(), 'payments', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(pauseFeature(context('editor'), 'payments', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect((await auditOf()).filter(entry => entry.action === 'features.pause')).toHaveLength(1)
+      expect(published.filter(([, message]) => message.kind === 'paused')).toHaveLength(1)
+    })
+
+    it('resumes it for an admin: cleared, remembered, audited and announced', async () => {
+      await pauseFeature(system(), 'forms', reason)
+      const before = Date.now()
+      const resumed = await resumeFeature(context(), 'forms')
+      expect(resumed.find(feature => feature.name === 'forms')).toMatchObject({ state: 'on', pausedAt: null, pausedReason: [] })
+      expect(featureState('forms')).toBe('on')
+      const [row] = await test.db.select().from(tables.featureSwitches)
+      expect(row).toMatchObject({ name: 'forms', pausedAt: null, pausedReason: null })
+      expect(row!.resumedAt!.getTime()).toBeGreaterThanOrEqual(before - 1000)
+      expect(published.at(-1)).toEqual(['features', { kind: 'resumed' }])
+      expect((await auditOf()).at(-1)).toEqual({ action: 'features.resume', targetType: 'feature', targetId: 'forms' })
+    })
+
+    it('says nothing when it is not paused, and refuses a feature that cannot be paused, an unknown one and anyone but an admin', async () => {
+      await resumeFeature(context(), 'forms')
+      expect(published).toEqual([])
+      expect(await auditOf()).toEqual([])
+      await expect(resumeFeature(context(), 'audit')).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(resumeFeature(context(), 'nothing')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await pauseFeature(system(), 'forms', reason)
+      await expect(resumeFeature(context('editor'), 'forms')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(resumeFeature(system(), 'forms')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect(featureState('forms')).toBe('paused')
+    })
+
+    it('switching a paused feature off clears the pause: off is the stronger choice', async () => {
+      await pauseFeature(system(), 'forms', reason)
+      await setFeature(context(), 'forms', { enabled: false })
+      expect(featureState('forms')).toBe('off')
+      await setFeature(context(), 'forms', { enabled: true })
+      expect(featureState('forms')).toBe('on')
+      expect(await test.db.select().from(tables.featureSwitches)).toMatchObject([{ pausedAt: null, pausedReason: null }])
+    })
+
+    it('ignores a stored pause for a feature that cannot be paused', async () => {
+      await test.db.insert(tables.featureSwitches).values({ name: 'audit', pausedAt: new Date(), pausedReason: reason })
+      await refreshFeatureSwitch(test.db)
+      expect(pausedFeatures()).toEqual([])
+    })
   })
 })

@@ -56,7 +56,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('webhooks')` heads the `/api/webhooks` group (404); the queues `webhooks.deliver` and `events.deliver` carry `feature: 'webhooks'`, so deliveries wait; a plugin's call into the `webhooks` and `events` capabilities is refused with NOT_FOUND. The Webhooks screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('webhooks')` heads the `/api/webhooks` group (404); the queues `webhooks.deliver` and `events.deliver` carry `feature: 'webhooks'`, so deliveries wait; a plugin's call into the `webhooks` and `events` capabilities is refused with NOT_FOUND. The Webhooks screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0032 point 6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 

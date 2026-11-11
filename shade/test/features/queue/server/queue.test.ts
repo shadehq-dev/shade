@@ -13,7 +13,7 @@ import { recordSpans } from '../../../testing/trace.ts'
 import { recordError } from '../../../../features/errors/server/errors.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
-import { cancelJob, consumedQueues, defineQueue, enqueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
+import { cancelJob, consumedQueues, defineQueue, enqueue, failedJobsOfFeature, featureOfQueue, OUTBOX_RESEND_MS, queueBacklog, queueNames, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
 import '../../../../features/queue/server/kept-data.ts'
 
 /*
@@ -149,6 +149,25 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     } finally {
       setFeatureSwitch([])
     }
+  })
+
+  it('keeps the jobs of a paused feature in the outbox too, and counts the ones that gave up per feature (decision 0032 point 6)', async () => {
+    const ports = memoryCoordination(manualClock())
+    await enqueue(test.db, ofForms, { text: 'later' })
+    setFeatureSwitch([], ['forms'])
+    try {
+      expect(await relayOutbox(test.db, ports.queue)).toBe(0)
+      expect(await runQueuedJobs(ctx())).toEqual([])
+    } finally {
+      setFeatureSwitch([])
+    }
+    const since = new Date(Date.now() - 60_000)
+    expect(await failedJobsOfFeature(test.db, 'forms', since)).toBe(0)
+    await test.db.update(tables.queueOutbox).set({ finishedAt: new Date(), outcome: 'gave-up', attempts: 3 }).where(eq(tables.queueOutbox.queue, 'test.of-forms'))
+    expect(await failedJobsOfFeature(test.db, 'forms', since)).toBe(1)
+    expect(await failedJobsOfFeature(test.db, 'payments', since)).toBe(0)
+    expect(featureOfQueue('test.of-forms')).toBe('forms')
+    expect(featureOfQueue('test.probe')).toBeNull()
   })
 
   it('keeps a job for later in Postgres until it is due (decision 0026)', async () => {

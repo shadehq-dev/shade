@@ -6,6 +6,8 @@ import {
   capabilityActive,
   consumedQueues,
   coreSchedules,
+  featureHealthSchedule,
+  featureOfQueue,
   OUTBOX_RELAY_EVERY_MS,
   parseCron,
   pluginOfJobQueue,
@@ -73,8 +75,9 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
     } }
   })
   // Core's own (each feature registers its schedule where it lives, `registerCoreSchedule`), the plugins' health
-  // checks (decision 0010 point 23, the API's), then the plugins'.
+  // checks (decision 0010 point 23, the API's), then the plugins', and the features' health round (decision 0032 point 6).
   const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...gated]
+  all.push(featuresHealthSchedule(runtime, all))
   return all.map(schedule => ({
     name: schedule.name,
     plugin: schedule.plugin,
@@ -102,6 +105,19 @@ function healthChecksSchedule(runtime: Runtime): BackgroundSchedule {
   })
 }
 
+/**
+ * The core features' health round (decision 0032 point 6): pauses an optional feature that keeps failing and raises the
+ * `feature-health` alert, as the system, counting the schedules tagged with a feature among `schedules`.
+ */
+function featuresHealthSchedule(runtime: Runtime, schedules: readonly BackgroundSchedule[]): BackgroundSchedule {
+  return featureHealthSchedule({
+    db: runtime.db,
+    cache: runtime.redis.ports.cache,
+    schedules: () => schedules,
+    system: system(runtime, 'features.health')
+  })
+}
+
 export interface BackgroundOptions {
   /** This worker's id (default `workerId()`). */
   holder?: string
@@ -126,7 +142,8 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const holder = options.holder ?? workerId()
   const clock = options.clock ?? systemClock
   const { cache, leases } = runtime.redis.ports
-  const report = jobFailures(error => runtime.reportError(error), (await runtime.plugins()).schedules)
+  const allSchedules = await backgroundSchedules(runtime)
+  const report = jobFailures(error => runtime.reportError(error), allSchedules)
 
   // The heartbeat: a Redis that does not answer is logged once per outage, and the admin's error shows meanwhile.
   let heartbeatTimer: unknown
@@ -169,7 +186,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     // Runs in progress end inside the stop deadline (bootstrap/shutdown.ts), with five seconds left to roll back and close.
     stopWaitMs: Math.max(1000, runtime.config.SHADE_STOP_GRACE_MS - 5000)
   })
-  const schedules = (await backgroundSchedules(runtime)).filter(options.include ?? (() => true))
+  const schedules = allSchedules.filter(options.include ?? (() => true))
   scheduler.start(schedules)
   log.info(`${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
   const queues = await startQueues(runtime, { holder, clock })
@@ -208,7 +225,8 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
 export async function startQueues(runtime: Runtime, options: { holder: string, clock?: CoordinationClock }): Promise<() => Promise<void>> {
   const clock = options.clock ?? systemClock
   const { queue, messages } = runtime.redis.ports
-  const report = (error: unknown) => void runtime.reportError({ source: 'api', scope: 'queue', error })
+  // A queue of a core feature carries the feature, for its health (decision 0032 point 6).
+  const report = (queue: string, error: unknown) => void runtime.reportError({ source: 'api', scope: `queue: ${queue}`, feature: featureOfQueue(queue), error })
   const consumer = new QueueConsumer({
     queue,
     consumer: options.holder,
@@ -221,7 +239,7 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
     },
     onError: (name, error) => {
       log.error(`the queue ${name}:`, { error })
-      report(error)
+      report(name, error)
     }
   })
   let stopped = false

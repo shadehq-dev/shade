@@ -182,7 +182,10 @@ What changed against the old records:
    - `plugin-health`: a plugin unhealthy for 10 minutes, measured by core from its processes, its schedules' last runs
      and its errors (dead letters and outgoing webhooks join when they are built), with the plugin's own `health`
      check where it has one ([0010](0010-services-shade-gives-plugins.md) point 23). Raised by the worker's round of
-     health checks, once per stretch; the plugin's own note is never quoted.
+     health checks, once per stretch; the plugin's own note is never quoted;
+   - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing for 10
+     minutes ([0032](0032-features-as-locked-boxes.md) point 6, built). Raised by the worker's round of feature health,
+     with the same thresholds as a plugin's.
    An alert is listed on the Errors screen and emailed to every active admin in their admin language. At most one alert
    and one email per rule per hour; repeats are counted on it. Each new alert is audited (`errors.alert`). The check is
    one transaction with each rule in its own savepoint, on the API's pool (not the job runner's transaction); emails go

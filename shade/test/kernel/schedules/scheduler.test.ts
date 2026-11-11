@@ -205,6 +205,25 @@ describe('Scheduler', () => {
     }
   })
 
+  it('skips the due times of a feature that is paused too, until it is resumed (decision 0032 point 6)', async () => {
+    const clock = manualClock(0)
+    const { leases } = memoryCoordination(clock)
+    const forms = vi.fn(async () => {})
+    const { scheduler } = worker(clock, leases, 'w1')
+    scheduler.start([{ ...every('forms.tidy', 100, forms), feature: 'forms' }])
+    setFeatureSwitch([], ['forms'])
+    try {
+      await clock.advance(100)
+      expect(forms).not.toHaveBeenCalled()
+      setFeatureSwitch([])
+      await clock.advance(100)
+      expect(forms).toHaveBeenCalledTimes(1)
+    } finally {
+      setFeatureSwitch([])
+      await scheduler.stop()
+    }
+  })
+
   it('aborts a run whose lease is lost, and rolls its transaction back', async () => {
     const clock = manualClock(0)
     const memory = memoryCoordination(clock)

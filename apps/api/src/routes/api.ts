@@ -20,6 +20,7 @@ import * as untrustedPlugins from '../http/controllers/untrusted-plugins.ts'
 import * as pluginCapabilities from '../http/controllers/plugin-capabilities.ts'
 import * as pluginTrust from '../http/controllers/plugin-trust.ts'
 import * as pluginHealth from '../http/controllers/plugin-health.ts'
+import * as featureHealth from '../http/controllers/feature-health.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
@@ -104,6 +105,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .patch('/settings', settings.update)
     .get('/settings/features', settings.features)
     .put('/settings/features/:name', settings.switchFeature)
+    .post('/settings/features/:name/resume', settings.resumeFeature)
     .get('/languages', settings.languages)
 
   // Scheduled publishing (decision 0012).
@@ -233,6 +235,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // Plugins' health (decision 0010 point 23): what SHADE measured beside each plugin's own check.
   api.get('/plugins/health', pluginHealth.index)
+
+  // The core features' health and pausing (decision 0032 point 6).
+  api.get('/features/health', featureHealth.index)
 
   // The client's services (decision 0024): declarations, approving one after signing in again, and revoking; with a
   // host, starting and stopping them there, and their logs and metrics.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PluginHealth } from '../../shared/health'
+import type { FeatureHealth, PluginHealth } from '../../shared/health'
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
 import type { ProcessStatusView } from '../../shared/processes'
 import type { TrustInfo } from '../../shared/trust'
@@ -33,14 +33,16 @@ const { data: processes, refresh: refreshProcesses } = await useFetch<ProcessSta
 const processesOf = (plugin: PluginInfo) => processes.value.filter(row => row.plugin === plugin.name)
 // Each plugin's health (decision 0010 point 23): what SHADE measured beside the plugin's own check.
 const { data: health, refresh: refreshHealth } = await useFetch<PluginHealth[]>('/api/plugins/health', { default: () => [] })
+// The core features' health beside it (decision 0032 point 6): a paused or failing feature shows on top of the list.
+const { data: featureHealth, refresh: refreshFeatureHealth } = await useFetch<FeatureHealth[]>('/api/features/health', { default: () => [] })
 const healthOf = (plugin: PluginInfo) => health.value.find(row => row.plugin === plugin.name)
 let processTimer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth()]), 10_000)
+  processTimer = setInterval(() => void Promise.all([refreshProcesses(), refreshHealth(), refreshFeatureHealth()]), 10_000)
 })
 onBeforeUnmount(() => clearInterval(processTimer))
 /** The plugins, the counts and switch of the trust card, and the health of the plugins that are on change together. */
-const refresh = () => Promise.all([refreshPlugins(), refreshTrust(), refreshHealth()])
+const refresh = () => Promise.all([refreshPlugins(), refreshTrust(), refreshHealth(), refreshFeatureHealth()])
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 /** A plugin's settings sections (`admin.settings`) are on its settings page too (navigation rework N1). */
@@ -142,6 +144,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
 
     <template #body>
       <AdminPage :intro="t('pluginManager.intro')">
+        <FeatureHealthCard :features="featureHealth" />
         <InstanceTrustCard v-if="trust" :trust="trust" />
         <PluginPackagesPanel v-if="manage" :key="packagesKey" @changed="refresh" />
         <!-- Approvals (decision 0007 point 6): only while the operator switched them on. -->

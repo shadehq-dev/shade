@@ -71,6 +71,23 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     }
   })
 
+  it('leaves the jobs of a paused feature waiting too, and runs them once it is resumed (decision 0032 point 6)', async () => {
+    const { clock, ports, handled, queue, consumer } = setup({ feature: 'forms' })
+    await ports.queue.add('test.jobs', { n: 1 })
+    setFeatureSwitch([], ['forms'])
+    try {
+      consumer.start([queue])
+      await clock.advance(QUEUE_POLL_MS * 2)
+      expect(handled).toEqual([])
+      setFeatureSwitch([])
+      await clock.advance(QUEUE_POLL_MS)
+      expect(handled).toEqual([{ n: 1 }])
+    } finally {
+      setFeatureSwitch([])
+      await consumer.stop()
+    }
+  })
+
   it('tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error', async () => {
     let tries = 0
     const gaveUp: { payload: unknown, error: unknown }[] = []

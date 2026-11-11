@@ -13,6 +13,8 @@ export const errorLog = pgTable('error_log', {
   /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
   source: text('source').notNull(),
   plugin: text('plugin'),
+  /** The core feature whose schedule or queue failed (decision 0032 point 6), for its health; null for the rest. */
+  feature: text('feature'),
   /** The hook or job it came from. */
   scope: text('scope'),
   /**
