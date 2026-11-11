@@ -8,8 +8,9 @@
  *   node console/restore.mjs restore <backup> --replace   empties DATABASE_URL first, after the instance's name is typed back
  *   node console/restore.mjs handover <folder>            copies the latest backup, still encrypted, into a new folder for a client who leaves
  *
- * It reads the same settings as the API (SHADE_BACKUP_URL, SHADE_BACKUP_KEY, the bucket's keys, DATABASE_URL,
- * STORAGE_LOCAL_ROOT), so run it where the API runs, with the API stopped. `pg_restore` and `tar` must be on the path (the
+ * It reads the same settings as the API (SHADE_BACKUP_URL, SHADE_BACKUP_KEY, the bucket's keys, DATABASE_URL, REDIS_URL,
+ * STORAGE_LOCAL_ROOT), so run it where the API runs, with the API stopped: `--replace` refuses while a worker wrote its
+ * heartbeat in the last two minutes (decision 0041 point 5). `pg_restore` and `tar` must be on the path (the
  * image has them).
  *
  * `restore` checks the backup first (a damaged or changed one is refused before anything is emptied or written), then restores
@@ -17,7 +18,8 @@
  * came back with the manifest: the migrations, every table's rows and a sample of private files. Finally it lists the
  * erasures of personal data (`privacy.erase`) the database being replaced held after the backup was taken: they are not in
  * the backup, so an admin does them again, and the person who asked to be forgotten does not come back. Start the API
- * afterwards: it applies any newer migrations.
+ * afterwards: it applies any newer migrations. A restore leaves maintenance mode on in the restored database (decision 0041
+ * point 5): the instance starts closed, an admin signs in, redoes the erasures, checks, and switches it off.
  *
  * `handover` downloads the latest backup that opens (its parts and manifest, byte for byte, each checked against the manifest's
  * size and hash on the way) into a new or empty folder, with a README on how to restore it. It prints where the key is and never
@@ -38,11 +40,12 @@ import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, type Database } from '@shadestack/core/db'
-import { checkBackup, createS3Objects, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
+import { checkBackup, createS3Objects, log, noopHooks, switchMaintenanceAsSystem, systemContext, trace, workerHeartbeatFresh, type ServiceContext, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
 import type { BackupManifest } from '@shadestack/core/schema'
 import { appliedMigrations, extractMediaInto, restoreDatabaseInto, restoreSourceFor } from '../bootstrap/backups.ts'
 import { loadConfig, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
+import { createRedisPorts } from '../redis/driver.ts'
 
 const USAGE = 'usage: restore list | check <backup> | restore <backup> [--replace] | handover <folder> [--show-secrets]'
 
@@ -61,6 +64,10 @@ export interface RestoreDeps {
   mediaBucket: { list: (prefix: string) => Promise<{ key: string }[]> } | null
   /** What a leaving client needs besides the folder; printed only with `--show-secrets`. */
   secrets: { backupKey: string, appSecret: string }
+  /** Whether a worker wrote its heartbeat in the last two minutes (the instance runs); null when Redis cannot be asked. */
+  workerRunning: () => Promise<boolean | null>
+  /** Switches maintenance mode on in the restored database, as the system (decision 0041 point 5). */
+  switchMaintenanceOn: (db: Database) => Promise<void>
   /** Asks a question on the terminal; resolves to the answer. */
   ask: (question: string) => Promise<string>
   out: (line: string) => void
@@ -138,6 +145,14 @@ async function restore(id: string, replace: boolean, deps: RestoreDeps): Promise
     // What this database holds of erasures made after the backup, read before it is emptied.
     let erasures: Awaited<ReturnType<typeof erasuresSince>> = []
     if (!empty) {
+      // A running instance is never replaced under it (decision 0041 point 5).
+      const running = await deps.workerRunning()
+      if (running) {
+        out('A worker wrote its heartbeat in the last two minutes: the instance is running. Nothing was changed.')
+        out('Set SHADE_MAINTENANCE=true on the admin and public containers, stop the worker, then restore.')
+        return 1
+      }
+      if (running === null) out('Redis could not be asked whether a worker runs; go on only if every worker is stopped.')
       const name = instanceName(config)
       const answer = (await deps.ask(`This empties the database and replaces it with ${id} (${manifest.createdAt}). Type ${name} to go on: `)).trim()
       if (answer !== name) {
@@ -163,6 +178,9 @@ async function restore(id: string, replace: boolean, deps: RestoreDeps): Promise
     if (recordedKeys) await reportMissingMedia(recordedKeys, deps)
 
     const { problems, tables } = await verifyRestored(db, manifest, { migrations: deps.migrations })
+    // After the comparison (it counts every table's rows): the instance starts closed until an admin opens it.
+    await deps.switchMaintenanceOn(db)
+    out('Maintenance mode is on in the restored database: only admins can work until one switches it off (Settings, or node console/maintenance.mjs off).')
     if (problems.length) {
       out('The restore finished, but what came back differs from the backup:')
       for (const problem of problems) out(`  - ${problem}`)
@@ -175,7 +193,7 @@ async function restore(id: string, replace: boolean, deps: RestoreDeps): Promise
     } else if (empty) {
       out('Erasures of personal data made after this backup are not in it. Check your records, and do them again.')
     }
-    out('Start the API now: it applies any newer migrations.')
+    out('Remove SHADE_MAINTENANCE and start every container now: the admin applies any newer migrations. Sign in as an admin, redo the erasures, check, then switch maintenance mode off.')
     return 0
   } finally {
     await deps.close(db)
@@ -309,6 +327,29 @@ async function askOnTerminal(question: string): Promise<string> {
   }
 }
 
+/** Switches maintenance mode on in the restored database, as the system (`system: restore` in the audit log). */
+export async function maintenanceAfterRestore(db: Database): Promise<void> {
+  await switchMaintenanceAsSystem(systemContext(consoleContext(db), 'restore'), true)
+}
+
+/** A context on `db` with no storage, rebuild or messages: the console writes to a database no container serves yet. */
+function consoleContext(db: Database): ServiceContext {
+  return {
+    db,
+    actor: null,
+    via: 'cli',
+    get files(): never {
+      throw new Error('Storage is not available in the console')
+    },
+    get rebuild(): never {
+      throw new Error('Rebuild is not available in the console')
+    },
+    hooks: noopHooks,
+    log,
+    trace
+  }
+}
+
 export async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
   const config = loadConfig()
@@ -340,6 +381,18 @@ export async function main(argv: string[]): Promise<number> {
         })
       : null,
     secrets: { backupKey: Buffer.from(source.key).toString('base64'), appSecret: config.APP_SECRET },
+    workerRunning: async () => {
+      const redis = createRedisPorts(config.REDIS_URL, { name: 'shade-restore' })
+      try {
+        await redis.ping(5000)
+        return await workerHeartbeatFresh(redis.ports.cache)
+      } catch {
+        return null
+      } finally {
+        await redis.close().catch(() => {})
+      }
+    },
+    switchMaintenanceOn: maintenanceAfterRestore,
     ask: askOnTerminal,
     out: line => console.log(line)
   })

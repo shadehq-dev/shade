@@ -1,4 +1,4 @@
-import { follow, loadCustomRoles, refreshFeatureSwitch, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
+import { follow, loadCustomRoles, refreshFeatureSwitch, refreshMaintenance, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
 import { reportOnce } from './capture.ts'
 import type { Runtime } from './runtime.ts'
 
@@ -45,6 +45,16 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       ...timing,
       reread: () => refreshFeatureSwitch(runtime.db),
       onError: error => reportOnce('feature-switch', 'could not re-read which features are off', error)
+    }),
+    // Maintenance mode (decision 0041 point 1): every 5 seconds too, as the untrusted plugins' switch, so a lost message
+    // costs seconds, not a minute.
+    follow({
+      messages,
+      channels: ['maintenance'],
+      ...timing,
+      safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
+      reread: () => refreshMaintenance(runtime.db),
+      onError: error => reportOnce('maintenance', 'could not re-read maintenance mode', error)
     }),
     // Custom roles (decision 0006).
     follow({

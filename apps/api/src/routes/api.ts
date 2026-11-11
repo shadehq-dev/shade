@@ -108,6 +108,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/settings/features/:name', settings.switchFeature)
     .post('/settings/features/:name/resume', settings.resumeFeature)
     .get('/languages', settings.languages)
+  // Maintenance mode (decision 0041): the banner and Settings read it; only an admin switches it, never with a token.
+  personal.get('/maintenance', settings.maintenance)
+    .put('/maintenance', settings.switchMaintenance)
 
   // Scheduled publishing (decision 0012).
   api.get('/schedules', schedules.index)

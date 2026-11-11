@@ -303,6 +303,8 @@ async function saveCard(card: Card) {
         <BackupSettings v-if="can('errors.read')" id="backups" class="scroll-mt-4" />
         <!-- Saved on its own: which optional features are on (decision 0032 point 5); admins only. -->
         <FeatureSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
+        <!-- Saved on its own: maintenance mode (decision 0041); admins only. -->
+        <MaintenanceSwitch v-if="can('maintenance.manage')" id="maintenance" class="scroll-mt-4" />
       </DefineSite>
 
       <AdminPage width="narrow">

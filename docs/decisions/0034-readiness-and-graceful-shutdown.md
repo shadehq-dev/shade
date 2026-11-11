@@ -47,6 +47,9 @@ process exits. Open live streams (Server-Sent Events, up to 5 minutes each, `LIV
      2 seconds so a stream of probes costs one round of checks.
    - **`/health`** stays, as the readiness answer, so the image's `HEALTHCHECK`, Coolify and Docker's `depends_on` get
      the stricter check without new settings.
+   - *Amended by [0041](0041-maintenance-mode.md) point 9 (11 November 2026):* the readiness answer also says
+     `checks.maintenance: 'on' | 'off'`, which never makes it 503; with `SHADE_MAINTENANCE=true` it leaves out the
+     `redis` and `database` checks, which that container does not use.
 2. **Migrations are checked, not assumed.** A public or worker container that starts on a database missing some of
    the image's migrations waits (not ready, checking every 5 seconds, for at most `SHADE_MIGRATION_WAIT_MS`, 5 minutes
    by default) for the admin to apply them, then exits with a clear message if they never come. An older image on a

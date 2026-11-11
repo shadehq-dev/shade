@@ -118,6 +118,7 @@ export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
   'plugins.read',
   'plugins.manage',
   'features.manage',
+  'maintenance.manage',
   'services.read',
   'services.manage',
   'releases.read',

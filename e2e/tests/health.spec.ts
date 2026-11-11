@@ -5,7 +5,7 @@ import { e2eAuthFile, e2eBaseUrl } from '../servers.ts'
 test('answers its readiness and liveness checks with its role and every check up', async ({ request }) => {
   const response = await request.get('/health')
   expect(response.status()).toBe(200)
-  expect(await response.json()).toEqual({ ok: true, role: 'all', checks: { redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up' } })
+  expect(await response.json()).toEqual({ ok: true, role: 'all', checks: { redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up', maintenance: 'off' } })
   expect((await request.get('/health/live')).status()).toBe(200)
 })
 

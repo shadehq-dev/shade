@@ -211,7 +211,8 @@ const settingsCards = computed<NavigationMenuItem[]>(() => (can('settings.read')
       { label: t('publishing.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
       { label: t('retention.title'), icon: 'i-lucide-calendar-clock', to: '/settings#retention' },
       ...(can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : []),
-      ...(can('features.manage') ? [{ label: t('settings.features.title'), icon: 'i-lucide-toggle-right', to: '/settings#features' }] : [])
+      ...(can('features.manage') ? [{ label: t('settings.features.title'), icon: 'i-lucide-toggle-right', to: '/settings#features' }] : []),
+      ...(can('maintenance.manage') ? [{ label: t('settings.maintenance.title'), icon: 'i-lucide-construction', to: '/settings#maintenance' }] : [])
     ]
   : []))
 
@@ -301,6 +302,8 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
     <!-- No worker container answers (decision 0002 point 3): said on every screen. -->
     <BackgroundWorkAlert />
+    <!-- Maintenance mode is on (decision 0041): said to admins on every screen, with the switch. -->
+    <MaintenanceBanner />
 
     <!-- A plugin's page is the plugin's own markup (decision 0009): its package's stylesheet applies there only. -->
     <PluginScope :plugin="pagePlugin">

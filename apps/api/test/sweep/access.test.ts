@@ -58,7 +58,7 @@ describe('the worker container role (decision 0002 point 3)', () => {
     // Its health check says what it is, and whether Redis and Postgres answer (nothing listens on port 1): not ready.
     const health = await app.request('/health')
     expect(health.status).toBe(503)
-    expect(await health.json()).toEqual({ ok: false, role: 'worker', checks: { redis: 'up', database: 'down', started: 'up', migrations: 'up', running: 'up' } })
+    expect(await health.json()).toEqual({ ok: false, role: 'worker', checks: { redis: 'up', database: 'down', started: 'up', migrations: 'up', running: 'up', maintenance: 'off' } })
     expect((await app.request('/health/live')).status).toBe(200)
   })
 

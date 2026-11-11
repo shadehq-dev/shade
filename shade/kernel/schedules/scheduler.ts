@@ -1,5 +1,6 @@
 import { asPlugin, inTransaction, type ServiceContext } from '../context.ts'
 import { isFeatureOn } from '../features.ts'
+import { isMaintenanceOn } from '../maintenance.ts'
 import { metrics } from '../metrics.ts'
 import { span } from '../trace.ts'
 import { newRequestId, runWithRequestId, withRequestId } from '../log-context.ts'
@@ -235,6 +236,8 @@ export class Scheduler {
     if (this.#stopped || this.#running.has(schedule.name)) return
     if (schedule.plugin && !this.#options.isPluginOn(schedule.plugin)) return
     if (schedule.feature && !isFeatureOn(schedule.feature)) return
+    // In maintenance every due time is skipped, not caught up (decision 0041 point 8).
+    if (isMaintenanceOn()) return
     const stop = new AbortController()
     let finish: () => void = () => {}
     const done = new Promise<void>((resolve) => {

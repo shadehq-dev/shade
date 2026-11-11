@@ -1,4 +1,5 @@
 import { countPermissionRefusal, countPluginRefusal, isShadeError, refusedAction, refusedPlugin, type ServiceContext } from '@shadestack/core/services'
+import { isMaintenanceRefusal, MAINTENANCE_RETRY_AFTER_S } from '@shadestack/core/plugins'
 import type { ApiErrorBody, ErrorCode } from '@shadestack/core/schema'
 import type { ErrorHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
@@ -46,7 +47,10 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     void runtime?.reportError({ source: 'api', plugin, error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })
   }
   if (isShadeError(error)) {
-    if (error.code === 'UNAVAILABLE') {
+    if (error.code === 'UNAVAILABLE' && isMaintenanceRefusal(error)) {
+      // Maintenance mode (decision 0041): chosen by an admin, so nothing to report; clients come back in two minutes.
+      c.header('Retry-After', String(MAINTENANCE_RETRY_AFTER_S))
+    } else if (error.code === 'UNAVAILABLE') {
       // Reported at most once per interval: during the flood that causes them, a write per refused request would only
       // add load on the database.
       const now = Date.now()

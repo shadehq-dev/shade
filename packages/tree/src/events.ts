@@ -82,12 +82,15 @@ export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleSta
 /** How long a repeating route call keeps repeating, from its first call: two minutes. */
 export const MAX_REPEAT_MS = 120_000
 
-/** What `callRoute` puts in its status state, in order: `sending`, then one of the others. */
-export const CALL_ROUTE_STATUSES = ['sending', 'done', 'refused', 'busy', 'failed'] as const
+/**
+ * What `callRoute` puts in its status state, in order: `sending`, then one of the others. `closed`: SHADE is in
+ * maintenance mode (decision 0041), so the page can say "back soon" instead of "something went wrong".
+ */
+export const CALL_ROUTE_STATUSES = ['sending', 'done', 'refused', 'busy', 'closed', 'failed'] as const
 export type CallRouteStatus = typeof CALL_ROUTE_STATUSES[number]
 
-/** What `sendForm` puts in its status state, in order: `sending`, then one of the others. */
-export const SEND_FORM_STATUSES = ['sending', 'sent', 'invalid', 'busy', 'failed'] as const
+/** What `sendForm` puts in its status state, in order: `sending`, then one of the others (`closed` as for `callRoute`). */
+export const SEND_FORM_STATUSES = ['sending', 'sent', 'invalid', 'busy', 'closed', 'failed'] as const
 export type SendFormStatus = typeof SEND_FORM_STATUSES[number]
 
 /**

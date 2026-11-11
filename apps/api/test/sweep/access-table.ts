@@ -90,6 +90,7 @@ GET /api/frontends                                                 401       401
 GET /api/health/backups                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/health/worker                                             401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/languages                                                 401       401  200    403    401  401   401  401       401         401 401       403        200
+GET /api/maintenance                                               401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/mcp                                                       401       401  401    401    401  401   401  401       401         200 401       401        401
 GET /api/media                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/media/:id                                                 401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -314,6 +315,7 @@ PUT /api/email/settings                                            401       401
 PUT /api/errors/:id/resolved                                       401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/forms/:id/submissions/:submission/read                    401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/frontends/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404
+PUT /api/maintenance                                               401       401  403    403    401  401   401  401       401         401 401       401        200
 PUT /api/payments/settings                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/plugins/capabilities/:name/:capability                    401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/plugins/catalog/:name/enabled                             401       401  403    403    401  401   401  401       401         401 401       403        404

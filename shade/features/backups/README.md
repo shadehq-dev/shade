@@ -26,7 +26,8 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   (`apps/api/src/http/controllers/health.ts`).
 - Restore: `server/restore.ts`: `listBackups`, `readManifest`, `checkBackup`, `restoreBackup` (through sinks the caller gives), `verifyRestored` (migrations, rows, a sample of private
   files read back with their hashes; hashes by `features/files/server/hashes.ts`), `isDatabaseEmpty`, `emptyDatabase`, `erasuresSince`. The console command is `apps/api/src/console/restore.ts`
-  (`list`, `check <backup>`, `restore <backup> [--replace]`).
+  (`list`, `check <backup>`, `restore <backup> [--replace]`). `--replace` refuses while a worker wrote its heartbeat in the last two minutes (`workerHeartbeatFresh`), and every restore
+  leaves maintenance mode on in the restored database, as `system: restore` (`maintenanceAfterRestore`; decision 0041 point 5).
 - Rehearsal: `server/rehearsal.ts`, `runRehearsal`: the newest backup restored into the operator's scratch database (`SHADE_BACKUP_REHEARSAL_DATABASE_URL`), verified, and the scratch database emptied;
   a scratch database that held something is refused and left alone. Recorded in `backup_runs`, audited (`backups.rehearse`).
 - Before migrations: `apps/api/src/bootstrap/backups.ts`, `backupBeforeMigrating`, called by `bootstrap/start.ts` on the admin container; no record in `backup_runs` (the table may be about to be migrated).

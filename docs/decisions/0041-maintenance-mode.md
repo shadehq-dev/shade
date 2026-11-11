@@ -1,6 +1,6 @@
 # 0041 — Maintenance mode
 
-**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0034](0034-readiness-and-graceful-shutdown.md) (readiness, the
+**Status: Accepted** (11 November 2026; proposed the same day). Built (11 November 2026). Builds on [0034](0034-readiness-and-graceful-shutdown.md) (readiness, the
 start-up gate and graceful shutdown), [0035](0035-backups-with-a-tested-restore.md) (the restore command, point 6),
 [0002](0002-an-instance-anywhere-docker-runs.md) (points 3, 5 and 6: container roles, updates, migrations),
 [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) (point 3, messages between containers) and
@@ -97,14 +97,14 @@ exception), a large import, or the check after a restore, while visitors get a c
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| A visitor or a token writes during a data conversion or after a restore | One gate before every route but the always-open ones; tokens and MCP refused | to be built |
-| A stolen admin session closes the instance | `maintenance.manage` for the admin role only; audited; the banner shows who and since when | to be built |
-| Admins locked out by the switch | Admins pass the gate; the console command switches it off without the admin | to be built |
-| A lost message leaves a container serving | Re-read every 5 seconds, and at once after Redis comes back | to be built (the follower itself: `shade/test/kernel/coordination/follow.test.ts`) |
-| The message used to inject markup on a frontend | Plain text, 200 characters, returned as JSON and shown as text | to be built |
-| The answer telling an outsider why it is down | Only the code, the key and the admin's message; no reason, version or error | to be built |
-| A restore over a running instance | Refused while a worker heartbeat is fresh; a database that is not empty still needs `--replace` | `apps/api/test/console/restore.test.ts` (the existing refusal); the heartbeat check to be built |
-| Erased personal data served again after a restore | The restore leaves maintenance on until an admin switches it off | to be built |
+| A visitor or a token writes during a data conversion or after a restore | One gate before every route but the always-open ones; tokens and MCP refused | `apps/api/test/http/middleware/maintenance.test.ts` |
+| A stolen admin session closes the instance | `maintenance.manage` for the admin role only; audited; the banner shows who and since when | `shade/test/features/settings/server/maintenance.test.ts`, `e2e/tests/maintenance.spec.ts` |
+| Admins locked out by the switch | Admins pass the gate; the console command switches it off without the admin | `apps/api/test/http/middleware/maintenance.test.ts`, `apps/api/test/console/maintenance.test.ts` |
+| A lost message leaves a container serving | Re-read every 5 seconds, and at once after Redis comes back | `shade/test/kernel/coordination/follow.test.ts` (the follower); the 5-second re-read in `apps/api/src/bootstrap/follow.ts` |
+| The message used to inject markup on a frontend | Plain text, 200 characters, returned as JSON and shown as text | `shade/test/features/settings/server/maintenance.test.ts` |
+| The answer telling an outsider why it is down | Only the code, the key and the admin's message; no reason, version or error | `shade/test/kernel/maintenance.test.ts`, `apps/api/test/http/middleware/maintenance.test.ts` |
+| A restore over a running instance | Refused while a worker heartbeat is fresh; a database that is not empty still needs `--replace` | `apps/api/test/console/restore.test.ts` (the existing refusal); the heartbeat check there too |
+| Erased personal data served again after a restore | The restore leaves maintenance on until an admin switches it off | `apps/api/test/console/restore.test.ts` |
 
 ## Consequences
 - Restores and data conversions get a clear "back soon" for visitors and a working admin for the person fixing it.
@@ -132,6 +132,42 @@ Dimitri accepted every proposed answer on 11 November 2026.
 - Declined: closing the content API's reads. Frontends that render on request would go down with it; `SHADE_MAINTENANCE=true` closes everything when a change needs that.
 - Not done: migrations switching it on. The start-up gate already answers 503 while they run.
 
+## As built (11 November 2026)
+
+Every point, in one pull request, with migration `0042_settings_maintenance`. Where the code is: `shade/features/settings/README.md`.
+
+1. **The switch**: the table `maintenance` (one row, owned by settings) and `features/settings/server/maintenance.ts` (`setMaintenanceMode`,
+   `switchMaintenanceAsSystem` for the console and the restore, `refreshMaintenance`). What each container keeps is `kernel/maintenance.ts`; every
+   container follows the `maintenance` channel and re-reads every 5 seconds (`UNTRUSTED_SWITCH_REREAD_MS`). The message is plain text: one line, at
+   most 200 characters, no control characters and no angle brackets (the admin's texts cannot hold a literal `<`, so the rule says "angle brackets").
+   A new message while it is on is audited as `maintenance.on` too, with "Changed the maintenance message". `SHADE_MAINTENANCE` is read in
+   `apps/api/src/config.ts` and handed to the kernel by `server.ts`, which then skips start-up and metrics.
+2. **The gate** (`apps/api/src/http/middleware/maintenance.ts`): one app-wide middleware next to the start-up gate, plus two places that need what
+   it cannot know yet: the user API's group refuses after CORS (`refuseVisitors`), so a page reads the 503 and its preflight is answered; the team's
+   API refuses once the session is read (`allowTeamMember`, in `contextFromSession`). Signed out, `/api/auth/me` still says 401 and every sign-in
+   route stays open, so an admin can sign in; a signed-in team member without `maintenance.manage` gets the refusal there, which the admin turns into
+   the "back soon" screen (`/maintenance`). The admin's own files and the uploads (reads) stay served, so the admin can load and show that screen;
+   the decision's always-open list did not name them. With `SHADE_MAINTENANCE=true` only the always-open routes and those files answer: admins are
+   refused too, as there is no database. `http/errors.ts` sets `Retry-After: 120` and reports nothing to the error log.
+   - **Frontends**: the islands' runtime gives the status `closed` (new in `CALL_ROUTE_STATUSES` and `SEND_FORM_STATUSES`) for the refusal, so a
+     page shows its own "back soon" text; the admin's message is in the answer (`error.params.message`, and `ShadeApiError.key` with
+     `isMaintenance` in the read client), not put in a page's state.
+   - Open plugin sockets (0031) end with the live streams.
+3. **Who**: `maintenance.manage` in `CORE_ACTIONS`; never assignable to a custom role, never a plugin's, an automation token's or MCP's.
+4. **The console**: `apps/api/src/console/maintenance.ts`, bundled as `console/maintenance.mjs`; `system: maintenance` in the audit log. It needs
+   `DATABASE_URL`, and `REDIS_URL` only to announce.
+5. **Restore**: `--replace` asks Redis for the worker heartbeat first (`workerHeartbeatFresh`); a fresh one refuses, and a Redis that cannot be asked
+   is said and the restore goes on. Maintenance is switched on after the comparison with the manifest (which counts every table's rows), also when
+   it finds a difference, as `system: restore`.
+6. **Migrations**: unchanged.
+7. and 8. **Background work**: the scheduler skips due times and the queue consumer claims nothing while it is on; processes are wanted by none
+   (`wantedProcesses`), so the supervisor retires them (leases given back) and starts them again when it ends; the rebuild trigger keeps what is
+   asked and fires once when this container leaves maintenance (per container, so a rebuild asked on the worker is asked there).
+9. **Health**: `checks.maintenance` (0034 amended). The update waves of 0002 point 5 are not built yet; when they are, they read this field.
+
+Tests: see the README; the admin's screens in `e2e/tests/maintenance.spec.ts`.
+
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
+- 11 November 2026: built.

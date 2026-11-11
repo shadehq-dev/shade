@@ -68,6 +68,11 @@ export const CORE_ACTIONS = [
    * and off (decision 0032 point 5). Admins only, never a custom role's, a plugin's or MCP's.
    */
   'features.manage',
+  /**
+   * Switch maintenance mode on and off, and work in the admin while it is on (decision 0041). The admin role only:
+   * never a custom role's, a token's, a plugin's or MCP's.
+   */
+  'maintenance.manage',
 
   /** See the client's services and their declarations (decision 0024). Admins only, never a custom role's. */
   'services.read',

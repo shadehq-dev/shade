@@ -47,6 +47,12 @@ const Env = z.object({
    * one process, for development.
    */
   SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all'),
+  /**
+   * Maintenance mode from the environment (decision 0041 point 1), for when the database cannot be used (a restore, a
+   * broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and
+   * refuses everything else with 503 until it is started again without it. Wins over the switch in the admin.
+   */
+  SHADE_MAINTENANCE: bool.default(false),
   /** Where the API's own server listens (src/server.ts). */
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   HOST: z.string().min(1).default('0.0.0.0'),
@@ -474,6 +480,12 @@ export function userUrlWarning(userUrl: string, siteOrigin: string): string | nu
 /** DATABASE_URL alone, checked as the API checks it, for console commands that need nothing else (create-admin). */
 export function readDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | null {
   const parsed = Env.shape.DATABASE_URL.safeParse(env.DATABASE_URL)
+  return parsed.success ? parsed.data : null
+}
+
+/** REDIS_URL alone, checked as the API checks it, for console commands that announce a change (maintenance); null when unset or invalid. */
+export function readRedisUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+  const parsed = Env.shape.REDIS_URL.safeParse(env.REDIS_URL)
   return parsed.success ? parsed.data : null
 }
 

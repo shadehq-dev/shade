@@ -292,7 +292,8 @@
         "reviews": "Reviews",
         "webhooks": "Webhooks",
         "protection": "Protection",
-        "ai": "AI"
+        "ai": "AI",
+        "maintenance": "Maintenance mode"
       },
       "verbs": {
         "read": "View",
@@ -347,8 +348,24 @@
         },
         "submissions": {
           "delete": "Delete submissions"
-        }
+        },
+        "on": "Switch on",
+        "off": "Switch off"
       }
+    },
+    "maintenance": {
+      "title": "Maintenance mode is on",
+      "since": "Since {when}, by {who}.",
+      "message": "Visitors and the team get: “{message}”",
+      "noMessage": "Visitors and the team get “closed for maintenance”, without a message.",
+      "forced": "SHADE_MAINTENANCE is set on this container: only starting it again without it ends maintenance mode.",
+      "switchOff": "Switch off",
+      "switchedOff": "Maintenance mode is off",
+      "switchFailed": "Could not switch maintenance mode off",
+      "backSoon": "Back soon",
+      "closed": "SHADE is closed for maintenance. Only admins can work in it now.",
+      "tryAgain": "Try again",
+      "signOut": "Sign out"
     }
   },
   "api": {
@@ -386,7 +403,8 @@
       "uploadTooLarge": "Upload too large",
       "userRolesRefuse": "Your user roles do not allow this",
       "tokenOrCookie": "Send an automation token or a session cookie, not both",
-      "sessionOnly": "This route takes a signed-in session, never a token"
+      "sessionOnly": "This route takes a signed-in session, never a token",
+      "maintenance": "This service is closed for maintenance. Try again later."
     }
   },
   "tree": {

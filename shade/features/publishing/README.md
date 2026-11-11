@@ -13,6 +13,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - `server/rebuild-trigger.ts`: `createRebuildTrigger({ db, debounceMs, maxWaitMs, context, network, onError })` →
     `RebuildTrigger` (`request(reason, actorId)`, `flush()`). One per API process, exposed to services as `ctx.rebuild`.
     `network` gives tests stand-ins for the network (`OutboundSeams`: a resolver, a dial, the connection).
+    In maintenance mode (decision 0041) it calls no build hook: what was asked is kept and asked for once when this
+    container leaves maintenance (`onMaintenanceChange`, `kernel/maintenance.ts`); tested in
+    `test/features/publishing/server/rebuild-trigger.test.ts`.
   - `shared/frontends.ts`: `FrontendInput` saves a build hook only over https, with no exception, by
     `buildHookProblem` (`shared/build-hooks.ts`, browser-safe: also the admin form's check in
     `admin/components/FrontendsCard.vue`, and `postWebhook`'s, so the three never disagree); the mask sent back keeps

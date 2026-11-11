@@ -11,7 +11,9 @@ export function useSession() {
 
   /**
    * Loads the current user from `GET /api/auth/me` into `user`.
-   * A 401 means signed out: sets `user` to `null` (does not throw). Other errors propagate.
+   * A 401 means signed out: sets `user` to `null` (does not throw). In maintenance mode a team member who may not work
+   * gets the refusal (decision 0041): `user` is `null` too and `useMaintenance().closed` holds the admin's message, so
+   * the admin shows the "back soon" screen. Other errors propagate.
    * Pass `force` to refetch even when already loaded.
    */
   async function fetch(options: { force?: boolean } = {}): Promise<CurrentTeamMember | null> {
@@ -22,9 +24,13 @@ export function useSession() {
       const current = useNuxtApp().$i18n.locale.value
       if (user.value && !user.value.locale) $fetch('/api/account/locale', { method: 'PUT', body: { locale: current } }).catch(() => {})
     } catch (error) {
-      if ((error as { statusCode?: number }).statusCode !== 401) throw error
+      const refused = maintenanceRefusalOf(error)
+      if (refused) useMaintenance().closed.value = refused
+      else if ((error as { statusCode?: number }).statusCode !== 401) throw error
       user.value = null
+      return null
     }
+    useMaintenance().closed.value = null
     return user.value
   }
 

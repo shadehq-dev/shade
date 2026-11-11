@@ -292,7 +292,8 @@
         "reviews": "Reviews",
         "webhooks": "Webhooks",
         "protection": "Beveiliging",
-        "ai": "AI"
+        "ai": "AI",
+        "maintenance": "Onderhoudsmodus"
       },
       "verbs": {
         "read": "Bekijken",
@@ -347,8 +348,24 @@
         },
         "submissions": {
           "delete": "Inzendingen verwijderen"
-        }
+        },
+        "on": "Aanzetten",
+        "off": "Uitzetten"
       }
+    },
+    "maintenance": {
+      "title": "Onderhoudsmodus staat aan",
+      "since": "Sinds {when}, door {who}.",
+      "message": "Bezoekers en het team krijgen: “{message}”",
+      "noMessage": "Bezoekers en het team krijgen “gesloten voor onderhoud”, zonder bericht.",
+      "forced": "SHADE_MAINTENANCE staat aan op deze container: alleen opnieuw starten zonder die variabele beëindigt de onderhoudsmodus.",
+      "switchOff": "Uitzetten",
+      "switchedOff": "Onderhoudsmodus staat uit",
+      "switchFailed": "Kon de onderhoudsmodus niet uitzetten",
+      "backSoon": "Zo terug",
+      "closed": "SHADE is gesloten voor onderhoud. Alleen beheerders kunnen er nu in werken.",
+      "tryAgain": "Opnieuw proberen",
+      "signOut": "Afmelden"
     }
   },
   "api": {
@@ -386,7 +403,8 @@
       "uploadTooLarge": "Het bestand is te groot",
       "userRolesRefuse": "Je gebruikersrollen staan dit niet toe",
       "tokenOrCookie": "Stuur een automatiseringstoken of een sessiecookie, niet allebei",
-      "sessionOnly": "Deze route vraagt een aangemelde sessie, nooit een token"
+      "sessionOnly": "Deze route vraagt een aangemelde sessie, nooit een token",
+      "maintenance": "Deze dienst is gesloten voor onderhoud. Probeer het later opnieuw."
     }
   },
   "tree": {

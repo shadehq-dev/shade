@@ -20,7 +20,7 @@ describe('the health checks (decision 0034)', () => {
   it.each(['public', 'worker'])('/health is 503 on the %s role, naming Postgres, while it does not answer', async (role) => {
     const res = await app(role).app.request('/health')
     expect(res.status).toBe(503)
-    expect(await res.json()).toEqual({ ok: false, role, checks: { redis: 'up', database: 'down', started: 'up', migrations: 'up', running: 'up' } })
+    expect(await res.json()).toEqual({ ok: false, role, checks: { redis: 'up', database: 'down', started: 'up', migrations: 'up', running: 'up', maintenance: 'off' } })
   })
 
   it('answers only the health checks while it starts, and everything else 503', async () => {

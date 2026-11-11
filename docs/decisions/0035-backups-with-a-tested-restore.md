@@ -59,6 +59,9 @@ backup nobody has restored is a hope: no instance has had its restore tried.
    instance's name typed back), restores the database and the media, and then the API starts as usual and applies any
    newer migrations. Afterwards it lists the erasures (`privacy.erase` in the audit log) made after the backup was
    taken, so an admin does them again: a restore must not bring back a person who asked to be forgotten.
+   *Amended by [0041](0041-maintenance-mode.md) point 5 (11 November 2026):* `--replace` refuses while a worker heartbeat younger than two
+   minutes is in Redis, and every restore leaves maintenance mode on in the restored database, so the instance starts closed until an admin
+   has redone the erasures and switches it off.
 7. **A restore rehearsal every week.** The worker restores the latest backup into a scratch database
    (`SHADE_BACKUP_REHEARSAL_DATABASE_URL`: an empty database the operator provides, on the same Postgres server or
    another) and checks it: the manifest's hashes, the migrations it lists, each table's row count, that a sample of

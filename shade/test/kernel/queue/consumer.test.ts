@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { setFeatureSwitch } from '../../../kernel/features.ts'
+import { setMaintenance } from '../../../kernel/maintenance.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { QueuedJob } from '../../../kernel/ports.ts'
 import { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue } from '../../../kernel/queue/consumer.ts'
@@ -67,6 +68,24 @@ describe('the queue consumer (decision 0010 point 19)', () => {
       expect(handled).toEqual([{ n: 1 }])
     } finally {
       setFeatureSwitch([])
+      await consumer.stop()
+    }
+  })
+
+  it('claims nothing in maintenance mode: every queue\'s jobs stay in place until it ends (decision 0041 point 8)', async () => {
+    const { clock, ports, handled, queue, consumer } = setup()
+    await ports.queue.add('test.jobs', { n: 1 })
+    setMaintenance({ on: true, message: null, since: null, by: null })
+    try {
+      consumer.start([queue])
+      await clock.advance(QUEUE_POLL_MS * 2)
+      expect(handled).toEqual([])
+      expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 1, delayed: 0, claimed: 0 })
+      setMaintenance()
+      await clock.advance(QUEUE_POLL_MS)
+      expect(handled).toEqual([{ n: 1 }])
+    } finally {
+      setMaintenance()
       await consumer.stop()
     }
   })

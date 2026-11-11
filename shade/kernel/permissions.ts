@@ -100,7 +100,7 @@ export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload'
  * services (decision 0024: the same holds for a service's `uses`), and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
  * data, otherwise behind `private.read`) and where a form's notifications go.
  */
-export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'services.', 'collections.forms.']
+export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'services.', 'collections.forms.']
 
 /** True for an action no plugin may hold (decision 0008): `PLUGIN_FORBIDDEN_ACTIONS` and their prefixes. */
 export function isForbiddenToPlugins(action: string): boolean {
@@ -114,7 +114,7 @@ export function isForbiddenToPlugins(action: string): boolean {
  * sessions, email) has no action: those routes never take a token (`withSession`, apps/api), and their services refuse
  * one (`assertInPerson`). Steps that need the password again run on a session only, so a token never reaches them.
  */
-export const AUTOMATION_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'tokens.', 'services.']
+export const AUTOMATION_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'tokens.', 'services.', 'maintenance.']
 export const AUTOMATION_FORBIDDEN_ACTIONS: readonly CoreAction[] = ['users.roles', 'errors.manage']
 
 /** True for an action no automation token may hold (decision 0006 point 12). */

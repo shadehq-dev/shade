@@ -61,7 +61,8 @@
       "featureOff": "The {feature} feature is switched off",
       "noFeature": "There is no feature \"{feature}\"",
       "featureRequired": "\"{feature}\" can't be switched off: SHADE needs it",
-      "featurePaused": "The {feature} feature is paused after repeated failures; try again later"
+      "featurePaused": "The {feature} feature is paused after repeated failures; try again later",
+      "maintenanceMessage": "The message is plain text on one line, without angle brackets"
     },
     "features": {
       "title": "Features",
@@ -133,6 +134,24 @@
       "resumeDescription": "Its background work and its addresses start again. Fix the cause first: if it keeps failing, SHADE pauses it again.",
       "resumed": "{feature} is resumed",
       "resumeFailed": "Could not resume the feature"
+    },
+    "maintenance": {
+      "title": "Maintenance mode",
+      "description": "Closes SHADE for a data conversion, a large import or the check after a restore. Visitors and tokens get “closed for maintenance”, other team members a “back soon” screen; admins keep working. Published pages that are files stay up, and the content API keeps answering reads.",
+      "messageLabel": "Message",
+      "messageHelp": "Plain text, at most 200 characters, shown to visitors and the team.",
+      "messageTooLong": "At most 200 characters",
+      "switchOn": "Switch on",
+      "switchOff": "Switch off",
+      "saveMessage": "Save message",
+      "confirmTitle": "Switch maintenance mode on?",
+      "confirmDescription": "Forms, sign-in on the site, checkout and API tokens stop until you switch it off, and so do schedules, queued work and processes. Rebuilds wait until then. Only admins can work in the admin.",
+      "switchedOn": "Maintenance mode is on",
+      "switchedOff": "Maintenance mode is off",
+      "messageSaved": "The message is saved",
+      "saveFailed": "Could not change maintenance mode",
+      "onSince": "On since {when}, by {who}.",
+      "forced": "SHADE_MAINTENANCE is set on this container: only starting it again without it ends maintenance mode."
     }
   }
 }

@@ -19,12 +19,20 @@ export class ShadeApiError extends Error {
   readonly status: number
   readonly code: ErrorCode | undefined
   readonly issues: ValidationIssue[] | undefined
+  /** The message's key (decision 0029), when SHADE sent one: `api.errors.maintenance` in maintenance mode (decision 0041). */
+  readonly key: string | undefined
 
-  constructor(status: number, message: string, code?: ErrorCode, issues?: ValidationIssue[]) {
+  constructor(status: number, message: string, code?: ErrorCode, issues?: ValidationIssue[], key?: string) {
     super(message)
     this.status = status
     this.code = code
     this.issues = issues
+    this.key = key
+  }
+
+  /** SHADE is in maintenance mode (decision 0041): `message` is the admin's, when they gave one. */
+  get isMaintenance(): boolean {
+    return this.status === 503 && this.key === 'api.errors.maintenance'
   }
 
   get isNotFound(): boolean {
@@ -116,7 +124,8 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
         response.status,
         error?.message ?? `${response.status} ${response.statusText} for ${url.pathname}`,
         error?.code,
-        error?.issues
+        error?.issues,
+        error?.key
       )
     }
     return await response.json() as T

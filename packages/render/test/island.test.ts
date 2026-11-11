@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '@shadestack/tree'
 import { toHtml } from '../src/html.ts'
-import { createIsland, type IslandError } from '../src/island.ts'
+import { createIsland, sendToShade, type IslandError } from '../src/island.ts'
 import { resolvePage, type LibraryComponent } from '../src/resolve.ts'
 import type { ClientIslandData } from '../src/resolved.ts'
 import { bound, el, ex, lit, text, tree } from '../src/test-helpers.ts'
@@ -97,8 +97,9 @@ describe('client islands (decision 0017)', () => {
       text('h', bound('state.how'))
     ], { offset: { type: 'number', initial: lit(0) }, tags: { type: 'list', items: 'text', initial: lit(['a']) }, slots: { type: 'answer', route: { plugin: 'bookings', method: 'GET', route: '/slots' }, initial: lit(null) }, how: { type: 'text', initial: lit('') } })
     let fail: number | null = null
+    let key = ''
     const callRoute = vi.fn(async () => {
-      if (fail !== null) throw Object.assign(new Error('no'), { status: fail })
+      if (fail !== null) throw Object.assign(new Error('no'), { status: fail, key })
       return { days: [{ label: 'Monday 2 November' }] }
     })
     const errors: IslandError[] = []
@@ -113,6 +114,13 @@ describe('client islands (decision 0017)', () => {
       await island.dispatch(0, 'click', { value: '', checked: false })
       expect(island.state()).toMatchObject({ offset: 7, how })
     }
+    // SHADE in maintenance mode (decision 0041): closed, not failed; another 503 is still failed.
+    fail = 503
+    await island.dispatch(0, 'click', { value: '', checked: false })
+    expect(island.state()).toMatchObject({ how: 'failed' })
+    key = 'api.errors.maintenance'
+    await island.dispatch(0, 'click', { value: '', checked: false })
+    expect(island.state()).toMatchObject({ how: 'closed' })
     // The last answer stays; nothing is reported: the island shows its status.
     expect(toHtml(island.view())).toContain('Monday 2 November')
     expect(errors).toEqual([])
@@ -498,6 +506,28 @@ describe('client islands (decision 0017)', () => {
       expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()
+    }
+  })
+})
+
+describe('sendToShade', () => {
+  it('says closed for SHADE in maintenance mode (decision 0041), failed for another 503, and the other outcomes as before', async () => {
+    const answers: Response[] = [
+      new Response(null, { status: 200 }),
+      new Response('{}', { status: 422 }),
+      new Response('{}', { status: 429 }),
+      new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'Back at noon', key: 'api.errors.maintenance', params: { message: 'Back at noon' } } }), { status: 503 }),
+      new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'Starting', key: 'api.errors.starting' } }), { status: 503 }),
+      new Response('not json', { status: 503 })
+    ]
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answers.shift()!)
+    try {
+      const body = { values: {}, website: '', elapsedMs: 5000 }
+      const outcomes = []
+      for (let i = 0; i < 6; i++) outcomes.push(await sendToShade('form-1', body))
+      expect(outcomes).toEqual(['sent', 'invalid', 'busy', 'closed', 'failed', 'failed'])
+    } finally {
+      fetch.mockRestore()
     }
   })
 })
