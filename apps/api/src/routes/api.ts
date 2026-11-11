@@ -21,6 +21,7 @@ import * as pluginCapabilities from '../http/controllers/plugin-capabilities.ts'
 import * as pluginTrust from '../http/controllers/plugin-trust.ts'
 import * as pluginHealth from '../http/controllers/plugin-health.ts'
 import * as featureHealth from '../http/controllers/feature-health.ts'
+import * as outsideServices from '../http/controllers/outside-services.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
 import * as backups from '../http/controllers/backups.ts'
 import * as retention from '../http/controllers/retention.ts'
@@ -248,6 +249,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The core features' health and pausing (decision 0032 point 6).
   api.get('/features/health', featureHealth.index)
+
+  // The outside services SHADE stopped calling for a while, and "Try now" (decision 0047 point 10).
+  api.get('/outside-services', outsideServices.index)
+    .post('/outside-services/retry', outsideServices.retry)
 
   // The client's services (decision 0024): declarations, approving one after signing in again, and revoking; with a
   // host, starting and stopping them there, and their logs and metrics.

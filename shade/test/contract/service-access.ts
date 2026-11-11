@@ -157,6 +157,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listPendingApprovals: checks({ approvalsOn: true }),
   listPluginBackups: checks(),
   listFeatureHealth: checks([]),
+  listOutsideServices: checks(),
+  retryOutsideService: checks({ key: 'payments:api.mollie.com' }),
   listPluginHealth: checks(),
   listPluginPackages: checks(),
   listPlugins: checks(),

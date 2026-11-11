@@ -130,6 +130,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 | Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` |
 | Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` |
 | One alert and email per rule | per hour | `ALERT_THROTTLE_MS` |
+| An outside service's breaker open before `outside-service` names it (decision 0047) | 10 minutes, once per stretch | `OUTSIDE_SERVICE_ALERT_MS` |
 | Rules checked | every minute | `ALERTS_INTERVAL_MS` |
 | Lines and accounts on an alert | 10 and 100 | `alerts.ts` |
 | A server error's message in an alert | 120 characters | `alerts.ts` |

@@ -77,7 +77,8 @@
         "services": "A service approved or revoked",
         "backups": "Backups are not running",
         "email-suppressed": "Email to your own address is blocked",
-        "limits": "A usage limit is nearly or fully reached"
+        "limits": "A usage limit is nearly or fully reached",
+        "outside-service": "An outside service keeps failing"
       },
       "help": {
         "failed-sign-ins": "Ten or more failed sign-ins within 15 minutes, for any accounts.",
@@ -94,7 +95,8 @@
         "services": "A service was approved, which gives it a token of its own, or revoked.",
         "backups": "No backup succeeded in the last 26 hours. The error log says why the last one failed.",
         "email-suppressed": "A team member's address, or one a form sends its submissions to, was blocked after a bounce or a spam complaint. The submissions are still on the Forms screen.",
-        "limits": "One of the limits whoever runs your server set (storage, the database, entries, team members, users, emails a day, queued jobs, API requests) reached 80% or 100%. At 100% new ones are refused; nothing is deleted. See Settings, Usage."
+        "limits": "One of the limits whoever runs your server set (storage, the database, entries, team members, users, emails a day, queued jobs, API requests) reached 80% or 100%. At 100% new ones are refused; nothing is deleted. See Settings, Usage.",
+        "outside-service": "SHADE stopped calling an outside service for 10 minutes in a row because it kept failing (a payment provider, email, storage, a webhook address or a plugin's service). It tries again every few minutes. See Outside services on the Plugins page."
       },
       "settings": {
         "title": "Security alerts",

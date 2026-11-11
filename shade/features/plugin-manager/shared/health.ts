@@ -2,6 +2,7 @@
  * Each plugin's health as the Plugins page shows it (decision 0010 point 23; plugin platform design §5 item 4): what
  * SHADE measured beside the plugin's own check, from `GET /api/plugins/health`. Browser-safe.
  */
+import * as z from 'zod'
 import type { FeatureProblem, FeatureState } from '../../settings/shared/index.ts'
 
 /** Why SHADE counts a plugin as unhealthy; the admin shows each in its own words. */
@@ -71,3 +72,22 @@ export interface FeatureHealth {
   pausedAt: string | null
   pausedReason: FeatureProblem[]
 }
+
+/**
+ * An outside service SHADE has stopped calling for a while (decision 0047 point 10): a breaker that is not closed. The
+ * owner is a core feature (`payments`, `email`…) or `plugin:<name>`; the last failure a status or a reason only.
+ */
+export interface OutsideService {
+  key: string
+  owner: string
+  host: string
+  state: 'open' | 'half-open'
+  since: string
+  /** Open: when the next call may try; half-open: when the try under way gives up its turn. */
+  retryAt: string
+  lastFailure: string | null
+}
+
+/** `POST /api/outside-services/retry`: "Try now" for one breaker. */
+export const RetryOutsideServiceInput = z.strictObject({ key: z.string().min(3).max(300) })
+export type RetryOutsideServiceInput = z.infer<typeof RetryOutsideServiceInput>

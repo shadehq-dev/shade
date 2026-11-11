@@ -1,7 +1,7 @@
 # 0047 — Circuit breakers for outside services
 
-**Status: Accepted** (11 November 2026; proposed the same day). Built in part (11 November 2026): the breakers and
-what waits for them (see *As built*); the admin's list, the alert rule and the metrics are the second pull request. Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+**Status: Accepted** (11 November 2026; proposed the same day). Built (11 November 2026), in two pull requests (see
+*As built*). Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
 (point 5: Redis holds nothing that cannot be rebuilt), [0008](0008-one-capabilities-declaration.md) (point 3: one way
 out for plugins), [0010](0010-services-shade-gives-plugins.md) (points 20 and 23: outgoing webhooks, plugin health),
 [0026](0026-later-work-on-one-queue.md) (one queue), [0032](0032-features-as-locked-boxes.md) (point 6: a fault boundary
@@ -120,7 +120,7 @@ not answer "is Mollie down right now?", and it should not pause the shop because
 | One plugin tripping a shared breaker for others | Keys per owner and host: a plugin's failures open only its own key (point 3) | `shade/test/kernel/breaker.test.ts`; `shade/test/kernel/outbound.test.ts` |
 | An attacker forcing a breaker open | Only timeouts, connection errors, 5xx and 429 count, never a 4xx (point 4); a visitor cannot choose core's hosts, and Mollie's open webhook only re-fetches by id, so a bad id is a 404; 5 failures and half the calls; open 30 seconds and only that key; request rate limits (0003) cap the calls | `shade/test/kernel/breaker.test.ts`; `shade/kernel/coordination/contract.ts` (memory and Redis); `shade/test/features/payments/server/providers/mollie.test.ts` (404s never open it) |
 | A webhook endpoint answering 500 to make SHADE stop | It stops only that host's key; deliveries wait and are not lost (point 8) | `shade/test/features/webhooks/server/webhooks.test.ts`; `shade/test/kernel/queue/consumer.test.ts` |
-| A breaker hiding a real outage | The `outside-service` alert after 10 minutes; the admin's list; the metrics | to be built |
+| A breaker hiding a real outage | The `outside-service` alert after 10 minutes; the admin's list; the metrics | `shade/test/features/errors/server/alerts.test.ts`; `shade/test/features/plugin-manager/server/outside-services.test.ts`; `e2e/tests/outside-services.spec.ts`; `shade/test/kernel/breaker.test.ts` (the metrics) |
 | Probes all at once after an outage | One probe at a time on a lease; jitter on the open time | `shade/test/kernel/coordination/breakers.test.ts` |
 | Postponed jobs piling up forever | Tries count again after 24 hours; queue depth and oldest job's age are already metrics (0033) | `shade/test/kernel/queue/consumer.test.ts`; `shade/kernel/coordination/contract.ts` (memory and Redis) |
 | Redis lost or down | In-memory fallback, calls go out (point 6); nothing that cannot be rebuilt (0003 point 5) | `shade/test/kernel/breaker.test.ts` (fails open) |
@@ -154,10 +154,11 @@ Dimitri accepted every proposed answer on 11 November 2026.
 
 ## As built (11 November 2026)
 
-The first of two pull requests: points 1 to 9 and 13. The admin's list and "Try now" (point 10), the alert rule (point
-11, 0019's amendment), the metrics and the span's `breaker` attribute (point 12, 0033's amendment), and the open breaker
-on a plugin's card follow in the second. No migration: the state is in Redis. Where the code is: `shade/kernel/breaker.ts`
-and the READMEs of email, payments, media, webhooks, forms, publishing and errors. Choices the record did not settle:
+Every point, in two pull requests: the breakers and what waits for them (points 1 to 9 and 13) first, then the admin's
+list and "Try now" (point 10), the alert rule (point 11, 0019's amendment), the metrics and the span's `breaker`
+attribute (point 12, 0033's amendment) and the open breaker on a plugin's card. No migration: the state is in Redis.
+Where the code is: `shade/kernel/breaker.ts` and the READMEs of email, payments, media, webhooks, forms, publishing,
+errors and the plugin manager. Choices the record did not settle:
 
 1. **Where it lives.** The rules and the in-memory breakers are `shade/kernel/coordination/breakers.ts`; the Redis
    driver runs the same rules in two Lua scripts (`apps/api/src/redis/breakers.ts`, `scripts.ts`), the numbers passed in
@@ -206,8 +207,27 @@ and the READMEs of email, payments, media, webhooks, forms, publishing and error
 15. **Build hooks** are not retried (as before): an open breaker fails the rebuild at once with its words.
 16. **The SDK.** `OutboundFailureReason` gains `open` and `OutboundFailure` a `retryAt`, with a release note
     (`plugin-sdk/contract.json`).
+17. **The admin's list** is a card on the Plugins page beside the features' (`OutsideServicesCard.vue`), shown only
+    while a breaker is not closed, refreshed with the health every 10 seconds; `GET /api/outside-services`. Who calls is
+    named by the feature (*Payments*, *Build hooks*) or *Plugin <name>*. The `Breakers` port gained `list` (an index of
+    the breakers that are not closed, by the start of their stretch) and `reset`.
+18. **"Try now"** (`POST /api/outside-services/retry` with the breaker's key) is offered only for an open breaker, not
+    for one whose probe is under way. It makes the breaker half-open with its probe free, so the next call anywhere
+    tries; audited as `breakers.reset` (target type `breaker`, the key). A container that cached the breaker as open
+    still refuses until that time (at most 5 minutes); the container that pressed it forgets it at once. NOT_FOUND for a
+    breaker that closed meanwhile.
+19. **On a plugin's card**: a line per host SHADE stopped calling for it, under its health badge, which it never
+    changes.
+20. **The alert** `outside-service` is a rule checked every minute with the others: a breaker whose tenth minute of its
+    stretch falls in the check's window is named once, so one stretch is never named twice; the alert throttle (one an
+    hour) applies as to every rule. Its line names who calls, the host, the minutes and the last failure.
+21. **The metrics** are per container. `owner` takes the core owners and plugin names (at most 64 values) and `host`
+    the first 50 hosts, past that `other`. `shade_breaker_state` is the state this container last saw; `opens_total`
+    counts the opens its own calls caused; `refused_total` the calls it did not make. The `outbound` span is marked
+    `breaker: open` when `guardedFetch` was refused.
 
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
 - 11 November 2026: built in part (the breakers and what waits for them).
+- 11 November 2026: built (the admin's list, the alert rule and the metrics).

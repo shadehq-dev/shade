@@ -1,8 +1,9 @@
 import { memoryBreakers } from './coordination/breakers.ts'
 import { ShadeError } from './errors.ts'
 import { log } from './log.ts'
+import { metrics } from './metrics.ts'
 import { OutboundFailure, OutboundRefusal } from './outbound-errors.ts'
-import type { BreakerOutcome, Breakers, BreakerView } from './ports.ts'
+import type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView } from './ports.ts'
 
 export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, memoryBreakers, openTime } from './coordination/breakers.ts'
 
@@ -23,6 +24,19 @@ export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPE
 
 /** A plugin's most breakers at once (point 3). */
 export const PLUGIN_BREAKER_KEYS = 50
+
+/** The core features that call out through a breaker (point 3); a plugin's calls are `plugin:<name>`. */
+export const CORE_BREAKER_OWNERS = ['payments', 'email', 'media', 'backups', 'webhooks', 'publishing', 'errors'] as const
+
+/*
+ * The metrics (point 12, decision 0033 point 4), per container: the owner from the code only (core's features and the
+ * installed plugins' names, at most 64), the host capped at 50 values, past that `other`.
+ */
+const LABELS = { owner: { max: 64 }, host: { max: 50 } } as const
+const stateGauge = metrics.gauge({ name: 'shade_breaker_state', help: 'Each outside service\'s breaker as this container last saw it: 0 closed, 1 half-open, 2 open (decision 0047).', labels: LABELS })
+const opensTotal = metrics.counter({ name: 'shade_breaker_opens_total', help: 'Breakers this container saw open after repeated failures, by owner and host (decision 0047).', labels: LABELS })
+const refusedTotal = metrics.counter({ name: 'shade_breaker_refused_total', help: 'Calls out not made because their breaker was open, by owner and host (decision 0047).', labels: LABELS })
+const STATE_VALUE: Record<BreakerState, number> = { 'closed': 0, 'half-open': 1, 'open': 2 }
 /** A failing Redis is said at most this often. */
 const WARN_EVERY_MS = 60_000
 
@@ -66,6 +80,23 @@ export function breakerHostOf(target: string | URL): string {
 
 /** A breaker's key. */
 export const breakerKey = (owner: string, target: string | URL) => `${owner}:${breakerHostOf(target)}`
+
+/** A key's owner and host: `plugin:shop:api.example.com` is the plugin's, `payments:api.mollie.com` core's. */
+export function breakerPartsOf(key: string): { owner: string, host: string } {
+  const owner = key.startsWith('plugin:') ? key.slice(0, key.indexOf(':', 'plugin:'.length)) : key.slice(0, key.indexOf(':'))
+  return { owner, host: key.slice(owner.length + 1) }
+}
+
+/** The breakers of the instance that are not closed, oldest stretch first (point 10's list, point 11's alert). */
+export async function listBreakers(): Promise<(BreakerStatus & { owner: string, host: string })[]> {
+  return (await step(breakers => breakers.list())).map(status => ({ ...status, ...breakerPartsOf(status.key) }))
+}
+
+/** "Try now" (point 10): the breaker goes half-open, so the next call is its probe. False when it is not open. */
+export async function resetBreaker(key: string): Promise<boolean> {
+  known.delete(key)
+  return step(breakers => breakers.reset(key))
+}
 
 /** The time, as people read it in a message (UTC). */
 const clockTime = (at: number) => `${new Date(at).toISOString().slice(11, 16)} UTC`
@@ -140,13 +171,18 @@ export interface BreakerCall {
  */
 export async function throughBreaker<T>(owner: string, target: string | URL, call: () => Promise<T>, options: BreakerCall): Promise<T> {
   const key = breakerKey(owner, target)
+  const labels = { owner, host: breakerHostOf(target) }
   let probe = false
   const until = known.get(key)
   if (until !== undefined) {
-    if (Date.now() < until) throw openFailure(target, until)
+    if (Date.now() < until) {
+      refusedTotal.inc(labels)
+      throw openFailure(target, until)
+    }
     const admitted = await step(breakers => breakers.admit(key, options.timeoutMs))
     if (!admitted.allowed) {
       known.set(key, admitted.retryAt)
+      refusedTotal.inc(labels)
       throw openFailure(target, admitted.retryAt)
     }
     probe = admitted.probe
@@ -169,6 +205,8 @@ export async function throughBreaker<T>(owner: string, target: string | URL, cal
     const view: BreakerView = await step(breakers => breakers.record(key, recorded))
     if (view.state === 'closed' || view.retryAt === null) known.delete(key)
     else known.set(key, view.retryAt)
+    stateGauge.set(labels, STATE_VALUE[view.state])
+    if (view.opened) opensTotal.inc(labels)
   }
   if ('error' in outcome) throw outcome.error
   return outcome.result

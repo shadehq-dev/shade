@@ -107,10 +107,12 @@ return { 1, 1 }
 `
 
 /**
- * After a call. KEYS[1] the breaker, KEYS[2] its owner's index (a sorted set by last use; used when ARGV[13] > 0).
+ * After a call. KEYS[1] the breaker, KEYS[2] its owner's index (a sorted set by last use; used when ARGV[13] > 0),
+ * KEYS[3] the index of breakers that are not closed (by name, for the admin's list).
  * ARGV: [1] now, [2] ok (1/0), [3] probe (1/0), [4] note, [5] a 429's wait, [6] random in [0, 1), [7] the window,
  * [8] the failures that open, [9] the first open time, [10] the longest, [11] the jitter share, [12] how long a quiet
- * breaker is kept, [13] the owner's most keys (0: no limit). Returns `{ state, retryAt or -1, since or -1, opened }`.
+ * breaker is kept, [13] the owner's most keys (0: no limit), [14] the breaker's name. Returns
+ * `{ state, retryAt or -1, since or -1, opened }`.
  */
 export const BREAKER_RECORD: string = `
 local now = tonumber(ARGV[1])
@@ -168,6 +170,25 @@ end
 local ttl
 if b.s == 'closed' then ttl = math.max(1, b.w + window - now) else ttl = math.max(1, b.u - now) + keep end
 redis.call('SET', KEYS[1], cjson.encode(b), 'PX', ttl)
-if b.s == 'closed' then return { 'closed', -1, -1, opened } end
+if b.s == 'closed' then
+  redis.call('ZREM', KEYS[3], ARGV[14])
+  return { 'closed', -1, -1, opened }
+end
+redis.call('ZADD', KEYS[3], b.since, ARGV[14])
 return { b.s, b.u, b.since, opened }
+`
+
+/**
+ * "Try now": an open breaker goes half-open with its probe free. KEYS[1] the breaker; ARGV[1] now, ARGV[2] how long a
+ * quiet breaker is kept. Returns 1, or 0 when it is closed or gone.
+ */
+export const BREAKER_RESET: string = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local b = cjson.decode(raw)
+if b.s == 'closed' then return 0 end
+b.s = 'half-open'
+b.u = tonumber(ARGV[1])
+redis.call('SET', KEYS[1], cjson.encode(b), 'PX', tonumber(ARGV[2]))
+return 1
 `

@@ -1,4 +1,4 @@
-import type { BreakerOutcome, Breakers, BreakerView } from '../ports.ts'
+import type { BreakerOutcome, Breakers, BreakerStatus, BreakerView } from '../ports.ts'
 import { systemClock, type CoordinationClock } from './leases.ts'
 
 /*
@@ -121,6 +121,23 @@ export function memoryBreakers(clock: CoordinationClock = systemClock, random: (
       }
       write(key, stored)
       return viewOf(stored, opened)
+    },
+
+    async list() {
+      const found: BreakerStatus[] = []
+      for (const key of [...breakers.keys()]) {
+        const stored = read(key)
+        if (!stored || stored.state === 'closed') continue
+        found.push({ key, state: stored.state, since: stored.since, retryAt: stored.until, lastFailure: stored.note || null })
+      }
+      return found.sort((a, b) => a.since - b.since || a.key.localeCompare(b.key))
+    },
+
+    async reset(key) {
+      const stored = read(key)
+      if (!stored || stored.state === 'closed') return false
+      write(key, { ...stored, state: 'half-open', until: clock.now() })
+      return true
     }
   }
 }

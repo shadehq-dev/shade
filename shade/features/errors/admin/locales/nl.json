@@ -77,7 +77,8 @@
         "services": "Een dienst goedgekeurd of ingetrokken",
         "backups": "Er worden geen back-ups gemaakt",
         "email-suppressed": "E-mail naar een eigen adres is geblokkeerd",
-        "limits": "Een gebruikslimiet is bijna of helemaal bereikt"
+        "limits": "Een gebruikslimiet is bijna of helemaal bereikt",
+        "outside-service": "Een externe dienst blijft falen"
       },
       "help": {
         "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
@@ -94,7 +95,8 @@
         "services": "Een dienst is goedgekeurd, waarmee hij een eigen token krijgt, of ingetrokken.",
         "backups": "In de afgelopen 26 uur is geen back-up gelukt. De fouten zeggen waarom de laatste mislukte.",
         "email-suppressed": "Het adres van een teamlid, of een adres waar een formulier zijn inzendingen naartoe stuurt, is geblokkeerd na een bounce of een spamklacht. De inzendingen staan nog op het scherm Formulieren.",
-        "limits": "Een van de limieten die de beheerder van je server instelde (opslag, de database, items, teamleden, gebruikers, e-mails per dag, taken in de wachtrij, API-verzoeken) bereikte 80% of 100%. Bij 100% wordt nieuw geweigerd; er wordt niets verwijderd. Zie Instellingen, Gebruik."
+        "limits": "Een van de limieten die de beheerder van je server instelde (opslag, de database, items, teamleden, gebruikers, e-mails per dag, taken in de wachtrij, API-verzoeken) bereikte 80% of 100%. Bij 100% wordt nieuw geweigerd; er wordt niets verwijderd. Zie Instellingen, Gebruik.",
+        "outside-service": "SHADE belt een externe dienst al 10 minuten niet, omdat die bleef falen (een betaalprovider, e-mail, opslag, een webhookadres of de dienst van een plugin). Het probeert het om de paar minuten opnieuw. Zie Externe diensten op de pagina Plugins."
       },
       "settings": {
         "title": "Beveiligingsmeldingen",
