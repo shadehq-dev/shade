@@ -195,6 +195,34 @@ test.describe('a client island in the browser (decision 0017)', () => {
     await expect(page.getByText('Going to /sky')).toBeVisible()
   })
 
+  // An icon was refused in interactive parts until UI review 6b (shade#36), so a branch that turned true showed nothing.
+  test('draws an icon in a Show-if branch that turns true in the browser', async ({ page }) => {
+    await open(page, {
+      locale: 'en',
+      tree: tree({
+        id: 'ci',
+        type: 'island',
+        render: 'client',
+        state: { open: { type: 'boolean', initial: lit(false) } },
+        children: [
+          el('toggle', 'button', { type: 'button' }, [text('tt', 'Show')], { events: [{ on: 'click', actions: [{ action: 'setState', state: 'open', value: ex('!state.open') }] }] }),
+          { id: 'if', type: 'if', condition: bound('state.open'), then: [
+            el('p', 'p', {}, [{ id: 'i', type: 'component', component: 'shade:icon', props: { name: lit('mail'), label: lit({ en: 'Mail' }) }, slots: {} } as never, text('pt', ' Write to us')])
+          ], else: [] }
+        ]
+      } as never)
+    })
+    await expect(page.getByRole('img', { name: 'Mail' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Show' }).click()
+    const icon = page.locator('shade-icon svg')
+    await expect(page.getByRole('img', { name: 'Mail' })).toBeVisible()
+    expect(await icon.evaluate(svg => svg.namespaceURI)).toBe('http://www.w3.org/2000/svg')
+    expect(await icon.evaluate(svg => svg.querySelectorAll('path, circle, rect').length)).toBeGreaterThan(0)
+    const box = await icon.boundingBox()
+    expect(box?.width).toBeGreaterThan(0)
+    expect(await page.evaluate('window.islandErrors')).toEqual([])
+  })
+
   test('navigates only to URLs on the links\' allow-list, whatever was typed', async ({ page }) => {
     await open(page, island())
     const field = page.getByLabel('Where to')
