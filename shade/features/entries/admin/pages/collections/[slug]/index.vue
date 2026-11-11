@@ -7,7 +7,7 @@ import { fieldType, toCents } from '../../../../../../fields'
 
 /**
  * Generic list screen for a collection. Singletons go straight to their edit screen.
- * - GET /api/collections/:slug with search (title field), status, `where` built from the filterable list
+ * - GET /api/collections/:slug with search (full-text, decision 0036), status, `where` built from the filterable list
  *   columns (select → dropdown, toggle → yes/no), sort by clicking a column header, pagination.
  * - Cells formatted per field kind (select labels, dates, toggles, links, relations by id count).
  * - Bulk publish / unpublish / delete, each respecting can().

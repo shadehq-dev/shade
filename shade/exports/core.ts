@@ -176,6 +176,9 @@ export * from '../features/users/server/auth-loader.ts'
 export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../features/users/server/roles.ts'
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
+// The search index and the content API's search (decision 0036).
+export { fingerprintOf, indexEntry, indexQueue, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, searchPublished } from '../features/search/server/index.ts'
+
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.

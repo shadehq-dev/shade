@@ -281,6 +281,13 @@
       "when": 1794408595861,
       "tag": "0039_backups_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794409522631,
+      "tag": "0040_search_documents",
+      "breakpoints": true
     }
   ]
 }

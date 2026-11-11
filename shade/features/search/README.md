@@ -1,0 +1,38 @@
+# Search
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made of in the code, and its tests (decision
+[0036](../../../docs/decisions/0036-full-text-search-in-postgres.md)).
+
+## Code
+
+- Table: `server/search.sql.ts`, `search_documents` (migration 0040): one row per entry, language and kind (`published`
+  for the content API, `working` for the admin), with the text by field (`parts`) and a weighted `tsvector`. Derived
+  data: it can be emptied and built again from the entries. `search_normalize(text)` (same migration) removes accents
+  where the database has `unaccent`.
+- The text: `server/text.ts` (which fields count and with what weight; pure), `server/language.ts` (the language's
+  configuration), `server/search-text.ts` and `server/manifest.ts` (a plugin's `searchText` for json fields, run as the
+  thread task `searchText:<name>`).
+- Upkeep: `server/indexer.ts` (`indexEntry` writes an entry's rows from its state, `rebuildPage` builds a collection a
+  page at a time, `fingerprintOf` is what rows were built under) and `server/jobs.ts` (the queues `search.index` and
+  `search.rebuild`, the listeners of the core events `entry.saved`, `entry.published`, `entry.unpublished` and
+  `entry.deleted`, and the schedule `search.reconcile`, which queues the build of a collection that needs one).
+- Searching: `server/query.ts`: `searchPublished` (the content API's route) and the searcher the entries' lists use
+  (`registerEntrySearch` in `features/entries/server/search-registry.ts`; a list uses its own text filter while the
+  feature is off). Schemas in `shared/search.ts`.
+- The entries give the index what it reads (`readSearchSource`, `entryIdsPage`, `features/entries/server/searching.ts`).
+- Route: `GET /api/v1/content/search` (`apps/api/src/routes/content.ts`), rate limit `content.search`; the client's
+  `search` (`shade/sdk/index.ts`). A field's `search` option is in `fields/base.ts`.
+- Optional feature: `feature.ts` has `optional: true`, so an admin can switch it off (decision 0032 point 5).
+
+## Tests
+
+- `test/features/search/server/search.test.ts` (Postgres): stems, ranking and highlights; quotes, `or` and `-word`;
+  accents; drafts and the published version; a field the public API hides; collections the caller may read; limits and
+  the cursor; the job per entry and the rebuild; the feature off.
+- `test/features/search/server/text.test.ts`: weights, groups and repeaters, public fields, json text, control
+  characters, the language configurations and the highlights' ranges.
+- `test/kernel/plugins/search-text-task.test.ts`: a plugin's `searchText` in the manifest and as a thread task.
+- `e2e/tests/search.spec.ts`: the admin's list search and the site's search with a read token.

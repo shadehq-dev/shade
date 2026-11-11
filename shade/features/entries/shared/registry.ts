@@ -1,4 +1,4 @@
-import { fieldType, type FieldDescriptor, type SharedFieldType } from '../../../fields/index.ts'
+import { fieldType, SEARCH_WEIGHTS, type FieldDescriptor, type SharedFieldType } from '../../../fields/index.ts'
 import type { CollectionConfig } from './define.ts'
 import { planCollection, type TablePlan } from './plan.ts'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming.ts'
@@ -37,6 +37,9 @@ const CORE_TABLES = new Set(['team_members', 'users', 'auth_sessions', 'auth_acc
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const CAMEL = /^[a-z][a-zA-Z0-9]*$/
 
+/** Field kinds whose value is text a search can weigh. */
+const SEARCHABLE_KINDS: ReadonlySet<string> = new Set(['text', 'textarea', 'slug', 'richtext', 'email', 'emails', 'url', 'json'])
+
 /**
  * Checks a whole content model before it is registered or generated. Throws one Error listing every problem:
  * - slugs: kebab-case, unique, not a core table (`users`, `media`, …); every planned table name unique across
@@ -47,6 +50,7 @@ const CAMEL = /^[a-z][a-zA-Z0-9]*$/
  * - `titleField` / `slugField` exist at the top level and are text/slug fields; `slugField` should be `unique`.
  * - `index`/`unique` only on scalar kinds; `listColumns`, `indexes` and `publicApi.fields` reference real fields.
  * - `ai.write` requires `drafts` (AI only ever writes drafts).
+ * - `search` takes a weight only on a field that holds text (decision 0036).
  * - `required` is refused on groups and toggles (it would do nothing); `defaultValue` must pass the field's schema.
  * - The `ai` option needs the matching grants in `access.ai` (read; create and update for `ai.write`): without them
  *   the ai role has no permission on the collection, and the MCP tools refuse it whatever the option says.
@@ -84,6 +88,11 @@ export function validateCollections(collections: readonly CollectionConfig[]): v
         }
 
         if (field.translatable && type.translatable === undefined) problems.push(`${label}: ${field.kind} fields cannot be translated`)
+        // A search weight (decision 0036) belongs to a field that holds text; `false` turns any field, group or repeater off.
+        if (field.search !== undefined && field.search !== false) {
+          if (!SEARCH_WEIGHTS.includes(field.search)) problems.push(`${label}: search must be A, B, C, D or false`)
+          else if (!SEARCHABLE_KINDS.has(field.kind)) problems.push(`${label}: a ${field.kind} field holds no text to search: use search: false or leave it out`)
+        }
         // A group is never empty and a toggle is always true or false: `required` would promise a check that never runs.
         if (field.required && (field.kind === 'group' || field.kind === 'toggle')) problems.push(`${label}: required has no effect on a ${field.kind} field`)
         // A default must be a valid value, or every new entry would fail on its first save.

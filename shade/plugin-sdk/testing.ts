@@ -20,6 +20,7 @@ import { plugins as pluginsTable, services as servicesTable, settings as setting
 import { memoryServiceHost } from '../features/services/server/memory-host.ts'
 import { ServiceDeclaration } from '../features/services/shared/services.ts'
 import type { ServiceHost, ServiceHostCall } from '../kernel/ports.ts'
+import { rebuildPage } from '../exports/core.ts'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing.ts'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
@@ -101,6 +102,17 @@ export interface ProcessRunOnce {
    */
   ended: 'stopped' | 'ended' | 'threw' | 'timeout'
   error?: unknown
+}
+
+/**
+ * Fills the search index of a collection from its entries now (decision 0036): in an instance a queued job does it
+ * seconds after a change, which a test does not wait for. Call it after creating, saving or publishing entries and
+ * before searching them (`search` on a collection list, the content API's search).
+ */
+export async function indexSearch(ctx: ServiceContext, collection: string): Promise<void> {
+  let after: string | null = null
+  do after = await rebuildPage(ctx, collection, after)
+  while (after !== null)
 }
 
 /**

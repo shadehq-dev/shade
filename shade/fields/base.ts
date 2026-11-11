@@ -27,7 +27,18 @@ export interface BaseField<Name extends string = string> {
    * only types that can store text per language accept `true`.
    */
   translatable?: boolean
+  /**
+   * Collections: this field's part in search (decision 0036). A weight, `A` (the highest) to `D`, or `false` for none.
+   * Without it a field counts as its kind says: the title `A`, text and slug `B`, textarea and rich text `C`, the rest
+   * not at all. Only fields that hold text take a weight; `false` on a group or a repeater leaves everything inside it out.
+   */
+  search?: SearchWeight | false
 }
+
+/** How much a match in a field counts in search ranking: `A` the most. */
+export type SearchWeight = 'A' | 'B' | 'C' | 'D'
+/** The weights, best first. */
+export const SEARCH_WEIGHTS: readonly SearchWeight[] = ['A', 'B', 'C', 'D']
 
 /**
  * Whether a field is shown next to its sibling values: `showIf` compares one sibling. Used by entry forms, groups and

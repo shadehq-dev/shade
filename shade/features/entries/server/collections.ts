@@ -12,7 +12,9 @@ import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } fr
 import { hasTranslatable } from '../../../fields/index.ts'
 import { cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations.ts'
 import { column, resolveModel, type Model } from './model.ts'
-import { orderSql, searchSql, whereSql } from './filters.ts'
+import { orderSql, whereSql } from './filters.ts'
+import { searchCondition } from './search-registry.ts'
+import { readLanguages } from '../../settings/server/index.ts'
 import { altTextIssues } from './alt-text.ts'
 import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
@@ -153,7 +155,7 @@ const rebuildReason = (model: Model, verb: string, title: string) => `${verb} ${
  * - Permission: read. Validated with `EntryListQuery`.
  * - `where`: each `{ path: { op: value } }` becomes a SQL condition on the matching column (`entries/filters.ts`);
  *   unknown paths, JSON columns and type mismatches → VALIDATION. `contains` → ILIKE. `in`/`nin` take arrays.
- * - `status`: `draft` / `published` / `any`. `search` matches the title field (ILIKE).
+ * - `status`: `draft` / `published` / `any`. `search` is a full-text search (decision 0036; the entries' own text filter while the search feature is off).
  * - `sort`: field path with optional `-`; default the collection's `admin.defaultSort` or `-updatedAt`.
  * - `depth` > 0: relation ids replaced with `{ id, collection, data }` of the related working copies (no N+1).
  * - Singletons: VALIDATION — use `getSingleton`.
@@ -168,7 +170,8 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
   const parsed = parseInput(ParsedEntryListQuery, query)
   if (model.singleton) throw validation({ key: 'entries.errors.singletonGet', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: use getSingleton`)
   const table = model.main.table
-  const conditions: (SQL | undefined)[] = [whereSql(model, table, parsed.where), searchSql(model, table, parsed.search)]
+  const found = await searchCondition(ctx.db, model, model, table, parsed.search, { scope: 'working', language: (await readLanguages(ctx.db)).default })
+  const conditions: (SQL | undefined)[] = [whereSql(model, table, parsed.where), found.condition]
   if (parsed.status !== 'any') {
     if (!model.drafts) {
       if (parsed.status === 'draft') return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
@@ -177,7 +180,8 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
     }
   }
   const where = and(...conditions)
-  const order = orderSql(model, table, table, parsed.sort ?? model.config.admin?.defaultSort ?? '-updatedAt', idColumn(model))
+  // A search without a sort lists the best match first.
+  const order = found.order && !parsed.sort ? [found.order] : orderSql(model, table, table, parsed.sort ?? model.config.admin?.defaultSort ?? '-updatedAt', idColumn(model))
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
     ctx.db.select().from(table).where(where).orderBy(...order).limit(limit).offset(offset) as Promise<Row[]>,

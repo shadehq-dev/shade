@@ -247,6 +247,8 @@ export type { ServiceRequest } from '../features/services/shared/services.ts'
 export type { SaveCheck } from '../features/entries/server/save-checks.ts'
 // A json field's check (decision 0005): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks.ts'
+// The text of a json field in search (decision 0036): the manifest's `searchText`.
+export type { SearchText } from '../features/search/server/search-text.ts'
 export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/shared/diff.ts'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections.ts'
