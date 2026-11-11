@@ -153,12 +153,14 @@ export default createConfigForNuxt({
     }
   },
   // Sites read content through the sdk over HTTP, never core or the database: the Astro package's components too.
-  // (SHADE's own site, `shade-site`, checks the same in its own repository.)
+  // (SHADE's own site, `shade-site`, checks the same in its own repository.) Of core, the packages use only its read
+  // client and the shapes it reads (`sdk`, `schema`), never the plugin SDK or the test instance: that is all the
+  // frontend kit may depend on once it has its own repository (decision 0039 point 4).
   {
     files: ['packages/**'],
     rules: restrict({
-      regex: '^(@shadestack/core/(core|db|mcp|plugins)|@shadestack/core/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
-      message: 'Sites read content through the sdk over HTTP, never core or the database (AGENTS.md).'
+      regex: '^(@shadestack/(core(?!/(schema|sdk)$)|plugin-sdk|e2e)($|/.*)|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
+      message: 'Sites read content through the sdk over HTTP: of core, only @shadestack/core/sdk and /schema, never the database or the plugin SDK (AGENTS.md, decision 0039).'
     })
   },
   // The Redis driver: the one place that imports Redis's client (decision 0003 point 3), and its tests: the test Redis
