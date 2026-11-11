@@ -1,0 +1,128 @@
+import ts from 'typescript'
+import { partOf, pathInPart, type Graph } from './graph.ts'
+import { exportedTables, foreignKeys, tableOwners } from './tables.ts'
+import { FRONT_DOORS, OPEN_PARTS, PARTS, type Part } from './map.ts'
+
+/*
+ * The feature manifests (decision 0032, point 4): every part below the entry points, apart from the kernel, has a
+ * `feature.ts` at the root of its folder (`export default defineFeature({ needs, tables, … })`, see
+ * `kernel/feature.ts`). It is read with the TypeScript parser, never imported, and held against the code:
+ * - `needs` lists the parts whose front doors the feature imports, exactly (the kernel is every part's);
+ * - `tables` lists the tables the feature owns (declared in its `*.sql.ts` files, or given to it by `TABLE_OWNERS`), exactly;
+ * - another part's `*.sql.ts` holds a foreign key only to a table the owner lists in `referenceable`;
+ * - a front door exports no table that its owner does not list in `referenceable` (`shade/exports/tables.ts` gathers them all).
+ * The kernel has no manifest: it is the base everything plugs into, not a feature, and it is never switched off.
+ * Nothing here goes in the baseline: a finding is fixed, not listed.
+ */
+
+export interface FeatureManifest {
+  needs: string[]
+  tables: string[]
+  referenceable: string[]
+  optional: boolean
+}
+
+/** Whether the part has a manifest: every part but the kernel and the entry points (which assemble the others). */
+export const hasManifest = (name: string, parts: Record<string, Part> = PARTS) => !!parts[name] && parts[name].layer !== 'entry' && !OPEN_PARTS.includes(name)
+
+/** Where a part's manifest is: `fields/feature.ts`, `features/<name>/feature.ts`. */
+export const manifestPath = (name: string) => name === 'fields' ? 'fields/feature.ts' : `features/${name}/feature.ts`
+
+const strings = (node: ts.Expression): string[] | null =>
+  ts.isArrayLiteralExpression(node) && node.elements.every(ts.isStringLiteral) ? node.elements.map(element => (element as ts.StringLiteral).text) : null
+
+/** The manifest a `feature.ts` declares, or why it can't be read. Only literals are understood: the check never runs the file. */
+export function parseManifest(source: string): FeatureManifest | string {
+  const sf = ts.createSourceFile('feature.ts', source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
+  const exported = sf.statements.find((node): node is ts.ExportAssignment => ts.isExportAssignment(node) && !node.isExportEquals)
+  const call = exported?.expression
+  const object = call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === 'defineFeature' ? call.arguments[0] : undefined
+  if (!object || !ts.isObjectLiteralExpression(object)) return 'it must be `export default defineFeature({ … })`'
+  const manifest: FeatureManifest = { needs: [], tables: [], referenceable: [], optional: false }
+  const seen = new Set<string>()
+  for (const property of object.properties) {
+    if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) return 'defineFeature takes plain properties (`needs: [...]`)'
+    const name = property.name.text
+    seen.add(name)
+    if (name === 'optional') {
+      if (property.initializer.kind !== ts.SyntaxKind.TrueKeyword) return '`optional` is `true` or left out'
+      manifest.optional = true
+    } else if (name === 'needs' || name === 'tables' || name === 'referenceable') {
+      const list = strings(property.initializer)
+      if (!list) return `\`${name}\` is an array of string literals`
+      manifest[name] = list
+    } else return `unknown property \`${name}\``
+  }
+  if (!seen.has('needs') || !seen.has('tables')) return '`needs` and `tables` are required'
+  return manifest
+}
+
+/**
+ * Every way the code breaks its feature manifests, as readable lines, sorted (none is ever accepted). `read` reads the
+ * files of `graph`.
+ */
+export function featureFindings(graph: Graph, read: (file: string) => string, parts: Record<string, Part> = PARTS): string[] {
+  const found = new Set<string>()
+  const manifests = new Map<string, FeatureManifest>()
+  const files = new Set(graph.files)
+  for (const name of Object.keys(parts)) {
+    if (!hasManifest(name, parts)) continue
+    const path = manifestPath(name)
+    if (!files.has(path)) {
+      found.add(`${name}: no ${path} (a feature declares itself with defineFeature, kernel/feature.ts)`)
+      continue
+    }
+    const manifest = parseManifest(read(path))
+    if (typeof manifest === 'string') found.add(`${path}: ${manifest}`)
+    else manifests.set(name, manifest)
+  }
+  for (const [name, manifest] of manifests) {
+    const path = manifestPath(name)
+    for (const need of manifest.needs) {
+      if (!hasManifest(need, parts)) found.add(`${path}: needs "${need}", which is no feature (the kernel is every part's)`)
+      else if (need === name) found.add(`${path}: needs itself`)
+    }
+    for (const table of manifest.referenceable) if (!manifest.tables.includes(table)) found.add(`${path}: "${table}" is referenceable but not in tables`)
+  }
+
+  // needs: the front doors a feature imports (the door check makes every import of another part one).
+  const imported = new Map<string, Set<string>>()
+  for (const edge of graph.imports) {
+    const from = partOf(edge.from), to = partOf(edge.to)
+    if (from === to || !manifests.has(from) || !hasManifest(to, parts)) continue
+    if (!manifests.get(from)!.needs.includes(to)) found.add(`${edge.from} -> ${edge.to}: ${manifestPath(from)} does not list "${to}" in needs`)
+    ;(imported.get(from) ?? imported.set(from, new Set()).get(from)!).add(to)
+  }
+  for (const [name, manifest] of manifests) {
+    for (const need of manifest.needs) {
+      if (hasManifest(need, parts) && need !== name && !imported.get(name)?.has(need)) found.add(`${manifestPath(name)}: lists "${need}" in needs but imports none of its front doors`)
+    }
+  }
+
+  // tables: declared in the part's *.sql.ts files, or given to it.
+  const owners = tableOwners(graph, read)
+  const owned = new Map<string, Set<string>>()
+  for (const [table, { part }] of owners) (owned.get(part) ?? owned.set(part, new Set()).get(part)!).add(table)
+  for (const [name, manifest] of manifests) {
+    const path = manifestPath(name)
+    for (const table of owned.get(name) ?? []) if (!manifest.tables.includes(table)) found.add(`${path}: owns the table "${table}" but does not list it in tables`)
+    for (const table of manifest.tables) if (!owned.get(name)?.has(table)) found.add(`${path}: lists the table "${table}" in tables but does not declare it`)
+  }
+
+  // referenceable: a foreign key from another part's *.sql.ts, and what a front door exports.
+  const referenceable = (table: string) => {
+    const owner = owners.get(table)?.part
+    return !owner || !manifests.has(owner) || manifests.get(owner)!.referenceable.includes(table)
+  }
+  for (const { file, table } of foreignKeys(graph, read)) {
+    const owner = owners.get(table)?.part
+    if (owner && owner !== partOf(file) && !referenceable(table)) found.add(`${file}: foreign key to "${table}" of ${owner}, which ${manifestPath(owner)} does not list in referenceable`)
+  }
+  for (const door of graph.files) {
+    if (!manifests.has(partOf(door)) || !(FRONT_DOORS as readonly string[]).includes(pathInPart(door))) continue
+    for (const table of exportedTables(graph, read, door)) {
+      if (!referenceable(table)) found.add(`${door}: exports the table "${table}", which ${manifestPath(owners.get(table)!.part)} does not list in referenceable (only referenceable tables leave a part)`)
+    }
+  }
+  return [...found].sort()
+}

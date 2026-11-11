@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { check, compare, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from '../../../scripts/architecture/check.ts'
 import { fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
+import { featureFindings, parseManifest } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
 
@@ -50,6 +51,13 @@ describe('SHADE’s architecture', () => {
   it('lists no import of another part’s table in the baseline', () => {
     expect(baseline.table, [NO_TABLE_LINES, list(baseline.table)].join('\n')).toEqual([])
     expect(findings.table, [NO_TABLE_LINES, list(findings.table)].join('\n')).toEqual([])
+  })
+
+  // Decision 0032 point 4: each feature's feature.ts says what it needs and owns; the code is held to it, no baseline.
+  it('keeps the code to the feature manifests', () => {
+    const found = featureFindings(graph, fileReader(SHADE_ROOT))
+    expect(found, `Fix the code or the feature.ts of the part (decision 0032, point 4):
+${list(found)}`).toEqual([])
   })
 
   it('lists only what still breaks the rules in the baseline', () => {
@@ -164,6 +172,48 @@ describe('the architecture checks', () => {
     expect(tableImports({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', PARTS, () => true)).toEqual([
       'features/publishing/server/releases.ts -> teamMembers (team)',
       'features/retention/server/retention.ts -> idempotencyKeys (kernel)'
+    ])
+  })
+
+  it('reads a feature manifest from its literals and refuses anything else', () => {
+    expect(parseManifest('export default defineFeature({ optional: true, needs: [\'audit\'], tables: [\'a\', \'b\'], referenceable: [\'a\'] })')).toEqual({ needs: ['audit'], tables: ['a', 'b'], referenceable: ['a'], optional: true })
+    expect(parseManifest('export default defineFeature({ needs: [], tables: [] })')).toEqual({ needs: [], tables: [], referenceable: [], optional: false })
+    expect(parseManifest('const needs = []\nexport default defineFeature({ needs, tables: [] })')).toMatch(/plain properties/)
+    expect(parseManifest('export default defineFeature({ needs: [] })')).toMatch(/required/)
+    expect(parseManifest('export default {}')).toMatch(/defineFeature/)
+  })
+
+  // Decision 0032 point 4: needs and tables both ways, foreign keys to referenceable tables, and what front doors export.
+  it('finds code that breaks a feature manifest', () => {
+    const parts = { kernel: PARTS.kernel!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media! }
+    const feature = (body: string) => `export default defineFeature({ ${body} })`
+    const sources: Record<string, string> = {
+      'features/audit/feature.ts': feature('needs: [], tables: [\'auditLog\']'),
+      'features/audit/server/audit.sql.ts': 'export const auditLog = pgTable(\'audit_log\', {})',
+      'features/audit/server/index.ts': 'export { auditLog } from \'./audit.sql.ts\'',
+      'features/team/feature.ts': feature('needs: [\'media\'], tables: [\'apiTokens\', \'ghost\'], referenceable: [\'apiTokens\']'),
+      'features/team/server/team.sql.ts': 'export const apiTokens = pgTable(\'api_tokens\', {})\nexport const sessions = pgTable(\'sessions\', {})',
+      'features/team/server/index.ts': 'export { apiTokens } from \'./team.sql.ts\'',
+      'features/team/server/team.ts': 'import { audit } from \'../../audit/server/index.ts\'',
+      'features/media/feature.ts': feature('needs: [\'team\'], tables: [\'media\']'),
+      'features/media/server/media.sql.ts': 'import { auditLog } from \'../../audit/server/index.ts\'\nimport { apiTokens } from \'../../team/server/index.ts\'\nexport const media = pgTable(\'media\', { a: uuid().references(() => auditLog.id), b: uuid().references(() => apiTokens.id) })',
+      'features/media/server/index.ts': 'export * from \'./media.sql.ts\''
+    }
+    const files = Object.keys(sources).sort()
+    const imports = [
+      { from: 'features/team/server/team.ts', to: 'features/audit/server/index.ts', typeOnly: false },
+      { from: 'features/media/server/media.sql.ts', to: 'features/audit/server/index.ts', typeOnly: false }
+    ]
+    expect(featureFindings({ files, imports }, file => sources[file] ?? '', parts)).toEqual([
+      'features/audit/server/index.ts: exports the table "auditLog", which features/audit/feature.ts does not list in referenceable (only referenceable tables leave a part)',
+      'features/media/feature.ts: lists "team" in needs but imports none of its front doors',
+      'features/media/server/index.ts: exports the table "media", which features/media/feature.ts does not list in referenceable (only referenceable tables leave a part)',
+      'features/media/server/media.sql.ts -> features/audit/server/index.ts: features/media/feature.ts does not list "audit" in needs',
+      'features/media/server/media.sql.ts: foreign key to "auditLog" of audit, which features/audit/feature.ts does not list in referenceable',
+      'features/team/feature.ts: lists "media" in needs but imports none of its front doors',
+      'features/team/feature.ts: lists the table "ghost" in tables but does not declare it',
+      'features/team/feature.ts: owns the table "sessions" but does not list it in tables',
+      'features/team/server/team.ts -> features/audit/server/index.ts: features/team/feature.ts does not list "audit" in needs'
     ])
   })
 

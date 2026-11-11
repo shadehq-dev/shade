@@ -4,4 +4,3 @@ import './links.ts'
 
 export { addressTitles, entryPaths, hasAddresses, itemPathsOf, languagesOf, pathOf, publicAddresses, registerAddressSource, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from './addresses.ts'
 export { followPublicPaths, hasPublicAddress, isSitePath, type AddressMove } from './moves.ts'
-export { publicPaths } from './paths.sql.ts'

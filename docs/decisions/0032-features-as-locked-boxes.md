@@ -5,7 +5,7 @@ front doors; point 7, inverting a dependency; points 8 and 9, the architecture t
 [0010](0010-services-shade-gives-plugins.md) (point 2, dormant until used; point 23, health per plugin). Once
 accepted, it amends [0004](0004-the-code-and-the-api.md) (points 6, 8 and 9, and a point on tables, the feature
 manifest and the switch) and [0019](0019-errors-alerts-and-security-testing.md) (point 7, a health rule for features)
-in the pull requests that build it. Status of the build: points 1 and 2 built (11 November 2026); points 3 to 6 are not built yet.
+in the pull requests that build it. Status of the build: points 1, 2 and 4 built (11 November 2026); points 3, 5 and 6 are not built yet.
 
 ## Context
 Core's parts live in `shade/features/<name>/` and are entered through front doors (`index.ts`, `server/index.ts`,
@@ -138,6 +138,13 @@ plugin the sandbox's watchdog stops is switched off (`stopUntrustedPlugin`, audi
 - An import of a table by name in a file that is no `*.sql.ts` is a finding when the table is another part's, however it is reached: the name is followed through `export … from`, `export *` and import-then-export to the file that declares it. A foreign key in a `*.sql.ts` and importing from `exports/tables.ts` (`TABLE_GATHERERS` in `map.ts`) are allowed; the plugin SDK now takes its tables from there. An import the layer check already refuses (the kernel importing a feature's table) is not repeated. Re-exports of tables by front doors are not findings yet.
 - `baseline.json` has a `table` section, one line per import (`file -> table (owner)`): 40 lines in 33 files, written with `--init` once. It only shrinks: the test fails for a finding not listed and for a listed one that is gone; `pnpm architecture:baseline` removes fixed lines and adds none.
 - Not built: the owner's list of tables that may be referenced and front doors that stop exporting the others (they need the feature manifest, point 4), and the service calls that empty the baseline.
+
+## As built: point 4 (11 November 2026)
+- **The file.** Each feature declares itself in `feature.ts` at the root of its folder (`fields/feature.ts` for the fields): `export default defineFeature({ needs, tables, referenceable?, optional? })`. `defineFeature` is in `kernel/feature.ts`: pure data, no `node:*` import, an identity function that types the object. The 29 features and the fields have one; the kernel has none (it is the base all parts plug into, not a part that is needed or switched off; its tables are listed by `TABLE_OWNERS` and the map).
+- **Fields.** `needs`: the parts whose front doors it imports (the kernel is every part's, so it is not listed); `tables`: the tables it owns, by exported name (what its `*.sql.ts` files declare, plus `teamMembers` and `customRoles` for the team); `referenceable`: the tables another part's `*.sql.ts` may hold a foreign key to (team: `teamMembers`, `customRoles`, `apiTokens`; entries: `forms`); `optional: true` on calendars, payments, data, forms, webhooks, live, notify and files (only the flag; nothing reads it until the switch, point 5). `needs`, `tables` and `referenceable` are what the architecture test and the next pull requests read.
+- **Provides is not listed.** What a feature provides is its front doors (the rule names them), its hooks (`server/hooks.ts`), its screens (`admin/pages`) and its schedules and queues (its own files); a hand-kept copy would be noise the test cannot check cheaply. The switch and the fault boundary (points 5 and 6) add the fields they read when they are built.
+- **The check** (`scripts/architecture/features.ts`, in `architecture.test.ts`, no baseline: every finding is fixed): the manifests are read with the TypeScript parser (literals only), never imported. An import of a front door of a part not in `needs` fails, and so does an entry in `needs` that is not imported; a table a part declares and does not list in `tables` fails, and so does a listed one it does not declare; a foreign key (`.references(() => t.id)`, `foreignColumns`) from another part's `*.sql.ts` to a table not in its owner's `referenceable` fails; a front door that exports a table not `referenceable` fails. The kernel's own tables (idempotency keys) are not restricted.
+- **Front doors.** The tables left every front door except the team's (`teamMembers`, `customRoles`, `apiTokens`) and the entries' `forms`; `exports/tables.ts` still gathers all.
 
 ## Revisit when
 - A feature needs another's table for a report that can't be answered through services without a measured cost.

@@ -6,5 +6,4 @@
 import './kept-data.ts'
 
 export * from './queue.ts'
-export * from './queue.sql.ts'
 export { cancelPluginJob, enqueueJob, failedJobsOf, pluginJobQueue, pluginOfJobQueue, type PluginJob } from './plugin-jobs.ts'
