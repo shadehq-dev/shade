@@ -9,10 +9,11 @@ import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorReporter, type ErrorSource } from '../shared/errors.ts'
+import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorSource } from '../shared/errors.ts'
 // The hook this part fires, and what it keeps for how long (retention, privacy).
 import './hooks.ts'
 import './kept-data.ts'
+import { reportOutside } from './forwarding.ts'
 import { errorLog, errorLogHours, permissionRefusals, pluginRefusals } from './errors.sql.ts'
 import { cleanPath, describeError, fingerprint, MAX_MESSAGE, MAX_STACK, scrub } from './fingerprint.ts'
 import { log } from '../../../kernel/log.ts'
@@ -41,7 +42,7 @@ export interface ErrorReport {
    * `browser` when a browser wrote the error (`reportSiteError`, `reportPluginPartError`): its text is never quoted in
    * an alert or an email. SHADE's own capture points leave it out (`server`).
    */
-  reported?: ErrorReporter
+  reported?: ErrorAuthor
   /**
    * Keeps the report in groups of its own: part of the fingerprint. A plugin's admin part reported from a browser
    * (`admin-part widget notes`), so it never lands in, overwrites or reopens a group the plugin's server code made.
@@ -123,6 +124,8 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
   void Promise.resolve()
     .then(() => ctx.hooks.run(ctx, 'onErrorReported', { group, occurrence: recorded.occurrence }))
     .catch(error => log.error('the onErrorReported hooks failed', { error }))
+  // Then out of the instance, if the operator or a forwarding plugin says so (decision 0033 point 5); never waited for.
+  reportOutside(ctx, group, recorded.occurrence)
   return group
 }
 

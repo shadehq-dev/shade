@@ -1,12 +1,12 @@
 # 0033 — Logs, traces and metrics
 
-**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 to 4 built. Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
+**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 to 5 built (the forwarding plugin of 0019 point 8 is the next step). Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
 error log and what it scrubs; point 3, where errors are caught; point 8, forwarding), [0018](0018-privacy-and-the-european-market.md)
 (point 3, privacy by default) and [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the container roles; the
 deploy template). Once accepted, it amends [0019](0019-errors-alerts-and-security-testing.md) (points 3 and 8),
 [0018](0018-privacy-and-the-european-market.md) (point 3, what may leave an instance) and
 [0002](0002-an-instance-anywhere-docker-runs.md) (the deploy template's settings) in the pull requests that build it.
-Points 1 to 4 are built (11 November 2026, [As built](#as-built-11-november-2026)); point 5 is not.
+Points 1 to 5 are built (11 November 2026, [As built](#as-built-11-november-2026)); the forwarding plugin itself is not.
 
 ## Context
 What an operator sees of a running instance today:
@@ -95,7 +95,7 @@ That is enough while one developer watches a few instances. It is not enough to 
 | Personal data leaving the instance in logs, spans or reports | No bodies, headers, cookies, addresses or ids; route patterns only; `scrub` on every message; a test that sends personal data through a request and finds none of it in the output | to be built |
 | A forged `X-Request-Id` or `traceparent` writing into logs (log injection) or joining someone else's trace | Incoming ids and `traceparent` ignored unless the operator trusts the proxy, and then checked for length and characters | to be built |
 | A plugin or visitor blowing up metrics' memory with labels | Labels from fixed sets only; plugin names from the installed list | `shade/test/kernel/metrics.test.ts` |
-| An exporter or DSN pointed somewhere by a plugin | Set only through the environment (`config.ts`); plugins can't change it | to be built |
+| An exporter or DSN pointed somewhere by a plugin | Set only through the environment (`config.ts`); plugins can't change it | `apps/api/test/config.test.ts` ("error reporting settings") |
 
 ## Consequences
 - An operator can follow one request through the API, the queue and a plugin's hook, and see a queue falling behind
@@ -245,6 +245,42 @@ sandbox report nothing of their own.
 `shade/test/kernel/queue/consumer.test.ts` (job counters), `shade/test/features/queue/server/queue.test.ts` (the backlog),
 `apps/api/test/metrics/server.test.ts` (the endpoint, route patterns, privacy, a failing collector) and
 `apps/api/test/config.test.ts` (the refusals).
+
+### Step d: the error-reporting port and the forwarding hook (point 5 and the answer on the forwarding plugin; core side)
+
+**The port.** `ErrorReporter` in `kernel/ports.ts` (`ctx.errorReporter`): `{ browserErrors: boolean, send?(error) }`, with
+`ReportedError` as what leaves: the group's id, `source`, `plugin`, `name`, `message`, `stack` (scrubbed when stored),
+`requestId`, `version`, `reported` (`server` or `browser`) and `occurrence`; no path, method, scope or counts. The error
+log's old type of that name, who wrote a sample, is `ErrorAuthor`. `recordError` calls `reportOutside`
+(`features/errors/server/forwarding.ts`) after the hook, unawaited; it never throws, each send has a 5 second limit
+(`ERROR_SEND_TIMEOUT_MS`), and a failure is a `log.warn` at most once a minute (never recorded in the error log) and dropped.
+Browser errors go nowhere unless `browserErrors` (`SHADE_ERROR_REPORTING_SITE`), for the plugin and the port alike.
+
+**The sender.** `apps/api/src/error-reporting/sentry.ts`: a Sentry envelope (header with `event_id` and `sent_at`, an
+`{"type":"event"}` item, the event) posted with `fetch` to `<origin>/api/<project>/envelope/` with `X-Sentry-Auth: Sentry
+sentry_version=7, sentry_key=<key>, sentry_client=shade/<version>`, redirects refused, a 5 second timeout and at most ten sends
+in flight (the rest dropped). The event has `event_id` (a UUID without dashes), `timestamp`, `platform`, `level: error`,
+`release: shade@<version>`, `environment` if set, the exception (`type`, `value`, and `stacktrace.frames` when the stack is
+V8's, oldest first; any other stack goes in `extra.stack`) and the tags `source`, `plugin`, `role` and `request_id`. No user,
+request, server name or breadcrumbs. Settings (`config.ts`): `SHADE_ERROR_REPORTING_DSN` (`https://<key>@<host>/<project>`,
+http only for localhost; a bad one is refused at start without printing it, locale key `api.errors.errorReportingDsn`),
+`SHADE_ERROR_REPORTING_SITE` and `SHADE_ERROR_REPORTING_ENVIRONMENT`. No `@sentry/*` package.
+
+**The forwarding hook.** The manifest part `errorForwarding: { forward(ctx, error) => Promise<'sent' | 'declined'> }`
+(`features/errors/server/manifest.ts`, `PluginErrorForwarding`; SDK `PluginErrorForwarding`, `ErrorForwardAnswer`,
+`ReportedError`). One trusted plugin per instance (two are refused at load); no `untrusted`, so an untrusted plugin with it is
+refused; no capability of its own (it hands the plugin the same scrubbed fields `onErrorReported` does; the plugin declares
+`network` for what it calls). The rule as built: if a forwarder is registered and its plugin is on, core calls it with the
+plugin's own context and a 5 second limit; `'sent'` ends it; `'declined'`, any other answer, a throw or a timeout goes to
+`send`. No forwarder, the plugin off or not loaded (a failed load registers nothing): `send`. No DSN (`send` absent) and the
+plugin declining: nothing is sent, so "never nowhere" needs the DSN as the fallback (the docs say so).
+
+**Tests.** `shade/test/features/errors/server/forwarding.test.ts` (the rule, the site gate, logging once, the manifest part's
+checks, `recordError` with personal data in the message), `apps/api/test/error-reporting/sentry.test.ts` (URL, header,
+envelope, frames, limits) and `apps/api/test/config.test.ts` (the refusals).
+
+**Left.** The forwarding plugin (`shade-plugin-error-forwarding`). A forwarder for the error log's repeats is called on every
+occurrence, as the port is; sampling is not built.
 
 ## Revisit when
 - An instance runs more containers than a person can read logs from: then log shipping in the deploy template.

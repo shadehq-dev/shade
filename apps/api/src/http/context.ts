@@ -26,6 +26,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     providerUrls: { mollie: runtime.config.MOLLIE_API_URL },
     trustedPluginKeys: runtime.config.trustedPluginKeys,
     previews: runtime.previews,
+    errorReporter: runtime.errorReporter,
     ...(runtime.threadTasks ? { threadTasks: runtime.threadTasks } : {}),
     // The host of the client's services (decision 0024), when SHADE_SERVICES_URL is set.
     ...(runtime.serviceHost ? { serviceHost: runtime.serviceHost } : {}),

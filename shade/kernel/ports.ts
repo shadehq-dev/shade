@@ -390,3 +390,44 @@ export interface ServiceHost {
   personalData(name: string, operation: 'find', subject: PersonalDataSubject): Promise<{ records: unknown[] }>
   personalData(name: string, operation: 'erase', subject: PersonalDataSubject): Promise<{ deleted: number }>
 }
+
+/**
+ * One error as it leaves the instance (decision 0033 point 5): the error group's scrubbed fields and nothing else.
+ * Never a request or answer body, a header, a cookie, an address, a query string, a person's id or a path with ids.
+ * Sent to the operator's error endpoint by the `ErrorReporter` port, or to the forwarding plugin first.
+ */
+export interface ReportedError {
+  /** The error group's id in the error log. */
+  groupId: string
+  /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
+  source: string
+  plugin: string | null
+  name: string
+  /** The group's latest sample, scrubbed. */
+  message: string
+  stack: string | null
+  /** The request or job the error happened in. */
+  requestId: string | null
+  /** SHADE's version. */
+  version: string
+  /**
+   * `browser` when a visitor's or an editor's browser wrote the sample (a site's error, a plugin's admin part): its text
+   * is the browser's, or an attacker's, and goes on as such. Only sent when the operator allowed site errors.
+   */
+  reported: 'server' | 'browser'
+  occurrence: 'new' | 'reopened' | 'repeat'
+}
+
+/**
+ * Copies stored errors to a Sentry-compatible endpoint (decision 0033 point 5), off until `SHADE_ERROR_REPORTING_DSN`
+ * is set. The API makes one (`apps/api/src/error-reporting/`); the error log stays the record. Core calls it after an
+ * error group is stored, never waits for it, and logs a failing send once and drops it. A forwarding plugin
+ * (`errorForwarding`) is tried before it; this sends only when the plugin is off, failed to load, declined, failed or
+ * timed out.
+ */
+export interface ErrorReporter {
+  /** `SHADE_ERROR_REPORTING_SITE`: errors browsers wrote go out too, through the plugin as well as `send`. */
+  readonly browserErrors: boolean
+  /** Sends one error to the operator's endpoint, or throws. Absent while no DSN is set. */
+  readonly send?: (error: ReportedError) => Promise<void>
+}

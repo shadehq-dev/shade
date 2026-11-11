@@ -5,7 +5,7 @@ import { tracedDb } from './db/traced.ts'
 import type { HookRunner } from './hooks.ts'
 import { log, loggerFor, type Logger } from './log.ts'
 import { span, traceFor, type TraceFn } from './trace.ts'
-import type { Cache, Counters, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadTasks, WorkQueue } from './ports.ts'
+import type { Cache, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadTasks, WorkQueue } from './ports.ts'
 import type { Vault } from './vault.ts'
 
 /**
@@ -75,6 +75,11 @@ export interface ServiceContext {
    * The API sets it; without it (scripts, tests, a process's thread) a task runs in this thread (`runThreadTask`).
    */
   threadTasks?: ThreadTasks
+  /**
+   * Copies stored errors to the operator's Sentry-compatible endpoint (decision 0033 point 5); the API sets it from
+   * `SHADE_ERROR_REPORTING_*`. Without it nothing leaves the instance.
+   */
+  errorReporter?: ErrorReporter
   /*
    * The ports for work in flight (decision 0003 point 3), made by the API's Redis driver (`apps/api/src/redis/`) or,
    * in tests, `memoryCoordination`. The API sets them. The worker container role's `Scheduler` takes schedules' leases
