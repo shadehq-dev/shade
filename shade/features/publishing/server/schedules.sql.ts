@@ -19,10 +19,14 @@ export const scheduledPublications = pgTable('scheduled_publications', {
   /** The version a publish puts live: the latest when it was scheduled (0012). Null: unpublish, a release, or older rows (the latest then). */
   versionId: text('version_id'),
   runAt: timestamp('run_at', { withTimezone: true }).notNull(),
-  /** `pending`, `done`, `failed` or `canceled`. */
+  /**
+   * `pending`, `running` (claimed by a run, at `claimed_at`: a run that crashed leaves it, and it is due again after
+   * `RUNNING_GIVES_UP_MS`), `done`, `failed` or `canceled`.
+   */
   status: text('status').notNull().default('pending'),
   createdBy: uuid('created_by').references(() => teamMembers.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }),
   ranAt: timestamp('ran_at', { withTimezone: true }),
   error: text('error')
 }, t => [

@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { settleDelivery } from '../../../kernel/deliveries.ts'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
@@ -162,7 +163,7 @@ async function runHandler(handler: FormSubmissionHandler, ctx: ServiceContext, s
  * in the error log (`hook`, scope `forms.onSubmission`). A plugin that is off or not loaded receives nothing: a failed
  * try. Never throws. True when delivered.
  */
-async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFormSubmission, final: boolean): Promise<boolean> {
+async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFormSubmission, final: boolean, attempts: number): Promise<boolean> {
   const handler = handlers.get(plugin)
   let delivered = false
   let failure: unknown = null
@@ -177,8 +178,9 @@ async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFo
   }
   if (failure !== null && final) await recordError(ctx, { source: 'hook', plugin, scope: 'forms.onSubmission', error: failure }).catch(() => null)
   try {
-    await ctx.db.update(formSubmissionDeliveries).set({ status: delivered ? 'delivered' : final ? 'failed' : 'queued', at: new Date() })
-      .where(and(eq(formSubmissionDeliveries.submissionId, submission.id), eq(formSubmissionDeliveries.plugin, plugin)))
+    // Only while the delivery is still in this try's claim (`attempts` is the claim's count): a try cut off and claimed again changes nothing.
+    await settleDelivery(ctx.db, formSubmissionDeliveries, and(eq(formSubmissionDeliveries.submissionId, submission.id), eq(formSubmissionDeliveries.plugin, plugin)),
+      { status: delivered ? 'delivered' : final ? 'failed' : 'queued', at: new Date() }, { attempts })
   } catch (error) {
     console.error(`[forms] could not record the delivery of submission ${submission.id} to ${plugin}`, error)
   }
@@ -214,7 +216,7 @@ export const formDeliveries = defineQueue<{ submissionId: string, plugin: string
     const [row] = await ctx.db.select().from(formSubmissions).where(eq(formSubmissions.id, submissionId))
     if (!row) return
     const [title] = await ctx.db.select({ title: formsTable.title }).from(formsTable).where(eq(formsTable.id, row.formId))
-    if (!await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), last) && !last) {
+    if (!await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), last, claimed.attempts) && !last) {
       throw new Error(`The ${plugin} plugin did not receive submission ${submissionId}`)
     }
   },
@@ -268,7 +270,7 @@ export async function resendFormSubmission(ctx: ServiceContext, formId: string, 
     throw conflict({ key: 'forms.errors.beingSent' }, 'The submission is being sent to the plugin')
   }
   const [title] = await ctx.db.select({ title: formsTable.title }).from(formsTable).where(eq(formsTable.id, row.formId))
-  const delivered = await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), true)
+  const delivered = await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), true, claimed.attempts)
   await recordAudit(ctx.db, ctx, {
     action: 'forms.resend',
     targetType: 'form-submission',

@@ -23,7 +23,8 @@
         "done": "gedaan",
         "failed": "mislukt",
         "canceled": "geannuleerd",
-        "pending": "gepland"
+        "pending": "gepland",
+        "running": "bezig"
       },
       "newer": "Daarna gewijzigd: die wijzigingen gaan niet mee. Plan opnieuw om ze mee te nemen."
     },

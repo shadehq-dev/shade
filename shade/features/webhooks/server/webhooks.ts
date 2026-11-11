@@ -3,6 +3,7 @@ import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { afterCommit, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { settleDelivery } from '../../../kernel/deliveries.ts'
 import { conflict, forbidden, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
@@ -255,11 +256,11 @@ export async function sendWebhookEvent(ctx: ServiceContext, event: string, data:
 /** The message a delivery sends: its event, when it happened and the plugin's data. */
 const messageOf = (row: typeof webhookDeliveries.$inferSelect) => JSON.stringify({ type: row.event, timestamp: row.createdAt.toISOString(), data: row.payload })
 
-/** Records how a try went: delivered, or after a failure `queued` for the next try or `failed` on the last. */
+/** Records how a try went: delivered, or after a failure `queued` for the next try or `failed` on the last. Only while the delivery is still in this try's claim: a try cut off and claimed again changes nothing. */
 async function recordTry(ctx: ServiceContext, row: typeof webhookDeliveries.$inferSelect, result: { ok: boolean, status: number | null, error: string | null }, last: boolean): Promise<void> {
   const status: WebhookDeliveryStatus = result.ok ? 'delivered' : last ? 'failed' : 'queued'
-  await ctx.db.update(webhookDeliveries).set({ status, responseStatus: result.status, error: result.ok ? null : result.error, at: new Date() }).where(eq(webhookDeliveries.id, row.id))
-  if (!result.ok && last) {
+  const settled = await settleDelivery(ctx.db, webhookDeliveries, eq(webhookDeliveries.id, row.id), { status, responseStatus: result.status, error: result.ok ? null : result.error, at: new Date() }, { attempts: row.attempts })
+  if (settled && !result.ok && last) {
     await recordError(ctx, { source: `plugin:${row.plugin}`, plugin: row.plugin, scope: 'webhooks.deliver', error: new Error(`The webhook event ${row.event} did not get through: ${result.error ?? 'no answer'}`) }).catch(() => null)
   }
 }

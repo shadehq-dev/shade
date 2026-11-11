@@ -3,6 +3,7 @@ import * as tables from '../../../../exports/tables.ts'
 import '../../../../exports/manifest-parts.ts'
 // The capability check the API runs (a plugin without `payments` is refused), as the plugin manager registers it.
 import '../../../../features/plugin-manager/server/capabilities.ts'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -144,6 +145,44 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     // Unknown payments are ignored; a request without one is refused.
     await webhook('tr_unknown')
     await expect(handlePaymentWebhook(context(null), { rawBody: 'nothing', headers: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('keeps a paid payment paid when a late report says open, and still takes refunds over', async () => {
+    await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    // An out-of-order report: the provider's answer is stale, or the status was read before the payment came in.
+    fake.remote.set('tr_1aaaa', { status: 'open', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    expect((await test.db.select().from(tables.payments))[0]).toMatchObject({ status: 'paid', refundedCents: 0 })
+    // A refund shows as refunded cents on the paid payment, never as another status.
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR', refundedCents: 1000 })
+    await webhook('tr_1aaaa')
+    expect((await test.db.select().from(tables.payments))[0]).toMatchObject({ status: 'paid', refundedCents: 1000 })
+    // A payment that finished without money never reopens.
+    await checkout('checkout-2')
+    fake.remote.set('tr_2aaaa', { status: 'expired', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_2aaaa')
+    fake.remote.set('tr_2aaaa', { status: 'pending', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_2aaaa')
+    expect((await test.db.select().from(tables.payments).where(eq(tables.payments.providerPaymentId, 'tr_2aaaa')))[0]).toMatchObject({ status: 'expired' })
+  })
+
+  it('ends in the later provider status when two webhooks are handled at the same moment', async () => {
+    await checkout()
+    // The first to ask is told "pending" slowly, the second "paid" at once: taken in turns, the later answer stays.
+    const answers: ('pending' | 'paid')[] = ['pending', 'paid']
+    const slow: PaymentProvider = { ...fake.provider, async getPayment(id) {
+      const status = answers.shift()!
+      if (status === 'pending') await new Promise(resolve => setTimeout(resolve, 100))
+      return { ...fake.remote.get(id)!, status }
+    } }
+    const ctxWith = context(null, slow)
+    await Promise.all([
+      handlePaymentWebhook(ctxWith, { rawBody: 'id=tr_1aaaa', headers: {} }),
+      handlePaymentWebhook(ctxWith, { rawBody: 'id=tr_1aaaa', headers: {} })
+    ])
+    expect((await test.db.select().from(tables.payments))[0]).toMatchObject({ status: 'paid' })
   })
 
   it('passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on', async () => {

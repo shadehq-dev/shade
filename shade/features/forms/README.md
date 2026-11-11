@@ -22,6 +22,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
     (`onSubmission`; registered from this file, trusted plugins only, never optional); a package built before has it
     as the ability `formSubmissions: ['onSubmission']`.
     Loaded by `shade/exports/manifest-parts.ts`.
+  - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing.
   - `shade/features/forms/server/deliveries.ts`: `registerSubmissionHandler`, `listFormPlugins`
     (`collections.forms.read`), `connectFormPlugin` and `disconnectFormPlugin` (`plugins.manage`: admins only,
     audited `forms.connect` / `forms.disconnect`; a plugin without a handler is VALIDATION),
@@ -90,6 +91,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
 - `e2e/tests/forms.spec.ts`, "shows a field only when it applies": **Choices** shows for both kinds of choice and
   hides for a checkbox (a `showIf` with `in`).
 - `e2e/tests/languages.spec.ts`: "translates the choices of a form line by line".
+- `deliveries.test.ts` also: a handler cut off and claimed again, finishing late, does not overwrite the second try's `delivered`.
 - `shade/features/forms/server/deliveries.test.ts` (Postgres, decision 0010): a form not connected sends nothing;
   a connected one sends each submission once, as the plugin's own actor, with its fields, and the screen's list
   shows it; a failing handler keeps the submission, records the error and a failed delivery, and sending again works

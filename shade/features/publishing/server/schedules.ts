@@ -1,6 +1,6 @@
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -29,6 +29,8 @@ type Row = typeof scheduledPublications.$inferSelect
 
 const YEAR_MS = 366 * 24 * 60 * 60_000
 const NOTE = 'Scheduled'
+/** A schedule `running` this long was left by a run that stopped (a crash, a lost lease): it is due again. Well beyond a publish. */
+export const RUNNING_GIVES_UP_MS = 10 * 60_000
 
 const actionFor = (target: ScheduleTarget, verb: 'publish' | 'read'): Action => {
   if (target.type === 'release') return verb === 'read' ? 'releases.read' : 'releases.manage'
@@ -183,12 +185,24 @@ export async function cancelSchedule(ctx: ServiceContext, id: string): Promise<S
  * Runs the schedules that are due (`now` or earlier), oldest first, at most 50 a run. Each runs as the editor who
  * scheduled it, with their permissions now: a deactivated editor, or one who lost the permission, makes it fail.
  * Done, failed (with the reason) or canceled (the page or entry no longer exists) is recorded on the schedule.
+ * Each is claimed first (`pending` → `running`, in one conditional update), and only the run that got it runs it, so
+ * two runs at once, or one after a lost lease, publish once. A schedule left `running` by a run that stopped is due
+ * again after `RUNNING_GIVES_UP_MS`; its outcome is recorded only while it is still in the claim this run made.
  * Returns how many ran.
  */
 export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Promise<number> {
   const t = scheduledPublications
-  const due = await ctx.db.select().from(t).where(and(eq(t.status, 'pending'), lte(t.runAt, now))).orderBy(asc(t.runAt)).limit(50)
-  for (const row of due) {
+  const givenUp = new Date(now.getTime() - RUNNING_GIVES_UP_MS)
+  const dueNow = and(lte(t.runAt, now), or(eq(t.status, 'pending'), and(eq(t.status, 'running'), lt(t.claimedAt, givenUp))))
+  const found = await ctx.db.select().from(t).where(dueNow).orderBy(asc(t.runAt)).limit(50)
+  let ran = 0
+  for (const candidate of found) {
+    // Claimed before it runs: whoever gets the row runs it, any other run (or a crashed one's retry) skips it.
+    const [row] = await ctx.db.update(t).set({ status: 'running', claimedAt: now })
+      .where(and(eq(t.id, candidate.id), or(eq(t.status, 'pending'), and(eq(t.status, 'running'), lt(t.claimedAt, givenUp)))))
+      .returning()
+    if (!row) continue
+    ran++
     const target = targetOf(row)
     let status: ScheduleStatus = 'done'
     let error: string | null = null
@@ -216,9 +230,9 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
         error = missing ? (target.type === 'release' ? 'The release no longer exists' : 'The page or entry no longer exists') : reasonOf(cause)
       }
     }
-    await ctx.db.update(t).set({ status, error, ranAt: new Date() }).where(and(eq(t.id, row.id), eq(t.status, 'pending')))
+    await ctx.db.update(t).set({ status, error, ranAt: new Date() }).where(and(eq(t.id, row.id), eq(t.status, 'running'), eq(t.claimedAt, row.claimedAt!)))
   }
-  return due.length
+  return ran
 }
 
 /**

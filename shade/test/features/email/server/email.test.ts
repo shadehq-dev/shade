@@ -210,6 +210,50 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('lets a try that was cut off and failed late change nothing once the email was sent by another try', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const [entry] = await test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', error: 'Connection refused' }).returning()
+    const message = { to: ['ann@example.org'], subject: 'Je afspraak', text: 'x' }
+    const job = { logId: entry!.id, message: message as never }
+    // The first try hangs at the provider and fails when it finally answers.
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const slow = Object.create(context(), { mail: { value: { send: async () => {
+      await held
+      throw new Error('Timed out')
+    } } } }) as ServiceContext
+    const first = emailQueue.handle(slow, job, { attempt: 1, last: false, signal: new AbortController().signal })
+    const failed = first.catch((error: unknown) => error)
+    // The queue gave the job again, and the second try sent it.
+    await emailQueue.handle(context(), job, { attempt: 2, last: false, signal: new AbortController().signal })
+    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 3, error: null }])
+    release()
+    expect(await failed).toMatchObject({ message: 'Timed out' })
+    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 3, error: null }])
+  })
+
+  it('records an email a slow try sent after the entry was given up as sent: what happened wins', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const [entry] = await test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Laat verstuurd', source: 'bookings', status: 'retrying', error: 'Connection refused' }).returning()
+    const job = { logId: entry!.id, message: { to: ['ann@example.org'], subject: 'Laat verstuurd', text: 'x' } as never }
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const slow = Object.create(context(), { mail: { value: { send: async () => {
+      await held
+    } } } }) as ServiceContext
+    const sending = emailQueue.handle(slow, job, { attempt: 3, last: true, signal: new AbortController().signal })
+    // Meanwhile the queue gave it up.
+    await emailQueue.giveUp!(context(), job, new Error('Timed out'))
+    expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.id, entry!.id)))[0]).toMatchObject({ status: 'failed' })
+    release()
+    await sending
+    expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.id, entry!.id)))[0]).toMatchObject({ status: 'sent', error: null })
+  })
+
   it('logs mails refused before sending, and filters the log by status', async () => {
     await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'y' }, { source: 'forms' })).rejects.toMatchObject({ code: 'CONFLICT' })
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })

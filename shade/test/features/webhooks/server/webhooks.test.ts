@@ -29,6 +29,7 @@ import {
   sendWebhookEvent,
   setWebhookSeams,
   updateWebhookEndpoint,
+  webhookQueue,
   WEBHOOK_RETRIES
 } from '../../../../features/webhooks/server/webhooks.ts'
 
@@ -52,6 +53,8 @@ const maybe = definePlugin({ name: 'maybe', version: '1.0.0', description: 'Test
 /** What the stand-in receiver got, and how it answers (200 unless told otherwise). */
 const received: { url: string, headers: Record<string, string>, body: string, address: string }[] = []
 let answer = 200
+/** While set, the stand-in receiver takes the request but waits for it before it answers (a try that hangs). */
+let gate: Promise<void> | null = null
 
 describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)', () => {
   let test: TestDatabase
@@ -62,8 +65,10 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     setWebhookSeams({
       resolve: async host => (host === 'inside.example' ? ['10.0.0.5'] : ['203.0.113.10']),
       send: async (url: URL, request: OutboundRequest) => {
+        const status = answer
         received.push({ url: url.toString(), headers: Object.fromEntries(request.headers.entries()), body: new TextDecoder().decode(request.body ?? new Uint8Array()), address: request.address })
-        return new Response('ok', { status: answer })
+        if (gate) await gate
+        return new Response('ok', { status })
       }
     })
   })
@@ -77,6 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
   beforeEach(async () => {
     received.length = 0
     answer = 200
+    gate = null
     setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])
     for (const table of [tables.webhookEndpoints, tables.queueOutbox, tables.auditLog, tables.errorLog]) await test.db.delete(table)
   })
@@ -185,6 +191,31 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'delivered', attempts: 1 })
     expect(await failedWebhooksOf(test.db, 'shop')).toBe(0)
     expect((await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'webhooks.resend')))).toHaveLength(1)
+  })
+
+  it('lets a try that was cut off and finished late change nothing once its delivery was claimed again', async () => {
+    const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
+    await send('order.paid', { id: 'o1' })
+    const [queued] = await test.db.select().from(tables.webhookDeliveries)
+    const job = { deliveryId: queued!.id }
+    // The first try hangs at the receiver, and gets an error when it finally answers.
+    let release: () => void = () => {}
+    gate = new Promise((resolve) => {
+      release = resolve
+    })
+    answer = 500
+    const first = webhookQueue.handle(ctx(null), job, { attempt: 1, last: true, signal: new AbortController().signal })
+    await vi.waitFor(() => expect(received).toHaveLength(1))
+    // Its claim ran out; the queue gives the job again, and the second try delivers.
+    await test.db.update(tables.webhookDeliveries).set({ at: new Date(Date.now() - 10 * 60_000) })
+    gate = null
+    answer = 200
+    await webhookQueue.handle(ctx(null), job, { attempt: 2, last: true, signal: new AbortController().signal })
+    expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'delivered', attempts: 2, responseStatus: 200 })
+    release()
+    await first
+    expect((await listWebhookDeliveries(ctx(), endpoint.id)).items[0]).toMatchObject({ status: 'delivered', attempts: 2, responseStatus: 200, error: null })
+    expect(await test.db.select().from(tables.errorLog)).toEqual([])
   })
 
   it('never sends into the server\'s own network', async () => {

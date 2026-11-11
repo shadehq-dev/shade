@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { releaseItems, releases } from './releases.sql.ts'
 import { reviewRequests } from './reviews.sql.ts'
@@ -19,7 +19,7 @@ export async function versionsAwaitingPublish(db: DbOrTx, collection: string, en
       .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
       .where(and(eq(releaseItems.collection, collection), eq(releaseItems.entryId, entryId), eq(releaseItems.action, 'publish'), isNotNull(releaseItems.versionId), eq(releases.status, 'open'))),
     db.select({ versionId: s.versionId }).from(s)
-      .where(and(eq(s.targetType, 'entry'), eq(s.collection, collection), eq(s.targetId, entryId), eq(s.action, 'publish'), eq(s.status, 'pending'), isNotNull(s.versionId))),
+      .where(and(eq(s.targetType, 'entry'), eq(s.collection, collection), eq(s.targetId, entryId), eq(s.action, 'publish'), inArray(s.status, ['pending', 'running']), isNotNull(s.versionId))),
     db.select({ versionId: reviewRequests.versionId }).from(reviewRequests)
       .where(and(eq(reviewRequests.collection, collection), eq(reviewRequests.entryId, entryId), eq(reviewRequests.status, 'pending')))
   ])

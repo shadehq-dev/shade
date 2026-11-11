@@ -23,7 +23,8 @@
         "done": "done",
         "failed": "failed",
         "canceled": "canceled",
-        "pending": "pending"
+        "pending": "pending",
+        "running": "running"
       },
       "newer": "Edited since: those edits are not included. Schedule again to include them."
     },

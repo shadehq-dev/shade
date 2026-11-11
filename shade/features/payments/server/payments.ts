@@ -188,6 +188,23 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
 // ─── webhook ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
+ * The moves a payment's status may make, by the status it has now (the state machines audit, S2). `paid` is final: a
+ * refund is not a status but `refunded_cents` on a paid payment. Once finished (`paid`, `failed`, `canceled`,
+ * `expired`) it never goes back to `open` or `pending`; money that arrives for a payment that had finished without
+ * it (`paid`) is still recorded.
+ */
+export const PAYMENT_TRANSITIONS: Readonly<Record<PaymentStatus, readonly PaymentStatus[]>> = {
+  open: ['open', 'pending', 'paid', 'failed', 'canceled', 'expired'],
+  pending: ['pending', 'paid', 'failed', 'canceled', 'expired'],
+  paid: ['paid'],
+  failed: ['failed', 'paid'],
+  canceled: ['canceled', 'paid'],
+  expired: ['expired', 'paid']
+}
+
+const canMovePayment = (from: PaymentStatus, to: PaymentStatus): boolean => PAYMENT_TRANSITIONS[from].includes(to)
+
+/**
  * A provider's webhook. The request only names a payment: its state is fetched from the provider. Unknown
  * payments are ignored (nothing is revealed). VALIDATION for a request that names no payment.
  * - A paid amount or currency that differs from what was asked counts as failed.
@@ -200,24 +217,31 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
   const provider = await providerFor(ctx)
   const parsed = provider.parseWebhook(request)
   if (!parsed) throw validation({ key: 'payments.errors.invalidWebhook' }, 'Invalid webhook', [])
-  const [row] = await ctx.db.select().from(paymentsTable).where(eq(paymentsTable.providerPaymentId, parsed.providerPaymentId))
-  if (!row) return
+  // The row is locked before the provider is asked, so webhooks handled at the same moment take turns and the later
+  // one asks later: the last word is the provider's latest. The plugin is told after the lock is let go.
+  const updated = await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select().from(paymentsTable).where(eq(paymentsTable.providerPaymentId, parsed.providerPaymentId)).for('update')
+    if (!row) return null
+    const remote = await provider.getPayment(parsed.providerPaymentId)
+    const mismatch = remote.status === 'paid' && (remote.amountCents !== row.amountCents || remote.currency !== row.currency)
+    const reported: PaymentStatus = mismatch ? 'failed' : remote.status
+    // Only an allowed move changes the status (`paid` stays paid; a finished payment never reopens); refunds are taken over either way.
+    const status = canMovePayment(row.status as PaymentStatus, reported) ? reported : row.status as PaymentStatus
+    const refunded = Math.max(row.refundedCents, Math.min(remote.refundedCents ?? 0, row.amountCents))
+    const [changed] = await tx.update(paymentsTable)
+      .set({ status, refundedCents: refunded, ...(status === 'paid' && !row.paidAt ? { paidAt: new Date() } : {}) })
+      .where(eq(paymentsTable.id, row.id))
+      .returning()
+    if (mismatch) console.warn(`[payments] ${row.id}: paid ${remote.amountCents} ${remote.currency}, expected ${row.amountCents} ${row.currency}; marked failed`)
+    return changed!
+  })
+  if (!updated) return
 
-  const remote = await provider.getPayment(parsed.providerPaymentId)
-  const mismatch = remote.status === 'paid' && (remote.amountCents !== row.amountCents || remote.currency !== row.currency)
-  const status: PaymentStatus = mismatch ? 'failed' : remote.status
-  const refunded = Math.max(row.refundedCents, Math.min(remote.refundedCents ?? 0, row.amountCents))
-  const [updated] = await ctx.db.update(paymentsTable)
-    .set({ status, refundedCents: refunded, ...(status === 'paid' && !row.paidAt ? { paidAt: new Date() } : {}) })
-    .where(eq(paymentsTable.id, row.id))
-    .returning()
-  if (mismatch) console.warn(`[payments] ${row.id}: paid ${remote.amountCents} ${remote.currency}, expected ${row.amountCents} ${row.currency}; marked failed`)
-
-  if (updated!.handledStatus === status) return
-  const handler = handlers.get(row.source)
-  if (!handler || !isPluginOn(row.source)) return
-  await handler(asPlugin(ctx, row.source), toPayment(updated!))
-  await ctx.db.update(paymentsTable).set({ handledStatus: status }).where(eq(paymentsTable.id, row.id))
+  if (updated.handledStatus === updated.status) return
+  const handler = handlers.get(updated.source)
+  if (!handler || !isPluginOn(updated.source)) return
+  await handler(asPlugin(ctx, updated.source), toPayment(updated))
+  await ctx.db.update(paymentsTable).set({ handledStatus: updated.status }).where(eq(paymentsTable.id, updated.id))
 }
 
 /**
