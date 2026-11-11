@@ -398,6 +398,13 @@ describe('validateStyles: grid areas, filters, clip shapes and text shadows', ()
     expect(codes(withDeclarations({ 'grid-area': { kind: 'area', name: 'main-2' } }))).toEqual([])
   })
 
+  it('takes an anchor offset in lengths only, below zero too (scroll-margin, UI review 6a)', () => {
+    expect(codes(withDeclarations({ 'scroll-margin-top': { kind: 'length', value: 4, unit: 'rem' } }))).toEqual([])
+    expect(codes(withDeclarations({ 'scroll-margin-left': { kind: 'length', value: -8, unit: 'px' } }))).toEqual([])
+    refusedWith(withDeclarations({ 'scroll-margin-top': { kind: 'length', value: 10, unit: '%' } }), 'unit')
+    refusedWith(withDeclarations({ 'scroll-margin-top': { kind: 'keyword', value: 'auto' } }), 'keyword')
+  })
+
   it('checks every filter function\'s argument', () => {
     const filter = (...functions: unknown[]) => withDeclarations({ filter: { kind: 'filter', functions } })
     refusedWith(filter({ name: 'url', amount: 1 }), 'value')
