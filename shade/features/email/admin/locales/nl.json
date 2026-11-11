@@ -58,7 +58,8 @@
       },
       "suppressed": "Geblokkeerd",
       "bounced": "Gebounced",
-      "complained": "Als spam gemarkeerd"
+      "complained": "Als spam gemarkeerd",
+      "limited": "Boven de limiet"
     },
     "secretUnreadable": "Vul het geheim opnieuw in",
     "errors": {

@@ -144,3 +144,29 @@ describe('error reporting settings (decision 0033 point 5)', () => {
     expect(refusal({ ...redis, SHADE_ERROR_REPORTING_ENVIRONMENT: 'pro duction' })[0]).toContain('SHADE_ERROR_REPORTING_ENVIRONMENT')
   })
 })
+
+describe('usage limits (decision 0045)', () => {
+  const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+
+  it('reads each limit from the environment only, empty or missing for none', () => {
+    expect(loadConfig({ ...BASE, ...redis }).limits).toEqual({})
+    expect(loadConfig({
+      ...BASE,
+      ...redis,
+      SHADE_LIMIT_STORAGE_MB: '2048',
+      SHADE_LIMIT_DATABASE_MB: '',
+      SHADE_LIMIT_ENTRIES: '5000',
+      SHADE_LIMIT_TEAM_MEMBERS: '3',
+      SHADE_LIMIT_USERS: '100',
+      SHADE_LIMIT_EMAILS_PER_DAY: '200',
+      SHADE_LIMIT_QUEUED_JOBS: '1000',
+      SHADE_LIMIT_API_REQUESTS_PER_MONTH: '1000000'
+    }).limits).toEqual({ 'storage': 2048, 'entries': 5000, 'team-members': 3, 'users': 100, 'emails-per-day': 200, 'queued-jobs': 1000, 'api-requests': 1000000 })
+  })
+
+  it('refuses a limit that is not a whole number from 1', () => {
+    for (const value of ['0', '-5', '1.5', 'many']) {
+      expect(refusal({ ...BASE, ...redis, SHADE_LIMIT_ENTRIES: value }).join('\n'), value).toContain('SHADE_LIMIT_ENTRIES')
+    }
+  })
+})

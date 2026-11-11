@@ -1,6 +1,7 @@
 import {
   getLanguages,
   getMaintenance,
+  getUsage,
   setMaintenanceMode,
   getPublicSettings,
   getSettings,
@@ -31,3 +32,6 @@ export const switchMaintenance = async (c: Ctx) => c.json(await setMaintenanceMo
 
 /** Resumes a feature SHADE paused after repeated failures (decision 0032 point 6; `features.manage`, audited). */
 export const resumeFeature = async (c: Ctx) => c.json(await resumeFeatureService(c.var.ctx, param(c, 'name')))
+
+/** The Usage card (decision 0045): every limit, used and its maximum. Anyone who may read the settings. */
+export const usage = async (c: Ctx) => c.json(await getUsage(c.var.ctx))

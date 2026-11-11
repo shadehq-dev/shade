@@ -1,0 +1,38 @@
+{
+  "limits": {
+    "title": "Usage",
+    "description": "What this instance uses of the limits whoever runs your server set. At a limit, new things are refused; nothing is deleted, and deleting makes room.",
+    "names": {
+      "storage": "Storage",
+      "database": "Database",
+      "entries": "Entries",
+      "team-members": "Team members",
+      "users": "Users",
+      "emails-per-day": "Emails today",
+      "queued-jobs": "Queued jobs",
+      "api-requests": "API requests this month"
+    },
+    "usedOf": "{used} of {max}",
+    "noLimit": "{used}, no limit",
+    "barLabel": "{limit}: {percent}% of the limit",
+    "reached": "The limit is reached: new ones are refused until there is room again.",
+    "requestsOver": "Over the monthly number: counted only, the site keeps answering.",
+    "setBy": "Set by whoever runs your server.",
+    "takenAt": "Counted at {when}.",
+    "banner": {
+      "near": "A usage limit is nearly reached",
+      "full": "A usage limit is reached",
+      "which": "{names}. Ask whoever runs your server to raise it, or make room.",
+      "see": "See usage"
+    },
+    "errors": {
+      "storage": "The storage limit is reached. Delete files to make room, or ask whoever runs your server to raise it.",
+      "database": "The database limit is reached. Ask whoever runs your server to raise it.",
+      "entries": "The entries limit is reached. Delete entries to make room, or ask whoever runs your server to raise it.",
+      "team-members": "The team members limit is reached. Deactivate a team member, or ask whoever runs your server to raise it.",
+      "users": "This site takes no new accounts just now.",
+      "emails-per-day": "The emails-per-day limit is reached. Ask whoever runs your server to raise it.",
+      "queued-jobs": "The queued jobs limit is reached. Ask whoever runs your server to raise it."
+    }
+  }
+}

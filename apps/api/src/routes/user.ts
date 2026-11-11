@@ -16,6 +16,7 @@ import type { AppEnv } from '../http/env.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { featureOn } from '../http/middleware/features.ts'
 import { refuseVisitors } from '../http/middleware/maintenance.ts'
+import { countRequests } from '../http/middleware/usage.ts'
 import { rateLimit } from '../http/middleware/protection.ts'
 import { doc, routes, type DescribedRoute } from '../http/router.ts'
 
@@ -75,7 +76,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
 
   const calls = pluginDispatcher(['public', 'user'], PREFIX)
   // In maintenance every route here answers 503 (decision 0041), after CORS so the page can read why.
-  routes(app, { prefix: PREFIX, middleware: [refuseVisitors(), defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })
+  routes(app, { prefix: PREFIX, middleware: [countRequests(), refuseVisitors(), defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })
     // User accounts (decision 0006): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
     .on(['GET', 'POST'], '/auth/*', users.auth)
     // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.

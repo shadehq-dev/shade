@@ -1,4 +1,5 @@
 import { PublishedEntryListQuery, SearchQuery } from '@shadestack/core/schema'
+import { countRequests } from '../http/middleware/usage.ts'
 import { pluginReadPath, pluginReadRoutes } from '@shadestack/core/services'
 import type { Hono } from 'hono'
 import type { Config } from '../config.ts'
@@ -20,7 +21,8 @@ import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/route
  * with the same token, limits and caching.
  */
 export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
-  const middleware = [defaultBodyLimit(config), withToken('read')]
+  // Every request counts toward the monthly API requests (decision 0045), before its token is read.
+  const middleware = [countRequests(), defaultBodyLimit(config), withToken('read')]
   define(routes(app, { prefix: '/api/v1/content', middleware, ...(document ? { document: { routes: document, tag: 'Content', auth: 'readToken' } } : {}) }))
   // The plugins' read models are described as the plugins loaded at start declare them (whether on or off).
   if (document) {

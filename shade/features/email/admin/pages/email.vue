@@ -90,7 +90,8 @@ const statusFilter = computed(() => [
   { label: t('email.log.failed'), value: 'failed' },
   { label: t('email.log.suppressed'), value: 'suppressed' },
   { label: t('email.log.bounced'), value: 'bounced' },
-  { label: t('email.log.complained'), value: 'complained' }
+  { label: t('email.log.complained'), value: 'complained' },
+  { label: t('email.log.limited'), value: 'limited' }
 ])
 const statusColor = (status: EmailLogEntry['status']) => (status === 'sent' ? 'success' : status === 'retrying' || status === 'suppressed' ? 'warning' : 'error')
 /** What sent it, translated where the admin knows the name (plugins may add their own). */

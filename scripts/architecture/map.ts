@@ -34,20 +34,22 @@ export const PARTS: Record<string, Part> = {
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'team', 'usage'], role: 'site settings and languages' },
   'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, payments, user accounts) are set up and which plugins need them, and their settings and secrets' },
-  'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors'], role: 'the team: team members, roles, tokens, sign-in' },
-  'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention'], role: 'sending email and its log' },
-  'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'usage'], role: 'the media library' },
+  'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'the team: team members, roles, tokens, sign-in' },
+  'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention', 'limits'], role: 'sending email and its log' },
+  'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'usage', 'limits'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'providers'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
   'usage': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
+  // Usage limits per instance (decision 0045): uses nothing but the kernel; the parts that count register with it.
+  'limits': { layer: 'foundation', role: 'usage limits per instance: the operator\'s limits, the counts and the check before a write' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
-  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
+  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'email', 'privacy', 'retention', 'limits'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
   // Core's queues (decision 0010 point 19): jobs written with their change (the outbox) and run on the worker.
-  'queue': { layer: 'foundation', uses: ['retention'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
+  'queue': { layer: 'foundation', uses: ['retention', 'limits'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
   // Outgoing signed webhooks (decision 0010 point 20): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Live updates (decision 0010 point 24): a plugin tells the pages that keep a route's answer that it changed.
@@ -55,12 +57,12 @@ export const PARTS: Record<string, Part> = {
   // Notifications of plugins (decision 0010 point 25): at once or at a set time, by email so far.
   'notify': { layer: 'foundation', uses: ['email', 'privacy', 'queue', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through channels (notify)' },
   // Private files of plugins (decision 0010 point 21): in Postgres, never served.
-  'files': { layer: 'foundation', uses: ['audit', 'retention'], role: 'the private files of plugins, in Postgres, never served (files)' },
+  'files': { layer: 'foundation', uses: ['audit', 'retention', 'limits'], role: 'the private files of plugins, in Postgres, never served (files)' },
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
   // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
   'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },
   'payments': { layer: 'foundation', uses: ['audit', 'providers', 'retention'], role: 'payments' },
-  'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors'], role: 'users: accounts on the frontends and their user roles' },
+  'users': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'providers', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'users: accounts on the frontends and their user roles' },
 
   'fields': { layer: 'content', role: 'field types' },
   // Entries store json values and run the checks plugins give for them (fieldChecks; the content model).

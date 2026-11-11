@@ -157,6 +157,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
 - `features/errors/server/alerts.ts`: the rule `user-roles`.
 - The fixture `shade/test/testing/fixtures/plugins/user-probe` (was `visitor-probe`): roles `member`, `helper` and
   `keeper` per place (`user_probe_places`), routes that need their abilities.
+- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts users; a sign-up past the limit is refused in Better Auth's `user.create.before` with 409, `LIMIT_USERS` and `limits.errors.users` (a 403 there turns into Better Auth's made-up success). Tested in `users.test.ts`.
 
 ## Tests
 

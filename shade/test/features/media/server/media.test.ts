@@ -17,6 +17,7 @@ import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../feat
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { log } from '../../../../kernel/log.ts'
+import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
@@ -99,6 +100,24 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     const tiff = new Uint8Array(await sharp({ create: { width: 4, height: 4, channels: 3, background: '#000' } }).tiff().toBuffer())
     await expectCode(uploadMedia(admin(), { filename: 'scan.jpg', claimedMime: 'image/jpeg', data: tiff }), 'VALIDATION')
     expect(await files()).toBe(0)
+  })
+
+  it('refuses an upload past the storage limit and keeps what is there; deleting makes room (decision 0045)', async () => {
+    const pdf = new Uint8Array(await readFile(new URL('../../../../../e2e/fixtures/prijslijst.pdf', import.meta.url)))
+    // A document of 600 KB: the PDF with room after it.
+    const big = new Uint8Array(600 * 1024)
+    big.set(pdf)
+    setLimits({ storage: 1 })
+    try {
+      const first = await uploadMedia(admin(), { filename: 'een.pdf', data: big })
+      const error = await expectCode(uploadMedia(admin(), { filename: 'twee.pdf', data: big }), 'CONFLICT')
+      expect(error).toMatchObject({ key: 'limits.errors.storage' })
+      expect(await files()).toBe(1)
+      await deleteMedia(admin(), first.id)
+      await uploadMedia(admin(), { filename: 'twee.pdf', data: big })
+    } finally {
+      setLimits()
+    }
   })
 
   it('keeps PDFs as documents: recognised by content, no variants, no alt text needed', async () => {

@@ -606,7 +606,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       if (!admins.length) return null
       const result = await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text })
       // How many got it and how many were blocked (decision 0043), never the admins' addresses.
-      return { sent: result.sent.length, suppressed: result.suppressed.length }
+      return { sent: result.sent.length, suppressed: result.suppressed.length, limited: result.limited }
     }
     case 'live.send': {
       await need('live')

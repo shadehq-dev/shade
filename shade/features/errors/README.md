@@ -141,6 +141,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 | Kept message, stack, path | 2,000, 10,000, 500 characters | `MAX_MESSAGE`, `MAX_STACK`, `MAX_PATH` |
 | Error groups kept | 30 days after last seen, at least 7 | retention kind `error-log` |
 | Unhandled rejection: wait for the log | 1 second, then exit code 1 | `UNHANDLED_REJECTION_WAIT_MS` |
+- The `limits` alert rule (decision 0045 point 7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/features/limits/server/limits.test.ts`.
 
 ## Tests
 

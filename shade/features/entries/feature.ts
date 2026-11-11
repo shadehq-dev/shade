@@ -1,7 +1,7 @@
 import { defineFeature } from '../../kernel/feature.ts'
 
 export default defineFeature({
-  needs: ['audit', 'fields', 'media', 'retention', 'settings', 'team', 'usage'],
+  needs: ['audit', 'fields', 'limits', 'media', 'retention', 'settings', 'team', 'usage'],
   tables: ['forms', 'formsFields', 'formsFieldsLocales', 'formsLocales', 'formsVersions', 'formsVersionsFields', 'formsVersionsFieldsLocales', 'formsVersionsLocales'],
   referenceable: ['forms']
 })

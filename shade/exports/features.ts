@@ -17,6 +17,7 @@ import errors from '../features/errors/feature.ts'
 import files from '../features/files/feature.ts'
 import forms from '../features/forms/feature.ts'
 import kv from '../features/kv/feature.ts'
+import limits from '../features/limits/feature.ts'
 import live from '../features/live/feature.ts'
 import media from '../features/media/feature.ts'
 import notify from '../features/notify/feature.ts'
@@ -52,6 +53,7 @@ registerFeatures({
   files,
   forms,
   kv,
+  limits,
   live,
   media,
   notify,

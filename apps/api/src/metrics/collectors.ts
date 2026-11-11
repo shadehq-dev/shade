@@ -1,5 +1,5 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks'
-import { countErrorGroupsOpenedSince, listPluginHealth, metrics, queueBacklog, queueNames, systemContext, type MetricsRegistry } from '@shadestack/core/services'
+import { countErrorGroupsOpenedSince, listPluginHealth, metrics, usageForMetrics, queueBacklog, queueNames, systemContext, type MetricsRegistry } from '@shadestack/core/services'
 import { featureState, installedPlugins, knownFeatures } from '@shadestack/core/plugins'
 import { baseContext } from '../http/context.ts'
 import type { Runtime } from '../bootstrap/runtime.ts'
@@ -17,6 +17,10 @@ import type { Runtime } from '../bootstrap/runtime.ts'
 
 const HOUR_MS = 3_600_000
 
+// Usage limits per instance (decision 0045 point 8): what each limit has used, and its maximum where the operator set one.
+const LIMITS = ['storage', 'database', 'entries', 'team-members', 'users', 'emails-per-day', 'queued-jobs', 'api-requests'] as const
+const limitUsed = metrics.gauge({ name: 'shade_limit_used', help: 'What each usage limit has used: bytes for storage and the database, else a count.', labels: { limit: LIMITS } })
+const limitMaxGauge = metrics.gauge({ name: 'shade_limit_max', help: 'Each usage limit the operator set, in the same unit as shade_limit_used; absent for no limit.', labels: { limit: LIMITS } })
 const databaseUp = metrics.gauge({ name: 'shade_database_up', help: 'Whether the database answers a query (1) or not (0).' })
 const redisUp = metrics.gauge({ name: 'shade_redis_up', help: 'Whether Redis answers (1) or not (0).' })
 const memory = metrics.gauge({
@@ -126,6 +130,17 @@ export function registerCollectors(runtime: Runtime, registry: MetricsRegistry =
         gauges: [errorGroups],
         collect: async (set) => {
           set(errorGroups, undefined, await countErrorGroupsOpenedSince(runtime.db, new Date(Date.now() - HOUR_MS)))
+        }
+      }),
+      registry.collector({
+        name: 'limits',
+        gauges: [limitUsed, limitMaxGauge],
+        timeoutMs: 5000,
+        collect: async (set) => {
+          for (const usage of await usageForMetrics(runtime.db)) {
+            set(limitUsed, { limit: usage.limit }, usage.used)
+            if (usage.max !== null) set(limitMaxGauge, { limit: usage.limit }, usage.max)
+          }
         }
       }),
       registry.collector({

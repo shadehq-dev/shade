@@ -11,6 +11,7 @@ import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import '../../../../features/kv/server/manifest.ts'
 import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from '../../../../features/users/server/auth-loader.ts'
 import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
+import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -98,6 +99,19 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     // A spent link still only signs in with the password.
     await expect(confirm(tokenOf(mails[0]!), 'een-ander-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     expect((await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
+  })
+
+  it('refuses a sign-up past the users limit with its key, and keeps every account (decision 0045)', async () => {
+    setLimits({ users: 1 })
+    try {
+      expect((await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
+      const refused = await post('/sign-up/email', { name: 'Bob', email: 'bob@example.org', password: 'een-lang-wachtwoord' })
+      expect(refused.status).toBe(409)
+      expect(await refused.json()).toMatchObject({ code: 'LIMIT_USERS', key: 'limits.errors.users' })
+      expect(await test.db.select({ email: tables.users.email }).from(tables.users)).toEqual([{ email: 'ann@example.org' }])
+    } finally {
+      setLimits()
+    }
   })
 
   it('never confirms through Better Auth’s own link, however it is reached (decision 0006)', async () => {

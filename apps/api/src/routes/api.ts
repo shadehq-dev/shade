@@ -109,6 +109,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/settings', settings.show)
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
+    .get('/settings/usage', settings.usage)
     .get('/settings/features', settings.features)
     .put('/settings/features/:name', settings.switchFeature)
     .post('/settings/features/:name/resume', settings.resumeFeature)

@@ -48,3 +48,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   (`apps/api/test/sweep/access-table.ts`)
 - `packages/render/test/island.test.ts`
 - `e2e/tests/maintenance.spec.ts`
+
+## Usage limits
+
+- The Usage card (decision 0045 point 9) is `features/limits`' (`UsageCard`), shown in `admin/pages/settings.vue` at `#usage` for `settings.read`.

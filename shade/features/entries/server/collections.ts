@@ -12,6 +12,9 @@ import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } fr
 import { hasTranslatable } from '../../../fields/index.ts'
 import { cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations.ts'
 import { column, resolveModel, type Model } from './model.ts'
+import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
+// What entries count toward the entries limit (decision 0045).
+import './limit-counts.ts'
 import { orderSql, whereSql } from './filters.ts'
 import { searchCondition } from './search-registry.ts'
 import { readLanguages } from '../../settings/server/index.ts'
@@ -244,6 +247,9 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const data = await validateData(ctx, ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { storedData: async () => undefined })
 
   const entry = await ctx.db.transaction(async (tx) => {
+    // The instance's limits (decision 0045): one more entry, and the database for what the team creates.
+    await assertRoom(tx, 'entries')
+    await assertTeamRoom(tx, ctx.actor)
     await assertSaveChecks(ctx, tx, model, null, data)
     await assertReferencesExist(tx, model, data)
     const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')

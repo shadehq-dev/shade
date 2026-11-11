@@ -17,6 +17,9 @@ import { EmailLogQuery, EmailMessage, SendTestEmailInput, UpdateEmailSettingsInp
 import { EmailRejectedError } from '../../../kernel/ports.ts'
 import { randomBytes } from 'node:crypto'
 import { emailEventSeenLately, liftAfterLinkDelivery, recordSuppression, suppressedAmong } from './suppressions.ts'
+import { hasRoom } from '../../limits/server/index.ts'
+// What counts toward the emails-per-day limit (decision 0045).
+import './limit-counts.ts'
 import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './drivers/chosen.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
@@ -144,11 +147,12 @@ export async function languageGroups(db: DbOrTx, recipients: readonly string[]):
  * nothing without recipients. As `sendEmail` otherwise (`options`).
  */
 export async function sendEmailInLanguages(ctx: ServiceContext, recipients: readonly string[], compose: (language: EmailLanguage) => Omit<z.input<typeof EmailMessage>, 'to'>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
-  const result: SendEmailResult = { sent: [], suppressed: [] }
+  const result: SendEmailResult = { sent: [], suppressed: [], limited: false }
   for (const { language, to } of await languageGroups(ctx.db, recipients)) {
     const one = await sendEmail(ctx, { ...compose(language), to }, options)
     result.sent.push(...one.sent)
     result.suppressed.push(...one.suppressed)
+    result.limited ||= one.limited
   }
   return result
 }
@@ -186,6 +190,9 @@ export interface SendEmailOptions {
  *   skipped. A link mail that went out lifts a hard or soft bounce of its addresses; a complaint stays.
  * - A mail server's permanent refusal (an SMTP 5xx) is a hard bounce: those addresses are blocked and it is not tried again.
  */
+/** Core's own account and security mail, never held back by the emails-per-day limit (decision 0045 point 4). */
+const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'user-accounts', 'backups', 'plugins'])
+
 export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
   // A plugin sends email only with the email capability (decision 0008); core's own mail passes.
   await requireCapability(ctx, 'email')
@@ -220,7 +227,13 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     await ctx.db.insert(emailLog).values({ to: suppressed, subject: message.subject, source, status: 'suppressed', error: `Blocked: ${suppressed.join(', ')}`.slice(0, 500) })
   }
   const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
-  if (!to.length) return { sent: [], suppressed }
+  if (!to.length) return { sent: [], suppressed, limited: false }
+  // The day's limit (decision 0045): over it, logged as `limited` and not sent. SHADE's own account and security mail
+  // (a link, an alert, an invitation) always goes.
+  if (!options.link && !(!plugin && LIMIT_EXEMPT.has(source)) && !await hasRoom(ctx.db, 'emails-per-day')) {
+    await ctx.db.insert(emailLog).values({ to, subject: message.subject, source, status: 'limited', error: 'Over the instance\'s emails-per-day limit' })
+    return { sent: [], suppressed, limited: true }
+  }
   message = { ...message, to }
   let sent
   try {
@@ -231,7 +244,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
       for (const address of error.addresses) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp', code: error.code })
       await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'bounced', error: reasonOf(error) })
       if (options.retry === false) throw error
-      return { sent: message.to.filter(address => !error.addresses.includes(address.toLowerCase())), suppressed: [...suppressed, ...error.addresses] }
+      return { sent: message.to.filter(address => !error.addresses.includes(address.toLowerCase())), suppressed: [...suppressed, ...error.addresses], limited: false }
     }
     const retry = options.retry !== false && !options.link
     const [entry] = await ctx.db.insert(emailLog).values({
@@ -248,17 +261,17 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     if (options.retry === false) throw error
     if (!retry) {
       log.warn(`${source} email with a link could not be sent; it is not kept: ${reasonOf(error)}`)
-      return { sent: [], suppressed }
+      return { sent: [], suppressed, limited: false }
     }
     log.warn(`${source} email could not be sent, will try again: ${reasonOf(error)}`)
-    return { sent: [], suppressed }
+    return { sent: [], suppressed, limited: false }
   }
   await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'sent', error: null, providerMessageId: sent.messageId ?? null })
   // Recipients the server refused at once while the others got it: hard bounces.
   const rejected = sent.rejected ?? []
   for (const address of rejected) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp' })
   if (options.link) await liftAfterLinkDelivery(ctx.db, message.to.filter(address => !rejected.includes(address.toLowerCase())))
-  return { sent: message.to.filter(address => !rejected.includes(address.toLowerCase())), suppressed: [...suppressed, ...rejected] }
+  return { sent: message.to.filter(address => !rejected.includes(address.toLowerCase())), suppressed: [...suppressed, ...rejected], limited: false }
 }
 
 /**

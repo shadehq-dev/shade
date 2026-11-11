@@ -58,7 +58,8 @@
       },
       "suppressed": "Blocked",
       "bounced": "Bounced",
-      "complained": "Marked as spam"
+      "complained": "Marked as spam",
+      "limited": "Over the limit"
     },
     "secretUnreadable": "Enter the secret again",
     "errors": {

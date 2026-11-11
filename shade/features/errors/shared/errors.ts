@@ -115,9 +115,10 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  *   (`raiseAlert`), not by a rule of its own over the log;
  * - `backups`: no good backup in the last 26 hours (decision 0035 point 8), raised by the backups' check on the worker;
  * - `email-suppressed`: a team member's address, or one a form notifies, was blocked after a bounce or a complaint
- *   (decision 0043 point 3): the business stops getting its own mail.
+ *   (decision 0043 point 3): the business stops getting its own mail;
+ * - `limits`: one of the instance's usage limits reached 80% or 100% (decision 0045 point 7), once per limit and level a day.
  */
-export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'feature-health', 'services', 'backups', 'email-suppressed'] as const
+export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'feature-health', 'services', 'backups', 'email-suppressed', 'limits'] as const
 export const AlertRule = z.enum(ALERT_RULES)
 export type AlertRule = z.infer<typeof AlertRule>
 

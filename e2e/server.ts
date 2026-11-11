@@ -153,7 +153,10 @@ async function main(): Promise<void> {
       // Packages unpack here, outside the source tree.
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`,
       SHADE_SERVICES_URL: host.url,
-      SHADE_SERVICES_TOKEN: hostToken
+      SHADE_SERVICES_TOKEN: hostToken,
+      // Two usage limits (decision 0045), far above what the run uses: usage.spec.ts shows them on the Usage card.
+      SHADE_LIMIT_TEAM_MEMBERS: '1000',
+      SHADE_LIMIT_STORAGE_MB: '10240'
     }
   })
   const stop = () => {

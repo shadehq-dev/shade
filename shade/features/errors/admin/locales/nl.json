@@ -76,7 +76,8 @@
         "feature-health": "Een onderdeel vraagt aandacht",
         "services": "Een dienst goedgekeurd of ingetrokken",
         "backups": "Er worden geen back-ups gemaakt",
-        "email-suppressed": "E-mail naar een eigen adres is geblokkeerd"
+        "email-suppressed": "E-mail naar een eigen adres is geblokkeerd",
+        "limits": "Een gebruikslimiet is bijna of helemaal bereikt"
       },
       "help": {
         "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
@@ -92,7 +93,8 @@
         "feature-health": "Een optioneel onderdeel is gepauzeerd na herhaalde fouten (het achtergrondwerk stopte en de adressen antwoorden \"probeer het later opnieuw\"), of een onderdeel dat SHADE nodig heeft faalt al 10 minuten. Hervat een gepauzeerd onderdeel onder Instellingen, Onderdelen.",
         "services": "Een dienst is goedgekeurd, waarmee hij een eigen token krijgt, of ingetrokken.",
         "backups": "In de afgelopen 26 uur is geen back-up gelukt. De fouten zeggen waarom de laatste mislukte.",
-        "email-suppressed": "Het adres van een teamlid, of een adres waar een formulier zijn inzendingen naartoe stuurt, is geblokkeerd na een bounce of een spamklacht. De inzendingen staan nog op het scherm Formulieren."
+        "email-suppressed": "Het adres van een teamlid, of een adres waar een formulier zijn inzendingen naartoe stuurt, is geblokkeerd na een bounce of een spamklacht. De inzendingen staan nog op het scherm Formulieren.",
+        "limits": "Een van de limieten die de beheerder van je server instelde (opslag, de database, items, teamleden, gebruikers, e-mails per dag, taken in de wachtrij, API-verzoeken) bereikte 80% of 100%. Bij 100% wordt nieuw geweigerd; er wordt niets verwijderd. Zie Instellingen, Gebruik."
       },
       "settings": {
         "title": "Beveiligingsmeldingen",
