@@ -1,6 +1,7 @@
 import type { DataResult } from '../features/data/shared/index.ts'
 import type { EntryFilter, PublishedEntry } from '../features/entries/shared/index.ts'
 import type { PublishedMedia, PublishedSiteData } from '../features/publishing/shared/index.ts'
+import type { SearchResult } from '../features/search/shared/index.ts'
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../kernel/common.ts'
 
 export interface ShadeClientOptions {
@@ -50,11 +51,25 @@ export interface ShadeClient {
    */
   collection<T = Record<string, unknown>>(slug: string): CollectionClient<T>
   /**
+   * Full-text search over the published entries of the collections with a public API (decision 0036): word endings,
+   * ranking and highlights as plain text with ranges (never HTML). `collections`: slugs to search (all by default);
+   * `cursor`: the `next` of the page before.
+   */
+  search(query: string, options?: SearchOptions): Promise<SearchResult>
+  /**
    * A plugin's read model at `path` under `/api/v1/content` (`/<plugin>/…`, decision 0013), as the plugin gives it:
    * core knows no plugin's shapes, so the caller names the answer's type (`@shadestack/client/render`'s site client
    * reads the website plugin's pages this way). Throws ShadeApiError for an error answer.
    */
   read<T>(path: `/${string}`, query?: Record<string, string>): Promise<T>
+}
+
+export interface SearchOptions {
+  /** One of the site's visible languages; the default language when missing. */
+  locale?: string
+  collections?: string[]
+  limit?: number
+  cursor?: string
 }
 
 export interface CollectionListOptions {
@@ -111,6 +126,13 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     site: locale => get<PublishedSiteData>('/site', locale ? { locale } : {}),
     media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     data: (source, parameters = {}, locale, page) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}), ...(page ? { page } : {}) }),
+    search: (query, options = {}) => get<SearchResult>('/search', {
+      q: query,
+      ...(options.locale ? { lang: options.locale } : {}),
+      ...(options.collections?.length ? { collections: options.collections.join(',') } : {}),
+      ...(options.limit ? { limit: String(options.limit) } : {}),
+      ...(options.cursor ? { cursor: options.cursor } : {})
+    }),
     collection<T>(slug: string): CollectionClient<T> {
       const base = `/collections/${encodeURIComponent(slug)}`
       const list = (options: CollectionListOptions = {}) => get<Paginated<PublishedEntry<T>>>(base, toQuery(options))

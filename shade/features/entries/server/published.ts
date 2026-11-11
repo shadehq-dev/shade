@@ -13,9 +13,10 @@ import type { FieldDescriptor } from '../../../fields/index.ts'
 import { hasTranslatable } from '../../../fields/index.ts'
 import type { PublishedMedia } from '../../media/shared/index.ts'
 import { getPublicMedia } from '../../media/server/index.ts'
-import { publicLanguage } from '../../settings/server/index.ts'
+import { publicLanguage, readLanguages } from '../../settings/server/index.ts'
 import { can, idColumn, readEntries, SINGLETON_ID } from './entry-rows.ts'
-import { orderSql, searchSql, whereSql } from './filters.ts'
+import { orderSql, whereSql } from './filters.ts'
+import { searchCondition } from './search-registry.ts'
 import { loadData, type Data, type Row } from './mapping.ts'
 import { column, resolveModel, type Model, type Side } from './model.ts'
 import { entryLinks } from './outside.ts'
@@ -233,8 +234,9 @@ export async function listPublicEntries(
   const fieldsTable = model.versions?.table ?? model.main.table
   // Filters, search and sort see only the public fields: a hidden field may not be probed one filter at a time.
   const visible = publicView(model)
-  const condition = and(whereSql(visible, fieldsTable, parsed.where), searchSql(visible, fieldsTable, parsed.search), whereSql(model, fieldsTable, internal.where))
-  const order = orderSql(visible, fieldsTable, model.main.table, parsed.sort ?? publicDefaultSort(model), idColumn(model))
+  const found = await searchCondition(ctx.db, model, visible, fieldsTable, parsed.search, { scope: 'published', language: locale ?? (await readLanguages(ctx.db)).default })
+  const condition = and(whereSql(visible, fieldsTable, parsed.where), found.condition, whereSql(model, fieldsTable, internal.where))
+  const order = found.order && !parsed.sort ? [found.order] : orderSql(visible, fieldsTable, model.main.table, parsed.sort ?? publicDefaultSort(model), idColumn(model))
   const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed), locale)
   const total = await countPublished(ctx.db, model, condition)
   await populate(ctx, model.fields, rows.map(row => row.data), parsed.depth, true)

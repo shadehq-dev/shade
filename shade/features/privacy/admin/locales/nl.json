@@ -15,6 +15,7 @@
       "emailLog": "E-mails aan deze persoon",
       "webhookDeliveries": "Webhookgebeurtenissen waarin ze genoemd worden",
       "notifications": "Meldingen aan hen (herinneringen)",
+      "searchIndex": "Zoekindex (een kopie van items; volgt ze en verdwijnt met ze)",
       "services": "Wat de eigen diensten bewaren (via hun host)",
       "pluginBackups": "Back-ups van verwijderde plugins",
       "pluginBackupsKept": "Als geheel bewaard tot de back-up wordt verwijderd (90 dagen na het verwijderen, zie Bewaartermijnen); een back-up bevat ook gegevens van anderen en wordt niet aangepast.",

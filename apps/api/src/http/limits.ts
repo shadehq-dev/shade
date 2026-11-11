@@ -49,6 +49,8 @@ export const LIMITS = {
   // ── The team's tools ──
   /** A plugin's admin part reporting its errors, per account (controllers/errors.ts). */
   pluginPartErrors: { limit: 30, windowMs: 10 * MINUTE, name: 'errors.plugin-part' },
+  /** The content API's search, per token (routes/content.ts; decision 0036 point 5). */
+  contentSearch: { limit: 120, windowMs: MINUTE, key: 'token', name: 'content.search' },
   /** MCP, per token (routes/mcp.ts). */
   mcp: { limit: 120, windowMs: MINUTE, key: 'token', name: 'mcp' }
 } as const

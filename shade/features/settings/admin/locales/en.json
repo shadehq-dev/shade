@@ -112,6 +112,11 @@
           "title": "Private files",
           "description": "Files plugins keep in the database, such as invoices.",
           "stops": "Plugins cannot read or write their private files."
+        },
+        "search": {
+          "title": "Search",
+          "description": "Full-text search in the admin's lists and on the site, with word endings and ranking.",
+          "stops": "The site's search route stops, and lists search with a plain text filter. The index is kept up to date meanwhile."
         }
       },
       "paused": "Paused",

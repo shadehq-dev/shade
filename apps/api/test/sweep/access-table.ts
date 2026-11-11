@@ -161,6 +161,7 @@ GET /api/v1/content/collections/:slug/:idOrSlug#pages              401       401
 GET /api/v1/content/data/:name                                     401       401  401    401    404  404   401  401       401         401 401       401        401
 GET /api/v1/content/media                                          401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/content/plugin-sites                                   401       401  401    401    200  200   401  401       401         401 401       401        401
+GET /api/v1/content/search                                       401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/content/site                                           401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/data/collections/:slug                                 401       401  401    401    401  401   200  200       200         401 401       401        401
 GET /api/v1/data/collections/:slug#pages                           401       401  401    401    401  401   403  403       403         401 401       401        401

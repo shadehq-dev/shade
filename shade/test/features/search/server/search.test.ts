@@ -1,0 +1,259 @@
+import { and, eq, sql } from 'drizzle-orm'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import * as tables from '../../../../exports/tables.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import { setFeatureSwitch } from '../../../../kernel/features.ts'
+import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { createEntry, deleteEntry, listEntries, listPublicEntries, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
+import { fingerprintOf, indexEntry, queueRebuilds, searchPublished } from '../../../../features/search/server/index.ts'
+import { queryOf } from '../../../../features/search/server/query.ts'
+import { rebuildPage } from '../../../../features/search/server/indexer.ts'
+import { resolveModel } from '../../../../features/entries/server/index.ts'
+import { loadEntryProbe, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing.ts).
+
+const doc = (...paragraphs: string[]) => ({ type: 'doc', content: paragraphs.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
+
+describe.skipIf(!TEST_DATABASE_URL)('search (decision 0036)', () => {
+  let test: TestDatabase
+
+  afterAll(() => {
+    resetEntryProbe()
+    setFeatureSwitch([])
+  })
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    await loadEntryProbe(test.db)
+    setFeatureSwitch([])
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
+    db: test.db,
+    log,
+    trace,
+    actor,
+    via: 'admin',
+    get files(): never {
+      throw new Error('unused')
+    },
+    rebuild: { request: () => {}, flush: async () => {} },
+    hooks: { run: async () => {} }
+  })
+  const admin = () => context()
+  /** A read token's actor: it reads published content (`content.read`) and the collections' published entries. */
+  const reader = () => context({ id: 'token', role: 'editor', name: 'Site' })
+
+  const post = (title: string, extra: Record<string, unknown> = {}) =>
+    createEntry(admin(), POSTS, { data: { title, slug: title.toLowerCase().replace(/\W+/g, '-'), ...extra } })
+  const publish = async (id: string) => publishEntry(admin(), POSTS, id, {})
+  const documents = () => test.db.select().from(tables.searchDocuments)
+  const titles = async (search: string) => (await listEntries(admin(), POSTS, { search, sort: undefined })).items.map(item => String(item.data.title))
+
+  it('finds a published entry by the stem of a word, ranked by where it matches', async () => {
+    const bike = await post('Fietsen in de stad', { excerpt: 'Over fietsen', body: doc('Een tekst over de stad') })
+    const body = await post('Wandelen', { body: doc('Ook fietsen kan, maar wandelen is mooier') })
+    await publish(bike.id)
+    await publish(body.id)
+    await indexEntry(admin(), POSTS, bike.id)
+    await indexEntry(admin(), POSTS, body.id)
+
+    // "fiets" is the stem of "fietsen" (Dutch is the default language); the title weighs more than the text.
+    const found = await searchPublished(reader(), { q: 'fietsen' })
+    expect(found.items.map(item => item.title)).toEqual(['Fietsen in de stad', 'Wandelen'])
+    expect(found.items[0]).toMatchObject({ collection: POSTS, id: bike.id, slug: 'fietsen-in-de-stad' })
+    const hit = found.items[1]!.highlights[0]!
+    expect(hit.field).toBe('body')
+    expect(hit.text.slice(hit.ranges[0]![0], hit.ranges[0]![1])).toBe('fietsen')
+  })
+
+  it('knows websearch syntax: quotes, or and -word, and never fails on odd input', async () => {
+    const a = await post('Rode appel', { excerpt: 'fruit' })
+    const b = await post('Groene peer', { excerpt: 'fruit' })
+    for (const entry of [a, b]) {
+      await publish(entry.id)
+      await indexEntry(admin(), POSTS, entry.id)
+    }
+    const ids = async (q: string) => (await searchPublished(reader(), { q })).items.map(item => item.title).sort()
+    expect(await ids('"rode appel"')).toEqual(['Rode appel'])
+    expect(await ids('rode or groene')).toEqual(['Groene peer', 'Rode appel'])
+    expect(await ids('fruit -groene')).toEqual(['Rode appel'])
+    expect(await ids('((( "unterminated &:* \\')).toEqual([])
+    expect(await ids('!!!')).toEqual([])
+  })
+
+  it('matches the last word as a prefix, as you type, and keeps the rest of the syntax', async () => {
+    const entry = await post('Fietsen in de stad', { excerpt: 'Over fietsen' })
+    const other = await post('Wandelen in het bos')
+    for (const found of [entry, other]) {
+      await publish(found.id)
+      await indexEntry(admin(), POSTS, found.id)
+    }
+    const titlesOf = async (q: string) => (await searchPublished(reader(), { q })).items.map(item => item.title).sort()
+    expect(await titlesOf('fie')).toEqual(['Fietsen in de stad'])
+    expect(await titlesOf('in sta')).toEqual(['Fietsen in de stad'])
+    expect(await titlesOf('"fietsen in" sta')).toEqual(['Fietsen in de stad'])
+    expect(await titlesOf('wandelen or fie')).toEqual(['Fietsen in de stad', 'Wandelen in het bos'])
+    // A word left out stays out, and a quoted phrase is not cut short.
+    expect(await titlesOf('wandelen or fietsen -stad')).toEqual(['Wandelen in het bos'])
+    expect(await titlesOf('"fietsen in"')).toEqual(['Fietsen in de stad'])
+    // The admin's lists take it too.
+    expect(await titles('wan')).toEqual(['Wandelen in het bos'])
+    // Odd characters in the last word are harmless.
+    for (const q of ['fie\'; drop table search_documents; --', 'fie)', 'fie:*', '& | !', '\'', 'fie\\']) await expect(searchPublished(reader(), { q })).resolves.toBeDefined()
+    // Text that does not end in a word is searched as it is, without a prefix.
+    expect(await titlesOf('fie\'')).toEqual([])
+    expect(await documents()).not.toHaveLength(0)
+  })
+
+  it('shortens a prefix in the language of the search', async () => {
+    const matches = async (language: string, text: string, query: string) => {
+      const [row] = await test.db.execute<{ found: boolean }>(sql`select to_tsvector(${language}::regconfig, ${text}) @@ ${queryOf(language === 'dutch' ? 'nl' : 'en', query)} as found`)
+      return row!.found
+    }
+    expect(await matches('english', 'They were running fast', 'ru')).toBe(true)
+    expect(await matches('english', 'They were running fast', 'jump')).toBe(false)
+    expect(await matches('dutch', 'De fietsen staan buiten', 'fiet')).toBe(true)
+    expect(await matches('dutch', 'De fietsen staan buiten', 'buit')).toBe(true)
+  })
+
+  it('removes accents where the database allows it', async () => {
+    const entry = await post('Café de Zon')
+    await publish(entry.id)
+    await indexEntry(admin(), POSTS, entry.id)
+    const [row] = await test.db.execute<{ found: string }>(sql`select search_normalize('Café') as found`)
+    // The migration creates unaccent when it may; the test server (Postgres' own image) allows it.
+    expect(row!.found).toBe('Cafe')
+    expect((await searchPublished(reader(), { q: 'cafe' })).items.map(item => item.title)).toEqual(['Café de Zon'])
+    // The highlight keeps the accent of the text.
+    expect((await searchPublished(reader(), { q: 'cafe' })).items[0]!.highlights[0]).toMatchObject({ text: 'Café', ranges: [[0, 4]] })
+  })
+
+  it('shows drafts only to the admin, and only the published version to the site', async () => {
+    const entry = await post('Concept', { excerpt: 'geheim plan' })
+    await indexEntry(admin(), POSTS, entry.id)
+    // A draft: in the admin's lists, not on the site.
+    expect(await titles('geheim')).toEqual(['Concept'])
+    expect((await searchPublished(reader(), { q: 'geheim' })).items).toEqual([])
+
+    await publish(entry.id)
+    const draft = await saveEntry(admin(), POSTS, entry.id, { data: { ...entry.data, excerpt: 'nieuw plan' }, baseVersionId: (await listEntries(admin(), POSTS, {})).items[0]!.meta.latestVersionId })
+    await indexEntry(admin(), POSTS, entry.id)
+    // The site still has the published text; the admin has the draft's.
+    expect((await searchPublished(reader(), { q: 'geheim' })).items.map(item => item.title)).toEqual(['Concept'])
+    expect((await searchPublished(reader(), { q: 'nieuw' })).items).toEqual([])
+    expect(await titles('nieuw')).toEqual(['Concept'])
+    expect(await titles('geheim')).toEqual([])
+    expect(draft.meta.hasUnpublishedChanges).toBe(true)
+
+    await unpublishEntry(admin(), POSTS, entry.id)
+    await indexEntry(admin(), POSTS, entry.id)
+    expect((await searchPublished(reader(), { q: 'geheim' })).items).toEqual([])
+    expect(await titles('nieuw')).toEqual(['Concept'])
+  })
+
+  it('never indexes a field the public API hides, for the site', async () => {
+    // The excerpt is not among the public fields.
+    const narrow = { ...probePosts, publicApi: { fields: ['title', 'slug', 'body'] } }
+    await loadEntryProbe(test.db, { collections: [narrow], extend: { collections: probeCollections.map(collection => (collection.slug === POSTS ? narrow : collection)) } })
+    const entry = await post('Open', { excerpt: 'interne notitie', body: doc('openbare tekst') })
+    await publish(entry.id)
+    await indexEntry(admin(), POSTS, entry.id)
+    expect((await searchPublished(reader(), { q: 'interne' })).items).toEqual([])
+    expect((await searchPublished(reader(), { q: 'openbare' })).items).toHaveLength(1)
+    // The admin finds the hidden field.
+    expect(await titles('interne')).toEqual(['Open'])
+    // The site's list search sees the public fields only, too.
+    expect((await listPublicEntries(reader(), POSTS, { search: 'interne' })).items).toEqual([])
+    expect((await listPublicEntries(reader(), POSTS, { search: 'openbare' })).items).toHaveLength(1)
+  })
+
+  it('searches only the collections the caller may read and a collection that has a public API', async () => {
+    const entry = await post('Zichtbaar')
+    await publish(entry.id)
+    await indexEntry(admin(), POSTS, entry.id)
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Zichtbaar ook', slug: 'zichtbaar', content: { version: 2, nodes: [] } } })
+    await publishEntry(admin(), PAGES, page.id, {})
+    await indexEntry(admin(), PAGES, page.id)
+    expect((await searchPublished(reader(), { q: 'zichtbaar' })).items).toHaveLength(2)
+    expect((await searchPublished(reader(), { q: 'zichtbaar', collections: [POSTS] })).items.map(item => item.collection)).toEqual([POSTS])
+    // A collection that does not exist is not revealed: nothing found.
+    expect((await searchPublished(reader(), { q: 'zichtbaar', collections: ['nope'] })).items).toEqual([])
+    await expect(searchPublished(context(null), { q: 'zichtbaar' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  it('refuses input past its limits and pages with a cursor', async () => {
+    for (const title of ['Een pagina', 'Twee pagina', 'Drie pagina']) {
+      const entry = await post(title)
+      await publish(entry.id)
+      await indexEntry(admin(), POSTS, entry.id)
+    }
+    await expect(searchPublished(reader(), { q: 'x'.repeat(201) })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(searchPublished(reader(), { q: '   ' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(searchPublished(reader(), { q: 'pagina', limit: 51 })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const first = await searchPublished(reader(), { q: 'pagina', limit: 2 })
+    expect(first.items).toHaveLength(2)
+    expect(first.next).toBe('2')
+    const second = await searchPublished(reader(), { q: 'pagina', limit: 2, cursor: first.next! })
+    expect(second.items).toHaveLength(1)
+    expect(second.next).toBeNull()
+    expect(new Set([...first.items, ...second.items].map(item => item.id)).size).toBe(3)
+    expect((await searchPublished(reader(), { q: 'pagina', cursor: 'abc' })).items).toEqual([])
+  })
+
+  it('queues one job per entry after a change, and takes the entry out when it is deleted', async () => {
+    const entry = await post('Te verwijderen')
+    await publish(entry.id)
+    const queued = () => test.db.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, 'search.index'), eq(tables.queueOutbox.key, `index:${POSTS}:${entry.id}`)))
+    // Create, publish: the same key, one job waiting.
+    expect(await queued()).toHaveLength(1)
+    await indexEntry(admin(), POSTS, entry.id)
+    expect(await documents()).not.toHaveLength(0)
+    await deleteEntry(admin(), POSTS, entry.id)
+    await indexEntry(admin(), POSTS, entry.id)
+    expect(await documents()).toHaveLength(0)
+  })
+
+  it('builds a collection again when its fields change or it was never indexed', async () => {
+    const entries = []
+    for (const title of ['Alfa', 'Beta', 'Gamma']) {
+      const entry = await post(title)
+      await publish(entry.id)
+      entries.push(entry)
+    }
+    const waiting = () => test.db.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, 'search.rebuild'), eq(tables.queueOutbox.key, `rebuild:${POSTS}`)))
+    expect(await queueRebuilds(admin())).toContain(POSTS)
+    expect(await waiting()).toHaveLength(1)
+
+    let after: string | null = null
+    do after = await rebuildPage(admin(), POSTS, after)
+    while (after !== null)
+    expect(new Set((await documents()).filter(row => row.collection === POSTS).map(row => row.entryId))).toEqual(new Set(entries.map(entry => entry.id)))
+    // Built: nothing more to queue (the waiting job is the one from before).
+    expect(await queueRebuilds(admin())).not.toContain(POSTS)
+
+    // A language added changes what the rows were built under.
+    const model = resolveModel(POSTS)
+    expect(fingerprintOf(model, ['nl'])).not.toBe(fingerprintOf(model, ['nl', 'en']))
+    expect(fingerprintOf(model, ['nl'])).toBe(fingerprintOf(model, ['nl']))
+  })
+
+  it('lists with its own text filter while the feature is off, and with the index when it is on', async () => {
+    const entry = await post('Stad en land')
+    await indexEntry(admin(), POSTS, entry.id)
+    setFeatureSwitch(['search'])
+    // The old filter: part of a word matches, anywhere in it.
+    expect(await titles('tad')).toEqual(['Stad en land'])
+    await expect(searchPublished(reader(), { q: 'stad' })).resolves.toEqual({ items: [], next: null })
+    setFeatureSwitch([])
+    expect(await titles('tad')).toEqual([])
+    expect(await titles('sta')).toEqual(['Stad en land'])
+    expect(await titles('stad')).toEqual(['Stad en land'])
+  })
+})

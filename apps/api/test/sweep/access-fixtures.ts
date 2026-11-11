@@ -178,6 +178,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'PUT /api/users/settings': { body: { enabled: true } },
   'PUT /api/account/locale': { body: { locale: 'en' } },
   'GET /api/v1/content/media': { query: { ids: ID } },
+  'GET /api/v1/content/search': { query: { q: 'swept' } },
   'POST /api/v1/data/collections/:slug': { body: { data: {} } },
   'PUT /api/v1/data/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
   'POST /api/v1/user/access-probe/hook': { body: { event: 'swept' } },

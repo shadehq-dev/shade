@@ -144,6 +144,13 @@ export async function cancelJob(tx: DbOrTx, queue: { name: string }, key: string
   return removed.length > 0
 }
 
+/** Whether a job of `queue` under `key` has not finished: waiting, sent or running. */
+export async function jobUnfinished(tx: DbOrTx, queue: { name: string }, key: string): Promise<boolean> {
+  const [row] = await tx.select({ id: queueOutbox.id }).from(queueOutbox)
+    .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, key), isNull(queueOutbox.finishedAt))).limit(1)
+  return !!row
+}
+
 /** Wakes the worker's relay after a commit that wrote jobs; without Redis, its 5-second look finds them. */
 export function announceJobs(ctx: Pick<ServiceContext, 'messages'>): void {
   announce(ctx, 'queue', 'outbox')

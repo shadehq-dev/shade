@@ -112,6 +112,11 @@
           "title": "Privébestanden",
           "description": "Bestanden die plug-ins in de database bewaren, zoals facturen.",
           "stops": "Plug-ins kunnen hun privébestanden niet meer lezen of schrijven."
+        },
+        "search": {
+          "title": "Zoeken",
+          "description": "Zoeken in tekst in de lijsten van de admin en op de site, met woordvormen en rangschikking.",
+          "stops": "De zoekroute van de site stopt en lijsten zoeken met een gewoon tekstfilter. De index blijft intussen bijgewerkt."
         }
       },
       "paused": "Gepauzeerd",

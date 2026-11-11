@@ -32,7 +32,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - Links (`outside.ts`, `setEntryLinks`): publishing registers which collections can be linked (those with
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable, and
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
-  - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort/search → SQL),
+  - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort → SQL, and the plain text filter a list uses while the search feature is off), `search-registry.ts` (a list's `search` asks the search part's index, decision 0036; the search registers itself here) and `searching.ts` (what the index reads: `readSearchSource`, `entryIdsPage`),
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
 - **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so forms read their forms without the table).
 - **Tables:** generated per collection in `collections.generated.sql.ts` (`pnpm db:collections`). They are the
@@ -99,8 +99,8 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 
 **By design**: labels of plugins outside the catalog stay English on a Dutch admin unless the plugin uses
 translation keys; only core and catalog definitions are in the Dutch dictionary (see above). List filters cover
-choice and yes/no columns (a select each) and date and number columns (a range each); search covers the title and
-the other top-level text fields.
+choice and yes/no columns (a select each) and date and number columns (a range each); search is the full-text search of
+the [search part](../search/README.md): every field that holds text, best match first.
 
 Scheduled publish and unpublish, review workflows and releases are in [Publishing and
 preview](../publishing/README.md); custom roles (per-collection roles such as "Blog editor") in
@@ -299,8 +299,8 @@ Facts the guide used to give, kept here for developers.
   and a stale one fails with CONFLICT.
 - List queries (admin and public API): up to 100 per page (the admin uses 20); `where` is JSON of up to 4000 characters
   with operators `eq`, `ne`, `in`, `nin`, `gt`, `gte`, `lt`, `lte`, `contains` (case-insensitive) and `exists`, unknown
-  fields or mismatched types refused; search at most 200 characters over the title and other top-level text fields in
-  the default language; `depth` 0–2 fills in related entries only of collections the caller may read (on the public
+  fields or mismatched types refused; search at most 200 characters, full-text over all the text of the entry (the index of
+  the search part; the default language in the admin, the language asked for on the public API); `depth` 0–2 fills in related entries only of collections the caller may read (on the public
   API: with `publicApi`, only its `fields`), others stay ids.
 - Public API: collections without `publicApi` answer NOT_FOUND (existence not revealed); only `publicApi.fields`
   returned when set; media and links (to pages and item pages) resolved. Publishing, unpublishing and deleting a

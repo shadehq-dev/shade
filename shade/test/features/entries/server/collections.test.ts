@@ -24,6 +24,7 @@ import {
 } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -54,11 +55,14 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
   afterAll(() => {
     resetEntryProbe()
+    setFeatureSwitch([])
   })
   beforeEach(async () => {
     test = await createTestDatabase()
     // Collections with a tree, a slug, a singleton (decision 0013: the built-in collections are forms only).
     await loadEntryProbe(test.db)
+    // These tests are of the lists' own text filter, which a list uses while the search feature is off (the index is tested in search.test.ts).
+    setFeatureSwitch(['search'])
     rebuilds = []
     hooks = []
   })

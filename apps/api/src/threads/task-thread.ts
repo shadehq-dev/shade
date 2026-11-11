@@ -1,6 +1,6 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { pathToFileURL } from 'node:url'
-import type { ShadePlugin } from '@shadestack/core/plugins'
+import { threadTaskOf, type ShadePlugin } from '@shadestack/core/plugins'
 import { runWithRequestId } from '@shadestack/core/services'
 import { registerPluginModules } from '../plugins/plugin-modules.ts'
 import type { PluginEntry } from '../bootstrap/runtime.ts'
@@ -37,8 +37,7 @@ export async function runTaskThread(data: TaskThreadData): Promise<TaskThreadAns
     if (!entry) throw new Error(`The ${data.plugin} plugin is not among the plugins this API loaded`)
     const plugin = ((await import(pathToFileURL(entry.entry).href)) as { default?: ShadePlugin }).default
     if (!plugin || plugin.name !== data.plugin) throw new Error(`${entry.entry} is not the ${data.plugin} plugin`)
-    const tasks = plugin.threadTasks
-    const task = tasks && Object.hasOwn(tasks, data.task) ? tasks[data.task] : undefined
+    const task = threadTaskOf(plugin, data.task)
     if (typeof task !== 'function') throw new Error(`The ${data.plugin} plugin has no thread task named ${data.task}`)
     const run = () => task(data.input)
     return { type: 'thread-task-result', result: await (data.requestId ? runWithRequestId(data.requestId, run) : run()) }

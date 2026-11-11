@@ -1,5 +1,5 @@
-import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, matchPluginRead, notFound, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
-import { Id, PublishedEntryListQuery } from '@shadestack/core/schema'
+import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, searchPublished, matchPluginRead, notFound, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
+import { Id, PublishedEntryListQuery, SearchQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env.ts'
 import { param, query } from '../input.ts'
@@ -43,6 +43,9 @@ export async function data(c: Ctx) {
   const name = param(c, 'name')
   return c.json({ items: await resolveDataSource(c.var.ctx, name, parameters, { locale, page }), fields: await dataSourceShape(c.var.ctx, name) })
 }
+
+/** `?q=&lang=&collections=&limit=&cursor=`: full-text search over published entries, best match first (decision 0036). */
+export const search = async (c: Ctx) => c.json(await searchPublished(c.var.ctx, query(c, SearchQuery)))
 
 /** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */
 export const entries = async (c: Ctx) => c.json(await listPublicEntries(c.var.ctx, param(c, 'slug'), query(c, PublishedEntryListQuery)))

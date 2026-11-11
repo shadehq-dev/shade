@@ -30,6 +30,7 @@ import publishing from '../features/publishing/feature.ts'
 import queue from '../features/queue/feature.ts'
 import retention from '../features/retention/feature.ts'
 import services from '../features/services/feature.ts'
+import search from '../features/search/feature.ts'
 import settings from '../features/settings/feature.ts'
 import team from '../features/team/feature.ts'
 import usage from '../features/usage/feature.ts'
@@ -64,6 +65,7 @@ registerFeatures({
   queue,
   retention,
   services,
+  search,
   settings,
   team,
   usage,

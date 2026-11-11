@@ -25,6 +25,8 @@ import '../features/kv/server/manifest.ts'
 import '../features/live/server/manifest.ts'
 import '../features/media/server/manifest.ts'
 import '../features/notify/server/manifest.ts'
+// The text of json fields in search (decision 0036).
+import '../features/search/server/manifest.ts'
 import '../features/paths/server/manifest.ts'
 import '../features/payments/server/manifest.ts'
 import '../features/plugin-manager/server/manifest.ts'

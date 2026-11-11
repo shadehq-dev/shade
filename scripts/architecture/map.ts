@@ -65,6 +65,8 @@ export const PARTS: Record<string, Part> = {
   'fields': { layer: 'content', role: 'field types' },
   // Entries store json values and run the checks plugins give for them (fieldChecks; the content model).
   'entries': { layer: 'content', uses: ['fields'], role: 'the collections engine' },
+  // Full-text search (decision 0036): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
+  'search': { layer: 'content', uses: ['entries', 'fields'], role: 'full-text search: the index of entries, its upkeep and the content API search' },
   'data': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'data sources' },
   'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },
   'preview': { layer: 'content', role: 'preview links and signing and reading preview tokens' },

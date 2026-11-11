@@ -158,7 +158,22 @@ export function contributionIssues(receiver: string, key: string): ContributionI
  * plugin's name finds none. Undefined when the plugin or its task isn't there.
  */
 export function loadedThreadTask(plugin: string, task: string): PluginThreadTask | undefined {
-  const tasks = startPlugins.find(candidate => candidate.name === plugin)?.threadTasks
+  const loaded = startPlugins.find(candidate => candidate.name === plugin)
+  return loaded && threadTaskOf(loaded, task)
+}
+
+/**
+ * A thread task of a plugin's manifest: one of its `threadTasks`, or `searchText:<field check>`, its `searchText` for a
+ * json field (decision 0036), which takes `{ value, language }`. The worker thread resolves a task the same way.
+ */
+export function threadTaskOf(plugin: Pick<ShadePlugin, 'threadTasks' | 'searchText'>, task: string): PluginThreadTask | undefined {
+  const prefix = 'searchText:'
+  if (task.startsWith(prefix)) {
+    const name = task.slice(prefix.length)
+    const text = plugin.searchText && Object.hasOwn(plugin.searchText, name) ? plugin.searchText[name] : undefined
+    return text && ((input: unknown) => text((input as { value: unknown }).value, { language: (input as { language: string }).language }))
+  }
+  const tasks = plugin.threadTasks
   return tasks && Object.hasOwn(tasks, task) ? tasks[task] : undefined
 }
 
@@ -250,7 +265,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'backup', 'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'calendar', 'custom', 'error', 'feature', 'form', 'frontends', 'idempotency', 'instance', 'media',
-  'notifications', 'permission', 'plugin', 'provider', 'queue', 'release', 'releases', 'review', 'scheduled', 'security', 'settings',
+  'notifications', 'permission', 'plugin', 'provider', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings',
   'untrusted', 'webhook'
 ])
 
