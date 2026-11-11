@@ -77,6 +77,7 @@ const SYSTEM_COLLECTION_VERBS = new Set(['read'])
 export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'email.send',
   'backups.download',
+  'instance.export',
   'settings.read',
   'settings.update',
   'private.read',
@@ -116,7 +117,7 @@ export function isForbiddenToPlugins(action: string): boolean {
  * one (`assertInPerson`). Steps that need the password again run on a session only, so a token never reaches them.
  */
 export const AUTOMATION_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'tokens.', 'services.', 'maintenance.']
-export const AUTOMATION_FORBIDDEN_ACTIONS: readonly CoreAction[] = ['users.roles', 'errors.manage', 'backups.download', 'audit.export']
+export const AUTOMATION_FORBIDDEN_ACTIONS: readonly CoreAction[] = ['users.roles', 'errors.manage', 'backups.download', 'audit.export', 'instance.export']
 
 /** True for an action no automation token may hold (decision 0006 point 12). */
 export function isForbiddenToAutomation(action: string): boolean {

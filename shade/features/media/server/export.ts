@@ -1,0 +1,47 @@
+import { asc, gt, inArray } from 'drizzle-orm'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { toIso } from '../../../kernel/service-helpers.ts'
+import { media, mediaLocales } from './media.sql.ts'
+
+/*
+ * The media library in an instance's export (decision 0044 point 2), a page at a time: each original's details, with
+ * the key the caller reads the file by. An allow-list: the variants are left out (they can be made again, point 3),
+ * and a column added later is out until someone adds it here. No permission check: the export checked
+ * `instance.export` and reads in its snapshot.
+ */
+
+const PAGE = 500
+
+export interface ExportedMedia {
+  id: string
+  filename: string
+  type: string
+  /** The original's size in bytes. */
+  size: number
+  width: number
+  height: number
+  /** The alt text by language code: the default language's and every translation. */
+  alt: Record<string, string>
+  createdAt: string
+}
+
+/** Every original, by id, with its storage key (not part of the export: where its file is read from). */
+export async function* exportedMedia(db: DbOrTx, defaultLanguage: string): AsyncGenerator<{ media: ExportedMedia, storageKey: string }> {
+  let after: string | null = null
+  for (;;) {
+    const cursor: string | null = after
+    const rows = await db.select({ id: media.id, filename: media.filename, storageKey: media.storageKey, mime: media.mime, size: media.size, width: media.width, height: media.height, alt: media.alt, createdAt: media.createdAt })
+      .from(media).where(cursor === null ? undefined : gt(media.id, cursor)).orderBy(asc(media.id)).limit(PAGE)
+    const locales = rows.length ? await db.select({ parentId: mediaLocales.parentId, locale: mediaLocales.locale, alt: mediaLocales.alt }).from(mediaLocales).where(inArray(mediaLocales.parentId, rows.map(row => row.id))) : []
+    const translated = new Map<string, Record<string, string>>()
+    for (const row of locales) translated.set(row.parentId, { ...translated.get(row.parentId), [row.locale]: row.alt })
+    for (const row of rows) {
+      yield {
+        storageKey: row.storageKey,
+        media: { id: row.id, filename: row.filename, type: row.mime, size: row.size, width: row.width, height: row.height, alt: { [defaultLanguage]: row.alt, ...translated.get(row.id) }, createdAt: toIso(row.createdAt) }
+      }
+    }
+    if (rows.length < PAGE) return
+    after = rows.at(-1)!.id
+  }
+}

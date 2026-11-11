@@ -74,8 +74,9 @@ What changed against the old records:
      site keeps its own components;
    - **pages**: the site renders SHADE's node trees, with SHADE's renderers for its framework or its own.
    And no site at all: collections, media, forms, users and plugins work without one (old 0032 point 6).
-7. **A client can always leave.** On request, and at the end of a contract, a client gets a dump of their database,
-   their media, the image version they run, and the plugin packages they have installed, with the source of the plugins
+7. **A client can always leave.** On request, and at the end of a contract, a client gets a dump of their database
+   (the encrypted backup), the instance's export (one readable `.tar` of its content that needs no SHADE to read,
+   [0044](0044-instance-export-and-wordpress-import.md); amended 11 November 2026), their media, the image version they run, and the plugin packages they have installed, with the source of the plugins
    made for them (old 0043 point 6), and the docs: an export of the docs site, or access to `shade-docs` (old 0045).
    With the licence ([0020](0020-releases-licence-and-names.md)) that is enough for another developer to run and change
    the instance without RG Digital. This is written in the client contract. Any competent developer must be able to take

@@ -121,6 +121,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     `%2e%2e`, a backslash or `%5c`.
   - The appointments plugin's staff routes use them, with user roles (below). A part of a page becomes personal as a
     server island (a **Part per visitor**, editor plan C4b).
+- **An instance's export** (decision 0044): `server/export.ts`, `exportedUsers(db)` (an allow-list: name, address, verified, user roles, created, last seen by a kept session). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### User roles (decision 0011)
 

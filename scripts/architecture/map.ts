@@ -87,6 +87,8 @@ export const PARTS: Record<string, Part> = {
 
   // Scheduled, encrypted backups (decision 0035); raises the `backups` alert, so it sits above the errors part.
   'backups': { layer: 'management', role: 'backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health' },
+  // Exporting an instance (decision 0044): what plugins hold by default comes from the plugin manager.
+  'instance-export': { layer: 'management', uses: ['plugin-manager'], role: 'exporting an instance: its content as one readable .tar, beside the encrypted backup' },
 
   'exports': { layer: 'entry', role: 'the package\'s entry points' },
   'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },

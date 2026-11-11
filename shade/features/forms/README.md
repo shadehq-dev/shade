@@ -74,6 +74,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
   `forms.connect` and `forms.disconnect` (target `form`, `meta.plugin`), `forms.resend` (target `form-submission`,
   `meta.plugin`, `meta.delivered`). Uninstalling a plugin records its forms in `plugins.uninstall`
   (`meta.formConnections`, `meta.failedDeliveries`).
+- **Reading in pages** (decision 0044): `server/export.ts`, `formSubmissionsCsv` (the CSV, line by line, which `exportFormSubmissions` joins), and for an instance's export `formsWithSubmissions` and `exportedSubmissions` (an allow-list: no IP hash). No actor: the callers check. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ## The switch
 

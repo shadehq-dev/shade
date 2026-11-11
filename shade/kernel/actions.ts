@@ -92,6 +92,11 @@ export const CORE_ACTIONS = [
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'backups.download',
+  /**
+   * Export the whole instance as one readable `.tar` after signing in again (decision 0044). The admin role only:
+   * never a custom role's, a token's, a plugin's or MCP's.
+   */
+  'instance.export',
 
   'releases.read',
   /** Create releases, change what is in them, publish or schedule them (decision 0012). Publishing also needs each item's publish permission. */

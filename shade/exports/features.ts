@@ -16,6 +16,7 @@ import entries from '../features/entries/feature.ts'
 import errors from '../features/errors/feature.ts'
 import files from '../features/files/feature.ts'
 import forms from '../features/forms/feature.ts'
+import instanceExport from '../features/instance-export/feature.ts'
 import kv from '../features/kv/feature.ts'
 import limits from '../features/limits/feature.ts'
 import live from '../features/live/feature.ts'
@@ -52,6 +53,7 @@ registerFeatures({
   errors,
   files,
   forms,
+  'instance-export': instanceExport,
   kv,
   limits,
   live,

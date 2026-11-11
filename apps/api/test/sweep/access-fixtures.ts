@@ -171,6 +171,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/backups/:id/download': { body: { ticket: 'none' } },
   'POST /api/audit/export/confirm': { body: { password: 'wrong', code: '123456', format: 'csv', query: { from: '2026-11-01', to: '2026-11-01' } } },
   'POST /api/audit/export': { body: { ticket: 'none' } },
+  'POST /api/instance/export/confirm': { body: { password: 'wrong', code: '123456' } },
+  'POST /api/instance/export': { body: { ticket: 'none' } },
   'POST /api/outside-services/retry': { body: { key: 'payments:api.mollie.com' } },
   'GET /api/reviews/for': { query: { collection: POSTS, id: ID } },
   'POST /api/reviews': { body: { collection: POSTS, id: ID } },

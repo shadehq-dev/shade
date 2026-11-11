@@ -24,6 +24,7 @@ import * as featureHealth from '../http/controllers/feature-health.ts'
 import * as outsideServices from '../http/controllers/outside-services.ts'
 import * as pluginProcesses from '../http/controllers/plugin-processes.ts'
 import * as backups from '../http/controllers/backups.ts'
+import * as instanceExport from '../http/controllers/instance-export.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
 import * as frontends from '../http/controllers/frontends.ts'
@@ -372,6 +373,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/backups/download/options', backups.downloadPasskeyOptions)
     .post('/backups/:id/download/confirm', backups.confirmDownload)
     .post('/backups/:id/download', backups.download)
+  // Exporting the instance (decision 0044): admins, signed in again; session only, never a token.
+  personal.get('/instance/export/factors', instanceExport.factors)
+    .post('/instance/export/options', instanceExport.passkeyOptions)
+    .post('/instance/export/confirm', instanceExport.confirm)
+    .post('/instance/export', instanceExport.download)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).
   api.get('/about', about.show)
 

@@ -1,6 +1,6 @@
 # 0044 — Exporting an instance, and importing from WordPress
 
-**Status: Accepted** (11 November 2026; proposed the same day). Part 1's export (points 1 to 6) is built before the first release; point 7 and Part 2 later (see *Order*). Builds on [0001](0001-what-shade-is.md) (point 7: a client can always leave),
+**Status: Accepted** (11 November 2026; proposed the same day). Part 1's export (points 1 to 6) built (11 November 2026; see *As built*); point 7 and Part 2 later (see *Order*). Builds on [0001](0001-what-shade-is.md) (point 7: a client can always leave),
 [0035](0035-backups-with-a-tested-restore.md) and [0040](0040-downloading-a-backup-from-the-admin.md) (backups and
 downloading one), [0018](0018-privacy-and-the-european-market.md) (point 3: find, export and erase per person),
 [0005](0005-collections-fields-languages-and-media.md) (collections, languages, media),
@@ -129,8 +129,8 @@ Points 8 to 11 are rewritten around what the survey finds before Part 2 is built
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| A stolen admin session exports everyone's data | Sign in again (password and second factor, five-minute ticket); no tokens; audited and emailed to all admins; five a day | to be built |
-| Secrets or password hashes in the export | An allow-list of columns per kind; plugin settings marked secret stripped by core | to be built (a fixture with known secrets, searched for in the export) |
+| A stolen admin session exports everyone's data | Sign in again (password and second factor, five-minute ticket); no tokens; audited and emailed to all admins; five a day | `shade/test/features/instance-export/server/export.test.ts`, `e2e/tests/instance-export.spec.ts`, the access sweep |
+| Secrets or password hashes in the export | An allow-list of columns per kind; plugin settings marked secret stripped by core | `shade/test/features/instance-export/server/export.test.ts` (a fixture with known secrets, searched for in the export) |
 | An export left on a laptop | Not encrypted by design; the screen and the email say so; the encrypted backup stays the way to keep a copy | none |
 | An erased person coming back through an import | The import lists erasures made after the export, as restore does | to be built |
 | A changed export file given to the import | Every file's SHA-256 against the manifest before anything is written; an empty instance only | to be built |
@@ -171,7 +171,72 @@ Dimitri accepted every proposed answer on 11 November 2026. Asked how this could
 - Delayed: categories, tags and authors, until the website plugin adds them in its own pull request. Until then they are listed and their archives redirected.
 - Declined: the audit log and entry history in the export. The backup holds them; the export is current content.
 
+## As built (11 November 2026, Part 1: points 1 to 6)
+
+Points 1 to 6 in one pull request, with 0001 point 7 amended. No migration: the limits are in Redis, the record in the
+audit log. Point 7 and Part 2 are not built (see *Order*). Where the code is: `shade/features/instance-export/README.md`.
+Choices the record did not settle:
+
+1. **Where it lives.** A new part, `instance-export` (management layer, uses the plugin manager), holds the services,
+   the layout and the stream. Each kind's allow-list stays with the part that owns its table, behind its front door:
+   `collectionSchemaOf` and `exportEntriesPage` (entries), `exportedMedia` (media), `formsWithSubmissions`,
+   `exportedSubmissions` and `formSubmissionsCsv` (forms), `exportedTeamMembers` (team), `exportedUsers` (users) and
+   `exportedPlugins`, `pluginSettingsWithoutSecrets`, `pluginTables`, `pluginOwnedRows` (plugin manager). A column added
+   to one of those tables is out until someone adds it there (point 3).
+2. **Routes.** `GET /api/instance/export/factors`, `POST /api/instance/export/options` (a passkey challenge),
+   `POST /api/instance/export/confirm` (the password and the second factor: a ticket bound to the admin and the session)
+   and `POST /api/instance/export` (a form post with the ticket: the `.tar`), all session only, as 0040's. The admin's
+   card is on the Settings screen under Backups; the browser saves the file as it streams, so nothing large is held in
+   the browser either. Unlike 0046 the browser checks no hash: `manifest.json` holds every file's.
+3. **Measured, then streamed, from one snapshot.** A tar header gives a file's size before its bytes, nothing may be
+   held whole (point 2), and the API's only writable disk is a 64 MB tmpfs. So the export opens one read-only
+   transaction in `repeatable read` and writes every file twice: once to count its bytes, rows and SHA-256 (keeping
+   nothing), then into the tar, each file checked against the first pass (a difference ends the stream with an error).
+   The audit entry and the emails, written between the two, hold the exact size. Media originals are the exception:
+   their size is the library's, they are read once while streaming (one at a time and whole, since the files port only
+   has `get`), and their hash is taken then, so `manifest.json` comes last in the tar. Its size is known beforehand,
+   since a hash is always 64 characters. A `README.md` comes first: what each file holds and what is left out.
+4. **The manifest.** `address` is the admin's address (or the API's), with the site's `siteUrl` beside it; `languages`
+   holds the codes; `plugins` each with its version, whether it is trusted and whether it is on; `files` every file but
+   the README and the manifest itself, in their order in the tar, with `rows` the lines of an NDJSON file and null for
+   any other. `missingMedia` lists the media whose original was not in storage: they stay in `media/media.ndjson`,
+   without a file, instead of failing the export. The file is named `<host of the address>-export-<day>.tar`.
+5. **An entry's line.** `id`, `status`, `createdAt`, `updatedAt`, `publishedAt`; `data` is the published version in
+   the default language, or the working copy when nothing is published or the collection has no drafts; `translations`
+   is each other language's text as stored (only what is translated, never filled in from the default); `draft` holds
+   the working copy and its translations only when it differs from the published version. `createdBy` and `updatedBy`
+   are left out (team ids; the team is in `team.ndjson`). The schema file holds `slug`, `labels`, `description`,
+   `singleton`, `drafts`, `titleField`, `slugField` and `fields` as declared.
+6. **Media.** The library has no folders, so there is no `folder`. `alt` is an object by language code, the default
+   language's text included. Variants, the storage key and the focal point are left out. A file name is the library's,
+   with slashes and control characters replaced and cut to 100 bytes (a tar name's last part), its extension kept.
+7. **Forms.** One pair of files per form that has submissions, named by the form's id (a deleted form's submissions
+   too). The NDJSON holds `id`, `createdAt`, `answers` (label and value), `pageId`, `consent` and `read`; the keyed hash
+   of the visitor's IP is left out. The CSV is the one the form's screen gives: `exportFormSubmissions` now reads in
+   pages through the same generator, `formSubmissionsCsv`, so the two cannot drift apart.
+8. **Team and users.** Team members: `id`, `name`, `email`, `role`, `customRole`, `active`, `createdAt` and
+   `lastSeenAt` (the last sign-in). Users: `id`, `name`, `email`, `emailVerified`, `roles` (each `<plugin>:<role>` with
+   its scope), `createdAt` and `lastSeenAt`, the latest activity of a session still kept (sessions go when they expire,
+   so it can be null for someone who signed in long ago).
+9. **Settings.** `settings.json` holds the site's settings, read through their schema, and the settings of each
+   registered provider (email, payments, user accounts) without their secrets, which are stored apart. Core's own rows
+   in the same table (alerts, retention, backups) are left out.
+10. **Plugins.** Every installed plugin, on or off. The default folder: `settings.json` (without the settings it marks
+    secret), `tables/<table>.ndjson` for its own tables (read in pages by `ctid`, stable in the snapshot) and
+    `core/<table>.ndjson` for what core keeps for it (kv, private files, roles and the rest, as uninstall's backup reads
+    them, one plugin at a time). The manifest part `export(ctx, write)` (types `PluginExportWrite` and
+    `PluginExportBody` in the plugin SDK) runs as the plugin (`asPlugin`) in the read-only snapshot, twice (point 3),
+    so it must write the same files both times; `write(path, body)` takes a relative path of plain parts (at most 120
+    characters, no `..`, each path once) and a string, bytes or an iterable of either. An untrusted plugin with the
+    part is refused at load, and an untrusted plugin always gets the default. Its `import(ctx, read)` half is not built:
+    it waits for point 7.
+11. **Audit and email.** The entry `instance.export` (target type `instance`) holds `bytes`, `parts` (counts of files,
+    collections, entries, media, missing media, forms, submissions, team members and users, and the plugins' names)
+    and `ipHash`. The email gives the size and the counts and says the file is not encrypted. One export at a time is
+    a lease, five a day a counter; an export that stops part way counts, as 0040's.
+
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
 - 11 November 2026: the export moved before the first release; Part 2 waits for a survey of clients' WordPress sites (*Order*).
+- 11 November 2026: Part 1's export (points 1 to 6) built; 0001 point 7 amended (*As built*).

@@ -7,3 +7,5 @@ export { deleteServiceToken, issueServiceToken } from './service-tokens.ts'
 export { apiTokens } from './team.sql.ts'
 export { actorOf } from './actor.ts'
 export { activeAdmins, aiTeamMemberIds, apiTokenPrefixes, teamMemberNames, teamMembersOf, type TeamMemberBrief } from './directory.ts'
+// The team in an instance's export (decision 0044).
+export { exportedTeamMembers, type ExportedTeamMember } from './export.ts'

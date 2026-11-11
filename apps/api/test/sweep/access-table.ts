@@ -94,6 +94,7 @@ GET /api/forms/submissions/unread-count                            401       401
 GET /api/frontends                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/health/backups                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/health/worker                                             401       401  200    200    401  401   401  401       401         401 401       200        200
+GET /api/instance/export/factors                                   401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/languages                                                 401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/maintenance                                               401       401  200    200    401  401   401  401       401         401 401       401        200
 GET /api/mcp                                                       401       401  401    401    401  401   401  401       401         200 401       401        401
@@ -237,6 +238,9 @@ POST /api/errors/plugin-parts                                      401       401
 POST /api/forms/:id/plugins                                        401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/forms/:id/submissions/:submission/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/frontends                                                401       401  403    403    401  401   401  401       401         401 401       403        201
+POST /api/instance/export                                          401       401  403    403    401  401   401  401       401         401 401       401        422
+POST /api/instance/export/confirm                                  401       401  403    403    401  401   401  401       401         401 401       401        403
+POST /api/instance/export/options                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/mcp                                                      401       401  401    401    401  401   401  401       401         400 401       401        401
 POST /api/mcp#tools                                                401       401  401    401    401  401   401  401       401         200 401       401        401
 POST /api/media                                                    401       401  201    403    401  401   401  401       401         401 401       201        201
