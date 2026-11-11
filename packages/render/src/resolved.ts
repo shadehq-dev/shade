@@ -84,7 +84,8 @@ export interface ResolvedCode {
 
 /**
  * An icon (`shade:icon`): the icon set's own SVG (`icons.ts`), never anything a tree holds, which each framework writes
- * as it is inside a `shade-icon` wrapper (with the node's markers in edit mode). Only outside client islands.
+ * as it is inside a `shade-icon` wrapper (with the node's markers in edit mode). In a client island too (UI review 6b):
+ * its name is fixed, so the server writes its SVG into the island's template, and no icon set goes to the browser.
  */
 export interface ResolvedIcon {
   kind: 'icon'
@@ -177,6 +178,7 @@ export interface TemplateElement extends Omit<ResolvedElement, 'children'> {
 export type TemplateNode
   = | TemplateElement
     | ResolvedText
+    | ResolvedIcon
     /** A text an expression gives later; `rich` when it may be a rich text document, and how much of one fits there. */
     | { kind: 'live-text', value: LiveValue, rich?: { mode: RichTextMode, links: boolean, headings: boolean } }
     | { kind: 'if', condition: LiveValue, then: TemplateNode[], else: TemplateNode[] }

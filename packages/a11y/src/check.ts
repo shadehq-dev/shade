@@ -114,6 +114,17 @@ function run(input: CheckInput, reporter: Reporter): void {
     }
   }
 
+  // The ids the frontend's layout uses: a list of ids, read as a copy.
+  const reservedIds = new Set<string>()
+  if (input.reservedIds !== undefined) {
+    if (Array.isArray(input.reservedIds) && input.reservedIds.length <= 50 && input.reservedIds.every(id => typeof id === 'string' && /^[A-Za-z][\w-]{0,63}$/.test(id))) {
+      for (const id of input.reservedIds as string[]) reservedIds.add(id)
+    } else {
+      reporter.add('input', null, 'The ids the layout uses are not a list of ids (letters, digits, - and _, at most 50)')
+      readable = false
+    }
+  }
+
   // The styles, validated: the checker reads the copy validateStyles gives back.
   let styles: StyleSheet | undefined
   if (input.styles !== undefined) {
@@ -214,7 +225,7 @@ function run(input: CheckInput, reporter: Reporter): void {
 
   const context: RuleContext = { page, reporter, languages: languagesOf(languages) }
   checkHeadings(context)
-  checkStructure(context, { layoutGiven: layout !== undefined })
+  checkStructure(context, { layoutGiven: layout !== undefined, reservedIds })
   checkContent(context)
   checkLanguages(context)
   if (styles) checkStyles(context, styles, colors)

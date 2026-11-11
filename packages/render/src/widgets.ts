@@ -18,7 +18,7 @@ import type { AttributeValues, TemplateNode } from './resolved.ts'
  * | `shade:icon`       | a Lucide icon as inline SVG, named for screen readers or not | none                                |
  * | `shade:navigation` | a labelled `nav`, and on narrow screens a button opening it  | `shade-navigation`: open, Escape    |
  * | `shade:year`       | this year as text (the render's, in the site's time zone)    | `shade-year`: the visitor's year    |
- * | `shade:mode-switch` | a button, pressed while the page shows dark (hidden without script) | `shade-mode-switch`: light or dark, remembered |
+ * | `shade:mode-switch` | a button showing the page's mode, an icon and Light or Dark (hidden without script) | `shade-mode-switch`: light or dark, remembered |
  * | `shade:pause-motion` | a button, pressed while animations are paused (hidden without script) | `shade-pause-motion`: paused or not, remembered |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
@@ -65,12 +65,16 @@ export function yearMarkup(marks: AttributeValues, year: string): TemplateNode {
 }
 
 /**
- * The mode switch: a button saying `label`, hidden until `shade-mode-switch` upgrades it (without script it could do
- * nothing), then pressed while the page shows dark.
+ * The mode switch (UI review 6b): a button showing the mode the page is in, an icon and its word (`light`, `dark`),
+ * one of the two shown, named "`label`: Light"; hidden until `shade-mode-switch` upgrades it (without script it could
+ * do nothing), which shows the page's mode and switches to the other on a press. No `aria-pressed`: it says what is.
  */
-export function modeSwitchMarkup(marks: AttributeValues, label: TemplateNode[]): TemplateNode {
+export function modeSwitchMarkup(marks: AttributeValues, label: string, light: TemplateNode[], dark: TemplateNode[]): TemplateNode {
   return widgetElement('shade-mode-switch', { ...marks }, [
-    widgetElement('button', { 'type': 'button', 'class': 'shade-mode-switch', 'aria-pressed': 'false', 'hidden': true }, label)
+    widgetElement('button', { 'type': 'button', 'class': 'shade-mode-switch', 'data-label': label, 'hidden': true }, [
+      widgetElement('span', { class: 'shade-mode-switch__light' }, light),
+      widgetElement('span', { class: 'shade-mode-switch__dark', hidden: true }, dark)
+    ])
   ])
 }
 

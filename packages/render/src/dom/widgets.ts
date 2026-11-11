@@ -182,7 +182,10 @@ function widgetElements() {
     }
   }
 
-  /** `shade-mode-switch`: pressed while the page is dark (the chosen mode, else the setting); a press picks the other and keeps it. */
+  /**
+   * `shade-mode-switch`: shows the page's mode (the chosen one, else the setting) with its word and icon, named
+   * "Colour mode: Light"; a press picks the other and keeps it.
+   */
   class ShadeModeSwitch extends HTMLElement {
     #stop = new AbortController()
 
@@ -194,7 +197,16 @@ function widgetElements() {
       const root = document.documentElement
       const scheme = window.matchMedia('(prefers-color-scheme: dark)')
       const dark = () => (root.getAttribute(MODE_ATTRIBUTE) ?? (scheme.matches ? 'dark' : 'light')) === 'dark'
-      const show = () => button.setAttribute('aria-pressed', String(dark()))
+      const light = button.querySelector<HTMLElement>(':scope > .shade-mode-switch__light')
+      const darkWords = button.querySelector<HTMLElement>(':scope > .shade-mode-switch__dark')
+      const label = button.getAttribute('data-label') ?? ''
+      const show = () => {
+        const isDark = dark()
+        if (light) light.hidden = isDark
+        if (darkWords) darkWords.hidden = !isDark
+        const shown = (isDark ? darkWords : light)?.textContent?.trim() ?? ''
+        button.setAttribute('aria-label', label && shown ? `${label}: ${shown}` : label || shown)
+      }
       button.hidden = false
       show()
       button.addEventListener('click', () => {
