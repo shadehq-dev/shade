@@ -5,10 +5,9 @@
  */
 import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
-import { media, publicMediaById } from '../features/media/server/index.ts'
-import { teamMembers } from '../features/team/server/index.ts'
+import { publicMediaById } from '../features/media/server/index.ts'
 import { assignUserRoleAs } from '../features/users/server/roles.ts'
-import { users } from '../features/users/server/users.sql.ts'
+import { media, teamMembers, users } from '../exports/tables.ts'
 import { asPlugin, pluginOfContext, type ServiceContext } from '../kernel/context.ts'
 import { forbidden, unauthorized } from '../kernel/errors.ts'
 import { assertCan } from '../kernel/permissions.ts'

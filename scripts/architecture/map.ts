@@ -1,13 +1,16 @@
 /*
  * The layer map of SHADE's core (`shade/`): every part, its layer, and what it may use (decision 0004). The
  * architecture test (architecture.test.ts) holds every import to it; what breaks it today is listed in baseline.json
- * and may only shrink (imports past a front door: none may be listed, decision 0032).
+ * and may only shrink (imports past a front door: none may be listed, decision 0032; imports of another part's tables
+ * have their own section, `table`).
  *
  * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
  * - The kernel uses nothing: the rest plugs into it.
  * - Another part is entered through its front door: `index.ts`, `shared/index.ts` or `server/index.ts` in its folder.
  *   The kernel's modules are all front doors (its API), and the entry points may reach anywhere: assembling
  *   SHADE's packages is their job.
+ * - A table belongs to the part whose `*.sql.ts` declares it; another part's table is not imported (by name, through
+ *   any path) outside a `*.sql.ts` (a foreign key stays allowed), apart from TABLE_GATHERERS (decision 0032, point 2).
  * - Runtime imports never form a cycle, apart from the ones in INTENDED_CYCLES.
  *
  * The map is the target of the October 2026 architecture review (shade-workspace: plans/architecture-review-2026-10.md); parts are
@@ -95,6 +98,9 @@ export const FRONT_DOORS = ['index.ts', 'shared/index.ts', 'server/index.ts'] as
 /** Parts whose every module is a front door, and parts that may enter any other part's modules. */
 export const OPEN_PARTS: readonly string[] = ['kernel']
 export const ASSEMBLERS: readonly string[] = ['exports', 'plugin-sdk']
+
+/** Files that gather every table for the plugin SDK, the apps and the tests, never for core's parts (decision 0032). */
+export const TABLE_GATHERERS: readonly string[] = ['exports/tables.ts']
 
 /**
  * The website's parts: pages, their layout and theme, redirects and the site's deploys are the website plugin's since

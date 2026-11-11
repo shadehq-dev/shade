@@ -1,4 +1,5 @@
 import { partOf, pathInPart, type Graph } from './graph.ts'
+import { tableImports } from './tables.ts'
 import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, MOVED_PARTS, type Part } from './map.ts'
 
 /*
@@ -13,6 +14,8 @@ export interface Findings {
   layer: string[]
   /** `from -> to`: an import of another part's internal file instead of its front door. */
   door: string[]
+  /** `file -> table (owner)`: an import of another part's table (by name, through any path) outside a `*.sql.ts` (decision 0032, point 2). */
+  table: string[]
   /** The files of a runtime import cycle, sorted and joined by ` | `. */
   cycle: string[]
 }
@@ -82,8 +85,11 @@ export function runtimeCycles(graph: Graph): string[][] {
   return cycles
 }
 
-/** Every finding in `graph` against the map (`parts`), each list sorted and without duplicates. */
-export function check(graph: Graph, parts: Record<string, Part> = PARTS): Findings {
+/**
+ * Every finding in `graph` against the map (`parts`), each list sorted and without duplicates. The table check reads
+ * the files with `read` (the graph holds imports only); without it, there are none.
+ */
+export function check(graph: Graph, parts: Record<string, Part> = PARTS, read?: (file: string) => string): Findings {
   const unmapped = new Set<string>(), layer = new Set<string>(), door = new Set<string>()
   for (const file of graph.files) if (!parts[partOf(file)]) unmapped.add(file)
   for (const edge of graph.imports) {
@@ -96,7 +102,8 @@ export function check(graph: Graph, parts: Record<string, Part> = PARTS): Findin
   const cycle = runtimeCycles(graph)
     .filter(files => !INTENDED_CYCLES.some(intended => intended(files)))
     .map(files => files.join(' | '))
-  return { unmapped: [...unmapped].sort(), layer: [...layer].sort(), door: [...door].sort(), cycle: cycle.sort() }
+  const table = read ? tableImports(graph, read, parts, (from, to) => mayUse(parts, from, to)) : []
+  return { unmapped: [...unmapped].sort(), layer: [...layer].sort(), door: [...door].sort(), table, cycle: cycle.sort() }
 }
 
 /**
@@ -118,8 +125,8 @@ const coveringCycle = (baseline: readonly string[], current: string) => {
 
 /** What is new against the baseline (fails the test) and what the baseline still lists but is gone (also fails). */
 export function compare(findings: Findings, baseline: Baseline): { added: Baseline, fixed: Baseline } {
-  const added: Baseline = { layer: [], door: [], cycle: [] }, fixed: Baseline = { layer: [], door: [], cycle: [] }
-  for (const kind of ['layer', 'door'] as const) {
+  const added: Baseline = { layer: [], door: [], table: [], cycle: [] }, fixed: Baseline = { layer: [], door: [], table: [], cycle: [] }
+  for (const kind of ['layer', 'door', 'table'] as const) {
     const listed = new Set(baseline[kind]), now = new Set(findings[kind])
     added[kind] = findings[kind].filter(key => !listed.has(key))
     fixed[kind] = baseline[kind].filter(key => !now.has(key))
@@ -132,9 +139,9 @@ export function compare(findings: Findings, baseline: Baseline): { added: Baseli
 
 /** The baseline after fixes: what is gone leaves it, a shrunk cycle replaces the bigger one; nothing new is added. */
 export function shrink(findings: Findings, baseline: Baseline): Baseline {
-  const keep = (kind: 'layer' | 'door') => baseline[kind].filter(key => findings[kind].includes(key))
+  const keep = (kind: 'layer' | 'door' | 'table') => baseline[kind].filter(key => findings[kind].includes(key))
   const cycle = findings.cycle.filter(current => coveringCycle(baseline.cycle, current))
-  return { layer: keep('layer'), door: keep('door'), cycle: cycle.sort() }
+  return { layer: keep('layer'), door: keep('door'), table: keep('table'), cycle: cycle.sort() }
 }
 
 /** Why the baseline may not list an import past a front door (decision 0032 point 1): fix the import instead. */

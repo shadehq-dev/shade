@@ -5,7 +5,7 @@ front doors; point 7, inverting a dependency; points 8 and 9, the architecture t
 [0010](0010-services-shade-gives-plugins.md) (point 2, dormant until used; point 23, health per plugin). Once
 accepted, it amends [0004](0004-the-code-and-the-api.md) (points 6, 8 and 9, and a point on tables, the feature
 manifest and the switch) and [0019](0019-errors-alerts-and-security-testing.md) (point 7, a health rule for features)
-in the pull requests that build it. Status of the build: point 1 built (11 November 2026); the rest is not built yet.
+in the pull requests that build it. Status of the build: point 1 built and the check of point 2 built with its baseline (11 November 2026); the rest is not built yet.
 
 ## Context
 Core's parts live in `shade/features/<name>/` and are entered through front doors (`index.ts`, `server/index.ts`,
@@ -132,6 +132,12 @@ plugin the sandbox's watchdog stops is switched off (`stopUntrustedPlugin`, audi
   baseline lists a door line or the code has a finding past a front door, and `pnpm architecture:baseline` (with or
   without `--init`) refuses to run while there is one and never writes door lines. `layer` and `cycle` keep
   their rules (they only shrink).
+
+## As built: point 2, the check (11 November 2026)
+- `scripts/architecture/tables.ts`: a table belongs to the part whose `*.sql.ts` declares it (`export const x = pgTable(...)`); parts are the map's (each feature, `fields`, `kernel`). The kernel's tables (`team_members`, `custom_roles` in `kernel/identity/identity.sql.ts`, `idempotency_keys` in `kernel/protection/protection.sql.ts`) are the kernel's as declared: nothing moved, so the team's own services are findings for `teamMembers` and `customRoles` until the tables move or the team's services become the only readers. Features importing kernel tables count like any other part's.
+- An import of a table by name in a file that is no `*.sql.ts` is a finding when the table is another part's, however it is reached: the name is followed through `export … from`, `export *` and import-then-export to the file that declares it. A foreign key in a `*.sql.ts` and importing from `exports/tables.ts` (`TABLE_GATHERERS` in `map.ts`) are allowed; the plugin SDK now takes its tables from there. An import the layer check already refuses (the kernel importing a feature's table) is not repeated. Re-exports of tables by front doors are not findings yet.
+- `baseline.json` has a `table` section, one line per import (`file -> table (owner)`): 40 lines in 33 files, written with `--init` once. It only shrinks: the test fails for a finding not listed and for a listed one that is gone; `pnpm architecture:baseline` removes fixed lines and adds none.
+- Not built: the owner's list of tables that may be referenced and front doors that stop exporting the others (they need the feature manifest, point 4), and the service calls that empty the baseline.
 
 ## Revisit when
 - A feature needs another's table for a report that can't be answered through services without a measured cost.

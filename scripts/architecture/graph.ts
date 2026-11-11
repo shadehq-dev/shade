@@ -41,7 +41,7 @@ function walk(dir: string, root: string, out: string[]): void {
 }
 
 /** The TypeScript a file holds: itself, a Vue file's `<script>` blocks, an Astro file's frontmatter and scripts. */
-function scriptOf(file: string, text: string): string {
+export function scriptOf(file: string, text: string): string {
   if (file.endsWith('.ts')) return text
   const parts: string[] = []
   if (file.endsWith('.astro')) {
@@ -75,7 +75,7 @@ export function importsIn(source: string): { specifier: string, typeOnly: boolea
 }
 
 /** A specifier as a file in `files`, or null when it points outside the graph (another package, a missing file). */
-function resolveIn(files: Set<string>, from: string, specifier: string): string | null {
+export function resolveIn(files: Set<string>, from: string, specifier: string): string | null {
   let base: string
   if (specifier.startsWith('.')) base = posix.normalize(posix.join(posix.dirname(from), specifier))
   else if (specifier.startsWith('@shadestack/plugin-sdk/')) base = `plugin-sdk/${specifier.slice('@shadestack/plugin-sdk/'.length)}`
@@ -83,6 +83,9 @@ function resolveIn(files: Set<string>, from: string, specifier: string): string 
   for (const candidate of [base, `${base}.ts`, `${base}/index.ts`]) if (files.has(candidate)) return candidate
   return null
 }
+
+/** Reads a file of the folder `root` (paths as in the graph), for the checks that look inside files. */
+export const fileReader = (root: string) => (file: string): string => scriptOf(file, readFileSync(join(root, file), 'utf8'))
 
 /** Reads the graph of the folder `root` (SHADE's `shade/`). */
 export function readGraph(root: string): Graph {
