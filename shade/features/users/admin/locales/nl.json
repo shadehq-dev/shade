@@ -64,7 +64,8 @@
       "given": "Rol gegeven",
       "taken": "Rol afgenomen",
       "failed": "De rollen konden niet worden gewijzigd",
-      "noPlugins": "Geen geïnstalleerde plugin heeft gebruikersrollen."
+      "noPlugins": "Geen geïnstalleerde plugin heeft gebruikersrollen.",
+      "id": "Rol-id: {id}"
     },
     "errors": {
       "noUserRole": "De plugin {plugin} heeft geen gebruikersrol \"{role}\"",

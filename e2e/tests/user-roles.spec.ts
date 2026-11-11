@@ -49,12 +49,12 @@ test('an admin gives and takes a user’s role on the user’s screen; the plugi
     const dialog = page.getByRole('dialog', { name: 'Roles of Hanna Helper' })
     await expect(dialog.getByText('No roles.')).toBeVisible()
     await dialog.getByTestId('user-role-select').click()
-    await page.getByRole('option', { name: 'user-probe:keeper' }).click()
+    await page.getByRole('option', { name: 'User probe: Keeper' }).click()
     // A role whose members give roles says so: giving it raises a security alert.
-    await expect(dialog.getByText('Members of this role may give others these roles themselves: user-probe:helper')).toBeVisible()
+    await expect(dialog.getByText('Members of this role may give others these roles themselves: User probe: Helper')).toBeVisible()
     await dialog.getByTestId('user-role-select').click()
-    await page.getByRole('option', { name: 'user-probe:helper' }).click()
-    await expect(dialog.getByText('Members may: user-probe.tasks.read')).toBeVisible()
+    await page.getByRole('option', { name: 'User probe: Helper' }).click()
+    await expect(dialog.getByText('Members may: Tasks read')).toBeVisible()
     await dialog.getByTestId('user-role-scope').click()
     await page.getByRole('option', { name: place }).click()
     await dialog.getByRole('button', { name: 'Give role' }).click()
@@ -66,7 +66,7 @@ test('an admin gives and takes a user’s role on the user’s screen; the plugi
     expect(tasks.status()).toBe(200)
     expect((await tasks.json() as { text: string }[]).map(task => task.text)).toEqual([`${place}: sweep the floor`])
 
-    await dialog.getByRole('button', { name: 'Take away user-probe:helper' }).click()
+    await dialog.getByRole('button', { name: 'Take away User probe: Helper' }).click()
     await expect(page.getByText('Role taken away').first()).toBeVisible()
     await expect(dialog.getByText('No roles.')).toBeVisible()
     // The same session, refused on its next request.
@@ -84,7 +84,7 @@ test('an admin gives and takes a user’s role on the user’s screen; the plugi
     await row.getByRole('button', { name: 'Actions for Hanna Helper' }).click()
     await page.getByRole('menuitem', { name: 'Roles' }).click()
     await expect(dialog.getByTestId('user-role-user-probe:keeper')).toContainText('The plugin changed this role: it gives nothing now')
-    await dialog.getByRole('button', { name: 'Take away user-probe:keeper' }).click()
+    await dialog.getByRole('button', { name: 'Take away User probe: Keeper' }).click()
     await expect(dialog.getByText('No roles.')).toBeVisible()
   } finally {
     await visitor.dispose()

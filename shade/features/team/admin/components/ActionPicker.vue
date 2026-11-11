@@ -9,8 +9,7 @@ const props = defineProps<{
 }>()
 const selected = defineModel<string[]>({ required: true })
 
-const { t, te } = useI18n()
-const collections = computed(() => useCollections().bySlug)
+const nameOf = useActionLabel()
 
 interface Group {
   key: string
@@ -18,26 +17,13 @@ interface Group {
   actions: { action: string, label: string }[]
 }
 
-const verbLabel = (verb: string) => (te(`team.customRoles.verbs.${verb}`) ? t(`team.customRoles.verbs.${verb}`) : verb)
-
+/** One group per area (Media, each collection, each plugin), each action named by what it allows (`useActionLabel`). */
 const groups = computed<Group[]>(() => {
   const map = new Map<string, Group>()
   for (const action of props.actions) {
-    const parts = action.split('.')
-    let key: string
-    let label: string
-    let verb: string
-    if (parts[0] === 'collections' && parts.length === 3) {
-      key = `collections.${parts[1]}`
-      label = collections.value.get(parts[1]!)?.labels.plural ?? parts[1]!
-      verb = parts[2]!
-    } else {
-      key = parts[0]!
-      label = te(`team.customRoles.areas.${key}`) ? t(`team.customRoles.areas.${key}`) : key
-      verb = parts.slice(1).join('.')
-    }
-    if (!map.has(key)) map.set(key, { key, label, actions: [] })
-    map.get(key)!.actions.push({ action, label: verbLabel(verb) })
+    const name = nameOf(action)
+    if (!map.has(name.area)) map.set(name.area, { key: name.area, label: name.areaLabel, actions: [] })
+    map.get(name.area)!.actions.push({ action, label: name.verbLabel })
   }
   return [...map.values()]
 })

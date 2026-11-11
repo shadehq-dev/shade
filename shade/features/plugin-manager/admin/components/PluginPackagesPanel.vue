@@ -162,9 +162,10 @@ const { busy: restarting, run: restart } = useApiAction(async () => {
       >
     </div>
 
-    <p v-if="!settings.trustedKeys.length" class="text-sm text-muted">
-      {{ t('pluginManager.packages.noKeys') }}
-    </p>
+    <div v-if="!settings.trustedKeys.length" class="text-sm text-muted">
+      <p>{{ t('pluginManager.packages.noKeys') }}</p>
+      <TechnicalDetails>{{ t('pluginManager.packages.noKeysTechnical') }}</TechnicalDetails>
+    </div>
 
     <UAlert
       v-if="data.restartPending"

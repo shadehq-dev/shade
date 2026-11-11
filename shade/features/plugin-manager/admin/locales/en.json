@@ -122,7 +122,7 @@
       "title": "Trusted plugins",
       "help": "Server packages signed with a key this instance trusts, such as SHADE's own plugins and those made for you. They run like SHADE itself, and take effect after a restart.",
       "install": "Install a server package",
-      "noKeys": "No trusted keys are set up for this instance (SHADE_TRUSTED_PLUGIN_KEYS), so no server package can be installed.",
+      "noKeys": "No trusted keys are set up for this instance, so no server package can be installed. Ask whoever runs this instance to add one.",
       "tooLarge": "The server package is larger than 10 MB",
       "notAPackage": "This is not a SHADE server package",
       "installed": "{name} is installed. It runs after a restart.",
@@ -200,7 +200,8 @@
       },
       "approvedBy": "Approved by {name} on {date}",
       "approvedByUnknown": "Approved on {date}",
-      "revoked": "Approval revoked"
+      "revoked": "Approval revoked",
+      "noKeysTechnical": "Trusted keys are set in SHADE_TRUSTED_PLUGIN_KEYS."
     },
     "none": "No plugins are installed yet.",
     "trust": {

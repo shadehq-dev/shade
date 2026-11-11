@@ -10,7 +10,7 @@ import type { User } from '../../shared/users'
 const props = defineProps<{ user: User }>()
 const open = defineModel<boolean>('open', { required: true })
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const toast = useToast()
 
 const { data: options } = await useFetch<UserRoleOption[]>('/api/users/roles', { default: () => [] })
@@ -22,7 +22,20 @@ const chosen = computed(() => options.value.find(option => option.role === role.
 watch(role, () => {
   scope.value = undefined
 })
-const roleItems = computed(() => options.value.map(option => ({ label: option.role, value: option.role })))
+// Roles and abilities by the names their plugin gives them, never by their ids (UI review 5c).
+const camelOf = (plugin: string) => plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())
+const textOr = (key: string, fallback: string) => (te(key) ? t(key) : fallback)
+/** "Appointments: Staff": the plugin's title and its own name for the role (`<camelName>.userRoles.<role>`), or words. */
+function roleLabel(id: string): string {
+  const [plugin = '', role = ''] = id.split(':')
+  return `${textOr(`${camelOf(plugin)}.plugin.title`, actionWords(plugin))}: ${textOr(`${camelOf(plugin)}.userRoles.${role}`, actionWords(role))}`
+}
+/** "View bookings": what a role lets its members do, in the plugin's own words (`<camelName>.abilities.<rest>`), or words. */
+function abilityLabel(id: string): string {
+  const [plugin = '', ...rest] = id.split('.')
+  return textOr(`${camelOf(plugin)}.abilities.${rest.join('.')}`, actionWords(rest.join('.')))
+}
+const roleItems = computed(() => options.value.map(option => ({ label: roleLabel(option.role), value: option.role })))
 const scopeItems = computed(() => (chosen.value?.scopes ?? []).map(row => ({ label: row.label, value: row.id })))
 const canGive = computed(() => !!chosen.value && (!chosen.value.scope || !!scope.value))
 
@@ -68,7 +81,7 @@ const givenBy = (membership: UserMembership) => membership.givenBy
           >
             <div class="min-w-0">
               <p class="font-medium">
-                <code>{{ membership.role }}</code>
+                <span :title="t('users.roles.id', { id: membership.role })">{{ roleLabel(membership.role) }}</span>
                 <span v-if="membership.scope"> · {{ membership.scopeLabel ?? membership.scope }}</span>
                 <UBadge
                   v-if="!membership.known"
@@ -97,8 +110,8 @@ const givenBy = (membership: UserMembership) => membership.givenBy
               variant="ghost"
               size="sm"
               icon="i-lucide-x"
-              :aria-label="t('users.roles.take', { role: membership.role })"
-              :title="t('users.roles.take', { role: membership.role })"
+              :aria-label="t('users.roles.take', { role: roleLabel(membership.role) })"
+              :title="t('users.roles.take', { role: roleLabel(membership.role) })"
               @click="take(membership)"
             />
           </li>
@@ -116,14 +129,14 @@ const givenBy = (membership: UserMembership) => membership.givenBy
           </UFormField>
           <template v-if="chosen">
             <p class="text-xs text-muted">
-              {{ chosen.abilities.length ? t('users.roles.abilities', { abilities: chosen.abilities.join(', ') }) : t('users.roles.noAbilities') }}
+              {{ chosen.abilities.length ? t('users.roles.abilities', { abilities: chosen.abilities.map(abilityLabel).join(', ') }) : t('users.roles.noAbilities') }}
             </p>
             <UAlert
               v-if="chosen.canGive.length"
               color="warning"
               variant="subtle"
               icon="i-lucide-shield-alert"
-              :description="t('users.roles.canGive', { roles: chosen.canGive.join(', ') })"
+              :description="t('users.roles.canGive', { roles: chosen.canGive.map(roleLabel).join(', ') })"
             />
             <UFormField v-if="chosen.scope" :label="t('users.roles.scope', { scope: chosen.scope })">
               <USelect

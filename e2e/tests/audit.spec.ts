@@ -34,7 +34,7 @@ test('filters the audit log by person, action and day', async ({ page }) => {
 
   // The action: only what was recorded so far is offered.
   await page.getByRole('button', { name: 'Action' }).click()
-  await page.getByRole('option', { name: 'collections.entry-probe-posts.create', exact: true }).click()
+  await page.getByRole('option', { name: 'Posts: Create', exact: true }).click()
   await expect(row).toHaveCount(1)
   await expect(page.getByRole('row').filter({ hasText: 'Signed in' })).toHaveCount(0)
 

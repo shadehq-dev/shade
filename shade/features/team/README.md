@@ -277,8 +277,8 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
     `Authorization` header: auth and account, team, tokens, roles, services, users, plugin packages and approvals.
     `contextFromSession` (`http/middleware/auth.ts`) reads no cookie when an `Authorization` header is there and
     refuses a request with both; the plugins' session routes take it too (`controllers/plugins.ts`);
-  - admin: the kind *Automation*, the `ActionPicker` component (shared with the Roles screen) and the action count
-    in the list.
+  - admin: the kind *Automation*, the `ActionPicker` component (shared with the Roles screen; it names actions with
+    the shell's `useActionLabel`, never by their ids) and the action count in the list, each action's name on hover.
 - **Site**: `SHADE_API_TOKEN` (a build token) in `.env.example`, `site/astro.config.mjs`, `site/src/lib/shade.ts`.
 - **Data tokens** (decision 0017):
   - kind `data` and `TokenGrants` (collection slug → `read` | `write`) in `shared/auth.ts`; `api_tokens.grants`. `createApiToken` requires grants for data tokens (existing collections, not

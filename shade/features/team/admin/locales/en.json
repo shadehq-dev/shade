@@ -264,32 +264,6 @@
       "deleteTitle": "Delete {name}?",
       "deleteDescription": "Only a role nobody has can be deleted.",
       "deleteFailed": "Could not delete the role",
-      "areas": {
-        "content": "Content (published content and shared parts: layout, settings, statistics)",
-        "media": "Media",
-        "theme": "Theme",
-        "settings": "Settings",
-        "rebuild": "Rebuilds",
-        "build": "Builds",
-        "redirects": "Redirects",
-        "releases": "Releases",
-        "plugins": "Plugins",
-        "audit": "Audit log",
-        "errors": "Error log",
-        "private": "Personal data",
-        "email": "Email"
-      },
-      "verbs": {
-        "read": "View",
-        "create": "Create",
-        "update": "Edit",
-        "publish": "Publish",
-        "delete": "Delete",
-        "upload": "Upload",
-        "trigger": "Rebuild now",
-        "report": "Report builds (build token)",
-        "manage": "Manage"
-      },
       "deleted": "{name} deleted"
     },
     "errors": {
