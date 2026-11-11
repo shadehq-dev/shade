@@ -29,6 +29,47 @@
       "to": "Tot en met",
       "clear": "Filters wissen",
       "englishNote": "Samenvattingen worden in het Engels vastgelegd."
+    },
+    "export": {
+      "label": "Exporteren",
+      "title": "De auditlog exporteren",
+      "format": "Formaat",
+      "csv": "CSV",
+      "csvHelp": "Voor mensen en spreadsheets.",
+      "ndjson": "NDJSON",
+      "ndjsonHelp": "Voor tools zoals een SIEM: één regel per item, als JSON.",
+      "daysRequired": "Kies de eerste en de laatste dag.",
+      "daysOrder": "De laatste dag ligt vóór de eerste.",
+      "daysTooMany": "Een export beslaat hoogstens {count} dagen.",
+      "withFilters": "De filters persoon, actie, via en zoeken op het scherm gelden ook.",
+      "allEntries": "Alle items van deze dagen, oudste eerst.",
+      "personalData": "Dit bestand bevat persoonsgegevens. Bewaar het even zorgvuldig als de auditlog en verwijder het als je het niet meer nodig hebt.",
+      "seen": "Elke export staat in de auditlog, met de SHA-256 van het bestand, en wordt naar elke beheerder gemaild. Er loopt één export tegelijk, en hoogstens tien per dag.",
+      "loading": "Laden…",
+      "needsSecondFactor": "Voor het exporteren van de auditlog is tweestapsverificatie of een passkey nodig. Stel er eerst een in op je accountpagina.",
+      "accountPage": "Accountpagina",
+      "reauthenticate": "Opnieuw aanmelden",
+      "password": "Wachtwoord",
+      "code": "Code voor tweestapsverificatie",
+      "passkey": "Je bevestigt met je passkey nadat je op Exporteren drukt.",
+      "usePasskey": "Gebruik een passkey",
+      "useCode": "Gebruik een code",
+      "confirm": "Exporteren",
+      "passkeyFailed": "De passkey heeft niet bevestigd",
+      "failed": "Kon de auditlog niet exporteren",
+      "hashMismatch": "Het bestand dat aankwam is niet het bestand dat is geëxporteerd. Probeer het opnieuw.",
+      "done": "{file} opgeslagen: {count} items.",
+      "sha256": "De SHA-256 van het bestand",
+      "doneHelp": "Dezelfde hash en hetzelfde aantal staan in de auditlog en in de e-mail aan elke beheerder. Wie het bestand krijgt, kan het daarmee controleren.",
+      "close": "Sluiten",
+      "errors": {
+        "needsSecondFactor": "Stel tweestapsverificatie of een passkey in op je accountpagina voordat je de auditlog exporteert",
+        "confirmationLapsed": "Meld je opnieuw aan om te exporteren: die bevestiging is gebruikt, verlopen of hoort bij een andere sessie",
+        "running": "Er loopt al een export van de auditlog. Probeer het opnieuw als die klaar is.",
+        "perDay": "De auditlog kan hoogstens {count} keer per dag worden geëxporteerd. Probeer het morgen opnieuw.",
+        "daysOrder": "De laatste dag ligt vóór de eerste",
+        "tooManyDays": "Een export beslaat hoogstens 366 dagen"
+      }
     }
   }
 }

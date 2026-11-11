@@ -79,7 +79,7 @@ names keep the words they were written with.
 | [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Accepted; built |
 | [0044](0044-instance-export-and-wordpress-import.md) | Exporting an instance, and importing from WordPress | Accepted |
 | [0045](0045-usage-limits-per-instance.md) | Usage limits per instance | Accepted |
-| [0046](0046-exporting-the-audit-log.md) | Exporting the audit log | Accepted |
+| [0046](0046-exporting-the-audit-log.md) | Exporting the audit log | Accepted; built |
 | [0047](0047-circuit-breakers-for-outside-services.md) | Circuit breakers for outside services | Accepted |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the

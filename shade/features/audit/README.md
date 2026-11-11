@@ -10,11 +10,30 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
 - **Code:** `shade/features/audit/`
   - `server/audit.sql.ts` — table `audit_log`; `via` uses the `via` enum from `kernel/identity/identity.sql.ts`, and `actor_id` refers to its `team_members` table: audit uses no team code.
   - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,
-    `SYSTEM_ACTOR_ID`, `AuditInput`.
+    `SYSTEM_ACTOR_ID`, `AuditInput`; `screenFilter` (the screen's filters as a condition, which the export shares) and
+    `toAuditEntry`.
+  - `server/export.ts` — the file of an export (decision 0046): `writeAuditExport(db, query, format, counted?)` reads by
+    keyset (`created_at`, `id`, the cursor kept to the microsecond) in pages of `AUDIT_EXPORT_PAGE`, oldest first, and
+    writes CSV (byte order mark, RFC 4180, CRLF, `csvCell` puts `'` before a leading `=`, `+`, `-`, `@`, tab or carriage
+    return) or NDJSON, the fields in `AUDIT_EXPORT_FIELDS` order; `earliestAuditDay(db)`. No actor: the team's service
+    checks first.
   - `server/search.ts` — what other parts ask the log (decision 0032 point 2): `countAuditEntries`, `findAuditEntries`, `findAuditSubjects` with an `AuditFilter` described as data, and `purgeAuditLog` (retention's).
-  - `shared/audit.ts` — `AuditEntry`, `AuditQuery` and `AuditAction` (Zod), exported via `@shadestack/core/schema`.
+  - `shared/audit.ts` — `AuditEntry`, `AuditQuery` and `AuditAction` (Zod), exported via `@shadestack/core/schema`;
+    the export's `AuditExportQuery` (the screen's filters, days required, at most `AUDIT_EXPORT_MAX_DAYS`),
+    `AuditExportFormat`, `ConfirmAuditExportInput`, `AuditExportInput` and `AuditExportFactors`.
+  - Exporting (decision 0046) is the team's service, since it signs in again and emails the admins, which the audit
+    part may not use: `shade/features/team/server/audit-export.ts` (`auditExportFactors`, `auditExportPasskeyOptions`,
+    `confirmAuditExport`: a five-minute ticket for one session, format and filters; `startAuditExport`: the ticket
+    taken, a lease `audit.export` for one at a time, ten a day, the file read twice in one `repeatable read` snapshot,
+    audited and emailed with its count, size and SHA-256 before the first byte, the body's hash checked at its end).
+    Action `audit.export`: the admin role only, in `AUTOMATION_FORBIDDEN_ACTIONS` and `MCP_FORBIDDEN_ACTIONS`; `audit.`
+    is already in `PLUGIN_FORBIDDEN_PREFIXES` and the admin-only prefixes of custom roles.
+  - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`, which fetches
+    the file, checks its SHA-256 in the browser against `x-shade-sha256`, saves it and shows the hash.
 - **API:** `GET /api/audit` and `GET /api/audit/actions` in `apps/api/src/http/controllers/team.ts` (session
-  routes; admin role).
+  routes; admin role). Exporting: `GET /api/audit/export/factors`, `POST /api/audit/export/options` (a passkey
+  challenge), `POST /api/audit/export/confirm` and `POST /api/audit/export` (the file, with `content-length`,
+  `x-shade-sha256` and `x-shade-entries`), session only.
 - **Writing an entry:** call `recordAudit(tx, ctx, { action, targetType, targetId?, summary, meta? })` inside the
   service's transaction, after the write. Use an action name from `shade/kernel/actions.ts` where one fits, and a
 distinct `<area>.<verb>` for an event that is not a permission (`collections.<slug>.unpublish`, `payments.refund`);
@@ -38,6 +57,12 @@ Postgres integration tests, and one Playwright test:
   target; the day filters, the list of recorded actions, a malformed action refused; the publish note.
 - `plugins/commerce/server/service.test.ts` — an expired order recorded by the schedule.
 - `e2e/tests/audit.spec.ts` — the screen's person, action and day filters.
+- `shade/test/features/audit/server/export.test.ts` — the CSV cell rule and quoting, the fields' order, the export's
+  days, every entry read once across pages with ties in the same microsecond.
+- `shade/test/features/team/server/audit-export.test.ts` — who may export, signing in again, the ticket, the file and
+  its audit entry (count, size, SHA-256, filters, IP only hashed), the export's own entry left out of its file, one at
+  a time, ten a day; `apps/api/test/http/controllers/team.audit-export.test.ts` — the routes and their headers;
+  `e2e/tests/audit-export.spec.ts` — the dialog, the hash checked in the browser.
 - `shade/features/team/server/team.test.ts` — sign-in audited once with the user as actor, its IP only hashed;
   sign-out audited once with the user's name; `team.manage` entries never contain the password; editors get FORBIDDEN
   on `listAudit`; filters (`via: 'cli'`, search), system actor stored as `actorId: null, actorName: 'CLI'`,
@@ -108,4 +133,5 @@ Facts the guide used to give, kept here for developers.
   commerce `commerce-order` (checkout meta total), `commerce.stock.manage` target `commerce-stock` (`target_id` = SKU);
   `commerce.orders.expire` via `cli`, system actor; refund reason in `meta.reason`; `errors.resolve`/`errors.reopen`
   target `error` (meta source, count); `errors.alert` target `alert` (meta rule, count); alert rules `settings.update`
-  target `service` `alerts` (meta `changed`). `team.manage` tests check the password is absent from entries.
+  target `service` `alerts` (meta `changed`); `audit.export` target `audit_log`, no `target_id` (meta `format`, `query`,
+  `entries`, `bytes`, `sha256`, `ipHash`). `team.manage` tests check the password is absent from entries.

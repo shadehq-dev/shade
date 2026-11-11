@@ -91,6 +91,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The audit log.
   api.get('/audit', team.audit)
     .get('/audit/actions', team.auditActions)
+  // Exporting it (decision 0046): admins, signed in again; session only, never a token.
+  personal.get('/audit/export/factors', team.auditExportFactorsOf)
+    .post('/audit/export/options', team.auditExportPasskey)
+    .post('/audit/export/confirm', team.confirmExport)
+    .post('/audit/export', team.exportAudit)
 
   // Custom roles (decision 0006).
   personal.get('/roles', roles.index)
