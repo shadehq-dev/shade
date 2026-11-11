@@ -3,8 +3,8 @@ import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
-import type { HookRunner } from '../../../kernel/hooks.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { deferredContext } from './deferred.ts'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { reasonOf } from './failure-reason.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -299,14 +299,13 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
   const release = await rowOf(ctx, id)
   assertOpen(release)
 
-  const rebuilds: [string, string | null | undefined][] = []
-  const hooks: Parameters<HookRunner['run']>[] = []
   const failures: { path: string, message: string }[] = []
   const itemNote = `Release "${release.name}"${note ? `: ${note}` : ''}`
   const itemsOf = (db: DbOrTx) => db.select().from(releaseItems).where(eq(releaseItems.releaseId, id)).orderBy(asc(releaseItems.addedAt))
   const fingerprint = (items: readonly ItemRow[]) => JSON.stringify(items.map(item => [item.id, item.action, item.versionId]).sort())
   const before = await itemsOf(ctx.db)
   const prechecked = await precheckItems(ctx, before)
+  let flush = async () => {}
   try {
     await ctx.db.transaction(async (tx) => {
       const [locked] = await tx.select().from(releasesTable).where(eq(releasesTable.id, id)).for('update')
@@ -318,12 +317,9 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
       if (fingerprint(items) !== fingerprint(before)) throw conflict({ key: 'publishing.errors.releaseChanged' }, 'The release changed while its items were being checked: publish it again')
 
       // The publish services run on this transaction (theirs become savepoints); rebuilds and hooks wait for the commit.
-      // Without spreading: the context's lazy parts stay lazy.
-      const inner = Object.create(ctx, {
-        db: { value: tx as unknown as Database },
-        rebuild: { value: { request: (reason: string, actorId?: string | null) => void rebuilds.push([reason, actorId]), flush: async () => {} } },
-        hooks: { value: { run: async (...args: Parameters<HookRunner['run']>) => void hooks.push(args) } }
-      }) as ServiceContext
+      const deferred = deferredContext(ctx, tx)
+      flush = deferred.flush
+      const inner = deferred.inner
       for (const item of items) {
         try {
           await runItem(inner, item, itemNote, prechecked)
@@ -343,7 +339,6 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
     if (failures.length) await ctx.db.update(releasesTable).set({ error: failures.map(failure => failure.message).join('\n').slice(0, 2000) }).where(eq(releasesTable.id, id))
     throw error
   }
-  for (const [reason, actorId] of rebuilds) ctx.rebuild.request(reason, actorId)
-  for (const [, name, payload] of hooks) await ctx.hooks.run(ctx, name, payload as never)
+  await flush()
   return getRelease(ctx, id)
 }

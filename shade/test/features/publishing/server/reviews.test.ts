@@ -83,6 +83,18 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     await expect(approveReview(asReviewer(), request.id)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
+  it('approves and publishes together: a withdrawal in between leaves neither half done (state machines S1)', async () => {
+    const page = await createPage(asWriter(), { title: 'Prices', slug: 'prices' })
+    const request = await submitForReview(asWriter(), { collection: PAGES, id: page.id })
+    // The writer withdraws at the moment the publish's hooks run.
+    const reviewing = Object.defineProperty(asReviewer(), 'hooks', { value: { run: async () => void await withdrawReview(asWriter(), request.id).catch(() => {}) } })
+    await approveReview(reviewing, request.id).catch(() => {})
+    const [row] = await test.db.select().from(tables.reviewRequests)
+    const published = (await getPage(asReviewer(), page.id)).publishedVersionId
+    // Approved and live, or withdrawn and not live: never live under a withdrawn request.
+    expect(row!.status === 'approved' ? !!published : !published).toBe(true)
+  })
+
   it('sends back with a comment, which the writer sees; resubmitting replaces a pending request', async () => {
     const page = await createPage(asWriter(), { title: 'Prices', slug: 'prices' })
     await expect(sendBackReview(asReviewer(), (await submitForReview(asWriter(), { collection: PAGES, id: page.id })).id, { comment: '' })).rejects.toMatchObject({ code: 'VALIDATION' })

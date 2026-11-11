@@ -99,7 +99,14 @@ async function copyToken() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('services.approval.modalTitle', { name: service.name })" :ui="{ content: 'sm:max-w-2xl' }">
+  <!-- While it approves it stays open: closed, the answer (a token to copy) would have nowhere to go. -->
+  <UModal
+    v-model:open="open"
+    :title="t('services.approval.modalTitle', { name: service.name })"
+    :dismissible="!busy"
+    :close="!busy"
+    :ui="{ content: 'sm:max-w-2xl' }"
+  >
     <template #body>
       <div v-if="token" class="flex flex-col gap-4 text-sm" data-testid="service-token">
         <UAlert
@@ -282,6 +289,7 @@ async function copyToken() {
             color="neutral"
             variant="ghost"
             :label="t('common.actions.cancel')"
+            :disabled="busy"
             @click="open = false"
           />
           <UButton

@@ -133,6 +133,21 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ key: 'reminder:1', outcome: 'done' }])
   })
 
+  it('keeps a job that replaces one already sent: the old one ending does not finish the new one (state machines S1)', async () => {
+    const clock = manualClock()
+    const ports = memoryCoordination(clock)
+    await enqueue(test.db, probe, { text: 'at nine' }, { key: 'reminder:1' })
+    expect(await relayOutbox(test.db, ports.queue)).toBe(1)
+    const [sent] = await test.db.select().from(tables.queueOutbox)
+    // Moved while the first is in flight: a new job, the sent one finished as replaced.
+    await enqueue(test.db, probe, { text: 'at ten' }, { key: 'reminder:1', runAt: new Date(Date.now() + 3600_000) })
+    expect(await waiting()).toEqual([{ text: 'at ten' }])
+    // The first one ends: it leaves the new job alone.
+    await settleJob(test.db, { id: 'old', queue: 'test.probe', attempt: 1, enqueuedAt: Date.now(), payload: { outbox: sent!.id, data: { text: 'at nine' } } })
+    expect(await waiting()).toEqual([{ text: 'at ten' }])
+    expect((await test.db.select().from(tables.queueOutbox)).find(row => row.id === sent!.id)).toMatchObject({ outcome: 'replaced', payload: {} })
+  })
+
   it('purges finished jobs after 7 days, never waiting ones (decision 0026)', async () => {
     await enqueue(test.db, probe, { text: 'old' })
     await runQueuedJobs(ctx())

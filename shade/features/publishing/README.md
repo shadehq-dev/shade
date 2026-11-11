@@ -77,8 +77,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - service: `server/reviews.ts`. `submitForReview` (update permission; supersedes a pending request),
     `listReviewRequests`, `getReviewQueue` (pending requests the actor may publish, plus the pending AI changes:
     the ai part sits above publishing, so it registers `listAiChanges` with `registerPendingAiChanges`),
-    `countReviewQueue`, `approveReview` (publishes the submitted version through `publishPage` /
-    `publishEntry`), `sendBackReview`, `withdrawReview` (the submitter or a publisher). Audit `reviews.*`;
+    `countReviewQueue`, `approveReview` (approves and publishes the submitted version in one transaction, through
+    `deferredContext` as a release publishes its items: a request withdrawn meanwhile is refused, never left live
+    under a withdrawn request), `sendBackReview`, `withdrawReview` (the submitter or a publisher). Audit `reviews.*`;
   - API: `GET /api/reviews`, `GET /api/reviews/count`, `GET /api/reviews/for?collection=&id=`, `POST /api/reviews`,
     `POST /api/reviews/:id/approve|send-back|withdraw` (`controllers/reviews.ts`);
   - admin: `admin/pages/reviews.vue` (the queue, with the AI changes' comparison `diffEntryData` +
