@@ -216,6 +216,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     quiet.mockRestore()
   })
 
+  it('leaves a plugin out whose process does not start, and still starts the others (state machines S1)', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const other = new SandboxHost({ db: test.db, hooks: noopHooks, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000 })
+    try {
+      // Code workerd can't load: its process exits before it answers.
+      await other.sync([{ name: 'broken', code: 'export default {' }, { name: 'counter', code: CODE }])
+      expect(other.plugins).toEqual(['counter'])
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining('the broken plugin did not start'))
+    } finally {
+      await other.close()
+      quiet.mockRestore()
+    }
+  }, 60_000)
+
   it('stops the plugin when it is no longer on', async () => {
     await host.sync([])
     expect(host.plugins).toEqual([])

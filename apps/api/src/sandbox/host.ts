@@ -226,7 +226,12 @@ export class SandboxHost implements SandboxCaller {
     if (starting.length) await this.startBridge()
     for (const plugin of starting) {
       const at = Date.now()
-      await this.startOne(plugin)
+      try {
+        await this.startOne(plugin)
+      } catch (error) {
+        // Not left registered: the next change starts it again (a plugin in the map counts as running).
+        console.error(error instanceof Error ? error.message : error)
+      }
       startMs[plugin.name] = Date.now() - at
     }
     this.watch()
@@ -253,16 +258,24 @@ export class SandboxHost implements SandboxCaller {
     child.stdout?.on('data', log)
     child.stderr?.on('data', log)
     const running: Running = { name: plugin.name, code: plugin.code, port, token, inbound, process: child, dir, samples: [] }
-    child.on('exit', (code) => {
-      if (this.running.get(plugin.name) === running) {
-        console.error(`[sandbox] the ${plugin.name} plugin stopped (${code}); it is unavailable until the next change`)
-        this.running.delete(plugin.name)
-        rmSync(dir, { recursive: true, force: true })
-        this.options.onCrash?.(plugin.name, code)
-      }
-    })
+    const gone = (code: number | null, why: string) => {
+      if (this.running.get(plugin.name) !== running) return
+      console.error(`[sandbox] the ${plugin.name} plugin ${why}; it is unavailable until the next change`)
+      this.running.delete(plugin.name)
+      rmSync(dir, { recursive: true, force: true })
+      this.options.onCrash?.(plugin.name, code)
+    }
+    child.on('exit', code => gone(code, `stopped (${code})`))
+    // Without this listener an error starting workerd (a missing binary) would be thrown at the whole API.
+    child.on('error', error => gone(null, `could not start (${error.message})`))
     this.running.set(plugin.name, running)
-    await this.waitUntilUp(running)
+    try {
+      await this.waitUntilUp(running)
+    } catch (error) {
+      // A process that never answered is stopped, not kept as if it ran.
+      if (this.running.get(plugin.name) === running) await this.stopOne(running)
+      throw error
+    }
   }
 
   private async waitUntilUp(running: Running): Promise<void> {

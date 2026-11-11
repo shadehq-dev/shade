@@ -90,7 +90,21 @@ test('approves a service after signing in again with a passkey, starts it with i
     await expect(confirm).toBeDisabled()
     await review.getByTestId('service-approval-name').fill(name)
     await expect(confirm).toBeEnabled()
+    // While it approves, the dialog stays: closed, the answer (a token without a host) would have nowhere to go.
+    let answer!: () => void
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    await admin.route('**/api/services/*/approve', async (route) => {
+      await held
+      await route.continue()
+    }, { times: 1 })
     await confirm.click()
+    await expect(confirm).toBeDisabled()
+    await admin.keyboard.press('Escape')
+    await expect(review).toBeVisible()
+    await expect(admin.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    answer()
 
     // With a host there is no token to copy: the dialog closes, and the host gets one at every start.
     await expect(toasts(admin).getByText(`${name} is approved. Start it: the host gives it its token.`, { exact: true })).toBeVisible()

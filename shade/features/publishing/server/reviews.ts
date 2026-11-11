@@ -6,11 +6,12 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, can, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { getEntry, lockLatestVersion, publishEntry, resolveModel, titleOf } from '../../entries/server/index.ts'
+import { getEntry, lockLatestVersion, precheckPublish, publishEntryPrechecked, resolveModel, titleOf } from '../../entries/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
 import type { AiChange } from '../shared/ai-changes.ts'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews.ts'
 import { teamMembers } from '../../team/server/index.ts'
+import { deferredContext } from './deferred.ts'
 import { reviewRequests } from './reviews.sql.ts'
 
 /*
@@ -148,15 +149,24 @@ export async function approveReview(ctx: ServiceContext, id: string, input: z.in
   const { comment } = parseInput(ApproveReviewInput, input)
   const row = await pendingRow(ctx, id)
   assertCan(ctx.actor, actionOn(row.collection, 'publish'))
-  const note = 'Approved review'
-  await publishEntry(ctx, row.collection, row.entryId, { versionId: row.versionId, note })
-  const [updated] = await ctx.db.transaction(async (tx) => {
-    const changed = await tx.update(reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: teamMemberIdOf(ctx), decidedAt: new Date() })
+  const publishing = { versionId: row.versionId, note: 'Approved review' }
+  // The slow checks (the website's accessibility check) before the transaction, as a release's.
+  const prechecked = await precheckPublish(ctx, row.collection, row.entryId, publishing)
+  let flush = async () => {}
+  const updated = await ctx.db.transaction(async (tx) => {
+    // Approved and published together, or neither: the request stays pending until this commits, and one withdrawn or
+    // decided meanwhile is refused here (state machines audit, S1).
+    const [changed] = await tx.update(reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: teamMemberIdOf(ctx), decidedAt: new Date() })
       .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
+    if (!changed) throw conflict({ key: 'publishing.errors.reviewDecided' }, 'This review request was already decided')
+    const deferred = deferredContext(ctx, tx)
+    flush = deferred.flush
+    await publishEntryPrechecked(deferred.inner, row.collection, row.entryId, publishing, prechecked)
     await recordAudit(tx, ctx, { action: 'reviews.approve', targetType: row.collection, targetId: row.entryId, summary: 'Approved and published a review request', meta: { reviewId: id, versionId: row.versionId, ...(comment ? { comment } : {}) } })
     return changed
   })
-  return requestOf(ctx, updated ?? row, await namesOf(ctx, [updated ?? row]))
+  await flush()
+  return requestOf(ctx, updated, await namesOf(ctx, [updated]))
 }
 
 /** Sends a review request back with a comment; nothing is published. Permission: publishing the item. Audit `reviews.send-back`. */

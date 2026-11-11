@@ -1,5 +1,5 @@
 import { createRegistry } from '../../../kernel/registry.ts'
-import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -93,11 +93,18 @@ const waitingWithKey = sql`${queueOutbox.finishedAt} is null and ${queueOutbox.k
 /**
  * Writes a job of `queue` with `data`, in the transaction of the change that asks for it (`tx`): it exists exactly
  * when the change commits. With `runAt` it waits until then; with `key` it replaces the job waiting under that key,
- * which runs again from the start (a job already in flight for it may still run once: handlers check their record).
+ * which runs again from the start (a job already in flight for it may still run once: handlers check their record; its
+ * row is finished as `replaced`, so it ends apart from the new one).
  * Call `announceJobs` after the commit, so the worker sends a job that is due at once. Its outbox id.
  */
 export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T, options: EnqueueOptions = {}): Promise<string> {
   const values = { queue: queue.name, payload: data as object, runAt: options.runAt ?? new Date(), key: options.key ?? null }
+  if (options.key !== undefined) {
+    // A job of this key already sent may still be running: its row is finished as replaced, so the new job gets a row
+    // of its own, which that job's ending (`finish`) can't mark done (state machines audit, S1).
+    await tx.update(queueOutbox).set({ finishedAt: new Date(), outcome: 'replaced', payload: {} })
+      .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, options.key), isNull(queueOutbox.finishedAt), isNotNull(queueOutbox.sentAt)))
+  }
   const insert = tx.insert(queueOutbox).values(values)
   const [row] = await (options.key === undefined
     ? insert
