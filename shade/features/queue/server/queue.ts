@@ -1,5 +1,5 @@
 import { createRegistry } from '../../../kernel/registry.ts'
-import { and, eq, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../../../kernel/log-context.ts'
 import { currentTraceParent, span } from '../../../kernel/trace.ts'
@@ -237,4 +237,21 @@ export async function queueBacklog(db: DbOrTx, now = new Date()): Promise<{ queu
     .where(and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now)))
     .groupBy(queueOutbox.queue)
   return rows.map(row => ({ queue: row.queue, waiting: row.waiting, oldestDueAt: new Date(row.oldest) }))
+}
+
+/** The feature a core queue belongs to (`forms.deliver` → `forms`); null for a queue that belongs to none. */
+export function featureOfQueue(queue: string): string | null {
+  return queues.get(queue)?.feature ?? null
+}
+
+/**
+ * How many jobs of a core feature's queues gave up since `since`: its health (decision 0032 point 6, as
+ * `failedJobsOf` is a plugin's). Bounded by the outbox's retention.
+ */
+export async function failedJobsOfFeature(db: DbOrTx, feature: string, since: Date): Promise<number> {
+  const names = queues.entries().filter(([, definition]) => definition.feature === feature).map(([name]) => name)
+  if (!names.length) return 0
+  const [row] = await db.select({ value: count() }).from(queueOutbox)
+    .where(and(inArray(queueOutbox.queue, names), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
+  return row?.value ?? 0
 }

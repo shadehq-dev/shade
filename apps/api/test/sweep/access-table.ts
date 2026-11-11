@@ -79,6 +79,7 @@ GET /api/email/settings                                            401       401
 GET /api/errors                                                    401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alert-rules                                        401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alerts                                             401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/features/health                                           401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/forms/:id/plugins                                         401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/forms/:id/submissions                                     401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/forms/:id/submissions.csv                                 401       401  200    403    401  401   401  401       401         401 401       403        200
@@ -268,6 +269,7 @@ POST /api/services/:name/revoke                                    401       401
 POST /api/services/:name/start                                     401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/services/:name/stop                                      401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/services/approve/options                                 401       401  403    403    401  401   401  401       401         401 401       401        200
+POST /api/settings/features/:name/resume                            401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/team                                                     401       401  403    403    401  401   401  401       401         401 401       401        201
 POST /api/team/:id/invite                                          401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/team/:id/reset-two-factor                                401       401  403    403    401  401   401  401       401         401 401       401        404

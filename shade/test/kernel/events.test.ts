@@ -43,6 +43,21 @@ describe('core events (decision 0004)', () => {
     }
   })
 
+  it('skips the listener of a paused feature too (decision 0032 point 6)', async () => {
+    const heard: string[] = []
+    onCoreEvent('test.happened', 'of-paused-forms', () => void heard.push('paused-forms'), { feature: 'forms' })
+    setFeatureSwitch([], ['forms'])
+    try {
+      await emitCoreEvent(ctx, 'test.happened', { what: 'x' })
+      expect(heard).not.toContain('paused-forms')
+      setFeatureSwitch([])
+      await emitCoreEvent(ctx, 'test.happened', { what: 'x' })
+      expect(heard).toContain('paused-forms')
+    } finally {
+      setFeatureSwitch([])
+    }
+  })
+
   it('passes a listener’s error to the caller, as a direct call would', async () => {
     onCoreEvent('test.failed', 'failing', () => {
       throw new Error('could not follow')

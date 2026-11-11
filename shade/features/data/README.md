@@ -45,7 +45,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('data')` on the content API's `/data/:name` route answers 404, so the site cannot read data sources. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('data')` on the content API's `/data/:name` route answers 404, so the site cannot read data sources. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0032 point 6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 

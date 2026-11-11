@@ -75,7 +75,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('forms')` heads the `/api/forms` group and the visitors' submit route, which answer 404; the queue `forms.deliver` carries `feature: 'forms'`, so deliveries to plugins wait in the outbox. The form submissions screen and sidebar entry are hidden. The form collection's entries and the tables stay. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('forms')` heads the `/api/forms` group and the visitors' submit route, which answer 404; the queue `forms.deliver` carries `feature: 'forms'`, so deliveries to plugins wait in the outbox. The form submissions screen and sidebar entry are hidden. The form collection's entries and the tables stay. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0032 point 6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 

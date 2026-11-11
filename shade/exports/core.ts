@@ -102,7 +102,8 @@ export {
   runHealthChecks,
   type HealthCheckHost
 } from '../features/plugin-manager/server/health.ts'
-export type { HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health.ts'
+export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/plugin-manager/server/feature-health.ts'
+export type { FeatureHealth, HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health.ts'
 export * from '../features/ai/server/ai-changes.ts'
 export * from '../features/audit/server/audit.ts'
 export { contentModel, registerContentModel } from '../features/entries/server/content-model.ts'
@@ -137,7 +138,7 @@ export * from '../features/publishing/server/read-api.ts'
 export * from '../features/publishing/server/rebuild.ts'
 export * from '../features/paths/server/index.ts'
 export * from '../features/settings/server/settings.ts'
-export { listFeatures, listOffFeatures, refreshFeatureSwitch, setFeature } from '../features/settings/server/features.ts'
+export { listFeatures, listOffFeatures, refreshFeatureSwitch, resumeFeature, setFeature } from '../features/settings/server/features.ts'
 export { aboutShade, type AboutFiles } from '../features/settings/server/about.ts'
 export * from '../features/team/server/team.ts'
 export * from '../features/team/server/roles.ts'
@@ -174,7 +175,7 @@ export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMembership
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
-export { consumedQueues, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
+export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'
 // The client's services (decision 0024): the Services screen's services, and their tokens.

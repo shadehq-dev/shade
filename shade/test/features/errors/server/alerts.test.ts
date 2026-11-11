@@ -228,9 +228,10 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
 
   /**
    * What makes each rule fire once, at a given minute (a second call within the hour makes it fire again).
-   * `plugin-health` is raised by the plugins' health checks (`raiseAlert`), tested below and in the plugin manager.
+   * `plugin-health` and `feature-health` are raised by the health rounds on the worker (`raiseAlert`), tested below and in the
+   * plugin manager.
    */
-  const triggers: Record<Exclude<AlertRule, 'plugin-health'>, (minute: number) => Promise<unknown>> = {
+  const triggers: Record<Exclude<AlertRule, 'plugin-health' | 'feature-health'>, (minute: number) => Promise<unknown>> = {
     'failed-sign-ins': async (minute) => {
       for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(minute), { email: 'a@example.org' })
     },
@@ -253,7 +254,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute))
   }
 
-  it.each(ALERT_RULES.filter(rule => rule !== 'plugin-health'))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
+  it.each(ALERT_RULES.filter(rule => rule !== 'plugin-health' && rule !== 'feature-health'))('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
     await triggers[rule](0.5)
     expect(await checkAlerts(context(), at(1))).toEqual([rule])
     expect(sent).toHaveLength(2)
@@ -274,6 +275,21 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     expect(await checkAlerts(context(), at(later))).toEqual([rule])
     expect(sent).toHaveLength(4)
     expect((await listAlerts(context())).filter(alert => alert.rule === rule)).toHaveLength(2)
+  })
+
+  it('raises the feature-health alert from the features health round: throttled, emailed and switchable like the others (decision 0032 point 6)', async () => {
+    const finding = { count: 1, items: ['The forms feature was paused: its task forms.sweep, which runs at set times, failed the last time'], actorIds: [] }
+    expect(await raiseAlert(context(), 'feature-health', finding, at(1))).toBe(true)
+    expect(sent).toHaveLength(2)
+    expect(sent[0]!.text).toContain('- The forms feature was paused')
+    expect(await raiseAlert(context(), 'feature-health', finding, at(20))).toBe(false)
+    expect(sent).toHaveLength(2)
+    const admin = await user('bob@example.org')
+    await updateAlertRules(context({ id: admin.id, role: 'admin', name: 'Bob' }), { rules: { 'feature-health': false } })
+    sent.length = 0
+    expect(await raiseAlert(context(), 'feature-health', finding, at(90))).toBe(false)
+    expect(sent).toEqual([])
+    expect(await checkAlerts(context(), at(91))).toEqual([])
   })
 
   it('raises the plugin-health alert from the health checks: throttled and emailed as the rules are, and not while it is off (decision 0010 point 23)', async () => {

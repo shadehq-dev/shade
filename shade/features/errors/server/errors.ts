@@ -34,6 +34,8 @@ export interface ErrorReport {
   error: unknown
   /** The plugin whose code failed. */
   plugin?: string | null
+  /** The optional core feature whose schedule or queued job failed: counted for its health (decision 0032 point 6). */
+  feature?: string | null
   /** The hook or job it came from. */
   scope?: string | null
   /** The request it happened in, if any: its id, method and path (the query string is dropped). */
@@ -69,10 +71,11 @@ function prepare(report: ErrorReport, now: Date) {
   }
   const plugin = report.plugin ?? null
   return {
-    print: fingerprint({ source: report.source, plugin, ...sample, group: report.group }),
+    print: fingerprint({ source: report.source, plugin, feature: report.feature ?? null, ...sample, group: report.group }),
     values: {
       source: report.source,
       plugin,
+      feature: report.feature ?? null,
       scope: report.scope ? report.scope.slice(0, 200) : null,
       reported: report.reported ?? 'server',
       ...sample,
@@ -231,6 +234,21 @@ export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Dat
     .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
     .where(and(eq(errorLog.plugin, plugin), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, new Date(hourOf(now).getTime() - HOUR_MS))))
   return row?.value ?? 0
+}
+
+/**
+ * The errors SHADE recorded for optional core features' schedules and queued jobs (`ErrorReport.feature`), per feature and
+ * hour, from the hour of `from` on (the log counts per hour): for the features' measured health (decision 0032
+ * point 6), as `pluginErrorCount` is a plugin's. One query for every feature; browsers' reports are left out. Every
+ * caller checks first.
+ */
+export async function featureErrorHours(db: DbOrTx, from: Date): Promise<{ feature: string, hour: Date, count: number }[]> {
+  const rows = await db.select({ feature: errorLog.feature, hour: errorLogHours.hour, count: sql<number>`sum(${errorLogHours.count})`.mapWith(Number) })
+    .from(errorLogHours)
+    .innerJoin(errorLog, eq(errorLog.id, errorLogHours.groupId))
+    .where(and(isNotNull(errorLog.feature), eq(errorLog.reported, 'server'), gte(errorLogHours.hour, hourOf(from))))
+    .groupBy(errorLog.feature, errorLogHours.hour)
+  return rows.flatMap(row => (row.feature ? [{ feature: row.feature, hour: row.hour, count: row.count }] : []))
 }
 
 /**

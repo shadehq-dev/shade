@@ -60,7 +60,8 @@
       "unknownTimeZone": "Unknown time zone",
       "featureOff": "The {feature} feature is switched off",
       "noFeature": "There is no feature \"{feature}\"",
-      "featureRequired": "\"{feature}\" can't be switched off: SHADE needs it"
+      "featureRequired": "\"{feature}\" can't be switched off: SHADE needs it",
+      "featurePaused": "The {feature} feature is paused after repeated failures; try again later"
     },
     "features": {
       "title": "Features",
@@ -112,7 +113,21 @@
           "description": "Files plugins keep in the database, such as invoices.",
           "stops": "Plugins cannot read or write their private files."
         }
-      }
+      },
+      "paused": "Paused",
+      "pausedTitle": "{feature} is paused",
+      "pausedSince": "Paused on {when} after repeated failures. Its background work has stopped and its addresses answer \"try again later\".",
+      "reasonsLabel": "What was failing",
+      "reasons": {
+        "schedule": "its task {schedule} failed the last time",
+        "errors": "{count} errors in its tasks and jobs",
+        "jobs": "{count} jobs gave up after all their tries"
+      },
+      "resume": "Resume",
+      "resumeTitle": "Resume {feature}?",
+      "resumeDescription": "Its background work and its addresses start again. Fix the cause first: if it keeps failing, SHADE pauses it again.",
+      "resumed": "{feature} is resumed",
+      "resumeFailed": "Could not resume the feature"
     }
   }
 }

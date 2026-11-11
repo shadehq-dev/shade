@@ -500,6 +500,12 @@
       "untrustedNotAllowed": "Niet-vertrouwde plugins zijn op deze omgeving niet toegestaan",
       "fetchNeedsContext": "pluginFetch roept iets aan voor een plug-in: geef het de context die SHADE de plug-in gaf",
       "checkFields": "Controleer de velden"
+    },
+    "featureHealth": {
+      "title": "Onderdelen die aandacht vragen",
+      "paused": "gepauzeerd na herhaalde fouten; het achtergrondwerk is gestopt en de adressen antwoorden \"probeer het later opnieuw\". Wat er misging:",
+      "failing": "blijft falen, maar SHADE heeft het nodig, dus het blijft draaien. Wat er misgaat:",
+      "resume": "Hervat het onder Instellingen"
     }
   }
 }

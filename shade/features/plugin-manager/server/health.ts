@@ -47,7 +47,7 @@ export const SCHEDULE_RUN_KEEP_MS = 8 * 86_400_000
 /** How long a plugin's own note, or its check's error, may be as stored. */
 export const HEALTH_NOTE_MAX = 200
 
-const scheduleRunKey = (schedule: string) => `schedule-run:${schedule}`
+export const scheduleRunKey = (schedule: string) => `schedule-run:${schedule}`
 const unhealthyKey = (plugin: string) => `plugin-unhealthy:${plugin}`
 
 /**

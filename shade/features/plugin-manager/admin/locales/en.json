@@ -500,6 +500,12 @@
       "untrustedNotAllowed": "Untrusted plugins are not allowed on this instance",
       "fetchNeedsContext": "pluginFetch calls out for a plugin: give it the context SHADE gave the plugin",
       "checkFields": "Check the fields"
+    },
+    "featureHealth": {
+      "title": "Features that need attention",
+      "paused": "paused after repeated failures; its background work has stopped and its addresses answer \"try again later\". What was failing:",
+      "failing": "keeps failing, but SHADE needs it, so it keeps running. What is failing:",
+      "resume": "Resume it under Settings"
     }
   }
 }

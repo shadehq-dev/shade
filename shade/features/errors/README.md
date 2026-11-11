@@ -27,6 +27,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
     `countPermissionRefusal(db, actor, action)`, `countPluginRefusal(db, plugin, action)` (a plugin acting as itself,
     decision 0008; `recordError` calls it too for a reported plugin refusal: a job or hook that failed on one),
+    `featureErrorHours(db, from)` (the errors recorded with an `ErrorReport.feature` (`error_log.feature`, set by the worker's
+    schedule and queue capture points), per feature and hour, one query, for the features' health, decision 0032 point 6),
     `pluginErrorCount(db, plugin, now)` (a plugin's errors from SHADE's own capture points in this hour and the hour
     before, for its health, decision 0010 point 23; the API records a plugin route's error with its plugin),
     `listErrors(ctx, query)` (`errors.read`) and
@@ -37,7 +39,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     0011) —,
     `permission-refusals`, `plugin-refusals` — one plugin acting as itself refused `PLUGIN_REFUSAL_SURGE` (10) times
     in the hour, named, about no account (decision 0008) —, `new-error` — what browsers reported (site errors, and
-    plugins' admin parts, decision 0019) only counted, server errors quoted scrubbed in 120 characters), `plugin-health`
+    plugins' admin parts, decision 0019) only counted, server errors quoted scrubbed in 120 characters), `feature-health` (a feature paused, or a required one failing; raised by the features' health round through `raiseAlert`, registered in the plugin manager's `alerts.ts`), `plugin-health`
     — raised from outside the rules by the plugins' health checks (`raiseAlert(ctx, rule, finding)`, `errors.read`:
     the same switch, throttle, audit and email; decision 0010 point 23) —, `services` — `services.approve` and
     `services.revoke` entries (decision 0024, registered by `features/services/server/alerts.ts`) —,

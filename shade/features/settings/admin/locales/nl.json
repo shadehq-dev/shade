@@ -60,7 +60,8 @@
       "unknownTimeZone": "Onbekende tijdzone",
       "featureOff": "Het onderdeel {feature} staat uit",
       "noFeature": "Er is geen onderdeel \"{feature}\"",
-      "featureRequired": "\"{feature}\" kan niet uit: SHADE heeft het nodig"
+      "featureRequired": "\"{feature}\" kan niet uit: SHADE heeft het nodig",
+      "featurePaused": "Het onderdeel {feature} is gepauzeerd na herhaalde fouten; probeer het later opnieuw"
     },
     "features": {
       "title": "Onderdelen",
@@ -112,7 +113,21 @@
           "description": "Bestanden die plug-ins in de database bewaren, zoals facturen.",
           "stops": "Plug-ins kunnen hun privébestanden niet meer lezen of schrijven."
         }
-      }
+      },
+      "paused": "Gepauzeerd",
+      "pausedTitle": "{feature} is gepauzeerd",
+      "pausedSince": "Gepauzeerd op {when} na herhaalde fouten. Het achtergrondwerk is gestopt en de adressen antwoorden \"probeer het later opnieuw\".",
+      "reasonsLabel": "Wat er misging",
+      "reasons": {
+        "schedule": "de taak {schedule} mislukte de laatste keer",
+        "errors": "{count} fouten in de taken en opdrachten",
+        "jobs": "{count} opdrachten gaven het op na al hun pogingen"
+      },
+      "resume": "Hervatten",
+      "resumeTitle": "{feature} hervatten?",
+      "resumeDescription": "Het achtergrondwerk en de adressen werken weer. Los eerst de oorzaak op: blijft het falen, dan pauzeert SHADE het opnieuw.",
+      "resumed": "{feature} is hervat",
+      "resumeFailed": "Kon het onderdeel niet hervatten"
     }
   }
 }
