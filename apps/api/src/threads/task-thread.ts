@@ -1,6 +1,7 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { pathToFileURL } from 'node:url'
 import type { ShadePlugin } from '@shadestack/core/plugins'
+import { runWithRequestId } from '@shadestack/core/services'
 import { registerPluginModules } from '../plugins/plugin-modules.ts'
 import type { PluginEntry } from '../bootstrap/runtime.ts'
 
@@ -17,6 +18,8 @@ export interface TaskThreadData {
   plugin: string
   task: string
   input: unknown
+  /** The request that asked for the task (decision 0033 point 1): the task runs in its async context. */
+  requestId?: string
   /** The trusted plugins the API loaded at start: where each plugin's entry is. */
   plugins: readonly PluginEntry[]
   /** Where server packages are unpacked: the module hooks give them the API's own SDK, zod and drizzle. */
@@ -37,7 +40,8 @@ export async function runTaskThread(data: TaskThreadData): Promise<TaskThreadAns
     const tasks = plugin.threadTasks
     const task = tasks && Object.hasOwn(tasks, data.task) ? tasks[data.task] : undefined
     if (typeof task !== 'function') throw new Error(`The ${data.plugin} plugin has no thread task named ${data.task}`)
-    return { type: 'thread-task-result', result: await task(data.input) }
+    const run = () => task(data.input)
+    return { type: 'thread-task-result', result: await (data.requestId ? runWithRequestId(data.requestId, run) : run()) }
   } catch (error) {
     return { type: 'thread-task-error', error: error instanceof Error ? error.message.slice(0, 500) : 'The thread task failed' }
   }

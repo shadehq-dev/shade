@@ -136,6 +136,8 @@ export interface ThreadTaskRun {
   input: unknown
   timeoutMs: number
   memoryMb: number
+  /** The request that asked for it (decision 0033 point 1): the thread logs under it. */
+  requestId?: string
 }
 
 /**

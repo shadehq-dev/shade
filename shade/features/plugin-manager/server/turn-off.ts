@@ -21,6 +21,7 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { teamMembers } from '../../team/server/index.ts'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * Turning a plugin off is a guided flow (decision 0007): the impact report, the plugin's guards, an optional export. Nothing is deleted, so nothing is typed. Uninstall is the only destructive step, and asks for the plugin's name typed:
@@ -71,7 +72,7 @@ async function guardsOf(ctx: ServiceContext, plugin: ShadePlugin): Promise<Plugi
     return await plugin.guards?.(ctx) ?? []
   } catch (error) {
     // A guard that fails must not let the plugin be switched off unchecked.
-    console.error(`[plugins] ${plugin.name} guards failed`, error)
+    log.error(`${plugin.name} guards failed`, { error })
     return [{ level: 'block', message: `The ${plugin.name} plugin could not check its open business. Try again later.` }]
   }
 }
@@ -156,7 +157,7 @@ async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectI
       await sendEmail(systemContext(ctx, 'plugins', ctx.via), { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, { source: 'plugins' })
     }
   } catch (error) {
-    console.error(`[plugins] could not tell the other admins that ${name} was switched off`, error)
+    log.error(`could not tell the other admins that ${name} was switched off`, { error })
   }
 }
 

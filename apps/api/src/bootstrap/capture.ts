@@ -1,4 +1,5 @@
 import type { ErrorReport } from '@shadestack/core/services'
+import { log, loggerFor } from '@shadestack/core/services'
 
 /*
  * Where the API process catches what fails, for the error log (decision 0019). Each capture point still writes to the
@@ -15,7 +16,7 @@ export const FORWARDING_HOOK = 'onErrorReported'
 /** The hook runner's `onError`: a plugin's hook that failed (`source: 'hook'`), with the plugin and the hook. */
 export function hookFailures(report: ReportError): (plugin: string, hook: string, error: unknown) => void {
   return (plugin, hook, error) => {
-    console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
+    loggerFor(plugin).error(`hook ${hook} failed`, { error })
     if (hook !== FORWARDING_HOOK) void report({ source: 'hook', plugin, scope: hook, error })
   }
 }
@@ -26,8 +27,8 @@ export function hookFailures(report: ReportError): (plugin: string, hook: string
  */
 export function jobFailures(report: ReportError, schedules: readonly { name: string, plugin?: string }[]): (name: string, error: unknown) => void {
   return (name, error) => {
-    console.error(`[plugins] job ${name} failed`, error)
     const plugin = schedules.find(schedule => schedule.name === name)?.plugin ?? null
+    loggerFor(plugin ?? undefined).error(`job ${name} failed`, { error })
     void report({ source: 'job', plugin, scope: name, error })
   }
 }
@@ -53,7 +54,7 @@ export async function onUnhandledRejection(
   report: ReportError,
   options: { exit?: (code: number) => void, waitMs?: number } = {}
 ): Promise<void> {
-  console.error('[shade] unhandled rejection: stopping the process', reason)
+  log.error('unhandled rejection: stopping the process', { error: reason })
   let timer: ReturnType<typeof setTimeout> | undefined
   await Promise.race([
     report({ source: 'api', scope: 'unhandled rejection', error: reason }).catch(() => {}),
@@ -72,6 +73,6 @@ const reported = new Set<string>()
 export function reportOnce(key: string, message: string, error: unknown): boolean {
   if (reported.has(key)) return false
   reported.add(key)
-  console.error(message, error)
+  log.error(message, { error })
   return true
 }

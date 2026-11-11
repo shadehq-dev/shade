@@ -4,6 +4,7 @@ import type { ErrorHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { AppEnv } from './env.ts'
+import { log } from '@shadestack/core/services'
 
 /** HTTP status for each ShadeError code. */
 export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
@@ -38,7 +39,8 @@ export function resetUnavailableReports(): void {
 export const onError: ErrorHandler<AppEnv> = (error, c) => {
   const runtime = c.get('runtime') as AppEnv['Variables']['runtime'] | undefined
   const report = () => {
-    console.error(`[${c.var.requestId ?? '-'}] ${c.req.method} ${c.req.path}`, error)
+    // The request's id is on the line (its async context); the route is its pattern, never the path with its ids.
+    log.error('request failed', { method: c.req.method, route: c.req.routePath, error })
     // A plugin route's error is the plugin's, counted in its health (decision 0010 point 23).
     const plugin = c.var.pluginAnswer?.plugin ?? null
     void runtime?.reportError({ source: 'api', plugin, error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })

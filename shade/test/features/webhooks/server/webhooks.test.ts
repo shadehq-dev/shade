@@ -10,6 +10,7 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
+import { runWithRequestId } from '../../../../kernel/log-context.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -146,10 +147,12 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
       await sendWebhookEvent(txCtx, 'order.paid', { id: 'gone' })
       throw new Error('The change failed')
     })).rejects.toThrow('The change failed')
-    expect(await send('order.paid', { id: 'o1', email: 'ann@example.org' })).toBe(1)
+    expect(await runWithRequestId('req-paid', () => send('order.paid', { id: 'o1', email: 'ann@example.org' }))).toBe(1)
     await runQueuedJobs(ctx())
     expect(received).toHaveLength(1)
     const [message] = received
+    // The delivery carries the id of the request that caused it (decision 0033 point 1).
+    expect(message!.headers['x-request-id']).toBe('req-paid')
     expect(message!.url).toBe('https://hooks.example/in')
     const body = JSON.parse(message!.body)
     expect(body).toEqual({ type: 'shop.order.paid', timestamp: expect.any(String), data: { id: 'o1', email: 'ann@example.org' } })

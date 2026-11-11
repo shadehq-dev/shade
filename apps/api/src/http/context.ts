@@ -1,4 +1,4 @@
-import type { ServiceContext } from '@shadestack/core/services'
+import { currentRequestId, log, type ServiceContext } from '@shadestack/core/services'
 import type { Via } from '@shadestack/core/schema'
 import type { Runtime } from '../bootstrap/runtime.ts'
 
@@ -15,6 +15,9 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
       return runtime.rebuild
     },
     hooks: runtime.hooks,
+    log,
+    // The request this context is made in (decision 0033 point 1); none for start-up and background work.
+    ...(currentRequestId() ? { requestId: currentRequestId()! } : {}),
     vault: runtime.vault,
     apiUrl: runtime.config.apiUrl,
     adminUrl: runtime.config.adminUrl,

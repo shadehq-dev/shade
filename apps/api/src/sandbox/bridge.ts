@@ -3,6 +3,7 @@ import type { ErrorCode } from '@shadestack/core/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { ERROR_STATUS } from '../http/errors.ts'
+import { loggerFor } from '@shadestack/core/services'
 
 /*
  * The bridge (decision 0007): the only way out of the sandbox. It listens on 127.0.0.1 and is reached only through
@@ -61,7 +62,7 @@ export function createBridge(options: BridgeOptions): Hono {
       const hit = await counters.hit(`sandbox.calls:${plugin}`, { limit: CALL_LIMIT, windowMs: CALL_WINDOW_MS })
       return hit.allowed ? null : refuse('RATE_LIMITED', refusal)
     } catch (error) {
-      console.error(`[sandbox] ${plugin}: its calls cannot be counted`, error)
+      loggerFor(plugin).error('its calls cannot be counted', { error })
       return refuse('UNAVAILABLE', RATE_LIMIT_UNAVAILABLE)
     }
   }
@@ -85,7 +86,7 @@ export function createBridge(options: BridgeOptions): Hono {
       return c.json({ result: (await sandboxCall(options.ctx, plugin, sent.method, params)) ?? null })
     } catch (error) {
       if (isShadeError(error)) return refuse(error.code, error.message)
-      console.error(`[sandbox] ${plugin} ${sent.method} failed`, error)
+      loggerFor(plugin).error(`${sent.method} failed`, { error })
       return refuse('VALIDATION', 'The call failed')
     }
   })

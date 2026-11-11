@@ -6,6 +6,7 @@ import '../../../../features/users/server/alerts.ts'
 import '../../../../features/plugin-manager/server/alerts.ts'
 import '../../../../features/services/server/alerts.ts'
 import { eq, sql } from 'drizzle-orm'
+import { captureLog } from '../../../testing/log.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pluginActor, type Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -21,6 +22,7 @@ import { personalDataSources } from '../../../../features/privacy/server/privacy
 import { ALERT_RULES, type AlertRule } from '../../../../features/errors/shared/errors.ts'
 import { ALERT_THROTTLE_MS, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from '../../../../features/errors/server/alerts.ts'
 import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPartError, reportSiteError } from '../../../../features/errors/server/errors.ts'
+import { log } from '../../../../kernel/log.ts'
 
 const MINUTE = 60_000
 
@@ -60,6 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
   function context(actor: Actor | null = system): ServiceContext {
     return {
       db: test.db,
+      log,
       actor,
       via: 'cli',
       files: undefined as never,
@@ -373,7 +376,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
   })
 
   it('runs each rule in its own savepoint: a failing rule stops neither the others nor the mark, and nothing is emailed twice', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = captureLog()
     await audit('tokens.manage', 'Created read token Feed', at(0.5))
     await audit('plugins.install', 'Installed the plugin shop 1.0.0', at(0.5))
     // A query error aborts a Postgres transaction: without a savepoint, every later rule and the mark would fail.
@@ -389,7 +392,8 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
       seen.push({ alerts: (await test.db.select().from(tables.securityAlerts)).length, checked: mark?.settings.at })
     } } }
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])
-    expect(console.error).toHaveBeenCalledWith('[alerts] the rate-limited rule failed', expect.anything())
+    logged.restore()
+    expect(logged.lines).toMatchObject([{ level: 'error', msg: 'the rate-limited rule failed' }])
     expect(seen[0]).toEqual({ alerts: 2, checked: at(1).toISOString() })
     expect(sent).toHaveLength(4)
 

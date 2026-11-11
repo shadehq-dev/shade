@@ -46,7 +46,7 @@ export function createThreadTasks(options: ThreadTasksOptions): ThreadTasks {
     waiting.shift()?.()
   }
   return {
-    run: ({ plugin, task, input, timeoutMs, memoryMb }) => new Promise<ThreadTaskResult>((resolve) => {
+    run: ({ plugin, task, input, timeoutMs, memoryMb, requestId }) => new Promise<ThreadTaskResult>((resolve) => {
       let settled = false
       let worker: Worker | undefined
       let holding = false
@@ -65,7 +65,7 @@ export function createThreadTasks(options: ThreadTasksOptions): ThreadTasks {
         holding = true
         try {
           worker = new Worker(options.threadUrl, {
-            workerData: { ...options.workerData(), plugin, task, input } satisfies TaskThreadData,
+            workerData: { ...options.workerData(), plugin, task, input, ...(requestId ? { requestId } : {}) } satisfies TaskThreadData,
             resourceLimits: processResourceLimits(memoryMb),
             // No environment: what the task needs comes in its input.
             env: {},

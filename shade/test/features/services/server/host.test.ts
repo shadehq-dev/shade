@@ -24,6 +24,7 @@ import { serviceAccountErasures } from '../../../../features/services/server/kep
 import { memoryServiceHost, type MemoryServiceHost } from '../../../../features/services/server/memory-host.ts'
 import { registerService, revokeService } from '../../../../features/services/server/services.ts'
 import { services } from '../../../../features/services/server/services.sql.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * The client's services on the host (decision 0024; shade-services plan step H5): an approved service is registered
@@ -54,6 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
 
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
+    log,
     actor,
     via: 'admin',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),

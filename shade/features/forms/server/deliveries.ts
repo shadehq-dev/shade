@@ -14,6 +14,7 @@ import { recordError } from '../../errors/server/index.ts'
 import { defineQueue, enqueue } from '../../queue/server/index.ts'
 import { FormPluginInput, type FormPlugins, type FormSubmission, type PluginFormSubmission } from '../shared/forms.ts'
 import { formPluginConnections, formSubmissionDeliveries, formSubmissions } from './forms.sql.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * Form submissions for plugins (decision 0010). Forms are made by admins at runtime, so a plugin cannot ask for one
@@ -173,7 +174,7 @@ async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFo
       delivered = true
     } catch (error) {
       failure = error
-      console.error(`[forms] the ${plugin} plugin could not receive submission ${submission.id}${final ? '' : ': it is tried again'}`, error)
+      log.error(`the ${plugin} plugin could not receive submission ${submission.id}${final ? '' : ': it is tried again'}`, { error })
     }
   }
   if (failure !== null && final) await recordError(ctx, { source: 'hook', plugin, scope: 'forms.onSubmission', error: failure }).catch(() => null)
@@ -182,7 +183,7 @@ async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFo
     await settleDelivery(ctx.db, formSubmissionDeliveries, and(eq(formSubmissionDeliveries.submissionId, submission.id), eq(formSubmissionDeliveries.plugin, plugin)),
       { status: delivered ? 'delivered' : final ? 'failed' : 'queued', at: new Date() }, { attempts })
   } catch (error) {
-    console.error(`[forms] could not record the delivery of submission ${submission.id} to ${plugin}`, error)
+    log.error(`could not record the delivery of submission ${submission.id} to ${plugin}`, { error })
   }
   return delivered
 }

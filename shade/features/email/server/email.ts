@@ -20,6 +20,7 @@ import type { EmailDriver } from './drivers/types.ts'
 import './kept-data.ts'
 import { editorLanguages, type EmailLanguage } from './editors.ts'
 import { emailLog } from './email.sql.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * The email service (decision 0010). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
@@ -199,10 +200,10 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     }
     if (options.retry === false) throw error
     if (!retry) {
-      console.warn(`[email] ${source} email with a link could not be sent; it is not kept: ${reasonOf(error)}`)
+      log.warn(`${source} email with a link could not be sent; it is not kept: ${reasonOf(error)}`)
       return
     }
-    console.warn(`[email] ${source} email could not be sent, will try again: ${reasonOf(error)}`)
+    log.warn(`${source} email could not be sent, will try again: ${reasonOf(error)}`)
     return
   }
   await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'sent', error: null })

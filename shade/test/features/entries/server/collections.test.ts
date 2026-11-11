@@ -24,6 +24,7 @@ import {
 } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { log } from '../../../../kernel/log.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 
@@ -66,6 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
   const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
     db: test.db,
+    log,
     actor,
     via: 'admin',
     get files(): never {

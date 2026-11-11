@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
+import { log } from '../../../../kernel/log.ts'
 import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signPreviewToken, verifyPreviewToken } from '../../../../features/preview/server/preview.ts'
 import { runAsReader } from '../../../../features/publishing/server/read-api.ts'
 
@@ -31,7 +32,7 @@ describe('preview tokens', () => {
 
   // Decision 0013, threat model: preview tokens used by another plugin.
   it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
-    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
+    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, log, previews: createPreviewTokens(SECRET) } as ServiceContext
     const pages = forPlugin(base, 'pages-probe')
     const other = forPlugin(base, 'other-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION, locale: 'en' })
@@ -47,7 +48,7 @@ describe('preview tokens', () => {
   })
 
   it('opens no draft for a reader of published content only, even with a valid token of the issuer', async () => {
-    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
+    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', files: {} as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, log, previews: createPreviewTokens(SECRET) } as ServiceContext
     const pages = forPlugin(base, 'pages-probe')
     const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION })
     const publishedOnly = Object.create(pages, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext

@@ -3,6 +3,7 @@ import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { pluginActor, serviceActor } from '../../../../kernel/actor.ts'
 import { resetPermissions, setPluginGrants } from '../../../../kernel/permissions.ts'
 import { requestRebuild } from '../../../../features/publishing/server/rebuild.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * A plugin asks for a rebuild after a change of its own (decision 0013): gathered with every other request by the
@@ -15,6 +16,7 @@ describe('requestRebuild', () => {
   const context = (actor: ServiceContext['actor'], plugin?: string): ServiceContext => {
     const ctx = {
       db: undefined as never,
+      log,
       actor,
       via: 'admin',
       get files(): never {

@@ -10,6 +10,7 @@ import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilitie
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
+import { currentRequestId } from '../../../kernel/log-context.ts'
 import { postWebhook, type WebhookOptions } from '../../../kernel/post-webhook.ts'
 import { webhookRedirectMessage } from '../../../kernel/webhook-addresses.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -55,6 +56,12 @@ export function setWebhookSeams(given: WebhookOptions): void {
 }
 
 /** The events each plugin that is on declares, as `<plugin>.<event>` with what it means. */
+/** The request that caused the delivery (the job runs under its id), for the receiver's own logs (decision 0033 point 1). */
+function requestIdHeader(): Record<string, string> {
+  const id = currentRequestId()
+  return id ? { 'X-Request-Id': id } : {}
+}
+
 function declaredEvents(): WebhookEvent[] {
   return installedPlugins()
     .filter(plugin => isPluginOn(plugin.name))
@@ -286,7 +293,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
     }
     if (!ctx.vault) throw new Error('Webhooks need the vault (APP_SECRET) to sign')
     const body = messageOf(row)
-    const result = await postWebhook(endpoint.url, { ...seams, redirectMessage: webhookRedirectMessage, body, headers: webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body) })
+    const result = await postWebhook(endpoint.url, { ...seams, redirectMessage: webhookRedirectMessage, body, headers: { ...webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body), ...requestIdHeader() } })
     await recordTry(ctx, row, result, last)
     if (!result.ok && !last) throw new Error(result.error ?? 'The webhook did not get through')
   },

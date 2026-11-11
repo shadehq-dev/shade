@@ -5,6 +5,8 @@ import { systemContext, type ServiceContext } from '../../../../kernel/context.t
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
+import { currentRequestId, runWithRequestId } from '../../../../kernel/log-context.ts'
+import { recordError } from '../../../../features/errors/server/errors.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
 import { cancelJob, consumedQueues, defineQueue, enqueue, OUTBOX_RESEND_MS, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
@@ -18,6 +20,21 @@ import '../../../../features/queue/server/kept-data.ts'
 
 const seen: string[] = []
 let failures = 0
+/** What a job saw of the request that queued it (decision 0033 point 1): the async context and the context it got. */
+const requests: { inContext: string | undefined, onCtx: string | undefined }[] = []
+const asked = defineQueue<{ fail?: boolean }>({
+  name: 'test.asked',
+  concurrency: 3,
+  retries: 0,
+  backoffMs: 1000,
+  timeoutMs: 1000,
+  handle: async (ctx, { fail }) => {
+    requests.push({ inContext: currentRequestId(), onCtx: ctx.requestId })
+    if (fail) throw new Error('Failed in a job')
+  },
+  giveUp: async (ctx, _data, error) => void await recordError(ctx, { source: 'job', scope: 'test.asked', error })
+})
+
 const probe = defineQueue<{ text: string }>({
   name: 'test.probe',
   concurrency: 1,
@@ -45,6 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
   beforeEach(async () => {
     await test.db.delete(tables.queueOutbox)
     seen.length = 0
+    requests.length = 0
     failures = 0
   })
   const ctx = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'queue' }, via: 'cli', hooks: noopHooks } as ServiceContext)
@@ -155,6 +173,34 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     await enqueue(test.db, probe, { text: 'waiting' }, { runAt: new Date(Date.now() - 30 * 24 * 3600_000) })
     await purgeExpired(systemContext(ctx(), 'retention'))
     expect((await test.db.select().from(tables.queueOutbox)).map(row => row.payload)).toEqual([{ text: 'waiting' }])
+  })
+
+  it('carries the request id of the request that queued a job to its handler and its error (decision 0033 point 1)', async () => {
+    await runWithRequestId('req-queued', () => enqueue(test.db, asked, {}))
+    await runWithRequestId('req-failing', () => enqueue(test.db, asked, { fail: true }))
+    await enqueue(test.db, asked, {})
+    expect((await test.db.select().from(tables.queueOutbox)).map(row => row.causedBy)).toEqual(['req-queued', 'req-failing', null])
+
+    // Through the relay and the consumer, as on the worker: the id crosses in the job's payload.
+    const clock = manualClock()
+    const ports = memoryCoordination(clock)
+    await relayOutbox(test.db, ports.queue)
+    const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', clock, onSettled: job => settleJob(test.db, job), onError: () => {} })
+    consumer.start(consumedQueues(() => ctx()).filter(queue => queue.name === 'test.asked'))
+    await clock.advance(0)
+    await consumer.stop()
+    expect(requests.slice(0, 2)).toEqual([{ inContext: 'req-queued', onCtx: 'req-queued' }, { inContext: 'req-failing', onCtx: 'req-failing' }])
+    // A job nobody asked for gets an id of its own.
+    expect(requests[2]!.inContext).toMatch(/^[0-9a-f-]{36}$/)
+    expect(requests[2]!.onCtx).toBe(requests[2]!.inContext)
+    // The error log of the job that gave up knows the request that queued it.
+    expect(await test.db.select({ requestId: tables.errorLog.requestId }).from(tables.errorLog)).toEqual([{ requestId: 'req-failing' }])
+  })
+
+  it('runs a job in tests under the id that queued it too', async () => {
+    await runWithRequestId('req-test-run', () => enqueue(test.db, asked, {}))
+    await runQueuedJobs(ctx())
+    expect(requests).toEqual([{ inContext: 'req-test-run', onCtx: 'req-test-run' }])
   })
 
   it('defines a queue once', () => {

@@ -1,12 +1,12 @@
 # 0033 — Logs, traces and metrics
 
-**Status: Accepted** (11 November 2026; proposed 9 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
+**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 and 2 built. Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
 error log and what it scrubs; point 3, where errors are caught; point 8, forwarding), [0018](0018-privacy-and-the-european-market.md)
 (point 3, privacy by default) and [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the container roles; the
 deploy template). Once accepted, it amends [0019](0019-errors-alerts-and-security-testing.md) (points 3 and 8),
 [0018](0018-privacy-and-the-european-market.md) (point 3, what may leave an instance) and
 [0002](0002-an-instance-anywhere-docker-runs.md) (the deploy template's settings) in the pull requests that build it.
-Nothing is built yet.
+Points 1 and 2 are built (11 November 2026, [As built](#as-built-11-november-2026)); points 3 to 5 and the metrics are not.
 
 ## Context
 What an operator sees of a running instance today:
@@ -119,6 +119,47 @@ That is enough while one developer watches a few instances. It is not enough to 
   port sends the error itself when the plugin is off, failed to load, or its send fails or times out. An error goes
   once, and never nowhere (amends point 5 here and 0019 point 8 when built).
 - `/metrics` on its own port plus the token, as point 4 says.
+
+## As built (11 November 2026)
+Points 1 and 2, with `ctx.log` for plugins (first step of the work; the rest follows in the later steps).
+
+**Request id (point 1).**
+- `kernel/log-context.ts`: the id lives in an `AsyncLocalStorage` (`runWithRequestId`, `currentRequestId`) and on the
+  `ServiceContext` as `requestId` (`withRequestId`; the API's `baseContext` takes it from the async context).
+  `acceptRequestId` is the rule for an incoming `X-Request-Id`: kept only with `SHADE_TRUST_PROXY_IDS=true` and when it
+  is 1 to 64 letters, digits, `-` and `_`; otherwise a UUID. The API's first middleware (`http/middleware/request-log.ts`)
+  replaces Hono's `requestId()` and `logger()`, sets `c.var.requestId` and `X-Request-Id`, and runs the request in the id.
+- A queued job stores the id in `queue_outbox.caused_by` (migration 0035; `enqueue` reads it from the async context),
+  the relay puts it in the job's payload (`causedBy`), and the consumer runs the handler and `giveUp` under it, in the
+  async context and as `ctx.requestId`. A job nobody asked for from a request gets a new id. Because the job runs in
+  the id, the error log (`recordError` falls back to the running id for server-side reports; a browser's report
+  keeps none), the logger and an outgoing webhook's `X-Request-Id` header all carry it.
+- Thread tasks: `ThreadTaskRun.requestId` goes to the thread, which runs the task in that id. A schedule run (`Scheduler`)
+  and a process (its thread) start an id of their own. Hooks run in the async context of what fires them and get
+  `ctx.requestId`.
+
+**Logs (point 2).**
+- `kernel/log.ts`: `log.debug|info|warn|error(message, fields?)` and `loggerFor(plugin)`; one JSON line (`time`, `level`,
+  `msg`, `role`, `version`, `requestId`, `plugin`, then the fields) on stdout (`debug`, `info`) or stderr (`warn`,
+  `error`). The writer is a port (`configureLog({ role, format, level, write })`; the API sets role and format at start,
+  tests set `write`). `SHADE_LOG_FORMAT=text` writes readable lines. No dependency.
+- The request line has `method`, `route` (the pattern, `unmatched` for a catch-all), `status` and `durationMs`; a failed
+  request writes `request failed` with the error as well. Every `console.info|warn|error` with a prefix in
+  `apps/api/src` and `shade/` server code is the logger now (80 calls); CLI scripts (`console/`, `plugin-sdk/tools`) and
+  `loadConfig`'s refusal of an invalid environment keep their human output.
+- Privacy (point 6): `scrub` moved to `kernel/scrub.ts` (the error log re-exports it) and runs over the message and every
+  text in the fields; a field named like a body, headers, a cookie, a token, a secret, a password, an email address, an
+  IP address, an address, a query, a session or a user is written `[redacted]`; depth, list length and text length are
+  capped; a line that can't be written is dropped.
+- `ctx.log`: `forPlugin` and `asPlugin` set it to `loggerFor(plugin)`; the SDK exports its type `PluginLogger`
+  (`contract.json`, with a release note). Untrusted plugins have no `ctx.log` yet: the bridge would need a `log` call with
+  its own limits and the `shade` module's types; their sandbox output is logged under their name instead.
+
+**Left for the later steps.** `traceparent` and spans (point 3), `/metrics` (point 4), the error-reporting port (point 5),
+logs over OTLP with the trace id, `ctx.trace`, a `log` call for the sandbox, a lint rule against `console.*`, and the
+deploy template's settings (`SHADE_LOG_FORMAT` and `SHADE_TRUST_PROXY_IDS` are in the docs' settings table only). Worker
+threads of processes configure the logger with the container's role and format; a thread task's thread does not write
+logs of its own.
 
 ## Revisit when
 - An instance runs more containers than a person can read logs from: then log shipping in the deploy template.

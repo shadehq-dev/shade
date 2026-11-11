@@ -7,6 +7,7 @@ import { createEntry } from '../../../../features/entries/server/collections.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { getLanguages, updateSettings } from '../../../../features/settings/server/settings.ts'
+import { log } from '../../../../kernel/log.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('site languages', () => {
   let test: TestDatabase
@@ -23,6 +24,7 @@ describe.skipIf(!TEST_DATABASE_URL)('site languages', () => {
 
   const context = (role: 'admin' | 'editor' | 'ai'): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role, name: role },
     via: 'admin',
     get files(): never {

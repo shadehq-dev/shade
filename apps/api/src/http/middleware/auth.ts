@@ -5,6 +5,7 @@ import { getConnInfo } from '@hono/node-server/conninfo'
 import { baseContext } from '../context.ts'
 import { clientIp, PROXY_CLIENT_HEADER, PROXY_SECRET_HEADER, proxiedClientIp } from '../client-ip.ts'
 import type { AppEnv } from '../env.ts'
+import { log } from '@shadestack/core/services'
 
 /**
  * Copies Better Auth's response headers (the session cookie: set, renewed or cleared) onto the response. The cookie
@@ -35,7 +36,7 @@ export function requestMeta(c: Context<AppEnv>): { ip: string | null, userAgent:
   const proxied = proxiedClientIp(c.var.runtime.config.SHADE_PROXY_SECRET, c.req.header(PROXY_SECRET_HEADER), c.req.header(PROXY_CLIENT_HEADER))
   if (proxied.verdict === 'refused' && !warnedProxySecret) {
     warnedProxySecret = true
-    console.warn('[proxy] a request carried X-Shade-Proxy-Secret that does not match SHADE_PROXY_SECRET (or SHADE_PROXY_SECRET is not set): its visitor is counted by the connecting address. Set the same secret on SHADE and on the static host.')
+    log.warn('a request carried X-Shade-Proxy-Secret that does not match SHADE_PROXY_SECRET (or SHADE_PROXY_SECRET is not set): its visitor is counted by the connecting address. Set the same secret on SHADE and on the static host.')
   }
   return {
     ip: proxied.ip ?? clientIp(c.req.header('x-forwarded-for'), remoteAddress(c)),

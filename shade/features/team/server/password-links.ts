@@ -12,6 +12,7 @@ import { verifyPassword } from './crypto.ts'
 import { setPasswordOf } from './passwords.ts'
 import { authAccounts, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * Links for editors. Password links (known issue 3.5): "forgot your password" and invitations. Both email a one-time link to
@@ -79,7 +80,7 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
   try {
     await sendEmail(systemContext(ctx, 'password-reset', ctx.via), { to: [user.email], subject: words.resetSubject(siteName), text: words.reset(user.name, siteName, url).join('\n') }, { source: 'password-reset', link: true })
   } catch (error) {
-    console.error('[users] the password reset email could not be sent', error)
+    log.error('the password reset email could not be sent', { error })
   }
   await recordAudit(ctx.db, { actor: { id: user.id, role: user.role, name: user.name }, via: ctx.via }, { action: 'team.password', targetType: 'team-member', targetId: user.id, summary: 'Asked for a password reset link' })
   return { ok: true }
@@ -156,7 +157,7 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   try {
     await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [user.email], subject: words.emailNoticeSubject(siteName), text: words.emailNotice(user.name, siteName, email).join('\n') }, { source: 'email-change' })
   } catch (error) {
-    console.error('[users] the email change notice could not be sent', error)
+    log.error('the email change notice could not be sent', { error })
   }
   await recordAudit(ctx.db, ctx, { action: 'team.update', targetType: 'team-member', targetId: user.id, summary: `Asked to change their email to ${email}` })
   return { ok: true }

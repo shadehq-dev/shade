@@ -12,6 +12,7 @@ import { addToRelease, createRelease, publishRelease } from '../../../../feature
 import { approveReview, sendBackReview, submitForReview } from '../../../../features/publishing/server/reviews.ts'
 import { cancelSchedule, createSchedule } from '../../../../features/publishing/server/schedules.ts'
 import { versionsAwaitingPublish } from '../../../../features/publishing/server/waiting.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * The versions waiting to be published (decision 0013; the SDK's `versionsAwaitingPublish`): what a plugin keeps beside
@@ -31,6 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('versions waiting to be published', () => {
 
   const admin = (): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     get files(): never {

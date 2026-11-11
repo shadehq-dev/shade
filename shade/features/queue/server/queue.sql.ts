@@ -15,6 +15,8 @@ export const queueOutbox = pgTable('queue_outbox', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   /** Not before then (decision 0026): it waits here until then, Redis holds only what is due. */
   runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
+  /** The id of the request that asked for it (decision 0033 point 1): the job runs, logs and fails under it. Null when none did. */
+  causedBy: text('caused_by'),
   /** One waiting job per key in its queue (decision 0026): the same key again replaces it (a moved reminder). */
   key: text('key'),
   /** When the relay last added it to the queue; null until it did. */

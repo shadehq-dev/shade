@@ -15,6 +15,7 @@ import '../../../../features/paths/server/index.ts'
 import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../../../features/entries/server/collections.ts'
 import { eq } from 'drizzle-orm'
 import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, findPublishedForms, listFormSubmissions, listPublishedForms, listSubmissionForms, markFormSubmission, readPublishedForm, submitForm } from '../../../../features/forms/server/forms.ts'
+import { log } from '../../../../kernel/log.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   let test: TestDatabase
@@ -40,6 +41,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
 
   const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin'): ServiceContext => ({
     db: test.db,
+    log,
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     via: role ? 'admin' : 'api',
     get files(): never {

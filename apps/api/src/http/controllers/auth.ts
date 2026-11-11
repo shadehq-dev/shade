@@ -4,6 +4,7 @@ import {
   confirmTwoFactor,
   disableTwoFactor,
   getCurrentTeamMember,
+  log,
   PUBLIC_AUTH_PATHS,
   setOwnLocale,
   requestEmailChange,
@@ -71,7 +72,7 @@ export async function forgotPassword(c: Ctx) {
   await accountLimit(c, 'auth.forgot-password-account', input.email, LIMITS.teamResetAccount)
   // Answered at once and the link sent after: waiting for the mail server would make the answer slower for existing
   // accounts than for unknown addresses, and so tell which addresses have an account.
-  void requestPasswordReset(c.var.ctx, input).catch(error => console.error('[auth] password reset request failed', error))
+  void requestPasswordReset(c.var.ctx, input).catch(error => log.error('password reset request failed', { error }))
   return c.json({ ok: true as const })
 }
 

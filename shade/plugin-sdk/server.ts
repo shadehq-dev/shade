@@ -47,6 +47,8 @@ export type { PluginProcess } from '../kernel/processes/supervisor.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
 export type { ThreadTaskResult } from '../kernel/ports.ts'
+// The logger on a plugin's context, `ctx.log` (decision 0033 point 2).
+export type { Logger as PluginLogger } from '../kernel/log.ts'
 export type { KvValue, PluginKv } from '../features/kv/server/kv.ts'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files.ts'
 // The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).

@@ -34,6 +34,7 @@ import {
 import { pluginActor } from '../../../../kernel/actor.ts'
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
 import { cookiesOf } from '../../../testing/team-auth.ts'
+import { log } from '../../../../kernel/log.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing).
 
@@ -54,6 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
 
   const context = (actor: ServiceContext['actor'], via: ServiceContext['via'] = 'admin'): ServiceContext => ({
     db: test.db,
+    log,
     actor,
     via,
     get files(): never {

@@ -6,6 +6,7 @@ import type { Database } from '@shadestack/core/db'
 import type { Config } from '../config.ts'
 import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugins/plugin-packages.ts'
 import { registerPluginModules } from '../plugins/plugin-modules.ts'
+import { log } from '@shadestack/core/services'
 
 /** A trusted plugin loaded at start: its name, its folder, and the file that exports its manifest. */
 export interface PluginEntry {
@@ -43,7 +44,7 @@ export async function loadInstalledAndDevPlugins(
 ): Promise<{ list: ShadePlugin[], dirs: Record<string, string>, atStart: PluginsAtStart }> {
   /** A plugin or package left out: said in the log, and recorded in the error log. */
   const leaveOut = async (name: string, warning: string, message: string) => {
-    console.warn(`[plugins] ${warning}`)
+    log.warn(warning)
     await reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(message) }, { hooks: false })
   }
   const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys, { approvalsOn: config.pluginApprovals })
@@ -53,7 +54,7 @@ export async function loadInstalledAndDevPlugins(
   const { loaded: installed, refused } = await importPluginPackages(unpacked)
   for (const { name, detail } of refused) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)
   const dev = await loadDevPlugins(config.devPlugins)
-  for (const { plugin, dir } of dev) console.info(`[plugins] development: ${plugin.name} ${plugin.version} from ${dir}`)
+  for (const { plugin, dir } of dev) log.info(`development: ${plugin.name} ${plugin.version} from ${dir}`)
   const withDev = withDevPlugins(installed.map(({ plugin }) => plugin), dev)
   // A plugin whose required plugins are missing, of another version, left out themselves or in a cycle is left out
   // too (decision 0009), so the rest still start; the loader would refuse the whole set.
@@ -64,10 +65,10 @@ export async function loadInstalledAndDevPlugins(
     unmet.push({ name: plugin.name, version: plugin.version, reason: 'requires', detail: problem })
   }
   const running = installed.filter(({ plugin }) => !unmet.some(entry => entry.name === plugin.name))
-  for (const { plugin } of running) console.info(`[plugins] installed package: ${plugin.name} ${plugin.version}`)
+  for (const { plugin } of running) log.info(`installed package: ${plugin.name} ${plugin.version}`)
   // Deprecated names of the SDK they use (decision 0009): they still work; the log names the plugin to move.
   const devLoaded = dev.filter(({ plugin }) => met.plugins.includes(plugin))
-  for (const warning of pluginDeprecationWarnings([...running, ...devLoaded])) console.warn(`[plugins] ${warning}`)
+  for (const warning of pluginDeprecationWarnings([...running, ...devLoaded])) log.warn(warning)
   const dirs: Record<string, string> = { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs }
   // A folder's plugin is its plugin.ts, a package's its plugin.mjs (dev.ts, plugin-packages.ts).
   const fromFolder = new Set(Object.keys(withDev.dirs))

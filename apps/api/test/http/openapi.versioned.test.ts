@@ -1,4 +1,5 @@
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { captureLog } from '../testing/log.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { apiDocument } from '../../src/http/openapi.ts'
@@ -71,9 +72,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
       db: test.db,
       plugins: async () => outcomes[call++] === 'load' ? { plugins: [], routes: new Map(), schedules: [] } : Promise.reject(new Error('A plugin failed to load'))
     })
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = captureLog()
     // Only the document's own report counts (serveStatic warns about a missing uploads folder here).
-    const reported = () => errors.mock.calls.filter(([message]) => String(message).startsWith('[openapi]')).length
+    const reported = () => logged.lines.filter(line => String(line.msg).startsWith('the plugins could not be loaded')).length
     const described = vi.mocked(apiDocument)
     described.mockClear()
     try {
@@ -93,7 +94,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
       expect((await api.request('/api/v1/openapi.json')).status).toBe(200)
       expect(reported()).toBe(2)
     } finally {
-      errors.mockRestore()
+      logged.restore()
     }
   })
 

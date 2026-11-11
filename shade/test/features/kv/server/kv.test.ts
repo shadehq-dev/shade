@@ -18,6 +18,7 @@ import { deleteUser } from '../../../../features/users/server/users.ts'
 import { uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { pluginKv } from '../../../../features/kv/server/kv.ts'
 import { purgeKvKeys } from '../../../../features/kv/server/purge.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * kv for every plugin (decision 0010 point 18; decision 0003 point 4; plugin platform design §4.9, §8): one service for
@@ -46,6 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
 
   const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {

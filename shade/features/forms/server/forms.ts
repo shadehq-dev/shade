@@ -18,6 +18,7 @@ import './kept-data.ts'
 import { announceJobs } from '../../queue/server/index.ts'
 import { deliveriesOf, queueDeliveries } from './deliveries.ts'
 import { formSubmissions } from './forms.sql.ts'
+import { log } from '../../../kernel/log.ts'
 
 /*
  * The form builder (decision 0010). Editors build forms in the `forms` collection; visitors send them through
@@ -220,7 +221,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
         ...(replyTo ? { replyTo: answers.find(answer => answer.id === replyTo.id)!.value } : {})
       }), { source: 'forms' })
     } catch (error) {
-      console.error(`[forms] the submission of ${row.id} could not be emailed`, error)
+      log.error(`the submission of ${row.id} could not be emailed`, { error })
     }
   }
   return { ok: true }

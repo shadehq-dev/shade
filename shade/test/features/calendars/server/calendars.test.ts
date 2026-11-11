@@ -14,6 +14,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
 import { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../../../../features/calendars/server/calendars.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /** A plugin with calendars, another one, and one without the capability. */
 const bookings = definePlugin({ name: 'bookings', version: '1.0.0', description: 'Test only', capabilities: { calendars: {} } })
@@ -42,6 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
   /** Core's own context: the site settings are changed through it. */
   const site = (): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'api',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),

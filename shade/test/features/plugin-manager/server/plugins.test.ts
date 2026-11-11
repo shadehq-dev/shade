@@ -14,6 +14,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { getPluginSettings, listEnabledPlugins, listPlugins, readPluginSettings, refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { removePluginPackage } from '../../../../features/plugin-manager/server/packages.ts'
+import { log } from '../../../../kernel/log.ts'
 
 const billing = definePlugin({
   name: 'billing',
@@ -56,6 +57,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
 
   const admin = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
+    log,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {

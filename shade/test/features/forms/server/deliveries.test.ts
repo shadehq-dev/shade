@@ -19,6 +19,7 @@ import type { PluginFormSubmission } from '../../../../features/forms/shared/for
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { connectFormPlugin, disconnectFormPlugin, formDeliveries, FORM_DELIVERY_RETRIES, listFormPlugins, resendFormSubmission, SUBMISSION_HANDLER_TIMEOUT_MS } from '../../../../features/forms/server/deliveries.ts'
 import { listFormSubmissions, submitForm } from '../../../../features/forms/server/forms.ts'
+import { log } from '../../../../kernel/log.ts'
 
 /*
  * Form submissions for plugins (decision 0010): a plugin with `forms.onSubmission` receives the submissions of the
@@ -89,6 +90,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
   const ctx = (actor: Actor | null = admin): ServiceContext => ({
     db: test.db,
+    log,
     actor,
     via: actor ? 'admin' : 'api',
     get files(): never {
