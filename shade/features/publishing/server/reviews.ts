@@ -1,5 +1,5 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -10,7 +10,7 @@ import { getEntry, lockLatestVersion, precheckPublish, publishEntryPrechecked, r
 import { getCollection } from '../../entries/shared/index.ts'
 import type { AiChange } from '../shared/ai-changes.ts'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../team/server/index.ts'
 import { deferredContext } from './deferred.ts'
 import { reviewRequests } from './reviews.sql.ts'
 
@@ -35,10 +35,7 @@ async function stateOf(ctx: ServiceContext, collection: string, id: string): Pro
 }
 
 async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
-  const ids = [...new Set(rows.flatMap(row => [row.submittedBy, row.reviewedBy]).filter((id): id is string => !!id))]
-  if (!ids.length) return new Map()
-  const users = await ctx.db.select({ id: teamMembers.id, name: teamMembers.name }).from(teamMembers).where(inArray(teamMembers.id, ids))
-  return new Map(users.map(user => [user.id, user.name]))
+  return teamMemberNames(ctx.db, rows.flatMap(row => [row.submittedBy, row.reviewedBy]))
 }
 
 async function requestOf(ctx: ServiceContext, row: Row, names: ReadonlyMap<string, string>): Promise<ReviewRequest> {

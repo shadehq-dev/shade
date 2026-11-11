@@ -18,7 +18,7 @@ import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type P
 import { enabledDependents, pluginInfo, switchPlugin } from './plugins.ts'
 import { languagesOf, publicAddresses } from '../../paths/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { activeAdmins } from '../../team/server/index.ts'
 import { pluginBackups, plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 import { log } from '../../../kernel/log.ts'
@@ -148,8 +148,7 @@ const OFF_WORDS = {
 async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectItemsTo: string | null, redirected: number }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
-    const admins = await ctx.db.select({ id: teamMembers.id, email: teamMembers.email }).from(teamMembers)
-      .where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
+    const admins = await activeAdmins(ctx.db)
     const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
     for (const { language, to } of await languageGroups(ctx.db, others)) {
       const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en

@@ -9,7 +9,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { forms as formsTable } from '../../entries/server/index.ts'
+import { entryBriefs } from '../../entries/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { defineQueue, enqueue } from '../../queue/server/index.ts'
 import { FormPluginInput, type FormPlugins, type FormSubmission, type PluginFormSubmission } from '../shared/forms.ts'
@@ -61,7 +61,7 @@ export function unregisterSubmissionHandler(plugin: string): void {
 /** The form's id, or NOT_FOUND when there is no such form. */
 async function formKey(ctx: ServiceContext, formId: string): Promise<string> {
   const key = normalizeUuid(formId)
-  const [form] = key ? await ctx.db.select({ id: formsTable.id }).from(formsTable).where(eq(formsTable.id, key)) : []
+  const [form] = key ? await entryBriefs(ctx.db, 'forms', [key]) : []
   if (!form) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   return form.id
 }
@@ -216,8 +216,8 @@ export const formDeliveries = defineQueue<{ submissionId: string, plugin: string
     if (!claimed) return
     const [row] = await ctx.db.select().from(formSubmissions).where(eq(formSubmissions.id, submissionId))
     if (!row) return
-    const [title] = await ctx.db.select({ title: formsTable.title }).from(formsTable).where(eq(formsTable.id, row.formId))
-    if (!await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), last, claimed.attempts) && !last) {
+    const [form] = await entryBriefs(ctx.db, 'forms', [row.formId])
+    if (!await deliver(ctx, plugin, toPluginSubmission(row, form?.title ?? ''), last, claimed.attempts) && !last) {
       throw new Error(`The ${plugin} plugin did not receive submission ${submissionId}`)
     }
   },
@@ -270,8 +270,8 @@ export async function resendFormSubmission(ctx: ServiceContext, formId: string, 
     if (earlier.status === 'queued') throw conflict({ key: 'forms.errors.waitsForRetry' }, 'The submission waits for its next try')
     throw conflict({ key: 'forms.errors.beingSent' }, 'The submission is being sent to the plugin')
   }
-  const [title] = await ctx.db.select({ title: formsTable.title }).from(formsTable).where(eq(formsTable.id, row.formId))
-  const delivered = await deliver(ctx, plugin, toPluginSubmission(row, title?.title ?? ''), true, claimed.attempts)
+  const [entry] = await entryBriefs(ctx.db, 'forms', [row.formId])
+  const delivered = await deliver(ctx, plugin, toPluginSubmission(row, entry?.title ?? ''), true, claimed.attempts)
   await recordAudit(ctx.db, ctx, {
     action: 'forms.resend',
     targetType: 'form-submission',

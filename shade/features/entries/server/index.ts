@@ -6,6 +6,7 @@ export { registerPublishCheck, type Prechecked, type PublishCheck, type PublishP
 export { forms } from './collections.generated.sql.ts'
 export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections.ts'
 export { column, resolveModel } from './model.ts'
+export { entryBriefs, type EntryBrief } from './briefs.ts'
 export { titleOf } from './title.ts'
 export { applyTranslation } from './translations.ts'
 export type { Model } from './model.ts'

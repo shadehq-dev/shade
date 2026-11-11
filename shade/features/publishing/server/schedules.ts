@@ -14,7 +14,7 @@ import { zonedInstant } from '../../../kernel/time.ts'
 import { getRelease, publishRelease } from './releases.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { CreateScheduleInput, ScheduleQuery, type Schedule, type ScheduleAction, type ScheduleStatus, type ScheduleTarget } from '../shared/schedules.ts'
-import { actorOf, teamMembers } from '../../team/server/index.ts'
+import { actorOf, teamMemberNames, teamMembersOf } from '../../team/server/index.ts'
 import { scheduledPublications } from './schedules.sql.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
@@ -68,10 +68,7 @@ async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: 
 }
 
 async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
-  const ids = [...new Set(rows.map(row => row.createdBy).filter((id): id is string => !!id))]
-  if (!ids.length) return new Map()
-  const users = await ctx.db.select({ id: teamMembers.id, name: teamMembers.name }).from(teamMembers).where(inArray(teamMembers.id, ids))
-  return new Map(users.map(user => [user.id, user.name]))
+  return teamMemberNames(ctx.db, rows.map(row => row.createdBy))
 }
 
 /** `latest`: the item's latest version now, when known (one item's list), to say whether it was edited since. */
@@ -205,9 +202,7 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
     const target = targetOf(row)
     let status: ScheduleStatus = 'done'
     let error: string | null = null
-    const [user] = row.createdBy
-      ? await ctx.db.select({ id: teamMembers.id, role: teamMembers.role, name: teamMembers.name, customRole: teamMembers.customRole, active: teamMembers.active }).from(teamMembers).where(eq(teamMembers.id, row.createdBy))
-      : []
+    const user = row.createdBy ? (await teamMembersOf(ctx.db, [row.createdBy])).get(row.createdBy) : undefined
     if (!user?.active) {
       status = 'failed'
       error = 'The editor who scheduled this is no longer active'

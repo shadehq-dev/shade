@@ -1,8 +1,8 @@
 /*
  * The layer map of SHADE's core (`shade/`): every part, its layer, and what it may use (decision 0004). The
  * architecture test (architecture.test.ts) holds every import to it; what breaks it today is listed in baseline.json
- * and may only shrink (imports past a front door: none may be listed, decision 0032; imports of another part's tables
- * have their own section, `table`).
+ * and may only shrink (imports past a front door and imports of another part's tables, section `table`: none may be
+ * listed, decision 0032).
  *
  * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
  * - The kernel uses nothing: the rest plugs into it.
@@ -108,3 +108,11 @@ export const TABLE_GATHERERS: readonly string[] = ['exports/tables.ts']
  * import a file of one; the architecture test refuses both (`movedParts`).
  */
 export const MOVED_PARTS: readonly string[] = ['pages', 'layout', 'theme', 'redirects', 'deploys']
+
+/**
+ * Tables whose owner is not the part that declares them (decision 0032, point 2), by table name. The kernel declares
+ * the team's two tables in `kernel/identity/identity.sql.ts` so that every part may hold a foreign key to a team member
+ * without using the team part (the layers), but they are the team feature's: only its services read, write or join
+ * them, and every other part asks the team (`teamMemberNames`, `teamMembersOf`, `activeAdmins`, …).
+ */
+export const TABLE_OWNERS: Readonly<Record<string, string>> = { teamMembers: 'team', customRoles: 'team' }

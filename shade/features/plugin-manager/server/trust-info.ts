@@ -5,7 +5,7 @@ import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { keyFingerprint } from '../../../kernel/plugins/signing.ts'
 import type { PluginTrust } from '../../../kernel/plugins/trust.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../team/server/index.ts'
 import type { ApprovedPackageView, PluginTrustView, TrustInfo } from '../shared/trust.ts'
 import { pluginApprovals } from './approvals.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
@@ -36,15 +36,15 @@ async function approvedPackages(ctx: ServiceContext): Promise<ApprovedPackageVie
     name: pluginApprovals.name,
     version: pluginApprovals.version,
     hash: pluginApprovals.hash,
-    approvedBy: teamMembers.name,
+    approvedById: pluginApprovals.approvedBy,
     approvedAt: pluginApprovals.approvedAt
   })
     .from(pluginPackages)
     .innerJoin(pluginApprovals, eq(pluginApprovals.id, pluginPackages.approvalId))
-    .leftJoin(teamMembers, eq(teamMembers.id, pluginApprovals.approvedBy))
     .where(isNull(pluginApprovals.revokedAt))
     .orderBy(desc(pluginApprovals.approvedAt))
-  return rows.map(row => ({ ...row, approvedAt: row.approvedAt.toISOString() }))
+  const approvers = await teamMemberNames(ctx.db, rows.map(row => row.approvedById))
+  return rows.map(({ approvedById, ...row }) => ({ ...row, approvedBy: (approvedById && approvers.get(approvedById)) || null, approvedAt: row.approvedAt.toISOString() }))
 }
 
 /**

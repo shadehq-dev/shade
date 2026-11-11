@@ -8,7 +8,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { readLanguages } from '../../settings/server/index.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../team/server/index.ts'
 import { diffEntryData } from './diff.ts'
 import { can, idColumn, inLanguage, keyOf, languageOf, type Key } from './entry-rows.ts'
 import { loadData, type Row } from './mapping.ts'
@@ -48,24 +48,23 @@ export async function listVersions(ctx: ServiceContext, model: Model, id: string
         id: column(versions, 'id'),
         note: column(versions, 'version_note'),
         authorId: column(versions, 'version_author_id'),
-        authorName: teamMembers.name,
         createdAt: column(versions, 'version_created_at')
       })
       .from(versions)
-      .leftJoin(teamMembers, eq(teamMembers.id, column(versions, 'version_author_id')))
       .where(where)
       .orderBy(desc(column(versions, 'version_created_at')), desc(column(versions, 'id')))
       .limit(limit)
-      .offset(offset) as Promise<{ id: string, note: string | null, authorId: string | null, authorName: string | null, createdAt: Date }[]>,
+      .offset(offset) as Promise<{ id: string, note: string | null, authorId: string | null, createdAt: Date }[]>,
     ctx.db.select({ value: count() }).from(versions).where(where)
   ])
+  const names = await teamMemberNames(ctx.db, rows.map(version => version.authorId))
   return {
     items: rows.map(version => ({
       id: version.id,
       entryId: String(key),
       note: version.note,
       authorId: version.authorId,
-      authorName: version.authorName,
+      authorName: (version.authorId && names.get(version.authorId)) || null,
       createdAt: toIso(version.createdAt),
       isPublished: version.id === row.publishedVersionId
     })),
@@ -103,16 +102,14 @@ export async function readVersion(db: DbOrTx, model: Model, key: Key, versionId:
     loadData(db, model.versions, model.fields, rows),
     loadTranslations(db, model.versions, model.fields, rows),
     db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
-    version.versionAuthorId
-      ? db.select({ name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, version.versionAuthorId as string))
-      : Promise.resolve([])
+    teamMemberNames(db, [version.versionAuthorId as string | null])
   ])
   return {
     id: versionKey,
     entryId: String(key),
     note: (version.versionNote as string | null) ?? null,
     authorId: (version.versionAuthorId as string | null) ?? null,
-    authorName: author[0]?.name ?? null,
+    authorName: author.get(version.versionAuthorId as string) ?? null,
     createdAt: toIso(version.versionCreatedAt as Date),
     isPublished: main?.publishedVersionId === versionKey,
     data: data!,

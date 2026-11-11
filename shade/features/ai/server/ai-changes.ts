@@ -1,4 +1,4 @@
-import { and, count, desc, eq, lt, ne, or, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, lt, ne, or, isNull, sql, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../publishing/shared/index.ts'
@@ -10,7 +10,7 @@ import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts
 import { columnName, listCollections } from '../../entries/shared/index.ts'
 import { getEntry, restoreEntryVersion } from '../../entries/server/index.ts'
 import { column, resolveModel, type Model } from '../../entries/server/index.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { aiTeamMemberIds, teamMemberNames } from '../../team/server/index.ts'
 import { registerPendingAiChanges } from '../../publishing/server/index.ts'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */
@@ -63,9 +63,12 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
   assertCan(ctx.actor, 'content.read')
   const parsed = parseInput(ParsedAiChangeQuery, query)
   const { limit, offset } = pageOf(parsed)
+  // The authors are the AI accounts: their ids first, then each collection's versions by them (names asked once per collection).
+  const aiIds = await aiTeamMemberIds(ctx.db)
+  if (!aiIds.length) return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
   const results = await Promise.all(readable(ctx, parsed.collection).map(async (model) => {
     const parts = partsOf(model)
-    const conditions: SQL[] = [eq(teamMembers.role, 'ai')]
+    const conditions: SQL[] = [inArray(parts.author, aiIds)]
     if (parsed.entryId) conditions.push(eq(parts.parent, normalizeUuid(parsed.entryId) ?? parsed.entryId))
     if (parsed.pendingOnly) conditions.push(eq(parts.latest, parts.id), or(isNull(parts.published), ne(parts.published, parts.id))!)
     const where = and(...conditions)
@@ -76,7 +79,6 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
           entryId: parts.parent,
           title: parts.title ?? sql<string>`''`,
           authorId: parts.author,
-          authorName: teamMembers.name,
           note: parts.note,
           createdAt: parts.created,
           latestVersionId: parts.latest,
@@ -84,13 +86,13 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
           previousVersionId: parts.previous
         })
         .from(parts.versions)
-        .innerJoin(teamMembers, eq(teamMembers.id, parts.author))
         .innerJoin(parts.main, eq(parts.mainId, parts.parent))
         .where(where)
         .orderBy(desc(parts.created))
         .limit(offset + limit),
-      ctx.db.select({ value: count() }).from(parts.versions).innerJoin(teamMembers, eq(teamMembers.id, parts.author)).innerJoin(parts.main, eq(parts.mainId, parts.parent)).where(where)
+      ctx.db.select({ value: count() }).from(parts.versions).innerJoin(parts.main, eq(parts.mainId, parts.parent)).where(where)
     ])
+    const names = await teamMemberNames(ctx.db, rows.map(row => row.authorId as string | null))
     return {
       total: total?.value ?? 0,
       items: rows.map((row): AiChange => ({
@@ -99,7 +101,7 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
         entryId: row.entryId as string,
         title: (row.title as string | null) ?? '',
         authorId: row.authorId as string | null,
-        authorName: row.authorName,
+        authorName: names.get(row.authorId as string) ?? '',
         note: row.note as string | null,
         createdAt: toIso(row.createdAt as Date),
         isLatest: row.latestVersionId === row.versionId,

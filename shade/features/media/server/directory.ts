@@ -1,0 +1,25 @@
+import { inArray } from 'drizzle-orm'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { media } from './media.sql.ts'
+
+/*
+ * What other parts ask the library about files they hold references to (decision 0032, point 2): whether they still
+ * exist, and their name, type and alt text for the check a save or a publish makes. Read with a database alone, for
+ * checks that hold for whoever saves; every caller checks its own permission first.
+ */
+
+/** What a check needs to know about a file in the library. */
+export interface MediaBrief {
+  id: string
+  filename: string
+  mime: string
+  alt: string
+}
+
+/** The files among `ids`, by id; an id that is no file (deleted, never one) is not in the map. One query, any number of ids. */
+export async function mediaBriefsOf(db: DbOrTx, ids: readonly string[]): Promise<Map<string, MediaBrief>> {
+  const wanted = [...new Set(ids)]
+  if (!wanted.length) return new Map()
+  const rows = await db.select({ id: media.id, filename: media.filename, mime: media.mime, alt: media.alt }).from(media).where(inArray(media.id, wanted))
+  return new Map(rows.map(row => [row.id, row]))
+}

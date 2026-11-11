@@ -363,6 +363,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   pluginPackagesForStart: internal(PLUGIN_LOADER),
   processHealthOf: internal('a plugin\'s processes for its measured health, read by the health service after its own check (decision 0010 point 23)'),
   processRestartRequests: internal(`${CORE_WORK}: the worker reads which processes an admin asked to restart (times only)`),
+  purgeIdempotencyKeys: internal(`${CORE_WORK}: retention deletes the stored checkout answers past their period (decision 0032 point 2: request protection owns its table)`),
   purgeProcessStatus: internal(CORE_WORK),
   publicLanguage: internal(SETTLED),
   readLanguages: internal(SETTLED),
