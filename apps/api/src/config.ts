@@ -54,6 +54,18 @@ const Env = z.object({
    * Headers get one second more. At most 280 s: the headers timeout must stay below Node's 300 s request timeout.
    */
   KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(280_000).default(125_000),
+  /**
+   * How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background
+   * work before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0034). Keep the
+   * container's stop grace (`stop_grace_period` in deploy/compose.yml, 40 s) a little above it.
+   */
+  SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).default(30_000),
+  /**
+   * How long a container that never migrates (`public`, `worker`, and `admin` without `MIGRATE_ON_START`) waits for the
+   * database to hold every migration its image carries before it stops with an error, in milliseconds
+   * (bootstrap/start.ts; decision 0034). While it waits, `/health` says not ready. 0 does not wait.
+   */
+  SHADE_MIGRATION_WAIT_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000),
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),

@@ -21,7 +21,7 @@ import type { Runtime } from './runtime.ts'
  *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the admin's icons and
  *               the admin screens' files.
  * public role — routes/user.ts (visitors, CORS for the site origin; plus the plugins' public and user routes).
- * worker role — `/health` only (routes/web.ts `healthRoute`): it runs background work and serves nothing else.
+ * worker role — `/health` and `/health/live` only (routes/web.ts `healthRoute`): it runs background work and serves nothing else.
  * all         — admin and public (and the background work), for development.
  */
 export function createApp(runtime: Runtime): Hono<AppEnv> {
@@ -40,7 +40,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     const path = c.req.path
     // Media may be used by other origins (the site's /preview, other frontends).
     if (path.startsWith('/uploads/')) return secureMedia(c, next)
-    await (path === '/health' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
+    await (path === '/health' || path === '/health/live' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
     // A plugin's cross-origin public route (decision 0010), after the headers above were set.
     if (c.var.crossOrigin) c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
     // A plugin route's answer, last of all: SHADE's Cache-Control from the route, nosniff, and the policy (the SVG
@@ -50,6 +50,11 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   app.use(async (c, next) => {
     c.set('runtime', runtime)
     await next()
+  })
+  // The server listens before start-up is done, so `/health` can say not ready (decision 0034 point 2): nothing else is served yet.
+  app.use(async (c, next) => {
+    if (!runtime.lifecycle.starting || c.req.path === '/health' || c.req.path === '/health/live') return next()
+    return c.json({ error: { code: 'UNAVAILABLE', message: 'SHADE is starting up. Try again in a moment.', key: 'api.errors.starting' } }, 503, { 'Retry-After': '5' })
   })
   app.onError(onError)
   app.notFound(c => c.json({ error: { code: 'NOT_FOUND', message: 'Not found', key: 'common.errors.notFound' } }, 404))

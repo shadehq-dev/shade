@@ -45,13 +45,6 @@ describe('api app', () => {
     expect((await runtime({}).userAuth).options.baseURL).toBe('https://admin.example.test')
   })
 
-  it('answers the health check with its role, and whether Redis answers', async () => {
-    // Its Redis (port 1) was never reached: down, and the process itself still answers.
-    const res = await app({ SHADE_API_ROLE: 'public' }).request('/health')
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true, role: 'public', redis: 'down' })
-  })
-
   it('sends a policy that loads nothing with API answers', async () => {
     const res = await app().request('/api/nope')
     expect(res.headers.get('content-security-policy')).toBe('default-src \'none\'; frame-ancestors \'none\'')

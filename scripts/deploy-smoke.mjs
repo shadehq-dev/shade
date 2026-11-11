@@ -113,9 +113,9 @@ try {
 
   const health = inside('public', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
   check('public: answers its health check as the public role', health.status === 200 && health.body.role === 'public', JSON.stringify(health))
-  check('public: reaches Redis', health.body.redis === 'up', JSON.stringify(health))
+  check('public: reaches Redis', health.body.checks.redis === 'up', JSON.stringify(health))
   const adminHealth = inside('admin', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
-  check('admin: reaches Redis', adminHealth.status === 200 && adminHealth.body.redis === 'up', JSON.stringify(adminHealth))
+  check('admin: reaches Redis', adminHealth.status === 200 && adminHealth.body.checks.redis === 'up', JSON.stringify(adminHealth))
   const security = inside('public', 'const r = await fetch("http://127.0.0.1:4000/.well-known/security.txt"); console.log(JSON.stringify({ status: r.status, text: await r.text() }))')
   check('public: serves security.txt', security.status === 200 && /^Contact: /m.test(security.text), JSON.stringify(security))
   // A proxy keeps idle connections to the API open (Traefik 90 s, Caddy 2 minutes): the API must keep them longer, or a
@@ -184,7 +184,7 @@ try {
   if (worker.status !== 0) throw new Error('the worker did not start')
   hardened('worker')
   const workerHealth = inside('worker', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
-  check('worker: answers its health check as the worker container role, reaching Redis and Postgres', workerHealth.status === 200 && workerHealth.body.role === 'worker' && workerHealth.body.redis === 'up' && workerHealth.body.database === 'up', JSON.stringify(workerHealth))
+  check('worker: answers its health check as the worker container role, reaching Redis and Postgres', workerHealth.status === 200 && workerHealth.body.role === 'worker' && workerHealth.body.checks.redis === 'up' && workerHealth.body.checks.database === 'up', JSON.stringify(workerHealth))
   const workerRoutes = inside('worker', `
     const out = {}
     for (const path of ['/', '/api/auth/me', '/api/v1/openapi.json', '/.well-known/security.txt', '/api/v1/user/forms', '/uploads/x.png']) out[path] = (await fetch('http://127.0.0.1:4000' + path)).status

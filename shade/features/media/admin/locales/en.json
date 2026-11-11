@@ -21,7 +21,6 @@
       "uploading": "Uploading…",
       "dropzone": "Drop files here or click to choose",
       "dropzoneDescription": "Images (JPEG, PNG, WebP, AVIF, GIF or SVG), PDF, web fonts (WOFF2), video (MP4, WebM), audio (MP3) or captions (WebVTT) · up to 20 MB each, video and audio up to 100 MB · location data is removed from images, but video and audio keep their metadata as uploaded (such as where and when they were recorded); SVGs with scripts or outside links are refused",
-      "itemLabelNoAlt": "{name}, no alt text",
       "empty": {
         "filteredTitle": "Nothing matches",
         "filteredDescription": "Try another search or clear the filters.",

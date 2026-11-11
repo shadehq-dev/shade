@@ -1,10 +1,12 @@
 import { createApp } from './bootstrap/app.ts'
 import { onUnhandledRejection } from './bootstrap/capture.ts'
 import { followRestartRequests } from './bootstrap/restart.ts'
+import { createShutdown } from './bootstrap/shutdown.ts'
 import { createRuntime } from './bootstrap/runtime.ts'
 import { listen } from './bootstrap/listen.ts'
 import { start } from './bootstrap/start.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
+import { endLiveStreams } from './http/live.ts'
 import { latestRestartRequest } from '@shadestack/core/services'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
@@ -13,9 +15,9 @@ import { loadEnvFiles } from './env-file.ts'
  * The API's own server (decision 0004): parses the environment (exits on invalid configuration), starts up
  * (migrations, plugins, content model), starts the background work on the `worker` and `all` container roles
  * (bootstrap/worker.ts: the schedules, the plugins' processes and the heartbeat; decision 0002 point 3) and only then
- * listens. The `admin` container role instead watches for a worker's heartbeat. On SIGTERM or SIGINT it stops taking
- * requests, lets the schedules' runs end, stops the processes gracefully, fires a pending rebuild and closes the
- * database pool.
+ * listens. The `admin` container role instead watches for a worker's heartbeat. It listens before start-up is done (only the health checks answer until then). On SIGTERM
+ * or SIGINT the shutdown (bootstrap/shutdown.ts) turns readiness down, lets requests in flight and the role's
+ * background work end within `SHADE_STOP_GRACE_MS`, fires a pending rebuild and closes Redis and the database pool.
  */
 async function main(): Promise<void> {
   loadEnvFiles()
@@ -27,35 +29,46 @@ async function main(): Promise<void> {
   process.on('unhandledRejection', (reason) => {
     void onUnhandledRejection(reason, error => runtime.reportError(error))
   })
-  await start(runtime)
-  // Background work runs on the worker container role (and `all`, for development) only, with no fallback on `admin`,
-  // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
-  // Plugins' processes run in worker threads from this entry, beside the server (decision 0010 point 16).
-  const stopRoleWork = await startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) })
+  // The server listens before start-up is done: until then it answers only `/health` (not ready) and `/health/live`,
+  // so a container waiting for the admin's migrations says so (decision 0034 point 2; app.ts holds the other routes back).
+  runtime.lifecycle.starting = true
   const app = createApp(runtime)
 
   // Every container role listens here, with keep-alive and headers timeouts above a proxy's (bootstrap/listen.ts).
   const server = listen(app.fetch, { port: config.PORT, hostname: config.HOST, keepAliveTimeoutMs: config.KEEP_ALIVE_TIMEOUT_MS }, (info) => {
     console.info(`[shade] api role ${config.SHADE_API_ROLE}, listening on http://${config.HOST}:${info.port}`)
-    // Better Auth is imported on first use, not before listening (core's auth-loader.ts); the roles that sign people
-    // in load it now, so the first sign-in doesn't wait for it. A failure shows on that request instead.
-    if (config.serveAdmin) runtime.auth.catch(() => {})
-    if (config.servePublic) runtime.userAuth.catch(() => {})
   })
 
-  let closing = false
-  const shutdown = (signal: string) => {
-    if (closing) return
-    closing = true
-    console.info(`[shade] ${signal}: shutting down`)
-    server.close()
-    stopRoleWork().then(() => runtime.close()).then(() => process.exit(0), (error: unknown) => {
-      console.error('[shade] shutdown failed', error)
-      process.exit(1)
-    })
-  }
+  // One shutdown for every role (bootstrap/shutdown.ts; decision 0034 point 3).
+  let stopRoleWork = async () => {}
+  const shutdown = createShutdown({
+    lifecycle: runtime.lifecycle,
+    server,
+    endLiveStreams,
+    stopRoleWork: () => stopRoleWork(),
+    closeRuntime: () => runtime.close(),
+    graceMs: config.SHADE_STOP_GRACE_MS,
+    exit: code => process.exit(code)
+  })
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
+
+  try {
+    await start(runtime)
+    // Background work runs on the worker container role (and `all`, for development) only, with no fallback on `admin`,
+    // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
+    // Plugins' processes run in worker threads from this entry, beside the server (decision 0010 point 16).
+    stopRoleWork = await startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) })
+  } catch (error) {
+    // A stop during start-up (a signal while it waits for migrations) closes what start-up was using: not a failure.
+    if (runtime.lifecycle.stopping) return
+    throw error
+  }
+  runtime.lifecycle.starting = false
+  // Better Auth is imported on first use, not before listening (core's auth-loader.ts); the roles that sign people
+  // in load it now, so the first sign-in doesn't wait for it. A failure shows on that request instead.
+  if (config.serveAdmin) runtime.auth.catch(() => {})
+  if (config.servePublic) runtime.userAuth.catch(() => {})
 
   // Server packages take effect after a restart (decision 0007). When an admin asks for one, every process
   // that started before the request stops gracefully, and whatever runs the container (a restart policy) starts it

@@ -37,6 +37,7 @@ import { baseContext } from '../http/context.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
 import { hookFailures, reportOnce, type ReportError } from './capture.ts'
 import { createFilesFor } from './files.ts'
+import { createLifecycle, type Lifecycle } from './lifecycle.ts'
 import { followChanges } from './follow.ts'
 import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type PluginsAtStart } from './plugin-loading.ts'
 import { createUntrustedSync, type ReloadCause } from './untrusted.ts'
@@ -130,6 +131,8 @@ export interface Runtime {
    * (bootstrap/worker.ts); every rate limit counts on the counters (`hitRateLimit`, http/middleware/protection.ts).
    */
   readonly redis: RedisPorts
+  /** What `/health` says besides its dependencies: starting, migrations, stopping (bootstrap/lifecycle.ts; decision 0034). */
+  readonly lifecycle: Lifecycle
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
   readonly previews: PreviewTokens
   /** Trusted plugins' thread tasks (decision 0010 point 26), when the server knows its thread entry. */
@@ -196,6 +199,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   const runtime: Runtime = {
     config,
     db,
+    lifecycle: createLifecycle(),
     siteOrigin: site.get,
     siteTimeZone: timeZone.get,
     frontendOrigins: frontends.get,

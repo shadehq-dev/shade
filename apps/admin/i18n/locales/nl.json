@@ -359,6 +359,7 @@
       "invalidJson": "Ongeldige JSON",
       "invalidSignature": "Ongeldige handtekening",
       "liveUnavailable": "Live updates zijn op dit moment niet beschikbaar",
+      "starting": "SHADE start op. Probeer het zo opnieuw.",
       "mcpOnlyForAi": "MCP is alleen beschikbaar voor AI-accounts",
       "noFileReceived": "Geen bestand ontvangen (verwacht het multipart-veld \"file\")",
       "bodyNotJson": "De inhoud van het verzoek is geen geldige JSON",

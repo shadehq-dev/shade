@@ -2,10 +2,11 @@ import { expect, test } from '../test.ts'
 import { e2eAuthFile, e2eBaseUrl } from '../servers.ts'
 
 // Every instance has Redis (decision 0003): the test API runs on the test Redis, and its health check says so.
-test('answers its health check with its role and Redis up', async ({ request }) => {
+test('answers its readiness and liveness checks with its role and every check up', async ({ request }) => {
   const response = await request.get('/health')
   expect(response.status()).toBe(200)
-  expect(await response.json()).toEqual({ ok: true, role: 'all', redis: 'up' })
+  expect(await response.json()).toEqual({ ok: true, role: 'all', checks: { redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up' } })
+  expect((await request.get('/health/live')).status()).toBe(200)
 })
 
 // The worker container role (decision 0002 point 3): the test API runs `all`, which runs the background work itself,

@@ -1,6 +1,7 @@
 import { runMigrations, type Database } from '@shadestack/core/db'
 import { userUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
+import { missingMigrations } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
 
 /**
@@ -19,6 +20,9 @@ export async function start(runtime: Runtime): Promise<void> {
   if (config.MIGRATE_ON_START && config.serveAdmin) {
     console.info(`[shade] applying migrations from ${config.MIGRATIONS_DIR}`)
     await runMigrations(runtime.db, config.MIGRATIONS_DIR)
+  } else {
+    // This container never migrates: it waits for the admin to (decision 0034 point 2).
+    await waitForMigrations(runtime, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
   }
   // Loading the plugins registers the content model too (the collections, with the plugins').
   console.info('[shade] loading plugins')
@@ -31,6 +35,39 @@ export async function start(runtime: Runtime): Promise<void> {
     const warning = userUrlWarning(config.userUrl, await runtime.siteOrigin())
     if (warning) console.warn(`[config] ${warning}`)
   }
+}
+
+export interface MigrationWait {
+  /** How long to wait before giving up (`SHADE_MIGRATION_WAIT_MS`). */
+  waitMs: number
+  /** How often to look again (default 5 seconds). */
+  everyMs?: number
+}
+
+/**
+ * Waits until the database holds every core migration this image carries (decision 0034 point 2), checking every 5
+ * seconds; `/health` says not ready meanwhile (`lifecycle.migrations`). Fails with what to do when they never come.
+ * Returns early when the container starts to stop.
+ */
+export async function waitForMigrations(runtime: Pick<Runtime, 'db' | 'lifecycle'> & { config: Pick<Runtime['config'], 'MIGRATIONS_DIR'> }, options: MigrationWait): Promise<void> {
+  const { db, lifecycle, config } = runtime
+  const everyMs = options.everyMs ?? 5000
+  const started = Date.now()
+  let missing = await missingMigrations(db, config.MIGRATIONS_DIR)
+  while (missing.length) {
+    if (lifecycle.stopping) return
+    lifecycle.migrations = 'waiting'
+    if (Date.now() - started >= options.waitMs) {
+      throw new Error(
+        `The database is missing ${missing.length} of the migrations this image carries (${missing[0]}${missing.length > 1 ? `, and ${missing.length - 1} more` : ''}) `
+        + `after waiting ${Math.round(options.waitMs / 1000)} seconds. Start the admin container (it migrates, MIGRATE_ON_START) or run the migrations, then start this one again.`
+      )
+    }
+    console.info(`[shade] waiting for the database to hold ${missing.length} migration${missing.length === 1 ? '' : 's'} of this image (the admin container applies them)`)
+    await new Promise(resolve => setTimeout(resolve, everyMs))
+    missing = await missingMigrations(db, config.MIGRATIONS_DIR)
+  }
+  lifecycle.migrations = 'applied'
 }
 
 /** Connects once; fails with what to check (DATABASE_URL, the dev Postgres) instead of a bare driver error. */
