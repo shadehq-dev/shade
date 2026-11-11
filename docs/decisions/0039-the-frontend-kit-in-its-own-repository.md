@@ -1,6 +1,6 @@
 # 0039 — The frontend kit in its own repository
 
-**Status: Proposed** (11 November 2026).
+**Status: Accepted** (11 November 2026; proposed the same day). To be built: the move waits for the first publish (point 9).
 Builds on [0004](0004-the-code-and-the-api.md) (one core by feature, the API app),
 [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (version lines; the adapters' own versions),
 [0013](0013-website-editing-is-an-official-plugin.md) (website editing is a plugin, with its own version),
@@ -127,3 +127,4 @@ plugins do today. A split before the first release would add a submodule and sav
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: the website plugin's path for kit code into instances added to point 2 and the threat model; browser tests that need an instance stay in the workspace, and `@shadestack/e2e` stays private (point 6).
+- 11 November 2026: accepted by Dimitri.
