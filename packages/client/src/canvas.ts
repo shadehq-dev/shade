@@ -346,6 +346,21 @@ export function connectCanvas(options: CanvasOptions): Canvas {
     if (id) send({ type: 'select', id })
   }
   const onSubmit = (event: Event) => event.preventDefault()
+  // A right-click on a node asks the editor for its element menu there; Shift keeps the browser's own menu, and an empty
+  // spot keeps it too. The menu key and Shift+F10 fire this as well, at no pointer: then the element's corner.
+  const onContextMenu = (event: MouseEvent) => {
+    if (event.shiftKey) return
+    const id = nodeOf(event.target)
+    if (!id) return
+    event.preventDefault()
+    event.stopPropagation()
+    const element = event.target instanceof Element ? event.target.closest('[data-shade-node]') : null
+    const box = element?.getBoundingClientRect()
+    const fromKeyboard = event.clientX === 0 && event.clientY === 0 && box
+    const x = fromKeyboard ? box.left : event.clientX
+    const y = fromKeyboard ? box.bottom : event.clientY
+    send({ type: 'contextmenu', id, x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) })
+  }
   let lastHover: string | null = null
   const onHover = (event: MouseEvent) => {
     const id = nodeOf(event.target)
@@ -368,6 +383,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   window.addEventListener('message', onMessage)
   document.addEventListener('click', onClick, true)
   document.addEventListener('submit', onSubmit, true)
+  document.addEventListener('contextmenu', onContextMenu, true)
   document.addEventListener('mouseover', onHover)
   document.documentElement.addEventListener('mouseleave', onLeave)
   window.addEventListener('resize', redraw)
@@ -381,6 +397,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
       window.removeEventListener('message', onMessage)
       document.removeEventListener('click', onClick, true)
       document.removeEventListener('submit', onSubmit, true)
+      document.removeEventListener('contextmenu', onContextMenu, true)
       document.removeEventListener('mouseover', onHover)
       document.documentElement.removeEventListener('mouseleave', onLeave)
       window.removeEventListener('resize', redraw)

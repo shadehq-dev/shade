@@ -102,6 +102,11 @@ export const CanvasToEditorMessage = z.discriminatedUnion('type', [
   /** A node was clicked: the outermost component instance around it, else the node itself. */
   z.strictObject({ ...envelope, type: z.literal('select'), id: NodeId }),
   z.strictObject({ ...envelope, type: z.literal('hover'), id: NodeId.nullable() }),
+  /**
+   * A right-click (or the menu key, Shift+F10) on a node, chosen as a click chooses it, at `x`, `y` in the canvas's
+   * viewport: the editor opens its element menu there (UI review, 11 November 2026; added within version 2).
+   */
+  z.strictObject({ ...envelope, type: z.literal('contextmenu'), id: NodeId, x: z.number().finite().min(0).max(100_000), y: z.number().finite().min(0).max(100_000) }),
   /** The canvas shows `revision`. */
   z.strictObject({ ...envelope, type: z.literal('rendered'), revision: Revision }),
   /** The canvas can't apply a patch (another revision, or an operation it refused): send the tree. */

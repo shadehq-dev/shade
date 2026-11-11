@@ -69,6 +69,12 @@ describe('the canvas protocol (decision 0021)', () => {
     expect(EditorToCanvasMessage.safeParse({ ...envelope, type: 'marks', ids: Array.from({ length: 201 }, (_, index) => `n${index}`) }).success).toBe(false)
     expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'rendered', revision: 4 }).success).toBe(true)
     expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'error', reason: 'something else' }).success).toBe(false)
+    // A right-click on a node: its id and the point in the canvas's viewport, nothing else.
+    expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'contextmenu', id: 'a', x: 120, y: 48.5 }).success).toBe(true)
+    expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'contextmenu', id: 'a', x: -1, y: 0 }).success).toBe(false)
+    expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'contextmenu', id: 'a', x: Number.NaN, y: 0 }).success).toBe(false)
+    expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'contextmenu', id: 'a"]', x: 1, y: 1 }).success).toBe(false)
+    expect(CanvasToEditorMessage.safeParse({ ...envelope, type: 'contextmenu', id: 'a', x: 1, y: 1, html: '<b>' }).success).toBe(false)
   })
 
   it('takes the node ids the tree takes, written without the tree package', () => {
