@@ -1,3 +1,4 @@
+import { expectAccessible } from '../a11y.ts'
 import { expect, test } from '../test.ts'
 
 /*
@@ -28,4 +29,40 @@ test('shows the built-in layout, then the default, then a member\'s own, each in
   await page.reload()
   await expect(modules.getByTestId('module-core-greeting')).toHaveClass(/lg:col-span-6/)
   await page.request.delete('/api/dashboard/layout?scope=default')
+})
+
+test('customizes the dashboard: remove, add from the list, size, save, then reset to the default (D2)', async ({ page }) => {
+  await page.request.delete('/api/dashboard/layout?scope=own')
+  await page.goto('/')
+  await page.getByTestId('dashboard-customize').click()
+  const editor = page.getByTestId('dashboard-editor')
+  const greeting = editor.getByTestId('editor-module-core-greeting')
+  await expect(greeting).toBeVisible()
+
+  // Removed, then added back from the list, with what it shows.
+  await greeting.getByRole('button', { name: 'Remove Greeting' }).click()
+  await expect(greeting).toHaveCount(0)
+  await editor.getByRole('button', { name: 'Add a module' }).click()
+  const list = page.getByTestId('dashboard-add-list')
+  await expect(list).toContainText('A greeting and your quick actions')
+  await list.getByRole('button', { name: /Greeting/ }).click()
+  await expect(greeting).toBeVisible()
+
+  // Its size, among those it allows (medium or wide), shown in the preview at once.
+  await greeting.getByRole('combobox', { name: 'Size of Greeting' }).click()
+  await page.getByRole('option', { name: 'Medium' }).click()
+  await expect(page.getByTestId('dashboard-modules').getByTestId('module-core-greeting')).toHaveClass(/lg:col-span-6/)
+  await expectAccessible(page)
+  await page.getByTestId('dashboard-save').click()
+  await expect(page.getByText('Dashboard saved').first()).toBeVisible()
+  const saved = await (await page.request.get('/api/dashboard/layout')).json() as { source: string, modules: { module: string, size: string }[] }
+  expect(saved.source).toBe('own')
+  expect(saved.modules.find(entry => entry.module === 'core:greeting')?.size).toBe('medium')
+
+  // Reset brings the default back.
+  await page.getByTestId('dashboard-customize').click()
+  await page.getByRole('button', { name: 'Reset to the default' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset to the default' }).click()
+  await expect(page.getByText('Your dashboard is the default again').first()).toBeVisible()
+  expect((await (await page.request.get('/api/dashboard/layout')).json()).source).not.toBe('own')
 })
