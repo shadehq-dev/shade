@@ -45,7 +45,10 @@ plugins do today. A split before the first release would add a submodule and sav
    paths), scanned for secrets first (`pnpm security:scan`).
 2. **What the image is built from stays in `shade`:** `apps/api`, `apps/admin`, core, the plugin SDK, `@shadestack/svg`
    and `@shadestack/e2e`. `svg` stays because core checks every uploaded SVG with it, so the image would otherwise
-   depend on another repository. The image never installs a package of the kit.
+   depend on another repository. The image never installs a package of the kit. Kit code still runs in instances
+   through the website plugin: plugin server packages are bundled (`shade-plugin build`), so the plugin's signed
+   package carries `tree`, `expressions`, `styles`, `interactions`, `render` and `a11y` into the API's process. That
+   path is the website plugin's to guard (see *Threat model*).
 3. **The kit gets one version line of its own**, shared by its eleven packages. The three adapters keep their own
    lines inside it, as today. SHADE's version stops covering the kit. `SHADE_VERSION` then covers core, the plugin SDK
    and `svg`, and the equal-versions test covers only those.
@@ -60,8 +63,10 @@ plugins do today. A split before the first release would add a submodule and sav
 6. **Tests.**
    - Unit tests of the kit run with no database, Redis or Docker: `pnpm install && pnpm test` in the new repository.
    - The renderer conformance suite (`renderer-contract.json`) stays in `render` and runs there.
-   - Browser tests that need an instance run against the published SHADE image of the range's newest release, started
-     by `@shadestack/e2e` from npm.
+   - Browser tests that need an instance run in the SHADE workspace, where `@shadestack/e2e` starts SHADE's test
+     instance from the source pinned there, as the site's browser tests do today. `@shadestack/e2e` stays private and
+     in `shade`: publishing it would make a test harness a public API to keep stable. The kit's own repository runs its
+     unit tests and the conformance suite.
    - The nightly framework matrix moves to the kit's repository.
    - A test in `shade` refuses any `@shadestack/*` dependency of `apps/api`, `apps/admin`, core or the plugin SDK other
      than core, the plugin SDK and `svg`. This is the rule that keeps the image free of the kit.
@@ -98,9 +103,10 @@ plugins do today. A split before the first release would add a submodule and sav
 ## Threat model
 | Threat | What stops it | Test |
 |---|---|---|
-| A compromised kit release reaches every instance | The image never installs a package of the kit (point 2) | The dependency rule test in `shade` (point 6): to be built |
+| A compromised kit release reaches every instance through the image | The image never installs a package of the kit (point 2) | The dependency rule test in `shade` (point 6): to be built |
+| A compromised kit release reaches instances through the website plugin's next package, which bundles six kit packages and runs trusted in the API's process | The plugin pins exact kit versions in its lockfile and moves them only in a reviewed pull request; the dependency audit covers the plugin; its package records every bundled package as `name@version`, so a signed release says what it carries | The bundled-package list in the server package: built (`plugin-sdk/tools/package.ts`); exact pins and the plugin's audit: to be built |
 | History moved to the new repository carries a secret into the open | History is scanned before the move and before going public | `pnpm security:scan` (gitleaks) on the new repository: built, to be run at the move |
-| A kit release breaks against an older or newer SHADE | The kit names a SHADE range and reads only `/api/v1/*` | Browser tests against the published image of the range's newest release: to be built |
+| A kit release breaks against an older or newer SHADE | The kit names a SHADE range and reads only `/api/v1/*` | Browser tests in the workspace, against the SHADE pinned there (point 6): built for the site, to be moved; the range's older releases are covered by `/api/v1/*` staying stable, not by a test |
 | An unpublished SHADE change is used by the kit before it is released | The kit depends on published `@shadestack/core` only; the workspace link is for development | The kit's CI installs from npm, not the workspace: to be built |
 
 ## Consequences
@@ -120,3 +126,4 @@ plugins do today. A split before the first release would add a submodule and sav
 
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: the website plugin's path for kit code into instances added to point 2 and the threat model; browser tests that need an instance stay in the workspace, and `@shadestack/e2e` stays private (point 6).
