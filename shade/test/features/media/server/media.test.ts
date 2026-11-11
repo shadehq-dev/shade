@@ -17,6 +17,7 @@ import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../feat
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
 
@@ -61,6 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
   const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor,
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),

@@ -14,6 +14,7 @@ import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/
 import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, loadCustomRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
 import { createTeamMember, getCurrentTeamMember, resolveSession, signIn, updateTeamMember } from '../../../../features/team/server/team.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 const PASSWORD = 'a-long-enough-password'
 
@@ -48,6 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor,
     via: 'admin',
     get files(): never {

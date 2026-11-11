@@ -6,6 +6,8 @@ import { manualClock, memoryCoordination } from '../../../../kernel/coordination
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { currentRequestId, runWithRequestId } from '../../../../kernel/log-context.ts'
+import { span as traceSpan } from '../../../../kernel/trace.ts'
+import { recordSpans } from '../../../testing/trace.ts'
 import { recordError } from '../../../../features/errors/server/errors.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
 import { purgeExpired } from '../../../../features/retention/server/retention.ts'
@@ -195,6 +197,37 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect(requests[2]!.onCtx).toBe(requests[2]!.inContext)
     // The error log of the job that gave up knows the request that queued it.
     expect(await test.db.select({ requestId: tables.errorLog.requestId }).from(tables.errorLog)).toEqual([{ requestId: 'req-failing' }])
+  })
+
+  it('runs a job in a span of its own that links to the span that queued it (decision 0033 point 3)', async () => {
+    const recording = recordSpans()
+    try {
+      await runWithRequestId('req-traced', () => traceSpan('request', {}, () => enqueue(test.db, asked, { fail: true }), { root: true }))
+      await enqueue(test.db, asked, {})
+      const [request] = recording.spans
+      const [queued, unasked] = await test.db.select().from(tables.queueOutbox)
+      // The `traceparent` of the request's span travels with the job; a job nobody asked for from a span has none.
+      expect(queued!.traceParent).toBe(`00-${request!.traceId}-${request!.spanId}-01`)
+      expect(unasked!.traceParent).toBeNull()
+
+      const clock = manualClock()
+      const ports = memoryCoordination(clock)
+      await relayOutbox(test.db, ports.queue)
+      const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', clock, onSettled: job => settleJob(test.db, job), onError: () => {} })
+      consumer.start(consumedQueues(() => ctx()).filter(queue => queue.name === 'test.asked'))
+      await clock.advance(0)
+      await consumer.stop()
+      const jobs = recording.spans.filter(item => item.name.startsWith('job'))
+      expect(jobs.map(item => [item.name, item.attributes.queue])).toEqual(expect.arrayContaining([['job test.asked', 'test.asked'], ['job give-up test.asked', 'test.asked']]))
+      const linked = jobs.find(item => item.name === 'job test.asked' && item.links.length)!
+      // A trace of its own, linked to the request's span.
+      expect(linked.options).toMatchObject({ root: true, kind: 'consumer' })
+      expect(linked.links).toEqual([`00-${request!.traceId}-${request!.spanId}-01`])
+      expect(linked.failed).toBe(true)
+      expect(jobs.filter(item => !item.links.length).length).toBeGreaterThan(0)
+    } finally {
+      recording.restore()
+    }
   })
 
   it('runs a job in tests under the id that queued it too', async () => {

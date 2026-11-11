@@ -4,6 +4,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, notFound } from '../../../kernel/errors.ts'
 import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { span } from '../../../kernel/trace.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { announceJobs, cancelJob, defineQueue, enqueue, unregisterQueue, type EnqueueOptions } from './queue.ts'
 import { queueOutbox } from './queue.sql.ts'
@@ -104,8 +105,10 @@ async function ownJob(ctx: ServiceContext, name: string): Promise<{ name: string
  */
 export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, options: EnqueueOptions = {}): Promise<void> {
   const queue = await ownJob(ctx, name)
-  await enqueue(ctx.db, queue as never, data, options)
-  await afterCommit(ctx, () => announceJobs(ctx))
+  await span('ctx.queue enqueue', { plugin: pluginOfContext(ctx) ?? undefined, job: name }, async () => {
+    await enqueue(ctx.db, queue as never, data, options)
+    await afterCommit(ctx, () => announceJobs(ctx))
+  })
 }
 
 /** Takes back the plugin's job waiting under `key`; whether there was one. */

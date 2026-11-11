@@ -1,8 +1,9 @@
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden, refusedPlugin } from '../../../kernel/errors.ts'
 import { networkRefusal } from '../../../kernel/plugins/capabilities/index.ts'
-import { guardedFetch, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound.ts'
+import { guardedFetch, hostOf, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from '../../../kernel/outbound.ts'
 import { countPluginRefusal } from '../../errors/server/index.ts'
+import { span } from '../../../kernel/trace.ts'
 import { activeCapabilityParams } from './capabilities.ts'
 import { readPluginSettings } from './plugins.ts'
 
@@ -111,7 +112,8 @@ export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: 
   const { allowInternal, redirect, ...request } = init
   const rules = { hosts: params.hosts ?? [], origins: await settingOrigins(ctx, plugin, params.fromSettings ?? []), allowInternal }
   try {
-    return await guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, redirect: redirect ?? 'follow' })
+    // A span of the plugin's call (decision 0033 point 3); the outbound call inside it is a span of its own, host only.
+    return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, redirect: redirect ?? 'follow' }))
   } catch (error) {
     if (!(error instanceof OutboundRefusal)) throw error
     await countPluginRefusal(ctx.db, plugin, 'capability.network')

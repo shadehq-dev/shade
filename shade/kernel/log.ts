@@ -1,5 +1,6 @@
 import { currentRequestId } from './log-context.ts'
-import { scrub } from './scrub.ts'
+import { isPrivateField, scrub } from './scrub.ts'
+import { activeSpan, exportLog, isTracing } from './trace.ts'
 import { SHADE_VERSION } from './version.ts'
 
 /*
@@ -70,12 +71,6 @@ export function configureLog(next: LogSettings): () => void {
   }
 }
 
-/** Field names that are never printed, whatever they hold (decision 0033 point 6). */
-const PRIVATE_KEY = /pass(word|wd)?|secret|token|cookie|authoriz|credential|api[-_]?key|bearer|session|^body$|headers?$|e-?mail|address$|^query|^(user|actor|member)(id|name)?$|phone|^name$/i
-
-/** `ip`, `ip_address`, `clientIp`, `remote-ip`, `clientIP`: case matters here, so `tip` and `zipCode` are not caught. */
-const IP_KEY = /(^|[-_.])ip([-_.A-Z]|$)|[a-z](Ip|IP)([A-Z]|$)/
-
 const MAX_TEXT = 2000
 const MAX_STACK = 4000
 const MAX_DEPTH = 3
@@ -109,16 +104,17 @@ function safeFields(fields: Record<string, unknown>, depth = 0): Record<string, 
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(fields).slice(0, 50)) {
     if (value === undefined) continue
-    out[key] = PRIVATE_KEY.test(key) || IP_KEY.test(key) ? REDACTED : safeValue(value, depth)
+    out[key] = isPrivateField(key) ? REDACTED : safeValue(value, depth)
   }
   return out
 }
 
-const RESERVED = new Set(['time', 'level', 'msg', 'role', 'version', 'requestId', 'plugin', 'fields'])
+const RESERVED = new Set(['time', 'level', 'msg', 'role', 'version', 'requestId', 'traceId', 'spanId', 'plugin', 'fields'])
 
 /** The line a call writes, as an object. */
 function record(level: LogLevel, message: string, fields: LogFields | undefined, plugin: string | undefined): Record<string, unknown> {
   const requestId = currentRequestId()
+  const active = activeSpan()
   const safe = fields ? safeFields(fields as Record<string, unknown>) : {}
   // A call's own fields never replace the line's: one named like them is kept under `fields`.
   const own: Record<string, unknown> = {}
@@ -131,6 +127,8 @@ function record(level: LogLevel, message: string, fields: LogFields | undefined,
     ...(settings.role ? { role: settings.role } : {}),
     version: SHADE_VERSION,
     ...(requestId ? { requestId } : {}),
+    // The trace this line belongs to, when an exporter is set and a span is active (decision 0033 point 3).
+    ...(active ? { traceId: active.traceId, spanId: active.spanId } : {}),
     ...(plugin ? { plugin } : {}),
     ...own,
     ...(Object.keys(clashing).length ? { fields: clashing } : {})
@@ -150,6 +148,11 @@ function write(level: LogLevel, message: string, fields: LogFields | undefined, 
   try {
     const line = record(level, message, fields, plugin)
     settings.write(settings.format === 'text' ? readable(line) : JSON.stringify(line), level === 'warn' || level === 'error' ? 'stderr' : 'stdout')
+    // Also over OTLP when an exporter is set; the record gets the active span's ids there (decision 0033 point 3).
+    if (isTracing()) {
+      const { time: _time, level: _level, msg, role: _role, version: _version, traceId: _traceId, spanId: _spanId, ...attributes } = line
+      exportLog(level, String(msg), attributes)
+    }
   } catch {
     // A line that can't be written (a closed stream) is dropped: logging never fails the work it is about.
   }

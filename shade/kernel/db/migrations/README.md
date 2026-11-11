@@ -42,6 +42,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0033_publishing_schedule_running` | Adds `claimed_at` to scheduled publications, which a run sets when it claims a row (`pending` → `running`) | Two runs never publish the same schedule; a run cut off is taken again after 10 minutes (the state machines audit, S2) |
 | `0034_state_checks` | Adds the check `queue_outbox_finished_outcome_check`: a job with `finished_at` has an `outcome`. Tested in `test/features/queue/server/queue.test.ts` | The database refuses states SHADE never stores (state machines audit, S2) |
 | `0035_queue_outbox_caused_by` | Adds `queue_outbox.caused_by`, the id of the request that asked for the job | A queued job runs, logs and fails under the request id of the request that queued it (decision 0033 point 1). Tested in `test/features/queue/server/queue.test.ts` |
+| `0036_queue_outbox_trace_parent` | Adds `queue_outbox.trace_parent`, the `traceparent` of the span that asked for the job (null when no exporter was set) | A queued job's span links to the span that queued it (decision 0033 point 3). Tested in `test/features/queue/server/queue.test.ts` |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the

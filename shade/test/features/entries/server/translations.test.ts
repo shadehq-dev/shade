@@ -7,6 +7,7 @@ import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/f
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, getEntryVersion, getSingleton, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
   let test: TestDatabase
@@ -29,6 +30,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
   const admin = (): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     get files(): never {

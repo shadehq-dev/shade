@@ -2,6 +2,7 @@ import { createRegistry } from '../../../kernel/registry.ts'
 import { and, eq, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../../../kernel/log-context.ts'
+import { currentTraceParent, span } from '../../../kernel/trace.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { ConsumedQueue, QueueSettings } from '../../../kernel/queue/consumer.ts'
@@ -61,14 +62,23 @@ interface JobPayload {
   outbox: string
   data: unknown
   causedBy?: string | null
+  traceParent?: string | null
 }
 
 const payloadOf = (job: QueuedJob): JobPayload => job.payload as JobPayload
 
-/** Runs a job under the request id that queued it, else under one of its own (decision 0033 point 1). */
-function inRequestOf<T>(job: QueuedJob, work: (requestId: string) => Promise<T>): Promise<T> {
-  const id = payloadOf(job).causedBy ?? newRequestId()
-  return runWithRequestId(id, () => work(id))
+/**
+ * Runs a job under the request id that queued it, else under one of its own (decision 0033 point 1), in a span of its
+ * own that links to the span that queued it (point 3): a trace of its own, as the work may run long after the request.
+ */
+function inRequestOf<T>(job: QueuedJob, step: 'job' | 'job give-up', work: (requestId: string) => Promise<T>): Promise<T> {
+  const { causedBy, traceParent } = payloadOf(job)
+  return inJobOf(job.queue, step, causedBy, traceParent, job.attempt, work)
+}
+
+function inJobOf<T>(queue: string, step: string, causedBy: string | null | undefined, traceParent: string | null | undefined, attempt: number, work: (requestId: string) => Promise<T>): Promise<T> {
+  const id = causedBy ?? newRequestId()
+  return runWithRequestId(id, () => span(`${step} ${queue}`, { queue, attempt }, () => work(id), { root: true, kind: 'consumer', links: traceParent ? [traceParent] : [] }))
 }
 
 /**
@@ -82,8 +92,8 @@ export function consumedQueues(contextFor: (queue: string) => ServiceContext, op
     retries: definition.retries,
     backoffMs: options.backoffMs ?? definition.backoffMs,
     timeoutMs: definition.timeoutMs,
-    handle: (job, signal) => inRequestOf(job, id => definition.handle(withRequestId(contextFor(definition.name), id), payloadOf(job).data as never, { attempt: job.attempt, last: job.attempt > definition.retries, signal })),
-    giveUp: (job, error) => inRequestOf(job, id => definition.giveUp(withRequestId(contextFor(definition.name), id), payloadOf(job).data as never, error))
+    handle: (job, signal) => inRequestOf(job, 'job', id => definition.handle(withRequestId(contextFor(definition.name), id), payloadOf(job).data as never, { attempt: job.attempt, last: job.attempt > definition.retries, signal })),
+    giveUp: (job, error) => inRequestOf(job, 'job give-up', id => definition.giveUp(withRequestId(contextFor(definition.name), id), payloadOf(job).data as never, error))
   }))
 }
 
@@ -107,7 +117,7 @@ const waitingWithKey = sql`${queueOutbox.finishedAt} is null and ${queueOutbox.k
  */
 export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T, options: EnqueueOptions = {}): Promise<string> {
   // The request that asks (the async context; a schedule run has an id of its own) travels with the job (decision 0033 point 1).
-  const values = { queue: queue.name, payload: data as object, runAt: options.runAt ?? new Date(), key: options.key ?? null, causedBy: currentRequestId() ?? null }
+  const values = { queue: queue.name, payload: data as object, runAt: options.runAt ?? new Date(), key: options.key ?? null, causedBy: currentRequestId() ?? null, traceParent: currentTraceParent() ?? null }
   if (options.key !== undefined) {
     // A job of this key already sent may still be running: its row is finished as replaced, so the new job gets a row
     // of its own, which that job's ending (`finish`) can't mark done (state machines audit, S1).
@@ -117,7 +127,7 @@ export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T,
   const insert = tx.insert(queueOutbox).values(values)
   const [row] = await (options.key === undefined
     ? insert
-    : insert.onConflictDoUpdate({ target: [queueOutbox.queue, queueOutbox.key], targetWhere: waitingWithKey, set: { payload: values.payload, runAt: values.runAt, causedBy: values.causedBy, sentAt: null } })
+    : insert.onConflictDoUpdate({ target: [queueOutbox.queue, queueOutbox.key], targetWhere: waitingWithKey, set: { payload: values.payload, runAt: values.runAt, causedBy: values.causedBy, traceParent: values.traceParent, sentAt: null } })
   ).returning({ id: queueOutbox.id })
   return row!.id
 }
@@ -145,7 +155,7 @@ export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()
   const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now), unsent)
   const rows = await db.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt).limit(RELAY_BATCH)
   for (const row of rows) {
-    await queue.add(row.queue, { outbox: row.id, data: row.payload, causedBy: row.causedBy } satisfies JobPayload, { dedupeKey: row.id })
+    await queue.add(row.queue, { outbox: row.id, data: row.payload, causedBy: row.causedBy, traceParent: row.traceParent } satisfies JobPayload, { dedupeKey: row.id })
     // Only if no other relay marked it meanwhile; added twice, the dedupe key ran it once anyway.
     await db.update(queueOutbox).set({ sentAt: now }).where(and(eq(queueOutbox.id, row.id), row.sentAt ? eq(queueOutbox.sentAt, row.sentAt) : isNull(queueOutbox.sentAt)))
   }
@@ -192,13 +202,11 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
     if (!definition) continue
     ran.push(row.queue)
     const last = attempt > definition.retries
-    const id = row.causedBy ?? newRequestId()
-    const jobCtx = withRequestId(ctx, id)
     try {
-      await runWithRequestId(id, () => definition.handle(jobCtx, row.payload as never, { attempt, last, signal: new AbortController().signal }))
+      await inJobOf(row.queue, 'job', row.causedBy, row.traceParent, attempt, id => definition.handle(withRequestId(ctx, id), row.payload as never, { attempt, last, signal: new AbortController().signal }))
     } catch (error) {
       if (!last) continue
-      await runWithRequestId(id, () => definition.giveUp(jobCtx, row.payload as never, error))
+      await inJobOf(row.queue, 'job give-up', row.causedBy, row.traceParent, attempt, id => definition.giveUp(withRequestId(ctx, id), row.payload as never, error))
       await finish(ctx.db, row.id, { gaveUp: true, attempts: attempt, error })
       continue
     }

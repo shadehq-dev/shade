@@ -47,6 +47,17 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).pluginApprovals, off).toBe(false)
   })
 
+  it('reads the OpenTelemetry exporter only from the standard names, and is off without an endpoint (decision 0033 point 3)', () => {
+    const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+    expect(loadConfig({ ...BASE, ...redis }).telemetry).toBeNull()
+    expect(loadConfig({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: '', OTEL_EXPORTER_OTLP_HEADERS: 'a=b' }).telemetry).toBeNull()
+    expect(loadConfig({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.example.eu:4318/' }).telemetry).toEqual({ endpoint: 'https://otel.example.eu:4318', headers: {}, serviceName: 'shade' })
+    expect(loadConfig({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318', OTEL_EXPORTER_OTLP_HEADERS: 'authorization=Bearer%20abc, x-team=blue', OTEL_SERVICE_NAME: 'client-a' }).telemetry)
+      .toEqual({ endpoint: 'http://collector:4318', headers: { 'authorization': 'Bearer abc', 'x-team': 'blue' }, serviceName: 'client-a' })
+    expect(refusal({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: 'ftp://collector' })[0]).toContain('OTEL_EXPORTER_OTLP_ENDPOINT')
+    expect(refusal({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318', OTEL_EXPORTER_OTLP_HEADERS: 'no pair here' })[0]).toContain('OTEL_EXPORTER_OTLP_HEADERS')
+  })
+
   it('reads the host of the services (decision 0024): both its address and token, or neither', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     const token = 't'.repeat(40)

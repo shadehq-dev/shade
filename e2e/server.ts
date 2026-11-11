@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createTeamMember, log, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, log, trace, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb, runMigrations } from '@shadestack/core/db'
 import * as tables from '@shadestack/core/tables'
 import { startFakeHost } from './fake-host.ts'
@@ -74,7 +74,8 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       return unavailable()
     },
     hooks: noopHooks,
-    log
+    log,
+    trace
   }
   try {
     await runMigrations(db, `${root}shade/kernel/db/migrations`)

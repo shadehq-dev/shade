@@ -16,6 +16,7 @@ import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { isDeclaredHost, networkVerdict, pluginFetch, stubPluginNetwork } from '../../../../features/plugin-manager/server/network.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * `pluginFetch` for trusted plugins (decision 0008 point 3; plugin platform design §4.9): only what the plugin's
@@ -122,6 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginFetch (decision 0008 point 3)', () =>
   const as = (): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     get files(): never {

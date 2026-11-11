@@ -1,9 +1,10 @@
-import { configureLog, currentRequestId, log } from '@shadestack/core/services'
+import { asPlugin, configureLog, currentRequestId, log, trace, type ServiceContext } from '@shadestack/core/services'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AppEnv } from '../../../src/http/env.ts'
 import { onError } from '../../../src/http/errors.ts'
 import { requestLog } from '../../../src/http/middleware/request-log.ts'
+import { inMemoryOtel } from '../../testing/otel.ts'
 
 /*
  * One id and one JSON line per request (decision 0033 points 1 and 2): the id is in the response, in the async context
@@ -70,5 +71,119 @@ describe('the request log', () => {
     expect((lines[0]!.error as { message: string }).message).toBe('Saving failed for [email]')
     expect(lines[1]).toMatchObject({ status: 500, route: '/boom/:id', requestId: id })
     expect(JSON.stringify(lines)).not.toContain('/boom/42')
+  })
+})
+
+/*
+ * The request's span and the logs that join it (decision 0033 point 3): named by the route's pattern with the status, a
+ * trace of its own unless the proxy is trusted and sent a valid `traceparent`, a log line with the trace id on stdout and
+ * over OTLP, and nothing personal in any of it.
+ */
+describe('the request span', () => {
+  let lines: Record<string, unknown>[]
+  let reset: () => void
+  let otel: ReturnType<typeof inMemoryOtel>
+  beforeEach(() => {
+    lines = []
+    reset = configureLog({ role: 'admin', format: 'json', write: line => void lines.push(JSON.parse(line) as Record<string, unknown>) })
+    otel = inMemoryOtel()
+  })
+  afterEach(async () => {
+    reset()
+    await otel.stop()
+  })
+
+  const PARENT = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
+
+  function app(trustIds: boolean) {
+    const app = new Hono<AppEnv>()
+    app.use(requestLog(trustIds))
+    app.onError(onError)
+    app.get('/api/items/:id', async (c) => {
+      log.info('handled', { count: 1 })
+      const plugin = asPlugin({ db: {} as never, actor: null, via: 'api', hooks: { run: async () => {} }, log, trace } as unknown as ServiceContext, 'shop')
+      await plugin.trace('price check', async () => {}, { items: 2 })
+      return c.json({ ok: true })
+    })
+    app.get('/boom/:id', () => {
+      throw new Error('Saving failed for eva@example.org')
+    })
+    return app
+  }
+  const spans = async () => {
+    await otel.flush()
+    return otel.spans.getFinishedSpans()
+  }
+
+  it('is named after the route pattern, carries the status, and has a plugin span as its child', async () => {
+    const response = await app(false).request('/api/items/6f1c2d3e-aaaa-bbbb-cccc-1234567890ab')
+    const id = response.headers.get('X-Request-Id')!
+    const [work, request] = await spans()
+    expect(request).toMatchObject({ name: 'GET /api/items/:id', kind: 1, attributes: { 'http.request.method': 'GET', 'http.route': '/api/items/:id', 'http.response.status_code': 200, 'shade.request_id': id } })
+    expect(work).toMatchObject({ name: 'price check', attributes: { plugin: 'shop', items: 2 } })
+    expect(work!.parentSpanContext?.spanId).toBe(request!.spanContext().spanId)
+    expect(request!.parentSpanContext).toBeUndefined()
+  })
+
+  it('marks a 500 as failed', async () => {
+    await app(false).request('/boom/42')
+    const [request] = await spans()
+    expect(request).toMatchObject({ name: 'GET /boom/:id', status: { code: 2 }, attributes: { 'http.response.status_code': 500 } })
+  })
+
+  it('starts a new trace for every request, ignoring a traceparent, unless the proxy is trusted', async () => {
+    await app(false).request('/api/items/1', { headers: { traceparent: PARENT } })
+    await app(true).request('/api/items/1', { headers: { traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7' } })
+    await app(true).request('/api/items/1', { headers: { traceparent: '00-00000000000000000000000000000000-00f067aa0ba902b7-01' } })
+    for (const request of (await spans()).filter(item => item.name.startsWith('GET'))) {
+      expect(request.spanContext().traceId).not.toBe('4bf92f3577b34da6a3ce929d0e0e4736')
+      expect(request.parentSpanContext).toBeUndefined()
+    }
+  })
+
+  it('continues a valid traceparent where the proxy is trusted', async () => {
+    await app(true).request('/api/items/1', { headers: { traceparent: PARENT } })
+    const request = (await spans()).find(item => item.name.startsWith('GET'))!
+    expect(request.spanContext().traceId).toBe('4bf92f3577b34da6a3ce929d0e0e4736')
+    expect(request.parentSpanContext?.spanId).toBe('00f067aa0ba902b7')
+  })
+
+  it('writes the trace and span ids on the stdout line and exports the line as a log record with them', async () => {
+    await app(false).request('/api/items/1')
+    const request = (await spans()).find(item => item.name.startsWith('GET'))!
+    const { traceId, spanId } = request.spanContext()
+    expect(lines.map(line => line.msg)).toEqual(['handled', 'request'])
+    for (const line of lines) expect(line).toMatchObject({ traceId, spanId })
+    const records = otel.logs.getFinishedLogRecords()
+    expect(records.map(record => record.body)).toEqual(['handled', 'request'])
+    expect(records[0]).toMatchObject({ severityText: 'INFO', spanContext: { traceId, spanId }, attributes: { count: 1 } })
+    expect(records[1]!.attributes).toMatchObject({ method: 'GET', route: '/api/items/:id', status: 200 })
+  })
+
+  it('leaves the ids off a line written outside any span', () => {
+    log.info('start-up')
+    expect(lines[0]).not.toHaveProperty('traceId')
+  })
+
+  it('exports nothing personal: no path, query, header, cookie, body or address in any span or log record', async () => {
+    const response = await app(true).request('/api/items/6f1c2d3e-aaaa-bbbb-cccc-1234567890ab?email=eva@example.org&token=abc123', {
+      method: 'GET',
+      headers: {
+        'Cookie': 'shade_session=sess-9f8e7d',
+        'Authorization': 'Bearer shd_secrettoken123',
+        'X-Forwarded-For': '203.0.113.77',
+        'X-Request-Id': 'edge-ok',
+        'User-Agent': 'Mozilla/5.0 (Eva)',
+        'Referer': 'https://example.org/eva-private'
+      }
+    })
+    expect(response.status).toBe(200)
+    await app(true).request('/boom/eva@example.org', { headers: { Cookie: 'shade_session=sess-9f8e7d' } })
+    await otel.flush()
+    const exported = otel.everything()
+    for (const personal of ['6f1c2d3e', 'eva@example', 'abc123', 'sess-9f8e7d', 'shd_secret', '203.0.113.77', 'Mozilla', 'eva-private', 'example.org']) {
+      expect(exported, personal).not.toContain(personal)
+      expect(JSON.stringify(lines), personal).not.toContain(personal)
+    }
   })
 })

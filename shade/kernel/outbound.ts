@@ -5,6 +5,7 @@ import { isIP } from 'node:net'
 import { pipeline, type Readable } from 'node:stream'
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib'
 import { isInternalAddress } from './internal-networks.ts'
+import { span } from './trace.ts'
 
 /*
  * One way out for plugins (decision 0008 point 3): a trusted plugin's `pluginFetch` and an untrusted plugin's `fetch`
@@ -114,6 +115,15 @@ const CREDENTIAL_HEADERS = ['authorization', 'cookie', 'proxy-authorization']
 
 /** The scheme and host of an address, for messages: never its path or query. */
 export const targetOf = (url: URL) => `${url.protocol}//${url.host}`
+
+/** The host an address points to, for a span (decision 0033 point 3): never its path, query or credentials; `invalid` for what isn't an address. */
+export function hostOf(input: string | URL): string {
+  try {
+    return new URL(String(input)).hostname
+  } catch {
+    return 'invalid'
+  }
+}
 
 /** An answer before its body is read. */
 interface RawAnswer {
@@ -270,7 +280,21 @@ function parseTarget(input: string | URL): URL {
  * `OutboundFailure` for a timeout, an answer over the cap, a host not found or no connection, and the caller's own
  * signal's reason when it aborts. The answer's body is read in full (at most `maxBytes`) before it is returned.
  */
-export async function guardedFetch(input: string | URL, init: RequestInit, policy: OutboundPolicy, options: OutboundOptions = {}): Promise<Response> {
+export function guardedFetch(input: string | URL, init: RequestInit, policy: OutboundPolicy, options: OutboundOptions = {}): Promise<Response> {
+  // A span per call out (decision 0033 point 3): the host and the status, never the path or the query.
+  return span('outbound', { host: hostOf(input) }, async (current) => {
+    try {
+      const answer = await fetchGuarded(input, init, policy, options)
+      current.set('http.response.status_code', answer.status)
+      return answer
+    } catch (error) {
+      current.fail(error instanceof Error ? error.name : undefined)
+      throw error
+    }
+  }, { kind: 'client' })
+}
+
+async function fetchGuarded(input: string | URL, init: RequestInit, policy: OutboundPolicy, options: OutboundOptions): Promise<Response> {
   const maxBytes = options.maxBytes ?? OUTBOUND_MAX_BYTES
   const maxRedirects = options.maxRedirects ?? OUTBOUND_MAX_REDIRECTS
   const redirect = options.redirect ?? 'follow'

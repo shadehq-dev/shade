@@ -3,6 +3,7 @@ import type { ProcessParams } from '../plugins/capabilities/index.ts'
 import type { Lease, Leases } from '../ports.ts'
 import { systemClock, type CoordinationClock } from '../coordination/leases.ts'
 import { backoffDelay } from '../backoff.ts'
+import { span } from '../trace.ts'
 
 /*
  * The process supervisor (decision 0010 point 16; plugin platform design §4.4, §4.5): runs plugins' processes on the
@@ -291,7 +292,13 @@ export class ProcessSupervisor {
   }
 
   /** Starts a thread for the entry: the lease first for a singleton, then the budget. */
-  async #launch(entry: Entry): Promise<void> {
+  #launch(entry: Entry): Promise<void> {
+    // A start, or a restart after a crash (`restarts` above 0), is a span of its own (decision 0033 point 3).
+    const { plugin, process } = entry.wanted
+    return span(entry.restarts > 0 ? 'process restart' : 'process start', { plugin, process, restarts: entry.restarts }, () => this.#launchThread(entry), { root: true })
+  }
+
+  async #launchThread(entry: Entry): Promise<void> {
     this.#clearTimer(entry)
     if (this.#stopped || entry.removed) return
     const { plugin, process, params } = entry.wanted
@@ -316,7 +323,11 @@ export class ProcessSupervisor {
         this.#set(entry, { status: 'stopped', note: other ? `standby on ${other.holder}` : 'standby' })
         entry.timer = this.#clock.setTimeout(() => {
           entry.timer = undefined
-          void this.#enqueue(entry, () => this.#launch(entry))
+          // While another worker still holds the lease, the retry is no start (and no span every 10 seconds).
+          void this.#enqueue(entry, async () => {
+            const holder = await this.#options.leases.holderOf(name).catch(() => null)
+            return holder && holder.holder !== this.#options.holder ? this.#launchThread(entry) : this.#launch(entry)
+          })
         }, PROCESS_STANDBY_RETRY_MS)
         return
       }
@@ -439,7 +450,12 @@ export class ProcessSupervisor {
    * Stops the running thread gracefully, if there is one: posts stop, waits the stop timeout, then terminates. Cancels
    * a pending start (backoff, standby). Keeps the lease.
    */
-  async #halt(entry: Entry): Promise<void> {
+  #halt(entry: Entry): Promise<void> {
+    const { plugin, process } = entry.wanted
+    return span('process stop', { plugin, process }, () => this.#haltThread(entry), { root: true })
+  }
+
+  async #haltThread(entry: Entry): Promise<void> {
     entry.generation++
     this.#clearTimer(entry)
     this.#clearRunTimers(entry)

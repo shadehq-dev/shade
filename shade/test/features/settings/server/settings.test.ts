@@ -9,6 +9,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { DEFAULT_SETTINGS } from '../../../../features/settings/shared/settings.ts'
 import { getPublicSettings, getSettings, updateSettings } from '../../../../features/settings/server/settings.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * The site settings (decision 0005). The theme and the build hook are the website plugin's (decision 0013): its
@@ -32,6 +33,7 @@ describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
   const context = (role: 'admin' | 'editor' | 'ai' = 'admin'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name: role },
     via: 'admin',
     get files(): never {

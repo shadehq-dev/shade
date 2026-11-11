@@ -5,6 +5,7 @@ import { leasesOn, type LeaseStore } from '../../../kernel/coordination/leases.t
 import { manualClock, memoryCoordination, type ManualClock } from '../../../kernel/coordination/memory.ts'
 import { can } from '../../../kernel/permissions.ts'
 import type { Leases } from '../../../kernel/ports.ts'
+import { recordSpans } from '../../testing/trace.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
 import { dueMarkTtl, dueTime, Scheduler, SCHEDULE_LEASE_TTL_MS, type ScheduledWork, type SchedulerOptions } from '../../../kernel/schedules/scheduler.ts'
 
@@ -99,6 +100,25 @@ describe('Scheduler', () => {
     await clock.advance(1000)
     expect(onRun).toHaveBeenCalledTimes(2)
     await scheduler.stop()
+  })
+
+  it('runs each schedule in a span of its own trace, with the schedule and the plugin (decision 0033 point 3)', async () => {
+    const clock = manualClock(0)
+    const { leases } = memoryCoordination(clock)
+    const recording = recordSpans()
+    try {
+      const { scheduler } = worker(clock, leases, 'w1')
+      scheduler.start([every('demo.sync', 1000, async () => {}, 'demo'), every('retention.purge', 1000, async () => {})])
+      await clock.advance(1000)
+      await scheduler.stop()
+      const named = recording.spans.filter(span => span.name.startsWith('schedule'))
+      expect(named.map(span => [span.name, span.attributes, span.options.root]).sort()).toEqual([
+        ['schedule demo.sync', { schedule: 'demo.sync', plugin: 'demo' }, true],
+        ['schedule retention.purge', { schedule: 'retention.purge', plugin: undefined }, true]
+      ])
+    } finally {
+      recording.restore()
+    }
   })
 
   it('runs each due time at the same moment on every worker: a multiple of the interval', () => {

@@ -17,7 +17,7 @@ import { registerPluginModules } from '../plugins/plugin-modules.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
 import type { PluginEntry } from '../bootstrap/runtime.ts'
 import { createFilesFor } from '../bootstrap/files.ts'
-import { configureLog, log, newRequestId, runWithRequestId } from '@shadestack/core/services'
+import { configureLog, log, newRequestId, trace, runWithRequestId } from '@shadestack/core/services'
 
 /*
  * The worker thread entry of a plugin's process (decision 0010 point 16; plugin platform design §4.4), built next to
@@ -116,6 +116,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       actor: systemActor(`process ${data.plugin}:${data.process}`),
       via: 'cli',
       log,
+      trace,
       requestId,
       get files() {
         files ??= createFilesFor(config)

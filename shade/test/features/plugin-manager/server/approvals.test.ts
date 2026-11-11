@@ -22,6 +22,7 @@ import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-
 import type { InstallPluginPackageConsent, PackageConsentInput } from '../../../../features/plugin-manager/shared/capabilities.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /** The admin's consent to trust a package, with what its consent screen listed. */
 const trusting = (accepted?: PackageConsentInput): InstallPluginPackageConsent => ({ acceptTrusted: true, ...(accepted ? { accepted } : {}) })
@@ -64,6 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor,
     via: 'admin',
     get files(): never {

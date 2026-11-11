@@ -19,6 +19,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { updateUserAccountSettings } from '../../../../features/users/server/users.ts'
 import { attachmentContent } from '../../../../features/email/shared/email.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 describe('Brevo driver', () => {
   it('posts the message to the API with the key, and reports refusals', async () => {
@@ -64,6 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
   const context = (role: 'admin' | 'editor' = 'admin', mail = true): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {

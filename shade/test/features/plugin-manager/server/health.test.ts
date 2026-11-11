@@ -13,6 +13,7 @@ import { listPluginHealth, PLUGIN_ERRORS_UNHEALTHY, pluginHealth, recordSchedule
 import { recordProcessStatus } from '../../../../features/plugin-manager/server/process-status.ts'
 import { untrustedPluginOf } from '../../../../features/plugin-manager/server/untrusted.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * Each plugin's health (decision 0010 point 23; plugin platform design §4.9, §8): measured by SHADE from its
@@ -66,6 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
   const context = (role: 'admin' | 'editor' | null = 'admin'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
     via: 'admin',
     files: undefined as never,

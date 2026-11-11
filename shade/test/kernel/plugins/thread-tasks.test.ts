@@ -6,6 +6,7 @@ import type { ThreadTaskRun, ThreadTasks } from '../../../kernel/ports.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { loadPlugins, validatePlugin } from '../../../exports/plugins.ts'
 import { runThreadTask } from '../../../kernel/plugins/thread-tasks.ts'
+import { recordSpans } from '../../testing/trace.ts'
 import taskProbe from '../../testing/fixtures/plugins/task-probe/plugin.ts'
 
 /*
@@ -45,6 +46,20 @@ describe('runThreadTask', () => {
     // forPlugin's contexts are the plugin's too (a publish check, a route).
     expect(await runThreadTask(forPlugin(base, 'task-probe'), 'double', { n: 1 }, { timeoutMs: 1_000 })).toEqual({ status: 'done', result: { doubled: 2 } })
     expect(await runThreadTask(own(), 'fail', null, { timeoutMs: 1_000 })).toEqual({ status: 'failed', error: 'The task failed on purpose' })
+  })
+
+  it('runs each task in a span with the plugin and the task, failed when the task did not finish (decision 0033 point 3)', async () => {
+    const recording = recordSpans()
+    try {
+      await runThreadTask(own(), 'double', { n: 21 }, { timeoutMs: 1_000 })
+      await runThreadTask(own(), 'fail', null, { timeoutMs: 1_000 })
+      expect(recording.spans.map(span => [span.name, span.attributes, span.failed])).toEqual([
+        ['thread task double', { plugin: 'task-probe', task: 'double' }, false],
+        ['thread task fail', { plugin: 'task-probe', task: 'fail' }, true]
+      ])
+    } finally {
+      recording.restore()
+    }
   })
 
   it('clones the input and the result in this thread too, so what can\'t cross to a thread fails here as well', async () => {

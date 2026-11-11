@@ -23,6 +23,7 @@ import { ALERT_RULES, type AlertRule } from '../../../../features/errors/shared/
 import { ALERT_THROTTLE_MS, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from '../../../../features/errors/server/alerts.ts'
 import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPartError, reportSiteError } from '../../../../features/errors/server/errors.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 const MINUTE = 60_000
 
@@ -63,6 +64,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     return {
       db: test.db,
       log,
+      trace,
       actor,
       via: 'cli',
       files: undefined as never,

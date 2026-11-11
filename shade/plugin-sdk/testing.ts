@@ -28,6 +28,7 @@ export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../ker
 export * as tables from '../exports/tables.ts'
 export { noopHooks } from '../kernel/hooks.ts'
 export { log } from '../kernel/log.ts'
+export { trace } from '../kernel/trace.ts'
 /**
  * A context for a plugin's own tests, as core makes one when it calls the plugin (routes, hooks, data sources): the
  * given actor stays, and the plugin's code may read its own settings (`getPluginSettings`), which it may only on a

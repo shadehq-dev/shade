@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls.ts'
 import { isInternalAddress } from '../../kernel/internal-networks.ts'
+import { recordSpans } from '../testing/trace.ts'
 import { guardedFetch, OutboundFailure, OutboundRefusal, type OutboundOptions, type OutboundPolicy } from '../../kernel/outbound.ts'
 
 /*
@@ -139,6 +140,21 @@ describe('guardedFetch (decision 0008 point 3)', () => {
       return { host: '127.0.0.1', port }
     },
     ca: TEST_TLS_CERT
+  })
+
+  it('makes each call a client span with the host and the status, never the path or the query (decision 0033 point 3)', async () => {
+    const recording = recordSpans()
+    try {
+      await guardedFetch('https://api.example.test/ok?email=eva@example.org', {}, onlyApi, local())
+      await refusal(guardedFetch('https://other.example.test/secret/path', {}, onlyApi, local()))
+      expect(recording.spans.map(span => [span.name, span.attributes, span.options.kind, span.failed])).toEqual([
+        ['outbound', { 'host': 'api.example.test', 'http.response.status_code': 200 }, 'client', false],
+        ['outbound', { host: 'other.example.test' }, 'client', true]
+      ])
+      expect(JSON.stringify(recording.spans)).not.toMatch(/eva@|secret|path|ok\?/)
+    } finally {
+      recording.restore()
+    }
   })
 
   it('calls an allowed host over https, checking its certificate against the host\'s name', async () => {

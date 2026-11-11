@@ -13,6 +13,7 @@ import { createTeamMember, updateTeamMember } from '../../../../features/team/se
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { cancelSchedule, createSchedule, listSchedules, runDueSchedules, RUNNING_GIVES_UP_MS } from '../../../../features/publishing/server/schedules.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   let test: TestDatabase
@@ -33,6 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor,
     via: 'admin',
     get files(): never {

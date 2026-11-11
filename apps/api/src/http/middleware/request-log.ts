@@ -1,6 +1,9 @@
-import { acceptRequestId, log, runWithRequestId } from '@shadestack/core/services'
+import { acceptRequestId, log, parseTraceParent, runWithRequestId, span } from '@shadestack/core/services'
 import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
+
+/** The methods a span is named after: anything else is `OTHER`, so a visitor can't put text in a name. */
+const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])
 
 /**
  * The first middleware of every request (decision 0033 points 1 and 2): gives the request its id, sends it back as
@@ -8,6 +11,10 @@ import type { AppEnv } from '../env.ts'
  * jobs it queues all know it), and writes the request's line when it is over: method, the route's pattern (never the
  * path with its ids or its query string), status and duration. An incoming `X-Request-Id` is kept only where the
  * operator trusts the proxy in front (`SHADE_TRUST_PROXY_IDS`) and it is a valid id (`acceptRequestId`).
+ *
+ * Also the request's span (decision 0033 point 3), when an exporter is set: named and tagged with the route's pattern and the
+ * status only, never the path, the query, a header or the visitor. A trace of its own, unless the proxy is trusted and sent a
+ * valid `traceparent` (`parseTraceParent`), which it then continues.
  */
 export function requestLog(trustIds: boolean): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
@@ -15,17 +22,24 @@ export function requestLog(trustIds: boolean): MiddlewareHandler<AppEnv> {
     c.set('requestId', requestId)
     c.header('X-Request-Id', requestId)
     const started = performance.now()
-    await runWithRequestId(requestId, async () => {
+    const incoming = c.req.header('traceparent')
+    const method = METHODS.has(c.req.method) ? c.req.method : 'OTHER'
+    await runWithRequestId(requestId, () => span(method, { 'http.request.method': method, 'shade.request_id': requestId }, async (current) => {
       await next()
       // A catch-all route (`/*`) says nothing of the path, which may hold ids: it is "unmatched" here.
       const pattern = c.req.routePath
+      const route = pattern === '/*' || pattern === '*' ? 'unmatched' : pattern
       const status = c.res.status
+      current.rename(`${method} ${route}`)
+      current.set('http.route', route)
+      current.set('http.response.status_code', status)
+      if (status >= 500) current.fail(String(status))
       log[status >= 500 ? 'error' : 'info']('request', {
         method: c.req.method,
-        route: pattern === '/*' || pattern === '*' ? 'unmatched' : pattern,
+        route,
         status,
         durationMs: Math.round(performance.now() - started)
       })
-    })
+    }, { root: true, kind: 'server', ...(parseTraceParent(incoming, trustIds) && incoming ? { parent: incoming } : {}) }))
   }
 }

@@ -9,6 +9,7 @@ import { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '.
 import type { DashboardModule } from '../../../../features/dashboard/shared/dashboard.ts'
 import { loadEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 const module = (id: string, extra: Partial<DashboardModule> = {}): DashboardModule => ({ module: id, size: 'small', ...extra })
 
@@ -54,6 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('dashboard layouts', () => {
   const withActor = (actor: Actor | null): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor,
     via: 'api',
     get files(): never {

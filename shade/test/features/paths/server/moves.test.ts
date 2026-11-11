@@ -11,6 +11,7 @@ import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishE
 import type { AddressMove } from '../../../../features/paths/server/moves.ts'
 import { hasAddresses, isSitePath } from '../../../../features/paths/server/index.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * The paths feature part and moved addresses (decision 0013): a plugin's address sources say where entries live while it is
@@ -58,6 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
   const admin = (): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     get files(): never {

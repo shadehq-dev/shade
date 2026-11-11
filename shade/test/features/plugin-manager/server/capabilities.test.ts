@@ -18,6 +18,7 @@ import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/
 import { setPluginEnabled } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { checkSandboxPackage, installSandboxPackage, listUntrustedPluginRows, sandboxCall, untrustedPluginOf, updateUntrustedPluginSettings } from '../../../../features/plugin-manager/server/untrusted.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
 
 /*
  * Capability states and refusals at run time (decision 0008; plugin platform design §3.5, §8).
@@ -57,6 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
   const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {

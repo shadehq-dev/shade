@@ -153,6 +153,18 @@ const Env = z.object({
    * lines for development.
    */
   SHADE_LOG_FORMAT: z.enum(['json', 'text']).default('json'),
+  /*
+   * Traces and logs over OpenTelemetry (decision 0033 point 3), off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set: the
+   * standard OpenTelemetry names, read here and nowhere else. Set, SHADE sends spans and log lines over OTLP/HTTP
+   * (to `<endpoint>/v1/traces` and `<endpoint>/v1/logs`); unset, no OpenTelemetry code is even loaded. The host must be
+   * the operator's own or in the EU, and the client must know of it (decision 0018 point 3).
+   */
+  /** Where the collector listens, such as `http://otel-collector:4318`. */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default(''),
+  /** Headers sent with every export, `name=value` pairs separated by commas (a collector's token). */
+  OTEL_EXPORTER_OTLP_HEADERS: z.string().max(2000).default(''),
+  /** The service name the signals carry. */
+  OTEL_SERVICE_NAME: z.string().min(1).max(100).default('shade'),
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
   MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
   /**
@@ -204,6 +216,9 @@ const Env = z.object({
 }).superRefine((value, context) => {
   if (!value.SHADE_SERVICES_URL !== !value.SHADE_SERVICES_TOKEN) {
     context.addIssue({ code: 'custom', path: [value.SHADE_SERVICES_URL ? 'SHADE_SERVICES_TOKEN' : 'SHADE_SERVICES_URL'], message: 'SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
+  }
+  if (otlpHeaders(value.OTEL_EXPORTER_OTLP_HEADERS) === null) {
+    context.addIssue({ code: 'custom', path: ['OTEL_EXPORTER_OTLP_HEADERS'], message: 'OTEL_EXPORTER_OTLP_HEADERS is name=value pairs separated by commas, such as authorization=Bearer%20abc', params: { key: 'api.errors.otlpHeaders' } })
   }
   try {
     securityContacts(value.SHADE_SECURITY_CONTACT)
@@ -258,6 +273,23 @@ export interface Config extends Env {
   securityContacts: string[]
   /** `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` (decision 0024), or null without a host. */
   serviceHost: { url: string, token: string } | null
+  /** The OpenTelemetry exporter (decision 0033 point 3), or null: the standard `OTEL_*` settings, parsed. */
+  telemetry: { endpoint: string, headers: Record<string, string>, serviceName: string } | null
+}
+
+/** `OTEL_EXPORTER_OTLP_HEADERS` (`a=b,c=d`, values percent-encoded) as headers, or null when a pair is not `name=value`. */
+export function otlpHeaders(text: string): Record<string, string> | null {
+  const headers: Record<string, string> = {}
+  for (const pair of text.split(',').map(item => item.trim()).filter(Boolean)) {
+    const at = pair.indexOf('=')
+    if (at < 1) return null
+    try {
+      headers[pair.slice(0, at).trim()] = decodeURIComponent(pair.slice(at + 1).trim())
+    } catch {
+      return null
+    }
+  }
+  return headers
 }
 
 /** What is wrong with the addresses, or null: an address has a path, a query or a scheme other than http(s). */
@@ -336,6 +368,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     restartOnRequest: env.NODE_ENV === 'production',
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${apiUrl}/uploads`,
     securityContacts: securityContacts(value.SHADE_SECURITY_CONTACT),
+    telemetry: value.OTEL_EXPORTER_OTLP_ENDPOINT
+      ? { endpoint: value.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/+$/, ''), headers: otlpHeaders(value.OTEL_EXPORTER_OTLP_HEADERS) ?? {}, serviceName: value.OTEL_SERVICE_NAME }
+      : null,
     serviceHost: value.SHADE_SERVICES_URL ? { url: value.SHADE_SERVICES_URL.replace(/\/+$/, ''), token: value.SHADE_SERVICES_TOKEN } : null
   }
 }

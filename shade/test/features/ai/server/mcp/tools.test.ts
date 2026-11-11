@@ -34,6 +34,7 @@ import {
   setAltTextTool
 } from '../../../../../features/ai/server/mcp/tools.ts'
 import { log } from '../../../../../kernel/log.ts'
+import { trace } from '../../../../../kernel/trace.ts'
 
 /*
  * Core's MCP tools: collections, data sources and media. The page tools are the website plugin's
@@ -158,6 +159,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
   const context = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor,
     via,
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),

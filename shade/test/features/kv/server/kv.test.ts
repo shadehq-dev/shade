@@ -19,6 +19,8 @@ import { uninstallPlugin } from '../../../../features/plugin-manager/server/turn
 import { pluginKv } from '../../../../features/kv/server/kv.ts'
 import { purgeKvKeys } from '../../../../features/kv/server/purge.ts'
 import { log } from '../../../../kernel/log.ts'
+import { trace } from '../../../../kernel/trace.ts'
+import { recordSpans } from '../../../testing/trace.ts'
 
 /*
  * kv for every plugin (decision 0010 point 18; decision 0003 point 4; plugin platform design §4.9, §8): one service for
@@ -48,6 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
   const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
     db: test.db,
     log,
+    trace,
     actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
     via: 'admin',
     get files(): never {
@@ -76,6 +79,24 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     })
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
   }
+
+  it('makes each call of a trusted plugin kv a span with the plugin, never the key or the value (decision 0033 point 3)', async () => {
+    await load(counter())
+    const recording = recordSpans()
+    try {
+      const kv = own()
+      await kv.set('customer:eva@example.org', { note: 'eva@example.org' })
+      expect(await kv.get('customer:eva@example.org')).toEqual({ note: 'eva@example.org' })
+      await kv.increment('visits')
+      await kv.list({ prefix: 'customer:' })
+      await kv.delete('customer:eva@example.org')
+      const calls = recording.spans.filter(item => item.name.startsWith('ctx.kv'))
+      expect(calls.map(item => [item.name, item.attributes])).toEqual(['set', 'get', 'increment', 'list', 'delete'].map(call => [`ctx.kv ${call}`, { plugin: 'counter' }]))
+      expect(JSON.stringify(recording.spans)).not.toMatch(/eva@example|customer|visits/)
+    } finally {
+      recording.restore()
+    }
+  })
 
   it('gives a trusted plugin its own get, set, delete, list and increment, and expires a key set with ttlMs', async () => {
     await load(counter())

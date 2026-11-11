@@ -1,12 +1,12 @@
 # 0033 — Logs, traces and metrics
 
-**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 and 2 built. Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
+**Status: Accepted** (11 November 2026; proposed 9 November 2026); points 1 to 3 built. Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
 error log and what it scrubs; point 3, where errors are caught; point 8, forwarding), [0018](0018-privacy-and-the-european-market.md)
 (point 3, privacy by default) and [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the container roles; the
 deploy template). Once accepted, it amends [0019](0019-errors-alerts-and-security-testing.md) (points 3 and 8),
 [0018](0018-privacy-and-the-european-market.md) (point 3, what may leave an instance) and
 [0002](0002-an-instance-anywhere-docker-runs.md) (the deploy template's settings) in the pull requests that build it.
-Points 1 and 2 are built (11 November 2026, [As built](#as-built-11-november-2026)); points 3 to 5 and the metrics are not.
+Points 1 to 3 are built (11 November 2026, [As built](#as-built-11-november-2026)); points 4 and 5 and the metrics are not.
 
 ## Context
 What an operator sees of a running instance today:
@@ -155,11 +155,54 @@ Points 1 and 2, with `ctx.log` for plugins (first step of the work; the rest fol
   (`contract.json`, with a release note). Untrusted plugins have no `ctx.log` yet: the bridge would need a `log` call with
   its own limits and the `shade` module's types; their sandbox output is logged under their name instead.
 
-**Left for the later steps.** `traceparent` and spans (point 3), `/metrics` (point 4), the error-reporting port (point 5),
-logs over OTLP with the trace id, `ctx.trace`, a `log` call for the sandbox, a lint rule against `console.*`, and the
-deploy template's settings (`SHADE_LOG_FORMAT` and `SHADE_TRUST_PROXY_IDS` are in the docs' settings table only). Worker
+**Left for the later steps.** `/metrics` (point 4), the error-reporting port (point 5), a `log` call and a `trace` call
+for the sandbox, a lint rule against `console.*`, and the deploy template's settings (`SHADE_LOG_FORMAT`,
+`SHADE_TRUST_PROXY_IDS` and the `OTEL_*` settings are in the docs' settings table and `.env.example` only). Worker
 threads of processes configure the logger with the container's role and format; a thread task's thread does not write
 logs of its own.
+
+### Step b: traces (point 3 and the answers on spans, `ctx.trace` and logs over OTLP)
+
+**The port.** `kernel/trace.ts` is a small port in the kernel, so core and plugins never import OpenTelemetry:
+`span(name, attributes, work, options?)` runs `work(handle)` in a span (`handle.set`, `rename`, `fail`; options `root`,
+`parent`, `links`, `kind`), `currentTraceId()` and `currentTraceParent()` read the active span, `parseTraceParent` checks a
+W3C `traceparent`, and `traceFor(plugin)` makes a `ctx.trace`. Without a driver (the default) `span` is `work()` and nothing
+more. The driver is OpenTelemetry in `apps/api/src/telemetry/otel.ts`, loaded by a dynamic `import()` from
+`telemetry/start.ts` only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (read in `config.ts` with `OTEL_EXPORTER_OTLP_HEADERS`
+and `OTEL_SERVICE_NAME`; exporters get explicit addresses, `<endpoint>/v1/traces` and `/v1/logs`). Nothing in the
+kernel or the admin's import graph (`kernel/context.ts` and what it reaches) imports Node or OpenTelemetry. Packages in
+`apps/api`: `@opentelemetry/api`, `sdk-trace`, `sdk-logs`, `context-async-hooks`, `resources`, `exporter-trace-otlp-http`
+and `exporter-logs-otlp-http`; no auto-instrumentation and no `sdk-node`. Drizzle's own tracing is not on (this version never
+loads OpenTelemetry), because its spans would carry query text and values.
+
+**What has a span.** A request (named `GET /route/:pattern`, with the status; a catch-all is `unmatched`; kind server),
+`db.transaction` (`inTransaction`), a queued job and a job giving up (`job <queue>`), a schedule run, a process start,
+restart and stop, a hook run, a thread task (its span in the API; the thread exports none of its own yet), and a call out
+through `kernel/outbound.ts` (`outbound`, the host and the status). For plugins, every call through `ctx` has a span with
+`plugin` set: `ctx.fetch`, each `ctx.db` query (`ctx.db select|insert|update|delete|other`, made at drizzle's session, so the
+plugin's handle is the same object with another session on it; plain while no exporter is set), each `ctx.kv` call and
+`ctx.queue enqueue`. The span names and attributes are fixed words and counts; never SQL, keys, values, paths or ids.
+
+**Jobs and requests.** `queue_outbox.trace_parent` (migration 0036) stores the `traceparent` of the span that queued the
+job next to `caused_by`; the relay puts it in the job's payload; the consumer's job span is a trace of its own (a job can run
+minutes later) with a link to it. The request id stays the plain join.
+
+**`traceparent`.** Continued only with `SHADE_TRUST_PROXY_IDS=true` and when it is valid (version `00`, lower-case hex of
+the right lengths, no all-zero id); otherwise every request starts a new trace.
+
+**`ctx.trace` and logs.** `ServiceContext.trace` is required, like `log`; `forPlugin` and `asPlugin` give plugins
+`traceFor(plugin)`: `ctx.trace(name, work, attributes?)` in a child span with `plugin` set, name and attributes passed
+through `scrub` and the log's list of private field names (`isPrivateField`, now in `kernel/scrub.ts`), at most 20
+attributes. The SDK exports `PluginTrace` and `PluginSpanAttributes` and the testing entry a no-op `trace`. With an
+exporter, each log line is also sent as an OTLP log record (its fields as attributes, the active span's ids on it), and the
+stdout line gains `traceId` and `spanId` while a span is active.
+
+**Privacy.** A span records an error's class only, never its message or stack. A test sends personal data through a request
+(path, query, cookie, authorization, forwarded address, user agent, referrer) and finds none of it in any span, attribute,
+event, link, resource or log record (`apps/api/test/http/middleware/request-log.test.ts`).
+
+**Left.** Spans from a process's own thread and a thread task's thread, a `trace` call for the sandbox, sampling settings
+(the SDK's default keeps every span of a sampled parent), and spans for the error log's writes and the relay.
 
 ## Revisit when
 - An instance runs more containers than a person can read logs from: then log shipping in the deploy template.

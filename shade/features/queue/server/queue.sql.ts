@@ -17,6 +17,8 @@ export const queueOutbox = pgTable('queue_outbox', {
   runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
   /** The id of the request that asked for it (decision 0033 point 1): the job runs, logs and fails under it. Null when none did. */
   causedBy: text('caused_by'),
+  /** The `traceparent` of the span that asked for it (decision 0033 point 3): the job's span links to it. Null when no exporter was set. */
+  traceParent: text('trace_parent'),
   /** One waiting job per key in its queue (decision 0026): the same key again replaces it (a moved reminder). */
   key: text('key'),
   /** When the relay last added it to the queue; null until it did. */
