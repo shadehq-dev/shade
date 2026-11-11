@@ -64,7 +64,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 
 ### Tests
 
-- `shade/features/entries/server/collections.test.ts` (Postgres) covers:
+- `shade/test/features/entries/server/collections.test.ts` (Postgres) covers:
   - drafts vs publish validation, and a json field stored as its check gives it back
   - the concurrent-edit guard and skipping snapshots for unchanged saves
   - drafts staying off the public API, and restores
@@ -79,16 +79,16 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   create, save, restore and publish (normalised values stored, in a repeater too, the stored value it reads), issues
   refused under the field's path, media inside the value, an unknown check and a switched-off plugin's refused, and
   the `fieldChecks` part's own checks (settings and data source parameters hold none).
-- `shade/features/entries/server/translations.test.ts` and `mapping.test.ts` (Postgres) cover per-language
+- `shade/test/features/entries/server/translations.test.ts` and `mapping.test.ts` (Postgres) cover per-language
   saves and row mapping.
 - Unit tests:
-  - `shared/registry.test.ts` checks the definition rules.
-  - `shared/zod.test.ts` covers draft and publish schemas.
-  - `shared/infer.test.ts`, `translation.test.ts` and `server/generate/plan.test.ts` cover table planning;
-    `server/diff.test.ts` the comparison of versions.
-- The website plugin's `server/items.test.ts` covers item pages: addresses in every language, the item's SEO,
+  - `shade/test/features/entries/shared/registry.test.ts` checks the definition rules.
+  - `shade/test/features/entries/shared/zod.test.ts` covers draft and publish schemas.
+  - `shade/test/features/entries/shared/infer.test.ts`, `translation.test.ts` and `shade/test/features/entries/server/generate/plan.test.ts` cover table planning;
+    `shade/test/features/entries/server/diff.test.ts` the comparison of versions.
+- The website plugin's (`shade-plugin-website`) `test/server/items.test.ts` covers item pages: addresses in every language, the item's SEO,
   data source paths, template preview and one template per collection.
-- `shade/features/ai/server/mcp/tools.test.ts` covers the MCP collection tools and the `ai` option.
+- `shade/test/features/ai/server/mcp/tools.test.ts` covers the MCP collection tools and the `ai` option.
 - Playwright:
   - `e2e/tests/entries.spec.ts` edits and publishes the footer; the editor's title bar with a long title between 576
     and 896 px of editor (labels give way, the title keeps 160 px) and the status placed from the first render.
@@ -155,16 +155,16 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 
 ### Tests
 
-- `shade/features/entries/server/collections.test.ts` (Postgres): incomplete drafts but complete publishes; the
+- `shade/test/features/entries/server/collections.test.ts` (Postgres): incomplete drafts but complete publishes; the
   conflict guard and no snapshot for unchanged saves; drafts kept off the public API until published; restore as a
   new version with a "Restored from" note; what changed between two versions, and from nothing; unpublish
   idempotent with one rebuild.
 - The collection tests run on the `entry-probe` fixture's pages and posts (decision 0013: the built-in collections
   are forms only).
-- `shade/features/entries/server/translations.test.ts` (Postgres): snapshots hold every language, and restoring
+- `shade/test/features/entries/server/translations.test.ts` (Postgres): snapshots hold every language, and restoring
   brings them all back.
-- `shade/features/ai/server/ai-changes.test.ts` (Postgres): AI versions listed and reverted as a new version.
-- `shade/features/entries/server/diff.test.ts` (unit): the field comparison, and a json field's as its check describes
+- `shade/test/features/ai/server/ai-changes.test.ts` (Postgres): AI versions listed and reverted as a new version.
+- `shade/test/features/entries/server/diff.test.ts` (unit): the field comparison, and a json field's as its check describes
   it (as a whole without one, or when its plugin is off; a description in another shape fails). The website plugin's
   `test/server/changes.test.ts`: a page's tree node by node.
 - `e2e/tests/history.spec.ts` (Playwright): "Changes since this version" for an entry (field by field, "SEO › SEO
@@ -173,7 +173,7 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 - The website plugin's `e2e/editor-arranging.spec.ts` (Playwright): a save reaches "Page saved as a new draft" and the draft
   is stored; `e2e/editor-canvas.spec.ts`: publish refused with the problem element shown, then published.
 - Not covered by an e2e test: the conflict dialogs, Restore in the panel, unpublish.
-- `packages/tree/src/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
+- `packages/tree/test/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
 - `collections.test.ts` also: restoring the newest version adds nothing.
 - `pages.test.ts` also: the publish note in the audit log.
 - `retention.test.ts`: old versions go, the latest and the published one stay.
@@ -231,20 +231,20 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
 
 ### Tests
 
-- `shade/features/settings/server/languages.test.ts` (Postgres): starts Dutch-only and every role can read the
+- `shade/test/features/settings/server/settings.languages.test.ts` (Postgres): starts Dutch-only and every role can read the
   languages; adding languages, hidden until visible, each once, bad codes refused; an old `locale` setting is
   read; the default language is fixed once there is content.
-- `shade/features/entries/server/translations.test.ts` (Postgres): reading in a language with fallbacks and
+- `shade/test/features/entries/server/translations.test.ts` (Postgres): reading in a language with fallbacks and
   `missing`; translated slugs unique per language; only translatable text accepted (and page versions in a language); repeater translations follow their items on
   reorder and disappear with them; snapshots hold every language and restores bring them back.
-- `shade/features/entries/shared/translation.test.ts` (unit): `toTranslation` sends translatable text only,
+- `shade/test/features/entries/shared/translation.test.ts` (unit): `toTranslation` sends translatable text only,
   leaves untouched fallbacks out, and skips unsaved repeater items.
-- The website plugin's `server/read.test.ts`: pages in every visible language with translated slugs; a page resolved
+- The website plugin's (`shade-plugin-website`) `test/server/read.test.ts`: pages in every visible language with translated slugs; a page resolved
   in a language (text, SEO, alt, links, alternates); site data per language without hidden languages; public entries
   by translated slug; previews of hidden languages.
-- `shade/features/media/server/media.test.ts`: alt text per language (remove with empty, ai allowed, unknown
+- `shade/test/features/media/server/media.test.ts`: alt text per language (remove with empty, ai allowed, unknown
   codes refused). The website plugin's `redirects.test.ts`: redirects for a changed translated slug; its `items.test.ts` and
-  `shade/features/data/server/sources.test.ts`: item pages and data source items in every language.
+  `shade/test/features/data/server/sources.test.ts`: item pages and data source items in every language.
 - `e2e/tests/languages.spec.ts` (Playwright): adding a language that is being prepared in Settings; translating a
   singleton in the entry editor; a form's choices line by line.
 - `site/e2e/site.spec.ts`: the built site serves `/en` with English text, alt text, links, fallbacks,
@@ -259,7 +259,7 @@ What it did, for reference: It opens every text of the page in one
 list: the page's title and SEO text, then each block's text fields and the texts of its repeater items (the
 blocks are gone since editor plan C9), in page order. The default language's text is on the left and the translation on the right, and texts not translated yet
 are marked, with a count at the top. Edits go through the editor like any other, so they autosave and can be undone.
-- `shade/features/entries/server/translations.test.ts` also: a removed language's text comes back with the
+- `shade/test/features/entries/server/translations.test.ts` also: a removed language's text comes back with the
   language, after an edit in the default language.
 
 ## Behaviour in detail

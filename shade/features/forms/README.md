@@ -84,7 +84,7 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 - Decision 0047: `shade/test/features/forms/server/deliveries.test.ts` (a delivery waits while the plugin meets an
   open breaker).
 
-- `shade/features/forms/server/forms.test.ts` (Postgres): a valid submission is stored with labels, extra keys
+- `shade/test/features/forms/server/forms.test.ts` (Postgres): a valid submission is stored with labels, extra keys
   ignored, IP hashed, email sent with reply-to; missing and invalid values are refused per field; unpublished forms
   give NOT_FOUND; honeypot and fast submissions store nothing; editors list, export (header, formula defusing) and
   delete; `ai` is refused.
@@ -101,7 +101,7 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
   hides for a checkbox (a `showIf` with `in`).
 - `e2e/tests/languages.spec.ts`: "translates the choices of a form line by line".
 - `deliveries.test.ts` also: a handler cut off and claimed again, finishing late, does not overwrite the second try's `delivered`.
-- `shade/features/forms/server/deliveries.test.ts` (Postgres, decision 0010): a form not connected sends nothing;
+- `shade/test/features/forms/server/deliveries.test.ts` (Postgres, decision 0010): a form not connected sends nothing;
   a connected one sends each submission once, as the plugin's own actor, with its fields, and the screen's list
   shows it; a failing handler keeps the submission, records the error and a failed delivery, and sending again works
   and is audited (failed again, then delivered); a plugin that is off receives nothing and can be sent it again;

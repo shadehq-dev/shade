@@ -55,13 +55,13 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
   or package with sockets refused, the message envelope.
 - `apps/api/test/redis/driver.test.ts`: a socket topic's data crosses Redis.
 
-- `apps/api/src/routes/plugin-live.test.ts` (Postgres, Redis in memory): a topic's updates reach whoever may read the
+- `apps/api/test/http/live.test.ts` (Postgres, Redis in memory): a topic's updates reach whoever may read the
   route, after it ran, and only that topic's; no stream for a refused call or a user route without a user; the answer
   as usual while the optional capability is off; at most 10 streams per address; `sendLiveUpdate` only from a
   plugin's own context with a topic of the allowed letters.
-- `shade/kernel/plugins/loader.test.ts`: which routes may be live, and the capability's lines.
-- `packages/render/src/island.test.ts`: a live repeating call asks again at once, skips the scheduled call, and stops
+- `shade/test/kernel/plugins/loader.test.ts`: which routes may be live, and the capability's lines.
+- `packages/render/test/island.test.ts`: a live repeating call asks again at once, skips the scheduled call, and stops
   listening when it is done or fails.
-- The shop: `shade-plugin-commerce` `server/service.test.ts` ("tells the pages that show an order's status when it
+- The shop: `shade-plugin-commerce` `test/server/service.test.ts` ("tells the pages that show an order's status when it
   changes") and `e2e/site/shop.spec.ts` ("the order page shows the payment as soon as it comes in"), with the fake
   Mollie's **Betalen, later bevestigd** button, which pays two seconds after the customer is back.

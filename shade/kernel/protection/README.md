@@ -62,65 +62,65 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 ## Tests
 
 - **Secrets and `.env` files** (see the guide's *Secrets and `.env` files*):
-  - `apps/api/src/routes/secrets.test.ts`: a `.env` and a media-typed file next to the admin's built files and the
+  - `apps/api/test/sweep/secrets.test.ts`: a `.env` and a media-typed file next to the admin's built files and the
     uploads folder are never served, for fifteen ways of writing a path out of the folder (plain, `%2f`, `%5c`,
     `%2e%2e`, double-encoded, `....//`, `..;/`); an unexpected error answers a bare 500 without its message. Checked
     to fail when the admin's folder check is removed.
-  - `scripts/secrets.test.ts`: git ignores `.env` and `.env.*` at every depth (not `.env.example`); `.dockerignore`
+  - `test/scripts/secrets.test.ts`: git ignores `.env` and `.env.*` at every depth (not `.env.example`); `.dockerignore`
     leaves them out at every depth; a plugin made by `shade-plugin init` ignores them.
   - `shade-site`: `e2e/secrets.spec.ts`, the built site (pages and server bundle) holds neither the build token
     (`SITE_TOKEN_FILE` from `@shadestack/e2e/site-paths`) nor any `.env`, and answers none; `e2e/caddy.spec.ts` (with
     `SITE_IMAGES=1`), neither image carries a `.env` file (searched inside the container) or serves one.
-  - `apps/api/src/sandbox/host.test.ts`: an untrusted plugin sees no environment variables and no server files.
+  - `apps/api/test/sandbox/host.test.ts`: an untrusted plugin sees no environment variables and no server files.
 
-- `shade/kernel/protection/protection.test.ts` (unit on the memory ports + Postgres): HMAC signatures in hex,
+- `shade/test/kernel/protection/protection.test.ts` (unit on the memory ports + Postgres): HMAC signatures in hex,
   prefixed hex and base64, and refusal of wrong bodies, secrets, garbage and empty secrets; counting per client and a
   fresh count once the previous window has passed; no double burst at a window's edge; 20 concurrent hits never pass
   a limit of 5; each window's counter kept two windows; `UNAVAILABLE` without the counters or while they fail;
   idempotency claim, replay, mismatch, per-route keys, freeing after failure and expiry after a day.
-- `apps/api/src/routes/rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the user API
+- `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the user API
   (`user.auth.read`, `user.account.confirm`, `user.data`, `forms.submit`, `errors.report`, `payments.webhook`), a
   token's (MCP) and a plugin route's declared limit, trusted or untrusted; 429 with the right `Retry-After` (the
   seconds until the aligned window ends, equal to `RateLimit-Reset`); keys under the instance's prefix, hashed, each
   expiring; another prefix has its own budgets; the refusal audited once. With Redis gone (the real driver at an
   address nothing listens on): signing in, for the team and users, gets 503 before Better Auth sees it, recorded in
   the error log, and every other limited route 503 at once.
-- `apps/api/src/sandbox/bridge.test.ts` (Valkey): an untrusted plugin's 600 calls a minute shared by two containers,
+- `apps/api/test/sandbox/bridge.test.ts` (Valkey): an untrusted plugin's 600 calls a minute shared by two containers,
   its egress in the same budget; 503 while the counters do not answer.
-- `apps/api/src/http/middleware/protection.test.ts` (Valkey): 429 with `RateLimit-*` and `Retry-After` headers and
+- `apps/api/test/http/middleware/protection.test.ts` (Valkey): 429 with `RateLimit-*` and `Retry-After` headers and
   a separate budget per IP; replay with `Idempotent-Replayed`, 422 for another body, a missing or short key; retry
   after a 5xx; only correctly signed webhooks pass.
-- `apps/api/src/http/csp.test.ts`, `apps/api/src/routes/admin.test.ts`, `packages/astro/test/integrations/content-security.test.ts`:
+- `apps/api/test/http/csp.test.ts`, `apps/api/test/http/controllers/admin.test.ts`, `packages/astro/test/integrations/content-security.test.ts`:
   inline scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and user API
   origins; on the site and the preview, `<style>` blocks and `style` attributes allowed by hash (the latter with
   `unsafe-hashes`, only on a page that has some) and no `unsafe-inline` styles; the site's policy goes right after
   `<meta charset>`, once; the preview's header policy with `frame-ancestors`; plugins' outside
   hosts added, on the site read only from the head.
-- `shade/kernel/content-sources.test.ts` and `shade/kernel/plugins/loader.test.ts`: only `https://` host names
+- `shade/test/kernel/content-sources.test.ts` and `shade/test/kernel/plugins/loader.test.ts`: only `https://` host names
   are accepted; the site gets the hosts of plugins that are on, the admin those of every plugin.
-- `apps/api/src/routes/user.test.ts` (Valkey): visitor sign-ins limited per IP across two containers, the burst
+- `apps/api/test/routes/user.test.ts` (Valkey): visitor sign-ins limited per IP across two containers, the burst
   audited once without the address; a visitor's own data only with a session.
-- `apps/api/src/http/client-ip.test.ts`: the visitor's address read from the right past our proxies (also an internal
+- `apps/api/test/http/client-ip.test.ts`: the visitor's address read from the right past our proxies (also an internal
   proxy written as hex-mapped IPv6); an IPv6 address by its /64 however it is written (compressed, upper case, leading
   zeros, an IPv4 tail, a zone index); IPv4-mapped addresses, dotted and hex, as their IPv4 address; NAT64 by its /64;
   a static host's proxy trusted only with the right secret (compared whole, whatever its length), one valid address
   only, spoofed headers ignored without the setting or with a wrong secret, the warning said once.
-- `apps/api/src/routes/plugin-user-routes.test.ts`: a plugin never gets the proxy secret header, and the visitor it
+- `apps/api/test/http/controllers/plugins.user-routes.test.ts`: a plugin never gets the proxy secret header, and the visitor it
   names counts only with that secret.
-- `apps/api/src/routes/auth-limits.test.ts` (Valkey, decision 0006; its assertions unchanged since the counters
+- `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Valkey, decision 0006; its assertions unchanged since the counters
   moved from Postgres): SHADE's limits in front of Better Auth for
   sign-in and sign-up, per IPv4 address, per IPv6 /64 and for mapped addresses, under a burst and for other spellings
   of the path; per user account: sign-in from 21 different /64s refused at the 21st, 3 sign-up and confirmation
   emails an hour together, 3 reset links an hour of their own, still sent once the sign-up budget is spent, 422
   without an address (see [Signing in](../../features/team/README.md)).
-- `apps/api/src/routes/user-confirm.test.ts` (Postgres): `POST /api/v1/user/account/confirm` limited to 10 a
+- `apps/api/test/flows/user-confirm.test.ts` (Postgres): `POST /api/v1/user/account/confirm` limited to 10 a
   minute per address, the refusal audited.
-- `shade/features/forms/server/forms.test.ts`, `plugins/appointments/server/service.test.ts`: a submission
+- `shade/test/features/forms/server/forms.test.ts`, `shade-plugin-appointments` `test/server/service.test.ts`: a submission
   or booking without `elapsedMs` is dropped quietly.
-- `apps/api/src/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
+- `apps/api/test/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
   not serve admin routes and the `admin` role does not serve the user API; CORS preflight allowed only for the site
   origin.
-- `shade/features/payments/server/providers/mollie.test.ts`: the webhook body parser accepts only `tr_…` ids.
+- `shade/test/features/payments/server/providers/mollie.test.ts`: the webhook body parser accepts only `tr_…` ids.
 - `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, and opens the main admin screens (page
   editor, media, theme, settings, users, tokens, account, plugins, sign-in) without a single
   Content-Security-Policy violation, icons included. `site/e2e/site.spec.ts` fails any site test that

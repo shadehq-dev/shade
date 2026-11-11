@@ -49,19 +49,19 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 
 ## Tests
 
-- `shade/features/data/server/sources.test.ts` (Postgres): a source per public collection with its settings and
+- `shade/test/features/data/server/sources.test.ts` (Postgres): a source per public collection with its settings and
   item fields, no source for singletons; published items only, sorted, limited, in a language, defaults filling
   gaps; refused limit, sort and filter values; unknown sources; filters to `where` conditions (choices, dates with
   and without time, relations); the item shape for the site; plugin sources capped
   at 100 and gone while their plugin is off; one source found by name for a check (none when unknown or off) and
   what its settings refuse. The checks of a tree's loops and bindings are the website plugin's tests
-  (`test/server/bindings.test.ts` there). `apps/api/src/routes/plugin-user-routes.test.ts`:
+  (`test/server/bindings.test.ts` there). `apps/api/test/http/controllers/plugins.user-routes.test.ts`:
   the visitor routes listed and matched.
-- The website plugin's `server/items.test.ts`: items get their page address, template pages are not in the Pages
+- The website plugin's (`shade-plugin-website`) `test/server/items.test.ts`: items get their page address, template pages are not in the Pages
   source.
-- `plugins/commerce/server/service.test.ts`: the products source sorted by price, with formatted prices and
+- `shade-plugin-commerce` `test/server/service.test.ts`: the products source sorted by price, with formatted prices and
   SKUs, also beyond the first hundred products.
-- `shade/features/ai/server/mcp/tools.test.ts`: `list_data_sources`.
+- `shade/test/features/ai/server/mcp/tools.test.ts`: `list_data_sources`.
 - The website plugin's `e2e/editor-data.spec.ts`: a Repeat for each over a collection with formulas reading its items, and
   a template page showing the posts' fields; its site tests (`e2e/site/website.spec.ts`) the items on the built
   site.

@@ -54,7 +54,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 - Decision 0047: `shade/test/features/email/server/email.test.ts` (a queued email waits, its try not counted, while
   the provider's breaker is open), `shade/test/features/email/server/drivers/smtp.test.ts` (`judgeSmtp`).
 
-- `shade/features/email/server/email.test.ts`:
+- `shade/test/features/email/server/email.test.ts`:
   - Brevo driver (no database): the request URL, `api-key` header and JSON body, and the readable error on a
     refusal ("Brevo answered 401: Key not found").
   - Postgres integration: settings stored with the secret sealed (not in the row in the clear); configured state for
@@ -131,6 +131,6 @@ Facts the guide used to give, kept here for developers.
   limit `email.events`).
 - Admin: `admin/components/EmailSuppressions.vue` (Blocked addresses), the webhook on the Brevo card and the new
   statuses in `admin/pages/email.vue`.
-- Tests: `shade/test/features/email/server/suppressions.test.ts`, `events.test.ts`, `drivers/smtp.test.ts`;
+- Tests: `shade/test/features/email/server/suppressions.test.ts`, `events.test.ts`, `shade/test/features/email/server/drivers/smtp.test.ts`;
   `shade/test/features/notify/server/notify.test.ts` (a planned message to a blocked address is `skipped`);
   `shade/test/features/errors/server/alerts.test.ts` (`email-suppressed`); the access sweep; `e2e/tests/email-bounces.spec.ts`.

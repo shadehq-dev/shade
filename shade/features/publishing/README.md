@@ -129,18 +129,18 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 
 ### Tests
 
-- `shade/features/publishing/server/rebuild.test.ts` (Postgres): a burst becomes one logged call with deduplicated
+- `shade/test/features/publishing/server/rebuild.test.ts` (Postgres): a burst becomes one logged call with deduplicated
   reasons; failures are logged as `failed`; no webhook means no call and no row; an internal webhook is called
   for the runner's `/rebuild` only, any other internal path is refused and logged as failed; **Rebuild now** is refused without a
   webhook and for the ai role, and works for admin; a rebuild cut off during its call reads as failed; a build report
   settles the rebuilds sent before the build started, is refused for a read token, a signed-in user and the ai role,
   and is audited.
-- `shade/features/publishing/shared/frontends.test.ts` (unit): the schema refuses a public `http://` build hook,
+- `shade/test/features/publishing/shared/frontends.test.ts` (unit): the schema refuses a public `http://` build hook,
   accepts `https://` and refuses an internal `http://` address, the runner's `http://…/rebuild` included.
-  `server/frontends.test.ts` (Postgres): the same rule on save; a plain-http hook stored before still loads with its
+  `shade/test/features/publishing/server/frontends.test.ts` (Postgres): the same rule on save; a plain-http hook stored before still loads with its
   problem and is refused when saved again with the mask; a stored hook that points inside is never called. `e2e/tests/frontends.spec.ts`: the form
   shows the refusal.
-- `shade/kernel/post-webhook.test.ts` (unit, on a local https server with a stubbed resolver, as `outbound.test.ts`;
+- `shade/test/kernel/post-webhook.test.ts` (unit, on a local https server with a stubbed resolver, as `outbound.test.ts`;
   nothing leaves the machine): status only; a lookup that answers public first and internal second is refused, and a
   rebinding resolver is asked once, the connection going to the address checked; a redirect to an internal address is
   reported, never followed; a 301, 302 or 307 fails with the scheme and host only, never the path or query, a relative
@@ -148,9 +148,9 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   runner's `/rebuild` included; plain http, other schemes and user names in the address refused.
 - `shade/test/features/preview/server/preview.test.ts` (unit): tokens round-trip until expiry; tampered, foreign and
   malformed tokens are refused; short secrets throw.
-- The website plugin's `server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
-  a Preview address; its `server/items.test.ts`: an item template previews with the newest item.
-- `shade/features/publishing/server/schedules.test.ts` (Postgres):
+- The website plugin's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): preview links, hidden languages too, and no preview without
+  a Preview address; its `test/server/items.test.ts`: an item template previews with the newest item.
+- `shade/test/features/publishing/server/schedules.test.ts` (Postgres):
   - a page published at its time, as the editor, with the rebuild and the audit;
   - an entry unpublished, with one pending schedule per action;
   - past times, more than a year ahead, the ai role and unknown pages refused;
@@ -158,12 +158,12 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - canceling.
 - `e2e/tests/scheduled-publishing.spec.ts`: in the page editor's Inspector, an unpublish scheduled and canceled, a
   publish scheduled a minute ahead and published by the running job; in the entry editor, scheduled and canceled.
-- `shade/features/publishing/server/reviews.test.ts` (Postgres):
+- `shade/test/features/publishing/server/reviews.test.ts` (Postgres):
   - a writer role submits, a reviewer approves: the submitted version is published even after later edits;
   - sent back with a required comment; resubmitting supersedes; withdrawing;
   - nothing new to review refused, and submitting without edit permission;
   - the AI's pending changes in the queue, only for those who may publish.
-- `shade/features/publishing/server/releases.test.ts` (Postgres):
+- `shade/test/features/publishing/server/releases.test.ts` (Postgres):
   - pages published and unpublished and a post published at once, with rebuilds and hooks only after the commit,
     and the items' audit entries noting the release;
   - all or nothing: a deleted page and a post the role may not publish make nothing go live, with both reasons;
@@ -172,15 +172,15 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 - `schedules.test.ts` also checks that a scheduled publish runs with the editor's custom role as it is then, and that two runs at once publish once, a stale `running` claim is run again and a fresh one is not.
 - `e2e/tests/releases.spec.ts`: two pages (Inspector) and a post (entry editor) added to a release, published
   together with **Publish now**.
-- `shade/features/publishing/server/frontends.test.ts` (Postgres): listing (origin only, once per address, admins
-  only), webhooks called with a rebuild and their outcome kept. `apps/api/src/routes/user.test.ts`: CORS for the
+- `shade/test/features/publishing/server/frontends.test.ts` (Postgres): listing (origin only, once per address, admins
+  only), webhooks called with a rebuild and their outcome kept. `apps/api/test/routes/user.test.ts`: CORS for the
   site and a listed frontend, not for others. `e2e/tests/frontends.spec.ts`: a frontend added in the settings is let
   through by CORS within seconds, and removed again.
 - `e2e/tests/reviews.spec.ts`: a writer with a custom role submits from the page editor, a reviewer compares and sends
   back, the writer sees the comment and resubmits, the reviewer approves and the page is live.
 - Rebuild reasons are asserted in `pages.test.ts`, `collections.test.ts`, `media.test.ts`, `redirects.test.ts` and
   `plugins.test.ts`.
-- `site/runner/runner.test.ts`: builds one at a time with one extra build for any number of requests; a failed
+- `shade-site` `test/runner/runner.test.ts`: builds one at a time with one extra build for any number of requests; a failed
   build is recorded and the next carries on; the token check; finding the Astro CLI.
 - The website plugin's `e2e/website.spec.ts` (Playwright): **Rebuild now** without a build hook is refused; with a
   stand-in hook the card shows "Sent to the builder", and with a failing one "Build hook failed" with the answer in
@@ -237,21 +237,21 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
 
 ### Tests
 
-- `frontends.test.ts`: without the site's webhook, still the frontends'. The website plugin's `server/read.test.ts`:
+- `frontends.test.ts`: without the site's webhook, still the frontends'. The website plugin's (`shade-plugin-website`) `test/server/read.test.ts`:
   preview links on the Preview address, and no preview without it.
 
-- `packages/astro/src/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
+- `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
   fails the build when a file is missing.
-- `site/runner/runner.test.ts`: one build at a time and one more for any number of requests during a build;
+- `shade-site` `test/runner/runner.test.ts`: one build at a time and one more for any number of requests during a build;
   a failed build is recorded and the next one still runs; only the right rebuild token is accepted; the Astro
   CLI is found; the previous build's server is found after a restart.
-- `packages/astro/src/integrations/site-address.test.ts`: Astro's `site` is read from SHADE, with the token.
+- `packages/astro/test/integrations/site-address.test.ts`: Astro's `site` is read from SHADE, with the token.
 - `shade/test/sdk/index.test.ts`: bearer token and query, a plugin's read model by path, `ShadeApiError`, empty media
   lists, collection pagination; `packages/client/test/pages.test.ts`: the site client's reads under the website
   plugin's prefix.
 - `packages/styles/test/theme.test.ts`: every theme variable is emitted as one rule, and the theme as default
   variables compiles to the same values.
-- The website plugin's `server/read.test.ts` (Postgres): pages in every language, SEO, media, links, alternates, the
+- The website plugin's (`shade-plugin-website`) `test/server/read.test.ts` (Postgres): pages in every language, SEO, media, links, alternates, the
   site data per language, previews.
 - `site/e2e/site.spec.ts` (Playwright, `pnpm test:e2e` in `site/`; SHADE's `e2e/site-server.ts` seeds a database,
   starts the API, runs the site's `astro build` and `astro preview`): the home page rendered from its elements in Dutch;

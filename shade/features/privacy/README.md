@@ -30,13 +30,13 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
 
 ## Tests
 
-- `shade/features/privacy/server/privacy.test.ts` (Postgres): found without case across the core kinds; the
+- `shade/test/features/privacy/server/privacy.test.ts` (Postgres): found without case across the core kinds; the
   audit entries hold no address; deleting removes the person's records and nobody else's; kept kinds are counted,
   not deleted; admins only; a malformed address is refused; a person found in a plugin backup, which is kept; a
   visitor's own download only with a confirmed address, audited without it.
-- `shade/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
+- `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
   account's address, erased before the account, and deleted with an account an admin deletes);
-  `shade/features/users/server/users.test.ts`: a user deleting their own account deletes their kv keys.
+  `shade/test/features/users/server/users.test.ts`: a user deleting their own account deletes their kv keys.
 - `site/e2e/site.spec.ts`: a user downloads their data from the account page.
 - Plugin service tests: contact messages found and deleted; appointments deleted and the time freed again;
   orders found and kept.

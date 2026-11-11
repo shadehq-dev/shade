@@ -27,11 +27,11 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 
 ## Tests
 
-- `shade/features/files/server/files.test.ts` (Postgres): files kept, replaced by key, listed by prefix, and each
+- `shade/test/features/files/server/files.test.ts` (Postgres): files kept, replaced by key, listed by prefix, and each
   plugin's only its own; a plugin without the capability, core's contexts, odd keys and files past the total refused
   (also four writes at the same moment); none when the change rolls back; purged by the retention kind, backed up and
   deleted.
-- `shade/features/email/server/email.test.ts`: "sends files with an email, keeps them while it waits to be tried
+- `shade/test/features/email/server/email.test.ts`: "sends files with an email, keeps them while it waits to be tried
   again, and refuses odd ones".
-- The shop: `shade-plugin-commerce` `server/pdf.test.ts` (the PDF writer) and `server/service.test.ts` ("makes an
+- The shop: `shade-plugin-commerce` `test/server/pdf.test.ts` (the PDF writer) and `test/server/service.test.ts` ("makes an
   invoice when an order is paid…"), and `e2e/site/shop.spec.ts` (the paid order's invoice downloads as a PDF).
