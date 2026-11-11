@@ -170,16 +170,14 @@ What changed against the old records:
      context as `ctx.files`). Nothing outside the driver knows which client it is. The local volume serves one container
      only: once an instance runs more than one container, S3 is required for files
      ([0002](0002-an-instance-anywhere-docker-runs.md), scaling).
-   - S3 goes through **`@aws-sdk/client-s3`** (`files/s3.ts`), the SDK AWS maintains and Cloudflare recommends for R2,
-     which any developer taking over an instance knows. It uses four commands: PutObject, GetObject, DeleteObject and
-     HeadObject.
-   - Checksums only where S3 requires them (`requestChecksumCalculation` and `responseChecksumValidation:
-     'WHEN_REQUIRED'`): the SDK's default CRC32 headers are refused by some S3-compatible services.
-   - Errors name the action, the key, the HTTP status and S3's error code, never the credentials. Each call times out
-     after 30 seconds; the SDK retries at most three times. Unsafe keys are refused.
+   - S3 goes through SHADE's own client (`files/s3.ts`, amended by [0037](0037-our-own-s3-client.md)): four calls (PUT,
+     GET, DELETE and HEAD of an object) with `fetch`, signed with Signature Version 4 by `files/s3-signing.ts`.
+   - No checksum headers beyond the content hash (`x-amz-content-sha256`), which every S3-compatible service accepts.
+   - Errors name the action, the key, the HTTP status and S3's error code, never the credentials. Each attempt times out
+     after 30 seconds; at most three, again only after a network error, a 5xx or a 429. Unsafe keys are refused.
    - A provider that needs something special (a region name, path-style addressing) is configured through
      `STORAGE_S3_*`, not code.
-   - Tests answer the SDK's HTTP requests with an in-memory S3. A real-server test runs when `SHADE_TEST_S3_ENDPOINT`
+   - Tests answer the client's requests with an in-memory S3 that checks each signature. A real-server test runs when `SHADE_TEST_S3_ENDPOINT`
      (with `SHADE_TEST_S3_ACCESS_KEY_ID` and `SHADE_TEST_S3_SECRET_ACCESS_KEY`) is set and makes its own bucket; it was
      run against RustFS (`rustfs/rustfs`, Apache 2.0), since MinIO no longer publishes a public image. CI runs only the
      unit tests: no extra image pull per run.
@@ -280,7 +278,7 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - Schema changes are migrations; renames are confirmed, destructive changes visible in review. Releases only add tables
   and columns ([0002](0002-an-instance-anywhere-docker-runs.md)).
 - Every collection has `_locales` tables where it has translatable fields; a one-language site stores nothing extra.
-- The image carries the AWS SDK (a few MB of `@aws-sdk/*` and `@smithy/*`), also for clients who store media locally.
+- The image carries no AWS SDK ([0037](0037-our-own-s3-client.md)): S3 is a few hundred lines of SHADE's own.
 - Plugins mostly contribute data sources and a few specialised components; team members compose the rest (old 0013).
   With components as data ([0014](0014-pages-are-a-typed-node-tree.md)) this holds more than ever.
 - `findMediaReferences` (media ids anywhere in stored JSON, `shade/fields/references.ts`) is exported from
