@@ -12,4 +12,6 @@ import * as tables from './tables.ts'
 registerCoreTables(Object.values(tables).filter(table => is(table, PgTable)).map(table => getTableName(table as PgTable)))
 
 export * from '../kernel/plugins/index.ts'
+// Which core features are on (decision 0032 point 5): the API's route guards and followers read it.
+export * from '../kernel/features.ts'
 export { activeMcpTools, type PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'

@@ -57,7 +57,62 @@
       "noLanguage": "The site has no language \"{locale}\"",
       "languageTwice": "Each language only once",
       "defaultLanguageLocked": "The default language cannot change once there is content: every stored text is in it",
-      "unknownTimeZone": "Unknown time zone"
+      "unknownTimeZone": "Unknown time zone",
+      "featureOff": "The {feature} feature is switched off",
+      "noFeature": "There is no feature \"{feature}\"",
+      "featureRequired": "\"{feature}\" can't be switched off: SHADE needs it"
+    },
+    "features": {
+      "title": "Features",
+      "description": "Parts of SHADE you can switch off. A feature that is off stops answering, in the admin and on the API. Its data is kept.",
+      "confirmTitle": "Switch off {feature}?",
+      "dataKept": "Nothing is deleted: switch it on again and everything is back.",
+      "switchOff": "Switch off",
+      "switchedOn": "{feature} is on",
+      "switchedOff": "{feature} is off",
+      "saveFailed": "Could not switch the feature",
+      "items": {
+        "calendars": {
+          "title": "Calendars",
+          "description": "Opening hours and bookings that plugins keep.",
+          "stops": "Plugins can no longer read or book time slots, and calendar reminders wait."
+        },
+        "payments": {
+          "title": "Payments",
+          "description": "Taking payments through the payment provider.",
+          "stops": "The Payments screen and the provider's webhook stop, and plugins can no longer start a payment."
+        },
+        "data": {
+          "title": "Data sources",
+          "description": "Lists of items that pages show, such as a loop over products.",
+          "stops": "The content API no longer serves data sources, so the site cannot build pages that use them."
+        },
+        "forms": {
+          "title": "Forms",
+          "description": "Form submissions from the site and where they are sent.",
+          "stops": "The inbox of submissions and the form routes stop, so visitors cannot send a form. Deliveries to plugins wait."
+        },
+        "webhooks": {
+          "title": "Webhooks",
+          "description": "Signed messages sent to other systems when something happens.",
+          "stops": "The Webhooks screen stops, plugins cannot send events, and deliveries wait."
+        },
+        "live": {
+          "title": "Live updates",
+          "description": "Pages that refresh at once when a plugin changes something.",
+          "stops": "Pages stop listening for updates and ask again on their own; plugins cannot send updates."
+        },
+        "notify": {
+          "title": "Notifications",
+          "description": "Messages plugins send at a set time, such as reminders.",
+          "stops": "Plugins cannot plan notifications, and the ones already planned wait."
+        },
+        "files": {
+          "title": "Private files",
+          "description": "Files plugins keep in the database, such as invoices.",
+          "stops": "Plugins cannot read or write their private files."
+        }
+      }
     }
   }
 }

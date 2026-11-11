@@ -4,6 +4,8 @@ declare module '#app' {
     public?: boolean
     /** A plugin's admin page (set by modules/shade-plugins.ts): not found while that plugin is off. */
     plugin?: string
+    /** A core feature's admin page (set by modules/shade-features.ts): not found while an admin has that feature switched off. */
+    feature?: string
     /** The action a page needs (`team.read`): without it the page answers "not allowed" instead of loading. */
     can?: import('@shadestack/core/schema').Action
   }
@@ -14,7 +16,8 @@ declare module '#app' {
  * - redirects signed-out users to `/login?redirect=<path>` on non-public pages;
  * - sends signed-in users away from `/login`;
  * - mounts the server packages' pages once signed in, and tries a path again that only they know;
- * - answers "not found" for a plugin's admin page while the plugin is off (its sidebar entry is gone too);
+ * - answers "not found" for a plugin's admin page while the plugin is off (its sidebar entry is gone too), and for a
+ *   core feature's page while the feature is switched off (decision 0032 point 5);
  * - answers "not allowed" for a page whose `meta.can` action the user does not have (the API refuses it anyway).
  */
 export default defineNuxtRouteMiddleware(async (to) => {
@@ -36,6 +39,14 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (to.meta.can && !useCan()(to.meta.can)) {
     return abortNavigation(createError({ statusCode: 403, statusMessage: useNuxtApp().$i18n.t('app.error.forbidden') }))
+  }
+
+  if (to.meta.feature) {
+    const plugins = usePluginSwitch()
+    await plugins.load().catch(() => null)
+    if (plugins.offFeatures.value.includes(to.meta.feature)) {
+      return abortNavigation(createError({ statusCode: 404, statusMessage: useNuxtApp().$i18n.t('app.error.featureOff') }))
+    }
   }
 
   if (to.meta.plugin) {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { check, compare, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from '../../../scripts/architecture/check.ts'
 import { fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
-import { featureFindings, parseManifest } from '../../../scripts/architecture/features.ts'
+import { FEATURE_LIST, featureFindings, featureListFindings, parseManifest } from '../../../scripts/architecture/features.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
 
@@ -57,6 +57,13 @@ describe('SHADE’s architecture', () => {
   it('keeps the code to the feature manifests', () => {
     const found = featureFindings(graph, fileReader(SHADE_ROOT))
     expect(found, `Fix the code or the feature.ts of the part (decision 0032, point 4):
+${list(found)}`).toEqual([])
+  })
+
+  // Decision 0032 point 5: the kernel's switch learns which features are optional from this list.
+  it('registers every feature’s feature.ts with the kernel’s switch', () => {
+    const found = featureListFindings(readFileSync(`${SHADE_ROOT}/${FEATURE_LIST}`, 'utf8'))
+    expect(found, `Fix shade/${FEATURE_LIST} (decision 0032, point 5):
 ${list(found)}`).toEqual([])
   })
 
@@ -215,6 +222,19 @@ describe('the architecture checks', () => {
       'features/team/feature.ts: owns the table "sessions" but does not list it in tables',
       'features/team/server/team.ts -> features/audit/server/index.ts: features/team/feature.ts does not list "audit" in needs'
     ])
+  })
+
+  it('reads the list of features and refuses a missing, misplaced or unknown one', () => {
+    const parts = { kernel: { layer: 'kernel', role: 'k' }, audit: { layer: 'foundation', role: 'a' }, forms: { layer: 'content', role: 'f' }, fields: { layer: 'content', role: 'x' }, exports: { layer: 'entry', role: 'e' } } as const
+    const source = (...lines: string[]) => lines.join('\n')
+    const imports = (...names: string[]) => names.map(name => (name === 'fields' ? 'import fields from \'../fields/feature.ts\'' : `import ${name} from '../features/${name}/feature.ts'`))
+    expect(featureListFindings(source(...imports('audit', 'forms', 'fields'), 'registerFeatures({ audit, forms, fields })'), parts)).toEqual([])
+    expect(featureListFindings(source(...imports('audit', 'ghost'), 'import other from \'../features/audit/feature.ts\'', 'registerFeatures({ audit, forms: other, ghost })'), parts)).toEqual([
+      'exports/features.ts: "fields" is not listed (import its feature.ts and add it to registerFeatures)',
+      'exports/features.ts: "forms" must be imported from ../features/forms/feature.ts',
+      'exports/features.ts: "ghost" is no feature'
+    ])
+    expect(featureListFindings('export {}', parts)).toEqual(['exports/features.ts: it must call `registerFeatures({ … })` with an object literal'])
   })
 
   it('lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one', () => {

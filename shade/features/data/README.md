@@ -43,6 +43,10 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
   entries](https://docs.shadehq.dev/guide/content/collections).
 - No tables of its own; no hooks or events.
 
+## The switch
+
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('data')` on the content API's `/data/:name` route answers 404, so the site cannot read data sources. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+
 ## Tests
 
 - `shade/features/data/server/sources.test.ts` (Postgres): a source per public collection with its settings and

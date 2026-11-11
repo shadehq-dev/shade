@@ -142,6 +142,7 @@ GET /api/services/:name/metrics                                    401       401
 GET /api/services/approve/factors                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/services/host                                             401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/settings                                                  401       401  403    403    401  401   401  401       401         401 401       200        200
+GET /api/settings/features                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/settings/public                                           401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/team                                                      401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/tokens                                                    401       401  403    403    401  401   401  401       401         401 401       401        200
@@ -314,6 +315,7 @@ PUT /api/plugins/uploads/:name/pages/:slug                         401       401
 PUT /api/plugins/uploads/settings                                  401       401  403    403    401  401   401  401       401         401 401       403        200
 PUT /api/releases/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/roles/:key                                                401       401  403    403    401  401   401  401       401         401 401       401        404
+PUT /api/settings/features/:name                                    401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/users/settings                                            401       401  403    403    401  401   401  401       401         401 401       401        409
 PUT /api/v1/data/collections/:slug/:id                             401       401  401    401    401  401   404  403       403         401 401       401        401
 PUT /api/v1/data/collections/:slug/:id#pages                       401       401  401    401    401  401   403  403       403         401 401       401        401

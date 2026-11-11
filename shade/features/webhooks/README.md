@@ -54,6 +54,10 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
   A listener runs as itself (`asPlugin`) with `{ name, plugin, data, at }`; off, without the capability or gone, it
   hears nothing; past its tries it is in the error log (`plugin:<listener>`, scope `events`).
 
+## The switch
+
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('webhooks')` heads the `/api/webhooks` group (404); the queues `webhooks.deliver` and `events.deliver` carry `feature: 'webhooks'`, so deliveries wait; a plugin's call into the `webhooks` and `events` capabilities is refused with NOT_FOUND. The Webhooks screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+
 ## Tests
 
 - `shade/features/webhooks/server/events.test.ts` (Postgres): a listener hears an event after the sender's change

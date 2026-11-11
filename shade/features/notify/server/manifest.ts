@@ -7,6 +7,7 @@ import { NotifyParamsSchema } from '../shared/capability.ts'
 type NotifyParams = z.infer<typeof NotifyParamsSchema>
 registerCapability<NotifyParams>({
   name: 'notify',
+  feature: 'notify',
   allowedFor: 'both',
   params: NotifyParamsSchema,
   lines: linesWith('notify', params => params.channels),

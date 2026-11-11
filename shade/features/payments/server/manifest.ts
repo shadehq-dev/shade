@@ -40,6 +40,7 @@ registerManifestPart({
 // Trusted plugins only; the payments service is set up before a plugin with it is switched on.
 registerCapability<Record<string, never>>({
   name: 'payments',
+  feature: 'payments',
   settings: 'payments',
   allowedFor: 'trusted',
   params: z.strictObject({}),

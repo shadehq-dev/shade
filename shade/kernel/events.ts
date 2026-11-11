@@ -1,3 +1,4 @@
+import { isFeatureOn } from './features.ts'
 import { createRegistry, type Registry } from './registry.ts'
 import type { ServiceContext } from './context.ts'
 
@@ -22,11 +23,14 @@ const listeners = new Map<CoreEventName, Registry<CoreEventListener<CoreEventNam
 
 /**
  * Listens to a core event, from the module that cares (at load, like a registry), under `key` (`paths.moves`): the
- * same key again replaces the listener (review kernel 11).
+ * same key again replaces the listener (review kernel 11). A listener of a core feature names it (`feature`): it skips
+ * while an admin has that feature switched off (decision 0032 point 5).
  */
-export function onCoreEvent<K extends CoreEventName>(name: K, key: string, listener: CoreEventListener<K>): void {
+export function onCoreEvent<K extends CoreEventName>(name: K, key: string, listener: CoreEventListener<K>, options: { feature?: string } = {}): void {
   if (!listeners.has(name)) listeners.set(name, createRegistry(`listener of ${name}`))
-  listeners.get(name)!.register(key, listener as CoreEventListener<CoreEventName>)
+  const { feature } = options
+  const run: CoreEventListener<K> = feature ? (ctx, payload) => (isFeatureOn(feature) ? listener(ctx, payload) : undefined) : listener
+  listeners.get(name)!.register(key, run as CoreEventListener<CoreEventName>)
 }
 
 /** Sends a core event to every listener, one after another. */

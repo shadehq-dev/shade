@@ -5,6 +5,7 @@ import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capa
 // cancelBooking, each on the plugin's own calendars only. Trusted plugins only.
 registerCapability<Record<string, never>>({
   name: 'calendars',
+  feature: 'calendars',
   allowedFor: 'trusted',
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'calendars'),

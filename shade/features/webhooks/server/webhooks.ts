@@ -278,6 +278,7 @@ async function recordTry(ctx: ServiceContext, row: typeof webhookDeliveries.$inf
  */
 export const webhookQueue = defineQueue<{ deliveryId: string }>({
   name: 'webhooks.deliver',
+  feature: 'webhooks',
   concurrency: 4,
   retries: WEBHOOK_RETRIES,
   backoffMs: WEBHOOK_BACKOFF_MS,

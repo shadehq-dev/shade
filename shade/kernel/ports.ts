@@ -212,6 +212,8 @@ export interface WorkQueue {
  */
 export interface ShadeChannels {
   plugins: true
+  /** Which optional core features are switched off (decision 0032 point 5, `kernel/features.ts`). */
+  features: true
   roles: true
   site: true
   sandbox: true

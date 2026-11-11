@@ -8,6 +8,7 @@ import './events.ts'
 type WebhooksParams = z.infer<typeof WebhooksParamsSchema>
 registerCapability<WebhooksParams>({
   name: 'webhooks',
+  feature: 'webhooks',
   allowedFor: 'trusted',
   params: WebhooksParamsSchema,
   // Each event is a line: a new event asks again.

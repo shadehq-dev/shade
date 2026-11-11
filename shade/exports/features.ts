@@ -1,0 +1,71 @@
+/*
+ * Every core feature's manifest (decision 0032, point 4), so the kernel knows which of them an admin can switch off
+ * (point 5; `kernel/features.ts`). Each `feature.ts` is pure data. Loaded with the manifest parts (`manifest-parts.ts`), so every
+ * entry that loads plugins has it. A new feature adds its line here; the architecture test refuses a feature missing from it.
+ */
+import { registerFeatures } from '../kernel/features.ts'
+import ai from '../features/ai/feature.ts'
+import audit from '../features/audit/feature.ts'
+import calendars from '../features/calendars/feature.ts'
+import consent from '../features/consent/feature.ts'
+import dashboard from '../features/dashboard/feature.ts'
+import data from '../features/data/feature.ts'
+import email from '../features/email/feature.ts'
+import entries from '../features/entries/feature.ts'
+import errors from '../features/errors/feature.ts'
+import files from '../features/files/feature.ts'
+import forms from '../features/forms/feature.ts'
+import kv from '../features/kv/feature.ts'
+import live from '../features/live/feature.ts'
+import media from '../features/media/feature.ts'
+import notify from '../features/notify/feature.ts'
+import paths from '../features/paths/feature.ts'
+import payments from '../features/payments/feature.ts'
+import pluginManager from '../features/plugin-manager/feature.ts'
+import preview from '../features/preview/feature.ts'
+import privacy from '../features/privacy/feature.ts'
+import providers from '../features/providers/feature.ts'
+import publishing from '../features/publishing/feature.ts'
+import queue from '../features/queue/feature.ts'
+import retention from '../features/retention/feature.ts'
+import services from '../features/services/feature.ts'
+import settings from '../features/settings/feature.ts'
+import team from '../features/team/feature.ts'
+import usage from '../features/usage/feature.ts'
+import users from '../features/users/feature.ts'
+import webhooks from '../features/webhooks/feature.ts'
+import fields from '../fields/feature.ts'
+
+registerFeatures({
+  ai,
+  audit,
+  calendars,
+  consent,
+  dashboard,
+  data,
+  email,
+  entries,
+  errors,
+  files,
+  forms,
+  kv,
+  live,
+  media,
+  notify,
+  paths,
+  payments,
+  'plugin-manager': pluginManager,
+  preview,
+  privacy,
+  providers,
+  publishing,
+  queue,
+  retention,
+  services,
+  settings,
+  team,
+  usage,
+  users,
+  webhooks,
+  fields
+})

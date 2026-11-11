@@ -1,4 +1,4 @@
-import { follow, loadCustomRoles, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
+import { follow, loadCustomRoles, refreshFeatureSwitch, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
 import { reportOnce } from './capture.ts'
 import type { Runtime } from './runtime.ts'
 
@@ -37,6 +37,14 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       ...timing,
       reread: cause => runtime.reloadUntrustedPlugins({ action: rereadAction(cause, 'the plugins') }),
       onError: error => reportOnce('plugin-switch', 'could not re-read which plugins are on', error)
+    }),
+    // The optional core features that are off (decision 0032 point 5): routes, schedules and queues follow the switch.
+    follow({
+      messages,
+      channels: ['features'],
+      ...timing,
+      reread: () => refreshFeatureSwitch(runtime.db),
+      onError: error => reportOnce('feature-switch', 'could not re-read which features are off', error)
     }),
     // Custom roles (decision 0006).
     follow({

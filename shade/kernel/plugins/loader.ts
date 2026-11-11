@@ -41,6 +41,8 @@ export interface LoadedPlugins {
 export type BackgroundSchedule = {
   name: string
   plugin?: string
+  /** The core feature it belongs to: its runs are skipped while an admin has that feature switched off (decision 0032 point 5). */
+  feature?: string
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
 } & ({ intervalMs: number } | { cron: string, timeZone?: string | undefined })
 
@@ -247,7 +249,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'approvals', 'processes', 'health',
   'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
-  'audit', 'calendar', 'custom', 'error', 'form', 'frontends', 'idempotency', 'instance', 'media',
+  'audit', 'calendar', 'custom', 'error', 'feature', 'form', 'frontends', 'idempotency', 'instance', 'media',
   'notifications', 'permission', 'plugin', 'provider', 'queue', 'release', 'releases', 'review', 'scheduled', 'security', 'settings',
   'untrusted', 'webhook'
 ])

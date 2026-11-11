@@ -78,6 +78,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   return all.map(schedule => ({
     name: schedule.name,
     plugin: schedule.plugin,
+    feature: schedule.feature,
     // A cron schedule without a time zone runs in the site's (the scheduler's `timeZone`).
     timing: 'cron' in schedule ? { cron: parseCron(schedule.cron), timeZone: schedule.timeZone } : { intervalMs: schedule.intervalMs },
     run: schedule.run

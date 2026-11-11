@@ -1,9 +1,10 @@
 import { createRegistry } from '../../../kernel/registry.ts'
-import { and, eq, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../../../kernel/log-context.ts'
 import { currentTraceParent, span } from '../../../kernel/trace.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
+import { isFeatureOn } from '../../../kernel/features.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { ConsumedQueue, QueueSettings } from '../../../kernel/queue/consumer.ts'
 import type { QueuedJob, WorkQueue } from '../../../kernel/ports.ts'
@@ -26,6 +27,8 @@ import { queueOutbox } from './queue.sql.ts'
  * - The kernel's `QueueConsumer` runs them; a job done or given up is marked finished with its data cleared
  *   (`settleJob`), and kept for its retention period, 7 days by default (`kept-data.ts`).
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
+ * - A queue can belong to a core feature (`feature`, decision 0032 point 5). While an admin has it switched off, its jobs
+ *   are neither sent nor claimed: they wait (never dropped) and run when the feature is on again.
  * - Core's queues only: plugins get theirs with the first plugin that needs one.
  */
 
@@ -92,6 +95,7 @@ export function consumedQueues(contextFor: (queue: string) => ServiceContext, op
     retries: definition.retries,
     backoffMs: options.backoffMs ?? definition.backoffMs,
     timeoutMs: definition.timeoutMs,
+    ...(definition.feature ? { feature: definition.feature } : {}),
     handle: (job, signal) => inRequestOf(job, 'job', id => definition.handle(withRequestId(contextFor(definition.name), id), payloadOf(job).data as never, { attempt: job.attempt, last: job.attempt > definition.retries, signal })),
     giveUp: (job, error) => inRequestOf(job, 'job give-up', id => definition.giveUp(withRequestId(contextFor(definition.name), id), payloadOf(job).data as never, error))
   }))
@@ -152,7 +156,9 @@ export function announceJobs(ctx: Pick<ServiceContext, 'messages'>): void {
  */
 export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()): Promise<number> {
   const unsent = or(isNull(queueOutbox.sentAt), lt(queueOutbox.sentAt, new Date(now.getTime() - OUTBOX_RESEND_MS)))
-  const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now), unsent)
+  // The jobs of a feature an admin switched off stay in the outbox, unsent and kept, until it is on again (decision 0032 point 5).
+  const paused = queues.entries().filter(([, definition]) => definition.feature && !isFeatureOn(definition.feature)).map(([name]) => name)
+  const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now), unsent, paused.length ? notInArray(queueOutbox.queue, paused) : undefined)
   const rows = await db.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt).limit(RELAY_BATCH)
   for (const row of rows) {
     await queue.add(row.queue, { outbox: row.id, data: row.payload, causedBy: row.causedBy, traceParent: row.traceParent } satisfies JobPayload, { dedupeKey: row.id })
@@ -199,7 +205,7 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
   const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now))
   for (const row of await ctx.db.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt)) {
     const definition = queues.get(row.queue)
-    if (!definition) continue
+    if (!definition || (definition.feature && !isFeatureOn(definition.feature))) continue
     ran.push(row.queue)
     const last = attempt > definition.retries
     try {

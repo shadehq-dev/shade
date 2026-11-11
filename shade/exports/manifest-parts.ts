@@ -5,6 +5,8 @@
  * core entry, the plugin SDK), so the loader knows every feature part before it runs and a manifest type-checks with
  * every part and hook. A feature with a new part or hook adds it here.
  */
+// Which core features exist and which can be switched off (decision 0032).
+import './features.ts'
 import '../features/ai/server/mcp/manifest.ts'
 // The calendars capability (decision 0010 point 8): calendars registers the capability it gives.
 import '../features/calendars/server/manifest.ts'

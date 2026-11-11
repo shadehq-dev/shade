@@ -11,9 +11,10 @@ const greeting = computed(() => {
   return first ? t('app.dashboard.greeting.withName', { greeting: part, name: first }) : part
 })
 
+const { offFeatures } = usePluginSwitch()
 const quickActions = computed(() => [
   { label: t('app.dashboard.actions.mediaLibrary'), icon: 'i-lucide-image', to: '/media', show: can('media.read') },
-  { label: t('app.dashboard.actions.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', show: can('collections.forms.read') }
+  { label: t('app.dashboard.actions.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', show: can('collections.forms.read') && !offFeatures.value.includes('forms') }
 ].filter(action => action.show))
 </script>
 

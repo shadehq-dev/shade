@@ -57,7 +57,62 @@
       "noLanguage": "De site heeft geen taal \"{locale}\"",
       "languageTwice": "Elke taal maar één keer",
       "defaultLanguageLocked": "De standaardtaal kan niet meer veranderen als er inhoud is: alle opgeslagen tekst is in die taal",
-      "unknownTimeZone": "Onbekende tijdzone"
+      "unknownTimeZone": "Onbekende tijdzone",
+      "featureOff": "Het onderdeel {feature} staat uit",
+      "noFeature": "Er is geen onderdeel \"{feature}\"",
+      "featureRequired": "\"{feature}\" kan niet uit: SHADE heeft het nodig"
+    },
+    "features": {
+      "title": "Onderdelen",
+      "description": "Onderdelen van SHADE die je kunt uitzetten. Een onderdeel dat uit staat, antwoordt niet meer, in de admin en in de API. De gegevens blijven bewaard.",
+      "confirmTitle": "{feature} uitzetten?",
+      "dataKept": "Er wordt niets verwijderd: zet het weer aan en alles is terug.",
+      "switchOff": "Uitzetten",
+      "switchedOn": "{feature} staat aan",
+      "switchedOff": "{feature} staat uit",
+      "saveFailed": "Kon het onderdeel niet schakelen",
+      "items": {
+        "calendars": {
+          "title": "Agenda's",
+          "description": "Openingstijden en afspraken die plug-ins bijhouden.",
+          "stops": "Plug-ins kunnen geen tijdsloten meer lezen of boeken, en herinneringen uit agenda's wachten."
+        },
+        "payments": {
+          "title": "Betalingen",
+          "description": "Betalingen aannemen via de betaalprovider.",
+          "stops": "Het scherm Betalingen en de webhook van de provider stoppen, en plug-ins kunnen geen betaling meer starten."
+        },
+        "data": {
+          "title": "Gegevensbronnen",
+          "description": "Lijsten met items die pagina's tonen, zoals een lus over producten.",
+          "stops": "De content-API levert geen gegevensbronnen meer, dus de site kan pagina's die ze gebruiken niet bouwen."
+        },
+        "forms": {
+          "title": "Formulieren",
+          "description": "Inzendingen van de site en waar ze naartoe gaan.",
+          "stops": "De inbox met inzendingen en de formulierroutes stoppen, dus bezoekers kunnen geen formulier versturen. Bezorging aan plug-ins wacht."
+        },
+        "webhooks": {
+          "title": "Webhooks",
+          "description": "Ondertekende berichten naar andere systemen als er iets gebeurt.",
+          "stops": "Het scherm Webhooks stopt, plug-ins kunnen geen gebeurtenissen versturen en bezorgingen wachten."
+        },
+        "live": {
+          "title": "Live-updates",
+          "description": "Pagina's die direct verversen als een plug-in iets wijzigt.",
+          "stops": "Pagina's luisteren niet meer naar updates en vragen zelf opnieuw; plug-ins kunnen geen updates sturen."
+        },
+        "notify": {
+          "title": "Meldingen",
+          "description": "Berichten die plug-ins op een ingesteld moment versturen, zoals herinneringen.",
+          "stops": "Plug-ins kunnen geen meldingen meer plannen, en de al geplande wachten."
+        },
+        "files": {
+          "title": "Privébestanden",
+          "description": "Bestanden die plug-ins in de database bewaren, zoals facturen.",
+          "stops": "Plug-ins kunnen hun privébestanden niet meer lezen of schrijven."
+        }
+      }
     }
   }
 }

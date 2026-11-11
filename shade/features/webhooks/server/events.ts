@@ -65,6 +65,7 @@ export const EVENT_BACKOFF_MS = 60_000
  */
 export const eventQueue = defineQueue<{ listener: string, event: PluginEvent }>({
   name: 'events.deliver',
+  feature: 'webhooks',
   concurrency: 4,
   retries: EVENT_RETRIES,
   backoffMs: EVENT_BACKOFF_MS,
@@ -92,6 +93,7 @@ export async function queueEvent(tx: DbOrTx, sender: string, event: string, data
 // The events capability (decision 0025): what a plugin hears of other plugins' changes; a new event asks again.
 registerCapability<Record<string, never>>({
   name: 'events',
+  feature: 'webhooks',
   allowedFor: 'trusted',
   params: z.strictObject({}),
   lines: linesWith('events'),

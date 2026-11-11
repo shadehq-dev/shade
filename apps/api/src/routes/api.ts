@@ -36,6 +36,7 @@ import { reloadsSandbox } from '../http/middleware/sandbox.ts'
 import type { AppEnv } from '../http/env.ts'
 import { withSession } from '../http/middleware/auth.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
+import { featureOn } from '../http/middleware/features.ts'
 import { sameOrigin } from '../http/middleware/origin.ts'
 import { routes } from '../http/router.ts'
 
@@ -47,7 +48,8 @@ import { routes } from '../http/router.ts'
  * Two kinds of group (decision 0006 point 12): `api` also takes an automation token (`Authorization: Bearer`), which
  * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
  * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's services, and
- * plugin packages and approvals (code that runs trusted). A new route joins the group it belongs to.
+ * plugin packages and approvals (code that runs trusted). A new route joins the group it belongs to. A group of an optional
+ * core feature (payments, forms, webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0032).
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
@@ -100,6 +102,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/settings', settings.show)
     .get('/settings/public', settings.publicSettings)
     .patch('/settings', settings.update)
+    .get('/settings/features', settings.features)
+    .put('/settings/features/:name', settings.switchFeature)
     .get('/languages', settings.languages)
 
   // Scheduled publishing (decision 0012).
@@ -264,9 +268,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/email/test', email.test)
     .get('/email/log', email.log)
 
-  api.get('/payments/settings', payments.settings)
-    .put('/payments/settings', payments.updateSettings)
-    .get('/payments', payments.index)
+  // Payments (an optional feature, decision 0032 point 5): not found while an admin has it switched off.
+  api.group({ prefix: '/payments', middleware: [featureOn('payments')] }, group => group
+    .get('/settings', payments.settings)
+    .put('/settings', payments.updateSettings)
+    .get('', payments.index))
 
   personal.group({ prefix: '/users' }, group => group
     .get('/settings', users.settings)
@@ -282,7 +288,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/sign-out', users.signOut)
     .delete('/:id', users.destroy))
 
-  api.group({ prefix: '/forms' }, group => group
+  // Forms' submissions (an optional feature, decision 0032 point 5): not found while an admin has it switched off.
+  api.group({ prefix: '/forms', middleware: [featureOn('forms')] }, group => group
     .get('/submissions/unread-count', forms.unreadCount)
     .get('/submission-forms', forms.forms)
     .delete('/:id/submissions', forms.destroyAll)
@@ -297,7 +304,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id/plugins/:plugin', forms.disconnect))
 
   // Outgoing webhooks (decision 0010 point 20): the addresses events go to, and each one's delivery log.
-  api.group({ prefix: '/webhooks' }, group => group
+  api.group({ prefix: '/webhooks', middleware: [featureOn('webhooks')] }, group => group
     .get('/events', webhooks.events)
     .get('', webhooks.index)
     .post('', webhooks.store)

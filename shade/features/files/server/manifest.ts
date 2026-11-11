@@ -6,6 +6,7 @@ import { FilesParamsSchema } from '../shared/capability.ts'
 type FilesParams = z.infer<typeof FilesParamsSchema>
 registerCapability<FilesParams>({
   name: 'files',
+  feature: 'files',
   allowedFor: 'trusted',
   params: FilesParamsSchema,
   lines: linesWith('files'),

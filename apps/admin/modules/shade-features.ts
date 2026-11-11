@@ -1,6 +1,6 @@
 import type {} from '@nuxtjs/i18n'
 import { existsSync, readdirSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { addComponentsDir, addImportsDir, addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { NuxtPage } from 'nuxt/schema'
 
@@ -31,13 +31,16 @@ export default defineNuxtModule({
     for (const dir of fieldAdminDirs) addComponentsDir({ path: dir, pathPrefix: false, global: true })
 
     const pages: NuxtPage[] = []
+    // The feature (folder) an admin directory belongs to: its sidebar entries and pages are hidden while it is switched off.
+    const featureOf = (dir: string) => basename(dirname(dir))
     const localeDirs = adminDirs.map(dir => join(dir, 'locales')).filter(dir => existsSync(dir))
     for (const dir of adminDirs) {
       if (existsSync(join(dir, 'components'))) addComponentsDir({ path: join(dir, 'components'), pathPrefix: false })
       for (const sub of ['composables', 'utils']) {
         if (existsSync(join(dir, sub))) addImportsDir(join(dir, sub))
       }
-      if (existsSync(join(dir, 'pages'))) pages.push(...scanPages(join(dir, 'pages')))
+      // A page carries its feature too: not found while the feature is off (middleware/auth.global.ts).
+      if (existsSync(join(dir, 'pages'))) pages.push(...scanPages(join(dir, 'pages')).map(page => ({ ...page, meta: { ...page.meta, feature: featureOf(dir) } })))
     }
     // Every feature's sidebar entries, in one list.
     const navFiles = adminDirs.map(dir => join(dir, 'nav.ts')).filter(file => existsSync(file))
@@ -45,7 +48,7 @@ export default defineNuxtModule({
       filename: 'shade-feature-nav.mjs',
       getContents: () => [
         ...navFiles.map((file, index) => `import nav${index} from ${JSON.stringify(file.replaceAll('\\', '/'))}`),
-        `export const nav = [${navFiles.map((_, index) => `...nav${index}`).join(', ')}]`,
+        `export const nav = [${navFiles.map((file, index) => `...nav${index}.map(entry => ({ ...entry, feature: ${JSON.stringify(featureOf(dirname(file)))} }))`).join(', ')}]`,
         ''
       ].join('\n')
     })

@@ -25,7 +25,8 @@ interface SidebarLink extends NavigationMenuItem {
  * each plugin's work pages under its own title), and settings, running the instance, with a menu of its own in
  * five groups and "Back to work" at its top. A Settings link at the foot of the main sidebar opens it.
  */
-const coreNav = [...nav].sort((a, b) => a.order - b.order)
+// The entries of a feature an admin switched off are gone (decision 0032 point 5).
+const coreNav = computed(() => [...nav].filter(entry => !entry.feature || !usePluginSwitch().offFeatures.value.includes(entry.feature)).sort((a, b) => a.order - b.order))
 const coreLink = (entry: AdminNavEntry): SidebarLink => ({
   label: t(entry.label),
   icon: entry.icon,
@@ -33,7 +34,7 @@ const coreLink = (entry: AdminNavEntry): SidebarLink => ({
   requires: entry.requires as Action | undefined,
   ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
 })
-const entriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => coreNav.filter(entry => entry.area === area && entry.group === group)
+const entriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => coreNav.value.filter(entry => entry.area === area && entry.group === group)
 const sidebarEntriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => entriesOf(area, group).filter(entry => entry.inSidebar !== false).map(coreLink)
 const dashboard = (): SidebarLink => ({ label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true })
 const label = (text: string): NavigationMenuItem => ({ label: text, type: 'label' })
@@ -42,7 +43,7 @@ const label = (text: string): NavigationMenuItem => ({ label: text, type: 'label
 const router = useRouter()
 defineShortcuts(Object.fromEntries([
   ['g-h', () => router.push('/')],
-  ...coreNav.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)])
+  ...coreNav.value.filter(entry => entry.shortcut).map(entry => [entry.shortcut!, () => router.push(entry.to)])
 ]))
 
 /** Admin pages of untrusted plugins that are on (decision 0007), in the settings area's Plugins group; admins only. */
@@ -83,14 +84,14 @@ const { settings: settingsSections } = usePluginParts()
 /** Counts of new items next to core's entries (the forms inbox, what waits for the reviewer) and the plugins' own. */
 const badges = ref<Record<string, number>>({})
 async function loadBadges() {
-  const entries = [...coreNav, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
+  const entries = [...coreNav.value, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
   const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!).then(body => body.count, () => 0)))
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
 }
 onMounted(() => void loadBadges())
 // Read again when they can have changed (review API 7): on entering or leaving a counted screen (reading there lowers
 // its count), when the window gets focus, and every minute for what arrives meanwhile; not on every navigation.
-const counted = (path: string | undefined) => !!path && [...coreNav, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
+const counted = (path: string | undefined) => !!path && [...coreNav.value, ...pluginSidebar.value].some(entry => entry.badge && path.startsWith(entry.to))
 watch(() => route.path, (to, from) => {
   if (counted(to) || counted(from)) void loadBadges()
 })
@@ -209,7 +210,8 @@ const settingsCards = computed<NavigationMenuItem[]>(() => (can('settings.read')
       { label: t('settings.settings.seo.title'), icon: 'i-lucide-search', to: '/settings#seo' },
       { label: t('publishing.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
       { label: t('retention.title'), icon: 'i-lucide-calendar-clock', to: '/settings#retention' },
-      ...(can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : [])
+      ...(can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : []),
+      ...(can('features.manage') ? [{ label: t('settings.features.title'), icon: 'i-lucide-toggle-right', to: '/settings#features' }] : [])
     ]
   : []))
 
