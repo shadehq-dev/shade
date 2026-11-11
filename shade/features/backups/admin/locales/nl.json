@@ -27,7 +27,8 @@
         "running": "Bezig",
         "ok": "Goed",
         "failed": "Mislukt"
-      }
+      },
+      "manual": "Hier aangevraagd"
     },
     "cron": {
       "label": "Wanneer back-ups draaien",
@@ -45,7 +46,16 @@
     "saved": "Back-upinstellingen opgeslagen",
     "saveFailed": "De back-upinstellingen konden niet worden opgeslagen",
     "errors": {
-      "cron": "Geen cron-uitdrukking: vijf velden, zoals 0 3 * * *"
+      "cron": "Geen cron-uitdrukking: vijf velden, zoals 0 3 * * *",
+      "busy": "Er loopt al een back-up of er is er een aangevraagd. Wacht tot die klaar is.",
+      "notSetUp": "Ingebouwde back-ups staan uit: er is geen SHADE_BACKUP_URL."
+    },
+    "now": {
+      "label": "Nu een back-up maken",
+      "busy": "Er is een back-up onderweg",
+      "help": "Vraagt de worker om een back-up. Die wordt op de achtergrond gemaakt; deze kaart toont wanneer hij klaar is.",
+      "asked": "Er is een back-up onderweg",
+      "failed": "De back-up kon niet worden aangevraagd"
     }
   }
 }

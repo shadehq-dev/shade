@@ -27,7 +27,8 @@
         "running": "Running",
         "ok": "Good",
         "failed": "Failed"
-      }
+      },
+      "manual": "Asked for here"
     },
     "cron": {
       "label": "When backups run",
@@ -45,7 +46,16 @@
     "saved": "Backup settings saved",
     "saveFailed": "Could not save the backup settings",
     "errors": {
-      "cron": "Not a cron expression: five fields, such as 0 3 * * *"
+      "cron": "Not a cron expression: five fields, such as 0 3 * * *",
+      "busy": "A backup is running or already asked for. Wait for it to end.",
+      "notSetUp": "Built-in backups are off: there is no SHADE_BACKUP_URL."
+    },
+    "now": {
+      "label": "Back up now",
+      "busy": "A backup is on its way",
+      "help": "Asks the worker for a backup. It is taken in the background; this card shows when it is done.",
+      "asked": "A backup is on its way",
+      "failed": "Could not ask for a backup"
     }
   }
 }

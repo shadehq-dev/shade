@@ -57,6 +57,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   runBackup: checks({}),
   runRehearsal: checks({}),
   updateBackupSettings: checks({}, { enabled: true, rehearsalEnabled: false, defaults: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } }),
+  requestBackupNow: checks({ enabled: true }),
   assertPluginAdmin: checks(),
   checkAlerts: checks(),
   capabilityStates: checks('weather'),

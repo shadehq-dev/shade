@@ -160,6 +160,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'DELETE /api/dashboard/layout': { query: { scope: 'own' } },
   'PATCH /api/retention': { body: { days: {} } },
   'PATCH /api/backups': { body: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } },
+  'POST /api/backups/run': { body: {} },
   'GET /api/reviews/for': { query: { collection: POSTS, id: ID } },
   'POST /api/reviews': { body: { collection: POSTS, id: ID } },
   'POST /api/reviews/:id/send-back': { body: { comment: 'Not yet' } },

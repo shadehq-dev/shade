@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { emptyDatabase, isDatabaseEmpty, noopHooks, runBackup, SYSTEM_ACTOR_ID, log, trace, type ServiceContext } from '@shadestack/core/services'
-import { auditLog, pluginFileData, teamMembers } from '@shadestack/core/tables'
+import { auditLog, media, pluginFileData, teamMembers } from '@shadestack/core/tables'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
@@ -48,6 +51,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0035 point 6)
       migrations: stampedMigrations,
       close: async () => {},
       restoreDatabase: rowsSink(database.db),
+      mediaBucket: null,
+      secrets: { backupKey: 'BACKUPKEYVALUE', appSecret: 'APPSECRETVALUE' },
       extractMedia: async (stream) => {
         for await (const part of stream) media.push(Buffer.from(part))
       },
@@ -143,5 +148,72 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0035 point 6)
     })
     expect(await runRestore(['restore', bucket.manifest.id], run.real)).toBe(2)
     expect(run.out).toContain('  - The table team_members has 0 rows, the backup 1')
+  })
+
+  it('says which of the media keys an S3 backup recorded are missing from the bucket now, and only looks', async () => {
+    await live.db.insert(media).values({ filename: 'a.png', storageKey: 'media/2026/11/a.png', mime: 'image/png', size: 1, width: 1, height: 1, variants: [{ width: 1, height: 1, format: 'webp', storageKey: 'media/2026/11/a-1.webp', size: 1 }] })
+    const bucket = fakeTarget()
+    const manifest = await runBackup(context(), {
+      db: live.db, target: bucket.target, key, keep: { daily: 7, weekly: 4, monthly: 6 }, dump: () => rowsDump(live.db), mediaDriver: 's3', migrations: stampedMigrations, now: () => new Date('2026-11-11T03:00:00Z')
+    })
+    expect(manifest.parts.map(part => part.name)).toEqual(['database', 'mediaKeys'])
+    expect(manifest.media).toEqual({ driver: 's3', keys: 2 })
+    await emptyDatabase(other.db)
+    const run = deps({ ...bucket, manifest }, other)
+    let listed = ''
+    run.real.mediaBucket = { list: async (prefix) => {
+      listed = prefix
+      return [{ key: 'media/2026/11/a.png' }]
+    } }
+    expect(await runRestore(['restore', manifest.id], run.real)).toBe(0)
+    expect(listed).toBe('media/')
+    expect(run.out).toEqual(expect.arrayContaining(['1 of the 2 media keys the backup recorded are not in the media bucket now (the bucket is the client\'s: look in its versions, or restore them from its own backup):', '  - media/2026/11/a-1.webp']))
+  })
+
+  describe('handover', () => {
+    let folder: string
+    beforeEach(async () => {
+      folder = join(await mkdtemp(join(tmpdir(), 'handover-')), 'out')
+    })
+    afterEach(async () => {
+      await rm(join(folder, '..'), { recursive: true, force: true })
+    })
+
+    it('copies the latest backup as it is, encrypted, with a README, and prints no secret', async () => {
+      const bucket = await backedUp()
+      const run = deps(bucket, other)
+      expect(await runRestore(['handover', folder], run.real)).toBe(0)
+      const id = bucket.manifest.id
+      expect((await readdir(join(folder, id))).sort()).toEqual(['database.dump.enc', 'manifest.json.enc', 'media.tar.enc'])
+      expect(Buffer.compare(await readFile(join(folder, id, 'database.dump.enc')), Buffer.from(bucket.objects.get(`${id}/database.dump.enc`)!))).toBe(0)
+      const readme = await readFile(join(folder, 'README.md'), 'utf8')
+      expect(readme).toContain(`node console/restore.mjs restore ${id}`)
+      for (const text of [...run.out, readme]) expect(text).not.toMatch(/BACKUPKEYVALUE|APPSECRETVALUE/)
+      expect(run.out.join('\n')).toContain('SHADE_BACKUP_KEY in the environment')
+    })
+
+    it('prints the key and APP_SECRET only with --show-secrets', async () => {
+      const run = deps(await backedUp(), other)
+      expect(await runRestore(['handover', folder, '--show-secrets'], run.real)).toBe(0)
+      expect(run.out).toEqual(expect.arrayContaining(['SHADE_BACKUP_KEY=BACKUPKEYVALUE', 'APP_SECRET=APPSECRETVALUE']))
+      expect(await runRestore(['list', '--show-secrets'], run.real)).toBe(1)
+    })
+
+    it('refuses a folder that is not empty, and leaves nothing behind when a part is damaged', async () => {
+      const bucket = await backedUp()
+      const run = deps(bucket, other)
+      expect(await runRestore(['handover', folder], run.real)).toBe(0)
+      expect(await runRestore(['handover', folder], run.real)).toBe(1)
+      expect(run.out.at(-1)).toContain('is not empty')
+
+      const part = `${bucket.manifest.id}/database.dump.enc`
+      const changed = Buffer.from(bucket.objects.get(part)!)
+      changed[changed.length - 30] = changed[changed.length - 30]! ^ 1
+      bucket.objects.set(part, changed)
+      const again = join(folder, '..', 'again')
+      expect(await runRestore(['handover', again], run.real)).toBe(1)
+      expect(run.out.at(-1)).toContain('does not match its manifest')
+      expect(await readdir(again).catch(() => null)).toBeNull()
+    })
   })
 })

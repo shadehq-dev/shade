@@ -207,6 +207,7 @@ POST /api/auth/login                                               200       200
 POST /api/auth/logout                                              200       200  200    200    401  401   401  401       401         401 401       401        200
 POST /api/auth/reset-password                                      422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/two-factor                                          401       401  401    401    401  401   401  401       401         401 401       401        401
+POST /api/backups/run                                              401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/collections/:slug                                        401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/collections/:slug#pages                                  401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/collections/:slug/:id/publish                            401       401  404    403    401  401   401  401       401         401 401       403        404
