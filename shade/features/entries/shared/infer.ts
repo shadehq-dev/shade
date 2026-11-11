@@ -9,7 +9,7 @@ import type { CollectionConfig } from './define.ts'
 
 type ScalarValue<F>
   = F extends { kind: 'text' | 'textarea' | 'email' | 'url' | 'slug' } ? string
-    : F extends { kind: 'number' } ? number
+    : F extends { kind: 'number' | 'money' } ? number
       : F extends { kind: 'toggle' } ? boolean
         : F extends { kind: 'date' } ? string
           : F extends { kind: 'select', options: readonly { value: infer V }[] } ? V

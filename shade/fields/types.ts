@@ -90,6 +90,6 @@ export interface SharedFieldType<F extends FieldDescriptor = FieldDescriptor> {
   validate?: (field: F, context: ValidateContext) => void
   /** Value a new item starts with (repeater items); `defaultValue` wins when set. */
   emptyValue: (field: F, emptyItem: (fields: readonly FieldDescriptor[]) => Record<string, unknown>) => unknown
-  /** Text for a list cell. `t` is the admin's translate function. Default: the value as text. */
-  cell?: (field: F, value: unknown, t: (key: string, values?: Record<string, unknown> | number) => string) => string
+  /** Text for a list cell. `t` is the admin's translate function, `locale` its language. Default: the value as text. */
+  cell?: (field: F, value: unknown, t: (key: string, values?: Record<string, unknown> | number) => string, locale?: string) => string
 }

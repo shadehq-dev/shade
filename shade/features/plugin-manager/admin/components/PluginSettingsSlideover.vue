@@ -25,6 +25,17 @@ const toLabel = useLabel()
 const translate = (text: string | undefined) => (text ? toLabel(text) : text)
 const translated = (field: FieldDescriptor): FieldDescriptor => ({ ...field, label: translate(field.label) ?? field.name, help: translate(field.help) })
 const plainFields = computed(() => settings.value.fields.filter(field => !secretNames.value.has(field.name)).map(translated))
+/** The fields under their section's heading, in the order the sections first appear; those without one first. */
+const sections = computed(() => {
+  const out: { title: string | undefined, fields: FieldDescriptor[] }[] = []
+  for (const field of plainFields.value) {
+    const title = translate(field.section)
+    const section = out.find(item => item.title === title)
+    if (section) section.fields.push(field)
+    else out.push({ title, fields: [field] })
+  }
+  return out.toSorted((a, b) => Number(a.title !== undefined) - Number(b.title !== undefined))
+})
 const secretFields = computed(() => settings.value.fields.filter(field => secretNames.value.has(field.name)).map(translated))
 
 const values = ref<Record<string, unknown>>(structuredClone(toRaw(settings.value.values)))
@@ -57,13 +68,23 @@ async function save() {
   <USlideover v-model:open="open" :title="t('pluginManager.settings.title', { name: title })" :ui="{ content: 'max-w-lg' }">
     <template #body>
       <form class="flex flex-col gap-4" @submit.prevent="save">
-        <FieldRenderer
-          v-for="field in plainFields"
-          :key="field.name"
-          :field="field"
-          :model-value="values[field.name]"
-          @update:model-value="values = { ...values, [field.name]: $event }"
-        />
+        <section
+          v-for="section in sections"
+          :key="section.title ?? ''"
+          class="flex flex-col gap-4"
+          data-testid="plugin-settings-section"
+        >
+          <h3 v-if="section.title" class="border-b border-default pb-1 text-sm font-semibold text-highlighted">
+            {{ section.title }}
+          </h3>
+          <FieldRenderer
+            v-for="field in section.fields"
+            :key="field.name"
+            :field="field"
+            :model-value="values[field.name]"
+            @update:model-value="values = { ...values, [field.name]: $event }"
+          />
+        </section>
         <UFormField
           v-for="field in secretFields"
           :key="field.name"

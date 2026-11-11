@@ -24,7 +24,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `TurnOffPluginInput`, `UpdatePluginSettingsInput`, `UninstallPluginInput`).
 - **Tables:** `shade/features/plugin-manager/server/plugins.sql.ts`: `plugins` (name, enabled, settings, secrets) and
   `plugin_backups` (plugin, version, rows, data).
-- **Admin:** `shade/features/plugin-manager/admin/pages/plugins.vue`; components `PluginSettingsSlideover.vue`,
+- **Admin:** `shade/features/plugin-manager/admin/pages/plugins.vue`; components `PluginSettingsSlideover.vue` (the fields under their `section` headings),
   `PluginTurnOffModal.vue`, `PluginUninstallModal.vue`; composable `usePluginSwitch.ts` (loads
   `/api/plugins/catalog/enabled` into the shared switch; `useCan` re-checks when it changes).
 - **Kernel:** `shade/kernel/plugins/define.ts` (the manifest type, `definePlugin`), `loader.ts`

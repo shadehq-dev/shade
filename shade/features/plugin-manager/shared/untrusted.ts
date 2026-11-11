@@ -39,6 +39,7 @@ export const SandboxSettingField = z.discriminatedUnion('kind', [
   z.object({ ...SettingBase, kind: z.literal('email'), defaultValue: z.email().optional() }).strict(),
   z.object({ ...SettingBase, kind: z.literal('url'), defaultValue: z.url().optional() }).strict(),
   z.object({ ...SettingBase, kind: z.literal('number'), min: z.number().optional(), max: z.number().optional(), defaultValue: z.number().optional() }).strict(),
+  z.object({ ...SettingBase, kind: z.literal('money'), min: z.number().int().optional(), max: z.number().int().optional(), defaultValue: z.number().int().optional() }).strict(),
   z.object({ ...SettingBase, kind: z.literal('toggle'), defaultValue: z.boolean().optional() }).strict(),
   z.object({
     ...SettingBase,

@@ -8,6 +8,7 @@ import { imageServer } from './image/server.ts'
 import { jsonServer } from './json/server.ts'
 import { linkServer } from './link/server.ts'
 import { numberServer } from './number/server.ts'
+import { moneyServer } from './money/server.ts'
 import { relationServer } from './relation/server.ts'
 import { repeaterServer } from './repeater/server.ts'
 import { richtextServer } from './richtext/server.ts'
@@ -28,6 +29,7 @@ const SERVER_FIELD_TYPES: { readonly [K in FieldKind]: ServerFieldType<FieldOf<K
   url: urlServer,
   slug: slugServer,
   number: numberServer,
+  money: moneyServer,
   toggle: toggleServer,
   date: dateServer,
   select: selectServer,
