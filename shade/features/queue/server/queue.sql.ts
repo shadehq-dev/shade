@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 /**
  * The queue's jobs (decision 0010 point 19, decision 0026; plugin platform design §4.6): a job written in the
@@ -29,5 +29,7 @@ export const queueOutbox = pgTable('queue_outbox', {
 }, t => [
   index('queue_outbox_due_idx').on(t.runAt).where(sql`${t.finishedAt} is null`),
   uniqueIndex('queue_outbox_queue_key_idx').on(t.queue, t.key).where(sql`${t.finishedAt} is null and ${t.key} is not null`),
-  index('queue_outbox_finished_at_idx').on(t.finishedAt)
+  index('queue_outbox_finished_at_idx').on(t.finishedAt),
+  // A finished job says how it ended (`done`, `gave-up` or `replaced`): state machines audit, S2.
+  check('queue_outbox_finished_outcome_check', sql`${t.finishedAt} is null or ${t.outcome} is not null`)
 ])

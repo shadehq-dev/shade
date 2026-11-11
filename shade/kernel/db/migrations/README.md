@@ -39,6 +39,8 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0030_forms_radio_field` | Lets a form field's `type` be `radio` (`forms_fields_type_check`) | A choice shown as radio buttons in a fieldset, beside the list (`select`), for SHADE's own site (roadmap step 9) |
 | `0031_providers_settings_renamed` | Renames `capability_settings` to `provider_settings`, with its keys; the rows stay. Rewrites the target type `service` of the audit entries of a settings change (`settings.update`) to `provider`. Tested in `test/migrations/providers-migration.test.ts` | The capability registry is the provider registry, `features/providers`, and its settings are provider settings (naming pull request 14, decision 0004 point 18) |
 | `0032_dashboard_layouts` | Adds `dashboard_layouts` (a team member's own layout, or the instance default as the one row without an owner; the modules as JSON) | Dashboard modules: each member arranges their dashboard on top of the default admins set (decision 0038) |
+| `0033_publishing_schedule_running` | Adds `claimed_at` to scheduled publications, which a run sets when it claims a row (`pending` → `running`) | Two runs never publish the same schedule; a run cut off is taken again after 10 minutes (the state machines audit, S2) |
+| `0034_state_checks` | Adds the check `queue_outbox_finished_outcome_check`: a job with `finished_at` has an `outcome`. Tested in `test/features/queue/server/queue.test.ts` | The database refuses states SHADE never stores (state machines audit, S2) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadestack/core db:generate --name <part>_<what_changes>`, so the
