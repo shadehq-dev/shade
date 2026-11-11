@@ -473,7 +473,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 24. **Live updates** (`live`; built 31 October 2026, visitors first): server-sent events that tell the pages keeping a
     route's answer that it changed, so they ask again, fanned out between containers through Redis, each stream checked
     like the route it belongs to (the route runs before the stream opens). Team members' screens follow when one needs
-    them.
+    them. Two-way connections (WebSockets, for trusted plugins) are [0031](0031-two-way-connections-with-visitors.md),
+    built 11 November 2026 beside these, under the same capability.
 25. **Notifications** (`notify`; built 31 October 2026, booking reminders first): one `notify` interface, at once or at
     a set time, with channels as drivers; email (the email service's SMTP or Brevo) is the only one, others (chat,
     SMS, push) are drivers written when a client needs them.

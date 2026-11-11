@@ -1,0 +1,148 @@
+import { baseContext } from '../context.ts'
+import { bindRequestUser, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, userRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, LIVE_TOPIC, routeAuthKind, USER_ROUTE_IP_LIMIT, type PluginUser } from '@shadestack/core/plugins'
+import type { Context } from 'hono'
+import type { AppEnv } from '../env.ts'
+import { PROXY_SECRET_HEADER } from '../client-ip.ts'
+import { requestMeta } from '../middleware/auth.ts'
+import { applyRateLimit } from '../middleware/protection.ts'
+import { requireUserAbility, signedInUser } from './plugins.ts'
+
+/**
+ * The checks before a plugin's socket opens (decision 0031 point 2): the same as for a call to a user route, in this
+ * order, so a refused upgrade is an ordinary HTTP answer the page can read: the socket exists and its plugin, the live
+ * feature and capability are on; the page's origin is the site's or another frontend's; the upgrade's rate limits; the
+ * signed-in user and their ability; the plugin's own `topics`; and the open connections of this address. Only then the
+ * answer is 204 and the connection is admitted (`admissionOf`): the WebSocket library (http/sockets.ts) accepts it.
+ */
+
+/** What an admitted upgrade may do: who, where, and the topics it listens to. */
+export interface SocketAdmission {
+  plugin: string
+  socket: PluginSocket
+  params: Record<string, string>
+  topics: string[]
+  user?: PluginUser
+  ip: string
+  /** The upgrade's cookie, to ask again whether the user is still signed in. */
+  headers: Headers
+  /** Gives the address's place back: once, when the connection ends or never opened. */
+  release: () => void
+}
+
+/** The upgrade requests being handled (a plain request never is), and what each was admitted as. */
+const upgrades = new WeakMap<Request, SocketAdmission | null>()
+
+/** Marks `request` as a WebSocket upgrade for the app to answer (http/sockets.ts). */
+export function expectUpgrade(request: Request): void {
+  upgrades.set(request, null)
+}
+
+/** Whether `request` is an upgrade that the socket dispatcher answers. */
+export const isUpgrade = (request: Request): boolean => upgrades.has(request)
+
+/** What `request`'s upgrade was admitted as, or null when it was refused. */
+export const admissionOf = (request: Request): SocketAdmission | null => upgrades.get(request) ?? null
+
+/** Open connections by address, and by address and socket: this container's, never more than the limits say. */
+const open = new Map<string, number>()
+
+/** Takes a place for `key` unless `max` are taken; returns how to give it back. */
+function take(key: string, max: number): (() => void) | null {
+  const count = open.get(key) ?? 0
+  if (count >= max) return null
+  open.set(key, count + 1)
+  return () => {
+    const left = (open.get(key) ?? 1) - 1
+    if (left > 0) open.set(key, left)
+    else open.delete(key)
+  }
+}
+
+/** Whether the page asking is on the site's origin or another frontend's (Settings, Other frontends). */
+async function fromOurFrontend(c: Context<AppEnv>): Promise<boolean> {
+  const origin = c.req.header('origin')
+  if (!origin) return false
+  const { runtime } = c.var
+  if (origin === await runtime.siteOrigin().catch(() => null)) return true
+  return (await runtime.frontendOrigins().catch((): string[] => [])).includes(origin)
+}
+
+/** The user API's handler for an upgrade request: 204 with the request admitted, or the refusal's ordinary answer. */
+export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Promise<Response> {
+  const { runtime } = c.var
+  c.set('pluginAnswer', { auth: null, method: null })
+  if (runtime.lifecycle.stopping) throw serviceUnavailable({ key: 'api.errors.liveUnavailable' }, 'Two-way connections are not available just now')
+  const name = c.req.param('name') ?? ''
+  const unknown = () => notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
+  const plugin = installedPlugins().find(candidate => candidate.name === name)
+  const match = plugin ? matchSocket(plugin, c.req.path.slice(`${mountPrefix}/${name}`.length) || '/') : null
+  if (!plugin || !match || !isPluginOn(name) || !isFeatureOn('live')) throw unknown()
+  const { socket, params } = match
+  const auth = routeAuthKind(socket)
+  // Sockets are the live capability, user ones the users capability too: while an optional one is skipped, not there.
+  const declared = plugin.capabilities
+  if (declared?.live?.need === 'optional' && !await capabilityActive(runtime.db, name, 'live')) throw unknown()
+  if (auth === 'user' && declared?.users?.need === 'optional' && !await capabilityActive(runtime.db, name, 'users')) throw unknown()
+  c.set('pluginAnswer', { auth, method: 'GET', plugin: name })
+
+  // Another site's page with a visitor's cookie must not open a connection (cross-site WebSocket hijacking).
+  if (!await fromOurFrontend(c)) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
+
+  const limitName = `${name}:socket ${socket.path}`
+  const limit = socket.rateLimit ?? (auth === 'user' ? DEFAULT_USER_RATE_LIMIT : undefined)
+  if (auth === 'user') await applyRateLimit(c, { ...USER_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
+  if (limit && limit.key !== 'user') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
+
+  const ctx = baseContext(runtime, 'api')
+  ctx.actor = pluginActor(name)
+  let user: PluginUser | undefined
+  if (auth === 'user') {
+    user = await signedInUser(c)
+    bindRequestUser(ctx, user.id, name)
+    if (limit?.key === 'user') await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { user: user.id }, name: limitName })
+    user = { ...user, roles: await userRolesFor(ctx.db, user.id, name) }
+    requireUserAbility(user, socket)
+  }
+
+  const ip = requestMeta(c).ip ?? 'unknown'
+  const request: SocketRequest = {
+    params,
+    query: Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values])),
+    headers: Object.fromEntries(Object.entries(c.req.header()).filter(([header]) => header !== PROXY_SECRET_HEADER)),
+    ip
+  }
+  if (user) request.user = user
+  const topics = [...await socket.topics(forPlugin(ctx, name), request)]
+  if (topics.length > SOCKET_LIMITS.topics || new Set(topics).size !== topics.length || topics.some(topic => typeof topic !== 'string' || !LIVE_TOPIC.test(topic))) {
+    throw new Error(`The plugin socket ${limitName} gave topics that are not at most ${SOCKET_LIMITS.topics} different ones of 1 to 200 letters, digits and :._-`)
+  }
+
+  // The last check, so nothing is held when an earlier one refused: one address's open connections in this container.
+  const releaseAll = take(ip, SOCKET_LIMITS.perAddress)
+  const releaseOwn = releaseAll ? take(`${ip}|${limitName}`, socket.maxConnectionsPerAddress ?? SOCKET_LIMITS.perAddress) : null
+  if (!releaseAll || !releaseOwn) {
+    releaseAll?.()
+    throw rateLimited({ key: 'api.errors.tooManyConnections' }, 'Too many connections are open from this address')
+  }
+  let released = false
+  const headers = new Headers()
+  const cookie = c.req.header('cookie')
+  if (cookie) headers.set('cookie', cookie)
+  upgrades.set(c.req.raw, {
+    plugin: name,
+    socket,
+    params,
+    topics,
+    ...(user ? { user } : {}),
+    ip,
+    headers,
+    release: () => {
+      if (released) return
+      released = true
+      releaseAll()
+      releaseOwn()
+    }
+  })
+  return new Response(null, { status: 204 })
+}

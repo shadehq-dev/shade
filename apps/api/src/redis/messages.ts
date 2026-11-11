@@ -59,7 +59,7 @@ export function createMessages(client: Redis, prefix: string, name: string, onEr
   const messages: Messages = {
     async publish(channel, message) {
       const sent = readMessage(message)
-      if (!sent) throw new Error('A message is { kind, version? }: it says "re-read", never the truth')
+      if (!sent) throw new Error('A message is { kind, version?, data? }: it says "re-read", never the truth (a socket topic carries data)')
       await client.publish(channelKey(channel), JSON.stringify(sent))
     },
     async subscribe(channel, handler, onReconnect) {

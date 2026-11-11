@@ -1,0 +1,248 @@
+import * as z from 'zod'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import { forbidden, serviceUnavailable, validation } from '../../../kernel/errors.ts'
+import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import { LIVE_TOPIC, routeAuthKind, routeUserAbility, type PluginRequest, type PluginUser, type ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { matchPath, rateLimitProblems } from '../../../kernel/plugins/loader.ts'
+import type { ShadeChannel } from '../../../kernel/ports.ts'
+import { abilityRef, isPlainObject, userRoleAbilities, userRolesOf } from '../../../kernel/plugins/user-roles.ts'
+
+/**
+ * Two-way connections with visitors (decision 0031): a trusted plugin's manifest part `sockets` declares WebSocket
+ * routes under `/api/v1/user/<plugin>/…`, served by the public container role (`apps/api/src/http/sockets.ts`, the
+ * only place that knows the WebSocket library). A visitor's page sends `{ type, data }` messages, each checked against
+ * the schema its type declares; the plugin's `message` handler runs per message, and `sendSocketMessage` sends to a
+ * topic, which every container passes on to its own connections through Redis.
+ */
+
+/** What a connection may do and how long it lives (decision 0031 points 3 and 5). */
+export const SOCKET_LIMITS = {
+  /** A message in either direction, as JSON text, in bytes. */
+  messageBytes: 64 * 1024,
+  /** Messages a connection may send a second; a plugin may set lower. */
+  perSecond: 20,
+  /** Open connections one address keeps in one container; a plugin may set lower for its socket. */
+  perAddress: 10,
+  /** A connection closes after this long; the browser opens a new one through the checks again. */
+  lifetimeMs: 30 * 60_000,
+  /** How often an open connection checks the visitor, the ability and the switches. */
+  recheckMs: 15_000,
+  /** Topics one connection listens to. */
+  topics: 20,
+  /** Sockets one plugin declares, and message types one socket declares. */
+  sockets: 20,
+  messageTypes: 50
+} as const
+
+/** How a connection ends (the WebSocket close code a page sees): reconnect after 1001, not after 4403 or 4404. */
+export const SOCKET_CLOSE = {
+  /** The plugin closed it. */
+  normal: 1000,
+  /** Lifetime over, or this container is stopping: open a new connection (it goes through the checks again). */
+  goingAway: 1001,
+  /** An invalid message or a flood. */
+  violation: 1008,
+  /** A message that is not text. */
+  notText: 1003,
+  /** A message that is not JSON of the shape its type declares. */
+  invalid: 1007,
+  /** The plugin's handler failed, or Redis cannot deliver. */
+  failed: 1011,
+  /** The connection cannot keep up with what is sent to it. */
+  tooSlow: 1013,
+  /** The visitor signed out or lost the ability. */
+  notAllowed: 4403,
+  /** The plugin, its live capability or the live feature was switched off. */
+  off: 4404
+} as const
+
+/** A message's or a topic's type name: letters, digits and `_.:-`, 1 to 40, starting with a letter. */
+export const SOCKET_TYPE = /^[A-Za-z][A-Za-z0-9_.:-]{0,39}$/
+
+/** What a socket's `topics` and `message` get to know of the request that opened the connection. */
+export type SocketRequest = Pick<PluginRequest, 'params' | 'query' | 'headers' | 'ip' | 'user'>
+
+/** One message from the visitor: its type, its `data` as that type's schema parsed it, and who sent it. */
+export interface SocketMessage {
+  type: string
+  data: unknown
+  /** The path's `:params` of the connection. */
+  params: Record<string, string>
+  /** Whoever signed in (user sockets), with their roles as they are now. */
+  user?: PluginUser
+}
+
+/** The connection a message came from. */
+export interface SocketConnection {
+  /** Sends one message to this connection only (a reply); at most 64 KB of JSON. */
+  send: (type: string, data?: unknown) => void
+  /** Closes the connection (the page may open a new one). */
+  close: () => void
+}
+
+/** A plugin's WebSocket route (manifest part `sockets`, decision 0031). */
+export interface PluginSocket {
+  /** Under `/api/v1/user/<plugin>`, as a route's: `/rooms/:room`. */
+  path: string
+  /**
+   * Who may connect, as a user route's `auth`: `'public'` (anyone on a frontend), `'user'` (someone signed in) or
+   * `{ user: '<ability>' }` (one of the plugin's own abilities). Checked before the connection opens, and again
+   * every 15 seconds while it is open.
+   */
+  auth: 'public' | 'user' | { user: string }
+  /** The limit on opening connections, as a route's; a public socket must declare one (per IP). User sockets get 60 a minute per user. */
+  rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'user' }
+  /**
+   * The messages a visitor may send: each type with the schema of its `data`. A message of another type, or whose
+   * `data` does not fit, closes the connection.
+   */
+  messages: Readonly<Record<string, z.ZodType>>
+  /** At most this many messages a second per connection, 1 to 20 (default 20). */
+  maxMessagesPerSecond?: number
+  /** At most this many open connections per address in one container for this socket, 1 to 10 (default 10). */
+  maxConnectionsPerAddress?: number
+  /**
+   * The topics the connection listens to (`room:<id>`, `user:<id>`: 1 to 200 letters, digits and `:._-`, at most 20),
+   * decided before the connection opens, as the plugin's own actor. Throw to refuse it: the visitor gets the error as
+   * an ordinary HTTP answer. What `sendSocketMessage` sends to these topics reaches the connection.
+   */
+  topics: (ctx: ServiceContext, request: SocketRequest) => readonly string[] | Promise<readonly string[]>
+  /**
+   * Runs per message, as the plugin's own actor with the user on `message.user` (the audit log as for a route call);
+   * messages of one connection run one after the other. A `ShadeError` it throws goes back to the visitor as an
+   * `error` message; any other error closes the connection and goes to the error log.
+   */
+  message: (ctx: ServiceContext, message: SocketMessage, connection: SocketConnection) => Promise<void> | void
+}
+
+declare module '../../../kernel/plugins/define' {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
+  interface ShadePlugin<N extends string = string> {
+    /**
+     * Two-way connections with visitors (decision 0031), trusted plugins only: WebSocket routes under
+     * `/api/v1/user/<plugin>/…` with a schema per message type. Needs the `live` capability (it says so on the consent
+     * screen); an untrusted plugin with this part is refused.
+     */
+    sockets?: readonly PluginSocket[]
+  }
+}
+
+/** The channel of a plugin's socket topic between containers. */
+export function socketChannel(plugin: string, topic: string): ShadeChannel {
+  return `socket:${plugin}:${topic}`
+}
+
+const encoder = new TextEncoder()
+
+/**
+ * A message as it goes out: `{"type":…,"data":…}` as JSON text of at most 64 KB. VALIDATION when the type is not a
+ * type name or the data is not JSON or too big.
+ */
+export function socketEnvelope(type: string, data?: unknown): string {
+  if (!SOCKET_TYPE.test(type)) throw validation({ key: 'live.errors.socketType' }, 'A socket message type is 1 to 40 letters, digits and _.:-, starting with a letter')
+  let text: string | undefined
+  try {
+    text = JSON.stringify(data === undefined ? { type } : { type, data })
+  } catch {
+    text = undefined
+  }
+  if (text === undefined) throw validation({ key: 'live.errors.socketData' }, 'A socket message is JSON')
+  if (encoder.encode(text).length > SOCKET_LIMITS.messageBytes) throw validation({ key: 'live.errors.socketTooBig' }, 'A socket message is at most 64 KB')
+  return text
+}
+
+/**
+ * Sends a message to the connections listening to `topic` of the plugin's sockets, in every container (through Redis):
+ * to a room, or to one user (`user:<id>`). Only from the plugin's own context, with the `live` capability; the message
+ * is JSON of at most 64 KB. Nothing says who is listening: topics are the plugin's, and each connection was let in by
+ * the plugin's own `topics`. Redis being away fails with UNAVAILABLE, since a message lost is not asked for again.
+ */
+export async function sendSocketMessage(ctx: ServiceContext, topic: string, type: string, data?: unknown): Promise<void> {
+  const plugin = pluginOf(ctx, () => forbidden({ key: 'live.errors.pluginsOwn' }, 'Live updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  if (!LIVE_TOPIC.test(topic)) throw validation({ key: 'live.errors.topic' }, 'A live topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a live topic', key: 'live.errors.notATopic' }])
+  const text = socketEnvelope(type, data)
+  await requireCapability(ctx, 'live')
+  try {
+    await ctx.messages!.publish(socketChannel(plugin, topic), { kind: 'message', data: text })
+  } catch {
+    throw serviceUnavailable({ key: 'live.errors.socketsUnavailable' }, 'Two-way connections are not available just now')
+  }
+}
+
+/** A plugin's socket for `path` (as visitors write it under the plugin's name), with its `:params`; null for none. */
+export function matchSocket(plugin: ShadePlugin, path: string): { socket: PluginSocket, params: Record<string, string> } | null {
+  for (const socket of plugin.sockets ?? []) {
+    const params = matchPath(socket.path, path)
+    if (params) return { socket, params }
+  }
+  return null
+}
+
+const SOCKET_KEYS = ['path', 'auth', 'rateLimit', 'messages', 'maxMessagesPerSecond', 'maxConnectionsPerAddress', 'topics', 'message']
+
+/** What is wrong with the plugin's `sockets` (decision 0031): the loader lists every problem at once. */
+export function socketProblems(plugin: ShadePlugin, problems: string[]): void {
+  const sockets = plugin.sockets as unknown
+  if (sockets === undefined) return
+  if (!Array.isArray(sockets)) {
+    problems.push('sockets must be a list of { path, auth, messages, topics, message }')
+    return
+  }
+  if (sockets.length > SOCKET_LIMITS.sockets) problems.push(`sockets: at most ${SOCKET_LIMITS.sockets} sockets`)
+  const abilities = new Set(Object.keys(userRolesOf(plugin)).flatMap(name => userRoleAbilities(userRolesOf(plugin), name)))
+  const paths = new Set<string>()
+  for (const entry of sockets as unknown[]) {
+    if (!isPlainObject(entry) || typeof entry.path !== 'string') {
+      problems.push('each socket must be { path, auth, messages, topics, message }')
+      continue
+    }
+    const socket = entry as unknown as PluginSocket
+    const key = `socket ${socket.path.slice(0, 80)}`
+    if (!socket.path.startsWith('/')) problems.push(`${key} must start with /`)
+    if (paths.has(socket.path)) problems.push(`${key} is declared twice`)
+    paths.add(socket.path)
+    for (const extra of Object.keys(socket).filter(name => !SOCKET_KEYS.includes(name))) problems.push(`${key}: "${extra.slice(0, 40)}" is not one of ${SOCKET_KEYS.join(', ')}`)
+    const auth = socket.auth as unknown
+    if (auth !== 'public' && auth !== 'user' && !(isPlainObject(auth) && Object.keys(auth).length === 1 && typeof auth.user === 'string')) {
+      problems.push(`${key}: auth must be 'public', 'user' or { user: '<ability>' }`)
+    } else if (isPlainObject(auth)) {
+      const ref = abilityRef(auth.user)
+      if (!ref || ref.plugin) problems.push(`${key}: { user: ${JSON.stringify(String(auth.user)).slice(0, 120)} } is not an ability of the plugin's own: lowercase words joined by dots (chat.read)`)
+      else if (!abilities.has(ref.ability)) problems.push(`${key} needs the ability "${ref.ability}", which none of the plugin's user roles gives`)
+    }
+    if (auth === 'public' && !socket.rateLimit) problems.push(`${key}: a public socket needs a rate limit`)
+    if (socket.rateLimit !== undefined) {
+      problems.push(...rateLimitProblems(socket.path.slice(0, 80), routeAuthKind({ auth: auth as never }), socket.rateLimit, 'socket'))
+    }
+    const types = isPlainObject(socket.messages) ? Object.entries(socket.messages) : null
+    if (!types?.length) problems.push(`${key}: messages must name each message type with the zod schema of its data`)
+    else {
+      if (types.length > SOCKET_LIMITS.messageTypes) problems.push(`${key}: at most ${SOCKET_LIMITS.messageTypes} message types`)
+      for (const [type, schema] of types) {
+        const problem = SOCKET_TYPE.test(type) ? null : `"${type.slice(0, 40)}" is not a message type (1 to 40 letters, digits and _.:-, starting with a letter)`
+        if (problem) problems.push(`${key}: ${problem}`)
+        else if (!(schema instanceof z.ZodType)) problems.push(`${key}: the data of "${type}" must be a zod schema`)
+      }
+    }
+    for (const [name, max] of [['maxMessagesPerSecond', SOCKET_LIMITS.perSecond], ['maxConnectionsPerAddress', SOCKET_LIMITS.perAddress]] as const) {
+      const value = socket[name] as unknown
+      if (value !== undefined && (!Number.isSafeInteger(value) || (value as number) < 1 || (value as number) > max)) problems.push(`${key}: ${name} is a whole number from 1 to ${max}`)
+    }
+    if (typeof socket.topics !== 'function') problems.push(`${key}: topics must be a function (ctx, request) that gives the topics to listen to`)
+    if (typeof socket.message !== 'function') problems.push(`${key}: message must be a function (ctx, message, connection)`)
+  }
+}
+
+/** The lines the plugin's sockets add to the consent: `live` gets each socket, `users` each one that needs a user. */
+export function socketLines(plugin: ShadePlugin): { live: string[], users: string[] } {
+  const live: string[] = []
+  const users: string[] = []
+  for (const socket of Array.isArray(plugin.sockets) ? plugin.sockets : []) {
+    if (typeof socket?.path !== 'string') continue
+    const kind = routeAuthKind(socket)
+    const ability = routeUserAbility(socket)
+    live.push(`socket ${socket.path} (${kind}${ability ? `: ${ability}` : ''})`)
+    if (kind === 'user') users.push(`socket ${socket.path}${ability ? ` (${ability})` : ''}`)
+  }
+  return { live, users }
+}

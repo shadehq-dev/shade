@@ -78,6 +78,21 @@ describe('the Redis driver', () => {
     }
   })
 
+  it('carries the data of a socket topic between containers, and refuses data that is too long or not text (decision 0031)', async () => {
+    const redis = createRedisPorts(url, { prefix: `shade-test-${randomUUID()}:` })
+    try {
+      const heard: unknown[] = []
+      await redis.ports.messages.subscribe('socket:chat:room:a', message => heard.push(message))
+      await redis.ports.messages.publish('socket:chat:room:a', { kind: 'message', data: '{"type":"said"}' })
+      await expect(redis.ports.messages.publish('socket:chat:room:a', { kind: 'message', data: 'x'.repeat(70_000) })).rejects.toThrow(/never the truth/)
+      await expect(redis.ports.messages.publish('socket:chat:room:a', { kind: 'message', data: 1 as never })).rejects.toThrow(/never the truth/)
+      await new Promise(resolve => setTimeout(resolve, 200))
+      expect(heard).toEqual([{ kind: 'message', data: '{"type":"said"}' }])
+    } finally {
+      await redis.close()
+    }
+  })
+
   it('answers its health check, and start-up\'s check, once Redis answers', async () => {
     const redis = createRedisPorts(url, { prefix: `shade-test-${randomUUID()}:` })
     try {

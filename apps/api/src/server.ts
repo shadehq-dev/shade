@@ -7,6 +7,7 @@ import { listen } from './bootstrap/listen.ts'
 import { start } from './bootstrap/start.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
 import { endLiveStreams } from './http/live.ts'
+import { attachSockets, endSockets } from './http/sockets.ts'
 import { configureLog, latestRestartRequest, log, metrics } from '@shadestack/core/services'
 import { loadConfig } from './config.ts'
 import { loadEnvFiles } from './env-file.ts'
@@ -46,6 +47,9 @@ async function main(): Promise<void> {
     log.info('listening', { port: info.port })
   })
 
+  // Plugins' two-way connections with visitors (decision 0031), where visitors are served.
+  if (config.servePublic) attachSockets(server, app, runtime)
+
   // The Prometheus endpoint on a port of its own, when the operator set one (decision 0033 point 4); it stops with the rest.
   let metricsServer: MetricsServer | undefined
   let unregisterCollectors = () => {}
@@ -67,7 +71,11 @@ async function main(): Promise<void> {
   const shutdown = createShutdown({
     lifecycle: runtime.lifecycle,
     server,
-    endLiveStreams,
+    // Open live streams and sockets end so pages reconnect on another container.
+    endLiveStreams: () => {
+      endLiveStreams()
+      endSockets()
+    },
     stopRoleWork: () => stopRoleWork(),
     // The runtime's last work is traced too, so the exporters go last.
     closeRuntime: async () => {

@@ -51,7 +51,7 @@ export const PARTS: Record<string, Part> = {
   // Outgoing signed webhooks (decision 0010 point 20): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Live updates (decision 0010 point 24): a plugin tells the pages that keep a route's answer that it changed.
-  'live': { layer: 'foundation', role: 'live updates: a plugin says a route answer changed, and the pages that keep it ask again' },
+  'live': { layer: 'foundation', role: 'live updates (a plugin says a route answer changed, and the pages that keep it ask again) and two-way connections with visitors' },
   // Notifications of plugins (decision 0010 point 25): at once or at a set time, by email so far.
   'notify': { layer: 'foundation', uses: ['email', 'privacy', 'queue', 'retention'], role: 'notifications plugins send to people, at once or at a set time, through channels (notify)' },
   // Private files of plugins (decision 0010 point 21): in Postgres, never served.

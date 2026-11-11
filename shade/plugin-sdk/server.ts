@@ -234,6 +234,8 @@ export { sendWebhookEvent } from '../features/webhooks/server/webhooks.ts'
 // Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` in the change's transaction (it goes once that
 // commits) or after it, for routes with `live`.
 export { sendLiveUpdate } from '../features/live/server/live.ts'
+// Two-way connections with visitors (decision 0031): the manifest's `sockets` and `sendSocketMessage(ctx, topic, type, data)`.
+export { sendSocketMessage, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/live/server/sockets.ts'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'

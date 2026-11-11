@@ -221,13 +221,17 @@ export interface ShadeChannels {
   queue: true
 }
 
-/** The channels of messages between containers: a named one, or a plugin's live topic. */
-export type ShadeChannel = keyof ShadeChannels | `live:${string}`
+/** The channels of messages between containers: a named one, a plugin's live topic or a plugin's socket topic. */
+export type ShadeChannel = keyof ShadeChannels | `live:${string}` | `socket:${string}`
 
-/** A message between containers: it says "re-read", never the truth. */
+/**
+ * A message between containers: it says "re-read", never the truth. Only a socket topic's message (decision 0031
+ * point 4) carries `data`, the JSON text of what a plugin sent to visitors; Postgres still holds every record.
+ */
 export interface ShadeMessage {
   kind: string
   version?: string
+  data?: string
 }
 
 /** Messages between containers (decision 0003 point 3), replacing polling; a slow re-read stays as the safety net. */
