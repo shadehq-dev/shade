@@ -1,6 +1,6 @@
 # 0035 — Backups with a tested restore
 
-**Status: Proposed** (9 November 2026). Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+**Status: Accepted** (11 November 2026; proposed 9 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
 (points 1 and 5: Postgres holds every record, Redis nothing that can't be rebuilt), [0002](0002-an-instance-anywhere-docker-runs.md)
 (point 6, a backup before migrations; point 9, side containers), [0001](0001-what-shade-is.md) (point 7, a client can
 always leave) and [0018](0018-privacy-and-the-european-market.md) (points 3 and 4, personal data and retention). Once
@@ -100,16 +100,13 @@ backup nobody has restored is a hope: no instance has had its restore tried.
 - The settings, the docs (*Updating and backups*), the deploy template and the alert rules grow.
 - About four days of work with tests: backup and upload, retention, restore command, rehearsal and health.
 
-## Open questions for Dimitri
-- **Inside SHADE or beside it?** (a) A schedule on the worker running `pg_dump` from the image, as this record
-  proposes: one place, health and alerts for free, but the image carries the PostgreSQL client and the worker's
-  memory pays for a large dump. (b) A small separate container in the deploy template (a side container,
-  [0002](0002-an-instance-anywhere-docker-runs.md) point 9) that does the dump and upload and reports to SHADE over
-  its API: the image stays as it is, but there is a second thing to update and secure. Which?
-- Is the PostgreSQL client in the image (a Debian package, not an npm one) acceptable as a dependency?
-- Default schedule and retention (daily at 03:00; 7, 4, 6) and the rehearsal weekly: right?
-- Should the scratch database be one SHADE creates and drops on the same server (needs `CREATEDB` for SHADE's
-  database user), or always one the operator provides?
+## Answered (11 November 2026)
+- Inside SHADE (option a): a schedule on the worker. `pg_dump` runs as a child process whose output streams through
+  the encryption to the target, so the worker's memory never holds the dump.
+- The PostgreSQL client (Debian's `postgresql-client`, matched to the database's major version) goes into the image.
+- Defaults as proposed: daily at 03:00; 7 daily, 4 weekly and 6 monthly kept; the rehearsal weekly.
+- The scratch database is the operator's: the deploy template ships a small second Postgres for rehearsals, and
+  SHADE's database user gets no `CREATEDB`.
 
 ## Revisit when
 - A client needs less than a day of possible loss: then point-in-time recovery.

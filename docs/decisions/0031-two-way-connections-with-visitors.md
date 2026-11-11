@@ -1,10 +1,9 @@
 # 0031 — Two-way connections with visitors
 
-**Status: Proposed** (7 November 2026). Builds on [0010](0010-services-shade-gives-plugins.md) point 24 (live updates to
+**Status: Accepted** (11 November 2026; proposed 7 November 2026). Builds on [0010](0010-services-shade-gives-plugins.md) point 24 (live updates to
 visitors) and [0011](0011-visitors-routes-and-groups.md) (the user API). Once accepted, it amends
 [0008](0008-one-capabilities-declaration.md) (the `live` row), [0010](0010-services-shade-gives-plugins.md) point 24
-and [0011](0011-visitors-routes-and-groups.md) (a new kind of route) in the pull request that builds it. Written ahead
-of its first user; nothing is built until a client needs it.
+and [0011](0011-visitors-routes-and-groups.md) (a new kind of route) in the pull request that builds it. Written ahead of its first user; Dimitri chose to build it now.
 
 ## Context
 Live updates reach visitors as Server-Sent Events (`apps/api/src/http/live.ts`): a page keeps a stream open on a live
@@ -65,6 +64,9 @@ directions; doing it with a route call per message works but is slow and heavy.
 - The manifest gains a part (`sockets`), the SDK a handler type and a send function; until 0.1.0 a direct change with
   a release note ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - About two to three days of work with tests, when its first user comes.
+
+## Answered (11 November 2026)
+- Accepted and built now, ahead of a first client, rather than waiting for one.
 
 ## Revisit when
 - One container's connections are not enough for a client: then a dedicated container role for sockets.

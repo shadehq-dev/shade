@@ -1,6 +1,6 @@
 # 0033 — Logs, traces and metrics
 
-**Status: Proposed** (9 November 2026). Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
+**Status: Accepted** (11 November 2026; proposed 9 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0019](0019-errors-alerts-and-security-testing.md) (point 2, the
 error log and what it scrubs; point 3, where errors are caught; point 8, forwarding), [0018](0018-privacy-and-the-european-market.md)
 (point 3, privacy by default) and [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the container roles; the
 deploy template). Once accepted, it amends [0019](0019-errors-alerts-and-security-testing.md) (points 3 and 8),
@@ -107,17 +107,18 @@ That is enough while one developer watches a few instances. It is not enough to 
   errors; `onErrorReported` stays for plugins that want to do something else.
 - About a week of work with tests: points 1 and 2 first (no dependency), then 4, then 3 and 5.
 
-## Open questions for Dimitri
-- **Dependencies.** Points 1, 2 and 4 need none (the Prometheus text format and a JSON logger are small to write).
-  Point 3 needs OpenTelemetry's packages (`@opentelemetry/api`, `@opentelemetry/sdk-trace-node`,
-  `@opentelemetry/exporter-trace-otlp-http` and the context manager; Apache-2.0, maintained by the CNCF project), or a
-  hand-written OTLP/HTTP JSON exporter of our own, which is more to keep. Point 5 can be written with `fetch` against
-  Sentry's envelope format, or use `@sentry/node` (MIT). Which may be added?
-- Should point 5 replace the official forwarding plugin of [0019](0019-errors-alerts-and-security-testing.md) point 8,
-  or should both exist (the port for SHADE's own errors, the plugin for a client's routing rules)?
-- `/metrics` on its own port with a token, or only a token on the normal port (simpler behind Coolify, where a second
-  port means a second internal service name)?
-- Do the plugins get the logger and spans in the SDK (`ctx.log`, `ctx.trace`) now, or later when a plugin asks?
+## Answered (11 November 2026)
+- Dependencies: OpenTelemetry's packages for traces and logs; error reporting with `fetch` against Sentry's envelope
+  format, without `@sentry/node`.
+- Everything is logged and traced: every request, job, schedule run, hook, process and thread task, and every call a
+  plugin makes through `ctx` (fetch, database, kv, queue) gets a span. Plugins get `ctx.log` and `ctx.trace` now. Logs
+  go as JSON to stdout, and also over OpenTelemetry (OTLP) with their trace id when an exporter is set, so a log line
+  and its trace join (adds to point 2).
+- Both the official forwarding plugin ([0019](0019-errors-alerts-and-security-testing.md) point 8) and the port. The
+  plugin, when on, forwards each error with its routing rules as a forwarding provider that answers per error; the
+  port sends the error itself when the plugin is off, failed to load, or its send fails or times out. An error goes
+  once, and never nowhere (amends point 5 here and 0019 point 8 when built).
+- `/metrics` on its own port plus the token, as point 4 says.
 
 ## Revisit when
 - An instance runs more containers than a person can read logs from: then log shipping in the deploy template.

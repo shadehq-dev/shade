@@ -1,6 +1,6 @@
 # 0034 — Readiness and graceful shutdown
 
-**Status: Proposed** (9 November 2026). Builds on [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the
+**Status: Accepted** (11 November 2026; proposed 9 November 2026). Dimitri answered its questions on 11 November 2026. Builds on [0002](0002-an-instance-anywhere-docker-runs.md) (point 3, the
 container roles; point 5, updates in waves with health checks; point 6, only the admin role migrates; point 13,
 scaling) and [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) (point 5, leases and work in flight). Once accepted, it amends
 [0002](0002-an-instance-anywhere-docker-runs.md) (points 3, 5 and 13, and the deploy template) in the pull request
@@ -103,12 +103,11 @@ process exits. Open live streams (Server-Sent Events, up to 5 minutes each, `LIV
   (`scripts/deploy-smoke.mjs`) also stops an API container under load and checks that no request failed.
 - About two days of work with tests.
 
-## Open questions for Dimitri
-- Keep `/health` as the readiness answer (one check for Docker and Coolify), or make `/health` liveness and point the
-  image's `HEALTHCHECK` at `/health/ready`?
-- Default deadlines: 30 seconds to stop, 5 minutes to wait for migrations. Right for small servers?
-- For RG Digital's instances on Coolify: accept a few seconds' restart on update, or deploy each container role as its
-  own Coolify resource to get rolling updates?
+## Answered (11 November 2026)
+- `/health` is the readiness answer, the one Docker's `HEALTHCHECK` and Coolify call; `/health/live` is added for
+  liveness.
+- Deadlines as proposed: 30 seconds to stop, 5 minutes to wait for migrations, both settable.
+- RG Digital's instances on Coolify keep one compose resource per client and accept a few seconds' restart on update.
 
 ## Revisit when
 - A host that runs SHADE probes liveness and readiness itself (Kubernetes, Nomad): then the probes' timings in the

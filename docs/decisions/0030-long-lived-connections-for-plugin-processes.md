@@ -1,11 +1,10 @@
 # 0030 — Long-lived connections for plugin processes
 
-**Status: Proposed** (7 November 2026). Builds on [0008](0008-one-capabilities-declaration.md) (one capabilities
+**Status: Accepted** (11 November 2026; proposed 7 November 2026). Builds on [0008](0008-one-capabilities-declaration.md) (one capabilities
 declaration; point 3, every outbound host declared) and [0010](0010-services-shade-gives-plugins.md) (point 16,
 processes on the worker; point 26, thread tasks; outgoing calls through `pluginFetch`). Once accepted, it amends
 [0008](0008-one-capabilities-declaration.md) (the capabilities table) and [0010](0010-services-shade-gives-plugins.md)
-(a point beside 16) in the pull request that builds it. Written ahead of its first user, so the design is ready when a client
-needs it; nothing is built until then.
+(a point beside 16) in the pull request that builds it. Written ahead of its first user; Dimitri chose to build it now.
 
 ## Context
 A plugin calls out through one gate (`shade/kernel/outbound.ts`): `pluginFetch` for a trusted plugin, `fetch` through
@@ -72,6 +71,9 @@ does not fit them.
   context member; until 0.1.0 that is a direct change with a release note
   ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - About two days of work with tests, when its first user comes.
+
+## Answered (11 November 2026)
+- Accepted and built now, ahead of a first client, rather than waiting for one.
 
 ## Revisit when
 - A client needs a protocol other than WebSocket or an HTTP stream.
