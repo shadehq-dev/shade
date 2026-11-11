@@ -29,7 +29,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/media.sql.ts`: tables `media` (file name, storage key, mime, size, width, height, alt, focal,
     variants as jsonb, created by/at) and `media_locales` (alt text per language, deleted with the item).
   - `admin/`: `pages/media.vue`, `components/MediaDetailSlideover.vue`, `MediaFocalPointPicker.vue`,
-    `MediaPicker.vue`, `composables/useMedia.ts` (cache, per-file upload, `thumbnailUrl`),
+    `MediaPicker.vue`, `MediaThumb.vue` (the preview per kind in the grid, list, picker and details: image on a
+    checkerboard, a video's frame or player, a font's sample, an icon), `composables/useMedia.ts` (cache, per-file upload, `thumbnailUrl`),
     `utils/media-library.ts` (the library's views and tile sizes, `MEDIA_VIEWS` and `MEDIA_TILE_SIZES`, remembered
     per browser by `readMediaPreference` and `writeMediaPreference` under `shade-media-view` and
     `shade-media-tile-size`). Tiles in the library and the picker, and the list's thumbnails, show the whole image

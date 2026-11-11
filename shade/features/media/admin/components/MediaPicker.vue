@@ -146,17 +146,10 @@ async function choose() {
             @click="current = item"
             @dblclick="current = item; choose()"
           >
-            <span v-if="!isImageMime(item.mime)" class="flex size-full flex-col items-center justify-center gap-1 p-2 text-center">
-              <UIcon name="i-lucide-file-text" class="size-8 text-muted" />
-              <span class="line-clamp-2 text-xs break-all">{{ item.filename }}</span>
+            <span class="absolute inset-x-0 top-0 bottom-6">
+              <MediaThumb :media="item" mode="tile" />
             </span>
-            <img
-              v-else
-              :src="thumbnailUrl(item)"
-              :alt="item.alt"
-              loading="lazy"
-              class="size-full object-contain p-1"
-            >
+            <span class="absolute inset-x-0 bottom-0 truncate border-t border-default bg-default px-1.5 py-0.5 text-left text-xs">{{ item.filename }}</span>
             <UBadge
               v-if="!item.alt && isImageMime(item.mime)"
               color="warning"
