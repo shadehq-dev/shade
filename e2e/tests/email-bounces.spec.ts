@@ -21,6 +21,9 @@ test('blocks and unblocks an address, and a mail to it is logged as blocked', as
   const row = card.getByRole('row', { name: new RegExp(address) })
   await expect(row).toContainText('Blocked by an admin')
   await expect(row).toContainText('Until unblocked')
+  // The card keeps its width: the table scrolls inside it, the page never sideways.
+  expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // The test email to it is refused before anything is sent, and says why.
   await page.getByLabel('Send a test to').fill(address)
