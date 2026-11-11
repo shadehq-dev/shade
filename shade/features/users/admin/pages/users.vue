@@ -139,7 +139,7 @@ const columns = computed<TableColumn<User>[]>(() => [
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <AdminPage>
         <UPageCard :title="t('users.accounts')" :description="t('users.intro')" variant="subtle">
           <USwitch
             :model-value="settings?.enabled ?? false"
@@ -209,7 +209,7 @@ const columns = computed<TableColumn<User>[]>(() => [
           <UserRolesModal v-if="withRoles" v-model:open="rolesOpen" :user="withRoles" />
           <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
         </section>
-      </div>
+      </AdminPage>
     </template>
   </UDashboardPanel>
 </template>

@@ -70,7 +70,7 @@ const { busy: saving, run: onChangePassword } = useApiAction(async (event: FormS
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full flex-col gap-4 sm:gap-6 lg:max-w-2xl lg:gap-12">
+      <AdminPage width="narrow">
         <UPageCard :title="t('team.account.profile')" variant="subtle">
           <UForm
             :validate-on="['input', 'change']"
@@ -182,7 +182,7 @@ const { busy: saving, run: onChangePassword } = useApiAction(async (event: FormS
         </UPageCard>
 
         <AccountSecurity />
-      </div>
+      </AdminPage>
     </template>
   </UDashboardPanel>
 </template>

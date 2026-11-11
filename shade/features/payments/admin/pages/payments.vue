@@ -121,10 +121,7 @@ const columns = computed<TableColumn<Payment>[]>(() => [
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <p class="text-sm text-muted">
-          {{ t('payments.intro') }}
-        </p>
+      <AdminPage :intro="t('payments.intro')">
         <UPageCard :title="t('payments.mollie')" :description="t('payments.mollieHelp')" variant="subtle">
           <fieldset :disabled="readonly">
             <UFormField :label="t('payments.apiKey')" :help="view?.secrets.mollieApiKey ? t('payments.keySaved') : t('payments.keyHelp')">
@@ -188,7 +185,7 @@ const columns = computed<TableColumn<Payment>[]>(() => [
             <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
           </template>
         </section>
-      </div>
+      </AdminPage>
     </template>
   </UDashboardPanel>
 </template>

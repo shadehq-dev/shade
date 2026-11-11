@@ -3,7 +3,9 @@ import { formatMoney, moneyField, toCents, toEuros } from '../../../fields/money
 
 describe('the money field', () => {
   it('keeps whole cents within its bounds', () => {
-    const { value } = moneyField.schema({ kind: 'money', name: 'price', label: 'Price', min: 0, max: 100_000 }, {} as never)
+    const schema = moneyField.schema({ kind: 'money', name: 'price', label: 'Price', min: 0, max: 100_000 }, {} as never)
+    if (!('value' in schema)) throw new Error('a money field checks its value')
+    const { value } = schema
     expect(value.safeParse(1250).success).toBe(true)
     expect(value.safeParse(12.5).success).toBe(false)
     expect(value.safeParse(-1).success).toBe(false)

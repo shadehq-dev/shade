@@ -46,11 +46,7 @@ const { busy: busy, run: create } = useApiAction(async () => {
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <p class="text-sm text-muted">
-          {{ t('publishing.releases.intro') }}
-        </p>
-
+      <AdminPage :intro="t('publishing.releases.intro')">
         <section class="flex flex-col gap-3">
           <h2 class="font-semibold text-highlighted">
             {{ t('publishing.releases.open') }}
@@ -107,7 +103,7 @@ const { busy: busy, run: create } = useApiAction(async () => {
             </li>
           </ul>
         </section>
-      </div>
+      </AdminPage>
 
       <UModal v-model:open="creating" :title="t('publishing.releases.new')">
         <template #body>
