@@ -1,6 +1,8 @@
 import type { Component } from 'vue'
 import type { DashboardModule, FieldDescriptor, PluginWidgetSize } from '@shadestack/core/schema'
 import DashboardGreeting from '~/components/dashboard/DashboardGreeting.vue'
+import DashboardReviews from '~/components/dashboard/DashboardReviews.vue'
+import DashboardWaiting from '~/components/dashboard/DashboardWaiting.vue'
 
 /** A module the dashboard can show (decision 0038): core's own or a plugin's widget. */
 export interface DashboardModuleDefinition {
@@ -14,8 +16,9 @@ export interface DashboardModuleDefinition {
   sizes: PluginWidgetSize[]
   inDefault: boolean
   settings: FieldDescriptor[]
-  /** Core's: its component, shown without a card of its own. A plugin's: its part, in a card with its label. */
+  /** Core's: its component, in a card with its label unless `bare` (the greeting). A plugin's: its part, in a card. */
   component?: Component
+  bare?: boolean
   part?: PluginPartItem
 }
 
@@ -26,8 +29,16 @@ export interface DashboardModuleDefinition {
  */
 export function useDashboardModules() {
   const { widgets } = usePluginParts()
+  const can = useCan()
+  // Core's own, each only for an editor who may open what it shows (step D3).
   const core: DashboardModuleDefinition[] = [
-    { id: 'core:greeting', label: 'app.dashboard.modules.greeting.label', description: 'app.dashboard.modules.greeting.description', size: 'wide', sizes: ['medium', 'wide'], inDefault: true, settings: [], component: DashboardGreeting }
+    { id: 'core:greeting', label: 'app.dashboard.modules.greeting.label', description: 'app.dashboard.modules.greeting.description', size: 'wide', sizes: ['medium', 'wide'], inDefault: true, settings: [], component: DashboardGreeting, bare: true },
+    ...(can('collections.forms.read') || can('content.read')
+      ? [{ id: 'core:waiting', label: 'app.dashboard.modules.waiting.label', description: 'app.dashboard.modules.waiting.description', size: 'small' as const, sizes: ['small' as const, 'medium' as const], inDefault: true, settings: [], component: DashboardWaiting }]
+      : []),
+    ...(can('content.read')
+      ? [{ id: 'core:reviews', label: 'app.dashboard.modules.reviews.label', description: 'app.dashboard.modules.reviews.description', size: 'medium' as const, sizes: ['small' as const, 'medium' as const, 'wide' as const], inDefault: false, settings: [], component: DashboardReviews }]
+      : [])
   ]
   const modules = computed<DashboardModuleDefinition[]>(() => [
     ...core,

@@ -54,7 +54,10 @@ const editingDefinition = computed(() => (editing.value === null ? null : props.
 const values = ref<Record<string, unknown>>({})
 function openSettings(index: number) {
   editing.value = index
-  values.value = structuredClone(toRaw(draft.value[index]!.settings ?? {}))
+  // Each field's default first, then what the module has.
+  const fields = props.byId.get(draft.value[index]!.module)?.settings ?? []
+  const defaults = Object.fromEntries(fields.filter(field => field.defaultValue !== undefined).map(field => [field.name, field.defaultValue]))
+  values.value = { ...defaults, ...structuredClone(toRaw(draft.value[index]!.settings ?? {})) }
 }
 function applySettings() {
   if (editing.value === null) return

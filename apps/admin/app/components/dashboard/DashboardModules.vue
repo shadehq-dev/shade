@@ -4,7 +4,7 @@ import type { DashboardModuleDefinition } from '~/composables/useDashboardModule
 
 /**
  * A dashboard layout on its 12-column grid (decision 0038): `small` 4 columns, `medium` 6, `wide` 12, every module full
- * width on narrow screens. Core's modules show as they are; a plugin's in a card with its label, inside its error
+ * width on narrow screens. Each module in a card with its label (the greeting without one); a plugin's with its label, inside its error
  * boundary (PluginPart), so a failing one leaves the dashboard working. It gets its settings as the prop `settings`.
  */
 defineProps<{ items: { entry: DashboardModule, definition: DashboardModuleDefinition }[] }>()
@@ -22,7 +22,15 @@ const label = (text: string) => (te(text) ? t(text) : text)
       class="min-w-0"
       :data-testid="`module-${entry.module.replace(':', '-')}`"
     >
-      <component :is="definition.component" v-if="definition.component" />
+      <component :is="definition.component" v-if="definition.component && definition.bare" />
+      <UPageCard
+        v-else-if="definition.component"
+        :title="label(definition.label)"
+        variant="subtle"
+        class="h-full"
+      >
+        <component :is="definition.component" />
+      </UPageCard>
       <UPageCard
         v-else-if="definition.part"
         :title="label(definition.label)"
