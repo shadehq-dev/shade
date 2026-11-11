@@ -72,6 +72,7 @@ names keep the words they were written with.
 | [0036](0036-full-text-search-in-postgres.md) | Full-text search in Postgres | Accepted; points 1 to 7 built |
 | [0037](0037-our-own-s3-client.md) | Our own S3 client | Accepted; built, with multipart upload |
 | [0038](0038-dashboard-modules.md) | Dashboard modules | Accepted |
+| [0039](0039-the-frontend-kit-in-its-own-repository.md) | The frontend kit in its own repository | Accepted |
 | [0040](0040-downloading-a-backup-from-the-admin.md) | Downloading a backup from the admin | Accepted |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
