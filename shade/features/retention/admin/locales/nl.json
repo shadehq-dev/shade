@@ -34,7 +34,8 @@
       "expiredSessions": "Verlopen aanmeldingen van teamleden",
       "expiredSessionsHelp": "Sessies en aanmeldcodes van teamleden, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer.",
       "expiredUserSessions": "Verlopen aanmeldingen op de website",
-      "expiredUserSessionsHelp": "Sessies en aanmeldcodes van websitegebruikers, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer."
+      "expiredUserSessionsHelp": "Sessies en aanmeldcodes van websitegebruikers, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer.",
+      "emailSuppressions": "Geblokkeerde e-mailadressen"
     },
     "check": "Bekijk wat verdwijnt",
     "checkFailed": "Kon de volgende opschoning niet bekijken",

@@ -21,6 +21,7 @@ import type { EmailDriver } from '../../../../features/email/server/drivers/type
 import { personalDataSources } from '../../../../features/privacy/server/privacy.ts'
 import { ALERT_RULES, type AlertRule } from '../../../../features/errors/shared/errors.ts'
 import { ALERT_THROTTLE_MS, alertsSchedule, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, raiseAlert, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from '../../../../features/errors/server/alerts.ts'
+import { recordSuppression } from '../../../../features/email/server/suppressions.ts'
 import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPartError, reportSiteError } from '../../../../features/errors/server/errors.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -251,6 +252,8 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
       for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await countPluginRefusal(test.db, 'shop', 'collections.posts.publish', at(minute))
     },
     // A new group each time: another name.
+    // A team member's address blocked after a hard bounce (decision 0043): named, never by the address.
+    'email-suppressed': async minute => recordSuppression(test.db, { kind: 'hard', address: (await user('ed@example.org')).email, source: 'smtp' }, at(minute)),
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute))
   }
 

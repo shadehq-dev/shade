@@ -1,0 +1,39 @@
+import type { ServiceContext } from '../../../../kernel/context.ts'
+import type { DbOrTx } from '../../../../kernel/db/index.ts'
+import { conflict } from '../../../../kernel/errors.ts'
+import { readProviderSecrets, readProviderSettings } from '../../../providers/server/index.ts'
+import { EmailSettings, type EmailSettingsView } from '../../shared/email.ts'
+import { createBrevoDriver } from './brevo.ts'
+import { createSmtpDriver } from './smtp.ts'
+import type { EmailDriver } from './types.ts'
+
+/*
+ * The email settings as stored, and the driver they choose: shared by sending (email.ts) and the bounces (events.ts),
+ * never exported beyond the email part.
+ */
+
+export const PROVIDER = 'email'
+
+/** Where Brevo's webhook token is kept, sealed with the vault, beside the API key (decision 0043). */
+export const WEBHOOK_SECRET = 'brevoWebhookToken'
+
+/** The stored settings and which secrets exist. */
+export async function stored(db: DbOrTx): Promise<{ settings: EmailSettings | null, secrets: EmailSettingsView['secrets'] }> {
+  const { settings, secrets } = await readProviderSettings(db, PROVIDER)
+  const parsed = EmailSettings.safeParse(settings)
+  return { settings: parsed.success ? parsed.data : null, secrets: { smtpPassword: !!secrets.smtpPassword, brevoApiKey: !!secrets.brevoApiKey } }
+}
+
+export const isConfigured = (settings: EmailSettings | null, secrets: EmailSettingsView['secrets']): boolean =>
+  !!settings && (settings.driver === 'brevo' ? secrets.brevoApiKey : !!settings.smtp.host)
+
+/** The driver the settings choose (or the context's, in tests). */
+export async function driverFor(ctx: ServiceContext, settings: EmailSettings): Promise<EmailDriver> {
+  if (ctx.mail) return ctx.mail
+  const secrets = await readProviderSecrets(ctx, PROVIDER, ['smtpPassword', 'brevoApiKey'])
+  if (settings.driver === 'brevo') {
+    if (!secrets.brevoApiKey) throw conflict({ key: 'email.errors.noBrevoKey' }, 'Email is not set up: the Brevo API key is missing')
+    return createBrevoDriver({ apiKey: secrets.brevoApiKey })
+  }
+  return createSmtpDriver({ ...settings.smtp, password: secrets.smtpPassword ?? null })
+}

@@ -30,6 +30,7 @@ route                                                              anonymous use
 DELETE /api/dashboard/layout                                       401       401  200    200    401  401   401  401       401         401 401       403        200
 DELETE /api/collections/:slug/:id                                  401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/collections/:slug/:id#pages                            401       401  404    403    401  401   401  401       401         401 401       403        404
+DELETE /api/email/suppressions/:id                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/forms/:id/plugins/:plugin                              401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/forms/:id/submissions                                  401       401  200    403    401  401   401  401       401         401 401       403        200
 DELETE /api/forms/:id/submissions/:submission                      401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -79,6 +80,7 @@ GET /api/collections/:slug/singleton                               401       401
 GET /api/collections/:slug/singleton#pages                         401       401  422    403    401  401   401  401       401         401 401       403        422
 GET /api/email/log                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       200        200
+GET /api/email/suppressions                                        401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors                                                    401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alert-rules                                        401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alerts                                             401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -222,7 +224,9 @@ POST /api/collections/:slug/:id/unpublish                          401       401
 POST /api/collections/:slug/:id/unpublish#pages                    401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/versions/:versionId/restore        401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/collections/:slug/:id/versions/:versionId/restore#pages  401       401  404    403    401  401   401  401       401         401 401       403        404
+POST /api/email/suppressions                                       401       401  403    403    401  401   401  401       401         401 401       403        201
 POST /api/email/test                                               401       401  403    403    401  401   401  401       401         401 401       403        409
+POST /api/email/webhook/renew                                      401       401  403    403    401  401   401  401       401         401 401       403        409
 POST /api/errors/plugin-parts                                      401       401  404    404    401  401   401  401       401         401 401       404        404
 POST /api/forms/:id/plugins                                        401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/forms/:id/submissions/:submission/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
@@ -301,6 +305,7 @@ POST /api/v1/user/account/confirm                                  422       422
 POST /api/v1/user/auth/*                                           404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/content-probe/posts                              200       200  200    200    200  200   200  200       200         200 200       200        200
 POST /api/v1/user/content-probe/posts/:id/publish                  403       403  403    403    403  403   403  403       403         403 403       403        403
+POST /api/v1/user/email/events/:token                              404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/errors                                           204       204  204    204    204  204   204  204       204         204 204       204        204
 POST /api/v1/user/forms/:id/submit                                 404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/v1/user/payments/webhook                                 409       409  409    409    409  409   409  409       409         409 409       409        409

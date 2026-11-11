@@ -5,6 +5,7 @@ import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config.ts'
 import * as errors from '../http/controllers/errors.ts'
+import * as email from '../http/controllers/email.ts'
 import * as forms from '../http/controllers/forms.ts'
 import * as payments from '../http/controllers/payments.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
@@ -79,6 +80,8 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .on(['GET', 'POST'], '/auth/*', users.auth)
     // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.
     .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), featureOn('forms'), rateLimit(LIMITS.formSubmit), forms.submit)
+    // Bounces and complaints from Brevo (decision 0043): the token in the address, its own limit, only a hint.
+    .post('/email/events/:token', doc({ summary: 'Brevo\'s webhook for bounces and complaints; a hint SHADE confirms with Brevo', bodyType: 'application/json' }), rateLimit(LIMITS.emailEvents), email.webhook)
     // Browser errors from the site's own pages (decision 0019): the site's origin only, 16 KB, 30 per IP per ten minutes.
     .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.reportLimit, rateLimit(LIMITS.siteErrors), errors.report)
     // Confirming an address with the link's token and the account's password (decision 0006): 10 per IP a minute.

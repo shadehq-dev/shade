@@ -352,7 +352,10 @@
         },
         "on": "Aanzetten",
         "off": "Uitzetten",
-        "download": "Downloaden"
+        "download": "Downloaden",
+        "suppressions": {
+          "update": "Een adres blokkeren of deblokkeren"
+        }
       }
     },
     "maintenance": {

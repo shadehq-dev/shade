@@ -15,6 +15,8 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormFieldType, type FormSubmission, type PublishedForm, type PublishedFormField, type SubmissionForm } from '../shared/forms.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
+// Its notification addresses, for the email-suppressed alert (decision 0043).
+import './email-watch.ts'
 import { announceJobs } from '../../queue/server/index.ts'
 import { deliveriesOf, queueDeliveries } from './deliveries.ts'
 import { formSubmissions } from './forms.sql.ts'

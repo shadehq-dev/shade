@@ -55,7 +55,10 @@
         "email-change": "E-mailwijziging",
         "plugins": "Plug-ins",
         "user-accounts": "Gebruikersaccounts"
-      }
+      },
+      "suppressed": "Geblokkeerd",
+      "bounced": "Gebounced",
+      "complained": "Als spam gemarkeerd"
     },
     "secretUnreadable": "Vul het geheim opnieuw in",
     "errors": {
@@ -65,7 +68,51 @@
       "noBrevoKey": "E-mail is niet ingesteld: de Brevo-API-sleutel ontbreekt",
       "neededByPlugin": "E-mail is nog nodig voor een plug-in die e-mail stuurt: zet die eerst uit",
       "neededByAccountsAndPlugin": "E-mail is nog nodig voor gebruikersaccounts en een plug-in die e-mail stuurt: zet die eerst uit",
-      "neededByAccounts": "E-mail is nog nodig voor gebruikersaccounts: zet die eerst uit"
+      "neededByAccounts": "E-mail is nog nodig voor gebruikersaccounts: zet die eerst uit",
+      "noSuppression": "Dat adres is niet geblokkeerd",
+      "webhookBrevoOnly": "Alleen Brevo meldt bounces aan een webhook",
+      "testBlocked": "Dat adres is geblokkeerd: deblokkeer het onder Geblokkeerde adressen om ernaar te sturen"
+    },
+    "webhook": {
+      "title": "Bounces en klachten",
+      "paste": "Plak dit adres in Brevo, onder Transactional, Settings, Webhooks, voor de events Hard bounce, Soft bounce en Spam. SHADE controleert elk event bij Brevo voordat het er iets mee doet.",
+      "address": "Webhookadres",
+      "once": "Het wordt alleen nu getoond. Ben je het kwijt, maak dan een nieuw: het oude werkt dan niet meer.",
+      "arriving": "De webhook is ingesteld, en er kwamen events binnen in de afgelopen 30 dagen.",
+      "quiet": "De webhook is ingesteld. Er kwam geen event binnen in de afgelopen 30 dagen: dat is normaal als er niets bouncete. Elk uur vraagt SHADE het Brevo ook zelf.",
+      "afterSave": "Sla de Brevo-instellingen op om het adres te krijgen dat je in Brevo plakt.",
+      "renew": "Nieuw webhookadres",
+      "renewTitle": "Een nieuw webhookadres maken?",
+      "renewDescription": "Het huidige adres werkt meteen niet meer. Plak het nieuwe in Brevo.",
+      "renewFailed": "Kon geen nieuw adres maken"
+    },
+    "suppressions": {
+      "title": "Geblokkeerde adressen",
+      "description": "SHADE stuurt niet meer naar deze adressen na een harde bounce, een spamklacht, drie zachte bounces in een week, of een blokkade met de hand. Mail met een aanmeld-, herstel- of bevestigingslink gaat wel, en heft een bounce op zodra die aankomt.",
+      "address": "Adres",
+      "reason": "Waarom",
+      "since": "Sinds",
+      "until": "Tot",
+      "untilLifted": "Tot deblokkeren",
+      "actions": "Acties",
+      "reasons": {
+        "hard": "Harde bounce",
+        "soft": "Zachte bounces",
+        "complaint": "Als spam gemarkeerd",
+        "manual": "Geblokkeerd door een beheerder"
+      },
+      "empty": "Geen geblokkeerde adressen.",
+      "blockLabel": "Een adres blokkeren",
+      "block": "Blokkeren",
+      "blocked": "Het adres is geblokkeerd",
+      "blockFailed": "Kon het adres niet blokkeren",
+      "unblock": "Deblokkeren",
+      "unblockAddress": "{address} deblokkeren",
+      "unblockTitle": "{address} deblokkeren?",
+      "unblockDescription": "SHADE stuurt er weer naar. Bouncet het nog, dan wordt het opnieuw geblokkeerd.",
+      "unblockComplaint": "Deze persoon markeerde je mail als spam. Deblokkeer alleen als die weer om mail vroeg: ongewenste mail schaadt je afzenderreputatie.",
+      "unblocked": "Het adres is gedeblokkeerd",
+      "unblockFailed": "Kon het adres niet deblokkeren"
     }
   }
 }
