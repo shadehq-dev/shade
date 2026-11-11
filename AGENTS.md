@@ -66,7 +66,7 @@ The decision records (docs/decisions: 0001 to 0029, all accepted) describe SHADE
 - The site never imports core or db — only the sdk over HTTP.
 - Client sites never use Nuxt UI; what SHADE renders on them styles itself only with theme CSS variables.
 - Layers and front doors (decision 0004): core's parts only use lower layers and enter other parts through their `index.ts`, `shared/index.ts` or `server/index.ts`; `scripts/architecture/map.ts` is the map and the architecture test enforces it. Never add to `scripts/architecture/baseline.json`; `pnpm architecture:baseline` only removes fixed entries.
-- A part imports its own tables (`*.sql.ts`) directly and another part's through that part's front door; `shade/exports/tables.ts` gathers every table for the plugin SDK, the apps and tests, never for core's parts.
+- A part imports its own tables (`*.sql.ts`) directly and never another part's: it asks the owner's services (a foreign key in a `*.sql.ts` is fine; the architecture test's `table` baseline lists today's imports and only shrinks, decision 0032 point 2); `shade/exports/tables.ts` gathers every table for the plugin SDK, the apps and tests, never for core's parts.
 - A manifest part is a core part (`CORE_PARTS`, handled by the kernel) or a feature part. A feature's part of the plugin manifest is declared in its `manifest.ts`: the key on `ShadePlugin` (module augmentation) and a `ManifestPart` that says how it is checked and registered (`registerManifestPart`, `kernel/plugins/manifest-parts.ts`); `shade/exports/manifest-parts.ts` lists every feature's `manifest.ts`. The hooks a part fires are declared in its `server/hooks.ts`.
 - Deny by default. Never trust the client or the AI.
 - Ask before adding a dependency.

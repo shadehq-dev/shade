@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { check, compare, NO_DOOR_LINES, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from '../../../scripts/architecture/check.ts'
-import { importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
+import { fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
+import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
@@ -13,7 +14,7 @@ import { PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
 
 const baseline = JSON.parse(readFileSync(new URL('../../../scripts/architecture/baseline.json', import.meta.url), 'utf8')) as Baseline
 const graph = readGraph(SHADE_ROOT)
-const findings = check(graph)
+const findings = check(graph, PARTS, fileReader(SHADE_ROOT))
 const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
 
 describe('SHADE’s architecture', () => {
@@ -21,14 +22,15 @@ describe('SHADE’s architecture', () => {
     expect(findings.unmapped, `Add these parts to scripts/architecture/map.ts:\n${list(findings.unmapped)}`).toEqual([])
   })
 
-  it('adds no import against the layer map, into another part’s internals, or into a cycle', () => {
+  it('adds no import against the layer map, into another part’s internals or tables, or into a cycle', () => {
     const { added } = compare(findings, baseline)
     const message = [
       added.layer.length ? `Imports the map doesn't allow (a higher layer, or a part of the same layer not in its \`uses\`):\n${list(added.layer)}` : '',
       added.door.length ? `Imports of another part's internals; use its front door (index.ts, shared/index.ts, server/index.ts):\n${list(added.door)}` : '',
+      added.table.length ? `Imports of another part's table outside a *.sql.ts (ask its owner's services instead; a foreign key in a *.sql.ts is fine):\n${list(added.table)}` : '',
       added.cycle.length ? `New runtime import cycles:\n${list(added.cycle)}` : ''
     ].filter(Boolean).join('\n\n')
-    expect(added, message).toEqual({ layer: [], door: [], cycle: [] })
+    expect(added, message).toEqual({ layer: [], door: [], table: [], cycle: [] })
   })
 
   // Decision 0013: website editing is an official plugin; core keeps none of its parts and imports none.
@@ -46,7 +48,7 @@ describe('SHADE’s architecture', () => {
 
   it('lists only what still breaks the rules in the baseline', () => {
     const { fixed } = compare(findings, baseline)
-    const count = fixed.layer.length + fixed.door.length + fixed.cycle.length
+    const count = fixed.layer.length + fixed.door.length + fixed.table.length + fixed.cycle.length
     expect(count, `${count} baseline entries are fixed. Run \`pnpm architecture:baseline\` to take them out.`).toBe(0)
   })
 })
@@ -122,13 +124,36 @@ describe('the architecture checks', () => {
     expect(runtimeCycles(graph([['a/x.ts', 'b/y.ts', true], ['b/y.ts', 'a/x.ts', true]]))).toEqual([])
   })
 
+  // Decision 0032 point 2: a table belongs to the part whose *.sql.ts declares it; its name is followed through re-exports.
+  it('finds an import of another part’s table through front doors and re-exports, and allows the owner, foreign keys and the gatherer', () => {
+    const sources: Record<string, string> = {
+      'features/team/server/team.sql.ts': 'export const apiTokens = pgTable(\'api_tokens\', {})',
+      'features/team/server/index.ts': 'export { apiTokens as tokens } from \'./team.sql.ts\'\nexport * from \'./auth.ts\'',
+      'features/team/server/auth.ts': 'import { apiTokens } from \'./team.sql.ts\'',
+      'features/audit/server/audit.sql.ts': 'export const auditLog = pgTable(\'audit_log\', {})',
+      'features/audit/server/index.ts': 'import { auditLog } from \'./audit.sql.ts\'\nexport { auditLog }',
+      'features/audit/server/audit.ts': 'import { auditLog } from \'./audit.sql.ts\'',
+      'features/media/server/media.sql.ts': 'import { auditLog } from \'../../audit/server/index.ts\'\nexport const media = pgTable(\'media\', {})',
+      'features/media/server/media.ts': 'import { tokens } from \'../../team/server/index.ts\'\nimport { auditLog } from \'../../audit/server/index.ts\'\nimport type { Row } from \'../../audit/server/index.ts\'',
+      'features/forms/server/forms.ts': 'import { media } from \'../../../exports/tables.ts\'',
+      'kernel/hooks.ts': 'import { auditLog } from \'../features/audit/server/index.ts\'',
+      'exports/tables.ts': 'export * from \'../features/media/server/media.sql.ts\''
+    }
+    const files = Object.keys(sources).sort()
+    // Own table, a foreign key in a *.sql.ts, the gatherer: allowed. The kernel using audit is the layer check's.
+    expect(tableImports({ files, imports: [] }, file => sources[file] ?? '', PARTS, (from, to) => mayUse(PARTS, from, to))).toEqual([
+      'features/media/server/media.ts -> auditLog (audit)',
+      'features/media/server/media.ts -> tokens (team)'
+    ])
+  })
+
   it('lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one', () => {
-    const before: Baseline = { layer: ['a -> b', 'c -> d'], door: [], cycle: ['x | y | z'] }
-    const now = { unmapped: [], layer: ['a -> b', 'e -> f'], door: [], cycle: ['x | y'] }
+    const before: Baseline = { layer: ['a -> b', 'c -> d'], door: [], table: ['g -> t (p)', 'h -> u (q)'], cycle: ['x | y | z'] }
+    const now = { unmapped: [], layer: ['a -> b', 'e -> f'], door: [], table: ['g -> t (p)', 'i -> v (r)'], cycle: ['x | y'] }
     expect(compare(now, before)).toEqual({
-      added: { layer: ['e -> f'], door: [], cycle: [] },
-      fixed: { layer: ['c -> d'], door: [], cycle: ['x | y | z'] }
+      added: { layer: ['e -> f'], door: [], table: ['i -> v (r)'], cycle: [] },
+      fixed: { layer: ['c -> d'], door: [], table: ['h -> u (q)'], cycle: ['x | y | z'] }
     })
-    expect(shrink(now, before)).toEqual({ layer: ['a -> b'], door: [], cycle: ['x | y'] })
+    expect(shrink(now, before)).toEqual({ layer: ['a -> b'], door: [], table: ['g -> t (p)'], cycle: ['x | y'] })
   })
 })

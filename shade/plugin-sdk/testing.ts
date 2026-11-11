@@ -16,10 +16,8 @@ import { registerCollectionActions, resetPermissions } from '../kernel/permissio
 import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
-import { settings as settingsTable } from '../features/settings/server/settings.sql.ts'
-import { plugins as pluginsTable } from '../features/plugin-manager/server/plugins.sql.ts'
+import { plugins as pluginsTable, services as servicesTable, settings as settingsTable } from '../exports/tables.ts'
 import { memoryServiceHost } from '../features/services/server/memory-host.ts'
-import { services as servicesTable } from '../features/services/server/services.sql.ts'
 import { ServiceDeclaration } from '../features/services/shared/services.ts'
 import type { ServiceHost, ServiceHostCall } from '../kernel/ports.ts'
 
