@@ -7,7 +7,10 @@ import type { ComponentInterface } from './components.ts'
  * lookup, `validateTree`'s `components`) answers for them without the renderer.
  */
 
-export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation' | 'shade:year' | 'shade:mode-switch' | 'shade:pause-motion'
+export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation' | 'shade:year' | 'shade:mode-switch' | 'shade:pause-motion' | 'shade:code'
+
+/** The languages a code sample (`shade:code`) may be highlighted as; `plain` is not highlighted. */
+export const CODE_LANGUAGES: readonly string[] = ['plain', 'html', 'css', 'javascript', 'typescript', 'json', 'bash']
 
 /** The heading levels a dialog's title may have: the only tags its `level` property can name. */
 export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
@@ -118,6 +121,15 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
     phrasing: true,
     interactive: true,
     tags: ['button']
+  },
+  // A code sample (UI review 6c): its text, highlighted for its language when the page renders, on the server; a
+  // `pre` that scrolls sideways and takes the keyboard's focus to do so.
+  'shade:code': {
+    props: { code: text, language: { type: 'choice', choices: CODE_LANGUAGES } },
+    slots: {},
+    phrasing: false,
+    interactive: false,
+    tags: ['pre']
   }
 }
 

@@ -1,10 +1,11 @@
 import { LINK_SCHEMES } from '@shadestack/expressions'
 import { LinkLiteral, placeInside, type ComponentNode, type Place, type TreeNode } from '@shadestack/tree'
+import { highlightCode } from './code.ts'
 import { iconSvg } from './icons.ts'
 import { resolveProps } from './resolve-component.ts'
 import type { LiveValue, TemplateNode } from './resolved.ts'
 import type { Ctx, Resolver } from './resolver.ts'
-import { DIALOG_LEVELS, dialogMarkup, disclosureMarkup, menuMarkup, modeSwitchMarkup, navigationMarkup, pauseMotionMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets.ts'
+import { codeMarkup, DIALOG_LEVELS, dialogMarkup, disclosureMarkup, menuMarkup, modeSwitchMarkup, navigationMarkup, pauseMotionMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets.ts'
 
 /** A text property as nodes: a widget's label. */
 function labelNodes(r: Resolver, value: unknown, live: LiveValue | undefined): TemplateNode[] {
@@ -113,6 +114,18 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
       const icon = (name: string): TemplateNode[] => [{ kind: 'icon', name, svg: iconSvg(name)!, attributes: {} }, { kind: 'text', text: ' ' }]
       for (const text of [label, light, dark]) spendText(text)
       return [modeSwitchMarkup(nodeMarks, label, [...icon('sun'), { kind: 'text', text: light }], [...icon('moon'), { kind: 'text', text: dark }])]
+    }
+    case 'shade:code': {
+      // Highlighted on the server: never in a client island, whose view the browser renders (no tokenizer goes there).
+      if (ctx.island?.render === 'client') {
+        report(ctx, node.id, { code: 'widget', reason: 'A code sample can\'t stand in an interactive part' })
+        return []
+      }
+      if (Object.keys(live).length) report(ctx, node.id, { code: 'widget', reason: 'A code sample\'s properties are fixed when it renders' })
+      const code = typeof values.code === 'string' ? values.code : ''
+      const language = typeof values.language === 'string' ? values.language : 'plain'
+      spendText(code)
+      return [codeMarkup(nodeMarks, language, highlightCode(code, language))]
     }
     case 'shade:pause-motion': {
       // As the mode switch: its words fixed when it renders, never in a client island.

@@ -22,6 +22,17 @@ shade-island, shade-code, shade-icon, shade-dialog, shade-tabs, shade-menu { dis
 
 @media (prefers-reduced-motion: reduce) { .shade-dialog__dialog { animation: none; transition: none; } }
 
+/*
+ * A code sample (shade:code): monospace, scrolling sideways, its tokens set apart in the theme's colours. Meaning never
+ * rests on a colour alone: keywords are bold, comments italic, and every colour is the theme's text or primary colour,
+ * which the theme checks against the background.
+ */
+.shade-code-block { overflow-x: auto; padding: 1rem; border: 1px solid var(--color-border, currentColor); border-radius: var(--radius, 0.5rem); font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9em; line-height: 1.6; tab-size: 2; }
+.shade-code-block:focus-visible { outline: 2px solid var(--color-primary, Highlight); outline-offset: 2px; }
+.shade-token--keyword, .shade-token--builtin, .shade-token--boolean, .shade-token--important, .shade-token--atrule, .shade-token--tag { color: var(--color-primary, currentColor); font-weight: 600; }
+.shade-token--string, .shade-token--attr-value, .shade-token--char, .shade-token--regex, .shade-token--url, .shade-token--number, .shade-token--property { color: var(--color-primary, currentColor); }
+.shade-token--comment, .shade-token--prolog, .shade-token--doctype, .shade-token--cdata { font-style: italic; }
+
 /* The skip link: out of sight until a keyboard reaches it, then the first thing on the page (WCAG 2.4.1). */
 .shade-skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .shade-skip-link:focus { position: absolute; z-index: 100; top: 0.5rem; left: 0.5rem; padding: 0.5rem 1rem; background: var(--color-background, Canvas); color: var(--color-text, CanvasText); outline: 2px solid var(--color-primary, Highlight); }

@@ -485,7 +485,19 @@ describe('resolvePage: widgets', () => {
 
   it('gives the tree\'s checks the widgets\' interfaces', () => {
     const interfaces: ComponentInterface[] = Object.values(WIDGETS)
-    expect(interfaces.length).toBe(13)
+    expect(interfaces.length).toBe(14)
+  })
+
+  it('writes a code sample highlighted on the server as text and spans, never in an interactive part (UI review 6c)', () => {
+    const written = html([widget('c', 'shade:code', { code: lit({ en: 'const a = "<b>" // hi' }), language: lit('typescript') })])
+    expect(written).toMatch(/^<pre class="shade-code-block" data-language="typescript" tabindex="0"><code><span class="shade-token shade-token--keyword">const<\/span> a /)
+    expect(written).toContain('<span class="shade-token shade-token--string">"&lt;b&gt;"</span>')
+    expect(written).toContain('<span class="shade-token shade-token--comment">// hi</span>')
+    expect(written).not.toContain('<b>')
+    // Plain text, and a language it doesn't know, stay text.
+    expect(html([widget('c', 'shade:code', { code: lit({ en: 'if (a) b' }), language: lit('plain') })])).toBe('<pre class="shade-code-block" data-language="plain" tabindex="0"><code>if (a) b</code></pre>')
+    const island = { id: 'ci', type: 'island', render: 'client', state: {}, children: [widget('c', 'shade:code', { code: lit({ en: 'x' }), language: lit('css') })] } as TreeNode
+    expect(render([island]).issues.map(issue => issue.reason)).toContain('A code sample can\'t stand in an interactive part')
   })
 
   it('writes an icon from the icon set on the server, in an interactive part too, and never one it doesn\'t have', () => {

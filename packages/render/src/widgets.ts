@@ -79,6 +79,17 @@ export function modeSwitchMarkup(marks: AttributeValues, label: string, light: T
 }
 
 /**
+ * A code sample (`shade:code`): a `pre` holding a `code`, its tokens in `span`s with a class per kind
+ * (`shade-token shade-token--keyword`), coloured by `render.css` from the theme. It scrolls sideways, so it is a named
+ * region the keyboard can reach and scroll (WCAG 2.1.1).
+ */
+export function codeMarkup(marks: AttributeValues, language: string, tokens: TemplateNode[]): TemplateNode {
+  return widgetElement('pre', { ...marks, 'class': 'shade-code-block', 'data-language': language, 'tabindex': '0' }, [
+    widgetElement('code', {}, tokens)
+  ])
+}
+
+/**
  * The pause control: a button saying `label`, hidden until `shade-pause-motion` upgrades it (without script nothing
  * moves by itself), then pressed while the page's animations are paused (WCAG 2.2.2).
  */
