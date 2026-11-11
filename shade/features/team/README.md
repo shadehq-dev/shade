@@ -69,25 +69,25 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 
 ### Tests
 
-- `shade/features/team/server/roles.test.ts` (Postgres): what a role may hold; an editor with a role has exactly
+- `shade/test/features/team/server/roles.test.ts` (Postgres): what a role may hold; an editor with a role has exactly
   its actions (a plain editor keeps the defaults); the role reaches the session from a real sign-in; changes apply at
   once and the role is cleared for non-editors; admins' and unknown actions, taken keys, roles for AI users and
   deleting a role in use are refused.
 - `e2e/tests/roles.spec.ts`: the Roles screen makes "Blog editor" with the posts' actions; an editor with it signs
   in, sees Posts but not Pages, and the API refuses pages (403) and accepts a post (201).
-- `shade/features/team/server/team.test.ts` (Postgres): sign-in and sessions; deactivation ends sessions; the
+- `shade/test/features/team/server/team.test.ts` (Postgres): sign-in and sessions; deactivation ends sessions; the
   last active admin and self-lockout rules; two simultaneous demotions leave one admin; createTeamMember rules
   (duplicate email, ai with password, short password, empty name, FORBIDDEN for editors, UNAUTHORIZED anonymous,
   no password in the audit log); becoming ai removes sessions and password, leaving ai revokes MCP tokens; own
   and admin password changes; listing with filters, pagination and permissions.
-- `shade/features/team/server/two-factor.test.ts` (Postgres): turning two-factor on and off, and an admin reset.
-- `shade/kernel/permissions.test.ts`: what ai, editor and admin may do; `assertCan` errors; `registerActions`
+- `shade/test/features/team/server/team.two-factor.test.ts` (Postgres): turning two-factor on and off, and an admin reset.
+- `shade/test/kernel/permissions.test.ts`: what ai, editor and admin may do; `assertCan` errors; `registerActions`
   grants admin automatically, others only when listed, denies unregistered actions and refuses names outside the
   plugin's namespace or duplicates.
-- Plugin switch: each plugin's `server/turn-off.test.ts` and `shade/features/plugin-manager/server/plugins.test.ts`.
-- `apps/api/src/console/create-admin.test.ts`: argument parsing (what may be asked for), the answers' rules, the
+- Plugin switch: each plugin's `test/server/turn-off.test.ts` (in its own repository) and `shade/test/features/plugin-manager/server/plugins.test.ts`.
+- `apps/api/test/console/create-admin.test.ts`: argument parsing (what may be asked for), the answers' rules, the
   database's description and reading the piped password.
-- `shade/features/team/server/password-links.test.ts` also: inviting on create (refused without email, with a
+- `shade/test/features/team/server/password-links.test.ts` also: inviting on create (refused without email, with a
   password or for AI users); own name, and own email confirmed from the new address; no resetting your own
   two-factor.
 - `e2e/tests/team.spec.ts`: the three tabs filter by role (and set `?role=`); creating an editor from the Editors
@@ -111,7 +111,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
   `SESSION_TTL_SECONDS`, `SESSION_UPDATE_AGE_SECONDS`, `PUBLIC_AUTH_PATHS`…). A plugin's manifest, the admin's
   build and the worker never load Better Auth.
   Created lazily in `apps/api/src/bootstrap/runtime.ts` (`runtime.auth` is a promise, awaited where it is used; the
-  `admin` and `all` roles start loading it once they listen) from `APP_SECRET` and `SHADE_ADMIN_URL` (else `SHADE_API_URL`): Better Auth answers, and binds passkeys, on the admin's address. With an address of its own, `apps/api/src/http/controllers/admin.ts` leads admin screens opened elsewhere there (308), and `apps/api/src/routes/addresses.test.ts` and e2e `admin-address.spec.ts` test it.
+  `admin` and `all` roles start loading it once they listen) from `APP_SECRET` and `SHADE_ADMIN_URL` (else `SHADE_API_URL`): Better Auth answers, and binds passkeys, on the admin's address. With an address of its own, `apps/api/src/http/controllers/admin.ts` leads admin screens opened elsewhere there (308), and `apps/api/test/config.addresses.test.ts` and e2e `admin-address.spec.ts` test it.
 - Hashing: `shade/features/team/server/crypto.ts` (`hashPassword`, `verifyPassword`; also API token helpers).
   Every scrypt call waits its turn: at most `DEFAULT_PASSWORD_HASH_CONCURRENCY` (2) at once per process, set at start
   by `createRuntime` with `limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)` (`apps/api/src/config.ts`,
@@ -161,17 +161,17 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
 
 ### Tests
 
-- `shade/features/team/server/team.test.ts` (Postgres): case-insensitive sign-in with session and `team.login`
+- `shade/test/features/team/server/team.test.ts` (Postgres): case-insensitive sign-in with session and `team.login`
   audit; identical failures for wrong password, unknown, inactive, AI and password-less accounts, with a timing
   check; sliding expiry and renewal; bad cookies; idempotent sign-out audited once; deactivation and becoming an
   AI user end sessions; own password change ends other sessions; admins setting passwords.
-- `shade/features/team/server/two-factor.test.ts` (Postgres): setup with password and first code, the code step
+- `shade/test/features/team/server/team.two-factor.test.ts` (Postgres): setup with password and first code, the code step
   at sign-in with no session before it, single-use backup codes, turning off with the password, admin reset and
   its permission check; exactly one `team.login` per sign-in (turning two-factor on is none; a password plus code
   is one, method `two-factor`).
-- `apps/api/src/http/controllers/auth.test.ts`: ten password attempts per IP in fifteen minutes, then 429
+- `apps/api/test/http/controllers/auth.test.ts`: ten password attempts per IP in fifteen minutes, then 429
   without trying the password; the code step's own budget, backup codes included; passkey sign-in's budget.
-- `scripts/architecture/better-auth.test.ts` (unit, decision 0006): the plugins each Better Auth instance loads,
+- `shade/test/features/team/server/auth.test.ts` (unit, decision 0006): the plugins each Better Auth instance loads,
   exactly (`EDITOR_PLUGINS`, `VISITOR_PLUGINS`); the OIDC provider, MCP and device authorisation plugins neither
   loaded nor imported anywhere; every Better Auth import in `shade/`, `apps/`, `packages/`, `e2e/` and `scripts/`
   (imports, re-exports, `import()`, `require()`, type imports; `.ts`, `.js`, `.vue`, `.svelte`, `.astro`) by file,
@@ -186,11 +186,11 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
   Checked to fail with `deviceAuthorization()` loaded for visitors,
   with an `APIError` import in the users service, with `^1.7.6`, with the cookie cache on and with `REVIEWED_VERSION`
   changed without 0006.
-- `scripts/better-auth-advisories.test.ts` (unit): the advisory check's version order (prereleases included),
+- `test/scripts/better-auth-advisories.test.ts` (unit): the advisory check's version order (prereleases included),
   GitHub's vulnerable ranges, the installed packages read from the lockfile, the advisories that cover them from both
   lists once each (withdrawn ones left out), an advisory from Better Auth's repository that names no package counted
   as covering `better-auth` (checked to fail when it was dropped), and the GHSA ids 0006 names.
-- `apps/api/src/routes/auth-limits.test.ts` (Postgres and Valkey, the real app, Better Auth replaced by a stand-in that lets
+- `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Postgres and Valkey, the real app, Better Auth replaced by a stand-in that lets
   every attempt through): the team's password sign-in and users' sign-in and sign-up are refused by SHADE's limiter
   after ten attempts from one IPv4 address, from ten addresses of one IPv6 /64, and from an address and its
   IPv4-mapped form (dotted and hex), without reaching Better Auth, while another network still gets in; 25 attempts at
@@ -198,9 +198,9 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
   never reach Better Auth past the budget; sign-in and sign-up have a budget each; per user account, 20 sign-ins
   from as many /64s, 3 sign-up and confirmation emails an hour together and 3 reset links an hour of their own (a
   spent sign-up budget never blocks a reset), then 429, other accounts unaffected.
-- `shade/features/team/server/crypto.test.ts`: hash round trip, fresh salts, parameters read from the stored
+- `shade/test/features/team/server/crypto.test.ts`: hash round trip, fresh salts, parameters read from the stored
   hash and refusal of malformed or oversized ones (also parameters scrypt itself refuses).
-- `shade/features/team/server/crypto-limit.test.ts` (scrypt stubbed through `vi.mock('node:crypto')`): two hashes
+- `shade/test/features/team/server/crypto.limit.test.ts` (scrypt stubbed through `vi.mock('node:crypto')`): two hashes
   at once by default and the rest in turn; `limitPasswordHashing` raises the limit for those already waiting and
   refuses 0; an allocation failure ("Deriving bits failed") is thrown by `verifyPassword` and `hashPassword` instead
   of reported as a wrong password, frees its place, and a wrong password is still `false`. The lines: 50 users
@@ -208,13 +208,13 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
   started before the users who came first, a full team line refusing the same way; with fake timers, a hash that waited
   10 s refused and taken out of the line (the running one never timed out, its place freed after), and one that
   started in time not refused later, nor anyone behind it.
-- `apps/api/src/http/controllers/sign-in-errors.test.ts` (Postgres, the real app and Better Auth): when the
+- `apps/api/test/http/controllers/auth.sign-in-errors.test.ts` (Postgres, the real app and Better Auth): when the
   password hash fails, `POST /api/auth/login` answers 500, the error log records it and no `team.login-failed` is
   written; once hashing works the right password signs in and a wrong one is a 401 with one failed sign-in. The same
   for a visitor's `POST /api/v1/user/auth/sign-in/email` (500 in the error log; then 200, and a wrong password
   Better Auth's 401, not logged). With one place and the visitors' line full, a visitor's sign-in answers 503
   `UNAVAILABLE`, recorded in the error log, while an editor's sign-in waits in their own line and gets in.
-- `apps/api/src/bootstrap/app.test.ts`: malformed JSON (422) and oversized bodies (413) on `/api/auth/login`.
+- `apps/api/test/bootstrap/app.test.ts`: malformed JSON (422) and oversized bodies (413) on `/api/auth/login`.
 - `e2e/tests/login.spec.ts`: redirect to the login page when signed out; wrong password message.
   `e2e/tests/team.spec.ts`: an admin sets an editor's password and the editor signs in with it.
 - `e2e/tests/security.spec.ts`: turning on two-factor with the QR code and signing in with a code (wrong code
@@ -295,7 +295,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
 
 ### Tests
 
-- `shade/features/team/server/team.test.ts` (Postgres integration):
+- `shade/test/features/team/server/team.test.ts` (Postgres integration):
   - "creates, limits by kind, expires and revokes API tokens": prefix equals the first 10 characters; the owner defaults to
     the creator; a read token does not resolve as `mcp`; an `mcp` token for a non-ai user is refused; an `mcp`
     token for an ai user resolves to the ai actor; a past expiry is refused and an expired token no longer
@@ -304,7 +304,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
     revoking twice or with a malformed id is NOT_FOUND.
   - "ends sessions and removes the password when becoming ai, revokes mcp tokens when leaving it": an `mcp` token
     stops resolving after its owner becomes an editor.
-- `shade/features/team/server/team.test.ts`: "makes automation tokens that act as their owner, within the actions
+- `shade/test/features/team/server/team.test.ts`: "makes automation tokens that act as their owner, within the actions
   chosen and never past them": what is offered (never `team.*`, `tokens.*`, `services.*`, `users.roles`,
   `errors.manage`, `build.report`); expiry, actions and owner required; it resolves only as `automation`, within its
   actions and its owner's role as it changes, never on the owner's account or signing in again, and stops with a
@@ -313,10 +313,10 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   every route; and "takes an automation token or a session on the admin API, never both, and never mixes them up"
   (`apps/api/test/sweep/access-sweep.ts`): both at once, a stray `Authorization` beside a session, other kinds, session-only
   routes, the same-origin check and the audit entry's `via: api`.
-- `shade/kernel/permissions.test.ts`: `build.report` only for a build token (not a read token, not a session,
+- `shade/test/kernel/permissions.test.ts`: `build.report` only for a build token (not a read token, not a session,
   never beyond the owner's role); a data token's grants (read, write, other collections, other actions, within
   the owner's role).
-- `apps/api/src/routes/data.test.ts` (Postgres): creating, publishing and reading posts with data tokens; another
+- `apps/api/test/routes/data.test.ts` (Postgres): creating, publishing and reading posts with data tokens; another
   collection, writing with a read grant, no token and the admin API refused; grants required and checked on
   creation; the routes in the OpenAPI document.
 - `e2e/tests/tokens.spec.ts` (Playwright): a data token for the posts created on the screen writes a post through

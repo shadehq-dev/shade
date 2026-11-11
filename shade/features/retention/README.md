@@ -31,15 +31,15 @@ What [Data retention](https://docs.shadehq.dev/guide/users-and-security/retentio
 
 ## Tests
 
-- `shade/features/retention/server/retention.test.ts` (Postgres): the kinds with defaults; permissions,
+- `shade/test/features/retention/server/retention.test.ts` (Postgres): the kinds with defaults; permissions,
   minimum, unknown and fixed kinds; old rows deleted and new ones kept for every core kind, with audit entries;
   a changed period applies; a failing kind doesn't stop the others; uninstall backups, paid and
   unpaid payments and request protection, counted first by the preview without deleting anything.
 - The appointments and commerce service tests each check their kind (appointments a year after they ended, never
   upcoming ones; orders after seven years with their lines; orders
 never paid after 90 days, never a paid or pending one).
-- `shade/kernel/plugins/loader.test.ts`: core jobs run while a switched-off plugin's schedules wait.
-- `shade/features/kv/server/kv.test.ts`: "purges by the declared retention kind", following the admin's period.
+- `shade/test/kernel/plugins/loader.test.ts`: core jobs run while a switched-off plugin's schedules wait.
+- `shade/test/features/kv/server/kv.test.ts`: "purges by the declared retention kind", following the admin's period.
 - `e2e/tests/retention.spec.ts`: the card shows the kinds (fixed ones disabled, plugin kinds listed), saves a
   period, and the API refuses one below the minimum; *Check what goes* and *Clean up now*.
 

@@ -36,20 +36,20 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
 
 ## Tests
 
-- `shade/features/ai/server/mcp/tools.test.ts` (Postgres): the tool list is exactly as documented, names unique,
+- `shade/test/features/ai/server/mcp/tools.test.ts` (Postgres): the tool list is exactly as documented, names unique,
   no forbidden action, every action classified, read-only flags, collection verbs; server creation refuses
   forbidden or duplicate tools; reads; edits as new draft versions without publishing; readable errors with
   nothing saved; alt text only; collection tools with the `ai` option (lists, drafts, CONFLICT on a stale base
   version, FORBIDDEN without `ai`); over HTTP: initialize lists exactly `MCP_TOOLS` with no resources or prompts,
   unknown tools rejected, non-ai actors and non-MCP contexts refused.
-- `shade/features/ai/server/ai-changes.test.ts` (Postgres): lists AI versions with the version before them,
+- `shade/test/features/ai/server/ai-changes.test.ts` (Postgres): lists AI versions with the version before them,
   reverts as a new version; cannot revert a page the AI created.
 - `e2e/tests/ai-changes.spec.ts` (Playwright): an AI user and MCP token call `update_draft_entry`
   over `/api/mcp`; the change shows as Awaiting review, View changes shows the tree's changes, Revert restores the old
   heading.
 - `ai-changes.test.ts` also: changes to posts listed and reverted; a published AI change is not awaiting review.
 - `tools.test.ts` also: an entry's text and an image's alt text read and written in English.
-- `apps/api/src/http/middleware/auth.test.ts`: an mcp token of a user who is not an AI user, and a read token,
+- `apps/api/test/http/middleware/auth.test.ts`: an mcp token of a user who is not an AI user, and a read token,
   are refused at `/api/mcp` (401).
 
 The AI change review is one case of the general review step (decision 0012): see

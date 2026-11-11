@@ -43,19 +43,19 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 ## Tests
 
 - Decision 0047: `shade/test/features/payments/server/payments.test.ts` (UNAVAILABLE while the breaker is open, the
-  payment not failed) and `providers/mollie.test.ts` (it opens on 503s, never on 404s).
+  payment not failed) and `shade/test/features/payments/server/providers/mollie.test.ts` (it opens on 503s, never on 404s).
 
-- `shade/features/payments/server/payments.test.ts` (Postgres): the key is sealed and test/live detected; editors
+- `shade/test/features/payments/server/payments.test.ts` (Postgres): the key is sealed and test/live detected; editors
   are refused; one checkout per idempotency key, with the right webhook address; webhooks follow the provider and
   tell the plugin each change once; a failed handler is retried on the next webhook; a wrong amount counts as
   failed; refunds stay within what was paid; checkouts are refused until payments are set up; a refund Mollie made
   without a record is taken over (never refunded twice); two checkouts with one key at once give one payment; the
   payments that still need the key are counted.
 - `payments.test.ts` also: a late `open` leaves a paid payment paid, refunds are still taken over, a finished payment never reopens, and two webhooks at the same moment end in the later provider status.
-- `shade/features/payments/server/providers/mollie.test.ts`: integer amount conversion, payment creation with the
+- `shade/test/features/payments/server/providers/mollie.test.ts`: integer amount conversion, payment creation with the
   idempotency header, reading status, amount and the refunded amount, refunds, and parsing only a `tr_…` id from a
   webhook.
-- `plugins/commerce/server/service.test.ts`: the shop's checkout, paid/failed/expired payments, late payments
+- `shade-plugin-commerce` `test/server/service.test.ts`: the shop's checkout, paid/failed/expired payments, late payments
   marked oversold, and refunds, with an in-memory provider.
 - `e2e/tests/payments.spec.ts`: an invalid key is refused, a test key gives "Test mode", and the key is never shown
   or returned again; the status and plugin filters; removing the key.

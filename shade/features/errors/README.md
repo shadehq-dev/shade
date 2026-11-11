@@ -146,11 +146,11 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 
 ## Tests
 
-- `shade/features/errors/server/fingerprint.test.ts` — the same error groups across deploys (lines, folders, build
+- `shade/test/features/errors/server/fingerprint.test.ts` — the same error groups across deploys (lines, folders, build
   hashes), different errors, sources and plugins stay apart, browser stacks, message-only groups; `scrub` takes out
   addresses, tokens, query strings, credentials in URLs, basic credentials and payment keys (and keeps a frame's line,
   and words like `Basic configuration` or `test_fixtures`); `cleanPath`; `describeError`.
-- `shade/features/errors/server/errors.test.ts` (Postgres) — grouping, counts per hour and day, the latest sample, the
+- `shade/test/features/errors/server/errors.test.ts` (Postgres) — grouping, counts per hour and day, the latest sample, the
   hook's `new` and `repeat`; resolve, reopen on recurrence (`reopened`), audited; nothing personal stored (an email
   in a message and a query string, an IP, a token); `recordError` never throws; the site overflow group, a known site
   group still counted past the limit, and input validation; editors, anonymous callers, read tokens and an editor
@@ -161,10 +161,10 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   hourly limit, counting browser groups only; a report with the same name and message as a plugin's server-side
   group (`forms.onSubmission`) in a group of its own, the server's sample and resolution untouched; every part in
   its own groups. Migration 0005 run on rows as they were: the site's groups marked `browser`, the rest `server`.
-- `apps/api/src/http/controllers/plugin-part-errors.test.ts` (Postgres) — `POST /api/errors/plugin-parts`: 204 for a
+- `apps/api/test/http/controllers/errors.plugin-parts.test.ts` (Postgres) — `POST /api/errors/plugin-parts`: 204 for a
   part of an installed plugin; 401, 403, 404 and 422 for the rest; 16 KB; 30 per account in ten minutes, another
   account with its own; another site's page refused by the origin check.
-- `shade/features/errors/server/alerts.test.ts` (Postgres) — the failed sign-in burst emailed to the active admins in
+- `shade/test/features/errors/server/alerts.test.ts` (Postgres) — the failed sign-in burst emailed to the active admins in
   their language, without the addresses tried; every rule throttled to one alert and one email per hour, repeats
   counted, a new alert after the hour; quiet below the burst and for a burst seen before; the rules over rate limits,
   tokens, plugins and admins (custom roles, an admin made active again; not an editor, not a name change); the
@@ -184,26 +184,26 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   `'declined'`, a throw, a timeout, the plugin off or never loaded send through the port once, a failing or slow send logged
   once, two forwarders and an untrusted one refused, `recordError` returning at once with personal data scrubbed.
   `apps/api/test/error-reporting/sentry.test.ts` — the envelope, URL and auth header; `apps/api/test/config.test.ts` — the DSN's refusals.
-- `shade/features/team/server/team.test.ts` — failed sign-ins audited with the lowercase address and the hashed IP,
+- `shade/test/features/team/server/team.test.ts` — failed sign-ins audited with the lowercase address and the hashed IP,
   never the IP itself.
-- `shade/features/ai/server/mcp/tools.test.ts` — over HTTP, a refused tool call counted for the ai user and not
+- `shade/test/features/ai/server/mcp/tools.test.ts` — over HTTP, a refused tool call counted for the ai user and not
   logged as an error; a tool that throws recorded as `scope: 'mcp:<tool>'`, the model told only "Internal error".
-- `apps/api/src/http/controllers/sign-in-errors.test.ts` (Postgres, the real app) — a failed password hash during an
+- `apps/api/test/http/controllers/auth.sign-in-errors.test.ts` (Postgres, the real app) — a failed password hash during an
   editor's or a visitor's sign-in recorded as a 500; a full line of visitors' hashes as a 503 `UNAVAILABLE`.
-- `apps/api/src/http/errors.test.ts` (Postgres, the real app) — a 500 recorded with request id, method and path but no
+- `apps/api/test/http/errors.test.ts` (Postgres, the real app) — a 500 recorded with request id, method and path but no
   body, query string, cookie or IP; a permission refusal counted in its hour (the clock pinned mid-hour) and not
   recorded as an error; a plugin's refusal counted for the plugin, whatever context its route set, never for an
   account; both answered at once
   while the log hangs; the site endpoint refusing a missing or other origin, too large, malformed or invalid reports,
   and the 31st report from one address; the admin routes refusing a request without a session.
-- `apps/api/src/bootstrap/capture.test.ts` (Postgres, a real runtime, its plugins stubbed so the real loader never
+- `apps/api/test/bootstrap/capture.test.ts` (Postgres, a real runtime, its plugins stubbed so the real loader never
   runs: one report, one row) — a plugin hook that throws recorded as `hook`;
   an `onErrorReported` handler that throws recorded nothing (no loop); a job that throws recorded as `job` with its
   plugin; a sandbox crash recorded as `sandbox`; an unhandled rejection recorded and then exit code 1, also when the
   log does not answer.
-- `apps/api/src/sandbox/host.test.ts` — a plugin process killed from outside is recorded as `sandbox`; the watchdog's
+- `apps/api/test/sandbox/host.test.ts` — a plugin process killed from outside is recorded as `sandbox`; the watchdog's
   stop is not.
-- `packages/client/src/errors.test.ts` — `reportErrors` off outside a browser and with `enabled: false`; the path only,
+- `packages/client/test/errors.test.ts` — `reportErrors` off outside a browser and with `enabled: false`; the path only,
   no credentials, each error once, at most `maxPerPage`; stopping.
 - `e2e/tests/errors.spec.ts` — a site error on the Errors screen with its path only, details, resolve, reopen on
   recurrence, axe on the screen and the details; an editor without the screen and refused by its routes, a failed

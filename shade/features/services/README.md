@@ -113,7 +113,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
 
 ## Tests
 
-- `shade/features/services/server/services.test.ts` (Postgres): the actions stay with admins (refused for an editor,
+- `shade/test/features/services/server/services.test.ts` (Postgres): the actions stay with admins (refused for an editor,
   a custom role, an AI account, a plugin's, the system's and a service's own actor; never assignable, never a
   plugin's, never MCP's); a declaration's shape, ports and uses checked, each problem by itself; registering as
   pending, audited, no token; approving only with the name typed and the password with a second factor, five tries;
@@ -122,7 +122,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   and a new declaration waiting again; the token ending with its owner's account; the declaration handed to the host
   as trusted when approved (without a token in the answer) and taken off when revoked, and an approval that stands
   when the host is down.
-- `shade/features/services/server/host.test.ts` (Postgres, the memory host): without a host, approved but never run or
+- `shade/test/features/services/server/host.test.ts` (Postgres, the memory host): without a host, approved but never run or
   called; started (registered first) and stopped, audited, admins only, a host that doesn't answer a state on the
   screen and UNAVAILABLE for a change; revoked and taken off later when the host was down; personal data without a
   port refused; calls through the host as a `Response`, with the rules on path, headers, body and time and the host's
@@ -133,15 +133,15 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   token, revoking ending it, audited by prefix only; a start refused when the approving admin is gone, and no token
   kept for a service revoked while it starts; logs and metrics for admins, with the host's errors; an erase asking
   the service first, stopping before SHADE deletes anything when it fails, and finishing when asked again.
-- `shade/plugin-sdk/testing-services.test.ts`: `fakeServiceHost` answering a plugin's calls as the test chose, its
+- `shade/plugin-sdk/test/testing.services.test.ts`: `fakeServiceHost` answering a plugin's calls as the test chose, its
   capability still in charge, and an echo by default.
-- `apps/api/src/orchestrators/host.test.ts`: the adapter's requests with the token (the service's token in the
+- `apps/api/test/orchestrators/host.test.ts`: the adapter's requests with the token (the service's token in the
   start's body only), logs and metrics, and its errors.
-- `apps/api/src/config.test.ts`: `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN`, both or neither.
+- `apps/api/test/config.test.ts`: `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN`, both or neither.
 - `apps/api/test/sweep/access-table.ts`: the eleven routes, admins only.
 - `shade/test/contract/service-access.ts`: each service checks its permission first.
-- `shade/features/errors/server/alerts.test.ts`: the `services` rule, throttled like the others.
-- `shade/kernel/plugins/loader.test.ts`: `services.*` is never a plugin's.
+- `shade/test/features/errors/server/alerts.test.ts`: the `services` rule, throttled like the others.
+- `shade/test/kernel/plugins/loader.test.ts`: `services.*` is never a plugin's.
 - `e2e/tests/services.spec.ts`: a declaration that is not JSON and one with a forbidden use refused with the reason;
   a pasted declaration waiting; the dialog asking for a passkey first; approved with the password, a passkey and the
   name; no token shown, since the instance has a host; on the host (a stand-in, `e2e/fake-host.ts`, which every

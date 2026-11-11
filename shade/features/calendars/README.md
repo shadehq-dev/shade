@@ -47,16 +47,16 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 
 ## Tests
 
-- `shade/features/calendars/server/calendars.test.ts` (Postgres integration): a calendar is created once and is
+- `shade/test/features/calendars/server/calendars.test.ts` (Postgres integration): a calendar is created once and is
   closed until it gets hours; impossible hours are refused; slots follow the week minus closed days, notice and
   horizon, across the October clock change; places are reserved until a slot is full and freed when canceled; five
   concurrent requests for the last place give exactly one booking; closed, off-grid, too-soon and too-far times are
   refused with CONFLICT; hours follow the site's time zone; overlapping periods are refused, stored overlaps give
   each time once, past closed days are dropped; another plugin's calendar or booking is refused; a reservation in a
   plugin's failed transaction is gone.
-- `shade/kernel/time.test.ts` (unit): Amsterdam times in summer and winter, both clock changes,
+- `shade/test/kernel/time.test.ts` (unit): Amsterdam times in summer and winter, both clock changes,
   weekdays and adding days across months.
-- `plugins/appointments/server/service.test.ts`: booking takes the time (a second booking of a full slot is
+- `shade-plugin-appointments` `test/server/service.test.ts`: booking takes the time (a second booking of a full slot is
   CONFLICT), cancelling frees it.
 - `plugins/appointments/e2e/appointments.spec.ts` (Playwright): opens every day in the **Opening hours** editor, sets the
   notice to 0, saves, books through the public route and cancels the booking in the admin; overlapping periods are

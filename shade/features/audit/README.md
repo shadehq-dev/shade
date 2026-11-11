@@ -53,9 +53,9 @@ put
 
 Postgres integration tests, and one Playwright test:
 
-- the website plugin's `server/redirects.test.ts` (it was core's `pages.test.ts`) — rename redirects under their own action and
+- the website plugin's (`shade-plugin-website`) `test/server/redirects.test.ts` (it was core's `pages.test.ts`) — rename redirects under their own action and
   target; the day filters, the list of recorded actions, a malformed action refused; the publish note.
-- `plugins/commerce/server/service.test.ts` — an expired order recorded by the schedule.
+- `shade-plugin-commerce` `test/server/service.test.ts` — an expired order recorded by the schedule.
 - `e2e/tests/audit.spec.ts` — the screen's person, action and day filters.
 - `shade/test/features/audit/server/export.test.ts` — the CSV cell rule and quoting, the fields' order, the export's
   days, every entry read once across pages with ties in the same microsecond.
@@ -63,20 +63,20 @@ Postgres integration tests, and one Playwright test:
   its audit entry (count, size, SHA-256, filters, IP only hashed), the export's own entry left out of its file, one at
   a time, ten a day; `apps/api/test/http/controllers/team.audit-export.test.ts` — the routes and their headers;
   `e2e/tests/audit-export.spec.ts` — the dialog, the hash checked in the browser.
-- `shade/features/team/server/team.test.ts` — sign-in audited once with the user as actor, its IP only hashed;
+- `shade/test/features/team/server/team.test.ts` — sign-in audited once with the user as actor, its IP only hashed;
   sign-out audited once with the user's name; `team.manage` entries never contain the password; editors get FORBIDDEN
   on `listAudit`; filters (`via: 'cli'`, search), system actor stored as `actorId: null, actorName: 'CLI'`,
   newest/oldest order.
-- `shade/features/team/server/two-factor.test.ts` — `Turned on two-factor` recorded as `team.security`.
-- `shade/plugin-sdk/content.test.ts` and `apps/api/src/routes/plugin-actor.test.ts` — a plugin's writes through the
+- `shade/test/features/team/server/team.two-factor.test.ts` — `Turned on two-factor` recorded as `team.security`.
+- `shade/plugin-sdk/test/server.content.test.ts` and `apps/api/test/http/controllers/plugins.actor.test.ts` — a plugin's writes through the
   content services, from its routes, its job and another plugin's hooks, recorded with no actor id, the name
   `plugin:<name>` and `actorPlugin`.
-- `shade/features/team/server/team.test.ts` — no account can be named `plugin:…`, and an actor merely named so is
+- `shade/test/features/team/server/team.test.ts` — no account can be named `plugin:…`, and an actor merely named so is
   recorded with `actorPlugin` null.
-- `shade/features/ai/server/mcp/tools.test.ts` — four AI page edits give four entries with the ai user as actor and
+- `shade/test/features/ai/server/mcp/tools.test.ts` — four AI page edits give four entries with the ai user as actor and
   `via: 'mcp'`.
-- `shade/features/plugin-manager/server/plugins.test.ts` — `plugins.enable` / `plugins.disable` entries in order.
-- `plugins/appointments/server/turn-off.test.ts` — `plugins.export`, `plugins.uninstall`,
+- `shade/test/features/plugin-manager/server/plugins.test.ts` — `plugins.enable` / `plugins.disable` entries in order.
+- `shade-plugin-appointments` `test/server/turn-off.test.ts` — `plugins.export`, `plugins.uninstall`,
   `plugins.backup.download` and `plugins.backup.delete` are recorded.
 
 Most other actions in the tables above have no test asserting their audit entry.

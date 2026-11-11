@@ -32,21 +32,21 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
 
 ## Tests
 
-- `shade/features/entries/shared/zod.test.ts`: defaults in drafts, required only when publishing, formats in every
+- `shade/test/features/entries/shared/zod.test.ts`: defaults in drafts, required only when publishing, formats in every
   mode, unknown keys, trimming, repeater limits, duplicate relation ids, patch mode, an empty required rich text or
   slug (and the home page's empty slug).
-- `shade/features/entries/shared/registry.test.ts`: names and clashes, relations, which kinds may be translatable,
+- `shade/test/features/entries/shared/registry.test.ts`: names and clashes, relations, which kinds may be translatable,
   title/slug fields, a json field's check name, `required`, default and `valueType`, `required` on groups and toggles, invalid defaults.
-- `shade/features/entries/server/generate/plan.test.ts`: the column mapping of every kind, a json field's column and declared type, child and join tables,
+- `shade/test/features/entries/server/generate/plan.test.ts`: the column mapping of every kind, a json field's column and declared type, child and join tables,
   versions tables, identifier lengths.
-- `shade/features/entries/server/mapping.test.ts`: row ↔ data round trips per kind (numeric as string, timestamps).
-- `shade/features/entries/server/collections.test.ts` (Postgres): drafts vs publish, a json field stored as its check
+- `shade/test/features/entries/server/mapping.test.ts`: row ↔ data round trips per kind (numeric as string, timestamps).
+- `shade/test/features/entries/server/collections.test.ts` (Postgres): drafts vs publish, a json field stored as its check
   gives it back, unique conflicts, filters, nested repeaters and links, references and alt text, media of the wrong
   kind (fields; a json field takes any), select options.
-- `shade/features/entries/server/field-checks.test.ts` (Postgres): the json field's checks at every save and
+- `shade/test/features/entries/server/field-checks.test.ts` (Postgres): the json field's checks at every save and
   publish; item templates and the visual editor need one the plugin checks itself.
-- `shade/features/entries/shared/infer.test.ts`: entry data typed from the fields, a json field's by its `valueType`.
-- `shade/features/entries/shared/translation.test.ts`, `shade/features/entries/server/translations.test.ts`:
+- `shade/test/features/entries/shared/infer.test.ts`: entry data typed from the fields, a json field's by its `valueType`.
+- `shade/test/features/entries/shared/translation.test.ts`, `shade/test/features/entries/server/translations.test.ts`:
   translatable fields and repeater items per language.
 - Playwright: `e2e/tests/entries.spec.ts` (footer entry form), `e2e/tests/media.spec.ts` (a PDF kept as a document), `e2e/tests/forms.spec.ts` (`showIf` in a repeater item, removing below `min`).
 - `shade/test/fields/money/shared.test.ts`: whole cents, euros to cents and back, amounts in the admin language.

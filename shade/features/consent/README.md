@@ -19,9 +19,9 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
 
 ## Tests
 
-- `packages/astro/src/site/consent-store.test.ts`: a choice is kept; a new category asks again; broken data
+- `packages/astro/test/site/consent-store.test.ts`: a choice is kept; a new category asks again; broken data
   is ignored; grants for categories that are gone are dropped.
-- `shade/kernel/plugins/loader.test.ts`: invalid and duplicate categories are refused; the site gets the
+- `shade/test/kernel/plugins/loader.test.ts`: invalid and duplicate categories are refused; the site gets the
   categories of plugins that are on, in the page's language, and none when the plugin is off.
 - `site/e2e/site.spec.ts`, "consent banner: …": the banner asks with nothing ticked; saving a choice sends
   `shade:consent` and stores it in the browser only; the next page does not ask again and `shadeConsent.has` is true;

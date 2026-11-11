@@ -65,25 +65,25 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 - Decision 0047: `shade/test/features/webhooks/server/webhooks.test.ts` (a delivery waits while its host's breaker is
   open: queued, not counted, nothing in the error log or the plugin's health).
 
-- `shade/features/webhooks/server/events.test.ts` (Postgres): a listener hears an event after the sender's change
+- `shade/test/features/webhooks/server/events.test.ts` (Postgres): a listener hears an event after the sender's change
   commits, as itself, with the sender's data only (not one that rolled back, not one it does not listen to); it is
   quiet while off; past its last try it is in the error log as its own; a listener of its own events, one without the
   capability, and odd listeners are refused.
 
 - `webhooks.test.ts` also: a try cut off and claimed again, finishing late, does not overwrite the second try's `delivered`.
-- `shade/features/webhooks/server/signing.test.ts`: the Standard Webhooks spec's own example signature; a secret of
+- `shade/test/features/webhooks/server/signing.test.ts`: the Standard Webhooks spec's own example signature; a secret of
   32 random bytes; each try's id, timestamp and signature.
-- `shade/features/webhooks/server/webhooks.test.ts` (Postgres): the events of the plugins that are on, addresses only
+- `shade/test/features/webhooks/server/webhooks.test.ts` (Postgres): the events of the plugins that are on, addresses only
   for admins, https and known events only; a secret shown once and sealed, changes audited; an event sent with its
   change (none when it rolls back), only from a plugin's own context with the capability, signed so the receiver's
   check passes, logged as delivered; six tries, failed after the last, counted for the plugin's health, sent again;
   never into the server's own network; deliveries that name a person found and erased, and gone with their address.
-- `shade/features/plugin-manager/server/health.test.ts`, `shade/kernel/plugins/capabilities.test.ts`: the health
+- `shade/test/features/plugin-manager/server/health.test.ts`, `shade/test/kernel/plugins/capabilities.test.ts`: the health
   problem and the capability's parameters.
 - `e2e/tests/webhooks.spec.ts`: an address added for `lead-probe.lead.received` (core's fixture plugin sends it for
   each submission it takes), its secret shown once, axe; a submission's event tried six times at a host that doesn't
   exist, shown as not delivered with why, sent again; the address removed.
-- The shop's events: `shade-plugin-commerce` `server/service.test.ts`, "tells other systems about its orders".
+- The shop's events: `shade-plugin-commerce` `test/server/service.test.ts`, "tells other systems about its orders".
 
 ## Behaviour in detail
 

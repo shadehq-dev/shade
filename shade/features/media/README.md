@@ -63,35 +63,35 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - Decision 0047: `shade/test/features/media/server/files/s3.test.ts` (three attempts count as one failure; open, it
   calls no more; backups keep a breaker of their own).
 
-- `shade/features/media/server/media.test.ts` (Postgres integration): upload with sniffed type, stripped metadata
+- `shade/test/features/media/server/media.test.ts` (Postgres integration): upload with sniffed type, stripped metadata
   and variants; refusal of disallowed files whatever they claim; PDFs as documents; list filters; AI may only
   change alt text; alt text per language; usage (fields, trees, settings, published-only), delete guard and
   rebuild on live changes; delete removes every stored file.
-- `shade/features/media/server/svg.test.ts`: the SVG corpus: Figma, Illustrator (current and legacy), Sketch and a
+- `shade/test/features/media/server/svg.test.ts`: the SVG corpus: Figma, Illustrator (current and legacy), Sketch and a
   hand-written logo pass with their sizes; over a hundred hostile files are refused for their reason (scripts in any
   case or prefix, event attributes, foreignObject, embedded documents, outside links, `url()` and `@import`,
   `javascript:` and `data:` however written, animations of links and events, DOCTYPE, XXE and billion laughs,
   processing instructions, UTF-16 and other encodings, malformed XML, CDATA and entity tricks, other namespaces,
   CSS escapes, sizes); every reason has an English and a Dutch text; sharp never reads an SVG.
-- `apps/api/src/http/controllers/uploads.test.ts`: `/uploads` serves an SVG with `SVG_CSP` and `nosniff`, keeps the
+- `apps/api/test/http/middleware/uploads.test.ts`: `/uploads` serves an SVG with `SVG_CSP` and `nosniff`, keeps the
   other kinds' headers and serves no other files.
-- `shade/features/media/server/images.test.ts`: type sniffing and EXIF orientation, non-images, metadata
+- `shade/test/features/media/server/images.test.ts`: type sniffing and EXIF orientation, non-images, metadata
   stripping, GIF animation kept, variants without upscaling.
-- `shade/features/media/server/files/local.test.ts`: key safety (path traversal), write/read/delete, tidy
+- `shade/test/features/media/server/files/local.test.ts`: key safety (path traversal), write/read/delete, tidy
   folders, URLs.
-- `shade/features/media/server/files/s3.test.ts`: against an in-memory S3 (signing, path-style and
+- `shade/test/features/media/server/files/s3.test.ts`: against an in-memory S3 (signing, path-style and
   virtual-host addressing, prefix, cache header, errors without credentials); against a real server when
   `SHADE_TEST_S3_ENDPOINT` is set (not in CI).
-- `packages/astro/src/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
+- `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
   a missing file fails the build.
-- `shade/features/media/server/media.test.ts`: alt text per language.
+- `shade/test/features/media/server/media.test.ts`: alt text per language.
 - `e2e/tests/media.spec.ts` (Playwright): upload an image and set alt text in two languages; upload a PDF,
   filter on *Documents (PDF)* and see it kept as a document.
 - `media.test.ts` also: *Missing alt text* counts a missing translation; a file the storage would not delete is
   remembered and deleted by `deleteOrphanedFiles` once the storage works again.
 - `collections.test.ts` (Postgres): a PDF in an image field or as a tree's image is
   refused.
-- `packages/astro/src/integrations/static-media.test.ts`: files kept from an earlier build (`cacheDir`) are copied, not
+- `packages/astro/test/integrations/static-media.test.ts`: files kept from an earlier build (`cacheDir`) are copied, not
   downloaded again.
 - `e2e/tests/media.spec.ts` also: the upload text, and a PDF's details without image facts; the list view and sort
   (remembered after a reload), replacing a file (same id and alt text, new storage key) and cropping it.
@@ -100,7 +100,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   that item).
 - `media.test.ts` also: an SVG stored byte for byte with its size, no variants, alt text needed, never cropped,
   replaced by a photo and back; a hostile one refused by key with its name and line, nothing stored. `s3.test.ts`: an
-  SVG gets `Content-Disposition: attachment`. `packages/astro/src/static-host/files.test.ts`: `_headers` gives
+  SVG gets `Content-Disposition: attachment`. `packages/astro/test/static-host/files.test.ts`: `_headers` gives
   `/media/*.svg` the SVG policy.
 - `shade/test/features/media/admin/utils/media-library.test.ts`: a remembered view or tile size is read back;
   nothing stored, an unknown value or blocked storage gives the default.

@@ -51,7 +51,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     covering it. Loaded with every feature part (`shade/exports/manifest-parts.ts`).
   - `server/users.sql.ts`: the tables `users`, `user_sessions`, `user_accounts`, `user_verifications` and
     `user_memberships` (renamed from `visitors` and `visitor_*` by migration `0011_users_team_and_users_renamed`,
-    tested by `shade/kernel/db/rename-migration.test.ts`).
+    tested by `shade/test/migrations/rename-migration.test.ts`).
   - `admin/pages/users.vue` (the Users screen, route `/users`), `admin/components/UserRolesModal.vue`,
     `admin/locales/{en,nl}.json`.
 - **Runtime**: `apps/api/src/bootstrap/runtime.ts` creates the user auth lazily with `APP_SECRET`,
@@ -161,16 +161,16 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
 
 ## Tests
 
-- User roles (decision 0011): `features/users/server/manifest.test.ts` (the manifest's checks and consent
+- User roles (decision 0011): `shade/test/features/users/server/manifest.test.ts` (the manifest's checks and consent
   lines), `roles.test.ts` (admins giving and taking, scopes, a keeper's rules, the SDK's refusals, what each plugin
   sees, `inScope`, the alert, personal data, uninstalling, another plugin's hook in a user's request),
-  `apps/api/src/routes/plugin-user-roles.test.ts` (the dispatcher: 403 before the handler, a removed member's old
-  session, giving through a route, shared roles), `plugin-manager/server/packages.test.ts` (the consent asks again),
-  `plugin-sdk/tools/package.test.ts` (`shade-plugin build` refuses shipped code that imports the testing entry),
-  `apps/api/src/plugin-modules.test.ts` (a server package's `import()` of it fails), `errors/server/alerts.test.ts`, and the browser
+  `apps/api/test/http/controllers/plugins.user-roles.test.ts` (the dispatcher: 403 before the handler, a removed member's old
+  session, giving through a route, shared roles), `shade/test/features/plugin-manager/server/packages.test.ts` (the consent asks again),
+  `shade/plugin-sdk/test/tools/package.test.ts` (`shade-plugin build` refuses shipped code that imports the testing entry),
+  `apps/api/test/plugins/plugin-modules.test.ts` (a server package's `import()` of it fails), `shade/test/features/errors/server/alerts.test.ts`, and the browser
   test `e2e/tests/user-roles.spec.ts` (the Roles dialog, the route following at once).
 
-- `shade/features/users/server/users.test.ts` (Postgres integration):
+- `shade/test/features/users/server/users.test.ts` (Postgres integration):
   - sign-up sends a confirmation email whose link is the page signed up on, without a query, with `#confirm=` only
     in its fragment (checked to fail with `?confirm=`); an unconfirmed
     user cannot sign in; Better Auth's `verify-email` answers 404 and a wrong password is refused; the token with
@@ -197,7 +197,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   - a user's session does not verify as a team member's, also with the cookie renamed to `shade.session_token`;
   - switching on is refused without email (CONFLICT) and for editors (FORBIDDEN); listing with search; deleting,
     and NOT_FOUND on a second delete.
-- `apps/api/src/routes/user-confirm.test.ts` (Postgres, the real app): a stranger who signed up with someone
+- `apps/api/test/flows/user-confirm.test.ts` (Postgres, the real app): a stranger who signed up with someone
   else's address gets 404 for every spelling of `verify-email` and no cookie, is refused at sign-in and gets 401 from
   `/account/data`; `/account/confirm` answers 401 for another password and 200 with the cookie for the right one,
   after which `/account/data` answers; 403 from another origin or `Sec-Fetch-Site: cross-site`, 422 for bad input,
@@ -205,14 +205,14 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   any number of addresses; and the whole flow from the email as SHADE writes it (`sendUserMail`, caught by the
   email driver in the context's `mail`): sign-up, the one link in the email (the site's `/account`, the token in its
   fragment), `/account/confirm` refusing a wrong password and confirming and signing in with the right one, audited.
-- `apps/api/src/routes/user-reset.test.ts` (Postgres, the real app, emails as SHADE writes them): the reset
+- `apps/api/test/flows/user-reset.test.ts` (Postgres, the real app, emails as SHADE writes them): the reset
   email's one link is the site's `/account` with the token only in its fragment; Better Auth's reset redirect
   answers 404 in any spelling, without a `Location`; the token posted in the body resets once, and only the new
   password signs in. `POST /api/users/:id/password-link` with an admin's session asks Better Auth for the site's
   own `/account` (`redirectTo`), sends the fragment link, and the reset works (audited `users.password-link`);
   403 for an editor without `settings.update`, 404 for an unknown user, 401 without a session, sending nothing.
   Checked to fail without `resetLink` and, for the 404, without both the hook and the route's check.
-- `apps/api/src/routes/auth-limits.test.ts` (Postgres and Valkey): per user account, 20 sign-ins from 21 different /64s (the
+- `apps/api/test/http/middleware/protection.auth-limits.test.ts` (Postgres and Valkey): per user account, 20 sign-ins from 21 different /64s (the
   21st refused, also in another spelling of the address), 3 sign-up and confirmation emails an hour together, 3 reset
   links an hour of their own (still sent once the sign-up and confirmation budget is spent; checked to fail with the
   shared budget), 422 without an address, other accounts unaffected (see [Request
@@ -234,18 +234,18 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   `/reset-password#reset=…` shows the reset form, takes the fragment off the address bar, keeps the token out of the
   page and posts it in the body (an unknown token: "no longer works"), and `/account?token=…` loses its query at
   once. `e2e/site-server.ts` seeds accounts on and one confirmed user.
-- `packages/render/src/account.test.ts`: the account action's client (only SHADE's routes, the cookie, each answer
+- `packages/render/test/account.test.ts`: the account action's client (only SHADE's routes, the cookie, each answer
   as a status, the link's token off the address bar and only for its step, name and email only).
 - `site/e2e/a11y.spec.ts`: `/account`, `/sign-up` and `/reset-password` meet WCAG 2.1 AA.
-- `apps/api/src/bootstrap/app.test.ts`: the admin role does not serve the user API; CORS preflight for user
+- `apps/api/test/bootstrap/app.test.ts`: the admin role does not serve the user API; CORS preflight for user
   routes only from the site origin.
 - `users.test.ts` also: a user deletes their own account (with the password once the sign-in is older than an
   hour), audited without the address.
-- `apps/api/src/bootstrap/app.test.ts`: the start-up warning when users' links would not go to the site.
-- `apps/api/src/http/controllers/sign-in-errors.test.ts` (Postgres, the real app): a user's sign-in whose password
+- `apps/api/test/bootstrap/app.test.ts`: the start-up warning when users' links would not go to the site.
+- `apps/api/test/http/controllers/auth.sign-in-errors.test.ts` (Postgres, the real app): a user's sign-in whose password
   hash fails answers 500 and is in the error log, a wrong password stays Better Auth's 401; with the users' line
   full, 503 `UNAVAILABLE` in the error log while a team member still signs in.
-- `apps/api/src/routes/plugin-user-routes.test.ts` (Postgres, the real app with core's `user-probe` fixture):
+- `apps/api/test/http/controllers/plugins.user-routes.test.ts` (Postgres, the real app with core's `user-probe` fixture):
   the handler gets `request.user` and no actor; 401 without a session, with a forged cookie, with an unconfirmed
   address and while accounts are off; 403 for a change from another origin, `null` or none, before anything is
   written; each user only their own notes (another's is not found), audited without an actor; a user route
@@ -253,10 +253,10 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   the route's own limit, another user unaffected; idempotency keys per user; credentialed CORS for the site's
   origin only, not for other frontends; the routes in the OpenAPI document; the notes in the user's own data and
   erased with the account.
-- `shade/kernel/plugins/loader.test.ts`: public routes need a rate limit, `key: 'user'` only on user routes,
+- `shade/test/kernel/plugins/loader.test.ts`: public routes need a rate limit, `key: 'user'` only on user routes,
   unknown auth modes and user webhooks refused, a user column without an erasing personal data source refused
   (a `keepReason` source is not enough), untrusted plugins' user routes refused.
-- `packages/client/src/user.test.ts`: `callUserRoute` sends credentials, JSON and an idempotency key, throws
+- `packages/client/test/user.test.ts`: `callUserRoute` sends credentials, JSON and an idempotency key, throws
   `ShadeApiError` for a refusal, and refuses a path that would leave the plugin's routes (`..`, `%2e%2e`).
 - `e2e/tests/user-routes.spec.ts` (Playwright, the built API with `user-probe` installed as a signed package by
   `e2e/server.ts`): a user signs up, is confirmed, signs in and keeps notes; another origin is refused; the notes
