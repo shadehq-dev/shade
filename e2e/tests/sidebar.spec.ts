@@ -1,20 +1,40 @@
 import { expect, test } from '../test.ts'
 
-// The sidebar on a laptop screen (frontend plan step 6): Admin is a group that starts closed, every screen stays
-// reachable, and the group of the current screen opens by itself.
-test('the sidebar fits a laptop screen and reaches every screen', async ({ page }) => {
+// Two places (navigation rework N1): work in the main sidebar, and the settings area with a menu of its own, reached by
+// one Settings link at the foot and left by "Back to work". Every screen stays reachable on a laptop screen.
+test('the sidebar holds daily work, and the settings area its own menu', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/')
   const sidebar = page.locator('#dashboard-sidebar-default')
-  await expect(sidebar.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0)
+  // Work: the inbox, the content, the plugins' pages; no admin screens, no "Extensions", no AI changes of its own.
+  await expect(sidebar.getByRole('link', { name: 'Form submissions' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Reviews' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'AI changes' })).toHaveCount(0)
+  await expect(sidebar.getByRole('link', { name: 'Audit log' })).toHaveCount(0)
+  await expect(sidebar.getByText('Extensions')).toHaveCount(0)
   // The footer (the account) stays on the screen.
   await expect(sidebar.locator('[data-slot="footer"]')).toBeInViewport()
 
-  await sidebar.getByRole('button', { name: 'Admin', exact: true }).click()
-  await sidebar.getByRole('link', { name: 'Settings', exact: true }).click()
+  // Settings opens the settings area: its groups, and back.
+  await sidebar.getByTestId('settings-link').getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
+  const menu = page.getByTestId('settings-nav')
+  for (const group of ['Site', 'People', 'Connections', 'Plugins', 'Records']) await expect(menu.getByText(group, { exact: true }).first()).toBeVisible()
+  await menu.getByRole('link', { name: 'Audit log' }).click()
+  await expect(page).toHaveURL(/\/audit$/)
+  await expect(page.getByTestId('settings-nav')).toBeVisible()
+  await page.getByTestId('settings-nav').getByRole('link', { name: 'Back to work' }).click()
+  await expect(page.getByTestId('work-nav')).toBeVisible()
 
-  // Opened directly, a screen's group is open.
-  await page.goto('/audit')
-  await expect(sidebar.getByRole('link', { name: 'Audit log', exact: true })).toBeVisible()
+  // Opened directly, a settings screen shows the settings menu.
+  await page.goto('/team')
+  await expect(page.getByTestId('settings-nav').getByRole('link', { name: 'Team', exact: true })).toBeVisible()
+})
+
+test('Reviews and AI changes are one queue in two tabs', async ({ page }) => {
+  await page.goto('/reviews')
+  const tabs = page.getByTestId('review-tabs')
+  await tabs.getByRole('link', { name: 'AI changes' }).click()
+  await expect(page).toHaveURL(/\/ai-changes$/)
+  await expect(page.getByTestId('review-tabs').getByRole('link', { name: 'Reviews' })).toBeVisible()
 })

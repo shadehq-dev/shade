@@ -34,9 +34,14 @@ export interface PluginSidebarEntry<N extends string = string> {
   requires: PluginAction<N> | Action
   /** Badge endpoint (plugin route path) returning `{ count }`, e.g. unread submissions. */
   badge?: string
+  /**
+   * Where the entry shows (navigation rework N1): `work` (the default), the main sidebar under the plugin's own title;
+   * `settings`, the settings area's Plugins group, for configuring the plugin.
+   */
+  area?: 'work' | 'settings'
 }
 
-/** The plugin's own sidebar group (decision 0009), placed after core's groups, instead of "Extensions". */
+/** The title of the plugin's group in the main sidebar (decision 0009); without one, the plugin's own title. */
 export interface PluginSidebarGroup {
   /** Translation key from the plugin's admin texts, or plain text. */
   label: string
@@ -93,7 +98,7 @@ export interface PluginAdmin<N extends string = string> {
    * relative to the plugin's folder, e.g. `src/admin/locales`. Keys start with the plugin name.
    */
   locales?: string
-  /** Sidebar entries, in "Extensions"; or in a group of the plugin's own: `{ group, entries }`. */
+  /** Sidebar entries, under the plugin's title; or in a group named and iconed its own way: `{ group, entries }`. */
   sidebar?: PluginSidebarEntry<N>[] | { group: PluginSidebarGroup, entries: PluginSidebarEntry<N>[] }
   widgets?: PluginWidget<N>[]
   panels?: PluginPanel<N>[]
@@ -123,7 +128,7 @@ const Icon = z.string().max(100).regex(/^i-[a-z0-9]+(-[a-z0-9]+)*$/, 'must be an
 const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-]+\/)*(?!\.{1,2}\/?$)[\w.@-]+\/?$/, 'must be a folder inside the plugin\'s folder')
 
 // Their paths are checked with the plugin's name (`adminPathProblem`, server/manifest.ts).
-const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional() })
+const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional(), area: z.enum(['work', 'settings']).optional() })
 
 /**
  * The `admin` part as a manifest written in plain JavaScript must have it. Strict at every level: a key SHADE doesn't
@@ -166,7 +171,7 @@ export function sidebarEntriesOf<N extends string>(admin: PluginAdmin<N> | undef
   return Array.isArray(sidebar) ? sidebar : sidebar.entries
 }
 
-/** The plugin's own sidebar group, or null when its entries go in "Extensions". */
+/** The plugin's own sidebar group, or null when its entries go under the plugin's title. */
 export function sidebarGroupOf(admin: PluginAdmin | undefined): { label: string, icon: string } | null {
   const sidebar = admin?.sidebar
   if (!sidebar || Array.isArray(sidebar)) return null

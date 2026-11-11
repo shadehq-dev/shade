@@ -4,9 +4,17 @@
  * the signed-in editor may use.
  */
 export interface AdminNavEntry {
-  /** `content` is what editors use every day; `admin` is running the instance, in the Admin group. */
-  section: 'content' | 'admin'
-  /** Its place in its section, lowest first. In `content`, the collections come at 50: below that before them, above after. */
+  /**
+   * Where it is (navigation rework N1): `work`, the main sidebar, what editors use every day; `settings`, the settings
+   * area, running the instance, with a menu of its own.
+   */
+  area: 'work' | 'settings'
+  /**
+   * Its group in that area. Work: `inbox` (what waits, with counts) or `content` (after the collections). Settings:
+   * `site`, `people`, `connections`, `plugins` or `records` (`SETTINGS_GROUPS`).
+   */
+  group: WorkGroup | SettingsGroup
+  /** Its place in its group, lowest first. */
   order: number
   /** A translation key. */
   label: string
@@ -18,7 +26,14 @@ export interface AdminNavEntry {
   badge?: string
   /** A keyboard shortcut to the screen, `g` then a letter: `g-m`. */
   shortcut?: string
+  /** `false`: reached another way (a tab of another screen), only in search. */
+  inSidebar?: boolean
 }
+
+export type WorkGroup = 'inbox' | 'content'
+/** The settings area's groups, in the order its menu shows them. */
+export const SETTINGS_GROUPS = ['site', 'people', 'connections', 'plugins', 'records'] as const
+export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]
 
 /** A feature's sidebar entries, typed. */
 export const defineAdminNav = (entries: AdminNavEntry[]): AdminNavEntry[] => entries

@@ -82,7 +82,6 @@
       "aiChanges": "AI-wijzigingen",
       "collections": "Collecties",
       "content": "Inhoud",
-      "admin": "Beheer",
       "plugins": "Plugins",
       "services": "Diensten",
       "email": "E-mail",
@@ -95,7 +94,18 @@
       "privacy": "Persoonsgegevens",
       "audit": "Auditlog",
       "errors": "Fouten",
-      "extensions": "Uitbreidingen"
+      "general": "Algemeen",
+      "inbox": "Inbox",
+      "settingsArea": "Instellingen",
+      "backToWork": "Terug naar het werk",
+      "groups": {
+        "site": "Site",
+        "people": "Mensen",
+        "connections": "Koppelingen",
+        "plugins": "Plug-ins",
+        "records": "Registers"
+      },
+      "reviewQueue": "Wachtrijen"
     },
     "dashboard": {
       "title": "Dashboard",
@@ -197,10 +207,6 @@
       "failed": "{name} kon niet worden getoond",
       "failedHelp": "Er ging iets mis in de plugin {plugin}. De rest van dit scherm werkt; de fout staat in het foutenlogboek.",
       "widgets": "Van je plugins"
-    },
-    "settingsTabs": {
-      "site": "Site",
-      "label": "Onderdelen van de instellingen"
     },
     "backgroundWork": {
       "title": "Achtergrondwerk draait niet: geen container met de containerrol worker antwoordt",

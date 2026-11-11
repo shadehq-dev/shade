@@ -82,7 +82,6 @@
       "aiChanges": "AI changes",
       "collections": "Collections",
       "content": "Content",
-      "admin": "Admin",
       "plugins": "Plugins",
       "services": "Services",
       "email": "Email",
@@ -95,7 +94,18 @@
       "privacy": "Personal data",
       "audit": "Audit log",
       "errors": "Errors",
-      "extensions": "Extensions"
+      "general": "General",
+      "inbox": "Inbox",
+      "settingsArea": "Settings",
+      "backToWork": "Back to work",
+      "groups": {
+        "site": "Site",
+        "people": "People",
+        "connections": "Connections",
+        "plugins": "Plugins",
+        "records": "Records"
+      },
+      "reviewQueue": "Review queues"
     },
     "dashboard": {
       "title": "Dashboard",
@@ -197,10 +207,6 @@
       "failed": "{name} could not be shown",
       "failedHelp": "Something in the {plugin} plugin went wrong. The rest of this screen works; the error is in the error log.",
       "widgets": "From your plugins"
-    },
-    "settingsTabs": {
-      "site": "Site",
-      "label": "Settings sections"
     },
     "backgroundWork": {
       "title": "Background work is not running: no worker container answers",

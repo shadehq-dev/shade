@@ -92,6 +92,7 @@ async function revertAiChange(change: AiChange) {
           <UDashboardSidebarCollapse />
         </template>
       </UDashboardNavbar>
+      <ReviewTabs />
     </template>
 
     <template #body>

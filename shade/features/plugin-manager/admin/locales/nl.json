@@ -25,7 +25,8 @@
       "saved": "Instellingen opgeslagen",
       "saveFailed": "De instellingen konden niet worden opgeslagen",
       "secretSaved": "Opgeslagen. Typ een nieuwe waarde om die te vervangen.",
-      "secretRemoved": "Wordt verwijderd als je opslaat."
+      "secretRemoved": "Wordt verwijderd als je opslaat.",
+      "missing": "Er is hier geen plug-in {name}."
     },
     "export": "Gegevens exporteren",
     "turnOff": {

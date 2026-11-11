@@ -4,10 +4,8 @@ import { DEFAULT_SETTINGS, SiteSettings } from '../../shared/settings'
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'settings.read' })
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const { nameOf, reload: reloadLanguages } = useLanguages()
-const route = useRoute()
-const router = useRouter()
 
 useSeoMeta({ title: () => t('settings.settings.title') })
 
@@ -72,24 +70,7 @@ function changes(card: Card): Partial<SiteSettings> {
 }
 const cardDirty = (card: Card) => Object.keys(changes(card)).length > 0
 
-/**
- * The plugins' sections (decision 0009), a tab each after the site's own: plugin configuration, so admins only
- * (`plugins.manage`), whatever else this editor may read here. Without them there are no tabs. The open tab is in the
- * address (`?tab=<plugin>-<section>`).
- */
-const { settings: pluginSections } = usePluginParts()
-const tabs = computed(() => [
-  { label: t('app.settingsTabs.site'), value: 'site' },
-  ...pluginSections.value.map(section => ({ label: te(section.label) ? t(section.label) : section.label, value: `${section.plugin}-${section.id}` }))
-])
-const tab = computed<string>({
-  get: () => {
-    const asked = String(route.query.tab ?? '')
-    return tabs.value.some(item => item.value === asked) ? asked : 'site'
-  },
-  set: value => void router.replace({ query: { ...route.query, tab: value === 'site' ? undefined : value } })
-})
-const sectionOf = (value: unknown) => pluginSections.value.find(section => `${section.plugin}-${section.id}` === value)
+// The plugins' settings sections (decision 0009) are on each plugin's settings page (navigation rework N1).
 const [DefineSite, ReuseSite] = createReusableTemplate()
 const [DefineCardSave, ReuseCardSave] = createReusableTemplate<{ card: Card }>()
 
@@ -177,9 +158,7 @@ async function saveCard(card: Card) {
                 class="w-full sm:w-80"
               />
             </UFormField>
-            <template #footer>
-              <ReuseCardSave card="site" />
-            </template>
+            <ReuseCardSave card="site" />
           </UPageCard>
 
           <UPageCard :title="t('settings.settings.languages.title')" :description="t('settings.settings.languages.description')" variant="subtle">
@@ -234,9 +213,7 @@ async function saveCard(card: Card) {
                 {{ t('settings.settings.languages.hiddenHelp') }}
               </p>
             </div>
-            <template #footer>
-              <ReuseCardSave card="languages" />
-            </template>
+            <ReuseCardSave card="languages" />
           </UPageCard>
 
           <UPageCard :title="t('settings.settings.seo.title')" variant="subtle">
@@ -252,9 +229,7 @@ async function saveCard(card: Card) {
                 :field="{ kind: 'image', name: 'image', label: t('settings.settings.seo.image'), aspectRatio: '1200/630' }"
               />
             </UFormField>
-            <template #footer>
-              <ReuseCardSave card="seo" />
-            </template>
+            <ReuseCardSave card="seo" />
           </UPageCard>
 
           <UPageCard
@@ -282,9 +257,7 @@ async function saveCard(card: Card) {
                 class="w-full"
               />
             </UFormField>
-            <template #footer>
-              <ReuseCardSave card="translations" />
-            </template>
+            <ReuseCardSave card="translations" />
           </UPageCard>
         </UForm>
 
@@ -299,25 +272,7 @@ async function saveCard(card: Card) {
       </DefineSite>
 
       <AdminPage width="narrow">
-        <UTabs
-          v-if="pluginSections.length"
-          v-model="tab"
-          :items="tabs"
-          variant="link"
-          class="w-full"
-          :ui="{ content: 'flex flex-col gap-6 pt-4' }"
-          data-testid="settings-tabs"
-        >
-          <template #content="{ item }">
-            <ReuseSite v-if="item.value === 'site'" />
-            <PluginPart
-              v-else-if="sectionOf(item.value)"
-              :part="sectionOf(item.value)!"
-              :attrs="{ plugin: sectionOf(item.value)!.plugin }"
-            />
-          </template>
-        </UTabs>
-        <ReuseSite v-else />
+        <ReuseSite />
       </AdminPage>
     </template>
   </UDashboardPanel>

@@ -68,10 +68,13 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await expect(card.getByText('Needs setup')).toBeVisible()
   expect((await page.request.get('/api/v1/user/greeter/greet')).status()).toBe(404)
 
-  await card.getByRole('button', { name: 'Settings' }).click()
-  const settings = page.getByRole('dialog')
+  // Its settings page (navigation rework N1), then back to the Plugins screen.
+  await card.getByRole('link', { name: 'Settings' }).click()
+  const settings = page.getByTestId('plugin-settings-form')
   await settings.getByLabel('Greeting').fill('Hoi')
   await settings.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Settings saved').first()).toBeVisible()
+  await page.goto('/plugins')
   await expect(card.getByText('Needs setup')).toHaveCount(0)
   await card.getByRole('switch', { name: 'greeter on' }).click()
   await expect(card.getByText('On', { exact: true })).toBeVisible()
