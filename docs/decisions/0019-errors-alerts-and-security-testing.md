@@ -196,9 +196,9 @@ What changed against the old records:
    hook, **`onErrorReported`**, fires after an error is stored, unawaited, with the group and whether it is `new`,
    `reopened` or a `repeat`; trusted plugins may listen, untrusted plugins never hear it. The official forwarding plugin
    (`shade-plugin-error-forwarding`, to a self-hosted GlitchTip or Sentry, off by default, site errors only when the
-   client says so) is to be built. *Amended* (11 November 2026, [0033](0033-logs-traces-and-metrics.md) point 5 and its
+   client says so) is built (11 November 2026, 0033 step e). *Amended* (11 November 2026, [0033](0033-logs-traces-and-metrics.md) point 5 and its
    answers): core also sends stored errors itself when `SHADE_ERROR_REPORTING_DSN` is set, and the forwarding plugin, when
-   on, is tried first as the manifest part `errorForwarding`; the core side is built, the plugin is not.
+   on, is tried first as the manifest part `errorForwarding`; both sides are built.
 9. **Security testing built in** (old 0071):
    - **An access-control test of every route** (`apps/api/src/routes/access.test.ts` with `access-table.ts`): the real
      app, both container roles, core's fixture plugins, a signed webhook, an untrusted plugin through the sandbox's

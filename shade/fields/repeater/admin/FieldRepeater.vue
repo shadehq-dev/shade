@@ -5,7 +5,8 @@ type Item = Record<string, unknown>
 
 /**
  * List of items, each edited with the nested `field.fields` via FieldRenderer.
- * - Collapsible items titled by `item[field.itemLabel]` (fallback "Item N"); new items open expanded.
+ * - Collapsible items titled by `item[field.itemLabel]` (a select by its option's label; fallback "Item N"); new items open
+ *   expanded.
  * - Add (each field's empty value), remove, move up/down (drag and drop arrives with the visual editor).
  * - Add is disabled at `field.max`. Remove works below `field.min` too (a draft may be incomplete; `min` is enforced
  *   when publishing), with a hint while there are fewer items.
@@ -25,8 +26,15 @@ const belowMin = computed(() => props.field.min !== undefined && items.value.len
 // Open/closed per item, kept by index (moves swap them along).
 const open = ref<boolean[]>(items.value.map(() => false))
 
+const toLabel = useLabel()
+
 function titleOf(item: Item, index: number): string {
-  const label = props.field.itemLabel ? item[props.field.itemLabel] : undefined
+  const name = props.field.itemLabel
+  const value = name ? item[name] : undefined
+  // A choice is titled by its option's label, not its stored value.
+  const choice = props.field.fields.find(field => field.name === name)
+  const option = choice?.kind === 'select' ? choice.options.find(entry => entry.value === value) : undefined
+  const label = option ? toLabel(option.label) : value
   return typeof label === 'string' && label.trim() ? label : t('app.fields.repeater.item', { number: index + 1 })
 }
 
