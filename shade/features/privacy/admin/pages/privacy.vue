@@ -77,10 +77,7 @@ async function erase() {
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full flex-col gap-6 lg:max-w-2xl">
-        <p class="text-sm text-muted">
-          {{ t('privacy.intro') }}
-        </p>
+      <AdminPage width="narrow" :intro="t('privacy.intro')">
         <form class="flex gap-2" @submit.prevent="search">
           <UInput
             v-model="email"
@@ -121,7 +118,7 @@ async function erase() {
             </div>
           </UPageCard>
         </template>
-      </div>
+      </AdminPage>
     </template>
   </UDashboardPanel>
 </template>

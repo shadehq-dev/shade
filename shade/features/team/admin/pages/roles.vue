@@ -78,10 +78,7 @@ async function remove(role: CustomRole) {
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
-        <p class="text-sm text-muted">
-          {{ t('team.customRoles.intro') }}
-        </p>
+      <AdminPage :intro="t('team.customRoles.intro')">
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <ListEmpty v-else-if="!roles.length" icon="i-lucide-user-cog" :title="t('team.customRoles.none')" />
         <UCard v-for="role in roles" :key="role.key" :data-testid="`role-${role.key}`">
@@ -116,7 +113,7 @@ async function remove(role: CustomRole) {
             />
           </div>
         </UCard>
-      </div>
+      </AdminPage>
 
       <UModal v-model:open="open" :title="editing ? t('team.customRoles.editTitle', { name: editing.name }) : t('team.customRoles.new')" :ui="{ content: 'max-w-2xl' }">
         <template #body>

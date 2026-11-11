@@ -146,7 +146,7 @@ async function destroy() {
     </template>
 
     <template #body>
-      <div v-if="release" class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <AdminPage v-if="release">
         <UAlert
           v-if="release.status === 'published'"
           color="success"
@@ -218,7 +218,7 @@ async function destroy() {
         </section>
 
         <PublishSchedule v-if="manage" inline :target="{ type: 'release', id: release.id }" />
-      </div>
+      </AdminPage>
 
       <UModal v-model:open="editing" :title="t('publishing.releases.edit')">
         <template #body>

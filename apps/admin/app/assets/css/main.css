@@ -36,6 +36,9 @@
   --ui-text: var(--ui-color-neutral-100);
   --ui-text-highlighted: var(--ui-color-neutral-50);
   --ui-primary: white;
+  /* One step more contrast than Nuxt UI's dark defaults (UI review 5e): cards and lines, and the inputs' rings. */
+  --ui-border: var(--ui-color-neutral-700);
+  --ui-border-accented: var(--ui-color-neutral-600);
 }
 
 /*

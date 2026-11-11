@@ -54,7 +54,9 @@ export default defineNuxtConfig({
     tsConfig: {
       compilerOptions: {
         noUncheckedIndexedAccess: true
-      }
+      },
+      // The tests of the app's own code use its auto-imports: checked here, not by scripts/tsconfig.json.
+      include: ['../test/app/**/*']
     }
   },
 

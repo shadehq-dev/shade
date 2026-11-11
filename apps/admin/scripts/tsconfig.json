@@ -4,5 +4,6 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  "include": [".", "../test"]
+  "include": [".", "../test"],
+  "exclude": ["../test/app"]
 }

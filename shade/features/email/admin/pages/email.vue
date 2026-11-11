@@ -129,10 +129,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-2xl flex-col gap-6">
-        <p class="text-sm text-muted">
-          {{ t('email.intro') }}
-        </p>
+      <AdminPage width="narrow" :intro="t('email.intro')">
         <UPageCard :title="t('email.sender')" variant="subtle">
           <fieldset :disabled="readonly" class="flex flex-col gap-4">
             <UFormField :label="t('email.driver')">
@@ -259,7 +256,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
             <ListPager v-model:page="logPage" :total="log.total" :per-page="log.perPage" />
           </template>
         </section>
-      </div>
+      </AdminPage>
     </template>
   </UDashboardPanel>
 </template>

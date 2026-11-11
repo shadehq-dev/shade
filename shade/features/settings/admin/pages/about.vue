@@ -31,7 +31,7 @@ const packages = computed<ThirdPartyLicence[]>(() => {
     </template>
 
     <template #body>
-      <div v-if="about" class="mx-auto flex w-full max-w-3xl flex-col gap-8" data-testid="about">
+      <AdminPage v-if="about" data-testid="about">
         <section class="flex flex-col gap-2">
           <h2 class="text-lg font-semibold text-highlighted">
             {{ t('settings.about.version', { version: about.version }) }}
@@ -89,7 +89,7 @@ const packages = computed<ThirdPartyLicence[]>(() => {
             {{ t('settings.about.noList') }}
           </p>
         </section>
-      </div>
+      </AdminPage>
     </template>
   </UDashboardPanel>
 </template>

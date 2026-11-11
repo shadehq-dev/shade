@@ -34,7 +34,7 @@ const quickActions = computed(() => [
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <AdminPage width="wide">
         <div>
           <h1 class="text-xl font-semibold text-highlighted">
             {{ greeting }}
@@ -58,7 +58,7 @@ const quickActions = computed(() => [
 
         <!-- The plugins' cards (decision 0009), each on its own: a failing one leaves the rest working. -->
         <PluginWidgets />
-      </div>
+      </AdminPage>
     </template>
   </UDashboardPanel>
 </template>

@@ -298,7 +298,7 @@ async function saveCard(card: Card) {
         <ErrorAlertSettings v-if="can('errors.read')" />
       </DefineSite>
 
-      <div class="mx-auto flex w-full flex-col gap-6 lg:max-w-2xl">
+      <AdminPage width="narrow">
         <UTabs
           v-if="pluginSections.length"
           v-model="tab"
@@ -318,7 +318,7 @@ async function saveCard(card: Card) {
           </template>
         </UTabs>
         <ReuseSite v-else />
-      </div>
+      </AdminPage>
     </template>
   </UDashboardPanel>
 </template>

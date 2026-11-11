@@ -144,10 +144,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
-        <p class="text-sm text-muted">
-          {{ t('pluginManager.intro') }}
-        </p>
+      <AdminPage :intro="t('pluginManager.intro')">
         <InstanceTrustCard v-if="trust" :trust="trust" />
         <PluginPackagesPanel v-if="manage" :key="packagesKey" @changed="refresh" />
         <!-- Approvals (decision 0007 point 6): only while the operator switched them on. -->
@@ -326,7 +323,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
             </li>
           </ul>
         </section>
-      </div>
+      </AdminPage>
       <PluginSettingsSlideover
         v-if="settingsOf"
         :plugin="settingsOf"

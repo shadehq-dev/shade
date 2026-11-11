@@ -95,7 +95,7 @@ async function revertAiChange(change: AiChange) {
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <AdminPage>
         <ListError v-if="error" :error="error" @retry="refresh()" />
         <ListEmpty v-else-if="!queue.requests.length && !queue.aiChanges.length" icon="i-lucide-list-checks" :title="t('publishing.reviews.empty')" />
 
@@ -195,7 +195,7 @@ async function revertAiChange(change: AiChange) {
             </div>
           </UCard>
         </section>
-      </div>
+      </AdminPage>
 
       <USlideover v-model:open="diffOpen" :title="t('publishing.reviews.compareTitle', { title: diffTitle })" :ui="{ content: 'max-w-2xl' }">
         <template #body>
