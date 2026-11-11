@@ -68,12 +68,19 @@ export function checkDedupeKey(key: string | undefined): string | undefined {
   return key
 }
 
-/** A message as it travels: only `kind` and `version` (a re-read signal, never the truth). Null for anything else. */
+/** The longest `data` a message carries (a socket message, decision 0031: 64 KB of JSON, with its envelope). */
+export const MESSAGE_DATA_MAX = 66_000
+
+/**
+ * A message as it travels: `kind` and `version` (a re-read signal, never the truth), and for a socket topic's message
+ * its `data` text. Null for anything else.
+ */
 export function readMessage(value: unknown): ShadeMessage | null {
   if (!value || typeof value !== 'object') return null
-  const { kind, version } = value as Record<string, unknown>
+  const { kind, version, data } = value as Record<string, unknown>
   if (typeof kind !== 'string' || (version !== undefined && typeof version !== 'string')) return null
-  return version === undefined ? { kind } : { kind, version }
+  if (data !== undefined && (typeof data !== 'string' || data.length > MESSAGE_DATA_MAX)) return null
+  return { kind, ...(version === undefined ? {} : { version }), ...(data === undefined ? {} : { data }) }
 }
 
 /** The five ports (leases, queue, messages, counters, cache) in memory, for one test. */

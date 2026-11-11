@@ -3,7 +3,11 @@
     "errors": {
       "topic": "A live topic is 1 to 200 letters, digits and :._-",
       "pluginsOwn": "Live updates are a plugin's own: use the context SHADE gave the plugin's code",
-      "notATopic": "Not a live topic"
+      "notATopic": "Not a live topic",
+      "socketType": "A socket message type is 1 to 40 letters, digits and _.:-, starting with a letter",
+      "socketData": "A socket message is JSON",
+      "socketTooBig": "A socket message is at most 64 KB",
+      "socketsUnavailable": "Two-way connections are not available just now"
     }
   }
 }

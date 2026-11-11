@@ -433,18 +433,21 @@ function sharesProblems(plugin: ShadePlugin): string[] {
  */
 const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public: ['ip'], user: ['ip', 'user'], session: ['ip', 'token'], token: ['ip', 'token'] }
 
-/** What is wrong with a route's rate limit: its key, and a limit and window an untrusted plugin's route would need too. */
-function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNullable<PluginRoute['rateLimit']>): string[] {
+/**
+ * What is wrong with a route's rate limit: its key, and a limit and window an untrusted plugin's route would need too.
+ * `what` names what it limits in the problems (a socket's upgrade, decision 0031).
+ */
+export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNullable<PluginRoute['rateLimit']>, what = 'route'): string[] {
   const problems: string[] = []
   // An unknown auth mode is reported on its own.
   const keys = RATE_LIMIT_KEYS[auth] as readonly string[] | undefined
   if (keys && !keys.includes(limit.key)) {
     problems.push(limit.key === 'user'
-      ? `route ${key}: only user routes can be limited per user`
-      : `route ${key}: a ${auth} route's rate limit counts per ${keys.join(' or ')}, not "${String(limit.key)}"`)
+      ? `${what} ${key}: only user ${what}s can be limited per user`
+      : `${what} ${key}: a ${auth} ${what}'s rate limit counts per ${keys.join(' or ')}, not "${String(limit.key)}"`)
   }
-  if (!Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`route ${key}: rateLimit.limit must be a whole number of at least 1`)
-  if (!Number.isSafeInteger(limit.windowMs) || limit.windowMs < 1000) problems.push(`route ${key}: rateLimit.windowMs must be a whole number of at least 1000 (one second)`)
+  if (!Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`${what} ${key}: rateLimit.limit must be a whole number of at least 1`)
+  if (!Number.isSafeInteger(limit.windowMs) || limit.windowMs < 1000) problems.push(`${what} ${key}: rateLimit.windowMs must be a whole number of at least 1000 (one second)`)
   return problems
 }
 
@@ -663,25 +666,31 @@ export function matchPluginRoute(
   pluginName: string,
   path: string
 ): { plugin: string, route: PluginRoute, params: Record<string, string> } | null {
-  const wanted = path.split('/').filter(Boolean)
   for (const entry of routes.values()) {
     if (entry.plugin !== pluginName || entry.route.method !== method.toUpperCase()) continue
-    const parts = entry.route.path.split('/').filter(Boolean)
-    if (parts.length !== wanted.length) continue
-    const params: Record<string, string> = {}
-    const matches = parts.every((part, index) => {
-      const segment = wanted[index]!
-      if (part.startsWith(':')) {
-        const value = paramValue(segment)
-        if (value === null) return false
-        params[part.slice(1)] = value
-        return true
-      }
-      return part === segment
-    })
-    if (matches) return { plugin: entry.plugin, route: entry.route, params }
+    const params = matchPath(entry.route.path, path)
+    if (params) return { plugin: entry.plugin, route: entry.route, params }
   }
   return null
+}
+
+/** The `:name` parameters of `path` when it is `pattern` (`/orders/:id`), else null: a plugin's routes and sockets. */
+export function matchPath(pattern: string, path: string): Record<string, string> | null {
+  const wanted = path.split('/').filter(Boolean)
+  const parts = pattern.split('/').filter(Boolean)
+  if (parts.length !== wanted.length) return null
+  const params: Record<string, string> = {}
+  const matches = parts.every((part, index) => {
+    const segment = wanted[index]!
+    if (part.startsWith(':')) {
+      const value = paramValue(segment)
+      if (value === null) return false
+      params[part.slice(1)] = value
+      return true
+    }
+    return part === segment
+  })
+  return matches ? params : null
 }
 
 /** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0009). */

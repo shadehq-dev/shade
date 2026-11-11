@@ -9,6 +9,7 @@ import * as forms from '../http/controllers/forms.ts'
 import * as payments from '../http/controllers/payments.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as privacy from '../http/controllers/privacy.ts'
+import { isUpgrade, socketUpgrade } from '../http/controllers/sockets.ts'
 import * as users from '../http/controllers/users.ts'
 import type { AppEnv } from '../http/env.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
@@ -70,6 +71,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     return visitor(c, next)
   })
 
+  const calls = pluginDispatcher(['public', 'user'], PREFIX)
   routes(app, { prefix: PREFIX, middleware: [defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })
     // User accounts (decision 0006): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
     .on(['GET', 'POST'], '/auth/*', users.auth)
@@ -85,5 +87,6 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     // call Mollie endlessly.
     .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), featureOn('payments'), rateLimit(LIMITS.paymentsWebhook), payments.webhook)
     // The plugins' public and user routes (`auth: 'public'` and `'user'`); described from the plugins (http/openapi.ts).
-    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['public', 'user'], PREFIX))
+    // A WebSocket upgrade (http/sockets.ts, decision 0031) is checked as a call and answers whether to admit it.
+    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', (c: Context<AppEnv>) => isUpgrade(c.req.raw) ? socketUpgrade(c, PREFIX) : calls(c))
 }

@@ -360,6 +360,7 @@
       "invalidJson": "Ongeldige JSON",
       "invalidSignature": "Ongeldige handtekening",
       "liveUnavailable": "Live updates zijn op dit moment niet beschikbaar",
+      "tooManyConnections": "Er staan te veel verbindingen open vanaf dit adres",
       "starting": "SHADE start op. Probeer het zo opnieuw.",
       "mcpOnlyForAi": "MCP is alleen beschikbaar voor AI-accounts",
       "noFileReceived": "Geen bestand ontvangen (verwacht het multipart-veld \"file\")",

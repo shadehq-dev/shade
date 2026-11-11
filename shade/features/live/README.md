@@ -1,9 +1,9 @@
-# Live updates
+# Live updates and two-way connections
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/live) in the developer docs.
+How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/live) in the developer docs (its last section is the sockets of decision 0031).
 
 ## Code
 
@@ -25,11 +25,35 @@ How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/
   `text/event-stream` on the same route.
 - The plugin SDK's server entry exports `sendLiveUpdate`.
 
+### Sockets (decision 0031)
+
+- `shade/features/live/server/sockets.ts`: the manifest part's types (`PluginSocket`, `SocketMessage`, `SocketConnection`,
+  `SocketRequest`), `SOCKET_LIMITS` and `SOCKET_CLOSE` (the close codes), `socketProblems` and `socketLines` (the load check and
+  the consent's lines), `matchSocket`, `socketEnvelope` and `sendSocketMessage` (a message to a topic's connections in every
+  container, on the channel `socket:<plugin>:<topic>`, whose messages carry `data`). `manifest.ts` registers the part
+  `sockets` (no `untrusted`: refused for untrusted plugins) beside the capability. No Node import.
+- `apps/api/src/http/controllers/sockets.ts`: `socketUpgrade`, the checks before a connection opens, answered inside the
+  API's own app: 204 and an admission, or the refusal's ordinary answer.
+- `apps/api/src/http/sockets.ts`: the only place that imports `ws` (`noServer`, no compression, 64 KB frames):
+  `attachSockets` turns the server's `upgrade` event into a request of the app, runs an admitted connection (message
+  schema per type, 20 a second, one handler at a time, pings, 30 minutes, a check every 15 seconds that the plugin, the
+  feature, the user's session and ability still allow it) and `endSockets` (on shutdown). Wired in `apps/api/src/server.ts`
+  for the roles that serve visitors.
+- `apps/api/src/routes/user.ts` sends an upgrade to `socketUpgrade`; `plugins.ts` shares `signedInUser` and
+  `requireUserAbility` with it.
+- The switch: off, the live feature refuses upgrades (404) and closes open connections within 15 seconds (4404).
+
 ## The switch
 
 Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: A live route asked for `text/event-stream` answers as usual instead of streaming (`apps/api/src/http/controllers/plugins.ts`), and `sendLiveUpdate` is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
 
 ## Tests
+
+- `apps/api/test/http/sockets.test.ts` (Postgres, Redis in memory, a real server and WebSocket clients): the refusals
+  before opening, topics and handlers as the visitor, invalid messages, limits, each way a connection ends.
+- `shade/test/features/live/server/sockets.test.ts`: the manifest part's checks, its consent lines, an untrusted plugin
+  or package with sockets refused, the message envelope.
+- `apps/api/test/redis/driver.test.ts`: a socket topic's data crosses Redis.
 
 - `apps/api/src/routes/plugin-live.test.ts` (Postgres, Redis in memory): a topic's updates reach whoever may read the
   route, after it ran, and only that topic's; no stream for a refused call or a user route without a user; the answer

@@ -1,7 +1,7 @@
 import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, liveChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
@@ -88,11 +88,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       }
       // Their roles now, never from the session: a role taken away counts at once (decision 0011).
       user = { ...user, roles: await userRolesFor(ctx.db, user.id, match.plugin) }
-      const ability = routeUserAbility(route)
-      // A route that needs an ability SHADE cannot read (`{ user: 123 }`) is closed, never a plain user route; the
-      // loader refuses one, this holds however a route got here.
-      if (typeof route.auth === 'object' && !abilityRef(ability)) throw forbidden({ key: 'api.errors.userRolesRefuse' }, 'Your user roles do not allow this')
-      if (ability && !user.roles.some(role => role.abilities.includes(ability))) throw forbidden({ key: 'api.errors.userRolesRefuse' }, 'Your user roles do not allow this')
+      requireUserAbility(user, route)
     } else {
       // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0008).
       ctx = baseContext(c.var.runtime, 'api')
@@ -144,6 +140,17 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
 }
 
 /**
+ * 403 unless one of the user's roles gives the ability the route (or socket) needs (decision 0011). A route that needs
+ * an ability SHADE cannot read (`{ user: 123 }`) is closed, never a plain user route; the loader refuses one, this
+ * holds however a route got here.
+ */
+export function requireUserAbility(user: PluginUser, route: Pick<PluginRoute, 'auth'>): void {
+  const ability = routeUserAbility(route)
+  if (typeof route.auth === 'object' && !abilityRef(ability)) throw forbidden({ key: 'api.errors.userRolesRefuse' }, 'Your user roles do not allow this')
+  if (ability && !user.roles.some(role => role.abilities.includes(ability))) throw forbidden({ key: 'api.errors.userRolesRefuse' }, 'Your user roles do not allow this')
+}
+
+/**
  * What a route that says what it answers sends: the handler's answer as its schema parses it (an object's unknown keys
  * left out). An answer that doesn't fit is the plugin's bug: an error (500, in the error log), never sent.
  */
@@ -164,7 +171,7 @@ function checkedAnswer(schema: z.ZodType, answer: unknown, route: string): unkno
  *   the user API on its own domain (same-origin) or a subdomain of the site's (same-site).
  * A renewed session cookie is passed on.
  */
-async function signedInUser(c: Context<AppEnv>): Promise<PluginUser> {
+export async function signedInUser(c: Context<AppEnv>): Promise<PluginUser> {
   const { runtime } = c.var
   if (fromElsewhere(c, await siteRule(c))) throw forbidden({ key: 'api.errors.otherSitesRefused' }, 'Requests from other sites are refused')
   if (!await isUserAccountsOn(runtime.db)) throw unauthorized({ key: 'common.errors.signInFirst' }, 'Sign in first')
