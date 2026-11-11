@@ -8,7 +8,7 @@ import { validation } from '../../../kernel/errors.ts'
 import { likePattern, normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { column, type Model } from './model.ts'
 import { fieldType } from '../../../fields/index.ts'
-import { serverFieldType, type FilterValueType } from '../../../fields/server.ts'
+import { serverFieldType, type FilterValueType } from '../../../fields/server/index.ts'
 
 /*
  * `where` / `sort` / `search` of entry lists → SQL. Paths address columns of the entry's own table: scalar fields,

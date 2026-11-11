@@ -1,3 +1,4 @@
+import { actorOf } from './actor.ts'
 import { serviceActor } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
@@ -96,10 +97,6 @@ function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiT
     createdAt: toIso(row.createdAt)
   }
 }
-
-/** The actor a user acts as: their role, and their custom role when they are an editor (decision 0006). */
-export const actorOf = (user: Pick<TeamMemberRow, 'id' | 'role' | 'name'> & { customRole?: string | null }): Actor =>
-  ({ id: user.id, role: user.role, name: user.name, ...(user.role === 'editor' && user.customRole ? { customRole: user.customRole } : {}) })
 
 /** A custom role may be given to editors only, and must exist (decision 0006). */
 async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<void> {

@@ -12,8 +12,8 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   categories without both languages, with a key that isn't lowercase, or declared twice.
 - Its site script checks `window.shadeConsent?.has('<plugin>.<key>')` and listens for `shade:consent` on
   `document` (`event.detail.granted`) before loading anything.
-- Core: `shade/features/consent/` with `shared/consent.ts` (schemas, `siteText`),
-  `server/consent.ts` (`publicConsentCategories(locale)`, used by `getPublicSite` as `site.consent`),
+- Core: `shade/features/consent/` with `shared/consent.ts` (schemas, `siteText`; its front door is `shared/index.ts`),
+  `server/consent.ts` (`publicConsentCategories(locale)`, front door `server/index.ts`, used by `getPublicSite` as `site.consent`),
   `site/ConsentBanner.astro` and `site/consent-store.ts` (the stored choice). The layout
   (`site/src/layouts/Base.astro`) renders the banner.
 

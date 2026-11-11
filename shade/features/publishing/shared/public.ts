@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { PublishedConsentCategory } from '../../consent/shared/consent.ts'
+import { PublishedConsentCategory } from '../../consent/shared/index.ts'
 import { ContentSources } from '../../../kernel/content-sources.ts'
 import { PublishedMedia } from '../../media/shared/index.ts'
 import { PublishedSettings } from '../../settings/shared/index.ts'

@@ -2,7 +2,7 @@ import { columnName, propertyName, tableName } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { FieldDescriptor } from '../../../fields/index.ts'
 import { fieldType } from '../../../fields/index.ts'
-import { serverFieldType } from '../../../fields/server.ts'
+import { serverFieldType } from '../../../fields/server/index.ts'
 import { asc, eq, inArray } from 'drizzle-orm'
 import { childTable, column, type Side } from './model.ts'
 

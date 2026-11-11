@@ -1,6 +1,6 @@
 import type { Action } from '../../../../kernel/actions.ts'
 import { listDataSources } from '../../../data/server/index.ts'
-import { listMedia, updateMedia } from '../../../media/server/media.ts'
+import { listMedia, updateMedia } from '../../../media/server/index.ts'
 import type { Media } from '../../../media/shared/index.ts'
 import { Id, ListQuery } from '../../../../kernel/common.ts'
 import * as z from 'zod'

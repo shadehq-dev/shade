@@ -5,3 +5,4 @@ export { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFa
 export type { TeamAuth } from './auth-loader.ts'
 export { deleteServiceToken, issueServiceToken } from './service-tokens.ts'
 export { apiTokens } from './team.sql.ts'
+export { actorOf } from './actor.ts'

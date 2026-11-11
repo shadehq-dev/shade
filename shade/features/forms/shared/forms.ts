@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
-import { ConsentText, GivenConsent } from '../../consent/shared/consent.ts'
+import { ConsentText, GivenConsent } from '../../consent/shared/index.ts'
 
 /*
  * The form builder (decision 0010): editors build forms in the `forms` collection; a page shows one; what

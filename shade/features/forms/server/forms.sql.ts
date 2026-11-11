@@ -1,4 +1,4 @@
-import type { GivenConsent } from '../../consent/shared/consent.ts'
+import type { GivenConsent } from '../../consent/shared/index.ts'
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns.ts'
 import { forms } from '../../entries/server/index.ts'
