@@ -75,9 +75,11 @@ const columns = computed<TableColumn<EmailSuppression>[]>(() => [
     :title="t('email.suppressions.title')"
     :description="t('email.suppressions.description')"
     variant="subtle"
+    :ui="{ container: 'min-w-0', wrapper: 'min-w-0' }"
     data-testid="email-suppressions"
   >
-    <div class="flex flex-col gap-4">
+    <!-- The table scrolls inside the card: without min-w-0 the card's grid grows to the table's width. -->
+    <div class="flex min-w-0 flex-col gap-4">
       <form class="flex flex-wrap items-end gap-2" @submit.prevent="block">
         <UFormField :label="t('email.suppressions.blockLabel')" class="min-w-64 flex-1">
           <UInput
