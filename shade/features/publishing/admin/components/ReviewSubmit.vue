@@ -34,7 +34,12 @@ const { busy: busy, run: submit } = useApiAction(async () => {
       <span class="sr-only 2xl:not-sr-only">{{ t('publishing.reviews.submit') }}</span>
     </UButton>
   </UTooltip>
-  <UModal v-model:open="open" :title="t('publishing.reviews.submitTitle')">
+  <UModal
+    v-model:open="open"
+    :title="t('publishing.reviews.submitTitle')"
+    :dismissible="!busy"
+    :close="!busy"
+  >
     <template #body>
       <div class="flex flex-col gap-3 text-sm">
         <p class="text-muted">

@@ -269,8 +269,14 @@ export interface Island {
   answers: (handler: number, on: EventName, key?: string) => { prevent: boolean } | null
   /** Runs the actions the element with this handler has for `on`. Resolves when they are done or one failed. */
   dispatch: (handler: number, on: EventName, details: EventDetails, element?: Element) => Promise<void>
-  /** Runs the `load` events, once, after the island is in the page. */
+  /** Runs the `load` events, once, after the island is in the page. Calling it after `stop` runs the island again. */
   start: (root?: Element) => Promise<void>
+  /**
+   * Ends the island's work: clears its waiting route calls, stops listening to live updates and to the page's other
+   * islands' kept state, and makes what is still running (a route call or a form on its way) and later state changes
+   * do nothing. For the framework to call when the island leaves the page (`connectIsland`'s function does).
+   */
+  stop: () => void
 }
 
 const scalar = (kind: 'text' | 'number' | 'boolean', value: unknown) =>
@@ -335,6 +341,13 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   }
   // When the island came into the page: a form sent much sooner is a bot's (core's `submitForm`).
   const openedAt = Date.now()
+  // `stop` ends the island's work: `epoch` tells what began before it, `stopped` blocks state changes after it.
+  let stopped = false
+  let epoch = 0
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+  let unlistenKept: (() => void) | null = null
+  // The forms being sent: a second send of one waits for the first to end.
+  const sending = new WeakSet<HTMLFormElement>()
 
   const render = () => {
     if (cached?.version === version) return cached
@@ -367,6 +380,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   }
 
   const change = (name: string, value: unknown) => {
+    if (stopped) return
     state = Object.freeze({ ...state, [name]: value as PlainValue })
     version++
     for (const listener of [...listeners]) listener()
@@ -408,7 +422,10 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   }
 
   const run = async (actions: readonly TemplateAction[], scope: LiveScope, element: Element | undefined): Promise<void> => {
+    const began = epoch
+    const gone = () => stopped || epoch !== began
     for (const action of actions) {
+      if (gone()) return
       try {
         switch (action.action) {
           case 'setState':
@@ -436,19 +453,28 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
           }
           case 'sendForm': {
             const form = formOf(element, action.form)
+            // Sent once at a time: a second send while the first is on its way does nothing.
+            if (sending.has(form)) return
             if (!form.reportValidity()) {
               setState(action.status, 'invalid')
               return
             }
             const { values, website, consent } = readForm(form)
             setState(action.status, 'sending')
-            const outcome = await (options.sendForm ?? sendToShade)(action.to, {
-              values,
-              website,
-              elapsedMs: Date.now() - openedAt,
-              ...(consent ? { consent } : {}),
-              ...(action.page ? { pageId: action.page } : {})
-            })
+            sending.add(form)
+            let outcome: Exclude<SendFormStatus, 'sending'>
+            try {
+              outcome = await (options.sendForm ?? sendToShade)(action.to, {
+                values,
+                website,
+                elapsedMs: Date.now() - openedAt,
+                ...(consent ? { consent } : {}),
+                ...(action.page ? { pageId: action.page } : {})
+              })
+            } finally {
+              sending.delete(form)
+            }
+            if (gone()) return
             setState(action.status, outcome)
             // A form not sent stops the actions after it; its status says why.
             if (outcome !== 'sent') return
@@ -459,6 +485,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             const query = value(action.query, { ...scope, state })
             const text = typeof query === 'string' ? query.trim() : ''
             const results = text ? await (options.search ?? searchPagefind)(text) : []
+            if (gone()) return
             setState(action.results, results.slice(0, SEARCH_RESULTS))
             break
           }
@@ -471,9 +498,12 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
               if (typeof given === 'string' || typeof given === 'number' || typeof given === 'boolean') query[field] = given
             }
             const body: Record<string, PlainValue> = {}
+            let sentForm: HTMLFormElement | undefined
             if (action.form !== undefined) {
               // A form goes as `sendForm` sends one: its controls, the honeypot, how long it was open, the consent text.
               const form = formOf(element, action.form === true ? undefined : action.form)
+              // Sent once at a time, as `sendForm`.
+              if (sending.has(form)) return
               if (!form.reportValidity()) {
                 if (action.status === undefined) throw new ExpressionError('empty', 'The form is not filled in')
                 setState(action.status, 'refused')
@@ -481,10 +511,12 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
               }
               const { values, website, consent } = readForm(form)
               Object.assign(body, values, { website, elapsedMs: Date.now() - openedAt }, consent ? { consent } : {})
+              sentForm = form
             }
             for (const [field, template] of Object.entries(action.body)) body[field] = value(template, { ...scope, state }) as PlainValue
             if (action.status !== undefined) setState(action.status, 'sending')
             let answer: unknown
+            if (sentForm) sending.add(sentForm)
             try {
               if (action.idempotent && !idempotencyKeys.has(action)) idempotencyKeys.set(action, globalThis.crypto.randomUUID())
               answer = await options.callRoute(action.plugin, action.route, {
@@ -495,13 +527,17 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
                 ...(Object.keys(body).length ? { body } : {})
               })
             } catch (error) {
+              if (gone()) return
               // A call that didn't go well ends its repeat, live or not.
               stopListening(action)
               // With a status, the island shows how it went and the actions after it don't run; without, it is reported.
               if (action.status === undefined) throw error
               setState(action.status, callStatus(error))
               return
+            } finally {
+              if (sentForm) sending.delete(sentForm)
             }
+            if (gone()) return
             idempotencyKeys.delete(action)
             if (action.result !== undefined) setState(action.result, answer ?? null)
             if (action.status !== undefined) setState(action.status, 'done')
@@ -512,8 +548,14 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
               const turn = (turns.get(action) ?? 0) + 1
               turns.set(action, turn)
               if (value(action.repeat.while, { ...scope, state }) === true && Date.now() - first + action.repeat.every * 1000 <= MAX_REPEAT_MS) {
-                (options.schedule ?? ((later: () => void, ms: number) => void setTimeout(later, ms)))(() => {
-                  if (turns.get(action) === turn) void run([action], scope, element)
+                ;(options.schedule ?? ((later: () => void, ms: number) => {
+                  const timer = setTimeout(() => {
+                    timers.delete(timer)
+                    later()
+                  }, ms)
+                  timers.add(timer)
+                }))(() => {
+                  if (!gone() && turns.get(action) === turn) void run([action], scope, element)
                 }, action.repeat.every * 1000)
                 if (action.repeat.live) {
                   // And at once when SHADE says the answer changed; the scheduled call is then skipped.
@@ -521,6 +563,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
                   if (listening.get(action)?.address !== address) {
                     stopListening(action)
                     const stop = (options.listen ?? listenForChanges)(address, () => {
+                      if (gone()) return
                       turns.set(action, (turns.get(action) ?? 0) + 1)
                       void run([action], scope, element)
                     })
@@ -538,17 +581,27 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
           case 'account': {
             // Only the step's own fields leave the form; a password is never in state or a binding.
             const { ACCOUNT_FORM_FIELDS, accountStep } = await loadAccount()
+            if (gone()) return
             const fields: Record<string, string> = {}
             const names = ACCOUNT_FORM_FIELDS[action.step]
             let form: HTMLFormElement | null = null
             if (names) {
               form = formOf(element, action.form)
+              // Sent once at a time, as `sendForm`.
+              if (sending.has(form)) return
               if (!form.reportValidity()) return
               const { values } = readForm(form)
               for (const name of names) fields[name] = typeof values[name] === 'string' ? values[name] : ''
             }
             setState(action.status, 'sending')
-            const answer = await (options.account ?? ((step, given) => accountStep(userApiBase(), step, given)))(action.step, fields)
+            if (form) sending.add(form)
+            let answer: AccountAnswer
+            try {
+              answer = await (options.account ?? ((step, given) => accountStep(userApiBase(), step, given)))(action.step, fields)
+            } finally {
+              if (form) sending.delete(form)
+            }
+            if (gone()) return
             for (const control of form?.querySelectorAll('input[type="password"]') ?? []) (control as HTMLInputElement).value = ''
             if (action.user !== undefined && answer.user !== undefined) setState(action.user, answer.user)
             setState(action.status, answer.status)
@@ -563,6 +616,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
               if (action.status === undefined) throw error
               return false
             })
+            if (gone()) return
             if (action.status !== undefined) setState(action.status, ok ? 'copied' : 'failed')
             // Refused: the actions after it stop.
             if (!ok) return
@@ -573,6 +627,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             break
         }
       } catch (error) {
+        if (gone()) return
         report({ island: data.key, place: action.action, code: error instanceof ExpressionError ? error.code : 'failed', ...(error instanceof ExpressionError && error.path ? { path: error.path } : {}) })
         return
       }
@@ -598,9 +653,21 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
       if (!found) return
       for (const event of found.events) await run(event.actions, { ...found.scope, event: { value: details.value, checked: details.checked } }, element)
     },
+    stop: () => {
+      stopped = true
+      epoch++
+      started = false
+      for (const timer of timers) clearTimeout(timer)
+      timers.clear()
+      for (const action of [...listening.keys()]) stopListening(action)
+      unlistenKept?.()
+      unlistenKept = null
+    },
     start: async (root) => {
       if (started) return
       started = true
+      stopped = false
+      const began = epoch
       // Kept state: what the browser kept, then what the page's other islands keep from now on.
       const kept = Object.keys(data.types).filter(isKept)
       for (const name of kept) {
@@ -608,17 +675,20 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
         if (found && found.value !== state[name]) change(name, found.value)
       }
       if (kept.length) {
-        globalThis.addEventListener?.(KEPT_EVENT, (event) => {
+        const onKept = (event: Event) => {
           const detail = (event as CustomEvent<{ name?: string, type?: string, value?: unknown, from?: string } | null>).detail
           if (!detail?.name || detail.from === data.key || !isKept(detail.name)) return
           const type = typeOf(detail.name)!
           if (type.type === detail.type && fitsStateType(type, detail.value) && detail.value !== state[detail.name]) change(detail.name, detail.value)
-        })
+        }
+        globalThis.addEventListener?.(KEPT_EVENT, onKept)
+        unlistenKept = () => globalThis.removeEventListener?.(KEPT_EVENT, onKept)
       }
       const { handlers } = render()
       // An account step in view: its code starts loading now (a failure is reported when the step runs).
       if (handlers.some(handler => handler.events.some(event => event.actions.some(action => action.action === 'account')))) void loadAccount().catch(() => {})
       for (let index = 0; index < handlers.length; index++) {
+        if (epoch !== began) return
         const loads = handlers[index]!.events.filter(event => event.on === 'load')
         const element = root?.querySelector(`[${HANDLER_ATTRIBUTE}="${index}"]`) ?? root
         for (const event of loads) await run(event.actions, handlers[index]!.scope, element ?? undefined)
@@ -682,5 +752,6 @@ export function connectIsland(island: Island, element: Element, onChange?: () =>
   return () => {
     unsubscribe()
     unlisten()
+    island.stop()
   }
 }

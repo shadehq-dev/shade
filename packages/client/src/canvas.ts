@@ -148,6 +148,8 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   let draft: CanvasDraft | null = null
   let selected: { id: string, instance?: string | undefined, label?: string | undefined } | null = null
   let hovered: { id: string, instance?: string | undefined } | null = null
+  /** Set by `stop`: a render still on its way, a message or a frame waiting then does nothing, so no overlay is left behind. */
+  let stopped = false
   /** What the pointer is on: the selection shows its name only while the pointer is on it (or inside it). */
   let pointer: Node | null = null
   /** The interactions the editor last sent to preview (`play`), until it sends others or none. */
@@ -174,6 +176,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   const overlays = { hover: overlay('shade-canvas-overlay--hover'), selected: overlay('shade-canvas-overlay--selected') }
 
   const send = (message: BridgePayload<CanvasToEditorMessage>): void => {
+    if (stopped) return
     window.parent.postMessage({ ...message, source: 'shade', v: CANVAS_PROTOCOL_VERSION }, options.adminOrigin)
   }
 
@@ -219,6 +222,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   }
 
   const redraw = () => {
+    if (stopped) return
     placeMarks()
     const sameAsSelected = hovered && selected && hovered.id === selected.id && hovered.instance === selected.instance
     // The selection's name only while the pointer is on it: anywhere it sits it covers what is next to it, and the
@@ -253,7 +257,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
     if (running) return
     running = true
     try {
-      while (waiting) {
+      while (waiting && !stopped) {
         const current: CanvasDraft = waiting
         waiting = null
         if (!token) {
@@ -261,6 +265,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
           continue
         }
         const result = await options.render({ token, tree: current.given }).catch((): CanvasRender => ({ error: 'failed' }))
+        if (stopped) return
         if ('error' in result) {
           send({ type: 'error', reason: result.error })
           continue
@@ -278,6 +283,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   }
 
   const onMessage = (event: MessageEvent): void => {
+    if (stopped) return
     if (event.origin !== options.adminOrigin || event.source !== window.parent) return
     const parsed = EditorToCanvasMessage.safeParse(event.data)
     if (!parsed.success) return
@@ -393,6 +399,8 @@ export function connectCanvas(options: CanvasOptions): Canvas {
   return {
     redraw,
     stop() {
+      stopped = true
+      waiting = null
       playing?.stop()
       window.removeEventListener('message', onMessage)
       document.removeEventListener('click', onClick, true)

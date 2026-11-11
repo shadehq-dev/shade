@@ -32,7 +32,12 @@ const { busy: busy, run: confirm } = useApiAction(async () => {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title">
+  <UModal
+    v-model:open="open"
+    :dismissible="!busy"
+    :close="!busy"
+    :title="title"
+  >
     <template #body>
       <div class="flex flex-col gap-4 text-sm">
         <p class="text-muted">
@@ -50,6 +55,7 @@ const { busy: busy, run: confirm } = useApiAction(async () => {
           color="neutral"
           variant="ghost"
           :label="t('common.actions.cancel')"
+          :disabled="busy"
           @click="open = false"
         />
         <UButton

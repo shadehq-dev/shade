@@ -27,6 +27,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - **Admin:** `shade/features/plugin-manager/admin/pages/plugins.vue`; components `PluginSettingsForm.vue` (the fields under their `section` headings, on the page `plugin-settings/[name].vue` with the plugin's settings sections, in the settings area),
   `PluginTurnOffModal.vue`, `PluginUninstallModal.vue`; composable `usePluginSwitch.ts` (loads
   `/api/plugins/catalog/enabled` into the shared switch; `useCan` re-checks when it changes).
+  The approval, consent, turn-off and typed-confirm (uninstall, remove) dialogs cannot be closed while their request runs
+  (`:dismissible="!busy"`, no close button, Cancel off), so their `done` is never lost and the list behind them reloads.
 - **Kernel:** `shade/kernel/plugins/define.ts` (the manifest type, `definePlugin`), `loader.ts`
   (`validatePlugin`, `loadPlugins`, `activeMcpTools`, `matchPluginRoute`), `shade/kernel/schedules/scheduler.ts`
   (`Scheduler`, which runs the schedules on the worker container role), `switch.ts`

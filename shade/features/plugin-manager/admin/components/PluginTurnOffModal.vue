@@ -38,7 +38,13 @@ const { busy: busy, run: turnOff } = useApiAction(async () => {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('pluginManager.off.title', { name: title })" :ui="{ content: 'max-w-xl' }">
+  <UModal
+    v-model:open="open"
+    :dismissible="!busy"
+    :close="!busy"
+    :title="t('pluginManager.off.title', { name: title })"
+    :ui="{ content: 'max-w-xl' }"
+  >
     <template #body>
       <UAlert
         v-if="error"
@@ -110,6 +116,7 @@ const { busy: busy, run: turnOff } = useApiAction(async () => {
           color="neutral"
           variant="ghost"
           :label="t('common.actions.cancel')"
+          :disabled="busy"
           @click="open = false"
         />
         <UButton
