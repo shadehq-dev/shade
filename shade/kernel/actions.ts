@@ -82,6 +82,12 @@ export const CORE_ACTIONS = [
    */
   'services.manage',
 
+  /**
+   * Download a backup from the admin, still encrypted, after signing in again (decision 0040). The admin role only:
+   * never a custom role's, a token's, a plugin's or MCP's.
+   */
+  'backups.download',
+
   'releases.read',
   /** Create releases, change what is in them, publish or schedule them (decision 0012). Publishing also needs each item's publish permission. */
   'releases.manage'

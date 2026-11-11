@@ -59,6 +59,8 @@ backup nobody has restored is a hope: no instance has had its restore tried.
    instance's name typed back), restores the database and the media, and then the API starts as usual and applies any
    newer migrations. Afterwards it lists the erasures (`privacy.erase` in the audit log) made after the backup was
    taken, so an admin does them again: a restore must not bring back a person who asked to be forgotten.
+   *Amended by [0040](0040-downloading-a-backup-from-the-admin.md) point 7 (11 November 2026):* `check` and `restore` also read a
+   downloaded backup (`--from <file>`), with only `SHADE_BACKUP_KEY` and none of the bucket's settings.
    *Amended by [0041](0041-maintenance-mode.md) point 5 (11 November 2026):* `--replace` refuses while a worker heartbeat younger than two
    minutes is in Redis, and every restore leaves maintenance mode on in the restored database, so the instance starts closed until an admin
    has redone the erasures and switches it off.
@@ -72,6 +74,8 @@ backup nobody has restored is a hope: no instance has had its restore tried.
 9. **The operator's own backups stay supported.** Coolify's scheduled Postgres backups or `pg_dump` remain a choice,
    in the docs as now; the built-in one is a second line, or the only one for a server without a host's backups. A
    client leaving ([0001](0001-what-shade-is.md) point 7) can be handed the latest backup and its key.
+   *Amended by [0040](0040-downloading-a-backup-from-the-admin.md) (11 November 2026):* a client's admins can also download any good
+   backup themselves, still encrypted, after signing in again; the operator still hands over the key.
 
 ## Rejected alternatives
 - **Only documenting it, as today**: works when the operator remembers; nothing says when it stopped working or

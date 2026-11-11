@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import type { DownloadableBackup } from '../../shared/backups'
+
+/**
+ * On the Backups card, for admins (`backups.download`, decision 0040): the good backups still in the bucket, each with
+ * a Download button that asks to sign in again first (`BackupDownloadModal`). The key is never here: the card says who
+ * has it.
+ */
+const { t } = useI18n()
+const { data, error } = await useFetch<DownloadableBackup[]>('/api/backups/downloads', { default: () => [] })
+const chosen = ref<DownloadableBackup | null>(null)
+const sizeOf = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`
+</script>
+
+<template>
+  <section class="flex flex-col gap-2" data-testid="backups-downloads">
+    <h3 class="font-medium text-highlighted">
+      {{ t('backups.download.title') }}
+    </h3>
+    <p class="text-sm text-muted">
+      {{ t('backups.download.help') }}
+    </p>
+    <UAlert
+      v-if="error"
+      color="error"
+      variant="subtle"
+      :description="apiErrorMessage(error)"
+    />
+    <p v-else-if="!data.length" class="text-sm text-muted">
+      {{ t('backups.download.none') }}
+    </p>
+    <ul v-else class="flex flex-col divide-y divide-default text-sm">
+      <li
+        v-for="backup in data"
+        :key="backup.id"
+        class="flex flex-wrap items-center justify-between gap-2 py-2"
+        :data-testid="`backups-download-${backup.id}`"
+      >
+        <span>
+          {{ formatDate(backup.createdAt) }}
+          <span class="ms-2 text-muted">{{ t(`backups.download.reasons.${backup.reason}`) }} · {{ sizeOf(backup.bytes) }}</span>
+        </span>
+        <UButton
+          icon="i-lucide-download"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          :label="t('backups.download.label')"
+          :aria-label="t('backups.download.labelFor', { date: formatDate(backup.createdAt) })"
+          @click="chosen = backup"
+        />
+      </li>
+    </ul>
+    <BackupDownloadModal v-if="chosen" :backup="chosen" @close="chosen = null" />
+  </section>
+</template>

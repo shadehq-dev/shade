@@ -1,6 +1,6 @@
 # 0040 — Downloading a backup from the admin
 
-**Status: Accepted** (11 November 2026; proposed the same day). To be built. Dimitri answered its questions on
+**Status: Accepted** (11 November 2026; proposed the same day). Built (11 November 2026). Dimitri answered its questions on
 11 November 2026 (see *Answered*). Builds on [0035](0035-backups-with-a-tested-restore.md) (built-in backups,
 point 9: a client who leaves can be handed the latest backup and its key), [0006](0006-accounts-roles-and-permissions.md)
 (signing in again before a sensitive action), [0018](0018-privacy-and-the-european-market.md) (personal data) and
@@ -93,3 +93,37 @@ never holds it, so a stolen admin session cannot open a backup.
 4. **The limits:** one download at a time per instance and five a day, as proposed.
 5. **Restoring a download:** on the server, by the restore command with `--from <file>` (point 7), not by an upload
    in the admin (see *Rejected alternatives*).
+
+## As built (11 November 2026)
+
+Every point, in one pull request. No migration: the limits are in Redis, the record in the audit log. Where the code is:
+`shade/features/backups/README.md`.
+
+1. **The action** `backups.download` (`CORE_ACTIONS`): the admin role only; never assignable to a custom role, never a
+   plugin's, an automation token's or MCP's. The Backups card lists the good backups still in the bucket (`GET
+   /api/backups/downloads`, which reads every manifest), each with Download. The routes take a session only.
+2. **Signing in again**: `confirmBackupDownload`, with `confirmIdentity` as plugin approvals and services use it; a ticket
+   in the cache for five minutes, bound to the admin, the session and the backup, taken (used up) by the download. Tries
+   are limited as approvals' are: 5 in 15 minutes per admin, every try counted.
+3. **The `.tar`**: SHADE's own writer, `shade/kernel/tar.ts` (ustar, streamed, each body exactly its declared size, no
+   dependency), for 0044 to reuse. The archive holds `README.md` and `<backup>/manifest.json.enc` and every part as stored,
+   the layout of the console's handover. The download is a form post (`POST /api/backups/:id/download` with the ticket), so
+   the browser saves the file as it streams instead of holding it in memory; the answer has the exact `content-length`.
+   Each part is hashed and counted on the way; a mismatch ends the stream with an error (and an error log entry,
+   `backups: download`), so the browser shows the download as failed.
+4. **The key** is in no answer and in no screen; the dialog and the README say who has it.
+5. **Seen by every admin**: audited before the first byte (`backups.download`, with the size and `ipHash`, the vault's
+   keyed hash), and emailed to every active admin in their own language, with the site's name, where email is set up.
+6. **Limits**: a lease `backups.download` (renewed while it streams, given back when the stream ends, fails or the
+   browser stops reading) and a counter of five in 24 hours, counted at the start.
+7. **`restore --from <file>`** (`check --from` too): `apps/api/src/console/tar-source.ts` reads the `.tar` as a read-only
+   backup target, so every check is the bucket's. The command then needs `SHADE_BACKUP_KEY` and none of the bucket's
+   settings; with a key and no `SHADE_BACKUP_URL` the console no longer refuses the configuration. A file that is no tar,
+   one cut short or one holding more than one backup is refused before the database is touched.
+
+The e2e spec (`e2e/tests/backup-download.spec.ts`) drives the card with the bucket's answers given in the browser, since
+the test instance has no bucket; the stream itself is tested through the API with a fake bucket.
+
+## History
+- 11 November 2026: proposed and accepted by Dimitri.
+- 11 November 2026: built.

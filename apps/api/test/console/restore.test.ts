@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
@@ -8,7 +8,9 @@ import { auditLog, maintenance, media, pluginFileData, teamMembers } from '@shad
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
+import { writeTar } from '@shadestack/core/plugins'
 import { instanceName, maintenanceAfterRestore, runRestore, type RestoreDeps } from '../../src/console/restore.ts'
+import { tarFileTarget } from '../../src/console/tar-source.ts'
 import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../../../../shade/test/testing/backups.ts'
 
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379', SHADE_API_URL: 'https://admin.example.org' }
@@ -53,6 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0035 point 6)
       restoreDatabase: rowsSink(database.db),
       mediaBucket: null,
       secrets: { backupKey: 'BACKUPKEYVALUE', appSecret: 'APPSECRETVALUE' },
+      fromFile: async file => ({ target: await tarFileTarget(file), key }),
       workerRunning: async () => workerRunning,
       switchMaintenanceOn: maintenanceAfterRestore,
       extractMedia: async (stream) => {
@@ -232,6 +235,73 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0035 point 6)
       expect(await runRestore(['handover', again], run.real)).toBe(1)
       expect(run.out.at(-1)).toContain('does not match its manifest')
       expect(await readdir(again).catch(() => null)).toBeNull()
+    })
+  })
+  describe('--from a downloaded backup (decision 0040 point 7)', () => {
+    let dir: string
+    beforeEach(async () => {
+      dir = await mkdtemp(join(tmpdir(), 'from-'))
+    })
+    afterEach(async () => {
+      await rm(dir, { recursive: true, force: true })
+    })
+
+    /** The .tar the admin's download gives: a README, the manifest and every part as stored; `cut` bytes short. */
+    async function downloaded(bucket: Awaited<ReturnType<typeof backedUp>>, cut = 0): Promise<string> {
+      const id = bucket.manifest.id
+      const names = ['manifest.json.enc', ...bucket.manifest.parts.map(part => part.object)]
+      const entries = [
+        { name: 'README.md', size: 2, body: new TextEncoder().encode('hi') },
+        ...names.map((name) => {
+          const body = bucket.objects.get(`${id}/${name}`)!
+          return { name: `${id}/${name}`, size: body.length, body }
+        })
+      ]
+      const parts: Buffer[] = []
+      for await (const chunk of writeTar(entries)) parts.push(Buffer.from(chunk))
+      const archive = Buffer.concat(parts)
+      const file = join(dir, `${id}.tar`)
+      await writeFile(file, cut ? archive.subarray(0, archive.length - cut) : archive)
+      return file
+    }
+
+    it('checks and restores from the file with no bucket at all, as from the bucket', async () => {
+      const bucket = await backedUp()
+      const file = await downloaded(bucket)
+      await emptyDatabase(other.db)
+      const run = deps(bucket, other)
+      const noBucket = { ...run.real, source: null }
+      expect(await runRestore(['check', '--from', file], noBucket)).toBe(0)
+      expect(run.out.at(-1)).toBe(`${bucket.manifest.id} checks out: 2 parts, every hash, size and encrypted frame matched.`)
+      expect(await runRestore(['restore', '--from', file], noBucket)).toBe(0)
+      expect((await other.db.select().from(teamMembers)).map(row => row.email)).toEqual(['anna@example.org'])
+      // Without a bucket and without --from there is nothing to read.
+      expect(await runRestore(['list'], noBucket)).toBe(1)
+      expect(run.out.at(-1)).toContain('Give a downloaded backup with --from <file>')
+    })
+
+    it('refuses a file that is no tar, one cut short, and a changed part, before the database is touched', async () => {
+      const bucket = await backedUp()
+      const run = deps(bucket, other, ['admin.example.org', 'admin.example.org'])
+      const noBucket = { ...run.real, source: null }
+      const junk = join(dir, 'junk.tar')
+      await writeFile(junk, Buffer.alloc(2048, 7))
+      expect(await runRestore(['restore', '--from', junk, '--replace'], noBucket)).toBe(1)
+      expect(run.out.at(-1)).toContain('cannot be read as a downloaded backup')
+      expect(await runRestore(['restore', '--from', await downloaded(bucket, 1500), '--replace'], noBucket)).toBe(1)
+      expect(run.out.at(-1)).toContain('incomplete')
+
+      const part = `${bucket.manifest.id}/database.dump.enc`
+      const changed = Buffer.from(bucket.objects.get(part)!)
+      changed[changed.length - 30] = changed[changed.length - 30]! ^ 1
+      bucket.objects.set(part, changed)
+      expect(await runRestore(['restore', '--from', await downloaded(bucket), '--replace'], noBucket)).toBe(1)
+      expect(run.out.at(-1)).toContain('does not check out')
+      expect(await isDatabaseEmpty(other.db)).toBe(false)
+      expect(run.asked).toEqual([])
+      // --from goes with check and restore only, without a backup's name.
+      expect(await runRestore(['list', '--from', junk], noBucket)).toBe(1)
+      expect(await runRestore(['restore', 'backup-x', '--from', junk], noBucket)).toBe(1)
     })
   })
 })

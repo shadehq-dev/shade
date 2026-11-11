@@ -113,3 +113,26 @@ export interface BackupOverview {
   defaults: BackupSettings
   runs: BackupRunRow[]
 }
+
+/** A good backup still in the bucket, which an admin may download (decision 0040). */
+export interface DownloadableBackup {
+  id: string
+  createdAt: string
+  reason: BackupReason
+  /** The size of the download: the `.tar` of the manifest, the parts and the README. */
+  bytes: number
+}
+
+/** `POST /api/backups/:id/download/confirm`: signing in again with the password and a second factor. */
+export const ConfirmBackupDownloadInput = z.strictObject({
+  password: z.string().min(1).max(256),
+  /** A TOTP or backup code. */
+  code: z.string().trim().min(1).max(40).optional(),
+  /** A passkey assertion (WebAuthn), as the browser gives it. */
+  passkey: z.record(z.string(), z.unknown()).optional()
+}).refine(input => (input.code === undefined) !== (input.passkey === undefined), { message: 'Give a two-factor code or a passkey, not both and never neither', params: { key: 'common.errors.codeOrPasskey' }, path: ['code'] })
+export type ConfirmBackupDownloadInput = z.infer<typeof ConfirmBackupDownloadInput>
+
+/** `POST /api/backups/:id/download`: the ticket the confirmation gave (a form field, so the browser saves the file itself). */
+export const BackupDownloadInput = z.strictObject({ ticket: z.string().min(1).max(200) })
+export type BackupDownloadInput = z.infer<typeof BackupDownloadInput>

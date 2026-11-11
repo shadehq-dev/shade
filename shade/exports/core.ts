@@ -166,6 +166,7 @@ export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
 export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server/index.ts'
 // Scheduled, encrypted backups (decision 0035): the schedules the worker adds where there is a target, and the status.
+export { backupDownloadFactors, backupDownloadPasskeyOptions, confirmBackupDownload, downloadReadme, listDownloadableBackups, startBackupDownload, BACKUP_DOWNLOADS_PER_DAY, BACKUP_DOWNLOAD_TICKET_TTL_MS, type BackupDownload, type DownloadIdentity } from '../features/backups/server/index.ts'
 export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../features/backups/server/index.ts'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
 export { pluginFiles } from '../features/files/server/index.ts'
