@@ -5,7 +5,7 @@ import { conflict, notFound, parseInput, serviceUnavailable, validation } from '
 import { ServiceHostError, type HostedService, type ServiceHost } from '../../../kernel/ports.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { deleteServiceToken, issueServiceToken, teamMembers } from '../../team/server/index.ts'
+import { deleteServiceToken, issueServiceToken, teamMembersOf } from '../../team/server/index.ts'
 import { ServiceLogsQuery, ServiceMetricsQuery, ServiceName, type ServiceHostState, type ServiceLogs, type ServiceMetrics } from '../shared/services.ts'
 import { services } from './services.sql.ts'
 
@@ -100,7 +100,7 @@ export async function startService(ctx: ServiceContext, name: string): Promise<H
   const issued = await ctx.db.transaction(async (tx) => {
     await lockServices(tx)
     const row = await approvedService(tx, name)
-    const [owner] = row.approvedBy ? await tx.select({ active: teamMembers.active }).from(teamMembers).where(eq(teamMembers.id, row.approvedBy)) : []
+    const owner = row.approvedBy ? (await teamMembersOf(tx, [row.approvedBy])).get(row.approvedBy) : undefined
     if (!row.approvedBy || !owner?.active) throw conflict({ key: 'services.errors.tokenStopped', params: { name } }, `The admin who approved ${name} is no longer active, so its token would not work: revoke it and approve it again`)
     const token = await issueServiceToken(tx, { ownerId: row.approvedBy, service: name, actions: row.declaration.capabilities.uses ?? [] })
     return { token, row }

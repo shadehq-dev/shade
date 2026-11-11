@@ -6,7 +6,7 @@ import { SYSTEM_ACTOR_ID } from '../../../kernel/actor.ts'
 import { requestUserOf, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { teamMemberNames } from '../../team/server/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requiredPlugins } from '../../../kernel/plugins/requires.ts'
 import { snakeName } from '../../../kernel/plugins/names.ts'
@@ -308,13 +308,12 @@ export async function listUserMemberships(ctx: ServiceContext, userId: string): 
     scope: userMemberships.scope,
     scopeTable: userMemberships.scopeTable,
     createdAt: userMemberships.createdAt,
-    teamMemberName: teamMembers.name,
     givenByUser: userMemberships.givenByUser,
     givenByTeamMember: userMemberships.givenByTeamMember,
     userName: sql<string | null>`(select ${users.name} from ${users} where ${giver})`
-  }).from(userMemberships).leftJoin(teamMembers, eq(teamMembers.id, userMemberships.givenByTeamMember))
+  }).from(userMemberships)
     .where(eq(userMemberships.userId, user.id)).orderBy(asc(userMemberships.role), asc(userMemberships.scope))
-  const labels = await scopeLabels(ctx.db, rows)
+  const [labels, admins] = await Promise.all([scopeLabels(ctx.db, rows), teamMemberNames(ctx.db, rows.map(row => row.givenByTeamMember))])
   return rows.map((row) => {
     const role = roles.get(row.role)
     return {
@@ -324,7 +323,7 @@ export async function listUserMemberships(ctx: ServiceContext, userId: string): 
       outdated: !!role && !membershipFits(role, row),
       scope: row.scope,
       scopeLabel: row.scope ? labels.get(`${row.role}|${row.scope}`) ?? null : null,
-      givenBy: row.givenByTeamMember ? { kind: 'admin', name: row.teamMemberName ?? null } : row.givenByUser ? { kind: 'user', name: row.userName ?? null } : null,
+      givenBy: row.givenByTeamMember ? { kind: 'admin', name: admins.get(row.givenByTeamMember) ?? null } : row.givenByUser ? { kind: 'user', name: row.userName ?? null } : null,
       createdAt: toIso(row.createdAt)
     } satisfies UserMembership
   })

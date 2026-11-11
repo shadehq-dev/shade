@@ -1,9 +1,9 @@
-import { arrayContains, eq, lt, sql } from 'drizzle-orm'
+import { arrayContains, eq, lt } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
+import { teamPeople } from './team-people.ts'
 import { errorLog, errorLogHours, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
 
 /*
@@ -22,8 +22,10 @@ registerPersonalData({
 })
 
 /** The account of an email address, if it is an editor's. */
-const accountOf = async (db: DbOrTx, email: string) =>
-  (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))[0] ?? null
+const accountOf = async (db: DbOrTx, email: string) => {
+  const id = await teamPeople().accountIdOf(db, email)
+  return id ? { id } : null
+}
 
 // Refused actions per editor and hour (the surge alert), and the alerts about the editor (by the account's id, which
 // the rules keep on each alert: never by the name, which other text may contain): security records, kept for the

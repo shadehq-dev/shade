@@ -1,22 +1,22 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
-import { and, count, countDistinct, desc, eq, gt, gte, lte, not, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, gte, gt, lte, not, or, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput } from '../../../kernel/errors.ts'
-import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
-import { auditLog, recordAudit } from '../../audit/server/index.ts'
+import { countAuditEntries, findAuditEntries, findAuditSubjects, recordAudit, type AuditDistinct, type AuditFilter } from '../../audit/server/index.ts'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors.ts'
 import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
 import { scrub } from './fingerprint.ts'
+import { teamPeople } from './team-people.ts'
 import { log } from '../../../kernel/log.ts'
 
 /*
@@ -74,32 +74,32 @@ const MAX_ACTORS = 100
 const accountIds = (ids: readonly (string | null | undefined)[]) =>
   [...new Set(ids.flatMap(id => (id ? [normalizeUuid(id)] : []).filter((value): value is string => !!value)))].slice(0, MAX_ACTORS)
 
-/** Audit entries matching `where` since the last check. */
-export const audited = (where: SQL): AlertCheck => async (db, since, now) => {
-  const filter = and(where, gt(auditLog.createdAt, since), lte(auditLog.createdAt, now))
-  const [total] = await db.select({ value: count() }).from(auditLog).where(filter)
-  if (!total?.value) return null
-  const rows = await db.select({ summary: auditLog.summary, actorName: auditLog.actorName }).from(auditLog).where(filter)
-    .orderBy(desc(auditLog.createdAt)).limit(MAX_ITEMS)
-  const people = await db.selectDistinct({ actorId: auditLog.actorId, targetType: auditLog.targetType, targetId: auditLog.targetId })
-    .from(auditLog).where(filter).limit(MAX_ACTORS)
+/** Which audit entries a rule is about: fixed, or worked out by the rule when it runs (it may ask its own part first). */
+export type AlertFilter = AuditFilter | ((db: DbOrTx) => Promise<AuditFilter>)
+
+/** Audit entries matching `what` since the last check. */
+export const audited = (what: AlertFilter): AlertCheck => async (db, since, now) => {
+  const query = { filter: typeof what === 'function' ? await what(db) : what, after: since, until: now }
+  const { total } = await countAuditEntries(db, query)
+  if (!total) return null
+  const rows = await findAuditEntries(db, query, MAX_ITEMS)
+  const people = await findAuditSubjects(db, query, MAX_ACTORS)
   return {
-    count: total.value,
+    count: total,
     items: rows.map(row => line(row.actorName ? `${row.summary} (by ${row.actorName})` : row.summary)),
     actorIds: accountIds(people.flatMap(row => [row.actorId, row.targetType === 'team-member' ? row.targetId : null]))
   }
 }
 
 /** A burst of `action` entries: at least `count` within the window, and at least one new since the last check. */
-export const burst = (action: string, limit: { count: number, windowMs: number }, describe: (total: number, distinct: number) => string, distinctOf: SQL): AlertCheck => async (db, since, now) => {
-  const [recent] = await db.select({ value: count(), distinct: countDistinct(distinctOf) }).from(auditLog)
-    .where(and(eq(auditLog.action, action), gt(auditLog.createdAt, new Date(now.getTime() - limit.windowMs)), lte(auditLog.createdAt, now)))
-  if (!recent || recent.value < limit.count) return null
-  const [fresh] = await db.select({ value: count() }).from(auditLog)
-    .where(and(eq(auditLog.action, action), gt(auditLog.createdAt, since), lte(auditLog.createdAt, now)))
-  if (!fresh?.value) return null
+export const burst = (action: string, limit: { count: number, windowMs: number }, describe: (total: number, distinct: number) => string, distinctBy: AuditDistinct): AlertCheck => async (db, since, now) => {
+  const filter = { action }
+  const recent = await countAuditEntries(db, { filter, after: new Date(now.getTime() - limit.windowMs), until: now }, distinctBy)
+  if (recent.total < limit.count) return null
+  const fresh = await countAuditEntries(db, { filter, after: since, until: now })
+  if (!fresh.total) return null
   // Nobody is named: the addresses tried are not in the alert.
-  return { count: fresh.value, items: [describe(recent.value, recent.distinct)], actorIds: [] }
+  return { count: fresh.total, items: [describe(recent.total, recent.distinct)], actorIds: [] }
 }
 
 /** The checks of the rules, each registered by the part whose records it reads (review foundation 9). */
@@ -118,18 +118,22 @@ export function registeredAlertRules(): string[] {
 // The rules about the error log, refusals and rate limits; the team's, users' and plugins' register with their parts.
 registerAlertRule('rate-limited', burst('protection.rate-limited', RATE_LIMITED_REPEAT,
   (total, routes) => `${total} clients refused for too many requests in the last hour, on ${routes} ${routes === 1 ? 'route' : 'routes'}`,
-  sql`${auditLog.targetId}`))
+  'target'))
 
 registerAlertRule('permission-refusals', async (db, since, now) => {
   const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
-  const rows = await db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction, name: teamMembers.name, role: teamMembers.role })
-    .from(permissionRefusals).leftJoin(teamMembers, eq(teamMembers.id, permissionRefusals.actorId))
+  const rows = await db.select({ actorId: permissionRefusals.actorId, count: permissionRefusals.count, lastAction: permissionRefusals.lastAction })
+    .from(permissionRefusals)
     .where(and(eq(permissionRefusals.hour, hour), gte(permissionRefusals.count, REFUSAL_SURGE), gt(permissionRefusals.lastAt, since)))
     .orderBy(desc(permissionRefusals.count)).limit(MAX_ITEMS)
   if (!rows.length) return null
+  const people = await teamPeople().namesAndRoles(db, rows.map(row => row.actorId))
   return {
     count: rows.length,
-    items: rows.map(row => line(`${row.count} refused actions this hour by ${row.name ? `${row.name} (${row.role})` : 'an account that no longer exists'}, the last one ${row.lastAction}`)),
+    items: rows.map((row) => {
+      const who = people.get(row.actorId)
+      return line(`${row.count} refused actions this hour by ${who ? `${who.name} (${who.role})` : 'an account that no longer exists'}, the last one ${row.lastAction}`)
+    }),
     actorIds: accountIds(rows.map(row => row.actorId))
   }
 })
@@ -287,10 +291,10 @@ type Words = (typeof WORDS)['en']
 async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: Words) => { title: string, items: string[] }): Promise<boolean> {
   try {
     if (!await isEmailConfigured(ctx.db)) return false
-    const admins = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
+    const admins = await teamPeople().adminEmails(ctx.db)
     if (!admins.length) return false
     const { siteName } = await readSiteSettings(ctx.db)
-    for (const { language, to } of await languageGroups(ctx.db, admins.map(admin => admin.email))) {
+    for (const { language, to } of await languageGroups(ctx.db, admins)) {
       const words = WORDS[language]
       const { title, items } = compose(words)
       await sendEmail(systemContext(ctx, 'alerts', ctx.via), { to, subject: words.subject(siteName || 'SHADE', title), text: [title, '', ...items.map(item => `- ${item}`), '', words.footer].join('\n') }, { source: 'alerts' })

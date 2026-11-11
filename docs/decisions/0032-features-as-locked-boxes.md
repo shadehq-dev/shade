@@ -5,7 +5,7 @@ front doors; point 7, inverting a dependency; points 8 and 9, the architecture t
 [0010](0010-services-shade-gives-plugins.md) (point 2, dormant until used; point 23, health per plugin). Once
 accepted, it amends [0004](0004-the-code-and-the-api.md) (points 6, 8 and 9, and a point on tables, the feature
 manifest and the switch) and [0019](0019-errors-alerts-and-security-testing.md) (point 7, a health rule for features)
-in the pull requests that build it. Status of the build: point 1 built and the check of point 2 built with its baseline (11 November 2026); the rest is not built yet.
+in the pull requests that build it. Status of the build: points 1 and 2 built (11 November 2026); points 3 to 6 are not built yet.
 
 ## Context
 Core's parts live in `shade/features/<name>/` and are entered through front doors (`index.ts`, `server/index.ts`,
@@ -142,3 +142,13 @@ plugin the sandbox's watchdog stops is switched off (`stopUntrustedPlugin`, audi
 ## Revisit when
 - A feature needs another's table for a report that can't be answered through services without a measured cost.
 - Core is split into packages after all: then the manifest becomes each package's public API.
+
+## As built: point 2, the owners (11 November 2026)
+- The `table` baseline is empty and, like `door`, may not list a line: the architecture test fails when the baseline lists one or the code has a finding, and `pnpm architecture:baseline` (with or without `--init`) refuses to run while there is one (`NO_TABLE_LINES` in `check.ts`).
+- **Owners.** `TABLE_OWNERS` in `scripts/architecture/map.ts` gives `teamMembers` and `customRoles` to the team although `kernel/identity/identity.sql.ts` declares them (nothing moved: every part keeps its foreign keys without using the team). The team's own services read them; every other part asks the team. `idempotency_keys` stays the kernel's (request protection reads and writes it, `kernel/protection/protection.ts`); retention's purge calls `purgeIdempotencyKeys`.
+- **Team** (`features/team/server/directory.ts`, front door): `teamMembersOf(db, ids)` (name, role, custom role and active, one query), `teamMemberNames(db, ids)` (the batched `team.namesOf` of the answered question), `activeAdmins(db, limit?)`, `aiTeamMemberIds(db)` and `apiTokenPrefixes(db, ids)`. A list that joined `team_members` for display (versions, releases, reviews, schedules, plugin approvals, services, user roles) now reads its own rows, then asks for the names once and merges them in memory; the AI changes list asks for the AI accounts' ids first and filters on them.
+- **Audit** (`features/audit/server/search.ts`): the entries an alert counts or a person's data includes are described as data (`AuditFilter`: action, summary start, actor, targets, paths in `meta`, all/any) and read with `countAuditEntries`, `findAuditEntries`, `findAuditSubjects`; `purgeAuditLog` is retention's. The alert rules pass filters (`audited({ action: [...] })`) instead of SQL on `audit_log`; the `admins` rule works out its targets (the admin ids) when it runs.
+- **Media** (`mediaBriefsOf`: file name, type and alt text by id, one query, no cap), **entries** (`entryBriefs(db, slug, ids?)`: id, title and published version of a collection's entries; forms read their form through it) and **kv** (`readAdminKvValue`, `writeAdminKvValue`: an admin page's values).
+- **Errors cannot use the team** (the team uses errors): errors defines what it asks (`TeamPeople`: names and roles, admin addresses, the account of an address; `features/errors/server/team-people.ts`) and the team registers it at load (`features/team/server/alerts.ts`), as the team registers the editors' languages for email.
+- The new functions take a database and no actor (every caller checked first). They sit in files that `exports/core.ts` does not export, so the service-access contract lists only `purgeIdempotencyKeys` (internal).
+- Not built: the owner's list of tables that may be referenced and front doors that stop exporting the others (the feature manifest, point 4). Revisit when a screen built from these lookups is measured slow.

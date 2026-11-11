@@ -10,7 +10,7 @@ import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fi
 import { childTable, column, resolveModel, type Model, type Side } from './model.ts'
 import { mimeAccepted } from '../../media/shared/index.ts'
 import { entryLinks } from './outside.ts'
-import { media as mediaTable } from '../../media/server/index.ts'
+import { mediaBriefsOf } from '../../media/server/index.ts'
 
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
@@ -70,11 +70,9 @@ async function existing(db: DbOrTx, table: PgTable, ids: string[]): Promise<Set<
 export async function missingReferenceIssues(db: DbOrTx, refs: References): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = []
   const ids = unique(refs.media.map(ref => ref.id))
-  const media = new Map(ids.length
-    ? (await db.select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(inArray(mediaTable.id, ids))).map(row => [row.id, row.mime])
-    : [])
+  const media = await mediaBriefsOf(db, ids)
   for (const ref of refs.media) {
-    const mime = media.get(ref.id)
+    const mime = media.get(ref.id)?.mime
     if (mime === undefined) issues.push({ path: `data.${ref.path}`, message: 'This file no longer exists in the media library', key: 'entries.errors.fileGone' })
     // The field decides the kind: the picker filters too, but the server does not trust it.
     else if (ref.accept && !mimeAccepted(mime, ref.accept)) {

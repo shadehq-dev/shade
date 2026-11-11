@@ -25,7 +25,7 @@ import { enabledDependents, refreshPluginSwitch } from './plugins.ts'
 import { signatureOf, type TrustedPluginKey } from './signatures.ts'
 import { pluginApprovals } from './approvals.sql.ts'
 import { instanceRestarts, pluginPackages } from './packages.sql.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../team/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 
 /*
@@ -470,10 +470,12 @@ export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<R
   const rows = await ctx.db.select().from(pluginPackages).orderBy(pluginPackages.name)
   // An approved package's approval (decision 0007 point 6): who approved it, when, and whether it was revoked since.
   const approvalIds = rows.flatMap(row => row.approvalId ? [row.approvalId] : [])
-  const approvals = new Map(approvalIds.length
-    ? (await ctx.db.select({ id: pluginApprovals.id, approvedAt: pluginApprovals.approvedAt, revokedAt: pluginApprovals.revokedAt, approvedBy: teamMembers.name })
-        .from(pluginApprovals).leftJoin(teamMembers, eq(teamMembers.id, pluginApprovals.approvedBy)).where(inArray(pluginApprovals.id, approvalIds))).map(row => [row.id, row])
-    : [])
+  const approvalRows = approvalIds.length
+    ? await ctx.db.select({ id: pluginApprovals.id, approvedAt: pluginApprovals.approvedAt, revokedAt: pluginApprovals.revokedAt, approvedById: pluginApprovals.approvedBy })
+        .from(pluginApprovals).where(inArray(pluginApprovals.id, approvalIds))
+    : []
+  const approvers = await teamMemberNames(ctx.db, approvalRows.map(row => row.approvedById))
+  const approvals = new Map(approvalRows.map(row => [row.id, { ...row, approvedBy: (row.approvedById && approvers.get(row.approvedById)) || null }]))
   const packages = rows.map((row) => {
     const left = leftOut[row.name]?.version === row.version ? leftOut[row.name]! : null
     const approval = row.approvalId ? approvals.get(row.approvalId) : undefined

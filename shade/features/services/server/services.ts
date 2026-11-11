@@ -12,7 +12,7 @@ import { assertCan, assertSignedIn, isForbiddenToPlugins, listActions } from '..
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { apiTokens, confirmIdentity, deleteServiceToken, issueServiceToken, passkeyConfirmationOptions, secondFactorsOf, teamMembers, type TeamAuth } from '../../team/server/index.ts'
+import { apiTokenPrefixes, confirmIdentity, deleteServiceToken, issueServiceToken, passkeyConfirmationOptions, secondFactorsOf, teamMembersOf, type TeamAuth } from '../../team/server/index.ts'
 import { ApproveServiceInput, RegisterServiceInput, ServiceDeclaration, ServiceName, type ApprovedService, type ServiceSecondFactors, type ServiceView } from '../shared/services.ts'
 import { hostRefusal, lockServices, notOnHost, registerOnHost } from './host.ts'
 import { services } from './services.sql.ts'
@@ -46,23 +46,21 @@ export interface ServiceIdentity {
 
 /** Services as the screen shows them, A-Z, with the approver's name and the token's prefix: all, or the one named. */
 async function viewsOf(db: DbOrTx, name?: string): Promise<ServiceView[]> {
-  const rows = await db.select({ service: services, approver: teamMembers.name, approverActive: teamMembers.active, tokenPrefix: apiTokens.prefix })
-    .from(services)
-    .leftJoin(teamMembers, eq(teamMembers.id, services.approvedBy))
-    .leftJoin(apiTokens, eq(apiTokens.id, services.tokenId))
+  const rows = await db.select().from(services)
     .where(name === undefined ? undefined : eq(services.name, name))
     .orderBy(asc(services.name))
-  return rows.map(({ service: row, approver, approverActive, tokenPrefix }) => ({
+  const [approvers, prefixes] = await Promise.all([teamMembersOf(db, rows.map(row => row.approvedBy)), apiTokenPrefixes(db, rows.map(row => row.tokenId))])
+  return rows.map(row => ({
     name: row.name,
     description: row.description,
     declaration: row.declaration,
     imageDigest: row.imageDigest,
     status: row.status,
-    approvedBy: approver ?? null,
+    approvedBy: (row.approvedBy && approvers.get(row.approvedBy)?.name) || null,
     approvedAt: toIsoOrNull(row.approvedAt),
-    tokenPrefix: tokenPrefix ?? null,
+    tokenPrefix: (row.tokenId && prefixes.get(row.tokenId)) || null,
     // The token belongs to the admin who approved it: with them deactivated or removed, it no longer works.
-    tokenStopped: row.status === 'approved' && (!tokenPrefix || approverActive !== true),
+    tokenStopped: row.status === 'approved' && (!(row.tokenId && prefixes.get(row.tokenId)) || !(row.approvedBy && approvers.get(row.approvedBy)?.active)),
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   }))

@@ -113,3 +113,8 @@ export function verifyHmacSignature(secret: string, rawBody: string, signature: 
 export function clientKey(secret: string, value: string): string {
   return createHmac('sha256', secret).update(value).digest('base64url').slice(0, 32)
 }
+
+/** Deletes the stored keys older than `before` (retention's period, `request-protection`); returns how many. */
+export async function purgeIdempotencyKeys(db: DbOrTx, before: Date): Promise<number> {
+  return (await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, before)).returning({ key: idempotencyKeys.key })).length
+}

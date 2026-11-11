@@ -1,6 +1,6 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
@@ -28,7 +28,7 @@ import { readyProviders } from '../../providers/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { pluginApprovals } from './approvals.sql.ts'
 import { pluginPackages } from './packages.sql.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { teamMemberNames } from '../../team/server/index.ts'
 import { pluginTrustView } from './trust-info.ts'
 import { log } from '../../../kernel/log.ts'
 
@@ -123,9 +123,7 @@ export async function listPlugins(ctx: ServiceContext, trust: Readonly<Record<st
   const ready = await readyProviders(ctx.db)
   // An approved plugin's badge names who approved it (decision 0007 point 6): their name, never their id.
   const approverIds = [...new Set(Object.values(trust).flatMap(known => known.level === 'trusted' && known.by === 'approval' && known.approvedBy ? [known.approvedBy] : []))]
-  const approvers = new Map(approverIds.length
-    ? (await ctx.db.select({ id: teamMembers.id, name: teamMembers.name }).from(teamMembers).where(inArray(teamMembers.id, approverIds))).map(row => [row.id, row.name])
-    : [])
+  const approvers = await teamMemberNames(ctx.db, approverIds)
   return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready, trust, approvers)))
 }
 

@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { check, compare, NO_DOOR_LINES, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from '../../../scripts/architecture/check.ts'
+import { check, compare, NO_DOOR_LINES, NO_TABLE_LINES, mayUse, runtimeCycles, shrink, movedParts, type Baseline } from '../../../scripts/architecture/check.ts'
 import { fileReader, importsIn, readGraph, SHADE_ROOT, type Graph } from '../../../scripts/architecture/graph.ts'
 import { tableImports } from '../../../scripts/architecture/tables.ts'
 import { PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decision 0004, scripts/architecture/map.ts) held against every import in `shade/`.
- * What breaks them today is in baseline.json and may only shrink (imports past a front door: none, never; decision 0032):
+ * What breaks them today is in baseline.json and may only shrink (imports past a front door and imports of another part's table: none, never; decision 0032):
  * - a new violation fails: fix it, or change the map in review;
  * - a fixed one that the baseline still lists fails too: run `pnpm architecture:baseline` to remove it.
  */
@@ -44,6 +44,12 @@ describe('SHADE’s architecture', () => {
   it('lists no import past a front door in the baseline', () => {
     expect(baseline.door, [NO_DOOR_LINES, list(baseline.door)].join('\n')).toEqual([])
     expect(findings.door, [NO_DOOR_LINES, list(findings.door)].join('\n')).toEqual([])
+  })
+
+  // Decision 0032 point 2: the table baseline is zero too; a part asks the owner's services.
+  it('lists no import of another part’s table in the baseline', () => {
+    expect(baseline.table, [NO_TABLE_LINES, list(baseline.table)].join('\n')).toEqual([])
+    expect(findings.table, [NO_TABLE_LINES, list(findings.table)].join('\n')).toEqual([])
   })
 
   it('lists only what still breaks the rules in the baseline', () => {
@@ -144,6 +150,20 @@ describe('the architecture checks', () => {
     expect(tableImports({ files, imports: [] }, file => sources[file] ?? '', PARTS, (from, to) => mayUse(PARTS, from, to))).toEqual([
       'features/media/server/media.ts -> auditLog (audit)',
       'features/media/server/media.ts -> tokens (team)'
+    ])
+  })
+
+  // The kernel declares the team's two tables (every part may hold a foreign key to a team member): TABLE_OWNERS gives them to the team.
+  it('counts the team’s tables, declared in the kernel, as the team’s', () => {
+    const sources: Record<string, string> = {
+      'kernel/identity/identity.sql.ts': 'export const teamMembers = pgTable(\'team_members\', {})\nexport const idempotencyKeys = pgTable(\'idempotency_keys\', {})',
+      'features/team/server/team.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
+      'features/publishing/server/releases.ts': 'import { teamMembers } from \'../../../kernel/identity/identity.sql.ts\'',
+      'features/retention/server/retention.ts': 'import { idempotencyKeys } from \'../../../kernel/identity/identity.sql.ts\''
+    }
+    expect(tableImports({ files: Object.keys(sources).sort(), imports: [] }, file => sources[file] ?? '', PARTS, () => true)).toEqual([
+      'features/publishing/server/releases.ts -> teamMembers (team)',
+      'features/retention/server/retention.ts -> idempotencyKeys (kernel)'
     ])
   })
 

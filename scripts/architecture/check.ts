@@ -146,3 +146,6 @@ export function shrink(findings: Findings, baseline: Baseline): Baseline {
 
 /** Why the baseline may not list an import past a front door (decision 0032 point 1): fix the import instead. */
 export const NO_DOOR_LINES = 'The baseline lists no imports past a front door and never will again (decision 0032, point 1): enter the part through its front door (index.ts, shared/index.ts, server/index.ts) or give it one.'
+
+/** Why the baseline may not list an import of another part's table (decision 0032 point 2): ask the owner's services instead. */
+export const NO_TABLE_LINES = 'The baseline lists no imports of another part\'s table and never will again (decision 0032, point 2): ask the owner\'s services through its front door instead (a foreign key in a *.sql.ts stays fine).'

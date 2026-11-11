@@ -2,17 +2,16 @@ import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { pluginKey } from '../../../kernel/plugins/names.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
-import { lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
 import { INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import { recordAudit, auditLog } from '../../audit/server/index.ts'
+import { recordAudit, purgeAuditLog } from '../../audit/server/index.ts'
 import * as z from 'zod'
 import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention.ts'
-import { idempotencyKeys } from '../../../kernel/protection/protection.sql.ts'
+import { purgeIdempotencyKeys } from '../../../kernel/protection/protection.ts'
 import { log } from '../../../kernel/log.ts'
 
 /*
@@ -271,7 +270,7 @@ registerRetention({
   label: 'retention.kinds.auditLog',
   defaultDays: 730,
   minDays: 180,
-  purge: async (db, before) => (await db.delete(auditLog).where(lt(auditLog.createdAt, before)).returning({ id: auditLog.id })).length
+  purge: purgeAuditLog
 })
 
 // Stored checkout answers (request protection's idempotency keys): only useful for minutes, kept for a day. Rate-limit
@@ -283,7 +282,7 @@ registerRetention({
   defaultDays: 1,
   minDays: 1,
   fixed: true,
-  purge: async (db, before) => (await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, before)).returning({ key: idempotencyKeys.key })).length
+  purge: purgeIdempotencyKeys
 })
 
 // The worker runs it with core's other schedules (`coreSchedules`).

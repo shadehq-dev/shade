@@ -1,6 +1,6 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { pluginReader, teamMemberIdOf } from '../../../kernel/actor.ts'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { asPlugin, forPlugin, systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
@@ -40,7 +40,7 @@ import {
   type SandboxHook,
   type UntrustedPluginSettingsInfo
 } from '../shared/untrusted.ts'
-import { teamMembers } from '../../team/server/index.ts'
+import { activeAdmins } from '../../team/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPluginSettings, untrustedPlugins } from './untrusted.sql.ts'
 
@@ -602,7 +602,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       await need('email')
       const subject = textOf(params, 'subject', 200)
       const text = textOf(params, 'text', 20_000)
-      const admins = await ctx.db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
+      const admins = await activeAdmins(ctx.db)
       if (!admins.length) return null
       await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text })
       return null
@@ -620,7 +620,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       if (at && Number.isNaN(at.getTime())) throw validation({ key: 'pluginManager.errors.atNotDate' }, '"at" must be a date and time (ISO 8601)')
       const key = at ? textOf(params, 'key', 150) : undefined
       const own = asPlugin(ctx as ServiceContext, plugin)
-      const admins = await ctx.db.select({ id: teamMembers.id, email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true))).limit(50)
+      const admins = await activeAdmins(ctx.db, 50)
       for (const admin of admins) {
         await notify(own, { to: { email: admin.email }, subject: `[${plugin}] ${subject}`, text }, at ? { at, key: `${key}:${admin.id}` } : {})
       }

@@ -3,7 +3,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { setEditorLanguages } from '../../email/server/index.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
-import { auditLog } from '../../audit/server/index.ts'
+import { findAuditEntries } from '../../audit/server/index.ts'
 import { apiTokens, authSessions, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
@@ -30,12 +30,10 @@ registerPersonalData({
   label: 'privacy.kinds.auditLog',
   keepReason: 'privacy.kinds.auditLogKept',
   find: async (ctx, email) => {
-    const own = await ctx.db.select({ action: auditLog.action, summary: auditLog.summary, createdAt: auditLog.createdAt })
-      .from(auditLog).innerJoin(teamMembers, eq(teamMembers.id, auditLog.actorId))
-      .where(eq(sql`lower(${teamMembers.email})`, email))
-    const failed = await ctx.db.select({ action: auditLog.action, summary: auditLog.summary, createdAt: auditLog.createdAt })
-      .from(auditLog).where(and(eq(auditLog.action, 'team.login-failed'), eq(sql`${auditLog.meta}->>'email'`, email)))
-    return [...own, ...failed].map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
+    const [account] = await ctx.db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email))
+    const own = account ? await findAuditEntries(ctx.db, { filter: { actorId: account.id } }) : []
+    const failed = await findAuditEntries(ctx.db, { filter: { all: [{ action: 'team.login-failed' }, { meta: ['email'], equals: email }] } })
+    return [...own, ...failed].map(({ action, summary, createdAt }) => ({ action, summary, createdAt: toIso(createdAt) }))
   }
 })
 

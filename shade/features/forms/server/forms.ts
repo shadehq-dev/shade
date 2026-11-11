@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, count, desc, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import * as z from 'zod'
 import type { Paginated, ValidationIssue } from '../../../kernel/common.ts'
@@ -8,7 +8,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { sendEmailInLanguages } from '../../email/server/index.ts'
-import { uncheckedEntries, applyTranslation, forms as formsTable } from '../../entries/server/index.ts'
+import { uncheckedEntries, applyTranslation, entryBriefs } from '../../entries/server/index.ts'
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
@@ -54,9 +54,10 @@ async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: P
 export async function readPublishedForm(ctx: ServiceContext, id: string): Promise<{ form: PublishedForm, translations: Record<string, PublishedForm> }> {
   assertCan(ctx.actor, 'collections.forms.read')
   const key = normalizeUuid(id)
-  const [row] = key ? await ctx.db.select({ id: formsTable.id, versionId: formsTable.publishedVersionId }).from(formsTable).where(eq(formsTable.id, key)) : []
-  if (!row?.versionId) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
-  const version = await uncheckedEntries.readVersion(ctx.db, 'forms', row.id, row.versionId)
+  const [row] = key ? await entryBriefs(ctx.db, 'forms', [key]) : []
+  const versionId = row?.publishedVersionId
+  if (!row || !versionId) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
+  const version = await uncheckedEntries.readVersion(ctx.db, 'forms', row.id, versionId)
   const fields = getCollection('forms')?.fields ?? []
   const translations = Object.fromEntries(Object.entries(version.translations).map(([code, translation]) => [code, toPublicForm(row.id, applyTranslation(fields, version.data, translation).data as FormData)]))
   return { form: toPublicForm(row.id, version.data as FormData), translations }
@@ -65,8 +66,8 @@ export async function readPublishedForm(ctx: ServiceContext, id: string): Promis
 /** The published forms, by title: what a Form starter can be built from. Permission `collections.forms.read`. */
 export async function listPublishedForms(ctx: ServiceContext): Promise<{ id: string, title: string }[]> {
   assertCan(ctx.actor, 'collections.forms.read')
-  const rows = await ctx.db.select({ id: formsTable.id, title: formsTable.title, versionId: formsTable.publishedVersionId }).from(formsTable)
-  return rows.filter(row => row.versionId).map(row => ({ id: row.id, title: row.title ?? '' })).sort((a, b) => a.title.localeCompare(b.title))
+  const rows = await entryBriefs(ctx.db, 'forms')
+  return rows.filter(row => row.publishedVersionId).map(row => ({ id: row.id, title: row.title ?? '' })).sort((a, b) => a.title.localeCompare(b.title))
 }
 
 /** The most forms `findPublishedForms` reads at once; more ids are left out. */
@@ -85,10 +86,10 @@ export async function findPublishedForms(db: DbOrTx, ids: readonly string[]): Pr
   }
   const found = new Map<string, PublishedForm>()
   if (!given.size) return found
-  const rows = await db.select({ id: formsTable.id, versionId: formsTable.publishedVersionId }).from(formsTable).where(inArray(formsTable.id, [...given.keys()]))
+  const rows = await entryBriefs(db, 'forms', [...given.keys()])
   for (const row of rows) {
-    if (!row.versionId) continue
-    const form = toPublicForm(row.id, (await uncheckedEntries.readVersion(db, 'forms', row.id, row.versionId)).data as FormData)
+    if (!row.publishedVersionId) continue
+    const form = toPublicForm(row.id, (await uncheckedEntries.readVersion(db, 'forms', row.id, row.publishedVersionId)).data as FormData)
     for (const id of given.get(row.id) ?? []) found.set(id, form)
   }
   return found
@@ -267,7 +268,7 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
 export async function listSubmissionForms(ctx: ServiceContext): Promise<SubmissionForm[]> {
   assertCan(ctx.actor, 'collections.forms.read')
   const [forms, counts] = await Promise.all([
-    ctx.db.select({ id: formsTable.id, title: formsTable.title }).from(formsTable),
+    entryBriefs(ctx.db, 'forms'),
     ctx.db.select({
       formId: formSubmissions.formId,
       total: count(),

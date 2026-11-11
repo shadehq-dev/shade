@@ -11,7 +11,7 @@ import { isUntrustedPlugin } from '../../../kernel/plugins/loader.ts'
 import { packageHash } from '../../../kernel/plugins/signing.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, teamMembers, type ConfirmedBy, type ConfirmIdentityInput, type TeamAuth } from '../../team/server/index.ts'
+import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, teamMemberNames, type ConfirmedBy, type ConfirmIdentityInput, type TeamAuth } from '../../team/server/index.ts'
 import type { PluginPackageFile } from '../shared/packages.ts'
 import { ApprovePluginInput, ReauthenticateForApprovalInput, type AdvisoryList, type ApprovalChecks, type PendingApproval, type SecondFactors } from '../shared/trust.ts'
 import { SHIPPED_ADVISORIES } from './advisories.ts'
@@ -155,13 +155,13 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
 }
 
 async function pendingView(db: DbOrTx, row: typeof pluginPackagePending.$inferSelect, checks: ApprovalChecks): Promise<PendingApproval> {
-  const [uploader] = row.uploadedBy ? await db.select({ name: teamMembers.name }).from(teamMembers).where(eq(teamMembers.id, row.uploadedBy)) : []
+  const uploader = (await teamMemberNames(db, [row.uploadedBy])).get(row.uploadedBy as string)
   return {
     name: row.name,
     version: row.version,
     description: typeof row.package.description === 'string' ? row.package.description : '',
     hash: row.hash,
-    uploadedBy: uploader?.name ?? null,
+    uploadedBy: uploader ?? null,
     uploadedAt: row.uploadedAt.toISOString(),
     findings: checks.findings.length
   }

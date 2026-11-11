@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import { partOf, resolveIn, type Graph } from './graph.ts'
-import { PARTS, TABLE_GATHERERS, type Part } from './map.ts'
+import { PARTS, TABLE_GATHERERS, TABLE_OWNERS, type Part } from './map.ts'
 
 /*
  * The table check (decision 0032, point 2): a table belongs to the part whose `*.sql.ts` declares it
@@ -8,7 +8,7 @@ import { PARTS, TABLE_GATHERERS, type Part } from './map.ts'
  * by name, through any path (the front doors re-export tables, so the name is followed through `export … from`,
  * `export *` and `import` + `export` to the file that declares it), in a file that is not a `*.sql.ts` is a finding.
  * Foreign keys from another part's `*.sql.ts` stay allowed, and so does importing from `exports/tables.ts` (TABLE_GATHERERS). The kernel's tables are the
- * kernel's: a feature that imports one is a finding too.
+ * kernel's: a feature that imports one is a finding too, except the two TABLE_OWNERS gives to the team.
  */
 
 interface Module {
@@ -62,7 +62,7 @@ export function tableOwners(graph: Graph, read: (file: string) => string): Map<s
   const owners = new Map<string, { part: string, file: string }>()
   for (const file of graph.files) {
     if (!file.endsWith('.sql.ts')) continue
-    for (const name of parse(read(file)).tables) owners.set(name, { part: partOf(file), file })
+    for (const name of parse(read(file)).tables) owners.set(name, { part: TABLE_OWNERS[name] ?? partOf(file), file })
   }
   return owners
 }
@@ -108,7 +108,7 @@ export function tableImports(graph: Graph, read: (file: string) => string, parts
       if (!target || TABLE_GATHERERS.includes(target)) continue
       const origin = declaredIn(target, name)
       if (!origin) continue
-      const owner = partOf(origin)
+      const owner = TABLE_OWNERS[name] ?? partOf(origin)
       if (owner === from) continue
       const entered = partOf(target)
       if (entered !== from && parts[entered] && !mayUse(from, entered)) continue
