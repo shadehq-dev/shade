@@ -198,11 +198,30 @@ const openGroups = computed<string[]>({
   }
 })
 
-// Search (Ctrl+K) finds every screen of both places by name, the AI changes tab of Reviews too.
+/**
+ * The site's settings cards on General (navigation rework N2), each found by name in search and opened at its place:
+ * the cards of the site, its languages and SEO, other frontends, data retention and the security alerts.
+ */
+const settingsCards = computed<NavigationMenuItem[]>(() => (can('settings.read')
+  ? [
+      { label: t('settings.settings.site.title'), icon: 'i-lucide-globe', to: '/settings#site' },
+      { label: t('settings.settings.languages.title'), icon: 'i-lucide-languages', to: '/settings#languages' },
+      { label: t('settings.settings.seo.title'), icon: 'i-lucide-search', to: '/settings#seo' },
+      { label: t('publishing.frontends.title'), icon: 'i-lucide-monitor-smartphone', to: '/settings#frontends' },
+      { label: t('retention.title'), icon: 'i-lucide-calendar-clock', to: '/settings#retention' },
+      ...(can('errors.read') ? [{ label: t('errors.alerts.settings.title'), icon: 'i-lucide-bell', to: '/settings#security-alerts' }] : [])
+    ]
+  : []))
+
+// Search (Ctrl+K) finds every screen of both places by name, the AI changes tab of Reviews and the settings' cards too.
 const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : item.type === 'label' || !item.to ? [] : [item])
 const groups = computed<CommandPaletteGroup[]>(() => [
   { id: 'work', label: t('app.nav.content'), items: [...flat(workLinks.value), ...visible(entriesOf('work', 'inbox').filter(entry => entry.inSidebar === false).map(coreLink))].map(({ label, icon, to }) => ({ label, icon, to })) },
-  ...settingsGroups.value.map(group => ({ id: `settings-${group.group}`, label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`, items: group.links.map(({ label, icon, to }) => ({ label, icon, to })) }))
+  ...settingsGroups.value.map(group => ({
+    id: `settings-${group.group}`,
+    label: `${t('app.nav.settingsArea')}: ${t(`app.nav.groups.${group.group}`)}`,
+    items: [...group.links, ...(group.group === 'site' ? settingsCards.value : [])].map(({ label, icon, to }) => ({ label, icon, to }))
+  }))
 ].filter(group => group.items.length > 0))
 </script>
 

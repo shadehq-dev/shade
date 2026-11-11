@@ -72,6 +72,20 @@ const cardDirty = (card: Card) => Object.keys(changes(card)).length > 0
 
 // The plugins' settings sections (decision 0009) are on each plugin's settings page (navigation rework N1).
 const [DefineSite, ReuseSite] = createReusableTemplate()
+
+/** A card named in the address (`#languages`, from search, navigation rework N2): scrolled to once the cards are there. */
+const route = useRoute()
+async function scrollToCard() {
+  if (!route.hash) return
+  await nextTick()
+  document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: 'start' })
+}
+// Once the screen is there, and again once the cards that load their own data (retention, frontends) have their height.
+onMounted(() => {
+  void scrollToCard()
+  setTimeout(() => void scrollToCard(), 500)
+})
+watch(() => route.hash, () => void scrollToCard())
 const [DefineCardSave, ReuseCardSave] = createReusableTemplate<{ card: Card }>()
 
 /** Saves one card: only its settings; what is typed in the other cards stays, unsaved. */
@@ -134,7 +148,12 @@ async function saveCard(card: Card) {
           class="flex flex-col gap-6"
           @submit.prevent
         >
-          <UPageCard :title="t('settings.settings.site.title')" variant="subtle">
+          <UPageCard
+            id="site"
+            :title="t('settings.settings.site.title')"
+            variant="subtle"
+            class="scroll-mt-4"
+          >
             <UFormField :label="t('settings.settings.site.siteName')" name="siteName" required>
               <UInput v-model="state.siteName" class="w-full" />
             </UFormField>
@@ -161,7 +180,13 @@ async function saveCard(card: Card) {
             <ReuseCardSave card="site" />
           </UPageCard>
 
-          <UPageCard :title="t('settings.settings.languages.title')" :description="t('settings.settings.languages.description')" variant="subtle">
+          <UPageCard
+            id="languages"
+            :title="t('settings.settings.languages.title')"
+            :description="t('settings.settings.languages.description')"
+            variant="subtle"
+            class="scroll-mt-4"
+          >
             <UFormField
               :label="t('settings.settings.languages.default')"
               name="languages.default"
@@ -216,7 +241,12 @@ async function saveCard(card: Card) {
             <ReuseCardSave card="languages" />
           </UPageCard>
 
-          <UPageCard :title="t('settings.settings.seo.title')" variant="subtle">
+          <UPageCard
+            id="seo"
+            :title="t('settings.settings.seo.title')"
+            variant="subtle"
+            class="scroll-mt-4"
+          >
             <UFormField :label="t('settings.settings.seo.titleTemplate')" name="defaultSeo.titleTemplate" :help="t('settings.settings.seo.titleTemplateHelp')">
               <UInput v-model="state.defaultSeo.titleTemplate" class="w-full" />
             </UFormField>
@@ -262,13 +292,13 @@ async function saveCard(card: Card) {
         </UForm>
 
         <!-- Saved on its own: other sites showing this content (decision 0017). -->
-        <FrontendsCard />
+        <FrontendsCard id="frontends" class="scroll-mt-4" />
 
         <!-- Saved on its own: how long personal data is kept (decision 0018). -->
-        <RetentionSettings />
+        <RetentionSettings id="retention" class="scroll-mt-4" />
 
         <!-- Saved on its own: which security alerts are on (decision 0019); admins only. -->
-        <ErrorAlertSettings v-if="can('errors.read')" />
+        <ErrorAlertSettings v-if="can('errors.read')" id="security-alerts" class="scroll-mt-4" />
       </DefineSite>
 
       <AdminPage width="narrow">
