@@ -3,7 +3,6 @@
     "siteWillRebuild": "The site will rebuild.",
     "settings": {
       "title": "Settings",
-      "nothingChanged": "Nothing changed",
       "saved": "Settings saved",
       "saveFailed": "Could not save the settings",
       "site": {
@@ -39,7 +38,7 @@
         "title": "In {language}",
         "description": "Leave a field empty to use the default language's text."
       },
-      "savedApart": "Saved on their own"
+      "nothingChanged": "Nothing changed"
     },
     "about": {
       "title": "About SHADE",

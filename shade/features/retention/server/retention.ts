@@ -24,6 +24,8 @@ import { idempotencyKeys } from '../../../kernel/protection/protection.sql.ts'
 export interface RetentionTarget {
   /** Unique key; plugin kinds are prefixed with the plugin name (`appointments.appointments`). */
   key: string
+  /** The plugin whose kind it is (the manifest's `retention`); none for SHADE's own. The admin groups by it. */
+  plugin?: string
   /** Admin translation key of the kind's name. */
   label: string
   /** Admin translation key explaining what the period counts from. */
@@ -112,6 +114,7 @@ export async function getRetention(ctx: ServiceContext): Promise<RetentionOvervi
   return {
     kinds: retentionTargets().map(target => ({
       key: target.key,
+      ...(target.plugin ? { plugin: target.plugin } : {}),
       label: target.label,
       ...(target.help ? { help: target.help } : {}),
       days: daysOf(target, stored),

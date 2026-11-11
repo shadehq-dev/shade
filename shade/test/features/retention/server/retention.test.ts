@@ -55,6 +55,14 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect(kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['email-log', 'form-submissions', 'audit-log', 'request-protection']))
     expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 90, defaultDays: 90, minDays: 7, fixed: false })
     expect(kinds.find(kind => kind.key === 'request-protection')).toMatchObject({ days: 1, fixed: true })
+    // SHADE's own kinds name no plugin; the admin groups the plugins' kinds under their plugin (UI review 5e).
+    expect(kinds.find(kind => kind.key === 'email-log')).not.toHaveProperty('plugin')
+  })
+
+  it('names the plugin a kind belongs to, for grouping', async () => {
+    registerRetention({ key: 'probe.notes', plugin: 'probe', label: 'probe.retention.notes', defaultDays: 30, minDays: 1 })
+    const { kinds } = await getRetention(ctx())
+    expect(kinds.find(kind => kind.key === 'probe.notes')).toMatchObject({ plugin: 'probe' })
   })
 
   it('lets admins change periods, never below the minimum, and audits the change', async () => {

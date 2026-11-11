@@ -43,3 +43,26 @@ test('sets the site time zone that calendars and plugins use', async ({ page }) 
   expect((await page.request.patch('/api/settings', { data: { timeZone: 'Mars/Olympus' } })).status()).toBe(422)
   expect((await page.request.patch('/api/settings', { data: { timeZone: 'Europe/Amsterdam' } })).ok()).toBe(true)
 })
+
+test('saves each card on its own, keeping what is typed in the others (UI review 5e)', async ({ page }) => {
+  await page.goto('/settings')
+  const name = `Kaart ${Date.now()}`
+  const description = `Omschrijving ${Date.now()}`
+  // Nothing typed: no card has anything to save.
+  await expect(page.getByTestId('settings-save-site')).toBeDisabled()
+  await expect(page.getByTestId('settings-save-seo')).toBeDisabled()
+
+  await page.getByLabel('Site name').first().fill(name)
+  await page.getByLabel('Description').first().fill(description)
+  await page.getByTestId('settings-save-site').click()
+  await expect(page.getByText('Settings saved').first()).toBeVisible()
+  expect((await (await page.request.get('/api/settings')).json()).siteName).toBe(name)
+
+  // The SEO card still holds its text, unsaved, and saves it now.
+  await expect(page.getByLabel('Description').first()).toHaveValue(description)
+  await expect(page.getByTestId('settings-save-site')).toBeDisabled()
+  await expect(page.getByTestId('settings-save-seo')).toBeEnabled()
+  await page.getByTestId('settings-save-seo').click()
+  await expect(page.getByTestId('settings-save-seo')).toBeDisabled()
+  expect((await (await page.request.get('/api/settings')).json()).defaultSeo.description).toBe(description)
+})

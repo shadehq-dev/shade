@@ -50,6 +50,9 @@
     "errors": {
       "fixedPeriod": "Deze termijn kan niet worden gewijzigd",
       "unknownKind": "Onbekend soort gegevens"
+    },
+    "groups": {
+      "shade": "SHADE"
     }
   }
 }
