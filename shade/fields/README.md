@@ -49,7 +49,7 @@ What [Field types](https://docs.shadehq.dev/guide/content/fields) in the docs is
 - `shade/features/entries/shared/translation.test.ts`, `shade/features/entries/server/translations.test.ts`:
   translatable fields and repeater items per language.
 - Playwright: `e2e/tests/entries.spec.ts` (footer entry form), `e2e/tests/media.spec.ts` (a PDF kept as a document), `e2e/tests/forms.spec.ts` (`showIf` in a repeater item, removing below `min`).
-  The kinds have no tests in `shade/fields/` itself.
+- `shade/test/fields/money/shared.test.ts`: whole cents, euros to cents and back, amounts in the admin language.
 
 ## Behaviour in detail
 
@@ -57,7 +57,7 @@ Facts the guide used to give, kept here for developers.
 
 - Options per kind: text `maxLength`, `placeholder`; textarea `maxLength`, `placeholder`, `rows` (default 3), `lines`
   (one value per line); emails `max` (default 20, at most 100); url `allowRelative`; slug `from` (e.g. `from: 'title'`)
-  and `allowEmpty` (the pages' slug); number `min`, `max`, `step`, `decimals`; date `time`; select `options`; richtext
+  and `allowEmpty` (the pages' slug); number `min`, `max`, `step`, `decimals`; money `min`, `max` (in cents, shown in euros: `formatMoney`, `toCents`, `toEuros`); date `time`; select `options`; richtext
   `features`; link `allow`; image `aspectRatio`; file `accept`; relation `to`, `many`; group `fields`; repeater
   `fields`, `min`, `max`, `itemLabel`, `addLabel`. Common options (`shade/fields/base.ts`): `name` (camelCase; column
   name in snake_case), `label`, `help`, `required`, `showIf: { field, equals }` / `showIf: { field, in: [...] }`

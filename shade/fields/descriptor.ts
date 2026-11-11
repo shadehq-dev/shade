@@ -11,6 +11,7 @@ import type { EmailsField } from './emails/shared.ts'
 import type { UrlField } from './url/shared.ts'
 import type { SlugField } from './slug/shared.ts'
 import type { NumberField } from './number/shared.ts'
+import type { MoneyField } from './money/shared.ts'
 import type { ToggleField } from './toggle/shared.ts'
 import type { DateField } from './date/shared.ts'
 import type { SelectField, SelectOption } from './select/shared.ts'
@@ -31,6 +32,7 @@ export const FIELD_KINDS = [
   'url',
   'slug',
   'number',
+  'money',
   'toggle',
   'date',
   'select',
@@ -48,7 +50,7 @@ export type FieldKind = (typeof FIELD_KINDS)[number]
 // Each field type's descriptor lives in its folder (shade/fields/<kind>/shared.ts); re-exported here with the union.
 export type { BaseField } from './base.ts'
 export { fieldShown } from './base.ts'
-export type { TextField, TextareaField, EmailField, EmailsField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, JsonField, JsonValueType, SelectOption, RichTextFeature }
+export type { TextField, TextareaField, EmailField, EmailsField, UrlField, SlugField, NumberField, MoneyField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, JsonField, JsonValueType, SelectOption, RichTextFeature }
 
 export type FieldDescriptor<N extends string = string>
   = | TextField<N>
@@ -58,6 +60,7 @@ export type FieldDescriptor<N extends string = string>
     | UrlField<N>
     | SlugField<N>
     | NumberField<N>
+    | MoneyField<N>
     | ToggleField<N>
     | DateField<N>
     | SelectField<N>

@@ -8,6 +8,7 @@ import { jsonField } from './json/shared.ts'
 import { imageField } from './image/shared.ts'
 import { linkField } from './link/shared.ts'
 import { numberField } from './number/shared.ts'
+import { moneyField } from './money/shared.ts'
 import { relationField } from './relation/shared.ts'
 import { repeaterField } from './repeater/shared.ts'
 import { richtextField } from './richtext/shared.ts'
@@ -28,6 +29,7 @@ export const FIELD_TYPES: { readonly [K in FieldKind]: SharedFieldType<FieldOf<K
   url: urlField,
   slug: slugField,
   number: numberField,
+  money: moneyField,
   toggle: toggleField,
   date: dateField,
   select: selectField,

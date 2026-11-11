@@ -3,7 +3,7 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { Entry, EntryFilter } from '../../../../shared/entries'
 import type { FieldDescriptor } from '../../../../../../fields'
 import type { Paginated } from '../../../../../../kernel/common'
-import { fieldType } from '../../../../../../fields'
+import { fieldType, toCents } from '../../../../../../fields'
 
 /**
  * Generic list screen for a collection. Singletons go straight to their edit screen.
@@ -12,7 +12,7 @@ import { fieldType } from '../../../../../../fields'
  * - Cells formatted per field kind (select labels, dates, toggles, links, relations by id count).
  * - Bulk publish / unpublish / delete, each respecting can().
  */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const { bySlug } = useCollections()
 const can = useCan()
@@ -56,10 +56,10 @@ const filterable = computed(() => listColumns.value
   .map(name => fieldOf(name))
   .filter((field): field is Extract<FieldDescriptor, { kind: 'select' | 'toggle' }> => field?.kind === 'select' || field?.kind === 'toggle'))
 
-/** Date and number list columns: filtered by a range (from/to, at least/at most). */
+/** Date, number and money list columns: filtered by a range (from/to, at least/at most; money in euros). */
 const ranged = computed(() => listColumns.value
   .map(name => fieldOf(name))
-  .filter((field): field is Extract<FieldDescriptor, { kind: 'date' | 'number' }> => field?.kind === 'date' || field?.kind === 'number'))
+  .filter((field): field is Extract<FieldDescriptor, { kind: 'date' | 'number' | 'money' }> => field?.kind === 'date' || field?.kind === 'number' || field?.kind === 'money'))
 const ranges = ref<Record<string, { from?: string | number | null, to?: string | number | null }>>({})
 function setRange(name: string, end: 'from' | 'to', value: string | number | null | undefined) {
   ranges.value = { ...ranges.value, [name]: { ...ranges.value[name], [end]: value === '' ? null : value } }
@@ -75,10 +75,12 @@ const where = computed<EntryFilter | undefined>(() => {
   for (const field of ranged.value) {
     const { from, to } = ranges.value[field.name] ?? {}
     const timed = field.kind === 'date' && field.time
+    // Money is typed in euros and filtered in cents, as it is kept.
+    const end = (value: string | number) => (field.kind === 'money' ? toCents(Number(value))! : value)
     const bounds: Record<string, string | number> = {}
     // A day with a time field means the whole day: from its start, up to its end (in the browser's time zone).
-    if (from !== undefined && from !== null && from !== '') bounds.gte = timed ? new Date(`${from}T00:00:00`).toISOString() : from
-    if (to !== undefined && to !== null && to !== '') bounds.lte = timed ? new Date(`${to}T23:59:59.999`).toISOString() : to
+    if (from !== undefined && from !== null && from !== '') bounds.gte = timed ? new Date(`${from}T00:00:00`).toISOString() : end(from)
+    if (to !== undefined && to !== null && to !== '') bounds.lte = timed ? new Date(`${to}T23:59:59.999`).toISOString() : end(to)
     if (Object.keys(bounds).length) out[field.name] = bounds as EntryFilter[string]
   }
   return Object.keys(out).length ? out : undefined
@@ -112,7 +114,7 @@ function format(field: FieldDescriptor | undefined, value: unknown): string {
   // A date field's value is content (an event's day), not when something happened: exact, in the admin's language.
   if (field.kind === 'date') return field.time ? formatDate(String(value)) : formatDay(String(value))
   const cell = fieldType(field).cell
-  return cell ? cell(field, value, t) : String(value)
+  return cell ? cell(field, value, t, locale.value) : String(value)
 }
 
 const sortHeader = (label: string, key: string) => () => h(UButton, {
@@ -341,6 +343,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
                 :model-value="(ranges[field.name]?.from as number | undefined) ?? undefined"
                 :placeholder="t('entries.list.filters.min')"
                 :aria-label="t('entries.list.filters.atLeast', { name: field.label })"
+                :step="field.kind === 'money' ? 0.01 : undefined"
                 class="w-28"
                 @update:model-value="setRange(field.name, 'from', $event)"
               />
@@ -349,6 +352,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
                 :model-value="(ranges[field.name]?.to as number | undefined) ?? undefined"
                 :placeholder="t('entries.list.filters.max')"
                 :aria-label="t('entries.list.filters.atMost', { name: field.label })"
+                :step="field.kind === 'money' ? 0.01 : undefined"
                 class="w-28"
                 @update:model-value="setRange(field.name, 'to', $event)"
               />

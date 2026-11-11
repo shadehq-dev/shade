@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { formatMoney, moneyField, toCents, toEuros } from '../../../fields/money/shared.ts'
+
+describe('the money field', () => {
+  it('keeps whole cents within its bounds', () => {
+    const { value } = moneyField.schema({ kind: 'money', name: 'price', label: 'Price', min: 0, max: 100_000 }, {} as never)
+    expect(value.safeParse(1250).success).toBe(true)
+    expect(value.safeParse(12.5).success).toBe(false)
+    expect(value.safeParse(-1).success).toBe(false)
+    expect(value.safeParse(100_001).success).toBe(false)
+  })
+
+  it('turns euros typed in the admin into cents and back, to the cent', () => {
+    expect(toCents(12.5)).toBe(1250)
+    expect(toCents(0.1 + 0.2)).toBe(30)
+    expect(toCents(19.999)).toBe(2000)
+    expect(toCents(null)).toBeNull()
+    expect(toEuros(495)).toBe(4.95)
+    expect(toEuros(undefined)).toBeNull()
+  })
+
+  it('shows euros in the admin language, English the European way', () => {
+    // Intl puts a no-break space between the sign and the amount.
+    const plain = (text: string) => text.replace(/\s/g, ' ')
+    expect(plain(formatMoney(1250, 'nl'))).toBe('€ 12,50')
+    expect(formatMoney(1250, 'en')).toBe('€12.50')
+    expect(plain(moneyField.cell!({ kind: 'money', name: 'price', label: 'Price' }, 495, key => key, 'nl'))).toBe('€ 4,95')
+  })
+})
