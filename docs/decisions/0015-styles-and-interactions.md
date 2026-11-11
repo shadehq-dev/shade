@@ -5,6 +5,8 @@ CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, wi
 holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
 B5.
 
+*Amended* on 11 November 2026 (UI review 6a, from the site design check: a sticky bar covered the targets of a page's anchors): the scrolling group gains `scroll-margin-top`/`-right`/`-bottom`/`-left`, lengths only (no percentages, no keywords; negative allowed, as CSS has them), on the element an anchor leads to.
+
 *Amended* on 7 November 2026 (the website editor's engine moves out of core, step 7; Dimitri, 7 November 2026): `DEFAULT_THEME` leaves this package for the website plugin (its `shared/theme.ts`), so neither core nor the styles carry a theme of their own; the theme's CSS and variables (`themeToCss`, `themeVariables`…) stay here, for any theme given.
 
 *Amended* on 7 November 2026 (the website editor's engine moves out of core, step 5; Dimitri, 7 November 2026): point 9's theme CSS (`themeToCssVariables`, `themeToCss`, `fontFacesCss`) moved from core into this package's `theme.ts`, with `DEFAULT_THEME`, the theme a new site starts with; the theme's schema is the website plugin's ([0013](0013-website-editing-is-an-official-plugin.md) point 5). The test comparing the variables with the theme's CSS is the package's own, and the packages' tests no longer read core's theme by path.

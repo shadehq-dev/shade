@@ -153,6 +153,8 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'scroll-snap-type': keywords('scroll', ['none', ...SNAP_AXES, ...SNAP_AXES.flatMap(axis => [`${axis} mandatory`, `${axis} proximity`])]),
   'scroll-snap-align': keywords('scroll', ['none', 'start', 'end', 'center']),
   ...each(SIDES, side => [`scroll-padding-${side}`, size('scroll', ['auto'], 0)]),
+  // How far an anchor's target stays from the edge when scrolled to, e.g. below a sticky bar (UI review 6a): lengths only.
+  ...each(SIDES, side => [`scroll-margin-${side}`, { group: 'scroll', keywords: [], length: { units: LENGTH }, calc: true, vars: SIZE_VARS }]),
   // Typography
   'font-family': { group: 'typography', font: true, vars: ['font'] },
   'font-size': { group: 'typography', length: { units: LENGTH_PERCENT, min: 0 }, fluid: true, vars: SIZE_VARS },
