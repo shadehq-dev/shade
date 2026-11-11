@@ -1,5 +1,6 @@
 import { Redis, type RedisOptions } from 'ioredis'
 import type { CoordinationPorts } from '@shadestack/core/services'
+import { createBreakers } from './breakers.ts'
 import { createCache } from './cache.ts'
 import { createCounters } from './counters.ts'
 import { keyOf } from './keys.ts'
@@ -8,14 +9,15 @@ import { createMessages } from './messages.ts'
 import { createQueue } from './queue.ts'
 
 /*
- * The Redis driver (decision 0003 point 3; plugin platform design §4.2, §4.5): builds the kernel's five ports for work
+ * The Redis driver (decision 0003 point 3; plugin platform design §4.2, §4.5): builds the kernel's six ports for work
  * in flight from one Redis client, plus a second connection for subscriptions: one module per port (leases, queue,
  * messages, counters, cache), composed here. With them, the only place a Redis client is imported (`pnpm lint` keeps
  * `ioredis` out of everything else).
  *
  * Keys are `<prefix><area>:…`, the prefix `shade:` (`REDIS_PREFIX`; tests give each case its own): `lease:<name>` (and
  * `lease:<name>:token`, the fencing token), `once:<name>` (done once: `once:schedule:<schedule>:<due time>`),
- * `queue:<queue>` (a stream, with `:delayed`, `:claimed` and `:dedupe:<key>`), `counter:<key>`, `cache:<key>`;
+ * `queue:<queue>` (a stream, with `:delayed`, `:claimed` and `:dedupe:<key>`), `counter:<key>`, `cache:<key>`,
+ * `breaker:<owner>:<host>` and `breaker-group:<owner>` (decision 0047);
  * messages go on the channels `<prefix>msg:<channel>`.
  *
  * Neither connection opens before it is used: start-up connects with `ping` (bootstrap/start.ts).
@@ -64,7 +66,8 @@ export function createRedisPorts(url: string, options: RedisPortsOptions = {}): 
     queue: createQueue(client, key),
     messages,
     counters: createCounters(client, key),
-    cache: createCache(client, key)
+    cache: createCache(client, key),
+    breakers: createBreakers(client, key)
   }
 
   async function ping(timeoutMs = 5000): Promise<void> {

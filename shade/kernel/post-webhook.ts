@@ -19,6 +19,8 @@ export interface WebhookResult {
   status: number | null
   /** Why it failed, in SHADE's words; null when it worked. */
   error: string | null
+  /** The host's breaker was open, so nothing was sent (decision 0047): a queued delivery waits for it. */
+  open?: OutboundFailure
 }
 
 /** Stand-ins for the network (tests): a resolver, a dial or the connection (`guardedFetch`'s seams). */
@@ -46,10 +48,10 @@ function webhookError(error: unknown): string {
 }
 
 /**
- * POSTs to `url` (10 seconds); never throws. `redirectMessage` says what a redirect means for this kind of address (a
+ * POSTs to `url` (10 seconds) through `owner`'s breaker for the host (decision 0047); never throws. `redirectMessage` says what a redirect means for this kind of address (a
  * build hook's, `buildHookRedirectMessage`; a webhook's, `webhookRedirectMessage`).
  */
-export async function postWebhook(url: string, options: WebhookOptions & { body?: string, headers?: Record<string, string>, redirectMessage: (location: string | null, url: string) => string }): Promise<WebhookResult> {
+export async function postWebhook(url: string, options: WebhookOptions & { owner: string, body?: string, headers?: Record<string, string>, redirectMessage: (location: string | null, url: string) => string }): Promise<WebhookResult> {
   const { body, headers, redirectMessage, ...seams } = options
   try {
     const response = await guardedFetch(url, { method: 'POST', ...(body === undefined ? {} : { body }), ...(headers ? { headers } : {}) }, { check: webhookVerdict }, { ...seams, redirect: 'manual' })
@@ -57,6 +59,7 @@ export async function postWebhook(url: string, options: WebhookOptions & { body?
     if (response.status >= 300 && response.status < 400) return { ok: false, status: response.status, error: redirectMessage(response.headers.get('location'), url) }
     return response.ok ? { ok: true, status: response.status, error: null } : { ok: false, status: response.status, error: `The webhook answered ${response.status}` }
   } catch (error) {
+    if (error instanceof OutboundFailure && error.reason === 'open') return { ok: false, status: null, error: error.message, open: error }
     return { ok: false, status: null, error: webhookError(error) }
   }
 }

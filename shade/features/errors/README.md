@@ -58,7 +58,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     `'sent'` ends it, else the port `ctx.errorReporter.send` (`ErrorReporter`, `ReportedError` in `kernel/ports.ts`); browser
     errors only when the port's `browserErrors` is set; a failure is a `log.warn` at most once a minute, never recorded.
     `server/manifest.ts` — the manifest part `errorForwarding` (`PluginErrorForwarding`): one trusted plugin, refused for untrusted
-    ones. The sender is `apps/api/src/error-reporting/sentry.ts`.
+    ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
+    DSN's host.
   - `server/hooks.ts` — declares `onErrorReported` (`{ group, occurrence: 'new' | 'reopened' | 'repeat' }`) on
     `HookPayloads`; loaded by `exports/manifest-parts.ts`.
   - `shared/errors.ts` — `ErrorGroup`, `ErrorSource`, `ErrorListQuery`, `ResolveErrorInput`, `SiteErrorInput`,

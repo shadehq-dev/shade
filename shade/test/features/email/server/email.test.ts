@@ -1,4 +1,5 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
+import { OutboundFailure } from '../../../../kernel/outbound-errors.ts'
 import '../../../../features/team/server/kept-data.ts'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -212,6 +213,18 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, error: 'Connection refused' })
     expect((await listEmailLog(context(), {})).items.find(item => item.subject === 'Je bestelling')).toMatchObject({ status: 'failed', attempts: 6 })
     expect(sent).toHaveLength(1)
+  })
+
+  it('waits while the provider\'s breaker is open: the email stays retrying, its try not counted (decision 0047)', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const [entry] = await test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', attempts: 1, error: 'Connection refused' }).returning()
+    const job = { logId: entry!.id, message: { to: ['ann@example.org'], subject: 'Je afspraak', text: 'x' } as never }
+    const open = new OutboundFailure('open', 'smtp.example.org:587', 'SHADE stopped calling smtp.example.org:587 after repeated failures; it tries again at 14:32 UTC', Date.now() + 30_000)
+    const down = Object.create(context(), { mail: { value: { send: async () => {
+      throw open
+    } } } }) as ServiceContext
+    await expect(emailQueue.handle(down, job, { attempt: 2, last: false, signal: new AbortController().signal })).rejects.toBe(open)
+    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'retrying', attempts: 1, error: 'Connection refused' }])
   })
 
   it('lets a try that was cut off and failed late change nothing once the email was sent by another try', async () => {

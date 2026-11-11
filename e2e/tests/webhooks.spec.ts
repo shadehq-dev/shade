@@ -4,8 +4,10 @@ import { expectAccessible } from '../a11y.ts'
 /*
  * Outgoing webhooks (decision 0010 point 20): an admin adds an address for an event of core's fixture plugin
  * lead-probe (it sends `lead.received` for each form submission it takes), sees the signing secret once, and reads
- * the address's delivery log: a host that doesn't exist is tried six times (200 ms apart here, e2e/server.ts), then
- * shows as not delivered with why, and can be sent again.
+ * the address's delivery log: a host that doesn't exist is tried (200 ms apart here, e2e/server.ts) until its circuit
+ * breaker opens after five failures (decision 0047); the delivery then waits, with why, its tries not used up. That a
+ * delivery past its tries is not delivered and can be sent again is tested in
+ * `shade/test/features/webhooks/server/webhooks.test.ts`.
  */
 test('adds a webhook address for a plugin\'s event, shows its secret once, and logs what was sent', async ({ page }) => {
   const stamp = Date.now()
@@ -42,19 +44,18 @@ test('adds a webhook address for a plugin\'s event, shows its secret once, and l
     headers: { 'x-forwarded-for': '203.0.113.71' }
   })).ok()).toBe(true)
 
-  // The host doesn't exist: after its six tries the log says so, and offers to send it again.
+  // The host doesn't exist: five tries, then its breaker is open and the delivery waits, saying why.
   await row.getByRole('button', { name: `Log: ${url}` }).click()
   const log = page.getByTestId('webhooks-log')
   await expect(async () => {
     await row.getByRole('button', { name: `Log: ${url}` }).click()
-    await expect(log.getByRole('row', { name: /lead-probe\.lead\.received/ })).toContainText('not delivered', { timeout: 1000 })
-  }).toPass({ timeout: 45_000 })
+    await expect(log.getByRole('row', { name: /lead-probe\.lead\.received/ })).toContainText('5 tries', { timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
   const delivery = log.getByRole('row', { name: /lead-probe\.lead\.received/ })
-  await expect(delivery).toContainText('6 tries')
+  await expect(delivery).toContainText('waiting to be sent')
   await expect(delivery).toContainText('host name was not found')
-  await delivery.getByRole('button', { name: 'Send again: lead-probe.lead.received' }).click()
-  await expect(page.getByText('It is sent again').first()).toBeVisible()
-  await expect(delivery).not.toContainText('not delivered')
+  // Waiting, not given up: nothing to send again.
+  await expect(delivery.getByRole('button', { name: 'Send again: lead-probe.lead.received' })).toHaveCount(0)
 
   // Removed, with its log.
   await row.getByRole('button', { name: `Remove: ${url}` }).click()

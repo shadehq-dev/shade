@@ -23,7 +23,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
     checked before anything else: kept as uploaded, metadata and all (decision 0005, 7 November 2026).
   - `server/files/`: the `files` port's drivers (`FilesDriver`: `put`, `get`, `delete`, `exists`, `url`; was
-    `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (its four calls with `fetch`, signed by `s3-signing.ts`: Signature Version 4 with `node:crypto`, decision 0037; `pnpm s3:check` runs it against a real bucket), `s3-objects.ts` (`createS3Objects`: a stream of any length put as one PUT or a multipart upload, aborted when a part or the stream fails, and listing, for backups, decisions 0035 and 0037),
+    `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (each request, its three attempts as one call, through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`) of its `owner`, `media` or `backups`; its four calls with `fetch`, signed by `s3-signing.ts`: Signature Version 4 with `node:crypto`, decision 0037; `pnpm s3:check` runs it against a real bucket), `s3-objects.ts` (`createS3Objects`: a stream of any length put as one PUT or a multipart upload, aborted when a part or the stream fails, and listing, for backups, decisions 0035 and 0037),
     on the service context as `ctx.files`. The driver is chosen
     in `apps/api/src/bootstrap/files.ts`, used by `runtime.ts`; config in
     `apps/api/src/config.ts`.
@@ -58,6 +58,9 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - **Site build**: `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
 
 ## Tests
+
+- Decision 0047: `shade/test/features/media/server/files/s3.test.ts` (three attempts count as one failure; open, it
+  calls no more; backups keep a breaker of their own).
 
 - `shade/features/media/server/media.test.ts` (Postgres integration): upload with sniffed type, stripped metadata
   and variants; refusal of disallowed files whatever they claim; PDFs as documents; list filters; AI may only

@@ -29,6 +29,7 @@
       "conflict": "Conflict",
       "rateLimited": "Too many requests. Try again later.",
       "serviceUnavailable": "Service unavailable",
+      "outsideServiceOpen": "SHADE stopped calling {host} after repeated failures. It tries again in a few minutes.",
       "internal": "Internal server error",
       "required": "Required",
       "expectedNumber": "Expected a number",

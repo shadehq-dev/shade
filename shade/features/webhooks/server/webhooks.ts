@@ -294,7 +294,13 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
     }
     if (!ctx.vault) throw new Error('Webhooks need the vault (APP_SECRET) to sign')
     const body = messageOf(row)
-    const result = await postWebhook(endpoint.url, { ...seams, redirectMessage: webhookRedirectMessage, body, headers: { ...webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body), ...requestIdHeader() } })
+    const result = await postWebhook(endpoint.url, { ...seams, owner: 'webhooks', redirectMessage: webhookRedirectMessage, body, headers: { ...webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body), ...requestIdHeader() } })
+    if (result.open) {
+      // The host's breaker is open (decision 0047 point 8): nothing was sent, so the delivery waits as it was, its try not
+      // counted, and the queue puts the job back until the breaker's time.
+      await ctx.db.update(webhookDeliveries).set({ status: 'queued', attempts: row.attempts - 1 }).where(and(eq(webhookDeliveries.id, row.id), eq(webhookDeliveries.status, 'sending'), eq(webhookDeliveries.attempts, row.attempts)))
+      throw result.open
+    }
     await recordTry(ctx, row, result, last)
     if (!result.ok && !last) throw new Error(result.error ?? 'The webhook did not get through')
   },

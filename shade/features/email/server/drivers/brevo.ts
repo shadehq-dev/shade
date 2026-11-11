@@ -1,3 +1,4 @@
+import { throughBreaker } from '../../../../kernel/breaker.ts'
 import { EmailRateLimitedError, type EmailEvent } from '../../../../kernel/ports.ts'
 import type { EmailDriver } from './types.ts'
 
@@ -21,7 +22,9 @@ const lower = (value: unknown) => (typeof value === 'string' ? value.trim().toLo
  * `EmailRateLimitedError` with Brevo's reset time, so a queued job tries again then.
  */
 export function createBrevoDriver(options: { apiKey: string, fetch?: typeof fetch }): EmailDriver {
-  const fetchImpl = options.fetch ?? globalThis.fetch
+  const plainFetch = options.fetch ?? globalThis.fetch
+  // Every call through the `email` breaker for Brevo's host (decision 0047).
+  const fetchImpl = (url: string, init: RequestInit) => throughBreaker('email', url, () => plainFetch(url, init), { timeoutMs: 15_000 })
   const headers = { 'api-key': options.apiKey, 'accept': 'application/json' }
 
   async function get<T>(path: string, query: Record<string, string>): Promise<T> {

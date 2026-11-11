@@ -1,3 +1,4 @@
+import { breakerUnavailable, openBreakerIn } from '../../../kernel/breaker.ts'
 import { and, count, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
@@ -181,6 +182,10 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
     await ctx.db.update(paymentsTable).set({ providerPaymentId: created.providerPaymentId, checkoutUrl: created.checkoutUrl, status: 'open' }).where(eq(paymentsTable.id, row.id))
     return { paymentId: row.id, checkoutUrl: created.checkoutUrl }
   } catch (error) {
+    // Mollie's breaker is open (decision 0047 point 7): nothing reached it, so the payment is not failed and the same
+    // idempotency key starts it once the provider is back.
+    const open = openBreakerIn(error)
+    if (open) throw breakerUnavailable(open, { message: 'Payments are not available just now. Try again in a few minutes.', key: 'payments.errors.unavailable' })
     await ctx.db.update(paymentsTable).set({ status: 'failed' }).where(eq(paymentsTable.id, row.id))
     throw conflict({ key: 'payments.errors.startFailed', params: { reason: error instanceof Error ? error.message : String(error) } }, `The payment could not be started: ${error instanceof Error ? error.message : String(error)}`)
   }

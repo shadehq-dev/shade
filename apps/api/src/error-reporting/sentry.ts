@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { SHADE_VERSION, type ErrorReporter, type ReportedError } from '@shadestack/core/services'
+import { SHADE_VERSION, type ErrorReporter, type ReportedError, throughBreaker } from '@shadestack/core/services'
 import type { Config, SentryDsn } from '../config.ts'
 
 /*
@@ -88,7 +88,8 @@ export function createSentrySender(options: SentrySenderOptions): (error: Report
     try {
       const now = clock()
       const event = sentryEvent(error, { eventId: randomUUID().replaceAll('-', ''), role: options.role, environment: options.environment ?? null, now })
-      const response = await doFetch(options.dsn.envelopeUrl, {
+      // Through the `errors` breaker for the endpoint's host (decision 0047): a down endpoint is not waited for each time.
+      const response = await throughBreaker('errors', options.dsn.envelopeUrl, () => doFetch(options.dsn.envelopeUrl, {
         method: 'POST',
         headers: {
           'content-type': 'application/x-sentry-envelope',
@@ -98,7 +99,7 @@ export function createSentrySender(options: SentrySenderOptions): (error: Report
         // Never follow a redirect to somewhere the operator did not name.
         redirect: 'error',
         signal: AbortSignal.timeout(SENTRY_TIMEOUT_MS)
-      })
+      }), { timeoutMs: SENTRY_TIMEOUT_MS })
       // The body is not read: it holds nothing we need, and an error page could be anything.
       void response.body?.cancel().catch(() => undefined)
       if (!response.ok) throw new Error(`the error reporting endpoint answered ${response.status}`)

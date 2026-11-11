@@ -1,3 +1,4 @@
+import { openBreakerIn } from '../../../kernel/breaker.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -218,7 +219,8 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
     try {
       await inJobOf(row.queue, 'job', row.causedBy, row.traceParent, attempt, id => definition.handle(withRequestId(ctx, id), row.payload as never, { attempt, last, signal: new AbortController().signal }))
     } catch (error) {
-      if (!last) continue
+      // An open breaker (decision 0047 point 8) is waited for, as the consumer does: never given up.
+      if (!last || openBreakerIn(error)) continue
       await inJobOf(row.queue, 'job give-up', row.causedBy, row.traceParent, attempt, id => definition.giveUp(withRequestId(ctx, id), row.payload as never, error))
       await finish(ctx.db, row.id, { gaveUp: true, attempts: attempt, error })
       continue

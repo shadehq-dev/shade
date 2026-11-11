@@ -28,7 +28,7 @@ export interface PluginHealth {
     /** Its processes on the current workers. */
     processes: { process: string, status: string, restarts: number, healthy: boolean }[]
     /** Its schedules, with how their last run on any worker ended; `null` before one ran (or Redis forgot it). */
-    schedules: { schedule: string, lastRun: { ok: boolean, at: string } | null }[]
+    schedules: { schedule: string, lastRun: { ok: boolean, waited?: true, at: string } | null }[]
     /** Errors SHADE recorded for it in this hour and the hour before (its routes, hooks, schedules, processes, sandbox). */
     errors: number
     /** Form submissions it was not given after all their tries, waiting for Send again. */
@@ -62,7 +62,7 @@ export interface FeatureHealth {
   problems: FeatureProblem[]
   measured: {
     /** Its schedules, with how their last run on any worker ended; `null` before one ran (or Redis forgot it). */
-    schedules: { schedule: string, lastRun: { ok: boolean, at: string } | null }[]
+    schedules: { schedule: string, lastRun: { ok: boolean, waited?: true, at: string } | null }[]
     /** Errors SHADE recorded for its schedules and jobs in this hour and the hour before. */
     errors: number
     /** Its queued jobs that gave up after all their tries in the last 7 days. */

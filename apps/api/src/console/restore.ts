@@ -397,6 +397,7 @@ export async function main(argv: string[]): Promise<number> {
     extractMedia: extractMediaInto(config),
     mediaBucket: config.STORAGE_DRIVER === 's3'
       ? createS3Objects({
+          owner: 'media',
           bucket: config.STORAGE_S3_BUCKET,
           region: config.STORAGE_S3_REGION,
           ...(config.STORAGE_S3_ENDPOINT ? { endpoint: config.STORAGE_S3_ENDPOINT } : {}),

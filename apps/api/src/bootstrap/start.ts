@@ -5,7 +5,7 @@ import { baseContext } from '../http/context.ts'
 import { backupBeforeMigrating } from './backups.ts'
 import { missingMigrations } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
-import { log, systemContext } from '@shadestack/core/services'
+import { log, systemContext, useBreakers } from '@shadestack/core/services'
 
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
@@ -20,6 +20,8 @@ export async function start(runtime: Runtime): Promise<void> {
   await checkDatabase(runtime.db, config.DATABASE_URL)
   log.info('checking Redis')
   await checkRedis(runtime.redis, config.REDIS_URL)
+  // The circuit breakers for outside services are shared through Redis by every container role (decision 0047).
+  useBreakers(runtime.redis.ports.breakers)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
     // A backup first (decision 0035 point 5), where backups are set up: if it fails, the migrations do not run.
     await backupBeforeMigrating(config, runtime.db, systemContext(baseContext(runtime, 'cli'), 'backups.migrate'))

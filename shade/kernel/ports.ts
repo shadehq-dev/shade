@@ -305,6 +305,11 @@ export interface QueuedJob {
   payload: unknown
   attempt: number
   enqueuedAt: number
+  /**
+   * When it was first put back for an open breaker without counting a try (`postpone`, decision 0047 point 8). Kept
+   * while it waits that way, so tries count again after a day; absent for a job never postponed.
+   */
+  postponedSince?: number
 }
 
 /** The queue's jobs in flight (a Redis stream); the outbox, and where a job that gave up shows, are in Postgres. */
@@ -316,6 +321,11 @@ export interface WorkQueue {
   ack(queue: string, id: string): Promise<void>
   /** Back in the queue after `delayMs` with attempt + 1. */
   retry(queue: string, job: QueuedJob, delayMs: number): Promise<void>
+  /**
+   * Back in the queue after `delayMs` with the same attempt (decision 0047 point 8): a breaker was open, so the try
+   * did not count. Sets `postponedSince` the first time.
+   */
+  postpone(queue: string, job: QueuedJob, delayMs: number): Promise<void>
   depth(queue: string): Promise<{ ready: number, delayed: number, claimed: number }>
 }
 
@@ -378,12 +388,55 @@ export interface Cache {
 }
 
 /** The five ports for work in flight, as one driver (Redis) or the memory ports make them. */
+/** A breaker's state (decision 0047 point 5). */
+export type BreakerState = 'closed' | 'open' | 'half-open'
+
+/** A breaker as a call leaves it. */
+export interface BreakerView {
+  state: BreakerState
+  /** Open: when the next probe may go out; half-open: when the probe's turn ends. Null while closed. */
+  retryAt: number | null
+  /** When this stretch of being open began; null while closed. */
+  since: number | null
+  /** True when this call opened a closed breaker. */
+  opened: boolean
+}
+
+/** How one call through a breaker went. */
+export interface BreakerOutcome {
+  /** It answered (a 2xx to 4xx, but not a 429); false for a timeout, a connection error, a 5xx (not 501) or a 429. */
+  ok: boolean
+  /** It was the probe of a half-open breaker. */
+  probe: boolean
+  /** The last failure, as a status or a reason (`503`, `timeout`): never a path or an answer's text. */
+  note?: string
+  /** A 429's `Retry-After`, in milliseconds. */
+  retryAfterMs?: number
+  /** The keys of one owner, at most `limit` (a plugin's, 50): past it, the least used key is dropped. */
+  group?: { name: string, limit: number }
+}
+
+/**
+ * Circuit breakers for outside services (decision 0047), one per `<owner>:<host>`, shared by every container role.
+ * Each change is one atomic step; nothing in it outlives a quiet stretch (0003 point 5).
+ */
+export interface Breakers {
+  /**
+   * Before a call to a breaker this container saw open: refused until its open time ends, then one call at a time goes
+   * out as the probe, for `probeMs` (the call's own timeout).
+   */
+  admit(key: string, probeMs: number): Promise<{ allowed: true, probe: boolean } | { allowed: false, retryAt: number }>
+  /** After a call: counted in the 60-second window, opening, closing or reopening the breaker. */
+  record(key: string, outcome: BreakerOutcome): Promise<BreakerView>
+}
+
 export interface CoordinationPorts {
   leases: Leases
   queue: WorkQueue
   messages: Messages
   counters: Counters
   cache: Cache
+  breakers: Breakers
 }
 
 /** A side container as the orchestrator runs it (the `sideContainer` entry, decision 0002 point 9). */

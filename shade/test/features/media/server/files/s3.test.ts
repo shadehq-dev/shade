@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useBreakers } from '../../../../../kernel/breaker.ts'
 import { createS3Files } from '../../../../../features/media/server/files/s3.ts'
 import { createS3Objects } from '../../../../../features/media/server/files/s3-objects.ts'
 import { signS3Request } from '../../../../../features/media/server/files/s3-signing.ts'
@@ -112,7 +113,9 @@ describe('S3 request signing (Signature Version 4)', () => {
 })
 
 describe('S3 storage', () => {
-  const options = { bucket: 'voorbeeld-media', region: 'nl-ams', endpoint: 'https://s3.nl-ams.scw.cloud', accessKeyId: 'key-id', secretAccessKey: 'secret', publicBaseUrl: 'https://media.example.org/', prefix: '/shade/' }
+  // Fresh breakers per case: the failing answers one case asks for do not stop the next one's calls (decision 0047).
+  beforeEach(() => useBreakers(null))
+  const options = { owner: 'media' as const, bucket: 'voorbeeld-media', region: 'nl-ams', endpoint: 'https://s3.nl-ams.scw.cloud', accessKeyId: 'key-id', secretAccessKey: 'secret', publicBaseUrl: 'https://media.example.org/', prefix: '/shade/' }
 
   it('puts, reads, checks and deletes objects, path-style under its prefix', async () => {
     const s3 = fakeS3()
@@ -157,6 +160,20 @@ describe('S3 storage', () => {
     expect(refused.requests).toHaveLength(1)
   })
 
+  it('counts a request\'s three attempts as one failure for its breaker, and stops once it opens (decision 0047)', async () => {
+    const s3 = fakeS3()
+    const storage = createS3Files({ ...options, forcePathStyle: true, fetch: s3.fetch })
+    for (let i = 0; i < 5; i++) {
+      s3.fail.push(503, 503, 503)
+      await expect(storage.get('media/x.png')).rejects.toThrow('failed: 503')
+    }
+    expect(s3.requests).toHaveLength(15)
+    await expect(storage.get('media/x.png')).rejects.toMatchObject({ name: 'OutboundFailure', reason: 'open', target: 's3.nl-ams.scw.cloud' })
+    expect(s3.requests).toHaveLength(15)
+    // Backups keep a breaker of their own on the same host.
+    await expect(createS3Files({ ...options, owner: 'backups', forcePathStyle: true, fetch: s3.fetch }).exists('media/x.png')).resolves.toBe(false)
+  })
+
   it('refuses unsafe keys and reports S3 errors without credentials', async () => {
     const storage = createS3Files({ ...options, secretAccessKey: 'wrong', fetch: fakeS3().fetch })
     await expect(storage.get('../etc/passwd')).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -168,8 +185,9 @@ describe('S3 storage', () => {
 })
 
 describe('S3 objects: streamed upload, multipart and listing (decisions 0035, 0037)', () => {
+  beforeEach(() => useBreakers(null))
   const MIB = 1024 * 1024
-  const options = { bucket: 'voorbeeld-backups', region: 'nl-ams', endpoint: 'https://s3.nl-ams.scw.cloud', accessKeyId: 'key-id', secretAccessKey: 'secret', publicBaseUrl: 'https://example.invalid', prefix: 'backups', forcePathStyle: true, partSize: 5 * MIB }
+  const options = { owner: 'backups' as const, bucket: 'voorbeeld-backups', region: 'nl-ams', endpoint: 'https://s3.nl-ams.scw.cloud', accessKeyId: 'key-id', secretAccessKey: 'secret', publicBaseUrl: 'https://example.invalid', prefix: 'backups', forcePathStyle: true, partSize: 5 * MIB }
   const bytesOf = (length: number) => Uint8Array.from({ length }, (_, index) => (index * 7) % 251)
   /** A stream of chunks of `size` bytes, never one buffer of the whole. */
   async function* chunks(total: number, size = 1_000_000) {
@@ -262,6 +280,7 @@ describe('S3 objects: streamed upload, multipart and listing (decisions 0035, 00
 const endpoint = process.env.SHADE_TEST_S3_ENDPOINT
 describe.skipIf(!endpoint)('S3 storage (real server)', () => {
   const real = {
+    owner: 'media' as const,
     bucket: `shade-test-${randomUUID().slice(0, 8)}`,
     region: process.env.SHADE_TEST_S3_REGION ?? 'us-east-1',
     endpoint,

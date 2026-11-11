@@ -1,4 +1,5 @@
 import { createTransport } from 'nodemailer'
+import { throughBreaker, type BreakerJudgement } from '../../../../kernel/breaker.ts'
 import { EmailRejectedError } from '../../../../kernel/ports.ts'
 import type { EmailDriver } from './types.ts'
 
@@ -27,14 +28,14 @@ export function createSmtpDriver(options: SmtpOptions): EmailDriver {
     async send(message) {
       let info
       try {
-        info = await transport.sendMail({
+        info = await throughBreaker('email', `${options.host}:${options.port}`, () => transport.sendMail({
           from: { name: message.from.name, address: message.from.address },
           to: message.to,
           subject: message.subject,
           text: message.text,
           ...(message.replyTo ? { replyTo: message.replyTo } : {}),
           ...(message.attachments?.length ? { attachments: message.attachments.map(file => ({ filename: file.filename, contentType: file.contentType, content: file.content, encoding: 'base64' })) } : {})
-        })
+        }), { timeoutMs: 30_000, judge: judgeSmtp })
       } catch (error) {
         // Every recipient refused with a permanent answer while sending (decision 0043): hard bounces. A 4xx, a time-out or a
         // connection error stays a delivery failure, tried again.
@@ -50,6 +51,22 @@ export function createSmtpDriver(options: SmtpOptions): EmailDriver {
 }
 
 interface SmtpError { code?: unknown, responseCode?: unknown, rejected?: unknown, recipient?: unknown }
+
+/** nodemailer's codes for a server that could not be reached or did not answer in time. */
+const UNREACHABLE = new Set(['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND'])
+
+/**
+ * How a send went, for the `email` breaker (decision 0047 point 4): no connection, a time-out or a 421 ("service not
+ * available") is a failure; any other answer, a refused recipient or a wrong password among them, is the server up.
+ */
+export function judgeSmtp(outcome: { result: unknown } | { error: unknown }): BreakerJudgement {
+  if (!('error' in outcome)) return { kind: 'answer' }
+  const found = (outcome.error ?? {}) as SmtpError
+  if (found.responseCode === 421) return { kind: 'failure', note: '421' }
+  if (typeof found.code === 'string' && UNREACHABLE.has(found.code)) return { kind: 'failure', note: found.code === 'ETIMEDOUT' ? 'timeout' : 'connection' }
+  if (typeof found.responseCode === 'number') return { kind: 'answer' }
+  return { kind: 'failure', note: 'connection' }
+}
 
 /** A 5xx answer to a recipient (nodemailer's `EENVELOPE`), never a connection error or a time-out. */
 function isPermanent(error: unknown): error is SmtpError {

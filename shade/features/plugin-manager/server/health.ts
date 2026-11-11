@@ -1,3 +1,4 @@
+import type { ScheduleRun } from '../../../kernel/schedules/scheduler.ts'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -54,7 +55,7 @@ const unhealthyKey = (plugin: string) => `plugin-unhealthy:${plugin}`
  * Keeps how a schedule's run ended, for its plugin's health: the scheduler's `onRun` on the worker. Core's schedules
  * too (nothing reads theirs yet). Throws when Redis does not answer; the worker logs it.
  */
-export async function recordScheduleRun(cache: Cache, schedule: string, run: { ok: boolean, at: number }): Promise<void> {
+export async function recordScheduleRun(cache: Cache, schedule: string, run: ScheduleRun): Promise<void> {
   await cache.set(scheduleRunKey(schedule), run, SCHEDULE_RUN_KEEP_MS)
 }
 
@@ -62,8 +63,8 @@ export async function recordScheduleRun(cache: Cache, schedule: string, run: { o
 async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin, now: Date): Promise<PluginHealth> {
   const processes = await processHealthOf(db, plugin.name, now)
   const schedules = await Promise.all((plugin.schedules ?? []).map(async (schedule) => {
-    const run = await cache?.get<{ ok: boolean, at: number }>(scheduleRunKey(pluginKey(plugin.name, schedule.name))).catch(() => null)
-    return { schedule: schedule.name, lastRun: run ? { ok: run.ok, at: new Date(run.at).toISOString() } : null }
+    const run = await cache?.get<ScheduleRun>(scheduleRunKey(pluginKey(plugin.name, schedule.name))).catch(() => null)
+    return { schedule: schedule.name, lastRun: run ? { ok: run.ok, ...(run.waited ? { waited: true as const } : {}), at: new Date(run.at).toISOString() } : null }
   }))
   const errors = await pluginErrorCount(db, plugin.name, now)
   const failedDeliveries = await failedDeliveriesOf(db, plugin.name)

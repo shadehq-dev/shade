@@ -1,3 +1,4 @@
+import { openBreakerIn } from '../../../kernel/breaker.ts'
 import { count, desc, eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
@@ -288,6 +289,8 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
         await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'bounced', error: reasonOf(error), attempts: attempt + 1 }, { status: 'retrying' })
         return
       }
+      // The provider's breaker is open (decision 0047 point 8): nothing was sent and the try is not counted; the queue waits.
+      if (openBreakerIn(error)) throw error
       await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { attempts: attempt + 1, error: reasonOf(error) }, { status: 'retrying' })
       throw error
     }

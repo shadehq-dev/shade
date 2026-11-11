@@ -116,7 +116,7 @@ export async function pluginFetch(ctx: ServiceContext, url: string | URL, init: 
   const rules = { hosts: params.hosts ?? [], origins: await settingOrigins(ctx, plugin, params.fromSettings ?? []), allowInternal }
   try {
     // A span of the plugin's call (decision 0033 point 3); the outbound call inside it is a span of its own, host only.
-    return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, redirect: redirect ?? 'follow' }))
+    return await span('ctx.fetch', { plugin, host: hostOf(url) }, () => guardedFetch(url, request, { check: (target, hop) => networkVerdict(target, hop, rules) }, { ...seams, owner: `plugin:${plugin}`, redirect: redirect ?? 'follow' }))
   } catch (error) {
     if (!(error instanceof OutboundRefusal)) throw error
     await countPluginRefusal(ctx.db, plugin, 'capability.network')

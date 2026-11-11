@@ -5,6 +5,7 @@ import type { Config } from '../config.ts'
 export function createFilesFor(config: Config): FilesDriver {
   return config.STORAGE_DRIVER === 's3'
     ? createS3Files({
+        owner: 'media',
         bucket: config.STORAGE_S3_BUCKET,
         region: config.STORAGE_S3_REGION,
         endpoint: config.STORAGE_S3_ENDPOINT || undefined,

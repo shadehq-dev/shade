@@ -81,3 +81,93 @@ if ARGV[4] ~= '' then
 end
 return dedupe
 `
+
+/*
+ * Circuit breakers (decision 0047 point 6): one per key, its state as JSON with an expiry (`s` state, `w` window start,
+ * `c` calls, `f` failures, `u` open or probe time, `n` opens in this stretch, `since`, `note`). The rules and numbers are
+ * the kernel's (`kernel/coordination/breakers.ts`, given as arguments); the contract suite holds both to them.
+ */
+
+/**
+ * Before a call to a breaker the container saw open. KEYS[1] the breaker; ARGV[1] now, ARGV[2] the probe's time,
+ * ARGV[3] how long a quiet breaker is kept after its time. Returns `{ 1, probe }` when the call may go out (probe 1 when
+ * it is the probe), `{ 0, retryAt }` when it is refused.
+ */
+export const BREAKER_ADMIT: string = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return { 1, 0 } end
+local b = cjson.decode(raw)
+if b.s == 'closed' then return { 1, 0 } end
+local now = tonumber(ARGV[1])
+if b.u > now then return { 0, b.u } end
+b.s = 'half-open'
+b.u = now + tonumber(ARGV[2])
+redis.call('SET', KEYS[1], cjson.encode(b), 'PX', math.max(1, b.u - now) + tonumber(ARGV[3]))
+return { 1, 1 }
+`
+
+/**
+ * After a call. KEYS[1] the breaker, KEYS[2] its owner's index (a sorted set by last use; used when ARGV[13] > 0).
+ * ARGV: [1] now, [2] ok (1/0), [3] probe (1/0), [4] note, [5] a 429's wait, [6] random in [0, 1), [7] the window,
+ * [8] the failures that open, [9] the first open time, [10] the longest, [11] the jitter share, [12] how long a quiet
+ * breaker is kept, [13] the owner's most keys (0: no limit). Returns `{ state, retryAt or -1, since or -1, opened }`.
+ */
+export const BREAKER_RECORD: string = `
+local now = tonumber(ARGV[1])
+local ok = ARGV[2] == '1'
+local probe = ARGV[3] == '1'
+local window, minFailures = tonumber(ARGV[7]), tonumber(ARGV[8])
+local first, longest, jitter, keep = tonumber(ARGV[9]), tonumber(ARGV[10]), tonumber(ARGV[11]), tonumber(ARGV[12])
+local limit = tonumber(ARGV[13])
+if limit > 0 then
+  redis.call('ZADD', KEYS[2], now, KEYS[1])
+  local extra = redis.call('ZCARD', KEYS[2]) - limit
+  if extra > 0 then
+    for _, dropped in ipairs(redis.call('ZRANGE', KEYS[2], 0, extra - 1)) do redis.call('DEL', dropped) end
+    redis.call('ZREMRANGEBYRANK', KEYS[2], 0, extra - 1)
+  end
+  redis.call('PEXPIRE', KEYS[2], longest + keep + window)
+end
+local function closed()
+  return { s = 'closed', w = now, c = 0, f = 0, u = 0, n = 0, since = 0, note = '' }
+end
+local raw = redis.call('GET', KEYS[1])
+local b = raw and cjson.decode(raw) or closed()
+local opened = 0
+local function open(opens)
+  local power = math.min(math.max(opens, 1) - 1, 20)
+  local base = math.min(first * 2 ^ power, longest)
+  local time = math.floor(base + base * jitter * tonumber(ARGV[6]) + 0.5)
+  local wait = math.min(tonumber(ARGV[5]), longest)
+  if wait > time then time = wait end
+  b.s = 'open'
+  b.n = opens
+  b.u = now + time
+  if ARGV[4] ~= '' then b.note = ARGV[4] end
+end
+if b.s ~= 'closed' then
+  if ok then
+    b = closed()
+    b.c = 1
+  elseif probe then
+    open(b.n + 1)
+  end
+else
+  if now - b.w >= window then b = closed() end
+  b.c = b.c + 1
+  if not ok then
+    b.f = b.f + 1
+    if ARGV[4] ~= '' then b.note = ARGV[4] end
+    if b.f >= minFailures and b.f * 2 >= b.c then
+      b.since = now
+      open(1)
+      opened = 1
+    end
+  end
+end
+local ttl
+if b.s == 'closed' then ttl = math.max(1, b.w + window - now) else ttl = math.max(1, b.u - now) + keep end
+redis.call('SET', KEYS[1], cjson.encode(b), 'PX', ttl)
+if b.s == 'closed' then return { 'closed', -1, -1, opened } end
+return { b.s, b.u, b.since, opened }
+`

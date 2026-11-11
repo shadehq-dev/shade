@@ -1,4 +1,4 @@
-import { countPermissionRefusal, countPluginRefusal, isShadeError, refusedAction, refusedPlugin, type ServiceContext } from '@shadestack/core/services'
+import { countPermissionRefusal, countPluginRefusal, isShadeError, openBreakerIn, refusedAction, refusedPlugin, type ServiceContext } from '@shadestack/core/services'
 import { isMaintenanceRefusal, MAINTENANCE_RETRY_AFTER_S } from '@shadestack/core/plugins'
 import type { ApiErrorBody, ErrorCode } from '@shadestack/core/schema'
 import type { ErrorHandler } from 'hono'
@@ -27,6 +27,9 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
  * (`assertCan`) is counted for the actor, for the surge alert; a plugin acting as itself is counted for the plugin
  * instead, for the plugin refusal alert (decision 0008). None of it is waited for (all never throw): a slow or broken
  * database must not hold up the answer.
+ *
+ * An outside service's open breaker (decision 0047 point 7), thrown as such or as a service's UNAVAILABLE around it, is
+ * answered 503 with `Retry-After` until the breaker's next try, and recorded nowhere: the breaker is doing its job.
  */
 /** When an UNAVAILABLE (503) was last reported: a flood of them is reported once a few seconds, not once a request. */
 let unavailableReportedAt = 0
@@ -45,6 +48,12 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     // A plugin route's error is the plugin's, counted in its health (decision 0010 point 23).
     const plugin = c.var.pluginAnswer?.plugin ?? null
     void runtime?.reportError({ source: 'api', plugin, error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })
+  }
+  const open = openBreakerIn(error)
+  if (open && (!isShadeError(error) || error.code === 'UNAVAILABLE')) {
+    c.header('Retry-After', String(Math.max(1, Math.ceil((open.retryAt! - Date.now()) / 1000))))
+    const keyed = isShadeError(error) && error.key ? { key: error.key, ...(error.params ? { params: error.params } : {}) } : { key: 'common.errors.outsideServiceOpen', params: { host: open.target } }
+    return c.json({ error: { code: 'UNAVAILABLE', message: error.message, ...keyed } } satisfies ApiErrorBody, 503)
   }
   if (isShadeError(error)) {
     if (error.code === 'UNAVAILABLE' && isMaintenanceRefusal(error)) {
