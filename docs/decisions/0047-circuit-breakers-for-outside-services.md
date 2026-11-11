@@ -1,6 +1,6 @@
 # 0047 — Circuit breakers for outside services
 
-**Status: Proposed** (11 November 2026). Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
 (point 5: Redis holds nothing that cannot be rebuilt), [0008](0008-one-capabilities-declaration.md) (point 3: one way
 out for plugins), [0010](0010-services-shade-gives-plugins.md) (points 20 and 23: outgoing webhooks, plugin health),
 [0026](0026-later-work-on-one-queue.md) (one queue), [0032](0032-features-as-locked-boxes.md) (point 6: a fault boundary
@@ -134,7 +134,9 @@ not answer "is Mollie down right now?", and it should not pause the shop because
 - Each call out costs a Redis call while the breaker is closed (one script, after the call).
 - Thresholds are SHADE's, not settable per instance or plugin, until a real case asks for it.
 
-## Questions for Dimitri
+## Answered (11 November 2026)
+Dimitri accepted every proposed answer on 11 November 2026.
+
 1. Thresholds: 5 failures and half of the calls in 60 seconds; open 30 seconds, doubling to 5 minutes? [Yes, fixed in
    code for now.]
 2. The key: per owner and host, with a plugin's calls under `plugin:<name>`? [Yes.]
@@ -143,5 +145,12 @@ not answer "is Mollie down right now?", and it should not pause the shop because
 5. "Try now": with `features.manage`, as resuming a feature? [Yes, admins only by default.]
 6. Error forwarding: a breaker on the `ErrorReporter` port, none on the OTLP exporters? [Yes.]
 
+### Delayed or declined, and why
+- Delayed: setting the thresholds per instance. Fixed in code until a real instance needs other numbers.
+- Declined: a breaker on the OTLP exporters and on process connections. The exporters batch and drop on their own, and 0030's reconnect backoff already does a breaker's job.
+- Declined: a library such as opossum. A new dependency for a small piece of code, and it keeps its state per process rather than shared in Redis.
+- Kept apart: a breaker never feeds 0032's feature pause, so an outside outage never pauses a feature.
+
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: accepted by Dimitri.

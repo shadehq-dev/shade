@@ -1,6 +1,6 @@
 # 0042 — Purging frontends' HTTP caches on publish
 
-**Status: Proposed** (11 November 2026). Builds on [0017](0017-frontends-and-the-rendering-core.md) (point 6: the
+**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0017](0017-frontends-and-the-rendering-core.md) (point 6: the
 site is static, a CDN in the client's own account is optional; other frontends and their build hooks),
 [0013](0013-website-editing-is-an-official-plugin.md) (the rebuild target and the site's builds),
 [0012](0012-drafts-schedules-reviews-and-releases.md) (scheduled publish and releases),
@@ -52,7 +52,11 @@ and a deleted image or erased page left on a CDN for as long as it keeps it.
      would let the CDN fetch the old page again. With a builder that does not report, SHADE does not purge, and the
      settings say so.
    - **Another frontend** without a build hook (rendered on request): purged when the burst fires. One with a build
-     hook: not purged, since nothing says when its build is live; its builder purges.
+     hook: purged **after its builder reports the build `succeeded`**, as SHADE's own site is, so every frontend
+     stays in line. Core's frontends get the report the website plugin's site has: the builder calls a report route
+     for its frontend with a build token (`build.report`, the action build tokens already hold), and the admin shows
+     the build's outcome beside `last_rebuild_*`. A builder that does not report gets no purge, and the settings say
+     so.
    - **The API's public role** (plugin public routes with `cache`): purged by tag when the burst fires.
 3. **Everything for a site, a tag for the API.** A site target purges everything on its host: a change shows on
    pages SHADE cannot list, and after a full build every page may differ. The API target purges the tag
@@ -111,18 +115,28 @@ and a deleted image or erased page left on a CDN for as long as it keeps it.
 - A published change shows behind a CDN within the burst plus the build, not when the cache expires.
 - With a purge target, a CDN may keep pages for a day: fewer requests reach the server.
 - Nothing changes for instances without a CDN, or for Cloudflare Pages and Netlify, which serve each deploy fresh.
-- Other frontends with a build hook stay their builder's to purge. They could report builds later.
-- New: the purge targets table with `last_purge_*`, one queue, four drivers, a settings screen, the tag header.
+- Every frontend with a build hook reports its builds (a report route and a build token per frontend), so purges
+  follow the build for all of them, not only SHADE's own site.
+- New: build reports for core's frontends, the purge targets table with `last_purge_*`, one queue, four drivers, a settings screen, the tag header.
 - Docs: the static hosts page and the publishing guide say when a page shows, with and without a purge target.
 
-## Questions for Dimitri
+## Answered (11 November 2026)
+Dimitri accepted every proposed answer on 11 November 2026, except question 3: other frontends with a build hook report their builds and are purged after them, as SHADE's own site is, so every frontend stays in line (point 2).
+
 1. **Core or plugins?** [Core, with drivers, as email and payments: Cloudflare, Fastly, Netlify and a purge webhook.]
 2. **Everything or paths?** [Everything on the site's host after each build; one tag for the API's plugin routes.]
-3. **Other frontends with a build hook:** let their builders report (`build.report`) so SHADE purges after? [Not
-   now; their builder purges. Revisit when a client needs it.]
+3. **Other frontends with a build hook:** let their builders report (`build.report`) so SHADE purges after? [Yes: they report with a build token and are
+   purged after `succeeded`.]
 4. **Pages kept a day at the CDN** when a purge target is set (`CDN-Cache-Control`, Caddy builds only)? [Yes.]
 5. **Media behind a CDN** at `STORAGE_PUBLIC_BASE_URL`: purge a deleted file's address? [Yes, by URL, when that
    address is a purge target; erasure (0018) needs it.]
 
+### Delayed or declined, and why
+- Changed from the proposal: other frontends with a build hook report their builds and are purged after them (question 3).
+- Declined: purging single paths. The paths registry cannot tell which lists, menus or footers show an entry, and a page left stale is worse than a full purge.
+- Declined: a plugin per CDN. The drivers are small and their tokens need the vault, as email and payments do.
+- Limited: pages kept a day at the CDN (`CDN-Cache-Control`) only for Caddy builds with a purge target; other hosts set their own caching.
+
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: accepted by Dimitri.

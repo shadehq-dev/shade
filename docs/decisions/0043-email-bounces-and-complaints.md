@@ -1,6 +1,6 @@
 # 0043 — Bounces and complaints for SHADE's email
 
-**Status: Proposed** (11 November 2026). Builds on [0010](0010-services-shade-gives-plugins.md) (point 7: email with
+**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0010](0010-services-shade-gives-plugins.md) (point 7: email with
 SMTP and Brevo; point 25: notify), [0026](0026-later-work-on-one-queue.md) (email's retries),
 [0018](0018-privacy-and-the-european-market.md) (personal data and retention), [0019](0019-errors-alerts-and-security-testing.md)
 (alerts) and [0008](0008-one-capabilities-declaration.md) (capabilities). It amends 0010 point 7 and adds a row to
@@ -44,11 +44,19 @@ that it stops sending to them. SMTP hosts vary.
      with the address to paste into Brevo. Brevo does not sign its webhooks (it offers a secret in the address, basic
      auth, a bearer token or fixed headers), hence the token and the confirmation. SHADE reads only the event
      (`hard_bounce`, `soft_bounce`, `spam`), the address (`email`) and the message id (`message-id`) from the body,
-     then asks Brevo's API with the stored key whether it happened, as payments ask Mollie:
-     `GET /v3/smtp/statistics/events` filtered by `messageId` (bounces, with their reason, and complaints), or the
-     blocked list. What Brevo does not confirm is dropped. An hourly worker schedule reads Brevo's blocked list
-     (`GET /v3/smtp/blockedContacts`) as a backstop for missed webhooks. `POST /v3/smtp/email` already answers with
-     the `messageId`; the driver stops throwing it away.
+     then asks Brevo's API with the stored key whether it happened, as payments ask Mollie. What Brevo does not
+     confirm is dropped. The calls are chosen by Brevo's rate limits (developers.brevo.com/docs/api-limits):
+     - a hard bounce or a complaint is confirmed at once with the blocked list (`GET /v3/smtp/blockedContacts`,
+       reasons `hardBounce` and `contactFlaggedAsSpam`, filtered to the last hours), whose limit is the one sending has
+       (3.6 million requests an hour on every plan);
+     - soft bounces are confirmed together, once an hour, with one query of the events endpoint
+       (`GET /v3/smtp/statistics/events`, `event=softBounces`, the last two hours), never one call per webhook: that
+       endpoint allows 300 requests an hour on the general plans;
+     - the same hourly schedule reads the blocked list as a backstop for missed webhooks.
+
+     So a busy instance makes about two calls an hour plus one per hard bounce or complaint. A `429` is honoured: the
+     call waits for `x-sib-ratelimit-reset` and tries again, as a queued job. `POST /v3/smtp/email` already answers
+     with the `messageId`; the driver stops throwing it away.
    - **SMTP: the server's own answer.** A 5xx reply to a recipient while sending (nodemailer's `EENVELOPE` with a
      `responseCode` of 500–599) is a hard bounce: not retried, the address suppressed. A 4xx stays a retry, as now.
      Bounces that arrive later go to the sender's mailbox; SHADE does not read it. The docs say so, and an admin adds
@@ -119,7 +127,9 @@ that it stops sending to them. SMTP hosts vary.
 - A Brevo user pastes one more address into Brevo. The docs' email page gets a section on bounces for both drivers.
 - Another mail API (0010 point 7) brings its own `parseEvent` and `confirmEvent`.
 
-## Questions for Dimitri
+## Answered (11 November 2026)
+Dimitri accepted every proposed answer on 11 November 2026. Question 6 was checked against Brevo's rate limits: hard bounces and complaints are confirmed through the blocked list, soft bounces in one query an hour (point 1), so the hourly check stays far inside every plan's limits.
+
 1. **Link mails to a suppressed address**: always send, and lift `hard`/`soft` on success? [Yes; a `complaint` stays.]
 2. **Soft bounces**: three in seven days suppress for seven days? [Yes.]
 3. **Team and form addresses**: suppress them like any other, with the `email-suppressed` alert? [Yes; the alert is
@@ -128,5 +138,12 @@ that it stops sending to them. SMTP hosts vary.
 5. **Retention**: 365 days by default, 30 minimum? [Yes.]
 6. **Brevo's webhook**: build it with the hourly backstop, or the hourly sync alone first? [Both; the webhook is small.]
 
+### Delayed or declined, and why
+- Delayed: `List-Unsubscribe` headers. Everything SHADE sends today is transactional; the newsletter on the roadmap adds them.
+- Declined: reading a bounce mailbox for SMTP. It needs the mailbox's credentials and parsing free-form bounce mail; admins block such addresses by hand.
+- Changed by Brevo's rate limits: soft bounces are confirmed in one query an hour, not one call per webhook (point 1).
+- Kept: a delivered mail never lifts a complaint; only an admin does.
+
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: accepted by Dimitri.

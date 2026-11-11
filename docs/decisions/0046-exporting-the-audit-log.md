@@ -1,6 +1,6 @@
 # 0046 — Exporting the audit log
 
-**Status: Proposed** (11 November 2026). To be built. Builds on [0006](0006-accounts-roles-and-permissions.md)
+**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0006](0006-accounts-roles-and-permissions.md)
 (signing in again before a sensitive action), [0018](0018-privacy-and-the-european-market.md) (personal data, erasure
 and point 4's retention), [0019](0019-errors-alerts-and-security-testing.md) (security signals and the emails to every
 admin), [0033](0033-logs-traces-and-metrics.md) (logs and traces over OTLP) and follows the pattern of
@@ -109,7 +109,9 @@ database query on the server.
 - The audit screen's filters become part of a file format: changing them changes what exports can ask for.
 - A live feed for a SIEM is still missing; a business that needs one waits for the later record.
 
-## Questions for Dimitri
+## Answered (11 November 2026)
+Dimitri accepted every proposed answer on 11 November 2026.
+
 1. Sign in again for an export, as for a backup? [Yes: the file holds every team member's actions and tried
    addresses.]
 2. Email every admin on each export, or only audit it? [Email too, as 0040: an export nobody expected is noticed the
@@ -122,5 +124,11 @@ database query on the server.
 6. Should the log itself get a hash chain, so an auditor can tell no entry was changed in the database? [Not now; a
    record of its own if an auditor asks for it.]
 
+### Delayed or declined, and why
+- Delayed: a stream to a SIEM. A later decision, a read-only token pulling new entries by cursor, after this export is built.
+- Delayed: a hash chain on the audit log. Its own decision if an auditor asks; the export's SHA-256 covers the file only.
+- Declined: an export without names and addresses. An audit without names answers nothing; the screen warns instead.
+
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: accepted by Dimitri.

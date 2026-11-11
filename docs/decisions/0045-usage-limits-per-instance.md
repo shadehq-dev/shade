@@ -1,6 +1,6 @@
 # 0045 — Usage limits per instance
 
-**Status: Proposed** (11 November 2026). Builds on [0002](0002-an-instance-anywhere-docker-runs.md) (point 1, an
+**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0002](0002-an-instance-anywhere-docker-runs.md) (point 1, an
 instance anywhere Docker runs; point 11, the small-server budget; the deploy template's container limits),
 [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) (point 5, Redis holds only work in flight, and its
 counters), [0010](0010-services-shade-gives-plugins.md) (points 18 and 21, plugins' kv and private files with their
@@ -126,7 +126,9 @@ So an instance has no limit on what it stores or sends, only on how fast and how
 - Media, files, entries, the team, users, email and the queue each call `assertRoom` before they write.
 - Counts from the snapshot can run a few minutes behind; storage, team members and users are exact.
 
-## Questions for Dimitri
+## Answered (11 November 2026)
+Dimitri accepted every proposed answer on 11 November 2026.
+
 1. **API requests:** counted and shown only, never refused? [Yes: refusing takes the client's site down.]
 2. **Database size:** refuse only what the team creates, and let visitors' form submissions and orders through?
    [Yes, with the alert at 80% and 100%.]
@@ -134,5 +136,12 @@ So an instance has no limit on what it stores or sends, only on how fast and how
 4. **The Usage card:** for team members who may read settings, or admins only? [Those who may read settings.]
 5. **Hard or soft at 100%:** refuse at 100%, or allow 10% more first? [Refuse at 100%; the 80% warning is the grace.]
 
+### Delayed or declined, and why
+- Declined: refusing API requests at a limit. It would take the client's site down; they are counted and shown only.
+- Declined: a 10% grace above a limit. The warning at 80% is the grace.
+- Declined: refusing visitors' form submissions and orders when the database is full. Losing a customer's order is worse; the alerts at 80% and 100% tell the operator.
+- Left to the host: CPU, memory, disk quotas on volumes and bucket quotas. Docker, Coolify and the bucket do them better.
+
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: accepted by Dimitri.

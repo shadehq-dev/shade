@@ -74,13 +74,13 @@ names keep the words they were written with.
 | [0038](0038-dashboard-modules.md) | Dashboard modules | Accepted |
 | [0039](0039-the-frontend-kit-in-its-own-repository.md) | The frontend kit in its own repository | Accepted |
 | [0040](0040-downloading-a-backup-from-the-admin.md) | Downloading a backup from the admin | Accepted |
-| [0041](0041-maintenance-mode.md) | Maintenance mode | Proposed |
-| [0042](0042-purging-caches-on-publish.md) | Purging frontends' HTTP caches on publish | Proposed |
-| [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Proposed |
-| [0044](0044-instance-export-and-wordpress-import.md) | Exporting an instance, and importing from WordPress | Proposed |
-| [0045](0045-usage-limits-per-instance.md) | Usage limits per instance | Proposed |
-| [0046](0046-exporting-the-audit-log.md) | Exporting the audit log | Proposed |
-| [0047](0047-circuit-breakers-for-outside-services.md) | Circuit breakers for outside services | Proposed |
+| [0041](0041-maintenance-mode.md) | Maintenance mode | Accepted |
+| [0042](0042-purging-caches-on-publish.md) | Purging frontends' HTTP caches on publish | Accepted |
+| [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Accepted |
+| [0044](0044-instance-export-and-wordpress-import.md) | Exporting an instance, and importing from WordPress | Accepted |
+| [0045](0045-usage-limits-per-instance.md) | Usage limits per instance | Accepted |
+| [0046](0046-exporting-the-audit-log.md) | Exporting the audit log | Accepted |
+| [0047](0047-circuit-breakers-for-outside-services.md) | Circuit breakers for outside services | Accepted |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.

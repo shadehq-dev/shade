@@ -1,6 +1,6 @@
 # 0044 — Exporting an instance, and importing from WordPress
 
-**Status: Proposed** (11 November 2026). Builds on [0001](0001-what-shade-is.md) (point 7: a client can always leave),
+**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0001](0001-what-shade-is.md) (point 7: a client can always leave),
 [0035](0035-backups-with-a-tested-restore.md) and [0040](0040-downloading-a-backup-from-the-admin.md) (backups and
 downloading one), [0018](0018-privacy-and-the-european-market.md) (point 3: find, export and erase per person),
 [0005](0005-collections-fields-languages-and-media.md) (collections, languages, media),
@@ -42,8 +42,9 @@ under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned, 
 
 ## Decision
 ### Part 1: exporting an instance
-1. **A readable export beside the backup, not instead of it.** One `.zip` file (Windows and macOS open it), streamed by
-   the API. It brings an instance's content to another system; the backup (0035) brings the instance back.
+1. **A readable export beside the backup, not instead of it.** One `.tar` file (Windows and macOS open it), streamed by
+   the API, written by SHADE's own small tar writer: the one the backup download of 0040 uses, so no new dependency.
+   It brings an instance's content to another system; the backup (0035) brings the instance back.
 2. **Its layout.** JSON a person can read; NDJSON where there can be many rows, so nothing is held in memory:
    - `manifest.json`: format `shade-export/1`, SHADE's version, the instance's address, the languages and the default,
      when it was made, the installed plugins and versions, and every file with its rows and SHA-256;
@@ -79,10 +80,13 @@ under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned, 
 8. **An official trusted plugin, `wordpress-import`**, in its own repository. Not core (0007 point 3: core never knows a
    plugin, and the target is the website plugin's) and not inside the website plugin (most instances never need it; it
    is uninstalled after the move). It depends on `@shadestack/plugin-website` and builds trees with its SDK.
-9. **The WXR file first.** An admin uploads WordPress's own export (Tools → Export). It holds drafts, pages, posts,
-   attachments, terms, authors and menus, without credentials. The REST API is a later source, for the same mapping.
-   Media are fetched from the WordPress site: the site's address is a setting (`network.fromSettings`), and only URLs on
-   that origin are fetched, through `pluginFetch`; other hosts are listed, never fetched.
+9. **WordPress's REST API first.** It answers JSON, so the importer needs no new dependency. Published pages, posts,
+   media, categories, tags and authors come from its public endpoints. Drafts and menus need an application password:
+   the admin makes one in WordPress, pastes it into a secret setting (sealed with the vault, sent only to the site's
+   origin over https), and is told to revoke it after the move. The site's address is a setting
+   (`network.fromSettings`), and only URLs on that origin are fetched, through `pluginFetch`; other hosts are listed,
+   never fetched. WordPress's own export file (WXR) is a later source, for sites whose REST API is switched off, once
+   an XML parser is approved as a dependency.
 10. **What goes where**, always as drafts; an editor publishes, so the accessibility check (0016) runs as usual:
     - pages → `website-pages`: the HTML parsed into `element` and `text` nodes in the default language, through the
       tree builders, and saved like any page, so `website:tree` and `validateTree` (0014 point 5) decide. Never an
@@ -95,7 +99,7 @@ under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned, 
       plugin (`@shadestack/plugin-website/server`, `addRedirect`), not its table;
     - categories, tags and authors: see question 3; WordPress users never become team members or users.
     Shortcodes, unknown blocks and anything the checks refuse become plain text or are dropped, and are listed.
-11. **A dry run, then batches.** The upload gives a report first (counts, what will be dropped, URLs on other hosts).
+11. **A dry run, then batches.** The dry run gives a report first (counts, what will be dropped, URLs on other hosts).
     Running it queues jobs of 25 items, as the team member who started it (`forPlugin`), so their collection rights
     apply. A table maps WordPress ids to entries, so a second run updates instead of duplicating. Action
     `wordpress-import.run`, admin only by default, audited per run.
@@ -110,8 +114,9 @@ under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned, 
 - **The WordPress importer in core.** Core would name the website plugin's collections, which 0007 point 3 forbids.
 - **Keeping WordPress HTML as an `embed` or as HTML in rich text.** It brings scripts, inline styles and broken markup
   past every check; parsing into nodes keeps the gate in one place.
-- **The REST API first.** Drafts and menus need an application password, a credential the admin would hand us; the WXR
-  file needs none.
+- **The WXR file first.** It needs no credential, but reading it needs an XML parser, a new dependency, and parsing XML
+  safely (external entities, entity bombs) is a risk of its own. Kept for later, for sites without the REST API.
+- **A `.zip` export.** It needs a zip library; a `.tar` opens on Windows and macOS too, and SHADE writes it itself.
 
 ## Threat model
 | Threat | Mitigation | Test |
@@ -122,7 +127,8 @@ under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned, 
 | An erased person coming back through an import | The import lists erasures made after the export, as restore does | to be built |
 | A changed export file given to the import | Every file's SHA-256 against the manifest before anything is written; an empty instance only | to be built |
 | Scripts or event attributes in imported HTML | Parsed into tree nodes and rich text through allow-lists; `validateTree` refuses `script`, `on*`, `javascript:` and `srcdoc`; no `embed` nodes | `packages/tree/test/{validate,validate.rules,urls}.test.ts`; the importer's own to be built |
-| A hostile WXR file (XXE, entity bombs, huge files) | An XML parser with DTDs and entities off, a size cap on the upload and on each item | to be built |
+| A hostile WordPress site answering the REST API (huge or malformed JSON, redirects elsewhere) | `pluginFetch`'s size cap and redirect checks; each item checked against a schema before it is used | to be built |
+| The application password leaking | A secret setting sealed with the vault, sent only to the site's origin over https, never in the audit or error log; the admin is told to revoke it after the move | to be built |
 | SSRF through media URLs in the file | Only the origin of the site setting, through `pluginFetch`: public addresses, pinned, redirects checked hop by hop | `shade/test/kernel/outbound.test.ts`, `shade/test/features/plugin-manager/server/network.test.ts` |
 | A harmful media file (SVG with script, a disguised type) | `uploadMedia` sniffs the type, checks SVG and applies the size limits | `shade/test/features/media/server/{media,svg,sniff}.test.ts` |
 | Imported redirects sending visitors elsewhere | Redirects made only from old permalinks to paths on the site | to be built |
@@ -132,11 +138,13 @@ under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned, 
 - Plugins can opt in to a readable shape; without it they still appear, as their raw tables.
 - A large export holds one read-only, repeatable-read transaction open while it streams, so the files agree.
 - Two new actions (`instance.export`, `wordpress-import.run`), a manifest part (`export`), a console command, an
-  email, an official plugin and a server entry in the website plugin. A zip writer and an XML parser are new
-  dependencies, each asked for in its own pull request.
+  email, an official plugin and a server entry in the website plugin. No new dependency: the tar writer is SHADE's own
+  (shared with 0040) and the REST API answers JSON. Reading WXR files later needs an XML parser, asked for then.
 - The 5 MB answer cap of `kernel/outbound.ts` stops larger WordPress media; see question 5.
 
-## Questions for Dimitri
+## Answered (11 November 2026)
+Dimitri accepted every proposed answer on 11 November 2026. Asked how this could be built without waiting on new dependencies, the record was changed before accepting: the export is a `.tar` SHADE writes itself (shared with 0040), and the WordPress importer starts from the REST API, which answers JSON (point 9). Neither needs a new dependency.
+
 1. **The audit log and entry history in the export?** [No: the backup holds them; the export is current content.]
 2. **The import of an export: console only, into an empty instance?** [Yes, as restore; an admin upload later if asked.]
 3. **Categories, tags and authors on posts?** [The website plugin adds a categories collection, tags and an author
@@ -147,5 +155,14 @@ under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned, 
    amends 0008 point 3.]
 6. **Is the export for admins only, with no custom role?** [Yes, as `backups.download`.]
 
+### Delayed or declined, and why
+- Changed from the proposal: no new dependency. A `.tar` instead of a `.zip`, and the REST API instead of the WXR file first.
+- Delayed: the WXR file, for sites whose REST API is switched off, until an XML parser is approved as a dependency.
+- Delayed: importing an export by upload in the admin. Console only until someone asks; gigabytes through the admin time out.
+- Delayed: WordPress translations (WPML, Polylang). The first version imports the default language and lists the rest.
+- Delayed: categories, tags and authors, until the website plugin adds them in its own pull request. Until then they are listed and their archives redirected.
+- Declined: the audit log and entry history in the export. The backup holds them; the export is current content.
+
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: accepted by Dimitri.

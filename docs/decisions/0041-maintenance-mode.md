@@ -1,6 +1,6 @@
 # 0041 — Maintenance mode
 
-**Status: Proposed** (11 November 2026). Builds on [0034](0034-readiness-and-graceful-shutdown.md) (readiness, the
+**Status: Accepted** (11 November 2026; proposed the same day). To be built. Builds on [0034](0034-readiness-and-graceful-shutdown.md) (readiness, the
 start-up gate and graceful shutdown), [0035](0035-backups-with-a-tested-restore.md) (the restore command, point 6),
 [0002](0002-an-instance-anywhere-docker-runs.md) (points 3, 5 and 6: container roles, updates, migrations),
 [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) (point 3, messages between containers) and
@@ -113,7 +113,9 @@ exception), a large import, or the check after a restore, while visitors get a c
   texts in Dutch and English, and the restore docs rewritten.
 - About two days of work with tests.
 
-## Questions for Dimitri
+## Answered (11 November 2026)
+Dimitri accepted every proposed answer on 11 November 2026.
+
 1. **The content API while on**: keep reads open? [Yes: frontends that render per request stay up; a conversion that
    leaves content half done can be closed with the environment variable instead.]
 2. **Who gets in**: the admin role only, or also a custom role given `maintenance.manage`? [Admin role only, as
@@ -124,5 +126,12 @@ exception), a large import, or the check after a restore, while visitors get a c
 5. **Switching it on asks for signing in again** with the second factor, as approving a plugin does? [No: it is
    undone in one click and every change is audited.]
 
+### Delayed or declined, and why
+- Declined: a custom role holding `maintenance.manage`. Closing the instance shuts everyone else out, so only the admin role may.
+- Declined: signing in again with the second factor to switch it on. It is undone in one click and audited, and a ticket would slow an admin down during an incident.
+- Declined: closing the content API's reads. Frontends that render on request would go down with it; `SHADE_MAINTENANCE=true` closes everything when a change needs that.
+- Not done: migrations switching it on. The start-up gate already answers 503 while they run.
+
 ## History
 - 11 November 2026: proposed.
+- 11 November 2026: accepted by Dimitri.
