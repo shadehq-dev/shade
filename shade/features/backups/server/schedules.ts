@@ -6,6 +6,7 @@ import { nextRun, parseCron } from '../../../kernel/schedules/cron.ts'
 import type { BackupSettings } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 import { runBackup, type BackupOptions } from './backup.ts'
+import { provideManualBackup } from './manual.ts'
 import { runRehearsal, type RehearsalOptions } from './rehearsal.ts'
 import { readBackupSettings } from './settings.ts'
 import { checkBackups } from './status.ts'
@@ -50,6 +51,7 @@ export interface BackupScheduleOptions {
  * - `backups.rehearse` (with a scratch database): every hour it looks whether a week passed since the last rehearsal and
  *   rehearses then.
  * - `backups.check`: raises the alert.
+ * It also gives the queue's `backups.manual` job the means to take a backup (`provideManualBackup`).
  * All work on the API's own pool, not the scheduler's transaction.
  */
 export function backupSchedules(options: BackupScheduleOptions): BackgroundSchedule[] {
@@ -73,6 +75,8 @@ export function backupSchedules(options: BackupScheduleOptions): BackgroundSched
       }
     }
   ]
+  // The admin's "Back up now" (`manual.ts`): a queued job on this worker takes the backup the same way, with the retention saved at that moment.
+  provideManualBackup(async (ctx, signal) => runBackup(ctx, { ...options.backup, keep: (await readBackupSettings(options.db, options.defaults)).keep, db: options.db, signal, reason: 'manual', note: 'manual' }))
   const rehearsal = options.rehearsal
   if (rehearsal) {
     schedules.push({

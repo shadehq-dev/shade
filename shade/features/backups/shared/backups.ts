@@ -15,8 +15,8 @@ export const BackupReason = z.enum(['schedule', 'migration', 'manual'])
 export type BackupReason = z.infer<typeof BackupReason>
 
 export const BackupPart = z.object({
-  /** `database` (a `pg_dump` in custom format) or `media` (a tar of the local volume's uploads). */
-  name: z.enum(['database', 'media']),
+  /** `database` (a `pg_dump` in custom format), `media` (a tar of the local volume's uploads) or `mediaKeys` (the keys an S3 instance's media table pointed at, one a line). */
+  name: z.enum(['database', 'media', 'mediaKeys']),
   /** The object's name inside the backup's folder. */
   object: z.string().min(1),
   /** Its size as stored (encrypted), and the SHA-256 of those bytes: checked before anything is decrypted. */
@@ -42,7 +42,8 @@ export const BackupManifest = z.object({
   /** The rows of every table in the snapshot the dump was taken from, so a restore can check it got them all. */
   tables: z.record(z.string(), z.number().int().min(0)),
   parts: z.array(BackupPart).min(1),
-  media: z.object({ driver: z.enum(['local', 's3']) })
+  /** Where the media were; with S3 media, how many keys the `mediaKeys` part holds, so a restore can count them again. */
+  media: z.object({ driver: z.enum(['local', 's3']), keys: z.number().int().min(0).optional() })
 })
 export type BackupManifest = z.infer<typeof BackupManifest>
 
@@ -103,6 +104,8 @@ export interface BackupRunRow {
 /** What the admin's Backups card shows. */
 export interface BackupOverview {
   status: BackupStatus
+  /** A backup is running or asked for and not begun yet: "Back up now" waits. */
+  busy: boolean
   /** Whether the weekly restore rehearsal has a scratch database. */
   rehearsalEnabled: boolean
   settings: BackupSettings

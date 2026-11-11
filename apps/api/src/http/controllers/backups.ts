@@ -1,4 +1,4 @@
-import { getBackupOverview, updateBackupSettings, type BackupEnvironment } from '@shadestack/core/services'
+import { getBackupOverview, requestBackupNow, updateBackupSettings, type BackupEnvironment } from '@shadestack/core/services'
 import { UpdateBackupSettingsInput } from '@shadestack/core/schema'
 import type { Config } from '../../config.ts'
 import type { Ctx } from '../env.ts'
@@ -13,3 +13,9 @@ const environmentOf = (config: Config): BackupEnvironment => ({
 
 export const show = async (c: Ctx) => c.json(await getBackupOverview(c.var.ctx, environmentOf(c.var.runtime.config)))
 export const update = async (c: Ctx) => c.json(await updateBackupSettings(c.var.ctx, await body(c, UpdateBackupSettingsInput), environmentOf(c.var.runtime.config)))
+/** "Back up now": asks the worker for a backup (a queued job; this container has no worker). 202: it is asked for, not done. */
+export const run = async (c: Ctx) => {
+  const environment = environmentOf(c.var.runtime.config)
+  await requestBackupNow(c.var.ctx, environment)
+  return c.json(await getBackupOverview(c.var.ctx, environment), 202)
+}

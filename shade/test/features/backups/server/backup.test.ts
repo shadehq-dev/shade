@@ -200,4 +200,24 @@ describe.skipIf(!TEST_DATABASE_URL)('backups (decision 0035)', () => {
     expect(await applyRetention({ target: logging, keep: { daily: 1, weekly: 0, monthly: 0 }, now: () => new Date('2026-11-11T03:00:00Z') })).toEqual(['backup-20261109T030000Z'])
     expect(deleted).toEqual(['backup-20261109T030000Z/manifest.json.enc', 'backup-20261109T030000Z/database.dump.enc'])
   })
+
+  it('with S3 media records the keys the media table points at as a part of its own, encrypted and hashed, and none with local media', async () => {
+    await test.db.insert(tables.media).values([
+      { filename: 'a.png', storageKey: 'media/2026/11/a.png', mime: 'image/png', size: 1, width: 1, height: 1, variants: [{ width: 1, height: 1, format: 'webp', storageKey: 'media/2026/11/a-1.webp', size: 1 }] },
+      { filename: 'b.png', storageKey: 'media/2026/11/b.png', mime: 'image/png', size: 1, width: 1, height: 1 }
+    ])
+    const { objects, target } = fakeTarget()
+    const manifest = await runBackup(context(), options(target, { mediaDriver: 's3', now: () => new Date('2026-11-11T03:00:00Z') }))
+    expect(manifest.parts.map(part => part.name)).toEqual(['database', 'mediaKeys'])
+    expect(manifest.media).toEqual({ driver: 's3', keys: 3 })
+    const part = manifest.parts[1]!
+    const body = objects.get(`${manifest.id}/${part.object}`)!
+    expect(part.sha256).toBe(createHash('sha256').update(body).digest('hex'))
+    expect(Buffer.from(body).includes('media/2026')).toBe(false)
+    expect((await readEncrypted(body)).toString()).toBe('media/2026/11/a.png\nmedia/2026/11/a-1.webp\nmedia/2026/11/b.png\n')
+
+    const local = await runBackup(context(), options(fakeTarget().target, { now: () => new Date('2026-11-12T03:00:00Z') }))
+    expect(local.parts.map(item => item.name)).toEqual(['database'])
+    expect(local.media).toEqual({ driver: 'local' })
+  })
 })

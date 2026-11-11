@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { findAuditEntries } from '../../audit/server/index.ts'
 import { readFileHashes } from '../../files/server/index.ts'
+import { mediaStorageKeys } from '../../media/server/index.ts'
 import { BACKUP_ID, BackupManifest } from '../shared/backups.ts'
 import { countTables, type BackupTarget } from './backup.ts'
 import { decryptStream } from './crypto.ts'
@@ -123,6 +124,8 @@ export interface RestoreSinks {
   database: (stream: AsyncIterable<Uint8Array>) => Promise<void>
   /** The media tar. Left out: the part is skipped (S3 media, or a rehearsal, which only looks at the database). */
   media?: (stream: AsyncIterable<Uint8Array>) => Promise<void>
+  /** The media keys an S3 instance's backup recorded (one a line; see `readMediaKeys`). Left out: the part is skipped (it is still checked by `checkBackup`). */
+  mediaKeys?: (stream: AsyncIterable<Uint8Array>) => Promise<void>
 }
 
 /**
@@ -134,13 +137,35 @@ export async function restoreBackup(source: RestoreSource, id: string, sinks: Re
   // `checked`: the caller read the backup through already (the console does, before it empties a database).
   const manifest = options.checked ? await readManifest(source, id, signal) : await checkBackup(source, id, signal)
   for (const part of manifest.parts) {
-    const sink = part.name === 'database' ? sinks.database : sinks.media
+    const sink = sinks[part.name]
     if (!sink) continue
     const seen = { bytes: 0, sha256: '' }
     await sink(decryptStream(storedPart(source, id, part, seen, signal), source.key))
     assertPartMatches(id, part, seen)
   }
   return manifest
+}
+
+/** The keys of the `mediaKeys` part, decrypted: one a line. */
+export async function readMediaKeys(stream: AsyncIterable<Uint8Array>): Promise<Set<string>> {
+  const keys = new Set<string>()
+  let rest = ''
+  for await (const chunk of stream) {
+    const lines = (rest + Buffer.from(chunk).toString('utf8')).split('\n')
+    rest = lines.pop()!
+    for (const line of lines) if (line) keys.add(line)
+  }
+  if (rest) keys.add(rest)
+  return keys
+}
+
+/**
+ * The recorded media keys that are not in the bucket now, sorted. Read-only on purpose: SHADE never deletes or writes in the
+ * client's media bucket, it only says what a restored database points at that the bucket no longer holds.
+ */
+export function missingMediaKeys(recorded: Iterable<string>, present: Iterable<string>): string[] {
+  const have = new Set(present)
+  return [...new Set(recorded)].filter(key => !have.has(key)).sort()
 }
 
 /** The user schemas of a database (everything but Postgres' own). */
@@ -187,6 +212,12 @@ export async function verifyRestored(db: DbOrTx, manifest: BackupManifest, check
     if (want === undefined) problems.push(`The table ${table} is in the restored database and not in the manifest`)
     else if (got === undefined) problems.push(`The table ${table} is missing from the restored database`)
     else if (want !== got) problems.push(`The table ${table} has ${got} rows, the backup ${want}`)
+  }
+  // S3 media: the keys the restored tables point at are as many as the backup recorded (the part itself was read by the check).
+  if (manifest.media.keys !== undefined) {
+    let keys = 0
+    for await (const _key of mediaStorageKeys(db)) keys++
+    if (keys !== manifest.media.keys) problems.push(`The media tables point at ${keys} keys, the backup recorded ${manifest.media.keys}`)
   }
   const read = new Map((await readFileHashes(db, manifest.files)).map(file => [`${file.plugin}\0${file.key}`, file]))
   for (const file of manifest.files) {

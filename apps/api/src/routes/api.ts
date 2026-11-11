@@ -347,6 +347,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The Backups card on Settings: status, the runs, and the cron and retention an admin sets (decision 0035).
   api.get('/backups', backups.show)
     .patch('/backups', backups.update)
+    .post('/backups/run', backups.run)
   // The About screen: SHADE's version, licence and NOTICE (decision 0020).
   api.get('/about', about.show)
 

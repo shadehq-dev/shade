@@ -58,23 +58,35 @@ x-api: &api
       condition: service_healthy
 
 services:
+  # The instance's database. The image's bootstrap user (`postgres`) is a superuser and is used only for the init script
+  # below, which runs when the volume is first filled and creates the role SHADE connects as (`shade`: login, no
+  # superuser, no CREATEDB, no CREATEROLE, no replication) and its database, which it owns. Owning every object is what
+  # `pg_dump` and `pg_restore` need, and `unaccent`, which the migrations ask for, is a trusted extension that a
+  # database's owner may create. A volume made earlier keeps the user it was made with (docs: Updating and backups).
+  # SHADE_DB_PASSWORD is the role's password, POSTGRES_PASSWORD when not set (letters and digits only, as there).
   postgres:
     image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
     restart: unless-stopped
     environment:
-      POSTGRES_USER: shade
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 32)}
-      POSTGRES_DB: shade
+      POSTGRES_DB: postgres
+      SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}
     volumes:
       - postgres:/var/lib/postgresql/data
+    configs:
+      - source: postgres-init
+        target: /docker-entrypoint-initdb.d/10-shade-role.sh
     # Postgres's own entrypoint changes users at start, so it keeps its capabilities; it gets no new ones.
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
     cpus: 1
     pids_limit: 256
+    # Over TCP: while the image fills a new volume it runs a temporary server on its socket only, and that must not
+    # count as ready before the init script has made the role.
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U shade -d shade']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U shade -d shade']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -133,7 +145,7 @@ services:
     <<: *api
     environment:
       SHADE_API_ROLE: admin
-      DATABASE_URL: postgres://shade:${POSTGRES_PASSWORD}@postgres:5432/shade
+      DATABASE_URL: postgres://shade:${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/shade
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
       SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
@@ -163,7 +175,7 @@ services:
     <<: *api
     environment:
       SHADE_API_ROLE: public
-      DATABASE_URL: postgres://shade:${POSTGRES_PASSWORD}@postgres:5432/shade
+      DATABASE_URL: postgres://shade:${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/shade
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
       SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
@@ -192,7 +204,7 @@ services:
     <<: *api
     environment:
       SHADE_API_ROLE: worker
-      DATABASE_URL: postgres://shade:${POSTGRES_PASSWORD}@postgres:5432/shade
+      DATABASE_URL: postgres://shade:${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/shade
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
       SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
@@ -237,6 +249,18 @@ services:
       # The admin migrates; the worker starts on the migrated database.
       admin:
         condition: service_healthy
+
+# The init script of the instance's database (see `postgres`): runs once, as the bootstrap superuser, on an empty volume.
+# `$$` is Compose's escape for a `$` that belongs to the shell. Needs Docker Compose 2.23.1 or newer (`content:`).
+configs:
+  postgres-init:
+    content: |
+      #!/bin/sh
+      set -e
+      psql -v ON_ERROR_STOP=1 -v password="$$SHADE_DB_PASSWORD" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
+      CREATE DATABASE shade OWNER shade;
+      SQL
 
 volumes:
   postgres:
