@@ -6,7 +6,9 @@
  *   API tokens, bearer and basic credentials, payment providers' keys.
  */
 
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
+// Email addresses in any script (`jörg@müller.de`, an IDN in Unicode or as `xn--`): letters, combining marks and digits
+// of every language (the `u` flag), where `\w` would stop at the first letter beyond ASCII and print the rest.
+const EMAIL = /[\p{L}\p{M}\p{N}_.%+-]+@[\p{L}\p{M}\p{N}_-]+(?:\.[\p{L}\p{M}\p{N}_-]+)+/gu
 const IPV4 = /\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g
 // IPv6 addresses: full (at least three colons), compressed with groups on both sides of `::`, the loopback, and
 // IPv4 addresses written as IPv6.

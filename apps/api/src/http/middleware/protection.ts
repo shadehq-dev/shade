@@ -103,7 +103,8 @@ const IDEMPOTENCY_KEY = /^[\x21-\x7e]{8,128}$/
  * Idempotency for unsafe requests (checkout, payments): the `Idempotency-Key` header is required (8–128 printable
  * characters). The first request runs `run`; a retry with the same key and body gets the stored response; a retry
  * while the first still runs gets 409; the same key with another body gets 422. A failed first request (exception or
- * 5xx) frees the key so the client can retry. `owner` keeps keys apart per caller (a user's id), so
+ * 5xx) frees the key so the client can retry; one that never ended (a crash) holds it for `IDEMPOTENCY_STALE_MS`, then
+ * the same request takes it over. `owner` keeps keys apart per caller (a user's id), so
  * one user's key never replays another's answer.
  */
 export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: () => Promise<Response>, owner?: string): Promise<Response> {
@@ -119,11 +120,11 @@ export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: 
   try {
     response = await run()
   } catch (error) {
-    await abandonIdempotent(db, key, route)
+    await abandonIdempotent(db, key, route, start.claimedAt)
     throw error
   }
-  if (response.status >= 500) await abandonIdempotent(db, key, route)
-  else await finishIdempotent(db, key, route, response.status, await response.clone().text())
+  if (response.status >= 500) await abandonIdempotent(db, key, route, start.claimedAt)
+  else await finishIdempotent(db, key, route, start.claimedAt, response.status, await response.clone().text())
   return response
 }
 
