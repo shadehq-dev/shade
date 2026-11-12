@@ -4,6 +4,7 @@ import path from 'node:path'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
+import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -11,6 +12,8 @@ import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { mediaBriefsOf } from '../../../../features/media/server/directory.ts'
+import { getPublicMedia } from '../../../../features/media/server/public.ts'
 import { deleteMedia, deleteOrphanedFiles, findMediaTypes, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../features/entries/server/index.ts'
@@ -352,6 +355,92 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await expectCode(getMedia(admin(), media.id), 'NOT_FOUND')
     await expectCode(deleteMedia(admin(), media.id), 'NOT_FOUND')
     await expectCode(getMedia(admin(), 'not-a-uuid'), 'NOT_FOUND')
+  })
+
+  /** `ctx` whose storage runs `meanwhile` once, while the first new file is being stored: what another request did then. */
+  const whileStoring = (ctx: ServiceContext, meanwhile: () => Promise<unknown>): ServiceContext => {
+    let done = false
+    const files = { ...ctx.files, put: async (...args: Parameters<ServiceContext['files']['put']>) => {
+      if (!done) {
+        done = true
+        await meanwhile()
+      }
+      return ctx.files.put(...args)
+    } }
+    return Object.create(ctx, { files: { value: files } }) as ServiceContext
+  }
+
+  it('refuses a replace whose item was deleted meanwhile, and keeps none of its files (codebase review F7)', async () => {
+    const media = await uploadMedia(admin(), { filename: 'weg.jpg', data: await photo(300, 200) })
+    const racing = whileStoring(admin(), () => deleteMedia(admin(), media.id))
+    await expectCode(replaceMedia(racing, media.id, { filename: 'nieuw.jpg', data: await photo(400, 200) }), 'NOT_FOUND')
+    expect(await files()).toBe(0)
+    expect(await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'media.update'))).toEqual([])
+  })
+
+  it('refuses a replace whose file another replace changed meanwhile, and leaves the other one standing (codebase review F7)', async () => {
+    const media = await uploadMedia(admin(), { filename: 'team.jpg', data: await photo(300, 200) })
+    let other!: Awaited<ReturnType<typeof replaceMedia>>
+    const racing = whileStoring(admin(), async () => {
+      other = await replaceMedia(admin(), media.id, { filename: 'team-b.png', data: await photo(500, 300, 'png') })
+    })
+    await expectCode(replaceMedia(racing, media.id, { filename: 'team-a.jpg', data: await photo(400, 200) }), 'CONFLICT')
+    expect(await getMedia(admin(), media.id)).toMatchObject({ filename: 'team-b.png', storageKey: other.storageKey })
+    expect(await files()).toBe(1 + other.variants.length)
+  })
+
+  it('remembers the old files of a replace the storage would not delete (codebase review F7)', async () => {
+    const media = await uploadMedia(admin(), { filename: 'oud.jpg', data: await photo(300, 200) })
+    const storage = admin().files
+    const flaky = { ...storage, delete: async () => Promise.reject(new Error('storage unreachable')) }
+    await replaceMedia(Object.create(admin(), { files: { value: flaky } }) as ServiceContext, media.id, { filename: 'nieuw.jpg', data: await photo(400, 200) })
+    const keys = [media.storageKey, ...media.variants.map(variant => variant.storageKey)]
+    expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
+  })
+
+  it('refuses a replace past the storage limit, for what it grows by (decision 0045)', async () => {
+    const media = await uploadMedia(admin(), { filename: 'klein.jpg', data: await photo(40, 40) })
+    const noise = new Uint8Array(await sharp(Buffer.from(Array.from({ length: 800 * 800 * 3 }, () => Math.floor(Math.random() * 256))), { raw: { width: 800, height: 800, channels: 3 } }).png().toBuffer())
+    setLimits({ storage: 1 })
+    try {
+      const error = await expectCode(replaceMedia(admin(), media.id, { filename: 'groot.png', data: noise }), 'CONFLICT')
+      expect(error).toMatchObject({ key: 'limits.errors.storage' })
+      expect(await getMedia(admin(), media.id)).toMatchObject({ filename: 'klein.jpg' })
+    } finally {
+      setLimits()
+    }
+  })
+
+  it('crops the half of an image of an odd width, and refuses an animated WebP (codebase review F7)', async () => {
+    const odd = await uploadMedia(admin(), { filename: 'smal.jpg', data: await photo(801, 400) })
+    const half = await cropMedia(admin(), odd.id, { x: 0.5, y: 0, width: 0.5, height: 1 })
+    expect(half.width).toBe(401)
+
+    const frame = (color: string) => sharp({ create: { width: 40, height: 40, channels: 4, background: color } }).png().toBuffer()
+    const animated = new Uint8Array(await sharp(await Promise.all(['#f00', '#0f0'].map(frame)), { join: { animated: true } }).webp({ loop: 0 }).toBuffer())
+    const moving = await uploadMedia(admin(), { filename: 'beweegt.webp', data: animated })
+    await expectCode(cropMedia(admin(), moving.id, { x: 0, y: 0, width: 0.5, height: 0.5 }), 'VALIDATION')
+  })
+
+  it('finds public media by ids in any case, and cleans a new name as an upload is (codebase review F7)', async () => {
+    const media = await uploadMedia(admin(), { filename: 'foto.jpg', data: await photo(40, 40) })
+    expect((await getPublicMedia(admin(), [media.id.toUpperCase()])).map(item => item.id)).toEqual([media.id])
+    expect((await updateMedia(admin(), media.id, { filename: 'map/nieuw\n.jpg' })).filename).toBe('nieuw.jpg')
+  })
+
+  it('makes a delete wait for a save that is checking its references to the item (codebase review F7)', async () => {
+    const media = await uploadMedia(admin(), { filename: 'gebruikt.jpg', data: await photo(40, 40) })
+    let deleted = false
+    let deleting: Promise<void> | null = null
+    await test.db.transaction(async (tx) => {
+      // A save's reference check, inside its transaction: the item it found is held until the save commits.
+      expect((await mediaBriefsOf(tx, [media.id])).has(media.id)).toBe(true)
+      deleting = deleteMedia(admin(), media.id).then(() => void (deleted = true))
+      await new Promise(resolve => setTimeout(resolve, 150))
+      expect(deleted).toBe(false)
+    })
+    await deleting
+    expect(deleted).toBe(true)
   })
 
   it('remembers files the storage would not delete, and deletes them later', async () => {

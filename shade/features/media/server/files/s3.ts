@@ -33,6 +33,14 @@ function checkKey(key: string): string {
 
 const ATTEMPTS = 3
 const TIMEOUT_MS = 30_000
+
+/**
+ * How long one attempt at storing `bytes` may take: 30 seconds, plus a second per MB (a 100 MB video gets over two
+ * minutes, enough below 27 Mbit/s of upload), at most the 5 minutes a part of a multipart upload gets.
+ */
+export function putTimeoutMs(bytes: number): number {
+  return Math.min(TIMEOUT_MS + Math.floor(bytes / 1_048_576) * 1_000, 5 * 60_000)
+}
 /** Answers worth another try: the service was busy or failed for a moment. */
 const retryable = (status: number) => status === 429 || status >= 500
 
@@ -155,6 +163,7 @@ export function createS3Files(options: S3FilesOptions): FilesDriver {
       const contentType = putOptions?.contentType ?? 'application/octet-stream'
       const response = await request('PUT', key, 'put', {
         body,
+        timeoutMs: putTimeoutMs(body.byteLength),
         headers: {
           'content-type': contentType,
           'cache-control': 'public, max-age=31536000, immutable',

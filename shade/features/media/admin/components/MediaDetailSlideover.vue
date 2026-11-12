@@ -34,7 +34,23 @@ const filename = ref('')
 const focal = ref<FocalPoint | null>(null)
 const usage = ref<MediaUsage[]>([])
 const usageLoading = ref(false)
+/** A failed usage load: shown with a retry, never as "Not used anywhere". */
+const usageError = ref<unknown>(null)
 const saving = ref(false)
+
+/** Where the item is used. An answer that comes after another item was opened is dropped. */
+async function loadUsage(id: string) {
+  usageLoading.value = true
+  usageError.value = null
+  try {
+    const found = await $fetch<MediaUsage[]>(`/api/media/${id}/usage`)
+    if (props.media?.id === id) usage.value = found
+  } catch (error) {
+    if (props.media?.id === id) usageError.value = error
+  } finally {
+    if (props.media?.id === id) usageLoading.value = false
+  }
+}
 
 watch(() => props.media, async (media) => {
   alt.value = media?.alt ?? ''
@@ -42,15 +58,9 @@ watch(() => props.media, async (media) => {
   filename.value = media?.filename ?? ''
   focal.value = media?.focal ?? null
   usage.value = []
+  usageError.value = null
   if (!media) return
-  usageLoading.value = true
-  try {
-    usage.value = await $fetch<MediaUsage[]>(`/api/media/${media.id}/usage`)
-  } catch {
-    usage.value = []
-  } finally {
-    usageLoading.value = false
-  }
+  await loadUsage(media.id)
 }, { immediate: true })
 
 const changes = computed(() => {
@@ -286,6 +296,7 @@ defineShortcuts({
             {{ t('media.detail.usedIn') }}
           </p>
           <USkeleton v-if="usageLoading" class="h-5 w-40" />
+          <ListError v-else-if="usageError" :error="usageError" @retry="media && loadUsage(media.id)" />
           <ul v-else-if="usage.length" class="flex flex-col gap-1 text-sm">
             <li v-for="use in usage" :key="`${use.kind}:${use.collection}:${use.id}`">
               <ULink :to="usageLink(use)" class="text-primary">

@@ -20,6 +20,8 @@ export interface MediaBrief {
 export async function mediaBriefsOf(db: DbOrTx, ids: readonly string[]): Promise<Map<string, MediaBrief>> {
   const wanted = [...new Set(ids)]
   if (!wanted.length) return new Map()
-  const rows = await db.select({ id: media.id, filename: media.filename, mime: media.mime, alt: media.alt }).from(media).where(inArray(media.id, wanted))
+  // In a save's transaction the items found are held (`FOR KEY SHARE`) until it commits: a delete waits for it, then
+  // sees the new use. Field columns have their foreign key; trees, JSON and plugins' references have only this.
+  const rows = await db.select({ id: media.id, filename: media.filename, mime: media.mime, alt: media.alt }).from(media).where(inArray(media.id, wanted)).for('key share')
   return new Map(rows.map(row => [row.id, row]))
 }

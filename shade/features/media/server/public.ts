@@ -39,7 +39,11 @@ export async function getPublicMedia(ctx: ServiceContext, ids: string[], locale?
   assertCan(ctx.actor, 'media.read')
   if (ids.length > 100) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'ids', message: 'At most 100 ids', key: 'media.errors.atMostIds' }])
   const byId = await mediaById(ctx, ids, await publicLanguage(ctx.db, locale))
-  return ids.flatMap(id => byId[id] ? [byId[id]] : [])
+  // Keyed by the id in lower case, as stored: an id asked in capitals finds its item too.
+  return ids.flatMap((id) => {
+    const found = byId[normalizeUuid(id) ?? '']
+    return found ? [found] : []
+  })
 }
 
 /** Media by ids for other public reads in a language already checked (`undefined`: the default language). */

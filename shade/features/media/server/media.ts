@@ -7,7 +7,7 @@ import { and, asc, count, desc, eq, ilike, inArray, like, or, sql, type SQL } fr
 import * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
-import { createVariants, cropImage, readImageInfo, stripMetadata, type ImageInfo } from './images.ts'
+import { createVariants, cropImage, isAnimated, readImageInfo, stripMetadata, type ImageInfo } from './images.ts'
 import { checkSvg, looksLikeXml, type SvgCheck } from './svg.ts'
 import { sniffPlayable } from './sniff.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -106,6 +106,16 @@ function sanitizeFilename(filename: string): string {
   // eslint-disable-next-line no-control-regex
   const clean = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
   return clean || 'image'
+}
+
+/**
+ * Deletes stored files; one the storage would not delete is remembered in `media_orphans` and retried by the
+ * `media.orphans` job (decision 0005 point 8), so no file is left in the bucket with nothing pointing at it.
+ */
+async function deleteOrRemember(ctx: ServiceContext, keys: readonly string[]): Promise<void> {
+  const results = await Promise.allSettled(keys.map(key => ctx.files.delete(key)))
+  const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
+  if (failed.length) await ctx.db.insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
 }
 
 /** Every place a media item is used: entries (working copy or published), the default social image, and plugins' own uses (a theme's fonts). */
@@ -305,7 +315,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
       return inserted!
     })
   } catch (error) {
-    await ctx.files.delete(storageKey).catch(() => {})
+    await deleteOrRemember(ctx, [storageKey])
     throw error
   }
   const media = toMedia(ctx.files, row)
@@ -401,7 +411,7 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
       return inserted!
     })
   } catch (error) {
-    await Promise.allSettled(stored.map(key => storage.delete(key)))
+    await deleteOrRemember(ctx, stored)
     throw error
   }
 
@@ -448,7 +458,9 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     const set: Partial<MediaRow> = {}
     if (changes.alt !== undefined && changes.alt !== before.alt) set.alt = changes.alt
     if (changes.focal !== undefined && JSON.stringify(changes.focal) !== JSON.stringify(before.focal ?? null)) set.focal = changes.focal
-    if (changes.filename !== undefined && changes.filename !== before.filename) set.filename = changes.filename
+    // A new name is cleaned as an uploaded one is: no folders, no control characters.
+    const filename = changes.filename === undefined ? undefined : sanitizeFilename(changes.filename)
+    if (filename !== undefined && filename !== before.filename) set.filename = filename
 
     // Languages whose alt text changes: code → new text ('' removes it).
     const current = (await loadTranslations(tx, [before.id])).get(before.id) ?? {}
@@ -533,17 +545,22 @@ export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<
   const crop = parseInput(CropMediaInput, input)
   const row = await findRow(ctx.db, id)
   if (!row.mime.startsWith('image/') || row.mime === 'image/gif' || row.mime === SVG_MIME) throw validation({ key: 'media.errors.cropImagesOnly' }, 'Only photos and pictures can be cropped (not PDFs, GIFs or SVGs)')
-  const rect = {
-    left: Math.round(crop.x * row.width),
-    top: Math.round(crop.y * row.height),
-    width: Math.round(crop.width * row.width),
-    height: Math.round(crop.height * row.height)
+  // The edges are rounded, not the sizes: a rectangle from a pixel edge to the image's edge always fits.
+  const left = Math.floor(crop.x * row.width)
+  const top = Math.floor(crop.y * row.height)
+  const right = Math.min(Math.round((crop.x + crop.width) * row.width), row.width)
+  const bottom = Math.min(Math.round((crop.y + crop.height) * row.height), row.height)
+  const rect = { left, top, width: right - left, height: bottom - top }
+  if (crop.x + crop.width > 1 + 1e-9 || crop.y + crop.height > 1 + 1e-9) {
+    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'width', message: 'Choose a part inside the image', key: 'media.errors.cropOutside' }])
   }
-  if (rect.width < 10 || rect.height < 10 || rect.left + rect.width > row.width || rect.top + rect.height > row.height) {
+  if (rect.width < 10 || rect.height < 10) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'width', message: 'Choose a part of the image of at least 10 pixels a side', key: 'media.errors.cropTooSmall' }])
   }
   const original = await ctx.files.get(row.storageKey)
   if (!original) throw notFound({ key: 'media.errors.fileMissing' }, 'The stored file is missing')
+  // An animation of any format (a WebP too) would be cut to its first frame: refused, as a GIF is.
+  if (await isAnimated(original)) throw validation({ key: 'media.errors.cropImagesOnly' }, 'Only photos and pictures can be cropped (not PDFs, GIFs or SVGs)')
   const data = await cropImage(original, row.mime, rect)
   const info = await readImageInfo(data)
   if (!info) throw validation({ key: 'media.errors.cropFailed' }, 'The image could not be cropped')
@@ -586,27 +603,31 @@ async function swapFile(
       set = { storageKey: `${base}.${EXTENSION[info.mime]}`, mime: info.mime, size: data.byteLength, width: info.width, height: info.height, variants }
     }
   } catch (error) {
-    await Promise.allSettled(stored.map(key => storage.delete(key)))
+    await deleteOrRemember(ctx, stored)
     throw error
   }
 
   let updated: MediaRow
   try {
     updated = await ctx.db.transaction(async (tx) => {
+      // The item as it is now, locked: deleted meanwhile is NOT_FOUND, and another replace or crop that changed its
+      // file meanwhile is CONFLICT, so neither change is lost and no file is left behind.
+      const current = await findRow(tx, row.id, true)
+      if (current.storageKey !== row.storageKey) throw conflict({ key: 'media.errors.changedMeanwhile' }, 'This file was changed by someone else just now. Reload and try again.')
       // The storage limit (decision 0045), for what the new file adds over the old one.
       const bytesOf = (sized: { size?: number, variants?: readonly { size: number }[] }) => (sized.size ?? 0) + (sized.variants ?? []).reduce((total, variant) => total + variant.size, 0)
-      const growth = bytesOf(set) - bytesOf(row)
+      const growth = bytesOf(set) - bytesOf(current)
       if (growth > 0) await assertRoom(tx, 'storage', growth)
       const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
-      await recordAudit(tx, ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: row.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
+      await recordAudit(tx, ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: current.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
       return after!
     })
   } catch (error) {
-    await Promise.allSettled(stored.map(key => storage.delete(key)))
+    await deleteOrRemember(ctx, stored)
     throw error
   }
   // The old files go once the new ones are in use.
-  await Promise.allSettled([row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)].map(key => storage.delete(key)))
+  await deleteOrRemember(ctx, [row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)])
   if ((await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) ctx.rebuild.request(file.rebuild, ctx.actor?.id)
   const [media] = await withTranslations(ctx.db, storage, [updated])
   return media!
@@ -653,12 +674,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
     })
     return current
   })
-  const storage = ctx.files
-  const keys = [row.storageKey, ...row.variants.map(variant => variant.storageKey)]
-  const results = await Promise.allSettled(keys.map(key => storage.delete(key)))
-  // A file the storage would not delete is remembered and retried by the `media.orphans` job.
-  const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
-  if (failed.length) await ctx.db.insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
+  await deleteOrRemember(ctx, [row.storageKey, ...row.variants.map(variant => variant.storageKey)])
 }
 
 /**

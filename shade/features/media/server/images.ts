@@ -89,6 +89,11 @@ export async function stripMetadata(data: Uint8Array, mime: string): Promise<Uin
   }
 }
 
+/** Whether an image has more than one frame (an animated GIF or WebP). */
+export async function isAnimated(data: Uint8Array): Promise<boolean> {
+  return ((await open(data).metadata()).pages ?? 1) > 1
+}
+
 /** The part `rect` (pixels) of an image, in its own format (metadata is stripped afterwards, like an upload). */
 export async function cropImage(data: Uint8Array, mime: string, rect: { left: number, top: number, width: number, height: number }): Promise<Uint8Array> {
   const cut = await toBytes(open(data).extract(rect))

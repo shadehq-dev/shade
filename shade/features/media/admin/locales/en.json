@@ -132,6 +132,8 @@
       "aiClientsAltOnly": "AI clients may only change alt text",
       "atMostIds": "At most 100 ids",
       "cropTooSmall": "Choose a part of the image of at least 10 pixels a side",
+      "cropOutside": "Choose a part inside the image",
+      "changedMeanwhile": "This file was changed by someone else just now. Reload and try again.",
       "invalidStorageKey": "Invalid storage key",
       "notFound": "Media item not found",
       "cropImagesOnly": "Only photos and pictures can be cropped (not PDFs, GIFs or SVGs)",
