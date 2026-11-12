@@ -188,7 +188,12 @@ describe('S3 objects: streamed upload, multipart and listing (decisions 0035, 00
   beforeEach(() => useBreakers(null))
   const MIB = 1024 * 1024
   const options = { owner: 'backups' as const, bucket: 'voorbeeld-backups', region: 'nl-ams', endpoint: 'https://s3.nl-ams.scw.cloud', accessKeyId: 'key-id', secretAccessKey: 'secret', publicBaseUrl: 'https://example.invalid', prefix: 'backups', forcePathStyle: true, partSize: 5 * MIB }
-  const bytesOf = (length: number) => Uint8Array.from({ length }, (_, index) => (index * 7) % 251)
+  /** A known pattern of bytes, filled in a plain loop: `Uint8Array.from` with a callback took a second for the 46 MiB one test sends. */
+  const bytesOf = (length: number) => {
+    const bytes = new Uint8Array(length)
+    for (let index = 0; index < length; index++) bytes[index] = (index * 7) % 251
+    return bytes
+  }
   /** A stream of chunks of `size` bytes, never one buffer of the whole. */
   async function* chunks(total: number, size = 1_000_000) {
     const all = bytesOf(total)

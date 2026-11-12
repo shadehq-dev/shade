@@ -45,7 +45,9 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 - `shade/features/queue/server/kept-data.ts` (retention kind `queue-jobs`) and `limit-counts.ts` (`queued-jobs`).
 - The ports: `WorkQueue` in `shade/kernel/ports.ts`, on Redis in `apps/api/src/redis/queue.ts` (with the Lua scripts
   `PROMOTE` and `SETTLE` in `scripts.ts`), in memory in `shade/kernel/coordination/memory.ts`.
-- The worker: `startQueues` in `apps/api/src/bootstrap/worker.ts` runs the relay and the consumer.
+- The worker: `startQueues` in `apps/api/src/bootstrap/worker.ts` runs the relay and the consumer. Woken while it
+  relays, the relay goes round once more, since the jobs it was woken for may have committed after it read the outbox
+  (`apps/api/test/bootstrap/worker.test.ts`).
 - Core's queues: `forms.deliver`, `webhooks.deliver`, `email.send` and `notify.send`.
 
 ## Tests

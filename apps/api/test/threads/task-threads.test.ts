@@ -50,16 +50,23 @@ parentPort.postMessage({ type: 'thread-task-error', error: 'no such task' })`).r
   })
 
   it('runs at most maxThreads at once; the others wait their turn within their own budget', async () => {
-    // Each thread counts itself in while it runs (shared memory), keeps the most seen at once, and answers after 300 ms.
-    const counter = new SharedArrayBuffer(8)
+    // Each thread counts itself in while it runs (shared memory: running now, the most seen at once, started so far)
+    // and keeps the most seen. It answers 300 ms after a second thread is in, or after it started as the last of five:
+    // a thread can take longer than that to start under load, and two must overlap for the count to show the limit.
+    const counter = new SharedArrayBuffer(12)
     const counting = tasks(`import { parentPort, workerData } from 'node:worker_threads'
 const seen = new Int32Array(workerData.input.counter)
 const now = Atomics.add(seen, 0, 1) + 1
+const started = Atomics.add(seen, 2, 1) + 1
 for (let most = Atomics.load(seen, 1); now > most; most = Atomics.load(seen, 1)) if (Atomics.compareExchange(seen, 1, most, now) === most) break
-setTimeout(() => {
-  Atomics.sub(seen, 0, 1)
-  parentPort.postMessage({ type: 'thread-task-result', result: null })
-}, 300)`, 2)
+const joined = setInterval(() => {
+  if (Atomics.load(seen, 0) < 2 && started < 5) return
+  clearInterval(joined)
+  setTimeout(() => {
+    Atomics.sub(seen, 0, 1)
+    parentPort.postMessage({ type: 'thread-task-result', result: null })
+  }, 300)
+}, 10)`, 2)
     const results = await Promise.all(Array.from({ length: 5 }, () => counting.run({ ...run, input: { counter }, timeoutMs: 20_000 })))
     expect(results.map(result => result.status)).toEqual(['done', 'done', 'done', 'done', 'done'])
     expect(new Int32Array(counter)[1]).toBe(2)

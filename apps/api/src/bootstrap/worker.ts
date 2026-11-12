@@ -247,20 +247,29 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
   let stopped = false
   let timer: unknown
   let relaying: Promise<void> | null = null
+  let again = false
   let failing = false
   const relay = (): Promise<void> => {
-    relaying ??= (async () => {
-      try {
-        if (await relayOutbox(runtime.db, queue)) consumer.wake()
-        if (failing) log.info('the outbox is sent again')
-        failing = false
-      } catch (error) {
-        // Logged once per outage: the jobs wait in the outbox meanwhile.
-        if (!failing) log.error('could not send the outbox to the queue', { error })
-        failing = true
-      } finally {
-        relaying = null
-      }
+    // Asked while a relay runs: it may have read the outbox before the jobs it is asked for committed, so it goes round
+    // once more rather than leave them to the next tick, 5 seconds on.
+    if (relaying) {
+      again = true
+      return relaying
+    }
+    relaying = (async () => {
+      do {
+        again = false
+        try {
+          if (await relayOutbox(runtime.db, queue)) consumer.wake()
+          if (failing) log.info('the outbox is sent again')
+          failing = false
+        } catch (error) {
+          // Logged once per outage: the jobs wait in the outbox meanwhile.
+          if (!failing) log.error('could not send the outbox to the queue', { error })
+          failing = true
+        }
+      } while (again && !stopped)
+      relaying = null
     })()
     return relaying
   }

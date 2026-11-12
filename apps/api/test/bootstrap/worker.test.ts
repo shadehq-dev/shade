@@ -1,4 +1,4 @@
-import { backgroundWorkStatus, manualClock, type ManualClock, type ServiceContext } from '@shadestack/core/services'
+import { backgroundWorkStatus, manualClock, relayOutbox, type ManualClock, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import type { LoadedPlugins } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
@@ -6,9 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { baseContext } from '../../src/http/context.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
-import { backgroundSchedules, startBackground, watchForWorker } from '../../src/bootstrap/worker.ts'
+import { backgroundSchedules, startBackground, startQueues, watchForWorker } from '../../src/bootstrap/worker.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime } from '../testing/runtime.ts'
+
+// The relay as it is, unless a test holds it: to see what an announcement while it runs does.
+vi.mock('@shadestack/core/services', async (importOriginal) => {
+  const services = await importOriginal<typeof import('@shadestack/core/services')>()
+  return { ...services, relayOutbox: vi.fn(services.relayOutbox) }
+})
 
 /*
  * The worker container role's background work (decision 0002 point 3, decision 0019; plugin platform design §4.1, §8):
@@ -100,6 +106,34 @@ describe('startBackground', () => {
     await clock.advance(4 * 3_600_000)
     expect(ran).toEqual(['amsterdam 01:00', 'site 02:00'])
     await stop()
+  })
+
+  it('relays again when jobs are announced while a relay runs, not 5 seconds later', async () => {
+    const clock = manualClock(1_000_000)
+    const redis = instance(clock)
+    const worker = container('worker', redis, clock)
+    vi.mocked(relayOutbox).mockClear()
+    // The first relay has read the outbox and is still sending when a commit announces more jobs.
+    let finish = () => {}
+    const reading = new Promise<void>((resolve) => {
+      vi.mocked(relayOutbox).mockImplementationOnce(async () => {
+        resolve()
+        await new Promise<void>(release => (finish = release))
+        return 0
+      })
+    })
+    vi.mocked(relayOutbox).mockImplementation(async () => 0)
+    const stop = await startQueues(worker, { holder: 'worker-1', clock })
+    await reading
+    await redis.ports.messages.publish('queue', { kind: 'outbox' })
+    // Delivered (a microtask) while the first relay still runs.
+    await new Promise(resolve => setImmediate(resolve))
+    expect(relayOutbox).toHaveBeenCalledTimes(1)
+    finish()
+    // Once more for what the announcement was about, without the clock moving on.
+    await vi.waitFor(() => expect(relayOutbox).toHaveBeenCalledTimes(2))
+    await stop()
+    vi.mocked(relayOutbox).mockReset()
   })
 
   it('keeps the heartbeat of either worker: one worker of several is enough', async () => {
