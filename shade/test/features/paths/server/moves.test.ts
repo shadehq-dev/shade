@@ -8,7 +8,7 @@ import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
-import type { AddressMove } from '../../../../features/paths/server/moves.ts'
+import { followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
 import { hasAddresses, isSitePath } from '../../../../features/paths/server/index.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -73,6 +73,32 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     await saveEntry(admin(), PAGES, id, { data: { ...current.data, slug }, baseVersionId: current.meta.latestVersionId })
     await publishEntry(admin(), PAGES, id, {})
   }
+
+  it('tells each move once when two publishes follow the addresses at the same time (codebase review F4)', async () => {
+    for (const slug of ['een', 'twee']) {
+      const page = await createEntry(admin(), PAGES, { data: { title: slug, slug } })
+      await publishEntry(admin(), PAGES, page.id, {})
+    }
+    // As if neither publish had followed yet: both find the same two pages new.
+    await test.db.delete(tables.publicPaths)
+    heard.length = 0
+    // Both transactions begin before either reads what is stored.
+    let begun = 0
+    let bothBegun!: () => void
+    const barrier = new Promise<void>(resolve => (bothBegun = resolve))
+    const db = Object.create(test.db, {
+      transaction: { value: (run: (tx: unknown) => Promise<unknown>, config?: unknown) => test.db.transaction(async (tx) => {
+        if (++begun === 2) bothBegun()
+        await barrier
+        return run(tx)
+      }, config as never) }
+    }) as typeof test.db
+    const racing = () => Object.create(admin(), { db: { value: db } }) as ServiceContext
+    const runs = await Promise.all([followPublicPaths(racing()), followPublicPaths(racing())])
+    expect(runs.flat().map(move => move.to).sort()).toEqual(['/een', '/twee'])
+    expect(heard.flatMap(told => told.moves)).toHaveLength(2)
+    expect(await test.db.$count(tables.publicPaths)).toBe(2)
+  })
 
   it('tells the plugins where published entries moved, and remembers where they are', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })

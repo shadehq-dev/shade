@@ -1,5 +1,5 @@
-import { buildEntrySchema, columnName } from '../shared/index.ts'
-import { and, eq, ne } from 'drizzle-orm'
+import { buildEntrySchema, columnName, propertyName } from '../shared/index.ts'
+import { and, eq, getTableColumns, isNotNull, ne } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ValidationIssue } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
@@ -96,17 +96,36 @@ export async function assertSaveChecks(ctx: ServiceContext, tx: DbOrTx, model: M
 }
 /**
  * The slug must be free among what is live, not only among the latest versions: a page renamed in a draft keeps its old
- * slug live until it is published, and another page publishing that slug would give two pages one address.
+ * slug live until it is published, and another page publishing that slug would give two pages one address. The same
+ * holds for each translated slug of `versionId`, in its own language.
  */
-export async function publishedSlugIssues(tx: DbOrTx, model: Model, key: Key, data: Record<string, unknown>): Promise<ValidationIssue[]> {
+export async function publishedSlugIssues(tx: DbOrTx, model: Model, key: Key, versionId: string, data: Record<string, unknown>): Promise<ValidationIssue[]> {
   const field = model.config.slugField
-  const value = field ? data[field] : undefined
-  if (!field || !model.versions || typeof value !== 'string' || !value) return []
+  if (!field || !model.versions) return []
+  const value = data[field]
   const main = model.main.table
   const versions = model.versions.table
-  const [other] = await tx.select({ id: idColumn(model) }).from(main)
-    .innerJoin(versions, eq(column(main, 'published_version_id'), column(versions, 'id')))
-    .where(and(eq(column(versions, columnName(field)), value), ne(idColumn(model), key)))
-    .limit(1)
-  return other ? [{ path: `data.${field}`, message: `Another published ${model.config.labels.singular.toLowerCase()} has the address "${value}": change one of the two first` }] : []
+  const taken = (slug: string, language?: string) => ({ path: `data.${field}`, message: `Another published ${model.config.labels.singular.toLowerCase()} has the address "${slug}"${language ? ` in ${language}` : ''}: change one of the two first` })
+  const issues: ValidationIssue[] = []
+  if (typeof value === 'string' && value) {
+    const [other] = await tx.select({ id: idColumn(model) }).from(main)
+      .innerJoin(versions, eq(column(main, 'published_version_id'), column(versions, 'id')))
+      .where(and(eq(column(versions, columnName(field)), value), ne(idColumn(model), key)))
+      .limit(1)
+    if (other) issues.push(taken(value))
+  }
+  const locales = model.versions.locales['']
+  const slugColumn = columnName(field)
+  if (!locales || !getTableColumns(locales)[propertyName(slugColumn)]) return issues
+  const translated = await tx.select({ locale: column(locales, 'locale'), slug: column(locales, slugColumn) }).from(locales)
+    .where(and(eq(column(locales, 'parent_id'), versionId), isNotNull(column(locales, slugColumn)))) as { locale: string, slug: string }[]
+  for (const { locale, slug } of translated) {
+    if (!slug) continue
+    const [other] = await tx.select({ id: idColumn(model) }).from(main)
+      .innerJoin(locales, eq(column(main, 'published_version_id'), column(locales, 'parent_id')))
+      .where(and(eq(column(locales, 'locale'), locale), eq(column(locales, slugColumn), slug), ne(idColumn(model), key)))
+      .limit(1)
+    if (other) issues.push(taken(slug, locale))
+  }
+  return issues
 }

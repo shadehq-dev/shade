@@ -12,6 +12,14 @@ describe('the money field', () => {
     expect(value.safeParse(100_001).success).toBe(false)
   })
 
+  it('keeps cents within the integer column without bounds of its own (codebase review F4)', () => {
+    const schema = moneyField.schema({ kind: 'money', name: 'price', label: 'Price' }, {} as never)
+    if (!('value' in schema)) throw new Error('a money field checks its value')
+    expect(schema.value.safeParse(2_147_483_647).success).toBe(true)
+    expect(schema.value.safeParse(3_000_000_000).success).toBe(false)
+    expect(schema.value.safeParse(-2_147_483_649).success).toBe(false)
+  })
+
   it('turns euros typed in the admin into cents and back, to the cent', () => {
     expect(toCents(12.5)).toBe(1250)
     expect(toCents(0.1 + 0.2)).toBe(30)

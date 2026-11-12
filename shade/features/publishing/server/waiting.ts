@@ -12,16 +12,25 @@ import { scheduledPublications } from './schedules.sql.ts'
  * schedules without a version publish the latest one, which is the working copy; they add none here. A release's own
  * schedule publishes its items, which are counted already. Ids as stored, lowercase, each once.
  */
-export async function versionsAwaitingPublish(db: DbOrTx, collection: string, entryId: string): Promise<string[]> {
+export function versionsAwaitingPublish(db: DbOrTx, collection: string, entryId: string): Promise<string[]> {
+  return awaiting(db, collection, entryId)
+}
+
+/** The same for every entry of a collection, for the versions' retention (`kept-data.ts`). */
+export function versionsAwaitingPublishIn(db: DbOrTx, collection: string): Promise<string[]> {
+  return awaiting(db, collection, undefined)
+}
+
+async function awaiting(db: DbOrTx, collection: string, entryId: string | undefined): Promise<string[]> {
   const s = scheduledPublications
   const [released, scheduled, reviewed] = await Promise.all([
     db.select({ versionId: releaseItems.versionId }).from(releaseItems)
       .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
-      .where(and(eq(releaseItems.collection, collection), eq(releaseItems.entryId, entryId), eq(releaseItems.action, 'publish'), isNotNull(releaseItems.versionId), eq(releases.status, 'open'))),
+      .where(and(eq(releaseItems.collection, collection), entryId === undefined ? undefined : eq(releaseItems.entryId, entryId), eq(releaseItems.action, 'publish'), isNotNull(releaseItems.versionId), eq(releases.status, 'open'))),
     db.select({ versionId: s.versionId }).from(s)
-      .where(and(eq(s.targetType, 'entry'), eq(s.collection, collection), eq(s.targetId, entryId), eq(s.action, 'publish'), inArray(s.status, ['pending', 'running']), isNotNull(s.versionId))),
+      .where(and(eq(s.targetType, 'entry'), eq(s.collection, collection), entryId === undefined ? undefined : eq(s.targetId, entryId), eq(s.action, 'publish'), inArray(s.status, ['pending', 'running']), isNotNull(s.versionId))),
     db.select({ versionId: reviewRequests.versionId }).from(reviewRequests)
-      .where(and(eq(reviewRequests.collection, collection), eq(reviewRequests.entryId, entryId), eq(reviewRequests.status, 'pending')))
+      .where(and(eq(reviewRequests.collection, collection), entryId === undefined ? undefined : eq(reviewRequests.entryId, entryId), eq(reviewRequests.status, 'pending')))
   ])
   return [...new Set([...released, ...scheduled, ...reviewed].map(row => row.versionId!.toLowerCase()))].sort()
 }

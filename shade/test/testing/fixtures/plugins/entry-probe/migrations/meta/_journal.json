@@ -29,6 +29,13 @@
       "when": 1794071366693,
       "tag": "0003_entry_probe_content_json",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794522318808,
+      "tag": "0004_entry_probe_notes",
+      "breakpoints": true
     }
   ]
 }

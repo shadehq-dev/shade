@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import type { BaseField } from '../base.ts'
 import type { SharedFieldType } from '../types.ts'
+import { columnRange } from '../number/shared.ts'
 
 /**
  * An amount of money in euros (UI review 5e), kept as a whole number of cents: `1250` is € 12,50. The admin shows and
@@ -32,7 +33,8 @@ export const moneyField: SharedFieldType<MoneyField> = {
   component: 'FieldMoney',
   scalar: true,
   schema: (field) => {
-    let schema = z.number().int()
+    const range = columnRange()
+    let schema = z.number().int().min(range.min).max(range.max)
     if (field.min !== undefined) schema = schema.min(field.min)
     if (field.max !== undefined) schema = schema.max(field.max)
     return { value: schema }

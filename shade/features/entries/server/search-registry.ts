@@ -53,5 +53,6 @@ export async function searchCondition(
   if (ids === null) return { condition: searchSql(visible, table, search), order: undefined }
   if (!ids.length) return { condition: sql`false`, order: undefined }
   const id = idColumn(model)
-  return { condition: inArray(id, ids), order: sql`array_position(array[${sql.join(ids.map(found => sql`${found}::uuid`), sql`, `)}], ${id})` }
+  // As text: a singleton's id is the integer 1, every other a uuid.
+  return { condition: inArray(id, ids), order: sql`array_position(array[${sql.join(ids.map(found => sql`${found}::text`), sql`, `)}], ${id}::text)` }
 }

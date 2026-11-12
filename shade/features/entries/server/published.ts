@@ -51,9 +51,10 @@ function relationSlots(fields: readonly FieldDescriptor[], data: Data, out: Slot
  * One query per target collection and level. `published`: published snapshots only (unpublished targets
  * become null / are left out of lists); otherwise working copies.
  * Each target is checked on its own: a collection the actor may not read (role, custom role, a data token's grants),
- * or for `published` one without `publicApi`, keeps its plain ids. Published targets get only their `publicApi.fields`.
+ * or for `published` one without `publicApi`, keeps its plain ids. Published targets get only their `publicApi.fields`,
+ * in `locale` when one is asked for (the content API's language), falling back where a text is missing.
  */
-export async function populate(ctx: ServiceContext, fields: readonly FieldDescriptor[], datas: Data[], depth: number, published: boolean): Promise<void> {
+export async function populate(ctx: ServiceContext, fields: readonly FieldDescriptor[], datas: Data[], depth: number, published: boolean, locale?: string): Promise<void> {
   if (depth <= 0) return
   const db = ctx.db
   const slots = datas.flatMap(data => relationSlots(fields, data))
@@ -63,12 +64,12 @@ export async function populate(ctx: ServiceContext, fields: readonly FieldDescri
     const mine = slots.filter(slot => slot.to === to)
     const ids = [...new Set(mine.flatMap(slot => (slot.many ? slot.holder[slot.key] as string[] : [slot.holder[slot.key] as string])))]
     const loaded = published
-      ? await readPublished(db, target, inArray(idColumn(target), ids))
+      ? await readPublished(db, target, inArray(idColumn(target), ids), [], undefined, locale)
       : (await readEntries(db, target, await db.select().from(target.main.table).where(inArray(idColumn(target), ids)) as Row[]))
           .map(entry => ({ id: entry.id, data: entry.data }))
     const allowed = published && target.config.publicApi && target.config.publicApi.fields ? new Set<string>(target.config.publicApi.fields) : null
     if (allowed) for (const item of loaded) item.data = Object.fromEntries(Object.entries(item.data).filter(([key]) => allowed.has(key)))
-    await populate(ctx, target.fields, loaded.map(item => item.data), depth - 1, published)
+    await populate(ctx, target.fields, loaded.map(item => item.data), depth - 1, published, locale)
     const byId = new Map(loaded.map(item => [item.id, { id: item.id, collection: to, data: item.data }]))
     for (const slot of mine) {
       slot.holder[slot.key] = slot.many
@@ -239,13 +240,13 @@ export async function listPublicEntries(
   const order = found.order && !parsed.sort ? [found.order] : orderSql(visible, fieldsTable, model.main.table, parsed.sort ?? publicDefaultSort(model), idColumn(model))
   const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed), locale)
   const total = await countPublished(ctx.db, model, condition)
-  await populate(ctx, model.fields, rows.map(row => row.data), parsed.depth, true)
+  await populate(ctx, model.fields, rows.map(row => row.data), parsed.depth, true, locale)
   return { items: await toPublicEntries(ctx, model, rows, locale), total, page: parsed.page, perPage: parsed.perPage }
 }
 
 /**
  * One published entry by id, or by the collection's `slugField` value. NOT_FOUND when unpublished. In another
- * language the slug is looked up among that language's translated slugs first, then the default slugs.
+ * language the slug is looked up among that language's published translated slugs first, then the default slugs.
  */
 export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug: string, options: { locale?: string } = {}): Promise<PublishedEntry> {
   const model = publicModel(ctx, slug)
@@ -261,7 +262,10 @@ export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug
     condition = eq(column(fieldsTable, slugColumn), idOrSlug)
     const locales = side.locales['']
     if (locale && locales && getTableColumns(locales)[propertyName(slugColumn)]) {
+      // Only what is live: an old version's slug is no address, and the default slug still answers then.
+      const live = model.versions ? column(model.main.table, 'published_version_id') : idColumn(model)
       const translated = await ctx.db.select({ parentId: column(locales, 'parent_id') }).from(locales)
+        .innerJoin(model.main.table, eq(live, column(locales, 'parent_id')))
         .where(and(eq(column(locales, 'locale'), locale), eq(column(locales, slugColumn), idOrSlug))) as { parentId: string | number }[]
       if (translated.length) condition = inArray(column(fieldsTable, 'id'), translated.map(row => row.parentId))
     }

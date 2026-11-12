@@ -1,7 +1,7 @@
 import { PublishedEntryListQuery, SearchQuery } from '@shadestack/core/schema'
 import { countRequests } from '../http/middleware/usage.ts'
 import { pluginReadPath, pluginReadRoutes } from '@shadestack/core/services'
-import type { Hono } from 'hono'
+import type { Hono, MiddlewareHandler } from 'hono'
 import type { Config } from '../config.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as read from '../http/controllers/content.ts'
@@ -10,8 +10,14 @@ import { withToken } from '../http/middleware/auth.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { featureOn } from '../http/middleware/features.ts'
 import { LIMITS } from '../http/limits.ts'
-import { rateLimit } from '../http/middleware/protection.ts'
+import { applyRateLimit, rateLimit } from '../http/middleware/protection.ts'
 import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/router.ts'
+
+/** A list's `search` costs what `/search` costs: it counts against the same limit per token (decision 0036). */
+const listSearchLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.req.query('search')) await applyRateLimit(c, LIMITS.contentSearch)
+  return next()
+}
 
 /**
  * The read API for the site build and the /preview server (admin role: build traffic, not visitor traffic). Every
@@ -39,7 +45,7 @@ function define(group: RouteGroup): void {
     .get('/data/:name', doc({ summary: 'Items of a data source for a loop on a page, and how to show their fields', query: read.DataQuery }), featureOn('data'), read.data)
     .get('/plugin-sites', doc({ summary: 'The site parts of server packages (their site and shared sources), for the site build' }), pluginPackages.site)
     .get('/search', doc({ summary: 'Full-text search over published entries of collections with a public API, with highlights', query: SearchQuery }), featureOn('search'), rateLimit(LIMITS.contentSearch), read.search)
-    .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublishedEntryListQuery }), read.entries)
+    .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublishedEntryListQuery }), listSearchLimit, read.entries)
     .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), read.entry)
     // Whatever else is asked: a plugin's read model under its prefix, or 404.
     .get('/*', read.pluginRead)

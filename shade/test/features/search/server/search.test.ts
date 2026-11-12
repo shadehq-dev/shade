@@ -12,7 +12,7 @@ import { fingerprintOf, indexEntry, queueRebuilds, searchPublished } from '../..
 import { queryOf } from '../../../../features/search/server/query.ts'
 import { rebuildPage } from '../../../../features/search/server/indexer.ts'
 import { resolveModel } from '../../../../features/entries/server/index.ts'
-import { loadEntryProbe, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing.ts).
 
@@ -172,6 +172,13 @@ describe.skipIf(!TEST_DATABASE_URL)('search (decision 0036)', () => {
     // The site's list search sees the public fields only, too.
     expect((await listPublicEntries(reader(), POSTS, { search: 'interne' })).items).toEqual([])
     expect((await listPublicEntries(reader(), POSTS, { search: 'openbare' })).items).toHaveLength(1)
+  })
+
+  it('searches the public list of a singleton, whose id is no uuid (codebase review F4)', async () => {
+    const menu = await saveEntry(admin(), MENU, '1', { data: { items: [], note: 'Openingstijden' }, baseVersionId: null })
+    await publishEntry(admin(), MENU, '1', { versionId: menu.meta.latestVersionId! })
+    await indexEntry(admin(), MENU, '1')
+    expect((await listPublicEntries(reader(), MENU, { search: 'openingstijden' })).items.map(item => item.id)).toEqual(['1'])
   })
 
   it('searches only the collections the caller may read and a collection that has a public API', async () => {

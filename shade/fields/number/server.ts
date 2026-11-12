@@ -1,4 +1,4 @@
-import type { NumberField } from './shared.ts'
+import { columnRange, type NumberField } from './shared.ts'
 import type { ServerFieldType } from '../server-types.ts'
 
 /** `numeric` columns (with decimals) travel as strings in the driver; integers as numbers. */
@@ -8,5 +8,5 @@ export const numberServer: ServerFieldType<NumberField> = {
     const value = row[prop()]
     return value === null || value === undefined ? null : Number(value)
   },
-  filter: field => ({ type: 'number', numeric: !!field.decimals })
+  filter: field => ({ type: 'number', numeric: !!field.decimals, range: { ...columnRange(field.decimals), integer: !field.decimals } })
 }

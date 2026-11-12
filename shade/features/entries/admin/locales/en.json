@@ -24,6 +24,7 @@
       "unknownCollectionNamed": "Unknown collection \"{slug}\"",
       "expectedString": "Expected a string",
       "expectedDate": "Expected a date (YYYY-MM-DD)",
+      "numberOutOfRange": "Expected a number this field can hold",
       "expectedDateTime": "Expected an ISO date-time",
       "expectedId": "Expected an id",
       "invalidFilter": "Invalid filter",
