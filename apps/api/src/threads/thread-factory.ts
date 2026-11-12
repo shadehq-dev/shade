@@ -1,5 +1,5 @@
 import { Worker, type ResourceLimits } from 'node:worker_threads'
-import type { ConnectionStatus, ProcessThread, ProcessThreadSpec, ThreadFactory } from '@shadestack/core/services'
+import { freeConnectionSlot, type ConnectionStatus, type ProcessThread, type ProcessThreadSpec, type ThreadFactory } from '@shadestack/core/services'
 import type { ProcessThreadCommand, ProcessThreadData, ProcessThreadMessage } from './process-thread.ts'
 
 /*
@@ -41,7 +41,7 @@ function describeError(error: unknown, memoryMb: number): string {
   return String(error).slice(0, ERROR_MAX)
 }
 
-/** The threads of one plugin's processes at once that share its count of open connections (a slot each; decision 0030 point 3). */
+/** The threads of one plugin's processes at once that share its count of open connections (a slot each, and the total after them; decision 0030 point 3). */
 const CONNECTION_SLOTS = 32
 
 /** A `ThreadFactory` on `node:worker_threads`. */
@@ -49,7 +49,7 @@ export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFact
   /** Per plugin, the count its threads share, and which slots are taken. */
   const counts = new Map<string, { buffer: SharedArrayBuffer, taken: Set<number> }>()
   return (spec: ProcessThreadSpec): ProcessThread => {
-    const count = counts.get(spec.plugin) ?? { buffer: new SharedArrayBuffer(CONNECTION_SLOTS * Int32Array.BYTES_PER_ELEMENT), taken: new Set<number>() }
+    const count = counts.get(spec.plugin) ?? { buffer: new SharedArrayBuffer((CONNECTION_SLOTS + 1) * Int32Array.BYTES_PER_ELEMENT), taken: new Set<number>() }
     counts.set(spec.plugin, count)
     let slot = 0
     while (count.taken.has(slot)) slot++
@@ -68,7 +68,7 @@ export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFact
       })
     } catch (error) {
       // No thread, so no 'exit' to free the slot: freed here.
-      Atomics.store(new Int32Array(count.buffer), slot, 0)
+      freeConnectionSlot(new Int32Array(count.buffer), slot)
       count.taken.delete(slot)
       throw error
     }
@@ -93,7 +93,7 @@ export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFact
       worker.once('exit', (code) => {
         ended = true
         // Its connections died with it: its slot of the plugin's count is free again.
-        Atomics.store(new Int32Array(count.buffer), slot, 0)
+        freeConnectionSlot(new Int32Array(count.buffer), slot)
         count.taken.delete(slot)
         resolve(error === undefined ? { code } : { code, error })
       })

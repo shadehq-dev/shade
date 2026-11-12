@@ -49,7 +49,7 @@ export type { ErrorReporter, PreviewTokenClaims, PreviewTokens, ReportedError, T
 // services (capabilities, process status, health) join this entry when built: every service exported
 // here must refuse before it does anything (service-access.test.ts).
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState, ConnectionStatus } from '../kernel/ports.ts'
-export { CONNECTION_MAX_PER_PLUGIN, ConnectionLimitError, ConnectionManager, localConnectionLimiter, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionManagerOptions, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
+export { CONNECTION_MAX_PER_PLUGIN, ConnectionLimitError, ConnectionManager, freeConnectionSlot, localConnectionLimiter, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionManagerOptions, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
 export { pluginConnections, withProcessConnections, type PluginConnections } from '../features/plugin-manager/server/connections.ts'
 export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
 // Circuit breakers for outside services (decision 0047).

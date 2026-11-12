@@ -339,7 +339,8 @@ export interface ShadePlugin<N extends string = string> {
   /**
    * Outside hosts the plugin's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's
    * `frame`, a video's `media`, an API's `connect`. Added to that side's Content-Security-Policy, the site's only
-   * while the plugin is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains).
+   * while the plugin is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains, but
+   * never for `script`, where a wildcard could span a shared host).
    */
   allowedSources?: { site?: ContentSources, admin?: ContentSources }
 

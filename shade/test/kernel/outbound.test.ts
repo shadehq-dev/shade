@@ -177,6 +177,29 @@ describe('guardedFetch (decision 0008 point 3)', () => {
     expect((await guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...failures, owner: 'plugin:other' })).status).toBe(200)
   })
 
+  it('tries the host\'s next checked address when the first cannot be reached (an IPv6 address first, no IPv6 route)', async () => {
+    // A port nothing listens on: connecting there is refused, as an address with no route fails.
+    const closed = createHttpsServer()
+    await new Promise<void>(resolve => closed.listen(0, '127.0.0.1', resolve))
+    const deadPort = (closed.address() as AddressInfo).port
+    await new Promise(resolve => closed.close(resolve))
+    const tried: string[] = []
+    const options: OutboundOptions = {
+      ...local(() => ['2001:db8::1', PUBLIC]),
+      dial: (address) => {
+        tried.push(address)
+        return { host: '127.0.0.1', port: address === PUBLIC ? port : deadPort }
+      }
+    }
+    const answer = await guardedFetch('https://api.example.test/ok', {}, onlyApi, options)
+    expect(await answer.text()).toBe('fine')
+    expect(tried).toEqual(['2001:db8::1', PUBLIC])
+    // Every address is still checked first: one inside refuses the host before anything connects.
+    tried.length = 0
+    expect(await refusal(guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...options, resolve: async () => ['2001:db8::1', '10.0.0.5'] }))).toBe('internal')
+    expect(tried).toEqual([])
+  })
+
   it('calls an allowed host over https, checking its certificate against the host\'s name', async () => {
     const answer = await guardedFetch('https://api.example.test/ok', {}, onlyApi, local())
     expect(answer.status).toBe(200)

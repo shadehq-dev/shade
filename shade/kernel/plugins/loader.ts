@@ -336,7 +336,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   }
   for (const side of ['site', 'admin'] as const) {
     const sources = plugin.allowedSources?.[side]
-    if (sources && !ContentSources.safeParse(sources).success) problems.push(`allowedSources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font)`)
+    if (sources && !ContentSources.safeParse(sources).success) problems.push(`allowedSources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font), and a script source one host, without *.`)
   }
 
   const actions = new Set<string>(plugin.permissions?.actions ?? [])

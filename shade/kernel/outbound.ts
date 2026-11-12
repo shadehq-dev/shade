@@ -43,6 +43,8 @@ export interface OutboundRequest {
   body: Uint8Array<ArrayBuffer> | null
   /** The checked address the connection goes to. */
   address: string
+  /** The host's other checked addresses, tried in turn when one cannot be connected to (`nodeSend`). */
+  fallbacks?: readonly string[]
   signal: AbortSignal
 }
 
@@ -101,8 +103,16 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   })
 }
 
-/** The address to connect to: every address of the host must be public, unless the policy allowed an internal one. */
+/** The first of the host's checked addresses (`checkedAddresses`). */
 export async function checkedAddress(url: URL, internal: boolean, options: OutboundSeams, signal: AbortSignal): Promise<string> {
+  return (await checkedAddresses(url, internal, options, signal))[0]!
+}
+
+/**
+ * The addresses to connect to, in the resolver's order: every address of the host must be public, unless the policy
+ * allowed an internal one. Each of them may be connected to, since all were checked.
+ */
+export async function checkedAddresses(url: URL, internal: boolean, options: OutboundSeams, signal: AbortSignal): Promise<string[]> {
   const host = url.hostname.replace(/^\[|\]$/g, '')
   let addresses: string[]
   if (isIP(host)) {
@@ -117,7 +127,26 @@ export async function checkedAddress(url: URL, internal: boolean, options: Outbo
   }
   if (!addresses.length) throw new OutboundFailure('unresolved', targetOf(url))
   if (!internal && addresses.some(isInternalAddress)) throw new OutboundRefusal('internal', targetOf(url))
-  return addresses[0]!
+  return addresses
+}
+
+/** Errors of a connection that never got through to the address (no route, refused, unreachable): the next may work. */
+const UNREACHED = new Set(['ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'EADDRNOTAVAIL', 'EAFNOSUPPORT'])
+
+/**
+ * The connection to the checked address, then to each of `fallbacks` in turn while the one before could not be
+ * reached (a host listing its IPv6 address first, on a server with no IPv6 route). Every one of them was checked, so
+ * the request still goes nowhere else.
+ */
+export async function nodeSend(url: URL, request: OutboundRequest, options: OutboundSeams): Promise<RawAnswer> {
+  const [first, ...rest] = [request.address, ...request.fallbacks ?? []]
+  for (let address = first!; ; address = rest.shift()!) {
+    try {
+      return await sendTo(url, { ...request, address }, options)
+    } catch (error) {
+      if (!rest.length || request.signal.aborted || !UNREACHED.has((error as { code?: string }).code ?? '')) throw error
+    }
+  }
 }
 
 /** The body, decompressed as the answer says (and those headers dropped, as `fetch` does). */
@@ -133,7 +162,7 @@ function decoded(stream: Readable, headers: Headers): Readable {
 }
 
 /** The connection, over Node's own http and https, to the checked address only: no second lookup. */
-export function nodeSend(url: URL, request: OutboundRequest, options: OutboundSeams): Promise<RawAnswer> {
+function sendTo(url: URL, request: OutboundRequest, options: OutboundSeams): Promise<RawAnswer> {
   return new Promise((resolve, reject) => {
     const secure = url.protocol === 'https:'
     const port = Number(url.port || (secure ? 443 : 80))
@@ -272,8 +301,8 @@ async function fetchGuarded(input: string | URL, init: RequestInit, policy: Outb
     for (let hop = 0; ; hop++) {
       const verdict = policy.check(url, hop)
       if (!verdict.allow) throw new OutboundRefusal(verdict.reason, targetOf(url))
-      const address = await checkedAddress(url, verdict.internal === true, options, signal)
-      const request: OutboundRequest = { method, headers, body, address, signal }
+      const [address, ...fallbacks] = await checkedAddresses(url, verdict.internal === true, options, signal)
+      const request: OutboundRequest = { method, headers, body, address: address!, fallbacks, signal }
       const raw = await (options.send ? seamSend(options.send, url, request) : nodeSend(url, request, options))
       const location = raw.headers.get('location')
       if (!REDIRECTS.has(raw.status) || location === null || redirect === 'manual') return await toResponse(raw, method, url, maxBytes)

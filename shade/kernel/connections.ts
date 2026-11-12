@@ -101,28 +101,35 @@ export function localConnectionLimiter(max = CONNECTION_MAX_PER_PLUGIN): Connect
 }
 
 /**
- * A count shared between the threads of one plugin's processes: one slot of `view` (on a `SharedArrayBuffer`) per
- * thread, the plugin's total the sum of its slots. A slot is raised before the sum is read, so threads opening together
- * never pass the limit.
+ * A count shared between the threads of one plugin's processes, on a `SharedArrayBuffer`: the plugin's total in the
+ * last element of `view`, raised only while below the limit (compare and swap, so two threads opening the last
+ * connection together get it once, never both nor neither), and each thread's own share in its slot, so a thread that
+ * ends gives its connections back at once (`freeConnectionSlot`).
  */
 export function sharedConnectionLimiter(view: Int32Array, slot: number, max = CONNECTION_MAX_PER_PLUGIN): ConnectionLimiter {
+  const total = view.length - 1
   return {
     acquire() {
-      Atomics.add(view, slot, 1)
-      let total = 0
-      for (let index = 0; index < view.length; index++) total += Atomics.load(view, index)
-      if (total > max) {
-        Atomics.sub(view, slot, 1)
-        return null
+      for (;;) {
+        const now = Atomics.load(view, total)
+        if (now >= max) return null
+        if (Atomics.compareExchange(view, total, now, now + 1) === now) break
       }
+      Atomics.add(view, slot, 1)
       let released = false
       return () => {
         if (released) return
         released = true
         Atomics.sub(view, slot, 1)
+        Atomics.sub(view, total, 1)
       }
     }
   }
+}
+
+/** A thread's slot of a shared count, freed when the thread ended: its connections died with it. */
+export function freeConnectionSlot(view: Int32Array, slot: number): void {
+  Atomics.sub(view, view.length - 1, Atomics.exchange(view, slot, 0))
 }
 
 export interface ConnectionManagerOptions extends OutboundSeams {
@@ -212,6 +219,11 @@ class Pump {
       this.#timer = setTimeout(() => this.#hooks.overrun(), this.#graceMs)
     }
     void this.#drain()
+  }
+
+  /** Whether the socket is being held back: the process is a megabyte behind. */
+  get paused(): boolean {
+    return this.#paused
   }
 
   /** Resolves at once, or once the process caught up when it is behind (a stream waits here before reading on). */
@@ -362,7 +374,11 @@ async function webSocketTransport(connect: WebSocketConnector, request: Omit<Web
   }, timings.pingMs)
   touch()
   // The pump's hold on the socket and the overrun are the connection's (`#connect`): they reach it through the peer.
-  context.hold = { pause: () => held.peer?.pause(), resume: () => held.peer?.resume() }
+  // Filled into the object the pump's hooks call (`#connect`), never replaced: a new object would leave them calling
+  // nothing, and the socket would never be held back.
+  context.hold.pause = () => held.peer?.pause()
+  context.hold.resume = () => held.peer?.resume()
+  if (pump.paused) held.peer?.pause()
 
   return {
     ended,
@@ -563,9 +579,10 @@ class LiveConnection implements Connection {
       if (!connect) throw new OutboundFailure('connection', targetOf(this.#url), 'This SHADE has no WebSocket client here: WebSockets open in a plugin\'s process only')
       return this.#wrapOverrun(await webSocketTransport(connect, { url: this.#url, address, headers, protocols: this.#options.protocols ?? [], connectMs: timings.connectMs, signal: this.#stop.signal, seams: this.#manager.seams }, context))
     }
+    // The attempt's own controller (its connect timeout) joined with the connection's stop, so no listener is added to
+    // the long-lived stop signal by hand for every attempt (retries never stop by count, decision 0030).
     const attempt = new AbortController()
-    const onStop = () => attempt.abort()
-    this.#stop.signal.addEventListener('abort', onStop, { once: true })
+    const signal = AbortSignal.any([this.#stop.signal, attempt.signal])
     let timedOut = false
     const timer = setTimeout(() => {
       timedOut = true
@@ -577,7 +594,7 @@ class LiveConnection implements Connection {
         headers: new Headers({ 'accept': 'text/event-stream, */*;q=0.8', ...headers, 'accept-encoding': 'identity' }),
         body: null,
         address,
-        signal: attempt.signal
+        signal
       }
       const raw = await (this.#manager.seams.send ? seamSend(this.#manager.seams.send, this.#url, request) : nodeSend(this.#url, request, this.#manager.seams))
       if (raw.status >= 300 && raw.status < 400) {
@@ -670,6 +687,11 @@ export class ConnectionManager implements Connections {
     } catch (error) {
       release()
       throw error
+    }
+    // `closeAll` may have run while the address was checked: it closed only what was open then.
+    if (this.#stopped) {
+      release()
+      throw new Error('The process is stopping: no connection may be opened')
     }
     const connection = new LiveConnection(this, url, options, release, address)
     this.#live.add(connection)
