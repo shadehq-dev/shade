@@ -4,8 +4,17 @@ import { judgeSmtp, permanentRefusal } from '../../../../../features/email/serve
 /* A mail server's answer while sending (decision 0043 point 1): only a 5xx to a recipient is a hard bounce. */
 describe('permanentRefusal', () => {
   it('reads a 5xx envelope refusal as a hard bounce, with the refused addresses and the code', () => {
-    expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 550, rejected: ['Gone@Example.org'] })).toEqual({ addresses: ['gone@example.org'], code: '550' })
-    expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 553, recipient: 'x@example.org' })).toEqual({ addresses: ['x@example.org'], code: '553' })
+    expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 550, command: 'RCPT TO', rejected: ['Gone@Example.org'] })).toEqual({ addresses: ['gone@example.org'], code: '550' })
+    expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 553, command: 'RCPT TO', recipient: 'x@example.org' })).toEqual({ addresses: ['x@example.org'], code: '553' })
+  })
+
+  it('never blames the recipients for a 5xx to the sender or the message (MAIL FROM, DATA)', () => {
+    // A sender domain the relay refuses, a message over its size limit, a spam rejection: no address is at fault.
+    expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 550, command: 'MAIL FROM' })).toBeNull()
+    expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 552, command: 'DATA' })).toBeNull()
+    expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 554, command: 'DATA' })).toBeNull()
+    // A refusal to recipients that names none blames nobody either.
+    expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 550, command: 'RCPT TO', rejected: [] })).toBeNull()
   })
 
   it('leaves a 4xx, a time-out or a connection error to be tried again', () => {

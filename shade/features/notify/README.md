@@ -8,7 +8,10 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 ## Code
 
 - `shade/features/notify/server/notify.sql.ts`: `notifications` (plugin, key, channel, recipient, subject, body,
-  reply-to, send time, status, sent time, error), migration `0025_notifications`.
+  reply-to, send time, status, sent time, error), migration `0025_notifications`; `0046_notify_sending_state` adds
+  `sending`: a try claims a planned notification as `sending` (its sent time the claim time) and settles it `sent`,
+  `skipped` or `failed` only once the channel answered. A failure that is no refusal (the database) puts it back to
+  `scheduled` and its job tries again; a claim left by a try that was cut off is taken over after 5 minutes.
 - `shade/features/notify/server/notify.ts` (foundation): `notify`, `cancelNotification`, `notifyQueue`,
   `sendDueNotifications` (sends what is due at once and takes its jobs back: tests), `forgetNotifications`
   (uninstalling), `scheduledNotifications`.
@@ -25,6 +28,7 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 - `shade/test/features/notify/server/notify.test.ts` (Postgres): at once or kept for its time, moved by its key, sent once
   when due (two workers at the same moment); called off, nothing when its change rolls back, skipped while the plugin
   is off; a plugin without the capability, core's contexts, a planned one without a key and odd messages refused;
-  found and erased with a person, and gone with the plugin.
+  found and erased with a person, and gone with the plugin; marked sent only once it went (a send cut off midway goes
+  later, one still being sent is not sent twice).
 - The appointments plugin: `shade-plugin-appointments` `test/server/service.test.ts`, "plans a reminder with each booking,
   sends it a day before, and calls it off when the appointment is cancelled".

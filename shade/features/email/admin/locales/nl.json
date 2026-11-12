@@ -65,6 +65,7 @@
     "errors": {
       "sendingFailed": "Versturen mislukt: {reason}",
       "sourceNotAllowed": "De e-mail van een plugin is van de plugin zelf: laat de bron weg, SHADE noemt de plugin",
+      "linkNotAllowed": "Linkmail is voor de inlog- en herstellinks die SHADE zelf stuurt, nooit voor een plugin",
       "notSetUp": "E-mail is niet ingesteld",
       "noBrevoKey": "E-mail is niet ingesteld: de Brevo-API-sleutel ontbreekt",
       "neededByPlugin": "E-mail is nog nodig voor een plug-in die e-mail stuurt: zet die eerst uit",

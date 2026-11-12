@@ -102,8 +102,10 @@ export async function connectFormPlugin(ctx: ServiceContext, formId: string, inp
 }
 
 /**
- * Disconnects a plugin from a form: it receives none of its submissions any more. Permission `plugins.manage`, as
- * connecting. NOT_FOUND when it is not connected. Audited (`forms.disconnect`).
+ * Disconnects a plugin from a form: it receives none of its submissions any more, not even those waiting for a next
+ * try or a closed breaker, whose deliveries go with the connection (the consent is withdrawn). What it did receive stays
+ * on the submissions' record. Permission `plugins.manage`, as connecting. NOT_FOUND when it is not connected. Audited
+ * (`forms.disconnect`).
  */
 export async function disconnectFormPlugin(ctx: ServiceContext, formId: string, plugin: string): Promise<FormPlugins> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -111,6 +113,11 @@ export async function disconnectFormPlugin(ctx: ServiceContext, formId: string, 
   await ctx.db.transaction(async (tx) => {
     const [removed] = await tx.delete(formPluginConnections).where(and(eq(formPluginConnections.formId, key), eq(formPluginConnections.plugin, plugin))).returning()
     if (!removed) throw notFound({ key: 'forms.errors.notConnected' }, 'The plugin is not connected to this form')
+    await tx.delete(formSubmissionDeliveries).where(and(
+      eq(formSubmissionDeliveries.plugin, plugin),
+      ne(formSubmissionDeliveries.status, 'delivered'),
+      inArray(formSubmissionDeliveries.submissionId, tx.select({ id: formSubmissions.id }).from(formSubmissions).where(eq(formSubmissions.formId, key)))
+    ))
     await recordAudit(tx, ctx, { action: 'forms.disconnect', targetType: 'form', targetId: key, summary: `Disconnected the plugin ${plugin} from a form`, meta: { plugin } })
   })
   return listFormPlugins(ctx, key)
@@ -212,7 +219,9 @@ async function claimDelivery(db: DbOrTx, submissionId: string, plugin: string, f
 /**
  * The deliveries' queue (decision 0010 point 19): one job per submission and plugin, run on the worker as the system,
  * the handler as the plugin's own actor. A job whose delivery is no longer waiting (delivered, sent again by an admin,
- * or gone with a disconnected plugin or an erased submission) does nothing, so a job given twice delivers once.
+ * or gone with a disconnected plugin or an erased submission) does nothing, so a job given twice delivers once; one
+ * whose plugin is no longer connected to the form sends nothing. One that finds its delivery still being sent (an
+ * earlier try of the same job, or a Send again, not yet past its time) throws, so the queue tries it later.
  */
 export const formDeliveries = defineQueue<{ submissionId: string, plugin: string }>({
   name: 'forms.deliver',
@@ -222,10 +231,18 @@ export const formDeliveries = defineQueue<{ submissionId: string, plugin: string
   backoffMs: FORM_DELIVERY_BACKOFF_MS,
   timeoutMs: SUBMISSION_HANDLER_TIMEOUT_MS + 5_000,
   handle: async (ctx, { submissionId, plugin }, { last }) => {
-    const claimed = await claimDelivery(ctx.db, submissionId, plugin, ['queued'])
-    if (!claimed) return
     const [row] = await ctx.db.select().from(formSubmissions).where(eq(formSubmissions.id, submissionId))
     if (!row) return
+    const [connection] = await ctx.db.select({ plugin: formPluginConnections.plugin }).from(formPluginConnections)
+      .where(and(eq(formPluginConnections.formId, row.formId), eq(formPluginConnections.plugin, plugin)))
+    if (!connection) return
+    const claimed = await claimDelivery(ctx.db, submissionId, plugin, ['queued'])
+    if (!claimed) {
+      const [current] = await ctx.db.select({ status: formSubmissionDeliveries.status }).from(formSubmissionDeliveries)
+        .where(and(eq(formSubmissionDeliveries.submissionId, submissionId), eq(formSubmissionDeliveries.plugin, plugin)))
+      if (current?.status === 'sending') throw new Error(`Submission ${submissionId} is still being sent to the ${plugin} plugin`)
+      return
+    }
     const [form] = await entryBriefs(ctx.db, 'forms', [row.formId])
     if (!await deliver(ctx, plugin, toPluginSubmission(row, form?.title ?? ''), last, claimed.attempts, true) && !last) {
       throw new Error(`The ${plugin} plugin did not receive submission ${submissionId}`)
@@ -301,7 +318,8 @@ export async function failedDeliveriesOf(db: DbOrTx, plugin: string): Promise<nu
 
 /**
  * The deliveries of these submissions, by submission. One still `sending` long after a handler's time was up was cut
- * off: the queue gives it again, so it shows as waiting (`queued`).
+ * off. A queued try is given again by the queue, but a Send again has no job behind it, and nothing here tells the two
+ * apart: it shows as `failed`, so the screen offers Send again, which claims it (`claimDelivery` takes a cut-off try).
  */
 export async function deliveriesOf(ctx: ServiceContext, ids: readonly string[]): Promise<Map<string, FormSubmission['deliveries']>> {
   const out = new Map<string, FormSubmission['deliveries']>()
@@ -309,7 +327,7 @@ export async function deliveriesOf(ctx: ServiceContext, ids: readonly string[]):
   const rows = await ctx.db.select().from(formSubmissionDeliveries).where(inArray(formSubmissionDeliveries.submissionId, [...ids])).orderBy(asc(formSubmissionDeliveries.plugin))
   const givenUp = Date.now() - SENDING_GIVES_UP_MS
   for (const row of rows) {
-    const status = row.status === 'sending' && row.at.getTime() < givenUp ? 'queued' : row.status as FormSubmission['deliveries'][number]['status']
+    const status = row.status === 'sending' && row.at.getTime() < givenUp ? 'failed' : row.status as FormSubmission['deliveries'][number]['status']
     out.set(row.submissionId, [...out.get(row.submissionId) ?? [], { plugin: row.plugin, status, at: toIso(row.at) }])
   }
   return out

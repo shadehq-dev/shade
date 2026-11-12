@@ -200,6 +200,8 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   const plugin = pluginOfContext(ctx)
   if (!plugin) assertCan(ctx.actor, 'email.send')
   if (plugin && options.source !== undefined) throw forbidden({ key: 'email.errors.sourceNotAllowed' }, 'A plugin\'s email is its own: leave out the source, SHADE names the plugin')
+  // A link mail passes the blocked addresses and the day's limit: SHADE's own sign-in and reset links, never a plugin's.
+  if (plugin && options.link) throw forbidden({ key: 'email.errors.linkNotAllowed' }, 'Link mail is for the sign-in and reset links SHADE sends itself, never for a plugin')
   const source = plugin ?? options.source
   if (!source) throw new Error('Core\'s own email names its source')
   const refused = async (error: unknown) => {
@@ -279,7 +281,8 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
  * The emails tried again (decision 0026; known issue 3.8): a job per email that failed to go out, with its message, on
  * the worker, as the system. Five more tries after the first send (the job's first try and its 4 retries), waiting 1
  * minute and doubling (to an hour); each counts on its log entry, and past the last one the entry is `failed`. The message lives only in the job, cleared once it is finished.
- * An entry no longer `retrying` (erased with its person, decision 0018) is not sent.
+ * An entry no longer `retrying` (erased with its person, decision 0018) is not sent. Each try skips the addresses blocked
+ * meanwhile; with nobody left the entry is `suppressed`.
  */
 export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof EmailMessage> }>({
   name: 'email.send',
@@ -293,7 +296,14 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
     try {
       const { settings, secrets } = await stored(ctx.db)
       if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
-      const sent = (await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
+      // An address blocked while the email waited is skipped now too (decision 0043 point 3; link mail is never queued).
+      const blocked = await suppressedAmong(ctx.db, message.to)
+      const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
+      if (!to.length) {
+        await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'suppressed', error: `Blocked: ${message.to.join(', ')}`.slice(0, 500), attempts: attempt + 1 }, { status: 'retrying' })
+        return
+      }
+      const sent = (await (await driverFor(ctx, settings)).send({ ...message, to, from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
       for (const address of sent.rejected ?? []) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp' })
       if (sent.messageId) await ctx.db.update(emailLog).set({ providerMessageId: sent.messageId }).where(eq(emailLog.id, logId))
     } catch (error) {

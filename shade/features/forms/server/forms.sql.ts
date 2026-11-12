@@ -47,7 +47,8 @@ export const formSubmissionDeliveries = pgTable('form_submission_deliveries', {
   /**
    * `queued` (its job waits for a try: the first, or the next after a failed one), `sending` (claimed: the handler
    * runs, so nothing sends it again meanwhile), `delivered` or `failed` (its tries ran out). A `sending` long past the
-   * handler's timeout was cut off; the queue gives it again.
+   * handler's timeout was cut off: a queued try is given again by the queue, and the screen shows it as failed so it
+   * can be sent again (a Send again has no job behind it).
    */
   status: text('status').notNull(),
   attempts: integer('attempts').notNull().default(1),
