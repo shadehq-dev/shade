@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BREAKER_FIRST_OPEN_MS, breakerKey, breakerUnavailable, judgeCall, memoryBreakers, openBreakerIn, retryAfterOf, throughBreaker, useBreakers } from '../../kernel/breaker.ts'
+import { BREAKER_FIRST_OPEN_MS, breakerKey, breakerUnavailable, forgetOpenBreakers, judgeCall, listBreakers, memoryBreakers, openBreakerIn, resetBreaker, retryAfterOf, throughBreaker, useBreakers } from '../../kernel/breaker.ts'
 import { OutboundFailure, OutboundRefusal } from '../../kernel/outbound-errors.ts'
 import type { Breakers } from '../../kernel/ports.ts'
 import { metrics } from '../../kernel/metrics.ts'
@@ -72,6 +72,39 @@ describe('a call through a breaker (decision 0047)', () => {
     // The probe answered: closed, calls go out again.
     await throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })
     expect(calls).toBe(3)
+  })
+
+  it('makes the first call after "Try now" the probe: a failure there opens the breaker again at once (point 10)', async () => {
+    await openIt()
+    expect(await resetBreaker(breakerKey('payments', MOLLIE))).toBe(true)
+    await throughBreaker('payments', MOLLIE, failing, { timeoutMs: 10_000 })
+    expect((await listBreakers()).map(breaker => breaker.state)).toEqual(['open'])
+    let calls = 0
+    await expect(throughBreaker('payments', MOLLIE, () => {
+      calls++
+      return answering()
+    }, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
+    expect(calls).toBe(0)
+  })
+
+  it('forgets what this container saw open when told another one tried it now (point 10)', async () => {
+    const shared = memoryBreakers(undefined, () => 0)
+    useBreakers(shared)
+    await openIt()
+    let calls = 0
+    const call = () => {
+      calls++
+      return answering()
+    }
+    // "Try now" in another container: the shared breaker is half-open, but this one still refuses from what it saw.
+    await shared.reset(breakerKey('payments', MOLLIE))
+    await expect(throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
+    expect(calls).toBe(0)
+    // The message arrives: the next call asks the shared breakers, goes out as the probe and closes it.
+    forgetOpenBreakers()
+    await throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })
+    expect(calls).toBe(1)
+    expect(await listBreakers()).toEqual([])
   })
 
   it('counts opens and refused calls, and the state, per owner and host (decision 0047 point 12)', async () => {

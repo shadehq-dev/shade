@@ -92,10 +92,22 @@ export async function listBreakers(): Promise<(BreakerStatus & { owner: string, 
   return (await step(breakers => breakers.list())).map(status => ({ ...status, ...breakerPartsOf(status.key) }))
 }
 
-/** "Try now" (point 10): the breaker goes half-open, so the next call is its probe. False when it is not open. */
+/**
+ * "Try now" (point 10): the breaker goes half-open, so the next call is its probe. False when it is not open. This
+ * container asks the shared breakers on that call (it would not when it forgot the key), so the call is counted as the
+ * probe; the others forget what they saw open when the change is announced (`forgetOpenBreakers`).
+ */
 export async function resetBreaker(key: string): Promise<boolean> {
-  known.delete(key)
+  known.set(key, 0)
   return step(breakers => breakers.reset(key))
+}
+
+/**
+ * Asks the shared breakers again on the next call to each service this container saw open, instead of refusing until
+ * the time it saw: another container may have been told "Try now" (point 10; the `breakers` messages).
+ */
+export function forgetOpenBreakers(): void {
+  for (const key of known.keys()) known.set(key, 0)
 }
 
 /** The time, as people read it in a message (UTC). */

@@ -213,9 +213,10 @@ errors and the plugin manager. Choices the record did not settle:
     the breakers that are not closed, by the start of their stretch) and `reset`.
 18. **"Try now"** (`POST /api/outside-services/retry` with the breaker's key) is offered only for an open breaker, not
     for one whose probe is under way. It makes the breaker half-open with its probe free, so the next call anywhere
-    tries; audited as `breakers.reset` (target type `breaker`, the key). A container that cached the breaker as open
-    still refuses until that time (at most 5 minutes); the container that pressed it forgets it at once. NOT_FOUND for a
-    breaker that closed meanwhile.
+    tries; audited as `breakers.reset` (target type `breaker`, the key), and announced on the `breakers` channel, so every
+    container forgets the open breaker it cached and asks the shared one at its next call (`forgetOpenBreakers`; the
+    60-second safety re-read does the same). The first call after it is counted as the probe. NOT_FOUND for a breaker
+    that closed meanwhile.
 19. **On a plugin's card**: a line per host SHADE stopped calling for it, under its health badge, which it never
     changes.
 20. **The alert** `outside-service` is a rule checked every minute with the others: a breaker whose tenth minute of its
@@ -231,3 +232,4 @@ errors and the plugin manager. Choices the record did not settle:
 - 11 November 2026: accepted by Dimitri.
 - 11 November 2026: built in part (the breakers and what waits for them).
 - 11 November 2026: built (the admin's list, the alert rule and the metrics).
+- 12 November 2026: "Try now" announced to every container, and the first call after it counted as the probe (Dimitri's review of the As built choices).
