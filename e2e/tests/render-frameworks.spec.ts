@@ -94,6 +94,13 @@ for (const framework of ['react', 'vue', 'svelte', 'dom'] as const) {
   const name = { react: 'React (Next)', vue: 'Vue (Nuxt)', svelte: 'Svelte (SvelteKit)', dom: 'the DOM runtime (Astro)' }[framework]
 
   test.describe(`a client island hydrated by ${name} (decision 0017)`, () => {
+    // Bundling the framework's pages (esbuild, and Svelte's compiler) takes seconds, and up to half a minute beside
+    // other suites: done once before the tests, under a time of its own, rather than in the first test's 30 seconds.
+    test.beforeAll(async () => {
+      test.setTimeout(120_000)
+      await (framework === 'dom' ? clientBundle('dom') : Promise.all([serverHtml(framework, PAGES.map(result => ({ nodes: result.nodes }))), clientBundle(framework)]))
+    })
+
     test('hydrates without a mismatch and runs the island\'s actions', async ({ page }) => {
       const messages = await open(page, framework)
       const add = page.getByRole('button', { name: /Count/ })

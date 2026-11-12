@@ -62,7 +62,10 @@ test('saves each card on its own, keeping what is typed in the others (UI review
   await expect(page.getByLabel('Description').first()).toHaveValue(description)
   await expect(page.getByTestId('settings-save-site')).toBeDisabled()
   await expect(page.getByTestId('settings-save-seo')).toBeEnabled()
+  // The button is disabled while it saves too: wait for the save itself before reading back.
+  const saved = page.waitForResponse(answer => answer.url().endsWith('/api/settings') && answer.request().method() === 'PATCH')
   await page.getByTestId('settings-save-seo').click()
+  expect((await saved).ok()).toBe(true)
   await expect(page.getByTestId('settings-save-seo')).toBeDisabled()
   expect((await (await page.request.get('/api/settings')).json()).defaultSeo.description).toBe(description)
 })

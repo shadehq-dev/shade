@@ -9,9 +9,13 @@ import { sharedModuleFile, sharedModuleUrls } from '../../src/plugins/plugin-mod
 const api = fileURLToPath(new URL('../..', import.meta.url))
 // Outside the repository on purpose: without the hooks nothing there can find the SDK, zod or drizzle.
 const packages = mkdtempSync(join(tmpdir(), 'shade-plugin-modules-'))
+// This run's own folder in apps/api/.data, so two runs of the suite in one checkout never share one.
+mkdirSync(join(api, '.data'), { recursive: true })
+const inRepository = (name: string) => mkdtempSync(join(api, '.data', `plugin-modules-${name}-`))
+let outdir: string | undefined
 afterAll(() => {
   rmSync(packages, { recursive: true, force: true })
-  rmSync(join(api, '.data', 'plugin-modules-dist'), { recursive: true, force: true })
+  if (outdir) rmSync(outdir, { recursive: true, force: true })
 })
 
 mkdirSync(join(packages, 'notes'))
@@ -46,7 +50,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
 
   it('does the same in the built API, where the shared modules are files of their own', async () => {
     // Inside apps/api, where sharp and workerd (native, installed next to the build in the image) resolve.
-    const outdir = join(api, '.data', 'plugin-modules-dist')
+    outdir = inRepository('dist')
     // @ts-expect-error: a JavaScript build script without types
     const { buildApi } = await import('../../scripts/build.mjs') as { buildApi: (options: object) => Promise<void> }
     await buildApi({ outdir, extraEntries: { check: join(api, 'test/testing/fixtures/check-plugin-modules.ts') } })
@@ -59,7 +63,7 @@ describe('installed plugin packages run on the API\'s own modules (decision 0007
 
   it('never loads the SDK\'s testing entries for a package, however it names them (decision 0011)', () => {
     // Inside the repository, where the testing entry resolves without the hooks, as on an instance run from source.
-    const inside = join(api, '.data', 'plugin-modules-test-entries')
+    const inside = inRepository('test-entries')
     mkdirSync(join(inside, 'helper'), { recursive: true })
     try {
       writeFileSync(join(inside, 'helper', 'plugin.mjs'), [

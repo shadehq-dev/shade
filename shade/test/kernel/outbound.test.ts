@@ -80,9 +80,9 @@ describe('guardedFetch (decision 0008 point 3)', () => {
       response.end(gzipSync('unpacked'))
     },
     '/bomb': (_request, response) => {
-      // 6 MB of zeros packs into a few kilobytes: the cap counts what comes out.
+      // 1 MiB of zeros packs into a kilobyte: the cap counts what comes out.
       response.writeHead(200, { 'content-encoding': 'gzip' })
-      response.end(gzipSync(Buffer.alloc(6 * 1024 * 1024)))
+      response.end(gzipSync(Buffer.alloc(1024 * 1024)))
     },
     '/large-declared': (_request, response) => {
       response.writeHead(200, { 'content-length': String(6 * 1024 * 1024) })
@@ -287,10 +287,13 @@ describe('guardedFetch (decision 0008 point 3)', () => {
     expect(seen.at(-1)).toMatchObject({ host: 'other.example.test', authorization: null })
   })
 
-  it('refuses an answer over 5 MB, declared, streamed or unpacked', async () => {
-    for (const path of ['/large-declared', '/large-streamed', '/bomb']) {
+  it('refuses an answer over its cap (5 MB unless set), declared, streamed or unpacked', async () => {
+    for (const path of ['/large-declared', '/large-streamed']) {
       expect(await failure(guardedFetch(`https://api.example.test${path}`, {}, onlyApi, local())), path).toBe('size')
     }
+    // Under a smaller cap: zlib unpacks in 16 KiB steps through libuv's thread pool, and a 6 MB bomb's 380 of them took
+    // up to 10 seconds with other suites running beside this one.
+    expect(await failure(guardedFetch('https://api.example.test/bomb', {}, onlyApi, { ...local(), maxBytes: 256 * 1024 }))).toBe('size')
   })
 
   it('gives up after its time limit, whether the host is silent or trickles, and stops when the caller aborts', async () => {
