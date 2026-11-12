@@ -106,11 +106,13 @@ All six points, in one step. The record's words hold; what it left open, as deci
   Headers the plugin gives go to the address's own origin only, and never `Host`, `Upgrade`, `Connection` or
   `Sec-WebSocket-*`.
 - **Limits (point 3).** A message or chunk of at most 1 MB (an over-size frame is refused from its header, before it is
-  read); messages are handed over one at a time and in order; a megabyte behind holds the socket back, and 10 seconds
+  read); messages are handed over one at a time and in order; a megabyte behind holds the socket back (a WebSocket's
+  too: the pump's hold reaches the socket's `pause`, a test with a stand-in socket since 12 November 2026), and 10 seconds
   behind closes it (`too-slow`) with a `closed` event; 2 minutes without data close it (`idle`), and SHADE pings a
   WebSocket every 30 seconds, so a quiet but healthy one stays open; at most 8 open per plugin. The count is shared by
-  the threads of a plugin's processes on one worker (a `SharedArrayBuffer` with a slot per thread, `nodeThreadFactory`),
-  so it is 8 per plugin per worker: with a per-instance process on several workers an instance holds 8 for each. A
+  the threads of a plugin's processes on one worker (a `SharedArrayBuffer` with a slot per thread and the total after
+  them, raised by compare and swap only while below 8, so two threads opening the last place get it once;
+  `nodeThreadFactory` frees an ended thread's slot, `freeConnectionSlot`), so it is 8 per plugin per worker: with a per-instance process on several workers an instance holds 8 for each. A
   handler that throws is logged under the plugin and the connection goes on.
 - **Reconnecting and state (point 4).** The connection manager in the thread (`ConnectionManager`) opens a dropped
   connection again with the crashed process's backoff (1 second doubling to 5 minutes, jitter), asking the capability and
@@ -121,7 +123,8 @@ All six points, in one step. The record's words hold; what it left open, as deci
   `plugin_process_status.connections` (migration 0041: kind, scheme and host only, state, attempts, last error scrubbed)
   and the Plugins page lists it under the process's status.
 - **Shutdown.** When the process's signal aborts the thread closes every connection (a close frame, the socket destroyed
-  a second later) and refuses new ones; the thread's `finally` closes them too, and a terminated thread takes its sockets
+  a second later) and refuses new ones, also one whose `open` was still checking its address; the thread's `finally`
+  closes them too, and a terminated thread takes its sockets
   with it. A stop therefore needs no more than the process's own `stopTimeoutMs` (decision 0034).
 - **Not built.** Nothing of the record is left. The metrics of decision 0033 do not count connections: a thread's
   registry is not the API's.

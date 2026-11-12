@@ -1,7 +1,7 @@
 /*
  * A small tar (POSIX ustar) writer and header reader, SHADE's own so nothing is added for it (decisions 0040 and
- * 0044): a downloaded backup is one `.tar` of its encrypted parts, and an instance's export will be one too. Only
- * regular files, as a stream: each entry's body is streamed through and must be exactly its declared size, so nothing
+ * 0044): a downloaded backup is one `.tar` of its encrypted parts, and an instance's export will be one too. An entry
+ * of 8 GiB or more gets GNU's base-256 size, which ustar's octal field cannot hold. Only regular files, as a stream: each entry's body is streamed through and must be exactly its declared size, so nothing
  * incomplete looks finished. No compression (what goes in is encrypted or compressed already). Browser-safe: no Node
  * imports, so it can sit in the kernel.
  */
@@ -48,6 +48,34 @@ function octal(value: number, width: number): Uint8Array {
   return encoder.encode(digits.padStart(width - 1, '0') + '\0')
 }
 
+/** The largest size ustar's 11 octal digits hold: 8 GiB less one byte. */
+const OCTAL_SIZE_MAX = 0o77777777777
+
+/**
+ * The size field: 11 octal digits, or for an entry of 8 GiB or more (a large media part of a backup) the GNU base-256
+ * form that GNU tar, bsdtar, 7-Zip and `readTarHeader` read: a first byte with its high bit set, then the size big-endian.
+ */
+function sizeField(size: number): Uint8Array {
+  if (size <= OCTAL_SIZE_MAX) return octal(size, 12)
+  const field = new Uint8Array(12)
+  field[0] = 0x80
+  let rest = size
+  for (let at = 11; at > 0; at--) {
+    field[at] = rest % 256
+    rest = Math.floor(rest / 256)
+  }
+  return field
+}
+
+/** Reads the size field, in either form (`sizeField`). */
+function readSize(block: Uint8Array): number {
+  if (!(block[124]! & 0x80)) return Number.parseInt(text(block, 124, 12).trim() || '0', 8)
+  if (block[124] !== 0x80) return Number.NaN
+  let size = 0
+  for (let at = 125; at < 136; at++) size = size * 256 + block[at]!
+  return size
+}
+
 /** The 512-byte ustar header of a regular file. */
 export function tarHeader(name: string, size: number, mtime: Date = new Date()): Uint8Array {
   if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${size} is not a file size`)
@@ -57,7 +85,7 @@ export function tarHeader(name: string, size: number, mtime: Date = new Date()):
   header.set(octal(0o644, 8), 100)
   header.set(octal(0, 8), 108)
   header.set(octal(0, 8), 116)
-  header.set(octal(size, 12), 124)
+  header.set(sizeField(size), 124)
   header.set(octal(Math.floor(mtime.getTime() / 1000), 12), 136)
   // The checksum is counted with its own field as spaces.
   header.set(encoder.encode('        '), 148)
@@ -121,7 +149,7 @@ export function readTarHeader(block: Uint8Array): TarHeader | null {
   for (let i = 0; i < TAR_BLOCK; i++) sum += i >= 148 && i < 156 ? 0x20 : block[i]!
   const stored = Number.parseInt(text(block, 148, 8).trim(), 8)
   if (stored !== sum) throw new Error('This is not a tar file, or it is damaged: a header\'s checksum does not match')
-  const size = Number.parseInt(text(block, 124, 12).trim() || '0', 8)
+  const size = readSize(block)
   if (!Number.isSafeInteger(size) || size < 0) throw new Error('A tar header holds no valid size')
   const prefix = text(block, 345, 155)
   const name = text(block, 0, 100)

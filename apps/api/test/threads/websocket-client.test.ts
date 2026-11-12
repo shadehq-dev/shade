@@ -293,7 +293,8 @@ describe('WebSocket connections through ws (decision 0030)', () => {
     releases[1]!()
     releases[1]!()
     expect(one.acquire()).not.toBeNull()
-    expect(Array.from(view)).toEqual([3, 0, 0, 0])
+    // Each thread's share in its slot, the plugin's total last.
+    expect(Array.from(view)).toEqual([3, 0, 0, 3])
   })
 
   it('reports each connection\'s state, with the scheme and host only', async () => {

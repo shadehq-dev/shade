@@ -192,8 +192,11 @@ admins only, which can be relaxed later.
 3. **Every plugin declares its outbound hosts.** For untrusted plugins the gate enforces them (only these hosts, over
    https, never IP addresses or local names). For trusted plugins the SDK's `fetch`, `pluginFetch`, refuses a host not
    declared (built 23 October 2026), and both refuse any address inside the server's network, checked on every
-   redirect and pinned for the connection; code that reaches past the SDK is not stopped (point 10). The outside sources a plugin's site parts and
-   admin screens load from are declared too, and feed the pages' content security policy.
+   redirect and pinned for the connection (to each checked address in turn while one cannot be reached, so a host
+   listing an IPv6 address first works on a server without IPv6); code that reaches past the SDK is not stopped (point
+   10). The outside sources a plugin's site parts and admin screens load from are declared too, and feed the pages'
+   content security policy; a `script` source names one host, never `*.` its subdomains, which could be any tenant of
+   a shared host.
 4. **`uses`: what a plugin's own actor may do with core's actions.** The manifest's `uses` lists actions (`PluginUse`);
    the plugin actor gets exactly those (`setPluginGrants`, checked by `can`), nothing by default
    (`ROLE_PERMISSIONS.plugin` is empty).

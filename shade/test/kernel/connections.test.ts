@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../testing/fixtures/outbound-tls.ts'
-import { ConnectionManager, parseConnectionTarget, type ConnectionManagerOptions } from '../../kernel/connections.ts'
+import { ConnectionManager, freeConnectionSlot, parseConnectionTarget, sharedConnectionLimiter, type ConnectionManagerOptions, type WebSocketHandlers, type WebSocketPeer } from '../../kernel/connections.ts'
 import { OutboundRefusal, type OutboundVerdict } from '../../kernel/outbound.ts'
 import type { ConnectionOptions } from '../../kernel/ports.ts'
 
@@ -151,5 +151,98 @@ describe('long-lived connections: rules and streams (decision 0030)', () => {
     await make().open('https://events.example.test/firehose', { message: () => new Promise<void>(() => {}), closed: info => void closed.push(info.reason) })
     await until(() => closed.length > 0, 5000)
     expect(closed[0]).toBe('too-slow')
+  })
+
+  it('holds a WebSocket back once the process is a megabyte behind, and lets it go once it caught up', async () => {
+    const held: string[] = []
+    let handlers: WebSocketHandlers | undefined
+    const peer = (on: WebSocketHandlers): WebSocketPeer => ({
+      send: () => {},
+      ping: () => {},
+      close: code => on.closed({ code }),
+      terminate: () => on.closed({}),
+      pause: () => void held.push('pause'),
+      resume: () => void held.push('resume'),
+      queued: 0
+    })
+    const manager = make({
+      timings: { ...FAST, backlogGraceMs: 10_000 },
+      webSocket: async (_request, on) => {
+        handlers = on
+        return peer(on)
+      }
+    })
+    let letGo = () => {}
+    const blocked = new Promise<void>(resolve => (letGo = resolve))
+    let first = true
+    await manager.open('wss://feed.example.test/', {
+      message: async () => {
+        if (!first) return
+        first = false
+        await blocked
+      }
+    })
+    await until(() => handlers !== undefined)
+    // The first message is with the process; the next ones wait, a megabyte and more of them.
+    const quarter = 'x'.repeat(256 * 1024)
+    for (let index = 0; index < 6; index++) handlers!.message(quarter)
+    expect(held).toEqual(['pause'])
+    letGo()
+    await until(() => held.length === 2)
+    expect(held).toEqual(['pause', 'resume'])
+  })
+
+  it('opens nothing once closeAll ran while open was still checking the address', async () => {
+    let answer: ((addresses: string[]) => void) | undefined
+    const manager = make({ resolve: () => new Promise<string[]>(resolve => (answer = resolve)) })
+    const opening = manager.open('https://events.example.test/stream', { message: () => {} })
+    await until(() => answer !== undefined)
+    await manager.closeAll()
+    answer!([PUBLIC])
+    await expect(opening).rejects.toThrow('The process is stopping')
+    expect(manager.statuses()).toEqual([])
+  })
+
+  it('leaves no listener behind on the connection\'s stop for each attempt, however long a feed keeps failing', async () => {
+    routes['/down'] = (_request, response) => response.writeHead(503).end()
+    // The abort listeners each signal holds, counted as they are added and removed.
+    const held = new Map<EventTarget, number>()
+    const { addEventListener, removeEventListener } = EventTarget.prototype
+    EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, ...rest: [EventListenerOrEventListenerObject | null, (boolean | AddEventListenerOptions)?]) {
+      if (type === 'abort' && this instanceof AbortSignal) held.set(this, (held.get(this) ?? 0) + 1)
+      return addEventListener.call(this, type, ...rest)
+    }
+    EventTarget.prototype.removeEventListener = function (this: EventTarget, type: string, ...rest: [EventListenerOrEventListenerObject | null, (boolean | EventListenerOptions)?]) {
+      if (type === 'abort' && this instanceof AbortSignal) held.set(this, (held.get(this) ?? 0) - 1)
+      return removeEventListener.call(this, type, ...rest)
+    }
+    try {
+      const failed: string[] = []
+      await make().open('https://events.example.test/down', { message: () => {}, failed: info => void failed.push(info.error) })
+      await until(() => failed.length >= 15, 5000)
+      // One per attempt on the long-lived stop signal would be 15 by now.
+      expect(Math.max(0, ...held.values())).toBeLessThan(3)
+    } finally {
+      EventTarget.prototype.addEventListener = addEventListener
+      EventTarget.prototype.removeEventListener = removeEventListener
+    }
+  })
+})
+
+describe('the shared count of a plugin\'s connections across its threads (decision 0030 point 3)', () => {
+  it('raises the total only below the limit, keeps each thread\'s share in its slot, and frees a thread\'s slot at once', () => {
+    // Two threads' slots, then the total.
+    const view = new Int32Array(new SharedArrayBuffer(3 * 4))
+    const one = sharedConnectionLimiter(view, 0, 3)
+    const two = sharedConnectionLimiter(view, 1, 3)
+    expect([one.acquire(), one.acquire(), two.acquire()].every(release => release !== null)).toBe(true)
+    expect(Array.from(view)).toEqual([2, 1, 3])
+    expect(two.acquire()).toBeNull()
+    // The first thread ended: its two connections died with it, and the other thread may open them.
+    freeConnectionSlot(view, 0)
+    expect(Array.from(view)).toEqual([0, 1, 1])
+    expect(two.acquire()).not.toBeNull()
+    expect(two.acquire()).not.toBeNull()
+    expect(two.acquire()).toBeNull()
   })
 })

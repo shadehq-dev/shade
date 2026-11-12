@@ -68,4 +68,15 @@ describe('readTarHeader', () => {
     expect(() => readTarHeader(damaged)).toThrow('checksum does not match')
     expect(() => readTarHeader(new TextEncoder().encode('x'.repeat(TAR_BLOCK)))).toThrow('not a tar file')
   })
+
+  it('gives an entry of 8 GiB or more the GNU base-256 size, read back exactly, instead of failing mid-download', () => {
+    const largest = 8 * 1024 ** 3 - 1
+    expect(readTarHeader(tarHeader('media/part.enc', largest))).toMatchObject({ size: largest })
+    const large = 12 * 1024 ** 3 + 7
+    const header = tarHeader('media/part.enc', large)
+    // The size field's first byte has its high bit set; the rest is the size, big-endian.
+    expect(header[124]).toBe(0x80)
+    expect(readTarHeader(header)).toEqual({ name: 'media/part.enc', size: large, type: '0' })
+    expect(tarSize([large])).toBe(TAR_BLOCK + Math.ceil(large / TAR_BLOCK) * TAR_BLOCK + 2 * TAR_BLOCK)
+  })
 })

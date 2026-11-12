@@ -105,7 +105,8 @@ Every point, in one pull request. No migration: the limits are in Redis, the rec
 2. **Signing in again**: `confirmBackupDownload`, with `confirmIdentity` as plugin approvals and services use it; a ticket
    in the cache for five minutes, bound to the admin, the session and the backup, taken (used up) by the download. Tries
    are limited as approvals' are: 5 in 15 minutes per admin, every try counted.
-3. **The `.tar`**: SHADE's own writer, `shade/kernel/tar.ts` (ustar, streamed, each body exactly its declared size, no
+3. **The `.tar`**: SHADE's own writer, `shade/kernel/tar.ts` (ustar, with GNU's base-256 size for a part of 8 GiB or
+   more; streamed, each body exactly its declared size, no
    dependency), for 0044 to reuse. The archive holds `README.md` and `<backup>/manifest.json.enc` and every part as stored,
    the layout of the console's handover. The download is a form post (`POST /api/backups/:id/download` with the ticket), so
    the browser saves the file as it streams instead of holding it in memory; the answer has the exact `content-length`.

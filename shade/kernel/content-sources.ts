@@ -16,7 +16,20 @@ export type ContentSourceKind = (typeof CONTENT_SOURCE_KINDS)[number]
  */
 export const ContentSource = z.string().max(200).regex(/^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/)
 
-export const ContentSources = z.partialRecord(z.enum(CONTENT_SOURCE_KINDS), z.array(ContentSource).max(20))
+/**
+ * Whether a source may be added for `kind`: a script source names one host, never `*.` its subdomains. A wildcard can
+ * span a shared host (`*.github.io`, `*.workers.dev`) or a public suffix (`*.co.uk`), and so let anyone who can host
+ * there run script under the policy.
+ */
+const allowedFor = (kind: ContentSourceKind, source: string) => kind !== 'script' || !source.startsWith('https://*.')
+
+export const ContentSources = z.partialRecord(z.enum(CONTENT_SOURCE_KINDS), z.array(ContentSource).max(20)).superRefine((sources, ctx) => {
+  for (const kind of CONTENT_SOURCE_KINDS) {
+    for (const [index, source] of (sources[kind] ?? []).entries()) {
+      if (!allowedFor(kind, source)) ctx.addIssue({ code: 'custom', path: [kind, index], message: 'A script source names one host: no *. wildcard', params: { key: 'common.errors.scriptWildcard' } })
+    }
+  }
+})
 export type ContentSources = z.infer<typeof ContentSources>
 
 /** Several plugins' sources as one, without duplicates. */
@@ -35,7 +48,7 @@ export function mergeContentSources(all: readonly (ContentSources | undefined)[]
  * to `default-src` is added as `'self'` plus the sources. Sources that are not valid are skipped.
  */
 export function withContentSources(directives: [string, ...string[]][], sources: ContentSources): [string, ...string[]][] {
-  const valid = (kind: ContentSourceKind) => (sources[kind] ?? []).filter(source => ContentSource.safeParse(source).success)
+  const valid = (kind: ContentSourceKind) => (sources[kind] ?? []).filter(source => ContentSource.safeParse(source).success && allowedFor(kind, source))
   const out = directives.map(([name, ...values]): [string, ...string[]] => {
     const kind = CONTENT_SOURCE_KINDS.find(candidate => `${candidate}-src` === name)
     return [name, ...values, ...(kind ? valid(kind) : [])]
