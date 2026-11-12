@@ -27,6 +27,8 @@ registerPersonalData({
 registerPersonalData({
   key: 'user-account',
   label: 'privacy.kinds.userAccount',
+  // Deleting the account cascades to plugins' rows that refer to it: theirs are erased first (review F2).
+  accounts: true,
   find: async (ctx, email) => (await ctx.db.select({ name: users.name, email: users.email, emailVerified: users.emailVerified, createdAt: users.createdAt })
     .from(users).where(eq(users.email, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),

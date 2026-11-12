@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm'
 import { recordAudit } from '../../audit/server/index.ts'
 import { createVault } from '../../../kernel/vault.ts'
 import { hashPassword, verifyPassword } from './crypto.ts'
+import { endPasskeyAddition } from './passkey-addition.ts'
 import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
@@ -192,6 +193,8 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
       after: createAuthMiddleware(async (ctx) => {
         const userId = ctx.context.session?.user.id ?? ctx.context.newSession?.user.id
         if (ctx.path === '/passkey/verify-registration' && userId && !(ctx.context.returned instanceof Error)) {
+          // The password's leave is for one passkey (review F2).
+          if (ctx.context.session) await endPasskeyAddition(db, ctx.context.session.session.id)
           await audit(userId, 'team.security', 'Added a passkey')
         }
         if (ctx.path === '/passkey/update-passkey' && userId && !(ctx.context.returned instanceof Error)) {

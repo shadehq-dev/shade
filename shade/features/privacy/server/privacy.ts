@@ -36,6 +36,11 @@ export interface PersonalDataSource {
    */
   outsideDatabase?: boolean
   /**
+   * The source deletes the accounts themselves (core's user accounts): erased after every other source, so a plugin's
+   * rows that refer to an account, which go with it on delete cascade, are still found and counted by its own erase.
+   */
+  accounts?: boolean
+  /**
    * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
    * (`userReference`) must be listed in a source that erases, or the plugin does not load (decision 0011).
    */
@@ -199,37 +204,54 @@ export async function exportOwnPersonalData(ctx: ServiceContext, user: { email: 
  * 1. the sources kept outside the database (`outsideDatabase`, the client's services), outside any transaction: one
  *    that fails stops the erase here, with its reason;
  * 2. what is kept by account id, while the accounts with the address can still be found;
- * 3. the other sources.
+ * 3. the other sources, and last the accounts themselves (`accounts`), so plugins' rows that refer to one are erased
+ *    by their own source, not taken by the cascade unseen.
  * Each kind in the database is erased in its own transaction; what the law makes SHADE keep is counted, not deleted. One
- * audit entry with the counts, without the address.
+ * audit entry with the counts, without the address; one that fails partway records what went and the source that
+ * failed (`failed`), then throws.
  */
 export async function erasePersonalData(ctx: ServiceContext, input: PersonQuery): Promise<ErasedPersonalData> {
   assertCan(ctx.actor, 'settings.update')
   const { email } = parseInput(PersonQuery, input)
   const result: ErasedPersonalData = { deleted: {}, kept: {} }
   const ids = await accountIdsOf(ctx.db, email)
-  // What is kept outside the database goes first, outside any transaction: a failure stops the erase before anything
-  // here is deleted.
-  for (const source of personalDataSources()) {
-    if (!source.outsideDatabase || !source.erase) continue
-    const count = await source.erase(ctx, email, ids)
-    if (count) result.deleted[source.key] = count
-  }
-  // What is kept by account id next, while the accounts with the address can still be found.
-  for (const source of accountSources.values()) {
-    const count = ids.length ? await ctx.db.transaction(tx => source.erase(tx, ids)) : 0
-    if (count) result.deleted[source.key] = count
-  }
-  for (const source of personalDataSources()) {
-    if (source.outsideDatabase && source.erase) continue
-    if (source.erase) {
-      const erase = source.erase
-      const count = await inTransaction(ctx, txCtx => erase(txCtx, email, ids))
+  let current: string | undefined
+  try {
+    // What is kept outside the database goes first, outside any transaction: a failure stops the erase before anything
+    // here is deleted.
+    for (const source of personalDataSources()) {
+      if (!source.outsideDatabase || !source.erase) continue
+      current = source.key
+      const count = await source.erase(ctx, email, ids)
       if (count) result.deleted[source.key] = count
-    } else {
-      const kept = (await source.find(ctx, email, ids)).length
-      if (kept) result.kept[source.key] = kept
     }
+    // What is kept by account id next, while the accounts with the address can still be found.
+    for (const source of accountSources.values()) {
+      current = source.key
+      const count = ids.length ? await ctx.db.transaction(tx => source.erase(tx, ids)) : 0
+      if (count) result.deleted[source.key] = count
+    }
+    const inDatabase = personalDataSources().filter(source => !(source.outsideDatabase && source.erase))
+    for (const source of [...inDatabase.filter(one => !one.accounts), ...inDatabase.filter(one => one.accounts)]) {
+      current = source.key
+      if (source.erase) {
+        const erase = source.erase
+        const count = await inTransaction(ctx, txCtx => erase(txCtx, email, ids))
+        if (count) result.deleted[source.key] = count
+      } else {
+        const kept = (await source.find(ctx, email, ids)).length
+        if (kept) result.kept[source.key] = kept
+      }
+    }
+  } catch (error) {
+    // What went before the failure is gone for good: the audit log says so, and which source failed.
+    await recordAudit(ctx.db, ctx, {
+      action: 'privacy.erase',
+      targetType: 'person',
+      summary: 'Deleted part of the personal data of a person on their request: a source failed',
+      meta: { ...result, failed: current ?? null }
+    })
+    throw error
   }
   await recordAudit(ctx.db, ctx, {
     action: 'privacy.erase',

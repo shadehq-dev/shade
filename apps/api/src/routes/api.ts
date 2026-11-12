@@ -77,6 +77,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/account/two-factor/start', auth.startTwoFactorSetup)
     .post('/account/two-factor/confirm', auth.confirmTwoFactorSetup)
     .post('/account/two-factor/disable', auth.disableTwoFactorSetup)
+    .post('/account/passkeys/allow', auth.allowPasskey)
 
   // The team and API tokens.
   personal.get('/team', team.index)
@@ -349,7 +350,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/retention/preview', retention.preview)
     .post('/retention/run', retention.run)
 
-  api.post('/privacy/find', privacy.find)
+  // Session only (review F2): finding what is kept about a person is an export of their data, and erasing takes their
+  // user account with it; neither is for a token, as no bulk export is (decision 0006 point 12).
+  personal.post('/privacy/find', privacy.find)
     .post('/privacy/erase', privacy.erase)
 
   // The error log and security alerts (decision 0019). Plugins' admin parts that failed in an editor's browser

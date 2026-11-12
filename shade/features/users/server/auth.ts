@@ -77,7 +77,15 @@ export function userBetterAuth(options: UserAuthOptions) {
     }),
     user: {
       modelName: 'users',
-      deleteUser: { enabled: true }
+      deleteUser: {
+        enabled: true,
+        // What is kept by the account's id goes first, before Better Auth deletes anything (its sessions, password and
+        // account follow, with no transaction): plugins' kv for the user (decision 0018). An erase that fails stops the
+        // delete with the account whole, so nothing is left behind that its address no longer finds (review F2).
+        beforeDelete: async (user) => {
+          await eraseAccountData(options.db, [user.id])
+        }
+      }
     },
     // A session older than an hour cannot delete the account without the password (Better Auth's `freshAge`).
     session: { modelName: 'userSessions', expiresIn: USER_SESSION_TTL_SECONDS, updateAge: 60 * 60 * 24, freshAge: USER_FRESH_SECONDS },
@@ -156,8 +164,6 @@ export function userBetterAuth(options: UserAuthOptions) {
         delete: {
           // A user deleting their own account: in the audit log like an admin's delete (no address: it is gone).
           after: async (user) => {
-            // What is kept by the account's id goes with it: plugins' kv for the user (decision 0018).
-            await eraseAccountData(options.db, [user.id])
             await audit(user.id, 'users.delete', 'A user deleted their own account')
           }
         }

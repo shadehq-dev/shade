@@ -33,8 +33,8 @@ describe.skipIf(!TEST_DATABASE_URL)('passkey sign-in', () => {
   })
 
   /** The auth routes with a stand-in for Better Auth's handler, which counts what reaches it. */
-  function app() {
-    const auth = { handler: async () => (handled++, Response.json({ ok: true })) }
+  function app(session: unknown = null) {
+    const auth = { handler: async () => (handled++, Response.json({ ok: true })), api: { getSession: async () => session } }
     const runtime = { db: test.db, config: { APP_SECRET: 'x'.repeat(32) }, auth, redis } as unknown as Runtime
     const api = new Hono<AppEnv>()
       .use(async (c, next) => {
@@ -61,6 +61,15 @@ describe.skipIf(!TEST_DATABASE_URL)('passkey sign-in', () => {
     // Another IP, and the options step, have their own budgets.
     expect((await post(api, '/passkey/verify-authentication', '198.51.100.1')).status).toBe(200)
     expect((await post(api, '/passkey/generate-authenticate-options')).status).toBe(200)
+  })
+
+  it('starts adding a passkey only after the password gave this session leave (review F2)', async () => {
+    const api = app({ session: { id: 'session-1' }, user: { id: '00000000-0000-0000-0000-000000000001' } })
+    const refused = await post(api, '/passkey/generate-register-options')
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
+    expect((await post(api, '//Passkey/Generate-Register-Options/')).status).toBe(403)
+    expect(handled).toBe(0)
   })
 
   it('does not count the passkey endpoints that need a session', async () => {

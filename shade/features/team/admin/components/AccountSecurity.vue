@@ -87,6 +87,9 @@ async function copyBackupCodes() {
 
 const keys = ref<Passkey[]>([])
 const newKeyName = ref('')
+/** The password, asked before a passkey is added (a session alone is not enough, review F2). */
+const keyPassword = ref('')
+const keyPasswordError = ref<string>()
 const adding = ref(false)
 
 async function loadKeys() {
@@ -95,7 +98,15 @@ async function loadKeys() {
 
 async function addKey() {
   adding.value = true
+  keyPasswordError.value = undefined
   try {
+    try {
+      await $fetch('/api/account/passkeys/allow', { method: 'POST', body: { password: keyPassword.value } })
+    } catch (error) {
+      keyPasswordError.value = apiFormErrors(error)[0]?.message ?? apiErrorMessage(error)
+      return
+    }
+    keyPassword.value = ''
     const failed = await passkeys.add(newKeyName.value.trim() || t('team.security.defaultPasskeyName'))
     if (failed) {
       toast.add({ title: t('team.security.passkeyAddFailed'), description: failed, color: 'error' })
@@ -314,6 +325,17 @@ onMounted(async () => {
           :aria-label="t('team.security.passkeyName')"
           class="min-w-48 flex-1"
         />
+        <UFormField :error="keyPasswordError" class="min-w-48 flex-1">
+          <UInput
+            v-model="keyPassword"
+            type="password"
+            autocomplete="current-password"
+            required
+            :placeholder="t('team.security.passkeyPassword')"
+            :aria-label="t('team.security.passkeyPassword')"
+            class="w-full"
+          />
+        </UFormField>
         <UButton
           type="submit"
           icon="i-lucide-plus"

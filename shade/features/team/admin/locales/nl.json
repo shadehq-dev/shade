@@ -112,7 +112,8 @@
       "ownRole": "Je kunt je eigen rol niet wijzigen.",
       "customRole": "Eigen rol",
       "customRoleHelp": "De acties ervan vervangen de standaardrechten van een redacteur. Beheer rollen op de pagina Rollen.",
-      "editorDefaults": "Standaard redacteur"
+      "editorDefaults": "Standaard redacteur",
+      "inviteNotSent": "{email} is toegevoegd, maar de uitnodiging kon niet worden verstuurd. Stuur hem opnieuw vanuit de teamlijst."
     },
     "passwordModal": {
       "title": "Wachtwoord instellen voor {name}",
@@ -219,7 +220,8 @@
       "passkeyRemoveFailed": "Passkey verwijderen is niet gelukt",
       "renamePasskey": "{name} hernoemen",
       "passkeyName": "Naam van de passkey",
-      "passkeyRenameFailed": "De passkey kon niet worden hernoemd"
+      "passkeyRenameFailed": "De passkey kon niet worden hernoemd",
+      "passkeyPassword": "Wachtwoord voor de nieuwe passkey"
     },
     "forgot": {
       "title": "Wachtwoord vergeten",
@@ -300,7 +302,9 @@
       "automationOwnerOnly": "Een automatiseringstoken werkt namens het teamlid dat het maakt",
       "automationNeedsExpiry": "Een automatiseringstoken heeft een vervaldatum nodig",
       "chooseAction": "Kies minstens één actie",
-      "actionsOnlyAutomation": "Alleen automatiseringstokens hebben acties"
+      "actionsOnlyAutomation": "Alleen automatiseringstokens hebben acties",
+      "passkeyNeedsPassword": "Bevestig je wachtwoord voordat je een passkey toevoegt",
+      "invitationNotSent": "De uitnodiging kon niet worden verstuurd: probeer het zo nog eens"
     }
   }
 }

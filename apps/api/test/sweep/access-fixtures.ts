@@ -110,6 +110,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/account/password': { body: { currentPassword: WRONG_PASSWORD, newPassword: 'another-long-password' } },
   'POST /api/account/two-factor/confirm': { body: { code: '000000' } },
   'POST /api/account/two-factor/disable': { body: { password: WRONG_PASSWORD } },
+  'POST /api/account/passkeys/allow': { body: { password: WRONG_PASSWORD } },
   'POST /api/account/two-factor/start': { body: { password: WRONG_PASSWORD } },
   'POST /api/ai-changes/:versionId/revert': { query: { collection: POSTS } },
   'POST /api/auth/confirm-email': { body: { token: 'x'.repeat(32) } },

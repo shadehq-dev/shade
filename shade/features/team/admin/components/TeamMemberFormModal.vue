@@ -30,6 +30,7 @@ const saving = ref(false)
 const errorMessage = ref<string>()
 
 const { t } = useI18n()
+const toast = useToast()
 
 const customRoleItems = computed(() => [{ label: t('team.form.editorDefaults'), value: DEFAULTS }, ...customRoles.value.map(role => ({ label: role.name, value: role.key }))])
 
@@ -63,7 +64,9 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
     else delete body.invite
     const user = props.user
       ? await $fetch<TeamMember>(`/api/team/${props.user.id}`, { method: 'PATCH', body })
-      : await $fetch<TeamMember>('/api/team', { method: 'POST', body })
+      : await $fetch<TeamMember & { invitationSent?: false }>('/api/team', { method: 'POST', body })
+    // Created, but the invitation did not go: say so, and where to send it again (review F2).
+    if ('invitationSent' in user && user.invitationSent === false) toast.add({ title: t('team.form.inviteNotSent', { email: user.email }), color: 'warning' })
     emit('saved', user)
     open.value = false
   } catch (error) {

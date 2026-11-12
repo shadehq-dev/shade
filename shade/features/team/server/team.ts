@@ -7,7 +7,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
 import type { Paginated } from '../../../kernel/common.ts'
-import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, ilike, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
@@ -18,11 +18,13 @@ import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNu
 import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
-import { sendInvitation } from './password-links.ts'
+import { forgetPasswordLinks, sendInvitation } from './password-links.ts'
 import { credential, setPasswordOf } from './passwords.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
-import { apiTokens, authAccounts, authSessions, authTwoFactors } from './team.sql.ts'
+import { apiTokens, authAccounts, authSessions, authTwoFactors, authVerifications } from './team.sql.ts'
+import { currentSessionId } from './confirm-identity.ts'
+import { endPasskeyAddition, PASSKEY_ADDITION_MS, passkeyAdditionOf } from './passkey-addition.ts'
 import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /** API tokens record `last_used_at` at most this often. */
@@ -188,6 +190,43 @@ async function signInFailed(ctx: ServiceContext, attempt: { email: string | null
 const passwordError = (error: AuthRefusal) => (error.body as { code?: string } | undefined)?.code === 'INVALID_PASSWORD'
   ? validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'Password is incorrect', key: 'team.errors.passwordWrong' }])
   : unauthorized()
+
+/**
+ * Lets this session add a passkey for the next five minutes, confirmed with the password (review F2). A passkey signs
+ * in without the password or a code, so a session alone, a stolen cookie, is not enough to add one; this asks what
+ * turning two-factor on asks. VALIDATION on `password` when it is wrong; UNAUTHORIZED without the member's session.
+ */
+export async function allowPasskeyAddition(ctx: ServiceContext, auth: TeamAuth, input: PasswordConfirmInput, headers: Headers): Promise<{ ok: true }> {
+  assertInPerson(ctx.actor)
+  const { password } = parseInput(PasswordConfirmInput, input)
+  const sessionId = await currentSessionId(ctx, auth, headers)
+  try {
+    await auth.api.verifyPassword({ body: { password }, headers })
+  } catch (error) {
+    if (isAuthRefusal(error)) throw passwordError(error)
+    throw error
+  }
+  await ctx.db.transaction(async (tx) => {
+    await endPasskeyAddition(tx, sessionId)
+    await tx.insert(authVerifications).values({ identifier: passkeyAdditionOf(sessionId), value: ctx.actor!.id, expiresAt: new Date(Date.now() + PASSKEY_ADDITION_MS) })
+  })
+  return { ok: true }
+}
+
+/**
+ * Refuses to start adding a passkey (Better Auth's `/passkey/generate-register-options`) without the leave
+ * `allowPasskeyAddition` gave this session (FORBIDDEN). Without a session Better Auth refuses on its own.
+ */
+export async function assertPasskeyAdditionAllowed(db: DbOrTx, auth: TeamAuth, headers: Headers): Promise<void> {
+  const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
+  if (!session) return
+  const [ticket] = await db.select({ id: authVerifications.id }).from(authVerifications).where(and(
+    eq(authVerifications.identifier, passkeyAdditionOf(session.session.id)),
+    eq(authVerifications.value, session.user.id),
+    gt(authVerifications.expiresAt, new Date())
+  ))
+  if (!ticket) throw forbidden({ key: 'team.errors.passkeyNeedsPassword' }, 'Confirm your password before adding a passkey')
+}
 
 /**
  * Starts two-factor for the signed-in editor, confirmed with their password: returns the `otpauth://` link (shown as
@@ -430,9 +469,11 @@ export async function listTeamMembers(ctx: ServiceContext, query: z.input<typeof
  *   sets one via `changePassword`.
  * - Audits `team.manage` "Created user <email> (<role>)". Never puts the password in meta.
  * - `invite` (decision 16): emails the invitation right after creating (`sendInvitation`). Only for a user without a
- *   password who is not an AI user (VALIDATION); CONFLICT before anything is created when email is not set up.
+ *   password who is not an AI user (VALIDATION); CONFLICT before anything is created when email is not set up. The
+ *   member is created either way: an invitation that could not be sent answers `invitationSent: false` (review F2), to
+ *   be sent again from the team list, never an error for a member that exists.
  */
-export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMemberInput): Promise<TeamMember> {
+export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMemberInput): Promise<TeamMember & { invitationSent?: false }> {
   assertCan(ctx.actor, 'team.manage')
   const { email, name, role, password, invite, customRole } = parseInput(CreateTeamMemberInput, input)
   if (customRole) await checkCustomRole(ctx.db, role, customRole)
@@ -468,7 +509,14 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
     if (isUniqueViolation(error, 'team_members_email_unique')) throw duplicateEmail()
     throw error
   }
-  if (invite) await sendInvitation(ctx, user.id)
+  if (invite) {
+    try {
+      await sendInvitation(ctx, user.id)
+    } catch (error) {
+      ctx.log.warn(`the invitation of team member ${user.id} could not be sent`, { error })
+      return { ...user, invitationSent: false }
+    }
+  }
   return user
 }
 
@@ -530,6 +578,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
       }
 
+      // A link sent to the old address no longer sets the password (review F2).
+      if (diff.email) await forgetPasswordLinks(tx, userId)
       const becameAi = after.role === 'ai' && before.role !== 'ai'
       if (deactivated || becameAi) await tx.delete(authSessions).where(eq(authSessions.userId, userId))
       if (becameAi) await tx.delete(authAccounts).where(credential(userId))
@@ -625,7 +675,10 @@ export async function changePassword(
       throw error
     }
   } else {
-    await ctx.db.transaction(tx => setPasswordOf(tx, targetId, newPassword))
+    await ctx.db.transaction(async (tx) => {
+      await setPasswordOf(tx, targetId, newPassword)
+      await forgetPasswordLinks(tx, targetId)
+    })
   }
   await recordAudit(ctx.db, ctx, {
     action: 'team.password',

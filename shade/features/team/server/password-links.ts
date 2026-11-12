@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, like } from 'drizzle-orm'
 import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, normalizeUuid } from '../../../kernel/service-helpers.ts'
@@ -88,7 +89,8 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
 
 /**
  * Emails an invitation: a link to choose a password, valid for seven days. Permission `team.manage`. Not for AI
- * users or inactive users (VALIDATION); CONFLICT when email is not set up. Audited.
+ * users or inactive users (VALIDATION); CONFLICT when email is not set up, and when the mail did not go (a link mail
+ * is never kept to try again). Audited once it went.
  */
 export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{ ok: true }> {
   assertCan(ctx.actor, 'team.manage')
@@ -99,9 +101,18 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
   const url = await issueLink(ctx, user.id, INVITE_MS)
   const { words, siteName } = await wordsFor(ctx, user.locale)
-  await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [user.email], subject: words.inviteSubject(siteName), text: words.invite(user.name, siteName, url).join('\n') }, { source: 'invitation', link: true })
+  const result = await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [user.email], subject: words.inviteSubject(siteName), text: words.invite(user.name, siteName, url).join('\n') }, { source: 'invitation', link: true })
+  if (!result.sent.length) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
   await recordAudit(ctx.db, ctx, { action: 'team.manage', targetType: 'team-member', targetId: user.id, summary: `Invited ${user.email}` })
   return { ok: true }
+}
+
+/**
+ * Forgets a member's password links (invitations and resets), in the caller's transaction: once their address changed,
+ * a link sent to the old mailbox must not set the password (review F2), nor once an admin set it.
+ */
+export async function forgetPasswordLinks(tx: DbOrTx, userId: string): Promise<void> {
+  await tx.delete(authVerifications).where(and(like(authVerifications.identifier, `${PREFIX}%`), eq(authVerifications.value, userId)))
 }
 
 /**
@@ -183,6 +194,7 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
         .where(and(like(authVerifications.identifier, `${EMAIL_PREFIX}%`), like(authVerifications.value, `%"userId":"${user.id}"%`)))
         .returning({ id: authVerifications.id })
       if (!removed.some(row => row.id === link.id)) throw invalid()
+      await forgetPasswordLinks(tx, user.id)
       await tx.update(teamMembers).set({ email, emailVerified: true }).where(eq(teamMembers.id, user.id))
       await recordAudit(tx, { actor: { id: user.id, role: user.role, name: user.name }, via: ctx.via }, { action: 'team.update', targetType: 'team-member', targetId: user.id, summary: `Changed their email from ${user.email} to ${email}`, meta: { from: user.email, to: email } })
     })

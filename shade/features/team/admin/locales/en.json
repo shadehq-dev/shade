@@ -112,7 +112,8 @@
       "ownRole": "You cannot change your own role.",
       "customRole": "Custom role",
       "customRoleHelp": "Its actions replace the editor defaults. Manage roles on the Roles page.",
-      "editorDefaults": "Editor defaults"
+      "editorDefaults": "Editor defaults",
+      "inviteNotSent": "{email} was added, but the invitation could not be sent. Send it again from the team list."
     },
     "passwordModal": {
       "title": "Set password for {name}",
@@ -219,7 +220,8 @@
       "passkeyRemoveFailed": "Could not remove the passkey",
       "renamePasskey": "Rename {name}",
       "passkeyName": "Passkey name",
-      "passkeyRenameFailed": "Could not rename the passkey"
+      "passkeyRenameFailed": "Could not rename the passkey",
+      "passkeyPassword": "Password for the new passkey"
     },
     "forgot": {
       "title": "Forgot your password",
@@ -300,7 +302,9 @@
       "automationOwnerOnly": "An automation token acts as the team member who makes it",
       "automationNeedsExpiry": "An automation token needs an expiry date",
       "chooseAction": "Choose at least one action",
-      "actionsOnlyAutomation": "Only automation tokens have actions"
+      "actionsOnlyAutomation": "Only automation tokens have actions",
+      "passkeyNeedsPassword": "Confirm your password before adding a passkey",
+      "invitationNotSent": "The invitation could not be sent: try again in a moment"
     }
   }
 }

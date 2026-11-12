@@ -280,6 +280,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   requestEmailChange: signedIn(),
   setOwnLocale: signedIn(),
   startTwoFactor: signedIn(),
+  allowPasskeyAddition: signedIn(),
+  assertPasskeyAdditionAllowed: internal('the API check before Better Auth starts a passkey registration: reads the leave allowPasskeyAddition gave the session after the password (review F2)'),
   updateOwnProfile: signedIn(),
 
   // Refused for their own reasons.
@@ -388,6 +390,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   createUserAuth: internal(SERVER_START),
   failedWebhooksOf: internal('the failed webhook events of a plugin, counted for its health inside `listPluginHealth`, which checked already (decision 0010 point 23)'),
   rebuildFrontends: internal('the rebuild trigger calls it with each rebuild, after the rebuild\'s own check'),
+  forgetPasswordLinks: internal('called in the transaction of a service that checked already: an address change or an admin setting the password (review F2)'),
   eraseAccountData: internal('called in the transaction that deletes an account, by a service that checked already (decision 0018)'),
   finishIdempotent: internal(PROTECTION),
   findMediaTypes: internal('the type of each media library file named, read by a json field\'s check when an entry is saved by a service that checked already (decision 0005); types only'),
