@@ -138,7 +138,7 @@ What [Signing in (team)](https://docs.shadehq.dev/guide/users-and-security/sign-
 - **Better Auth within bounds** (decision 0006): only `team/server/auth.ts`, `users/server/auth.ts` and the
   admin's `team/admin/composables/usePasskeys.ts` import Better Auth. The team's instance loads `two-factor`,
   `passkey` and SHADE's `shade-sign-in`; the users' none. `better-auth` and `@better-auth/passkey` are pinned to
-  exactly 1.7.17 (`shade/package.json`). `pnpm advisories:better-auth` (`scripts/better-auth-advisories.mjs`) reads
+  exactly 1.7.18 (`shade/package.json`). `pnpm advisories:better-auth` (`scripts/better-auth-advisories.mjs`) reads
   Better Auth's advisories on GitHub (the repository's and the Advisory Database's) for every Better Auth package in
   the lockfile and fails on one that covers an installed version and is not named in 0006 (`GITHUB_TOKEN` optional,
   for GitHub's rate limit). An advisory that names no package (no `vulnerabilities`, or a package without a name)
@@ -375,7 +375,7 @@ Facts the guide used to give, kept here for developers.
 - Better Auth within bounds (decision 0006): SHADE never uses Better Auth's OIDC provider, MCP or device authorisation
   plugins (where most of Better Auth's 2026 security advisories were), nor social sign-in, its session cookie cache,
   secondary storage, account linking, changing an address, or rate-limit records in the database; a test fails when one
-  of these is switched on without a review. The version is pinned exactly (1.7.17). Sign-in attempts are limited by
+  of these is switched on without a review. The version is pinned exactly (1.7.18). Sign-in attempts are limited by
   SHADE itself before Better Auth sees them.
 - Password hashes: scrypt, the format SHADE used before Better Auth, so older hashes still verify:
   `scrypt$N=131072,r=8,p=1$<salt base64>$<hash base64>` (16-byte random salt, 32-byte key, constant-time comparison).

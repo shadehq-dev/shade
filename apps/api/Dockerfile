@@ -11,7 +11,7 @@
 # The base is pinned to a digest, so every build of a version is the same image (decision 0002); to take Node's
 # patches, look up the tag's digest (`docker buildx imagetools inspect node:26-bookworm-slim`) and update both lines.
 
-FROM node:26-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9 AS build
+FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS build
 WORKDIR /repo
 COPY . .
 # Node 26's image has no corepack: pnpm comes from npm, at the version in package.json's `packageManager`.
@@ -29,7 +29,7 @@ RUN pnpm --filter @shadestack/admin build \
  && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
  && (cd /out/app && npm install --omit=dev --no-audit --no-fund)
 
-FROM node:26-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9 AS runtime
+FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS runtime
 # The PostgreSQL client tools the built-in backups run (`pg_dump`, decision 0035): the major version of the database
 # the deployment template runs (18). `pg_dump` refuses a server newer than itself, and Debian bookworm carries 15, so the
 # client comes from PostgreSQL's own apt repository (apt.postgresql.org), whose signing key is checked against its
