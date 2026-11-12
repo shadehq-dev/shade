@@ -205,4 +205,24 @@ describe('renderDrizzleSchema', () => {
   it('is deterministic (same input, byte-identical output)', () => {
     expect(builtins()).toBe(builtins())
   })
+
+  // A text value with a quote, a backtick, a placeholder and a backslash: none of them may break out of the SQL or the file.
+  const TRICKY = 'it\'s `' + '${x}` \\'
+
+  it('writes a partial index for an index with where: one default per kind', () => {
+    const parts = collection([
+      { kind: 'select', name: 'kind', label: 'Kind', options: [{ label: 'Header', value: 'header' }, { label: 'Footer', value: 'footer' }] },
+      { kind: 'toggle', name: 'default', label: 'Default' },
+      { kind: 'text', name: 'note', label: 'Note' }
+    ], { indexes: [{ fields: ['kind'], unique: true, where: { default: true } }, { fields: ['note'], where: { kind: TRICKY } }] })
+    expect(planCollection(parts).main.indexes.slice(0, 2)).toEqual([
+      { name: 'things_kind_when_default_unique', columns: ['kind'], unique: true, where: [{ column: 'default', value: true }] },
+      { name: 'things_note_when_kind_idx', columns: ['note'], unique: false, where: [{ column: 'kind', value: TRICKY }] }
+    ])
+    const file = renderDrizzleSchema([planCollection(parts)], { for: 'plugin' })
+    expect(file).toContain(`import { sql } from 'drizzle-orm'`)
+    expect(file).toContain('uniqueIndex(\'things_kind_when_default_unique\').on(t.kind).where(sql`' + '${t.default} = true`)')
+    // Text is quoted for SQL, then escaped for the template literal it is written into.
+    expect(file).toContain('index(\'things_note_when_kind_idx\').on(t.note).where(sql`' + '${t.kind} = ' + '\'it\'\'s \\`\\${x}\\` \\\\\'' + '`)')
+  })
 })

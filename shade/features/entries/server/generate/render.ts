@@ -169,7 +169,12 @@ function renderTable(plan: CollectionPlan, table: TablePlan, used: Used): string
   for (const index of table.indexes) {
     const builder = index.unique ? 'uniqueIndex' : 'index'
     used.pgCore.add(builder)
-    extras.push(`${builder}(${quote(index.name)}).on(${index.columns.map(column => `t.${camel(column)}`).join(', ')})`)
+    let line = `${builder}(${quote(index.name)}).on(${index.columns.map(column => `t.${camel(column)}`).join(', ')})`
+    if (index.where?.length) {
+      used.sql = true
+      line += `.where(sql\`${index.where.map(part => `\${t.${camel(part.column)}} = ${sqlLiteral(part.value)}`).join(' and ')}\`)`
+    }
+    extras.push(line)
   }
 
   for (const column of data) {
@@ -229,6 +234,16 @@ function builder(name: string, type: ColumnType, used: Used): string {
     default:
       return `${kind}(${quote(name)})`
   }
+}
+
+/**
+ * A partial index's value as SQL inside the generated `sql` template: on/off and numbers as they are, text quoted for
+ * SQL (`''`), then escaped for the template literal it is written into (`\`, a backtick, `${`).
+ */
+function sqlLiteral(value: string | number | boolean): string {
+  if (typeof value !== 'string') return String(value)
+  const quoted = `'${value.replace(/'/g, '\'\'')}'`
+  return quoted.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')
 }
 
 /** Plan defaults are raw SQL; the generated schema uses Drizzle's JS defaults. */

@@ -48,6 +48,8 @@ export interface IndexPlan {
   name: string
   columns: string[]
   unique: boolean
+  /** A partial index: only rows whose columns hold these values (a collection's `indexes[].where`). */
+  where?: { column: string, value: string | number | boolean }[]
 }
 
 export interface TablePlan {

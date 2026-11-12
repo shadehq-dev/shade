@@ -39,7 +39,9 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   main table (working copy), `<slug>_versions`, child, join and `_locales` tables. A main table with drafts holds
   `<slug>_published_version` (`publishedVersionCheck`, `collection-columns.sql.ts`): a published entry always has its
   published version, so that version can't be deleted from under it either (migration 0045; test
-  `shade/test/migrations/published-version-migration.test.ts`). See
+  `shade/test/migrations/published-version-migration.test.ts`). A collection's `indexes` may take `where`: a partial
+  index over the rows whose top-level scalar fields hold those values
+  (`shade/test/features/entries/server/generate/plan.test.ts`). See
   [Collections](https://docs.shadehq.dev/developers/collections).
 - **Admin API** (`apps/api/src/http/controllers/collections.ts`, under `/api/collections`):
   - `GET /:slug` and `POST /:slug`
