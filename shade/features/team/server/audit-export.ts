@@ -6,6 +6,7 @@ import { conflict, forbidden, notFound, parseInput, ShadeError, validation } fro
 import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
+import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
 import { earliestAuditDay, recordAudit, writeAuditExport } from '../../audit/server/index.ts'
 import { AuditExportInput, ConfirmAuditExportInput, type AuditExportFormat, type AuditExportFactors, type AuditExportQuery, type AuditExportResult } from '../../audit/shared/index.ts'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
@@ -49,7 +50,7 @@ interface Ticket {
   query: AuditExportQuery
 }
 
-const ticketKey = (ticket: string) => `audit:export-ticket:${createHash('sha256').update(ticket).digest('hex')}`
+const tickets = oneTimeTickets<Ticket>('audit:export-ticket', AUDIT_EXPORT_TICKET_TTL_MS)
 
 /** What an export started with a ticket holds, kept for the admin and session that started it. */
 interface StoredResult extends AuditExportResult {
@@ -99,9 +100,7 @@ export async function confirmAuditExport(ctx: ServiceContext, identity: ExportId
   if (!confirmed) {
     throw validation({ key: 'common.errors.signInAgain' }, 'Sign in again: the password or the second factor is not right', [{ path: 'password', message: 'The password or the second factor is not right', key: 'common.errors.passwordOrFactor' }])
   }
-  const ticket = randomBytes(32).toString('base64url')
-  await ctx.cache.set(ticketKey(ticket), { memberId, sessionId: confirmed.sessionId, format, query } satisfies Ticket, AUDIT_EXPORT_TICKET_TTL_MS)
-  return { ticket, expiresAt: new Date(Date.now() + AUDIT_EXPORT_TICKET_TTL_MS).toISOString() }
+  return tickets.issue(ctx.cache, { memberId, sessionId: confirmed.sessionId, format, query })
 }
 
 /** What the API streams to the browser. */
@@ -131,7 +130,7 @@ export async function startAuditExport(ctx: ServiceContext, identity: ExportIden
   const { ticket } = parseInput(AuditExportInput, input)
   if (!ctx.cache || !ctx.leases) throw new Error('startAuditExport needs the cache and leases ports on the context')
   const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)
-  const bound = await ctx.cache.take<Ticket>(ticketKey(ticket))
+  const bound = await tickets.take(ctx.cache, ticket)
   if (!bound || bound.memberId !== ctx.actor.id || bound.sessionId !== sessionId) {
     throw forbidden({ key: 'audit.export.errors.confirmationLapsed' }, 'Sign in again to export: that confirmation was used, has expired, or is for another session')
   }
@@ -164,7 +163,7 @@ export async function startAuditExport(ctx: ServiceContext, identity: ExportIden
       filename,
       contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8',
       ...file,
-      body: guarded(body, () => {
+      body: whenStreamEnds(body, () => {
         opened.close()
         stop.abort()
       })
@@ -218,15 +217,6 @@ async function* checked(body: AsyncIterable<Uint8Array>, sha256: string): AsyncI
     yield chunk
   }
   if (hash.digest('hex') !== sha256) throw new Error('The audit log export changed while it streamed')
-}
-
-/** Calls `done` when the stream ends, fails or is dropped by the browser. */
-async function* guarded(body: AsyncIterable<Uint8Array>, done: () => void): AsyncIterable<Uint8Array> {
-  try {
-    yield* body
-  } finally {
-    done()
-  }
 }
 
 const WORDS = {

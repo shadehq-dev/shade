@@ -1,10 +1,11 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { openSnapshot, type Snapshot } from '../../../kernel/db/snapshot.ts'
 import { conflict, forbidden, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
 import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
+import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
@@ -49,7 +50,7 @@ interface Ticket {
   sessionId: string
 }
 
-const ticketKey = (ticket: string) => `instance:export-ticket:${createHash('sha256').update(ticket).digest('hex')}`
+const tickets = oneTimeTickets<Ticket>('instance:export-ticket', INSTANCE_EXPORT_TICKET_TTL_MS)
 
 /** The admin's own second factors, for the dialog. Permission: `instance.export`. */
 export async function instanceExportFactors(ctx: ServiceContext): Promise<InstanceExportFactors> {
@@ -91,9 +92,7 @@ export async function confirmInstanceExport(ctx: ServiceContext, identity: Insta
   if (!confirmed) {
     throw validation({ key: 'common.errors.signInAgain' }, 'Sign in again: the password or the second factor is not right', [{ path: 'password', message: 'The password or the second factor is not right', key: 'common.errors.passwordOrFactor' }])
   }
-  const ticket = randomBytes(32).toString('base64url')
-  await ctx.cache.set(ticketKey(ticket), { memberId, sessionId: confirmed.sessionId } satisfies Ticket, INSTANCE_EXPORT_TICKET_TTL_MS)
-  return { ticket, expiresAt: new Date(Date.now() + INSTANCE_EXPORT_TICKET_TTL_MS).toISOString() }
+  return tickets.issue(ctx.cache, { memberId, sessionId: confirmed.sessionId })
 }
 
 /** What the API streams to the browser. */
@@ -135,7 +134,7 @@ export async function startInstanceExport(ctx: ServiceContext, identity: Instanc
   const { ticket } = parseInput(InstanceExportInput, input)
   if (!ctx.cache || !ctx.leases) throw new Error('startInstanceExport needs the cache and leases ports on the context')
   const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)
-  const bound = await ctx.cache.take<Ticket>(ticketKey(ticket))
+  const bound = await tickets.take(ctx.cache, ticket)
   if (!bound || bound.memberId !== ctx.actor.id || bound.sessionId !== sessionId) {
     throw forbidden({ key: 'instanceExport.errors.confirmationLapsed' }, 'Sign in again to export: that confirmation was used, has expired, or is for another session')
   }
@@ -187,7 +186,7 @@ export async function startInstanceExport(ctx: ServiceContext, identity: Instanc
     return {
       filename: `${hostOf(address)}-export-${today}.tar`,
       bytes,
-      body: guarded(streamExport(write, plan, readme, manifestOf, manifestBytes), () => {
+      body: whenStreamEnds(streamExport(write, plan, readme, manifestOf, manifestBytes), () => {
         opened.close()
         stop.abort()
       })
@@ -261,15 +260,6 @@ history of entries. The encrypted backup holds what an instance needs to come ba
 
 Docs: https://docs.shadehq.dev/guide/users-and-security/exporting
 `
-}
-
-/** Calls `done` when the stream ends, fails or is dropped by the browser. */
-async function* guarded(body: AsyncIterable<Uint8Array>, done: () => void): AsyncIterable<Uint8Array> {
-  try {
-    yield* body
-  } finally {
-    done()
-  }
 }
 
 const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`
