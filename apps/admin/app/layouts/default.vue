@@ -106,7 +106,10 @@ const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
   ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
 })
 /** A plugin's own title (`<camelName>.plugin.title` in its admin texts), else its name. */
-const titleOf = (plugin: string) => textOf(`${plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`)
+const titleOf = (plugin: string) => {
+  const key = `${plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`
+  return te(key) ? t(key) : plugin
+}
 
 // Collections from the content model and modules, grouped by `admin.group` (phase 09).
 // Computed so the label of the ungrouped collections follows the admin language.
