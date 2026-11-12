@@ -177,3 +177,21 @@ test('shows a wide logo whole in its tile, and remembers the tile size', async (
   await expect(page.getByRole('group', { name: 'Tile size' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Show as a grid' }).click()
 })
+
+test('says where an image is used could not be loaded, instead of "Not used anywhere" (codebase review F7)', async ({ page }) => {
+  let fail = true
+  await page.route('**/api/media/*/usage', route => (fail ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
+  await page.goto('/media')
+  // A name of its own: other tests upload sky.png too.
+  await page.locator('input[type="file"]').setInputFiles({ name: 'usage-check.png', mimeType: 'image/png', buffer: readFileSync('fixtures/sky.png') })
+  await page.getByRole('button', { name: 'No alt usage-check.png' }).click()
+  const detail = page.getByRole('dialog', { name: 'usage-check.png' })
+  const alert = detail.getByRole('alert').filter({ hasText: 'This could not be loaded.' })
+  await expect(alert).toBeVisible()
+  await expect(detail.getByText('Not used anywhere.')).toHaveCount(0)
+
+  fail = false
+  await alert.getByRole('button', { name: 'Try again' }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(detail.getByText('Not used anywhere.')).toBeVisible()
+})

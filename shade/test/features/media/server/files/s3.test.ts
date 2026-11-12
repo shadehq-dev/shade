@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useBreakers } from '../../../../../kernel/breaker.ts'
-import { createS3Files } from '../../../../../features/media/server/files/s3.ts'
+import { createS3Files, putTimeoutMs } from '../../../../../features/media/server/files/s3.ts'
 import { createS3Objects } from '../../../../../features/media/server/files/s3-objects.ts'
 import { signS3Request } from '../../../../../features/media/server/files/s3-signing.ts'
 
@@ -172,6 +172,12 @@ describe('S3 storage', () => {
     expect(s3.requests).toHaveLength(15)
     // Backups keep a breaker of their own on the same host.
     await expect(createS3Files({ ...options, owner: 'backups', forcePathStyle: true, fetch: s3.fetch }).exists('media/x.png')).resolves.toBe(false)
+  })
+
+  it('gives an upload time that grows with its size, so a 100 MB video fits on a slow line (codebase review F7)', () => {
+    expect(putTimeoutMs(1024)).toBe(30_000)
+    expect(putTimeoutMs(100 * 1024 * 1024)).toBeGreaterThanOrEqual(120_000)
+    expect(putTimeoutMs(10 * 1024 * 1024 * 1024)).toBe(5 * 60_000)
   })
 
   it('refuses unsafe keys and reports S3 errors without credentials', async () => {

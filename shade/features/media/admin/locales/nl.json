@@ -132,6 +132,8 @@
       "aiClientsAltOnly": "AI-clients mogen alleen de alt-tekst wijzigen",
       "atMostIds": "Hoogstens 100 id's",
       "cropTooSmall": "Kies een deel van de afbeelding van minstens 10 pixels per zijde",
+      "cropOutside": "Kies een deel binnen de afbeelding",
+      "changedMeanwhile": "Iemand anders heeft dit bestand net gewijzigd. Laad opnieuw en probeer het nog eens.",
       "invalidStorageKey": "Ongeldige opslagsleutel",
       "notFound": "Mediabestand niet gevonden",
       "cropImagesOnly": "Alleen foto's en afbeeldingen kunnen worden bijgesneden (geen pdf's, gifs of SVG's)",

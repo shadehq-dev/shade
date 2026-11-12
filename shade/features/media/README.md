@@ -51,7 +51,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `GET /api/media/:id/usage`
   - `GET /api/v1/content/media?ids=…&locale=…` (read token, max 100 ids; `getPublicMedia` in
     `shade/features/publishing/server/public.ts`)
-  - `GET /uploads/*` (local driver only; `apps/api/src/http/controllers/uploads.ts`; SVGs with `SVG_CSP`)
+  - `GET /uploads/*` (local driver only; `apps/api/src/http/middleware/uploads.ts`; SVGs with `SVG_CSP`)
 - **Audit** actions `media.upload`, `media.update` (with alt before/after), `media.delete`. **Hook**
   `onMediaUpload` runs after an upload is committed. Updates may call `ctx.rebuild.request`.
 - **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.
@@ -67,7 +67,10 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - `shade/test/features/media/server/media.test.ts` (Postgres integration): upload with sniffed type, stripped metadata
   and variants; refusal of disallowed files whatever they claim; PDFs as documents; list filters; AI may only
   change alt text; alt text per language; usage (fields, trees, settings, published-only), delete guard and
-  rebuild on live changes; delete removes every stored file.
+  rebuild on live changes; delete removes every stored file; a replace racing a delete or another replace, a replace
+  whose old files the storage keeps (in `media_orphans`), a replace past the storage limit, the half of an odd-width
+  image, an animated WebP refused, public media by an upper-case id, a cleaned rename, and a delete waiting for a save
+  that holds the item.
 - `shade/test/features/media/server/svg.test.ts`: the SVG corpus: Figma, Illustrator (current and legacy), Sketch and a
   hand-written logo pass with their sizes; over a hundred hostile files are refused for their reason (scripts in any
   case or prefix, event attributes, foreignObject, embedded documents, outside links, `url()` and `@import`,
@@ -85,7 +88,6 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   `SHADE_TEST_S3_ENDPOINT` is set (not in CI).
 - `packages/astro/test/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
   a missing file fails the build.
-- `shade/test/features/media/server/media.test.ts`: alt text per language.
 - `e2e/tests/media.spec.ts` (Playwright): upload an image and set alt text in two languages; upload a PDF,
   filter on *Documents (PDF)* and see it kept as a document.
 - `media.test.ts` also: *Missing alt text* counts a missing translation; a file the storage would not delete is
@@ -139,7 +141,14 @@ Facts the guide used to give, kept here for developers.
   `media/<yyyy>/<mm>/<uuid>-<width>.<format>`; EXIF, XMP and IPTC metadata stripped, EXIF orientation applied.
   Translations of alt text in unknown languages → VALIDATION. Replacing and cropping: `replaceMedia`, `cropMedia`,
   `POST /api/media/:id/replace` and `/crop` (`media.update`, never the ai role); new files stored under new keys so no
-  cache serves the old one; a crop is given as fractions of the image; audited as `media.update`. Sorting `sort`:
+  cache serves the old one; a crop is given as fractions of the image (its edges rounded, so a part reaching the
+  image's edge always fits; `cropOutside` past it, `cropTooSmall` under 10 pixels a side), and refused for an
+  animated image of any format; audited as `media.update`. The swap re-reads the item locked: deleted meanwhile is
+  NOT_FOUND, its file changed by another replace or crop meanwhile is CONFLICT (`changedMeanwhile`), and the new files
+  are removed then. Old files, and new ones of a swap or upload that failed, go through `deleteOrRemember`: what the
+  storage would not delete is kept in `media_orphans`. A rename is cleaned as an upload's name is. A save holds the
+  media it references (`mediaBriefsOf`, `FOR KEY SHARE`), so a delete waits for it and then sees the use. On S3 an
+  upload attempt gets 30 seconds plus a second per MB (`putTimeoutMs`, at most 5 minutes). Sorting `sort`:
   `-createdAt` (default), `createdAt`, `filename`, `-filename`, `-size`, `size`; anything else VALIDATION. PDFs stored
   with dimensions 0 × 0. A font the theme uses is a usage at location `webFonts.<family>`; usage locations are field
   paths (`seo.image`, `content`).
