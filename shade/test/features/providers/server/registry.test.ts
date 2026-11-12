@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
 import { setPluginCapabilityNeeds, setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { missingDependencies, neededBy, readyProviders, registerProviderSetup, providerStatus } from '../../../../features/providers/server/registry.ts'
+import { listProviders, missingDependencies, neededBy, readPluginsOnWith, readyProviders, registerProviderSetup, providerStatus } from '../../../../features/providers/server/registry.ts'
 
 const db = {} as DbOrTx
 const state = { mailConfigured: true, accountsOn: false, statsOn: true }
@@ -15,6 +15,26 @@ describe('the provider registry (decision 0010 point 2)', () => {
     Object.assign(state, { mailConfigured: true, accountsOn: false, statsOn: true })
     setPluginCapabilityNeeds([])
     setPluginSwitch([], [])
+    readPluginsOnWith(null)
+  })
+
+  it('replaces a provider registered again under its name (a module evaluated again in development)', async () => {
+    registerProviderSetup({ name: 'test-stats', enabled: async () => false })
+    expect(listProviders().filter(provider => provider.name === 'test-stats')).toHaveLength(1)
+    expect((await providerStatus(db, 'test-stats')).enabled).toBe(false)
+    registerProviderSetup({ name: 'test-stats', enabled: async () => state.statsOn })
+  })
+
+  it('asks Postgres which plugins are on once the plugin manager says how: one switched on elsewhere still needs its provider', async () => {
+    setPluginCapabilityNeeds([['shop', ['test-mail']], ['addon', ['test-mail']]])
+    // This container has not heard of the switch yet; Postgres (as the provider lock's transaction sees it) has.
+    setPluginSwitch(['shop', 'addon'], [])
+    readPluginsOnWith(async () => ['shop'])
+    expect((await neededBy(db, 'test-mail')).plugins).toBe(true)
+    // And the other way round: switched off in Postgres, still on in this container's memory.
+    setPluginSwitch(['shop', 'addon'], ['shop', 'addon'])
+    readPluginsOnWith(async () => [])
+    expect((await neededBy(db, 'test-mail')).plugins).toBe(false)
   })
 
   it('tells whether a provider is set up, on and ready; an unknown one is none of these', async () => {

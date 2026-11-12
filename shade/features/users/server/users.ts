@@ -9,7 +9,7 @@ import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/servi
 import { recordAudit } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { isEmailConfigured, sendEmail } from '../../email/server/index.ts'
-import { readProviderSettings, writeProviderSettings, missingDependencies, neededBy, registerProviderSetup } from '../../providers/server/index.ts'
+import { readProviderSettings, writeProviderSettings, missingDependencies, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { settingsIn } from '../../settings/shared/index.ts'
 import { UpdateUserInput, UserAccountSettings, UserListQuery, type User, type UserAccountSettingsView } from '../shared/users.ts'
@@ -57,15 +57,17 @@ export async function getUserAccountSettings(ctx: ServiceContext): Promise<UserA
 
 /**
  * Switches user accounts on or off. Permission `settings.update`. CONFLICT when switching on without email
- * (users confirm their address by email). Switching off keeps the accounts; nobody can sign in meanwhile.
+ * (users confirm their address by email). Switching off keeps the accounts; nobody can sign in meanwhile. Checked and
+ * written under the provider lock, so email cannot be unconfigured at the same time (decision 0010).
  */
 export async function updateUserAccountSettings(ctx: ServiceContext, input: z.input<typeof UserAccountSettings>): Promise<UserAccountSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const settings = parseInput(UserAccountSettings, input)
-  if (settings.enabled && (await missingDependencies(ctx.db, PROVIDER)).includes('email')) throw conflict({ key: 'users.errors.setUpEmail' }, 'Set up email first: users confirm their address by email')
-  // A plugin that is on and requires the users capability needs accounts (provider settings, decision 0008 point 1).
-  if (!settings.enabled && (await neededBy(ctx.db, PROVIDER)).plugins) throw conflict({ key: 'users.errors.stillNeeded' }, 'User accounts are still needed by a plugin with user roles or routes: switch it off first')
   await ctx.db.transaction(async (tx) => {
+    await withProviderLock(tx)
+    if (settings.enabled && (await missingDependencies(tx, PROVIDER)).includes('email')) throw conflict({ key: 'users.errors.setUpEmail' }, 'Set up email first: users confirm their address by email')
+    // A plugin that is on and requires the users capability needs accounts (provider settings, decision 0008 point 1).
+    if (!settings.enabled && (await neededBy(tx, PROVIDER)).plugins) throw conflict({ key: 'users.errors.stillNeeded' }, 'User accounts are still needed by a plugin with user roles or routes: switch it off first')
     await writeProviderSettings(tx, ctx, PROVIDER, settings, {})
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: PROVIDER, summary: `Switched user accounts ${settings.enabled ? 'on' : 'off'}` })
   })

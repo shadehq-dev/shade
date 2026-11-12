@@ -10,7 +10,7 @@ import { requirePluginCapability } from '../../../kernel/plugins/capabilities/in
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup } from '../../providers/server/index.ts'
+import { readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
 import { CheckoutInput, PaymentListQuery, PaymentSettings, RefundInput, UpdatePaymentSettingsInput, type Payment, type PaymentSettingsView, type PaymentStatus } from '../shared/payments.ts'
 import { createMollieProvider } from './providers/mollie.ts'
 import type { PaymentProvider } from './providers/types.ts'
@@ -101,12 +101,13 @@ export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSe
  * Saves the payment settings. Permission: `settings.update`. The key: a string replaces the stored one, `null`
  * removes it, absent keeps it; whether it is a test or live key is remembered (never the key itself in the
  * clear). Audit `settings.update`. CONFLICT when the key is removed while a plugin that takes payments is on
- * (decision 0010): switch it off first.
+ * (decision 0010): switch it off first. Checked and written under the provider lock.
  */
 export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<typeof UpdatePaymentSettingsInput>): Promise<PaymentSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const { mollieApiKey, ...settings } = parseInput(UpdatePaymentSettingsInput, input)
   await ctx.db.transaction(async (tx) => {
+    await withProviderLock(tx)
     const previous = (await readProviderSettings(tx, PROVIDER)).settings
     if (mollieApiKey === null && (await neededBy(tx, PROVIDER)).plugins && (await stored(tx)).configured) {
       // A fixed message, so the admin can show it in Dutch too (decision 0010: a needed service stays on).

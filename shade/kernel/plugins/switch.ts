@@ -47,10 +47,10 @@ export function isPluginOn(name: string): boolean {
   return !switched || onWithRequirements(name, new Set())
 }
 
-function onWithRequirements(name: string, seen: ReadonlySet<string>): boolean {
-  if (!known.includes(name) || !on.has(name) || seen.has(name)) return false
+function onWithRequirements(name: string, seen: ReadonlySet<string>, enabled: ReadonlySet<string> = on): boolean {
+  if ((switched && !known.includes(name)) || !enabled.has(name) || seen.has(name)) return false
   const path = new Set([...seen, name])
-  return (requirements.get(name) ?? []).every(required => onWithRequirements(required, path))
+  return (requirements.get(name) ?? []).every(required => onWithRequirements(required, path, enabled))
 }
 
 /**
@@ -79,8 +79,9 @@ export function setPluginCapabilityNeeds(plugins: Iterable<readonly [string, rea
 
 /**
  * True when a plugin that is on needs `capability` (decision 0010): it may then not stop working. For the capability
- * registry, which may not import the loader (it loads the providers).
+ * registry, which may not import the loader (it loads the providers). `enabled`: the plugins that are on as Postgres
+ * says (inside the provider lock), instead of this container's switch, which hears of a change only after it committed.
  */
-export function isCapabilityNeeded(capability: string): boolean {
-  return [...needs].some(([name, wanted]) => wanted.includes(capability) && isPluginOn(name))
+export function isCapabilityNeeded(capability: string, enabled?: ReadonlySet<string>): boolean {
+  return [...needs].some(([name, wanted]) => wanted.includes(capability) && (enabled ? onWithRequirements(name, new Set(), enabled) : isPluginOn(name)))
 }

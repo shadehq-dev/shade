@@ -5,7 +5,7 @@ import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { verifyJWT } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
-import type { Database } from '../../../kernel/db/index.ts'
+import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
 import { hashPassword, verifyPassword } from '../../team/server/index.ts'
 import { userAccounts, users, userSessions, userVerifications } from './users.sql.ts'
@@ -147,9 +147,10 @@ export function userBetterAuth(options: UserAuthOptions) {
         create: {
           // The users limit (decision 0045): a sign-up past it is refused with the limit's key, so the site can say so.
           // 409, as every limit: Better Auth answers a 403 here with its made-up success for an address already taken.
+          // This first check refuses early; it cannot hold its lock until Better Auth inserts the user, so the exact
+          // one is when the new account gets its password (`account.create.before`, below).
           before: async () => {
-            const room = await options.db.transaction(tx => hasRoom(tx, 'users'))
-            if (!room) throw new APIError('CONFLICT', { message: 'This site takes no new accounts just now.', key: 'limits.errors.users', code: 'LIMIT_USERS' })
+            if (!await options.db.transaction(tx => hasRoom(tx, 'users'))) throw usersLimitReached()
           }
         },
         delete: {
@@ -158,6 +159,16 @@ export function userBetterAuth(options: UserAuthOptions) {
             // What is kept by the account's id goes with it: plugins' kv for the user (decision 0018).
             await eraseAccountData(options.db, [user.id])
             await audit(user.id, 'users.delete', 'A user deleted their own account')
+          }
+        }
+      },
+      account: {
+        create: {
+          // The users limit, exactly: the user is in the table now, so counting under the limit's lock sees every
+          // sign-up that got past the first check at the same time. Over the limit, this new user (no password yet,
+          // no email sent yet) is deleted again and refused; of two sign-ups for the last room, one stays.
+          before: async (account) => {
+            if (!await options.db.transaction(tx => keepNewUser(tx, account.userId))) throw usersLimitReached()
           }
         }
       }
@@ -172,6 +183,22 @@ export function userBetterAuth(options: UserAuthOptions) {
   })
   requestReset = (email, redirectTo) => auth.api.requestPasswordReset({ body: { email, redirectTo } })
   return auth
+}
+
+/** The refusal of a sign-up past the users limit (decision 0045). */
+const usersLimitReached = () => new APIError('CONFLICT', { message: 'This site takes no new accounts just now.', key: 'limits.errors.users', code: 'LIMIT_USERS' })
+
+/**
+ * Whether a user that was just inserted fits the users limit, counted under its lock with the new user in it. One that
+ * does not, and has no account yet (a sign-up, not an existing user getting a password), is deleted in the same
+ * transaction.
+ */
+async function keepNewUser(tx: DbOrTx, userId: string): Promise<boolean> {
+  if (await hasRoom(tx, 'users', 0)) return true
+  const [linked] = await tx.select({ id: userAccounts.id }).from(userAccounts).where(eq(userAccounts.userId, userId)).limit(1)
+  if (linked) return true
+  await tx.delete(users).where(eq(users.id, userId))
+  return false
 }
 
 /** A user auth request's failure on the server's side, kept by `onAPIError` for `handleUserAuth`. */

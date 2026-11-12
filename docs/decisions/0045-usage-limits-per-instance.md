@@ -180,3 +180,7 @@ Every point, in one pull request, with migration `0044_limits_usage`. Where the 
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
 - 11 November 2026: built; 0019 point 7 gained the `limits` rule.
+- 12 November 2026: core review R5. A snapshot older than two rounds (10 minutes), or taken before email's day began,
+  is not trusted: the limit is counted live until the next one. The users limit is counted again, under its lock, once
+  the new user is in the table, so two sign-ups cannot both take the last room. An alert level raised that day is not
+  raised again, nor 80% after 100%, however often the use moves between them.

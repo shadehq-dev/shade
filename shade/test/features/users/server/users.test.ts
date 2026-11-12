@@ -1,7 +1,8 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
+import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -109,6 +110,38 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
       expect(refused.status).toBe(409)
       expect(await refused.json()).toMatchObject({ code: 'LIMIT_USERS', key: 'limits.errors.users' })
       expect(await test.db.select({ email: tables.users.email }).from(tables.users)).toEqual([{ email: 'ann@example.org' }])
+    } finally {
+      setLimits()
+    }
+  })
+
+  it('lets only one of two sign-ups at the same time take the last room under the users limit (decision 0045)', async () => {
+    setLimits({ users: 1 })
+    try {
+      // Both sign-ups pass their first check together: held at the limit's lock until both wait there.
+      let release!: () => void
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const holding = test.db.transaction(async (tx) => {
+        await advisoryLock(tx, 'limits:users')
+        await held
+      })
+      const signUps = ['ann', 'bob'].map(name => post('/sign-up/email', { name, email: `${name}@example.org`, password: 'een-lang-wachtwoord' }))
+      const waiting = async () => Number((await test.db.execute<{ count: string }>(sql`select count(*)::text as count from pg_locks
+        where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`))[0]!.count)
+      for (let tries = 0; await waiting() < 2; tries++) {
+        if (tries > 200) throw new Error('The sign-ups never reached the lock')
+        await new Promise(resolve => setTimeout(resolve, 25))
+      }
+      release()
+      await holding
+      const answers = await Promise.all(signUps)
+      expect(answers.map(answer => answer.status).sort()).toEqual([200, 409])
+      expect(await answers.find(answer => answer.status === 409)!.json()).toMatchObject({ key: 'limits.errors.users' })
+      expect(await test.db.$count(tables.users)).toBe(1)
+      // Only the one that stayed got a confirmation email.
+      expect(mails.map(mail => mail.kind)).toEqual(['verify'])
     } finally {
       setLimits()
     }
@@ -283,6 +316,49 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     await deleteUser(ctx(), bob.id)
     expect((await listUsers(ctx(), {})).total).toBe(1)
     await expect(deleteUser(ctx(), bob.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('switches accounts on and unconfigures email one at a time: never accounts on without email (decision 0010)', async () => {
+    const email = (host: string) => updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host, port: 587, secure: false, username: '' } })
+    await email('smtp.voorbeeld.test')
+    await updateUserAccountSettings(ctx(), { enabled: false })
+    // The accounts' row is held, so switching them on stops just before it writes; meanwhile email is unconfigured.
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let locked!: () => void
+    const isLocked = new Promise<void>((resolve) => {
+      locked = resolve
+    })
+    const holding = test.db.transaction(async (tx) => {
+      await tx.select().from(tables.providerSettings).where(eq(tables.providerSettings.name, 'user-accounts')).for('update')
+      locked()
+      await held
+    })
+    await isLocked
+    const waiting = async () => Number((await test.db.execute<{ count: string }>(sql`select count(*)::text as count from pg_locks
+      join pg_stat_activity on pg_stat_activity.pid = pg_locks.pid where not granted and datname = current_database()`))[0]!.count)
+    const until = async (done: () => Promise<boolean>) => {
+      for (let tries = 0; !await done(); tries++) {
+        if (tries > 200) throw new Error('Never got there')
+        await new Promise(resolve => setTimeout(resolve, 25))
+      }
+    }
+    const accountsOn = updateUserAccountSettings(ctx(), { enabled: true })
+    await until(async () => await waiting() >= 1)
+    let emailDone = false
+    const emailOff = email('').finally(() => {
+      emailDone = true
+    })
+    // Without the provider lock the email save goes through here; with it, it waits for the accounts' switch.
+    await until(async () => emailDone || await waiting() >= 2)
+    release()
+    await holding
+    const [on, off] = await Promise.allSettled([accountsOn, emailOff])
+    expect(on.status).toBe('fulfilled')
+    expect(off).toMatchObject({ status: 'rejected', reason: { code: 'CONFLICT', key: 'email.errors.neededByAccounts' } })
+    expect(await getUserAccountSettings(ctx())).toEqual({ enabled: true, emailReady: true })
   })
 
   it('lets admins help a user: resend the confirmation, send a link to choose a password, correct the name, sign them out', async () => {

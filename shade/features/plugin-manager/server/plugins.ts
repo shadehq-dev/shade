@@ -24,7 +24,7 @@ import { deliverMissedPaymentStatuses } from '../../payments/server/index.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import './hooks.ts'
-import { readyProviders } from '../../providers/server/index.ts'
+import { readPluginsOnWith, readyProviders, withProviderLock } from '../../providers/server/index.ts'
 import { listOffFeatures } from '../../settings/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { pluginApprovals } from './approvals.sql.ts'
@@ -54,6 +54,10 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
  * Reads which plugins are on and sets the plugin switch: at start, after each change, when another container announces
  * one (the `plugins` message) and at the 60-second safety re-read (decision 0003 point 3).
  */
+// The provider registry asks Postgres which plugins are on (under its lock), not this container's switch: a plugin
+// switched on elsewhere a moment ago still needs its providers (decision 0010).
+readPluginsOnWith(async db => [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name))
+
 export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
   setCatalogSwitch(installedPlugins().map(plugin => plugin.name), enabled)
@@ -170,8 +174,10 @@ export async function switchPlugin(
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
   const changed = await ctx.db.transaction(async (tx) => {
-    // One switch at a time, so two admins cannot switch a plugin and its requirement off together.
+    // One switch at a time, so two admins cannot switch a plugin and its requirement off together; and none while a
+    // provider it may need is switched or set up (the provider lock, decision 0010), always taken in this order.
     await advisoryLock(tx, 'plugins')
+    await withProviderLock(tx)
     const all = await rows(tx)
     const row = all.get(name)
     if ((row?.enabled ?? false) === enabled) return false

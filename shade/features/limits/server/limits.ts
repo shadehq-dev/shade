@@ -1,4 +1,5 @@
 import { and, eq, like, lt, sql } from 'drizzle-orm'
+import { TeamRole } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict } from '../../../kernel/errors.ts'
@@ -16,7 +17,9 @@ import { limitUsage } from './limit-usage.sql.ts'
  * Counting (point 6): the parts that own what is counted register a count (`registerUsageCount`). Storage, team members
  * and users are counted exactly, in the write's transaction under one advisory lock per limit; the database size,
  * entries, emails today and queued jobs come from the worker's snapshot every 5 minutes (`takeUsageSnapshot`), which
- * may let a few minutes' worth past. API requests are counted per hour in Redis by every container (`countRequest`),
+ * may let a few minutes' worth past. A snapshot older than two rounds (the worker is down, or maintenance holds its
+ * schedules), or one taken before the period its count starts (emails today, just after midnight), is not trusted:
+ * that limit is counted live instead until the next snapshot. API requests are counted per hour in Redis by every container (`countRequest`),
  * added to Postgres by the same snapshot, and never refused (point 5).
  *
  * At a limit new things are refused with CONFLICT (`limits.errors.<limit>`); nothing is ever deleted (point 4).
@@ -27,6 +30,10 @@ const EXACT: ReadonlySet<LimitName> = new Set(['storage', 'team-members', 'users
 const MB = 1024 * 1024
 /** How long a request counter of one hour lives in Redis: long enough for the next snapshots to read its last count. */
 const REQUEST_COUNTER_MS = 3 * 60 * 60_000
+/** The worker's snapshot round (`limits.snapshot`, server/schedule.ts). */
+export const SNAPSHOT_INTERVAL_MS = 5 * 60_000
+/** A snapshot older than two rounds is stale: the limit is counted live instead. */
+const SNAPSHOT_STALE_MS = 2 * SNAPSHOT_INTERVAL_MS
 /** Hours of API requests kept in Postgres: this month and the last. */
 const REQUEST_HOURS_KEPT_MS = 62 * 24 * 60 * 60_000
 
@@ -46,11 +53,16 @@ export function limitMax(limit: LimitName): number | null {
 
 /** What a part counts for a limit: its share, now. Storage is counted by media and by files, the rest by one part each. */
 export type UsageCount = (db: DbOrTx, now: Date) => Promise<number>
-const COUNTS = createRegistry<{ limit: LimitName, count: UsageCount }>('usage count', 'refuse')
+/** When the period a count covers began (emails today: midnight in the site's time zone); a snapshot from before it is stale. */
+export type UsagePeriodStart = (db: DbOrTx, now: Date) => Promise<Date>
+const COUNTS = createRegistry<{ limit: LimitName, count: UsageCount, periodStart?: UsagePeriodStart }>('usage count', 'refuse')
 
-/** Registers a part's count for a limit, under the part's own name (`media`, `files`). */
-export function registerUsageCount(limit: LimitName, part: string, count: UsageCount): void {
-  COUNTS.register(`${limit}:${part}`, { limit, count })
+/**
+ * Registers a part's count for a limit, under the part's own name (`media`, `files`). `periodStart`, for a count of a
+ * period (emails today), says when the period began.
+ */
+export function registerUsageCount(limit: LimitName, part: string, count: UsageCount, periodStart?: UsagePeriodStart): void {
+  COUNTS.register(`${limit}:${part}`, { limit, count, ...(periodStart ? { periodStart } : {}) })
 }
 
 /** Every registered count of a limit, added up (the database size is counted here, from Postgres itself). */
@@ -78,6 +90,24 @@ async function snapshotOf(db: DbOrTx, limit: LimitName, now: Date): Promise<{ us
   return { used: row?.used ?? 0, takenAt: row?.takenAt ?? null }
 }
 
+/**
+ * A snapshot limit as used now: the snapshot while it is fresh, else counted live (takenAt null). Fresh means taken in
+ * the last two rounds and not before the period its counts start.
+ */
+async function snapshotOrLive(db: DbOrTx, limit: Exclude<LimitName, 'api-requests'>, now: Date): Promise<{ used: number, takenAt: Date | null }> {
+  const snapshot = await snapshotOf(db, limit, now)
+  const fresh = snapshot.takenAt && now.getTime() - snapshot.takenAt.getTime() <= SNAPSHOT_STALE_MS && !await beforePeriod(db, limit, snapshot.takenAt, now)
+  return fresh ? snapshot : { used: await countNow(db, limit, now), takenAt: null }
+}
+
+/** Whether `takenAt` is before the period one of the limit's counts covers (yesterday's emails, read after midnight). */
+async function beforePeriod(db: DbOrTx, limit: LimitName, takenAt: Date, now: Date): Promise<boolean> {
+  for (const entry of COUNTS.values()) {
+    if (entry.limit === limit && entry.periodStart && takenAt < await entry.periodStart(db, now)) return true
+  }
+  return false
+}
+
 /** The refusal at a limit: the code, the key and which limit, never how much is used. */
 function full(limit: LimitName) {
   return conflict({ key: `limits.errors.${limit}` }, `This instance has reached its ${limit} limit. Ask whoever runs your server to raise it.`)
@@ -86,8 +116,8 @@ function full(limit: LimitName) {
 /**
  * Refuses `adding` more of `limit` when it would pass the maximum (CONFLICT, `limits.errors.<limit>`); does nothing
  * without a maximum. For storage, team members and users `db` must be the write's transaction: the count is taken under
- * a lock per limit, so two writes can't both take the last room. The others read the worker's snapshot. API requests
- * are never refused (point 5).
+ * a lock per limit, so two writes can't both take the last room. The others read the worker's snapshot, or count live
+ * while it is stale. API requests are never refused (point 5).
  */
 export async function assertRoom(db: DbOrTx, limit: Exclude<LimitName, 'api-requests'>, adding = 1, now = new Date()): Promise<void> {
   const max = limitMax(limit)
@@ -97,7 +127,7 @@ export async function assertRoom(db: DbOrTx, limit: Exclude<LimitName, 'api-requ
     await advisoryLock(db, `limits:${limit}`)
     used = await countNow(db, limit, now)
   } else {
-    used = (await snapshotOf(db, limit, now)).used
+    used = (await snapshotOrLive(db, limit, now)).used
   }
   if (used + adding > max) throw full(limit)
 }
@@ -143,12 +173,14 @@ export async function takeUsageSnapshot(db: DbOrTx, counters: Counters | undefin
 
 const levelOf = (used: number, max: number | null): 0 | 80 | 100 => (max === null ? 0 : used >= max ? 100 : used >= max * 0.8 ? 80 : 0)
 
-/** Every limit as used now: storage, team members and users counted live, the others from the snapshot. */
+/** Every limit as used now: storage, team members and users counted live, the others from the snapshot (live while it is stale). */
 async function usageOf(db: DbOrTx, now: Date): Promise<LimitUsage[]> {
   const usage: LimitUsage[] = []
   for (const limit of LIMIT_NAMES) {
     const max = limitMax(limit)
-    const { used, takenAt } = EXACT.has(limit) ? { used: await countNow(db, limit, now), takenAt: null } : await snapshotOf(db, limit, now)
+    const { used, takenAt } = EXACT.has(limit)
+      ? { used: await countNow(db, limit, now), takenAt: null }
+      : limit === 'api-requests' ? await snapshotOf(db, limit, now) : await snapshotOrLive(db, limit, now)
     usage.push({ limit, used, max, level: levelOf(used, max), takenAt: takenAt?.toISOString() ?? null })
   }
   return usage
@@ -167,18 +199,26 @@ export async function usageForMetrics(db: DbOrTx, now = new Date()): Promise<Lim
   return usageOf(db, now)
 }
 
+/** The levels a limit was alerted at on `day`, from its `alerted` mark (`2026-11-11:80,100`). */
+function alertedOn(alerted: string | null | undefined, day: string): number[] {
+  if (!alerted?.startsWith(`${day}:`)) return []
+  return alerted.slice(day.length + 1).split(',').map(Number)
+}
+
 /**
- * The limits that reached 80% or 100% and were not alerted at that level today (point 7), marked as alerted. For the
- * `limits` alert rule: each crossing raises once a day.
+ * The limits that reached 80% or 100% and were not alerted at that level, or a higher one, today (point 7), marked as
+ * alerted. For the `limits` alert rule: each level raises once a day, however often the use moves between 80% and
+ * 100% (and 80% after 100% on the same day raises nothing).
  */
 export async function limitsToAlert(db: DbOrTx, now = new Date()): Promise<{ limit: LimitName, level: 80 | 100 }[]> {
   const day = now.toISOString().slice(0, 10)
   const found: { limit: LimitName, level: 80 | 100 }[] = []
   for (const usage of await usageOf(db, now)) {
     if (usage.level === 0) continue
-    const key = `${day}:${usage.level}`
     const [row] = await db.select({ alerted: limitUsage.alerted }).from(limitUsage).where(and(eq(limitUsage.limit, usage.limit), eq(limitUsage.period, 'alert')))
-    if (row?.alerted === key) continue
+    const levels = alertedOn(row?.alerted, day)
+    if (levels.some(level => level >= usage.level)) continue
+    const key = `${day}:${[...levels, usage.level].join(',')}`
     await db.insert(limitUsage).values({ limit: usage.limit, period: 'alert', used: usage.used, takenAt: now, alerted: key })
       .onConflictDoUpdate({ target: [limitUsage.limit, limitUsage.period], set: { used: usage.used, takenAt: now, alerted: key } })
     found.push({ limit: usage.limit, level: usage.level })
@@ -186,13 +226,11 @@ export async function limitsToAlert(db: DbOrTx, now = new Date()): Promise<{ lim
   return found
 }
 
-/** The team's roles: what they create is refused at the database limit; visitors', plugins' and the system's goes on (point 4). */
-const TEAM_ROLES: ReadonlySet<string> = new Set(['admin', 'editor', 'ai'])
-
 /**
  * The database limit for what the team creates (decision 0045 point 4): refused for a team member (or their token), never
  * for a visitor's write, a plugin acting for one, or the system, so a full database never loses a customer's order.
  */
 export async function assertTeamRoom(db: DbOrTx, actor: { role: string } | null | undefined, now = new Date()): Promise<void> {
-  if (actor && TEAM_ROLES.has(actor.role)) await assertRoom(db, 'database', 1, now)
+  // The team's roles (`TeamRole`): what they create is refused at the database limit; visitors', plugins' and the system's goes on.
+  if (actor && TeamRole.safeParse(actor.role).success) await assertRoom(db, 'database', 1, now)
 }

@@ -11,7 +11,7 @@ import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts
 import { pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
-import { readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup } from '../../providers/server/index.ts'
+import { readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { EmailLogQuery, EmailMessage, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView, type SendEmailResult } from '../shared/email.ts'
 import { EmailRejectedError } from '../../../kernel/ports.ts'
@@ -88,13 +88,14 @@ registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured })
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
  * removes it, absent keeps it. Audit `settings.update` naming the changed secrets, never their values.
  * CONFLICT when the change leaves email unusable while something needs it (decision 6): user accounts, or a
- * plugin that sends email, must be switched off first.
+ * plugin that sends email, must be switched off first. Checked and written under the provider lock (decision 0010).
  */
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const { smtpPassword, brevoApiKey, ...settings } = parseInput(UpdateEmailSettingsInput, input)
   const hadToken = !!(await readProviderSecrets(ctx, PROVIDER, [WEBHOOK_SECRET]))[WEBHOOK_SECRET]
   const token = await ctx.db.transaction(async (tx) => {
+    await withProviderLock(tx)
     const before = await stored(tx)
     const after = {
       smtpPassword: smtpPassword === undefined ? before.secrets.smtpPassword : !!smtpPassword,

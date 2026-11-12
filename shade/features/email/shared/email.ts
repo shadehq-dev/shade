@@ -44,10 +44,10 @@ export interface EmailSettingsView {
   webhook: { set: boolean, address: string | null, eventLately: boolean } | null
 }
 
-/** Secrets: a string replaces the stored one, `null` removes it, absent keeps it. */
+/** Secrets: a string replaces the stored one, `null` removes it, absent keeps it; a blank one is refused. */
 export const UpdateEmailSettingsInput = EmailSettings.extend({
-  smtpPassword: z.string().max(500).nullable().optional(),
-  brevoApiKey: z.string().max(500).nullable().optional()
+  smtpPassword: z.string().trim().min(1).max(500).nullable().optional(),
+  brevoApiKey: z.string().trim().min(1).max(500).nullable().optional()
 })
 export type UpdateEmailSettingsInput = z.infer<typeof UpdateEmailSettingsInput>
 

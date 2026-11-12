@@ -152,6 +152,19 @@ describe.skipIf(!TEST_DATABASE_URL)('feature health (decision 0032 point 6)', ()
     expect(featureState('forms')).toBe('paused')
   })
 
+  it('starts fresh when a paused feature is switched off and on again: its old failures do not pause it again', async () => {
+    await fail('forms', 12)
+    await recordScheduleRun(coordination.cache, 'forms.sweep', { ok: false, at: Date.now() - 1000 })
+    await test.db.insert(tables.queueOutbox).values({ queue: 'forms.deliver', payload: {}, finishedAt: new Date(Date.now() - 1000), outcome: 'gave-up', attempts: 5 })
+    expect(await runFeatureHealth(host())).toEqual(['forms'])
+    await setFeature(context(), 'forms', { enabled: false })
+    await setFeature(context(), 'forms', { enabled: true })
+    // Still in the log, still the last run (nothing ran while it was off), but before it was switched on.
+    expect(await healthOf('forms')).toMatchObject({ healthy: true, measured: { errors: 0, failedJobs: 0 } })
+    expect(await runFeatureHealth(host())).toEqual([])
+    expect(featureState('forms')).toBe('on')
+  })
+
   it('reports a required feature and never pauses it; its alert comes after 10 minutes, once per stretch', async () => {
     const start = new Date()
     await fail('entries', 12, start)
