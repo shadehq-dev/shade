@@ -42,8 +42,10 @@ describe.skipIf(!TEST_DATABASE_URL)('capability_settings renamed to provider_set
     expect(await before.query(`select to_regclass('capability_settings') as old`)).toEqual([{ old: null }])
   })
 
+    // Postgres 18 lists each NOT NULL as a constraint too, named after the table it was made in and kept so across a
+    // rename: not a key, so left out.
   it('renames its keys, and the foreign key still clears who saved them', async () => {
-    expect(await before.query(`select conname from pg_constraint where conrelid = 'provider_settings'::regclass order by conname`)).toEqual([
+    expect(await before.query(`select conname from pg_constraint where conrelid = 'provider_settings'::regclass and contype <> 'n' order by conname`)).toEqual([
       { conname: 'provider_settings_pkey' },
       { conname: 'provider_settings_updated_by_team_members_id_fk' }
     ])

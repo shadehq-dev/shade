@@ -8,7 +8,7 @@
 # (BSD-licensed, speaks the Redis protocol; decision 0003); "Redis" stays the name of the role.
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     # The tests create a database per file and run every migration in one transaction; with many files at once the
     # default of 64 locks per transaction runs out ("out of shared memory").
@@ -20,7 +20,7 @@ services:
     ports:
       - '5432:5432'
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U shade -d shade']
       interval: 2s
@@ -28,7 +28,7 @@ services:
       retries: 20
 
   postgres-test:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     # Speed over safety: the data lives in memory and is thrown away. Many test databases at once, each a copy of a
     # migrated template (shade/kernel/db/testing.ts).
@@ -40,7 +40,7 @@ services:
     ports:
       - '5433:5432'
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U shade -d shade']
       interval: 2s

@@ -164,9 +164,9 @@ What step 1 is:
   yet, 26 hours after the first attempt or the worker's start. A failed run is also in the error log, with its reason, scrubbed.
 - **Metrics** (the registry of 0033): `shade_backup_runs_total{outcome}`, `shade_backup_last_success_timestamp_seconds`, `shade_backup_last_bytes` and
   `shade_backup_last_duration_seconds`; logs through the kernel's logger; the audit action `backups.run`.
-- **Image**: `postgresql-client-16` (build argument `POSTGRES_CLIENT_MAJOR`) from PostgreSQL's own apt repository, its key checked against the
+- **Image**: `postgresql-client-18` (build argument `POSTGRES_CLIENT_MAJOR`) from PostgreSQL's own apt repository, its key checked against the
   published fingerprint, `curl` and `gnupg` removed again. **A change from the answer above**: Debian's own `postgresql-client` on bookworm is
-  version 15, and `pg_dump` refuses a server of a newer version (the template runs 16), so "matched to the database's major version" needs that
+  version 15, and `pg_dump` refuses a server of a newer version (the template runs 18), so "matched to the database's major version" needs that
   repository. **Not run**: no Docker build was made and no `pg_dump` was on the machine that built this; the engine is tested with an injected dump
   and an injected stream, and the snapshot join against the real test database. The Dockerfile and a real dump of a real database are for the first
   build to show.

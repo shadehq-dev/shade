@@ -65,7 +65,7 @@ services:
   # database's owner may create. A volume made earlier keeps the user it was made with (docs: Updating and backups).
   # SHADE_DB_PASSWORD is the role's password, POSTGRES_PASSWORD when not set (letters and digits only, as there).
   postgres:
-    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -73,7 +73,7 @@ services:
       POSTGRES_DB: postgres
       SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}
     volumes:
-      - postgres:/var/lib/postgresql/data
+      - postgres:/var/lib/postgresql
     configs:
       - source: postgres-init
         target: /docker-entrypoint-initdb.d/10-shade-role.sh
@@ -96,14 +96,14 @@ services:
   # backup into it, checks it and empties it again; nothing in it is served or kept. Its password is
   # REHEARSAL_POSTGRES_PASSWORD, or POSTGRES_PASSWORD when that is not set (letters and digits only, as there).
   postgres-rehearsal:
-    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     restart: unless-stopped
     environment:
       POSTGRES_USER: rehearsal
       POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}
       POSTGRES_DB: rehearsal
     volumes:
-      - rehearsal:/var/lib/postgresql/data
+      - rehearsal:/var/lib/postgresql
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
