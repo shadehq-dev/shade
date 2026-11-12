@@ -1,0 +1,63 @@
+# Queue
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+How it works, and its rules: [Core's queues](https://docs.shadehq.dev/developers/redis#cores-queues) in the developer
+docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-services#jobs) for plugins.
+
+## How a job travels
+
+- **The outbox.** A job is written with the change that asks for it (`enqueue`, in its transaction, into
+  `queue_outbox`), so it exists exactly when the change commits. It waits there until its `runAt` (decision 0026);
+  Redis only ever holds what is due. A job with a `key` is the only one waiting with that key in its queue: the same
+  key again replaces it, `cancelJob` takes it back.
+- **The relay** (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) marks each due job sent
+  and reads its data in one step (`FOR UPDATE SKIP LOCKED`), then adds it to the queue under its outbox id, the
+  dedupe key. It sends only the jobs of queues defined in this process. A job sent but not finished after an hour
+  (`OUTBOX_RESEND_MS`) is added again in case Redis lost it; a job still in flight holds its dedupe key (renewed on
+  every retry and postpone), so that adds nothing.
+- **The consumer** (the kernel's `QueueConsumer`, `kernel/queue/consumer.ts`) claims, runs, retries with backoff,
+  postpones while a breaker is open (decision 0047 point 8) and gives up past the retries. Each try first checks that
+  its row still waits (`stillWaiting`): a job taken back, replaced or already finished is skipped. A job is recorded
+  finished (`settleJob`: outcome, attempts, last error, data cleared) before it is acked, so one whose record failed
+  comes back as its next try. A claim that ran out (the worker died) counts as a try, and a job claimed again past its
+  last try is given up without running.
+- **What stays.** Finished jobs are kept without their data for the retention kind `queue-jobs` (7 days by default).
+  Unfinished jobs count toward the instance's `queued-jobs` limit (decision 0045).
+- **Redis restarts.** Valkey in the deploy template keeps no data on disk. The driver makes a queue's consumer group
+  again when Redis answers `NOGROUP` (`apps/api/src/redis/queue.ts`); jobs in flight then are sent again by the relay
+  after the hour. Handlers are idempotent: a job may run twice.
+- **Plugins' jobs** (decision 0026 point 4): the manifest part `jobs` with the `queue` capability; each kind is a queue
+  `plugin:<plugin>:<job>`, run as the plugin's own actor. Uninstalling the plugin removes its jobs not finished
+  (`registerPluginOwnedData`, key `jobs`); its finished ones stay for their retention.
+
+## Code
+
+- `shade/features/queue/server/queue.sql.ts`: `queue_outbox`, migrations `0022_queue_outbox`, `0026_later_work`,
+  `0027_email_on_the_queue`, `0035_queue_outbox_caused_by` and `0036_queue_outbox_trace_parent`.
+- `shade/features/queue/server/queue.ts` (foundation): `defineQueue`, `enqueue`, `cancelJob`, `jobUnfinished`,
+  `announceJobs`, `relayOutbox`, `consumedQueues`, `settleJob`, `runQueuedJobs` (tests), `queueBacklog` (metrics),
+  `failedJobsOfFeature` (health).
+- `shade/features/queue/server/plugin-jobs.ts`: `enqueueJob`, `cancelPluginJob`, `failedJobsOf`, registering and
+  forgetting plugins' job queues; `manifest.ts`: the manifest part `jobs` and the `queue` capability
+  (`shared/capability.ts`).
+- `shade/features/queue/server/kept-data.ts` (retention kind `queue-jobs`) and `limit-counts.ts` (`queued-jobs`).
+- The ports: `WorkQueue` in `shade/kernel/ports.ts`, on Redis in `apps/api/src/redis/queue.ts` (with the Lua scripts
+  `PROMOTE` and `SETTLE` in `scripts.ts`), in memory in `shade/kernel/coordination/memory.ts`.
+- The worker: `startQueues` in `apps/api/src/bootstrap/worker.ts` runs the relay and the consumer.
+- Core's queues: `forms.deliver`, `webhooks.deliver`, `email.send` and `notify.send`.
+
+## Tests
+
+- `shade/test/features/queue/server/queue.test.ts` (Postgres): written only with its change, sent once while in flight
+  and again after the hour, kept for later, one per key, replaced and taken back (also after it was sent: skipped), a
+  job moved while the relay sends it, a queue no longer defined, a job in flight for more than a day, switched-off and
+  paused features, retention, request ids and spans.
+- `shade/test/features/queue/server/plugin-jobs.test.ts` (Postgres): plugins' jobs, their health count and what
+  uninstalling removes.
+- `shade/test/kernel/queue/consumer.test.ts`: retries, postponing, timeouts, concurrency, maintenance, acking only
+  after the record, a job that stopped its worker, metrics.
+- `shade/kernel/coordination/contract.ts`: the queue port's contract (dedupe, delay, retry, postpone, a claim that ran
+  out counting as a try, a Redis restart), on the memory ports (`shade/test/kernel/coordination/leases.test.ts`) and on
+  Redis (`apps/api/test/redis/driver.test.ts`, which also checks the dedupe key's renewal).

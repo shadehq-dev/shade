@@ -56,11 +56,20 @@ export function manualClock(start = 1_000_000): ManualClock {
 export interface MemoryCoordination extends CoordinationPorts {
   /** As if the connection to Redis was lost and came back: every subscriber's `onReconnect` runs. */
   reconnect(): void
+  /**
+   * As if Redis restarted and kept nothing (the deploy template's Valkey keeps no data on disk): every key and queue is
+   * gone. The lease tokens' counter stays, so a new holder's token is still higher, as the Redis driver's is from
+   * Redis's clock.
+   */
+  restart(): void
 }
 
 const copy = <T>(value: unknown): T => (value === undefined ? null : JSON.parse(JSON.stringify(value))) as T
 
-/** How long a queue's dedupe key holds at most (the job is acked or retried well before). */
+/**
+ * How long a queue's dedupe key holds after its job was added, retried or postponed. A wait between tries is at most
+ * an hour (with jitter) and an open breaker's at most minutes, so the key holds for as long as the job is in flight.
+ */
 export const DEDUPE_TTL_MS = 86_400_000
 
 /** A queue's dedupe key: one line of text, so the Redis driver can store it beside the job. */
@@ -143,6 +152,11 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
   const releaseDedupe = (queue: string, key: string | undefined) => {
     if (key !== undefined) keys.delete(`queue:${queue}:dedupe:${key}`)
   }
+  /** A job retried or postponed is still in flight: its dedupe key holds as long again. */
+  const holdDedupe = (queue: string, key: string | undefined) => {
+    const found = key === undefined ? undefined : read(`queue:${queue}:dedupe:${key}`)
+    if (found) found.expiresAt = clock.now() + DEDUPE_TTL_MS
+  }
 
   const queue: WorkQueue = {
     async add(name, payload, options = {}) {
@@ -169,6 +183,8 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
         if (entry.at + visibilityMs > clock.now()) continue
         entry.consumer = consumer
         entry.at = clock.now()
+        // A claim that ran out counts as a try (its handler may have stopped the worker), as Redis's delivery count does.
+        entry.stored.job.attempt++
         claimed.push(entry.stored)
       }
       while (claimed.length < max && queue.ready.length) {
@@ -192,6 +208,7 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
       queue.claimed.delete(job.id)
       const stored: StoredJob = { job: { ...entry.stored.job, attempt: job.attempt + 1 }, dedupeKey: entry.stored.dedupeKey }
       queue.delayed.push({ at: clock.now() + Math.max(0, delayMs), stored })
+      holdDedupe(name, stored.dedupeKey)
     },
     async postpone(name, job, delayMs) {
       const queue = queueOf(name)
@@ -200,6 +217,7 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
       queue.claimed.delete(job.id)
       const stored: StoredJob = { job: { ...entry.stored.job, attempt: job.attempt, postponedSince: job.postponedSince ?? clock.now() }, dedupeKey: entry.stored.dedupeKey }
       queue.delayed.push({ at: clock.now() + Math.max(0, delayMs), stored })
+      holdDedupe(name, stored.dedupeKey)
     },
     async depth(name) {
       const queue = queueOf(name)
@@ -269,6 +287,10 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
     counters,
     cache,
     breakers: memoryBreakers(clock),
+    restart() {
+      keys.clear()
+      queues.clear()
+    },
     reconnect() {
       for (const set of subscribers.values()) {
         for (const subscriber of set) if (subscriber.onReconnect) queueMicrotask(subscriber.onReconnect)

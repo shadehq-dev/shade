@@ -15,6 +15,20 @@ return 0
 `
 
 /**
+ * A lease's next fencing token: one above the last, and never below Redis's clock in microseconds. The counter is in
+ * Redis, which may restart and keep nothing (the deploy template's Valkey keeps no data on disk); its clock goes on, so
+ * a token after a restart is still higher than every token given before it (plugin SDK contract: `ctx.leaseToken`
+ * grows with every new holder). About 1.8 × 10^15 in 2026: a whole number well within 2^53, kept as text by `%.0f`.
+ * KEYS[1] the counter. Returns the token.
+ */
+export const NEXT_TOKEN: string = `
+local time = redis.call('TIME')
+local token = math.max(tonumber(redis.call('GET', KEYS[1]) or '0') + 1, tonumber(time[1]) * 1000000 + tonumber(time[2]))
+redis.call('SET', KEYS[1], string.format('%.0f', token))
+return token
+`
+
+/**
  * Compare-and-extend: renews a lease only while this holder (and token) still holds it.
  * KEYS[1] the lease; ARGV[1] `<holder>:<token>`, ARGV[2] the new time to live in ms. Returns 1 when renewed, else 0.
  */
