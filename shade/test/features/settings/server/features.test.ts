@@ -182,13 +182,14 @@ describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
       expect(featureState('forms')).toBe('paused')
     })
 
-    it('switching a paused feature off clears the pause: off is the stronger choice', async () => {
+    it('switching a paused feature off clears the pause, and on again starts fresh', async () => {
       await pauseFeature(system(), 'forms', reason)
       await setFeature(context(), 'forms', { enabled: false })
       expect(featureState('forms')).toBe('off')
       await setFeature(context(), 'forms', { enabled: true })
       expect(featureState('forms')).toBe('on')
-      expect(await test.db.select().from(tables.featureSwitches)).toMatchObject([{ pausedAt: null, pausedReason: null }])
+      // On again starts fresh: the health round counts from now on, as after a resume.
+      expect(await test.db.select().from(tables.featureSwitches)).toMatchObject([{ pausedAt: null, pausedReason: null, resumedAt: expect.any(Date) }])
     })
 
     it('ignores a stored pause for a feature that cannot be paused', async () => {

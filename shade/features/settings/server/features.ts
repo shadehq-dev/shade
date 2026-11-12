@@ -94,7 +94,9 @@ function assertOptional(name: string): void {
  * - Permission: `features.manage`. VALIDATION for a feature that cannot be switched off (the kernel, the team, audit,
  *   settings, errors, privacy, retention, entries, publishing…); NOT_FOUND for a name no feature has.
  * - Audit `features.enable` / `features.disable`; nothing is written or audited when the state already is the asked one.
- * - Switching off clears a pause (off is the stronger choice; on again starts fresh).
+ * - Switching off clears a pause (off is the stronger choice). Switching on again starts fresh: it keeps when, as a
+ *   resume does, so the health round counts only what fails from then on (what failed before, or the last run of a
+ *   schedule that never ran while it was off, would pause it again at once).
  * - Then this container reads the switch again and the others hear it (`features` message).
  * - Its rows and tables stay.
  */
@@ -107,7 +109,7 @@ export async function setFeature(ctx: ServiceContext, name: string, input: SetFe
     await advisoryLock(tx, 'features')
     const [row] = await tx.select().from(featureSwitches).where(eq(featureSwitches.name, name))
     if ((row?.enabled ?? true) === enabled) return false
-    const values = { enabled, updatedBy: teamMemberIdOf(ctx), ...(enabled ? {} : { pausedAt: null, pausedReason: null }) }
+    const values = { enabled, updatedBy: teamMemberIdOf(ctx), ...(enabled ? { resumedAt: new Date() } : { pausedAt: null, pausedReason: null }) }
     await tx.insert(featureSwitches).values({ name, ...values })
       .onConflictDoUpdate({ target: featureSwitches.name, set: { ...values, updatedAt: new Date() } })
     await recordAudit(tx, ctx, {

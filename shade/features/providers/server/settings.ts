@@ -2,7 +2,7 @@ import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type * as z from 'zod'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { openSealed } from '../../../kernel/vault.ts'
 import { providerSettings } from './providers.sql.ts'
 
@@ -31,8 +31,10 @@ export async function readProviderSecrets(ctx: Pick<ServiceContext, 'db' | 'vaul
 }
 
 /**
- * Saves settings inside the caller's transaction. Secrets: a string replaces the stored value, `null` removes it,
- * absent keeps it. Returns the names of the secrets that changed (for the audit entry; never their values).
+ * Saves settings inside the caller's transaction, one save of a provider at a time (a lock per provider, so two saves,
+ * or a save and a new webhook token, never drop each other's secret). Secrets: a string replaces the stored value
+ * (trimmed), `null` removes it, absent keeps it; a blank string is a mistake of the caller, whose schema refuses it
+ * (an Error, not a silent keep). Returns the names of the secrets that changed (for the audit entry; never their values).
  */
 export async function writeProviderSettings(
   tx: DbOrTx,
@@ -41,11 +43,13 @@ export async function writeProviderSettings(
   settings: Record<string, unknown>,
   secrets: Record<string, string | null | undefined>
 ): Promise<string[]> {
+  await advisoryLock(tx, `provider:${name}`)
   const [row] = await tx.select().from(providerSettings).where(eq(providerSettings.name, name))
   const sealed = new Map(Object.entries(row?.secrets ?? {}))
   const changed: string[] = []
   for (const [key, value] of Object.entries(secrets)) {
-    if (typeof value === 'string' && value.trim()) {
+    if (typeof value === 'string' && !value.trim()) throw new Error(`The secret ${key} of ${name} is blank: refuse it in the input's schema, or send null to remove it`)
+    if (typeof value === 'string') {
       if (!ctx.vault) throw new Error('Saving secret settings needs a vault in the ServiceContext')
       sealed.set(key, ctx.vault.seal(value.trim()))
       changed.push(key)

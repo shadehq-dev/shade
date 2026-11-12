@@ -46,11 +46,30 @@ describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
 
   it('keeps settings with defaults, audits and rebuilds only on change', async () => {
     expect(await getSettings(context())).toEqual(DEFAULT_SETTINGS)
-    const updated = await updateSettings(context(), { siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme' } as never })
+    const updated = await updateSettings(context(), { siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme' } })
     expect(updated).toMatchObject({ siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme', description: '' } })
     await updateSettings(context(), { siteName: 'Acme' })
-    await expectCode(updateSettings(context(), { defaultSeo: { titleTemplate: 'no placeholder' } as never }), 'VALIDATION')
+    await expectCode(updateSettings(context(), { defaultSeo: { titleTemplate: 'no placeholder' } }), 'VALIDATION')
     expect(rebuilds).toEqual(['update site settings'])
+  })
+
+  it('takes any one field of the SEO defaults alone and keeps the others', async () => {
+    await updateSettings(context(), { defaultSeo: { titleTemplate: '%s | Acme', description: 'Over Acme' } })
+    const image = { mediaId: '11111111-1111-4111-8111-111111111111' }
+    expect((await updateSettings(context(), { defaultSeo: { image } })).defaultSeo).toEqual({ titleTemplate: '%s | Acme', description: 'Over Acme', image })
+    expect((await getSettings(context())).defaultSeo).toEqual({ titleTemplate: '%s | Acme', description: 'Over Acme', image })
+  })
+
+  it('keeps the stored fields that fit when one no longer does, and never saves its default over it unseen', async () => {
+    // A time zone this runtime's ICU does not know (after a Node upgrade, say), beside fields that still fit.
+    const stored = { ...DEFAULT_SETTINGS, siteName: 'Acme', siteUrl: 'https://acme.example.org', languages: { default: 'en', others: [] }, timeZone: 'Mars/Olympus_Mons' }
+    await test.db.insert(tables.settings).values({ id: 1, values: stored })
+    expect(await getSettings(context())).toMatchObject({ siteName: 'Acme', siteUrl: 'https://acme.example.org', languages: { default: 'en' }, timeZone: 'Europe/Amsterdam' })
+    // Another change leaves the time zone stored as it was; only setting it replaces it.
+    await updateSettings(context(), { siteName: 'Acme BV' })
+    expect((await test.db.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', siteUrl: 'https://acme.example.org', timeZone: 'Mars/Olympus_Mons' })
+    await updateSettings(context(), { timeZone: 'Europe/London' })
+    expect((await test.db.select().from(tables.settings))[0]!.values).toMatchObject({ siteName: 'Acme BV', timeZone: 'Europe/London' })
   })
 
   it('no longer keeps a build hook or a Preview address: they are settings of a plugin', async () => {

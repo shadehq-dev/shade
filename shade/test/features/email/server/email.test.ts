@@ -107,6 +107,8 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
     await expect(updateEmailSettings(context('editor'), settings)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(updateEmailSettings(context(), { ...settings, fromAddress: 'not an address' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // A blank secret is refused, not silently kept: absent keeps the stored one, null removes it.
+    await expect(updateEmailSettings(context(), { ...settings, smtpPassword: '   ' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('sends from the configured sender and logs every attempt without the body', async () => {

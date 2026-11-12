@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { conflict, fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
+import { log } from '../../../kernel/log.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { settings as settingsTable } from './settings.sql.ts'
@@ -25,12 +26,62 @@ function changedPaths(before: unknown, after: unknown, base = ''): string[] {
   return JSON.stringify(before) === JSON.stringify(after) ? [] : [base]
 }
 
-/** Stored settings merged onto the defaults (a row may lack keys added since it was saved). */
-function readSettings(stored: unknown): SiteSettings {
-  const value = (stored ?? {}) as Partial<SiteSettings>
-  const merged = { ...DEFAULT_SETTINGS, ...value, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
-  const parsed = SiteSettings.safeParse(merged)
-  return parsed.success ? parsed.data : DEFAULT_SETTINGS
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+/** The stored settings as read, and the paths of stored values that no longer fit (`timeZone`, `defaultSeo.image`). */
+interface ReadSettings {
+  settings: SiteSettings
+  unfit: string[]
+}
+
+/** The unfit sets already warned about, so a read on every request logs each once per process. */
+const warned = new Set<string>()
+
+/**
+ * Stored settings, field by field: a missing field (added since the row was saved) takes its default, and so does one
+ * that no longer fits, for example a time zone the runtime's ICU no longer knows after a Node upgrade. Only that field:
+ * the others are kept, and a warning is logged.
+ */
+function readSettings(stored: unknown): ReadSettings {
+  const value = isRecord(stored) ? stored : {}
+  const unfit: string[] = []
+  const field = (schema: { safeParse: (raw: unknown) => { success: boolean, data?: unknown } }, raw: unknown, fallback: unknown, path: string): unknown => {
+    if (raw === undefined) return fallback
+    const parsed = schema.safeParse(raw)
+    if (parsed.success) return parsed.data
+    unfit.push(path)
+    return fallback
+  }
+  const seoShape = SiteSettings.shape.defaultSeo.shape
+  const seo = isRecord(value.defaultSeo) ? value.defaultSeo : {}
+  if (value.defaultSeo !== undefined && !isRecord(value.defaultSeo)) unfit.push('defaultSeo')
+  const read = {
+    ...Object.fromEntries((Object.keys(SiteSettings.shape) as (keyof SiteSettings)[]).filter(key => key !== 'defaultSeo')
+      .map(key => [key, field(SiteSettings.shape[key], value[key], DEFAULT_SETTINGS[key], key)])),
+    defaultSeo: Object.fromEntries((Object.keys(seoShape) as (keyof SiteSettings['defaultSeo'])[])
+      .map(key => [key, field(seoShape[key], seo[key], DEFAULT_SETTINGS.defaultSeo[key], `defaultSeo.${key}`)]))
+  }
+  if (unfit.length && !warned.has(unfit.join())) {
+    warned.add(unfit.join())
+    log.warn(`Stored site settings no longer fit, read as their defaults until an admin saves them: ${unfit.join(', ')}`)
+  }
+  // Each field fits on its own, so the whole does (parsed for its type).
+  return { settings: SiteSettings.parse(read), unfit }
+}
+
+/**
+ * The row to write: the new settings, except stored values that no longer fit and that this update does not replace.
+ * Those are written back as they were, never as the defaults they were read as, which no admin has seen saved.
+ */
+function toStore(next: SiteSettings, stored: unknown, unfit: readonly string[], patch: UpdateSiteSettingsInput): Record<string, unknown> {
+  const value = isRecord(stored) ? stored : {}
+  const row: Record<string, unknown> = { ...next, defaultSeo: { ...next.defaultSeo } }
+  for (const path of unfit) {
+    const [key, seoKey] = path.split('.') as [string, string | undefined]
+    if (!seoKey && !(key in patch)) row[key] = value[key]
+    if (seoKey && !(patch.defaultSeo && seoKey in patch.defaultSeo) && isRecord(value.defaultSeo)) (row.defaultSeo as Record<string, unknown>)[seoKey] = value.defaultSeo[seoKey]
+  }
+  return row
 }
 
 /**
@@ -42,7 +93,7 @@ function readSettings(stored: unknown): SiteSettings {
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.read')
   const [row] = await ctx.db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
-  return row ? readSettings(row.values) : DEFAULT_SETTINGS
+  return row ? readSettings(row.values).settings : DEFAULT_SETTINGS
 }
 
 /**
@@ -57,7 +108,8 @@ export async function getPublicSettings(ctx: ServiceContext): Promise<PublishedS
 /**
  * Partially updates site settings.
  * - Permission: `settings.update`. Validated with `UpdateSiteSettingsInput`; merged onto the current
- *   values (`defaultSeo` merged one level deep) and re-validated as a whole with `SiteSettings`.
+ *   values (`defaultSeo` merged one level deep, so any of its fields may be sent alone) and re-validated as a whole
+ *   with `SiteSettings`. A stored value that no longer fits stays stored as it was until the update replaces it.
  * - Upserts row id 1. Audits `settings.update` with the changed paths.
  * - Requests a rebuild after commit when anything changed; a changed Site URL is announced on the `site` channel.
  */
@@ -67,19 +119,19 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   // `.partial()` keeps the schema's defaults, so parsing fills in fields the caller never sent (a missing
   // `translations` would wipe the saved ones). Keep only the keys that were sent.
   const sent = (input ?? {}) as Record<string, unknown>
-  const patch: Partial<SiteSettings> = {}
+  const patch: UpdateSiteSettingsInput = {}
   for (const key of Object.keys(parsed) as (keyof SiteSettings)[]) {
     if (key in sent) (patch as Record<string, unknown>)[key] = parsed[key]
   }
   if (patch.defaultSeo && sent.defaultSeo && typeof sent.defaultSeo === 'object') {
     const sentSeo = sent.defaultSeo as Record<string, unknown>
-    patch.defaultSeo = Object.fromEntries(Object.entries(patch.defaultSeo).filter(([key]) => key in sentSeo)) as SiteSettings['defaultSeo']
+    patch.defaultSeo = Object.fromEntries(Object.entries(patch.defaultSeo).filter(([key]) => key in sentSeo))
   }
   let changed: string[] = []
   let next: SiteSettings = DEFAULT_SETTINGS
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID)).for('update')
-    const current = row ? readSettings(row.values) : DEFAULT_SETTINGS
+    const { settings: current, unfit } = row ? readSettings(row.values) : { settings: DEFAULT_SETTINGS, unfit: [] }
     const merged = { ...current, ...patch, defaultSeo: { ...current.defaultSeo, ...(patch.defaultSeo ?? {}) } }
     const parsed = SiteSettings.safeParse(merged)
     if (!parsed.success) {
@@ -91,9 +143,10 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     if (next.languages.default !== current.languages.default && await hasContent(tx)) {
       throw conflict({ key: 'settings.errors.defaultLanguageLocked' }, 'The default language cannot change once there is content: every stored text is in it')
     }
+    const values = toStore(next, row?.values, unfit, patch)
     await tx.insert(settingsTable)
-      .values({ id: ROW_ID, values: next, updatedBy: teamMemberIdOf(ctx) })
-      .onConflictDoUpdate({ target: settingsTable.id, set: { values: next, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
+      .values({ id: ROW_ID, values, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: settingsTable.id, set: { values, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'settings',
@@ -113,13 +166,13 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
 /** The site settings without a permission check, for other services (public read models). */
 export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
   const [row] = await db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
-  return row ? readSettings(row.values) : DEFAULT_SETTINGS
+  return row ? readSettings(row.values).settings : DEFAULT_SETTINGS
 }
 
 /** The site's languages without a permission check, for other services (entries read and save per language). */
 export async function readLanguages(db: DbOrTx): Promise<Languages> {
   const [row] = await db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
-  return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
+  return (row ? readSettings(row.values).settings : DEFAULT_SETTINGS).languages
 }
 
 /**
@@ -128,8 +181,7 @@ export async function readLanguages(db: DbOrTx): Promise<Languages> {
  */
 export async function getLanguages(ctx: ServiceContext): Promise<Languages> {
   assertCan(ctx.actor, 'content.read')
-  const [row] = await ctx.db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
-  return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
+  return readLanguages(ctx.db)
 }
 
 /**
@@ -148,7 +200,7 @@ export async function publicLanguage(db: DbOrTx, locale: string | undefined): Pr
 // answer for theirs, so media never reads the settings' row.
 registerMediaUsers('settings', async (db, mediaId) => {
   const [row] = await db.select({ values: settingsTable.values }).from(settingsTable)
-  return readSettings(row?.values).defaultSeo.image?.mediaId === mediaId
+  return readSettings(row?.values).settings.defaultSeo.image?.mediaId === mediaId
     ? [{ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] }]
     : []
 })

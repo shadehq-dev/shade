@@ -77,7 +77,8 @@ export function settingsIn(settings: Pick<SiteSettings, 'siteName' | 'defaultSeo
   }
 }
 
-export const UpdateSiteSettingsInput = SiteSettings.partial()
+/** Any of the settings; `defaultSeo` with any of its fields (the rest are kept). */
+export const UpdateSiteSettingsInput = SiteSettings.extend({ defaultSeo: SiteSettings.shape.defaultSeo.partial() }).partial()
 export type UpdateSiteSettingsInput = z.infer<typeof UpdateSiteSettingsInput>
 
 export const DEFAULT_SETTINGS: SiteSettings = {
