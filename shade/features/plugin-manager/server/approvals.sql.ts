@@ -4,8 +4,7 @@ import { teamMembers } from '../../team/server/index.ts'
 
 /**
  * Server packages an admin approved (decision 0007 point 6, `SHADE_PLUGIN_APPROVAL`): trusted for exactly this hash
- * (SHA-256 of the package's canonical JSON) until revoked. Scaffold (plugin platform, Phase 3): nothing reads or
- * writes it yet.
+ * (SHA-256 of the package's canonical JSON) until revoked (`approvals.ts`).
  */
 export const pluginApprovals = pgTable('plugin_approvals', {
   id: id(),
@@ -24,8 +23,8 @@ export const pluginApprovals = pgTable('plugin_approvals', {
 ])
 
 /**
- * A server package waiting for an admin's approval: one per name, a new upload replaces it. Nothing in it runs.
- * Scaffold (plugin platform, Phase 3): nothing reads or writes it yet.
+ * A server package waiting for an admin's approval: one per name, a new upload replaces it. Nothing in it runs
+ * (`approvals.ts`).
  */
 export const pluginPackagePending = pgTable('plugin_package_pending', {
   name: text('name').primaryKey(),

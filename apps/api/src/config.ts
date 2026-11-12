@@ -54,7 +54,7 @@ const Env = z.object({
   SHADE_ENV_FILE: z.string().default(''),
   /**
    * The container role (decision 0002 point 3). `admin`: the team, the content API, MCP, uploads. `public`:
-   * visitor-facing routes. `worker`: background work (core's and plugins' schedules; later queued jobs and processes)
+   * visitor-facing routes. `worker`: background work (core's and plugins' schedules, queued jobs and plugins' processes)
    * and `/health` only; every deployment has one, and `admin` never falls back to running it. `all`: everything in
    * one process, for development.
    */
@@ -393,8 +393,8 @@ export interface Config extends Env {
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
   /**
-   * Whether this process runs background work: schedules (and, when they are built, queued jobs and processes), and
-   * writes the worker's heartbeat. The `worker` and `all` container roles (decision 0002 point 3); never `admin` or
+   * Whether this process runs background work: schedules, queued jobs and plugins' processes, and writes the worker's
+   * heartbeat. The `worker` and `all` container roles (decision 0002 point 3); never `admin` or
    * `public`, with no fallback.
    */
   runsBackground: boolean

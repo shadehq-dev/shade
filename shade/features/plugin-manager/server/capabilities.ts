@@ -52,7 +52,6 @@ import { untrustedPlugins } from './untrusted.sql.ts'
 
 type CapabilityRow = typeof pluginCapabilities.$inferSelect
 
-/** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
 /** What a capability keeps (decision 0018), from its parameters, or null. */
 const dataOf = (entry: ResolvedCapability): CapabilityConsentItem['data'] => (isCapabilityData(entry.params.data) ? entry.params.data : null)
 

@@ -30,10 +30,10 @@ import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
- * Server packages of trusted plugins (decision 0007): a server package signed by a trusted key is stored here and
- * loaded by the API at its next start (installs, updates and removals take effect after a restart, which an admin
- * asks for here too). The API unpacks and imports them (apps/api/src/plugin-packages.ts); this file decides what may
- * be installed.
+ * Server packages of trusted plugins (decision 0007): a server package signed by a trusted key, or approved by an admin
+ * for exactly its hash where approvals are on (point 6, `approvalId`), is stored here and loaded by the API at its next
+ * start (installs, updates and removals take effect after a restart, which an admin asks for here too). The API
+ * unpacks and imports them (apps/api/src/plugins/plugin-packages.ts); this file decides what may be installed.
  */
 
 /** What the consent screen shows before installing. */
@@ -76,7 +76,6 @@ export interface PluginPackageSummary {
   sharedUses: { plugin: string, collection: string, actions: string[] }[]
 }
 
-/** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
 /**
  * The bare modules a bundled plugin.mjs imports: statements starting a line (`import … from "x"`, `import "x"`,
  * `export … from "x"`, as esbuild writes them) and `import("x")` with a literal. Text in strings ("from here") is

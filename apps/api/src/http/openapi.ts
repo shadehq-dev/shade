@@ -54,7 +54,12 @@ function operationOf(route: DescribedRoute): JsonSchema {
       '2XX': doc.answer
         ? { description: 'Done', content: { 'application/json': { schema: answerSchemaOf(doc.answer) } } }
         : { description: 'Done; JSON unless said otherwise' },
-      '4XX': { description: 'Refused: `{ error: { code, message, issues? } }` (VALIDATION, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED)' }
+      '4XX': { description: 'Refused: `{ error: { code, message, issues? } }` (VALIDATION, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED)' },
+      '500': { description: 'Failed in a way SHADE did not expect: `{ error: { code: INTERNAL, message } }`; recorded in its error log' },
+      '503': {
+        description: 'Not now: `{ error: { code: UNAVAILABLE, message } }` while starting, in maintenance mode, without Redis, too busy, or while an outside service it needs is failing. Try again after `Retry-After`',
+        headers: { 'Retry-After': { description: 'Seconds to wait before trying again', schema: { type: 'integer' } } }
+      }
     }
   }
 }

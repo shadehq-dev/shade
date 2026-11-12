@@ -88,9 +88,10 @@ export interface ServiceContext {
   /*
    * The ports for work in flight (decision 0003 point 3), made by the API's Redis driver (`apps/api/src/redis/`) or,
    * in tests, `memoryCoordination`. The API sets them. The worker container role's `Scheduler` takes schedules' leases
-   * and the background work's status reads the cache (the worker's heartbeat); the queue and rate limits come in their
-   * own pull requests (plugin platform design §7.1). Plugins get them through the providers' SDK wrappers, under
-   * `plugin:<name>:`, never raw.
+   * and the background work's status reads the cache (the worker's heartbeat); the queue carries jobs and the counters
+   * every rate limit. A trusted plugin's context (`forPlugin`, `asPlugin`) keeps them as they are: a trusted plugin may
+   * do anything SHADE can (decision 0007). The SDK's wrappers (`enqueueJob`, `pluginKv`…) are the supported way in;
+   * untrusted plugins reach none of them.
    */
   /** Leases: the single-runner lock of schedules and singleton processes. */
   leases?: Leases

@@ -11,7 +11,7 @@ import { createQueue } from './queue.ts'
 /*
  * The Redis driver (decision 0003 point 3; plugin platform design §4.2, §4.5): builds the kernel's six ports for work
  * in flight from one Redis client, plus a second connection for subscriptions: one module per port (leases, queue,
- * messages, counters, cache), composed here. With them, the only place a Redis client is imported (`pnpm lint` keeps
+ * messages, counters, cache, breakers), composed here. With them, the only place a Redis client is imported (`pnpm lint` keeps
  * `ioredis` out of everything else).
  *
  * Keys are `<prefix><area>:…`, the prefix `shade:` (`REDIS_PREFIX`; tests give each case its own): `lease:<name>` (and
@@ -42,7 +42,7 @@ export interface RedisPortsOptions {
   name?: string
 }
 
-/** Connects to `url` (`REDIS_URL`) and builds the five ports. */
+/** Connects to `url` (`REDIS_URL`) and builds the six ports. */
 export function createRedisPorts(url: string, options: RedisPortsOptions = {}): RedisPorts {
   const prefix = options.prefix ?? 'shade:'
   const name = options.name ?? 'shade'

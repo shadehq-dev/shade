@@ -39,7 +39,7 @@ rather than by a reason given for each.
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| An untrusted plugin writing to someone other than the admins | The bridge's only notify calls address the active admins | `shade/features/plugin-manager/server/untrusted.test.ts`: "gives an untrusted plugin live updates of its routes, and notifications to the admins only (decision 0028)" |
+| An untrusted plugin writing to someone other than the admins | The bridge's only notify calls address the active admins | `shade/test/features/plugin-manager/server/untrusted.test.ts`: "gives an untrusted plugin live updates of its routes, and notifications to the admins only (decision 0028)" |
 | A live update carrying data | An update says only "changed"; the page asks the route again, which checks as always | same test; `apps/api/src/routes/plugin-live.test.ts`: "streams a route that answers a whole Response, as an untrusted plugin's do, and passes the Response on otherwise (decision 0028)" |
 | A plugin without the capabilities using them | Each call checks its capability first | `untrusted.test.ts`: "refuses live and notify calls to an untrusted plugin without the capabilities" |
 

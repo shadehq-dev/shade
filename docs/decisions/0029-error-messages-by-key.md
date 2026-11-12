@@ -60,8 +60,8 @@ in English.
 | Threat | Mitigation | Test |
 | --- | --- | --- |
 | A key the admin has no text for | The admin falls back to the sentence; the test fails on a missing key | `apps/admin/scripts/messages.test.ts`: "has every error key the API sends in English and Dutch (decision 0029)" |
-| A plugin's key landing in another's or core's texts | `checkPluginTexts` refuses a key not under the plugin's name | `shade/plugin-sdk/tools/texts.test.ts`: "says what is missing or left over" |
-| Clients that read only the message losing it | The English sentence stays beside the key | `apps/api/src/http/errors.test.ts`: "sends an error's key and values beside its message (decision 0029)" |
+| A plugin's key landing in another's or core's texts | `checkPluginTexts` refuses a key not under the plugin's name | `shade/plugin-sdk/test/tools/texts.test.ts`: "says what is missing or left over" |
+| Clients that read only the message losing it | The English sentence stays beside the key | `apps/api/test/http/errors.test.ts`: "sends an error's key and values beside its message (decision 0029)" |
 
 ## Rejected alternatives
 - **Keeping sentences, with more patterns**: each pattern is a regular expression over English wording in the admin,

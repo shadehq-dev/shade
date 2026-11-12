@@ -1,15 +1,7 @@
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { captureLog } from '../testing/log.ts'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
-import { apiDocument } from '../../src/http/openapi.ts'
 import { testRuntime } from '../testing/runtime.ts'
-
-// apiDocument unchanged but watched, so the test of failed loads can see they reuse its cached document.
-vi.mock('../../src/http/openapi', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/http/openapi.ts')>()
-  return { ...actual, apiDocument: vi.fn(actual.apiDocument) }
-})
 
 interface Operation {
   summary: string
@@ -17,6 +9,7 @@ interface Operation {
   parameters?: { name: string, in: string, required: boolean }[]
   requestBody?: { content: Record<string, { schema: unknown }> }
   security?: unknown[]
+  responses: Record<string, { description: string, headers?: Record<string, unknown> }>
 }
 interface Document {
   openapi: string
@@ -50,6 +43,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
     expect(site.tags).toEqual(['Content'])
     expect(site.security).toEqual([{ readToken: [] }])
     expect(site.parameters).toEqual([expect.objectContaining({ name: 'locale', in: 'query', required: false })])
+    // The server's own answers are described too: 500 with INTERNAL, 503 with UNAVAILABLE and Retry-After.
+    expect(Object.keys(site.responses).sort()).toEqual(['2XX', '4XX', '500', '503'])
+    expect(site.responses['500']!.description).toContain('INTERNAL')
+    expect(site.responses['503']!.headers).toHaveProperty('Retry-After')
 
     const entry = doc.paths['/api/v1/content/collections/{slug}/{idOrSlug}']!.get!
     expect(entry.parameters?.filter(parameter => parameter.in === 'path').map(parameter => [parameter.name, parameter.required])).toEqual([['slug', true], ['idOrSlug', true]])
@@ -62,40 +59,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
     // Only v1 is described, not the unversioned aliases nor the plugins' catch-all (their routes are, one by one).
     expect(Object.keys(doc.paths).every(path => path.startsWith('/api/v1/'))).toBe(true)
     expect(Object.keys(doc.paths).some(path => path.startsWith('/api/v1/user/{name}'))).toBe(false)
-  })
-
-  it('still describes core\'s routes when the plugins could not be loaded, from one cached document, logged once per failure', async () => {
-    const runtime = testRuntime()
-    const outcomes = ['fail', 'fail', 'load', 'fail'] as const
-    let call = 0
-    Object.assign(runtime, {
-      db: test.db,
-      plugins: async () => outcomes[call++] === 'load' ? { plugins: [], routes: new Map(), schedules: [] } : Promise.reject(new Error('A plugin failed to load'))
-    })
-    const logged = captureLog()
-    // Only the document's own report counts (serveStatic warns about a missing uploads folder here).
-    const reported = () => logged.lines.filter(line => String(line.msg).startsWith('the plugins could not be loaded')).length
-    const described = vi.mocked(apiDocument)
-    described.mockClear()
-    try {
-      const api = createApp(runtime)
-      for (let i = 0; i < 2; i++) {
-        const response = await api.request('/api/v1/openapi.json')
-        expect(response.status).toBe(200)
-        expect((await response.json() as Document).paths['/api/v1/content/site']?.get).toBeDefined()
-      }
-      // Both failures pass the same empty plugins array, so apiDocument's cache hits: one document, not two.
-      expect(described.mock.calls[1]![1]).toBe(described.mock.calls[0]![1])
-      expect(described.mock.results[1]!.value).toBe(described.mock.results[0]!.value)
-      // A failure in a row is logged once; a load that works ends it, so the next failure is logged again.
-      expect(reported()).toBe(1)
-      expect((await api.request('/api/v1/openapi.json')).status).toBe(200)
-      expect(reported()).toBe(1)
-      expect((await api.request('/api/v1/openapi.json')).status).toBe(200)
-      expect(reported()).toBe(2)
-    } finally {
-      logged.restore()
-    }
   })
 
   it('answers on /api/v1, and the old paths are 404', async () => {

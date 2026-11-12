@@ -4,7 +4,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { Counters } from '../../../kernel/ports.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { abandonIdempotent, finishIdempotent, hitRateLimit, IDEMPOTENCY_STALE_MS, IDEMPOTENCY_TTL_MS, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection.ts'
+import { abandonIdempotent, finishIdempotent, hitRateLimit, IDEMPOTENCY_STALE_MS, IDEMPOTENCY_TTL_MS, purgeIdempotencyKeys, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection.ts'
 
 describe('verifyHmacSignature', () => {
   const body = '{"id":"tr_123"}'
@@ -144,6 +144,20 @@ describe.skipIf(!TEST_DATABASE_URL)('idempotency keys', () => {
     expect(await startIdempotent(test.db, 'key-4', 'POST /checkout', 'hash-a', later)).toEqual({ kind: 'processing' })
     await finishIdempotent(test.db, 'key-4', 'POST /checkout', takenOver, 201, '{"order":"new"}')
     expect(await startIdempotent(test.db, 'key-4', 'POST /checkout', 'hash-a', later)).toEqual({ kind: 'replay', status: 201, body: '{"order":"new"}' })
+  })
+
+  it('purges every key stored before the retention period, whatever its route or state, and counts them', async () => {
+    const old = new Date('2026-11-01T10:00:00Z')
+    const recent = new Date('2026-11-10T10:00:00Z')
+    await finishIdempotent(test.db, 'old-done', 'POST /checkout', await claim('old-done', 'hash-a', old), 201, '{}')
+    await claim('old-waiting', 'hash-a', old)
+    await startIdempotent(test.db, 'old-other-route', 'POST /other', 'hash-a', old)
+    await claim('recent', 'hash-a', recent)
+    expect(await purgeIdempotencyKeys(test.db, new Date('2026-11-05T00:00:00Z'))).toBe(3)
+    // The recent key is still held; the purged ones are free again.
+    expect(await startIdempotent(test.db, 'recent', 'POST /checkout', 'hash-a', recent)).toEqual({ kind: 'processing' })
+    expect(await startIdempotent(test.db, 'old-done', 'POST /checkout', 'hash-b', recent)).toMatchObject({ kind: 'new' })
+    expect(await purgeIdempotencyKeys(test.db, new Date('2026-11-05T00:00:00Z'))).toBe(0)
   })
 })
 

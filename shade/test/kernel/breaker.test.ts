@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BREAKER_FIRST_OPEN_MS, breakerKey, breakerUnavailable, forgetOpenBreakers, judgeCall, listBreakers, memoryBreakers, openBreakerIn, resetBreaker, retryAfterOf, throughBreaker, useBreakers } from '../../kernel/breaker.ts'
+import { BREAKER_FIRST_OPEN_MS, BREAKER_MAX_OPEN_MS, breakerKey, breakerUnavailable, forgetOpenBreakers, judgeCall, listBreakers, memoryBreakers, openBreakerIn, resetBreaker, retryAfterOf, throughBreaker, useBreakers } from '../../kernel/breaker.ts'
 import { OutboundFailure, OutboundRefusal } from '../../kernel/outbound-errors.ts'
 import type { Breakers } from '../../kernel/ports.ts'
 import { metrics } from '../../kernel/metrics.ts'
@@ -72,6 +72,38 @@ describe('a call through a breaker (decision 0047)', () => {
     // The probe answered: closed, calls go out again.
     await throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })
     expect(calls).toBe(3)
+  })
+
+  it('counts a probe the caller stopped as neither: the breaker stays half-open for the probe\'s turn, then lets another probe out', async () => {
+    await openIt()
+    vi.setSystemTime(Date.now() + BREAKER_FIRST_OPEN_MS)
+    const stopped = () => Promise.reject(new DOMException('stopped', 'AbortError'))
+    await expect(throughBreaker('payments', MOLLIE, stopped, { timeoutMs: 10_000 })).rejects.toMatchObject({ name: 'AbortError' })
+    // Nothing was recorded: not closed by an answer, not opened again by a failure.
+    expect((await listBreakers()).map(breaker => breaker.state)).toEqual(['half-open'])
+    let calls = 0
+    const call = () => {
+      calls++
+      return answering()
+    }
+    // During the stopped probe's turn every other call is refused, told to come back when the turn ends.
+    await expect(throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open', retryAt: Date.now() + 10_000 })
+    expect(calls).toBe(0)
+    // Once its turn ran out, the next call is the probe; its answer closes the breaker.
+    vi.setSystemTime(Date.now() + 10_000)
+    await throughBreaker('payments', MOLLIE, call, { timeoutMs: 10_000 })
+    expect(calls).toBe(1)
+    expect(await listBreakers()).toEqual([])
+  })
+
+  it('stays open for a 429\'s Retry-After when it is longer than the open time, up to the longest open time', async () => {
+    const limited = (seconds: number) => () => Promise.resolve(new Response('', { status: 429, headers: { 'retry-after': String(seconds) } }))
+    for (let i = 0; i < 5; i++) await throughBreaker('payments', MOLLIE, limited(120), { timeoutMs: 10_000 })
+    await expect(throughBreaker('payments', MOLLIE, answering, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open', retryAt: Date.now() + 120_000 })
+
+    // A wait past the longest open time (5 minutes) is cut to it.
+    for (let i = 0; i < 5; i++) await throughBreaker('email', 'smtp.example.com:587', limited(3600), { timeoutMs: 10_000 })
+    await expect(throughBreaker('email', 'smtp.example.com:587', answering, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open', retryAt: Date.now() + BREAKER_MAX_OPEN_MS })
   })
 
   it('makes the first call after "Try now" the probe: a failure there opens the breaker again at once (point 10)', async () => {

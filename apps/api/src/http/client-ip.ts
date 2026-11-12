@@ -1,15 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
+import { isOwnNetwork } from '@shadestack/core/services'
 
-/** Addresses of our own network: the proxies in front of the API (a reverse proxy, the site's Caddy) live here. */
-function isInternal(ip: string): boolean {
-  const address = unmapped(ip)
-  if (isIP(address) === 4) {
-    const [a, b] = address.split('.').map(Number) as [number, number]
-    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || a === 0
-  }
-  return address === '::1' || address === '::' || /^f[cd]/.test(address) || /^fe[89ab]/.test(address)
-}
+/**
+ * Addresses of our own network: the proxies in front of the API (a reverse proxy, the site's Caddy) live here. The same
+ * list as Better Auth's `trustedProxies` (`INTERNAL_NETWORKS`), so the rate limits and the auth layer pick one visitor.
+ */
+const isInternal = (ip: string): boolean => isOwnNetwork(unmapped(ip))
 
 /**
  * The visitor's IP from `X-Forwarded-For` and the connection's address. Proxies append the address they received a

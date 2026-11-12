@@ -47,6 +47,13 @@ export const ErrorCode = z.enum(['NOT_FOUND', 'FORBIDDEN', 'UNAUTHORIZED', 'VALI
 export type ErrorCode = z.infer<typeof ErrorCode>
 
 /**
+ * A code in an API answer: a `ShadeError`'s, or `INTERNAL` (500) for a failure SHADE did not expect, which the API
+ * answers itself (`apps/api/src/http/errors.ts`) and core never throws.
+ */
+export const ApiErrorCode = z.enum([...ErrorCode.options, 'INTERNAL'])
+export type ApiErrorCode = z.infer<typeof ApiErrorCode>
+
+/**
  * A message by key (decision 0029): the admin's translation key (`retention.errors.atLeastDays`, a plugin's under its
  * own name) and the values it fills in. The English sentence beside it stays for the log and the API's other clients.
  */
@@ -66,7 +73,7 @@ export type ValidationIssue = z.infer<typeof ValidationIssue>
 /** JSON body of every non-2xx API response. */
 export const ApiErrorBody = z.object({
   error: z.object({
-    code: ErrorCode,
+    code: ApiErrorCode,
     message: z.string(),
     /** The admin's translation key for `message`, and its values (decision 0029); the admin falls back to `message`. */
     key: z.string().optional(),

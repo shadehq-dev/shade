@@ -42,10 +42,10 @@ Core's own background work has none.
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| A bug in background work doing what an admin can | The `system` role holds only `SYSTEM_ACTIONS` and reads collections | `shade/kernel/permissions.test.ts`: "holds exactly SYSTEM_ACTIONS of core's actions", "reads every collection but never writes, publishes or deletes, and gets no plugin's actions" |
-| Background work passing as a signed-in person | `assertSignedIn` refuses the system actor | `shade/kernel/permissions.test.ts`: "is nobody signed in" |
+| A bug in background work doing what an admin can | The `system` role holds only `SYSTEM_ACTIONS` and reads collections | `shade/test/kernel/permissions.test.ts`: "holds exactly SYSTEM_ACTIONS of core's actions", "reads every collection but never writes, publishes or deletes, and gets no plugin's actions" |
+| Background work passing as a signed-in person | `assertSignedIn` refuses the system actor | `shade/test/kernel/permissions.test.ts`: "is nobody signed in" |
 | Core's own work started in a plugin's context passing as that plugin, or the plugin as the system | `systemContext` records its context as no plugin's | `shade/test/kernel/context.test.ts`: "is no plugin’s: core’s own work never carries the plugin it was called in" |
-| Core's email sent by any caller | `sendEmail` checks `email.send` for core's own mail | `shade/features/email/server/email.test.ts`: "sends core's own email only as the system or an admin, never as an editor or nobody (decision 0027)" |
+| Core's email sent by any caller | `sendEmail` checks `email.send` for core's own mail | `shade/test/features/email/server/email.test.ts`: "sends core's own email only as the system or an admin, never as an editor or nobody (decision 0027)" |
 
 ## Consequences
 - The audit log tells core's background work from a person, and a bug in a schedule cannot do what an admin can.
