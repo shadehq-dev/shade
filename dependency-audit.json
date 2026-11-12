@@ -1,10 +1,4 @@
 {
   "$comment": "High or critical advisories that pnpm audit --prod finds and that don't reach SHADE, each with why, the projects (the first step of pnpm's paths) the reason holds for, and when it was reviewed (a reason holds for 3 months, then the audit fails until it is reviewed again). scripts/dependency-audit.mjs reads it (decision 0019); a finding through another project fails. Remove an entry once the advisory is gone.",
-  "advisories": {
-    "GHSA-mrhx-c7xc-m3w5": {
-      "reason": "zod 3.25.76 comes with @nuxt/content (through @nuxt/ui), which reads the admin's own content files when the admin is built. The admin is built to static files (decision 0004): no Nuxt code runs in the image, and nothing a visitor or editor sends is validated with this zod. SHADE's own zod, which checks every request's input, is 4.6.7, which has the fix. @nuxt/ui and @nuxt/content are at their latest versions; remove this once they move to zod 4.6.6 or later.",
-      "importers": ["apps__admin"],
-      "reviewed": "2026-10-24"
-    }
-  }
+  "advisories": {}
 }

@@ -32,7 +32,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.148",
+    "@iconify-json/lucide": "^1.2.151",
     "@shadestack/expressions": "workspace:*",
     "@shadestack/styles": "workspace:*",
     "@shadestack/tree": "workspace:*",

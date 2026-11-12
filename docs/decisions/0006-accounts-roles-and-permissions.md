@@ -89,6 +89,10 @@ against it (*The advisory check*, 5 November 2026: 1.7.17): 1.7.16 fixes the ten
 none covers 1.7.17. `confirmUserAddress` refuses a link that was sent to another account with the same address (the
 `userId` Better Auth binds its links to since 1.7.16).
 
+*Amended* on 12 November 2026 (dependency upgrades U2): `better-auth` and `@better-auth/passkey` are pinned to 1.7.18
+(point 6, the limits table), after the advisory check against it (*The advisory check*, 12 November 2026: 1.7.18); the
+`minimumReleaseAgeExclude` entries for 1.7.17 are gone.
+
 *Amended* on 5 November 2026 (automation tokens, roadmap item 9, Dimitri, 5 November 2026: a token kind for trusted
 scripts that write content, such as the workspace's `pnpm site:content`, which signed in with an admin's password and met
 the sign-in limit on repeated runs): point 12 gains the token kind **`automation`** (migration 0029). An admin makes one
@@ -120,8 +124,8 @@ What changed against the old records:
   Custom roles and the plugin switch are announced between containers instead of re-read by polling (built on 22
   October 2026); the roles themselves stay in Postgres. Better
   Auth's own `secondaryStorage` and database rate limits stay off: Redis being there changes nothing for them.
-- Better Auth is pinned to 1.7.17 (5 November 2026, approved by Dimitri before it was a week old; 1.7.14 earlier that
-  day, 1.7.10 from 19 October 2026, approved by Dimitri, 1.7.6 before).
+- Better Auth is pinned to 1.7.18 (12 November 2026; 1.7.17 from 5 November 2026, approved by Dimitri before it was a
+  week old; 1.7.14 earlier that day, 1.7.10 from 19 October 2026, approved by Dimitri, 1.7.6 before).
 - The theme and redirect actions went to the website plugin as its own actions
   ([0013](0013-website-editing-is-an-official-plugin.md)); the header and footer are its collections, which the AI may
   read and not draft.
@@ -235,7 +239,7 @@ What changed against the old records:
    the user from `resolveUserSession`, the user routes confirm an address with `confirmUserAddress`. Errors
    that are not Better Auth's own refusals (a password that cannot be checked, a database that is down) go to the API's
    error handler (`onAPIError`) and into the error log ([0019](0019-errors-alerts-and-security-testing.md)).
-6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.17 (`shade/package.json`),
+6. **Pinned and watched.** `better-auth` and `@better-auth/passkey` are pinned to exactly 1.7.18 (`shade/package.json`),
    the other Better Auth packages with them. The test checks every `package.json`, that the lockfile resolves every
    Better Auth package to that version, and that `REVIEWED_VERSION` is the version of this record's advisory check:
    changing the version fails it until the check is done again and recorded here and in the release notes.
@@ -386,7 +390,7 @@ What changed against the old records:
 | What an address is | IPv4 as it is, IPv6 by its /64, IPv4-mapped IPv6 as its IPv4 | `rateLimitSubject` |
 | Emails a user's inbox gets from requests | at most 6 an hour (3 sign-up and confirmation, 3 reset) | `ACCOUNT_LIMITS` |
 | Password hashes at once, and waiting | 2 places; 50 per line, 10 seconds each, then 503 | `PASSWORD_HASH_CONCURRENCY`, `PASSWORD_HASH_LINE` (`crypto.ts`) |
-| The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.17 | `shade/package.json`, `REVIEWED_VERSION` |
+| The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.18 | `shade/package.json`, `REVIEWED_VERSION` |
 
 ## The advisory check (19 October and 5 November 2026)
 Against `1.7.10`, on the repository's advisory list (37 advisories) and the GitHub Advisory Database (24 for the Better
@@ -471,6 +475,14 @@ What changed in the reviewed parts between 1.7.14 and 1.7.17:
 - The rest is in plugins, providers and adapters SHADE doesn't use (phone number, email OTP, organisation, admin,
   Expo, Electron, Stripe, API keys, MySQL with serial ids), or in `secondaryStorage` and the cookie cache, which stay
   off.
+
+### 12 November 2026: 1.7.18
+Against `1.7.18`, with `pnpm advisories:better-auth` and by hand: 49 advisories on the repository's list and 28 in the
+GitHub Advisory Database for the Better Auth packages in the lockfile, none covering it; none was published after 3
+November 2026. 1.7.18 (5 November 2026) was a week old when it was taken, so nothing was let past `minimumReleaseAge`.
+What changed between 1.7.17 and 1.7.18 touches none of the reviewed parts: revoking all sessions with
+`secondaryStorage` and `storeSessionInDatabase` (both off), `getTestInstance` from `better-auth/test` (not used), and
+resource servers verifying introspected tokens (not used).
 
 ## Rejected alternatives
 - **Keeping the hand-written sign-in.** Users need confirmation, reset and later more; Better Auth gives them

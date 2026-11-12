@@ -13,8 +13,8 @@ import { relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** The tools' images, by version and digest (the same in .github/workflows/ci.yml). */
-export const GITLEAKS = 'zricethezav/gitleaks:v8.21.2@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46'
-export const TRIVY = 'aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c'
+export const GITLEAKS = 'zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f'
+export const TRIVY = 'aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb'
 /** Trivy's vulnerability database, kept between runs. */
 const TRIVY_CACHE = 'shade-trivy-cache'
 
