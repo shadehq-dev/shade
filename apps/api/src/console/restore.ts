@@ -6,11 +6,13 @@
  *   node console/restore.mjs check <backup>               reads every part through: hashes, sizes and every encrypted frame
  *   node console/restore.mjs restore <backup>             restores into DATABASE_URL, which must be empty
  *   node console/restore.mjs restore <backup> --replace   empties DATABASE_URL first, after the instance's name is typed back
+ *     --worker-stopped                                    with --replace: go on when Redis cannot be asked about the worker
  *   node console/restore.mjs handover <folder>            copies the latest backup, still encrypted, into a new folder for a client who leaves
  *
  * It reads the same settings as the API (SHADE_BACKUP_URL, SHADE_BACKUP_KEY, the bucket's keys, DATABASE_URL, REDIS_URL,
  * STORAGE_LOCAL_ROOT), so run it where the API runs, with the API stopped: `--replace` refuses while a worker wrote its
- * heartbeat in the last two minutes (decision 0041 point 5). `pg_restore` and `tar` must be on the path (the
+ * heartbeat in the last two minutes (decision 0041 point 5), and when Redis cannot be asked, unless `--worker-stopped`
+ * says the operator stopped every worker by hand. `pg_restore` and `tar` must be on the path (the
  * image has them).
  *
  * `restore` checks the backup first (a damaged or changed one is refused before anything is emptied or written), then restores
@@ -48,7 +50,7 @@ import { loadEnvFiles } from '../env-file.ts'
 import { createRedisPorts } from '../redis/driver.ts'
 import { tarFileTarget } from './tar-source.ts'
 
-const USAGE = 'usage: restore list | check <backup> | check --from <file> | restore <backup> [--replace] | restore --from <file> [--replace] | handover <folder> [--show-secrets]'
+const USAGE = 'usage: restore list | check <backup> | check --from <file> | restore <backup> [--replace [--worker-stopped]] | restore --from <file> [--replace [--worker-stopped]] | handover <folder> [--show-secrets]'
 
 export interface RestoreDeps {
   config: Config
@@ -85,16 +87,16 @@ const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`
 /** Runs the command; returns the exit code. */
 export async function runRestore(argv: string[], deps: RestoreDeps): Promise<number> {
   const { out } = deps
-  let parsed: ReturnType<typeof parseArgs<{ options: { 'replace': { type: 'boolean' }, 'show-secrets': { type: 'boolean' }, 'from': { type: 'string' } }, allowPositionals: true }>>
+  let parsed: ReturnType<typeof parseArgs<{ options: { 'replace': { type: 'boolean' }, 'worker-stopped': { type: 'boolean' }, 'show-secrets': { type: 'boolean' }, 'from': { type: 'string' } }, allowPositionals: true }>>
   try {
-    parsed = parseArgs({ args: argv, options: { 'replace': { type: 'boolean' }, 'show-secrets': { type: 'boolean' }, 'from': { type: 'string' } }, allowPositionals: true })
+    parsed = parseArgs({ args: argv, options: { 'replace': { type: 'boolean' }, 'worker-stopped': { type: 'boolean' }, 'show-secrets': { type: 'boolean' }, 'from': { type: 'string' } }, allowPositionals: true })
   } catch {
     out(USAGE)
     return 1
   }
   const [command, given, ...extra] = parsed.positionals
   const from = parsed.values.from
-  if (extra.length || (parsed.values.replace && command !== 'restore') || (parsed.values['show-secrets'] && command !== 'handover')
+  if (extra.length || (parsed.values.replace && command !== 'restore') || (parsed.values['worker-stopped'] && !parsed.values.replace) || (parsed.values['show-secrets'] && command !== 'handover')
     || (from !== undefined && (given !== undefined || (command !== 'check' && command !== 'restore')))) {
     out(USAGE)
     return 1
@@ -142,13 +144,13 @@ export async function runRestore(argv: string[], deps: RestoreDeps): Promise<num
     }
   }
 
-  if (command === 'restore' && id) return restore(id, parsed.values.replace === true, { ...deps, source })
+  if (command === 'restore' && id) return restore(id, { replace: parsed.values.replace === true, workerStopped: parsed.values['worker-stopped'] === true }, { ...deps, source })
   if (command === 'handover' && id) return handover(id, parsed.values['show-secrets'] === true, { ...deps, source })
   out(USAGE)
   return 1
 }
 
-async function restore(id: string, replace: boolean, deps: RestoreDeps & { source: RestoreSource }): Promise<number> {
+async function restore(id: string, { replace, workerStopped }: { replace: boolean, workerStopped: boolean }, deps: RestoreDeps & { source: RestoreSource }): Promise<number> {
   const { config, source, out } = deps
   const db = deps.open()
   try {
@@ -177,7 +179,13 @@ async function restore(id: string, replace: boolean, deps: RestoreDeps & { sourc
         out('Set SHADE_MAINTENANCE=true on the admin and public containers, stop the worker, then restore.')
         return 1
       }
-      if (running === null) out('Redis could not be asked whether a worker runs; go on only if every worker is stopped.')
+      // Redis that cannot be asked can't say the worker is stopped: only the operator can (--worker-stopped).
+      if (running === null && !workerStopped) {
+        out('Redis could not be asked whether a worker runs. Nothing was changed.')
+        out('Stop every worker, then restore again with --worker-stopped.')
+        return 1
+      }
+      if (running === null) out('Redis could not be asked whether a worker runs; going on, as --worker-stopped says every worker is stopped.')
       const name = instanceName(config)
       const answer = (await deps.ask(`This empties the database and replaces it with ${id} (${manifest.createdAt}). Type ${name} to go on: `)).trim()
       if (answer !== name) {

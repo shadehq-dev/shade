@@ -156,8 +156,8 @@ Every point, in one pull request, with migration `0042_settings_maintenance`. Wh
 3. **Who**: `maintenance.manage` in `CORE_ACTIONS`; never assignable to a custom role, never a plugin's, an automation token's or MCP's.
 4. **The console**: `apps/api/src/console/maintenance.ts`, bundled as `console/maintenance.mjs`; `system: maintenance` in the audit log. It needs
    `DATABASE_URL`, and `REDIS_URL` only to announce.
-5. **Restore**: `--replace` asks Redis for the worker heartbeat first (`workerHeartbeatFresh`); a fresh one refuses, and a Redis that cannot be asked
-   is said and the restore goes on. Maintenance is switched on after the comparison with the manifest (which counts every table's rows), also when
+5. **Restore**: `--replace` asks Redis for the worker heartbeat first (`workerHeartbeatFresh`); a fresh one refuses, and so does a Redis that cannot be
+   asked, unless the operator adds `--worker-stopped` (they stopped every worker by hand); a fresh heartbeat refuses whatever the flag says. Maintenance is switched on after the comparison with the manifest (which counts every table's rows), also when
    it finds a difference, as `system: restore`.
 6. **Migrations**: unchanged.
 7. and 8. **Background work**: the scheduler skips due times and the queue consumer claims nothing while it is on; processes are wanted by none
@@ -171,3 +171,4 @@ Tests: see the README; the admin's screens in `e2e/tests/maintenance.spec.ts`.
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
 - 11 November 2026: built.
+- 12 November 2026: `restore --replace` refuses when Redis cannot be asked about the worker, unless `--worker-stopped` (Dimitri's review of the As built choices).
