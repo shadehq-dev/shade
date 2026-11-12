@@ -71,12 +71,13 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
   /** The trusted plugin's own context, as core makes it for its routes and schedules. */
   const own = (plugin = 'counter') => pluginKv(asPlugin(as(), plugin))
 
-  /** An untrusted plugin with kv, installed and in the sandbox's list. */
+  /** An untrusted plugin with kv, installed, switched on (the bridge answers only a plugin that is on) and in the sandbox's list. */
   async function untrusted(name: string, capabilities: Record<string, unknown> = { kv: { data: keepsNothing } }) {
     await installSandboxPackage(as(), {
       file: { format: 1, name, version: '1.0.0', description: 'Keeps things', capabilities, routes: [], code: 'export default { fetch() { return new Response("{}") } }' },
       confirm: name
     })
+    await test.db.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
   }
 

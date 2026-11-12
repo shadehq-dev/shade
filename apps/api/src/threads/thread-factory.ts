@@ -56,14 +56,22 @@ export function nodeThreadFactory(options: NodeThreadFactoryOptions): ThreadFact
     if (slot >= CONNECTION_SLOTS) throw new Error(`The ${spec.plugin} plugin has more than ${CONNECTION_SLOTS} processes running at once`)
     count.taken.add(slot)
     const data: ProcessThreadData = { ...options.workerData, plugin: spec.plugin, process: spec.process, leaseToken: spec.leaseToken ?? null, connectionSlots: { buffer: count.buffer, slot } }
-    const worker = new Worker(options.entry, {
-      workerData: data,
-      resourceLimits: processResourceLimits(spec.memoryMb),
-      // No environment: what the process needs comes in workerData.
-      env: {},
-      name: `shade process ${spec.plugin}:${spec.process}`,
-      ...(options.execArgv ? { execArgv: options.execArgv } : {})
-    })
+    let worker: Worker
+    try {
+      worker = new Worker(options.entry, {
+        workerData: data,
+        resourceLimits: processResourceLimits(spec.memoryMb),
+        // No environment: what the process needs comes in workerData.
+        env: {},
+        name: `shade process ${spec.plugin}:${spec.process}`,
+        ...(options.execArgv ? { execArgv: options.execArgv } : {})
+      })
+    } catch (error) {
+      // No thread, so no 'exit' to free the slot: freed here.
+      Atomics.store(new Int32Array(count.buffer), slot, 0)
+      count.taken.delete(slot)
+      throw error
+    }
     const listeners: (() => void)[] = []
     const connectionListeners: ((connections: ConnectionStatus[]) => void)[] = []
     let error: string | undefined

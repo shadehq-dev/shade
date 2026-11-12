@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { isAvailable, isPluginOn, pluginOf, setPluginSwitch } from '../../../kernel/plugins/switch.ts'
+import { isAvailable, isPluginOn, pluginOf, setCatalogSwitch, setPluginSwitch } from '../../../kernel/plugins/switch.ts'
 
 describe('pluginOf (architecture review, bug 4)', () => {
   afterEach(() => setPluginSwitch([], []))
@@ -30,5 +30,13 @@ describe('isPluginOn (second architecture review)', () => {
     // No names: the switch is reset.
     setPluginSwitch([], [])
     expect(isPluginOn('ghost')).toBe(true)
+  })
+
+  it('is off for every name once set from an empty catalog: the last plugin removed leaves nothing on', () => {
+    setCatalogSwitch([], [])
+    expect(isPluginOn('ghost')).toBe(false)
+    setCatalogSwitch(['shop'], ['shop'])
+    expect(isPluginOn('shop')).toBe(true)
+    expect(isPluginOn('ghost')).toBe(false)
   })
 })

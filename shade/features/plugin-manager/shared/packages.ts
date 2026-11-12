@@ -117,8 +117,9 @@ export interface InstalledPluginPackage {
  * - `requires`: a plugin it builds on is missing, of a version outside its range, or left out itself; plugins
  *   require each other in a cycle; it is granted a collection another plugin does not share with it; or its manifest
  *   requires other plugins than its signed list (decision 0009).
+ * - `load`: its plugin.mjs threw when it was imported, or is not the plugin its package names.
  */
-export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'approval', 'shade', 'modules', 'capabilities', 'requires'] as const
+export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'approval', 'shade', 'modules', 'capabilities', 'requires', 'load'] as const
 export type PluginPackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]
 
 /** A package version the API left out at start, why, and the details in English (for the log, and shown as is). */

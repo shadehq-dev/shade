@@ -213,13 +213,16 @@ What changed against the old records:
      where the image runs): over `SANDBOX_CPU_PERCENT` of one core averaged over a minute (50 by default), or resident
      memory over twice the heap cap, the process is stopped and the plugin switched off, with the reason on the Plugins
      screen ("Stopped: it used too much CPU"), in the audit log (`plugins.limit`) and in a security alert. On Windows
-     and macOS (development) only the heap cap applies. A process that stops by itself goes to the error log as source
-     `sandbox`.
+     and macOS (development) only the heap cap applies. A stopped process gets 3 seconds after SIGTERM, then SIGKILL. A
+     process that stops by itself goes to the error log as source `sandbox`, once: that container does not start it
+     again until its code changes or it is switched off and on. One that never came up (it failed to start) is tried
+     again at each re-read, and logged once until it starts.
    - **Upload and consent**: off by default. The Plugins screen's switch for untrusted plugins ("Allow untrusted
      plugins"), for admins, with a warning; without it, uploads are refused. Upload, consent (the declaration in plain
      words, Dutch and English), confirm by typing the name; installed switched off, then switched on. An update asking
-     for more asks again. Removing deletes the plugin, its kv and its settings after a typed confirmation, with an
-     export of its kv offered first. Every step is audited.
+     for more asks again. Removing deletes the plugin, its settings and what core keeps for it (its kv, planned
+     notifications, queued jobs…, as an uninstall does) after a typed confirmation, with an export of its kv offered
+     first. Every step is audited.
    - A sandbox package may carry a signature too, made the same way. One signed by a trusted key installs while uploads
      are off, and the consent says who signed it; it still runs in the sandbox, untrusted, and consent is still asked: a
      signature says who made it, not what it may do. A key the instance doesn't trust counts as unsigned, and the

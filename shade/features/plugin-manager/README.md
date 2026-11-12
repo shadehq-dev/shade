@@ -286,7 +286,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   one it doesn't share or of a plugin not required refused; at start, unmet plugins left out with those building on
   them; untrusted plugins may have neither. `plugins.test.ts`: refusals naming who needs the plugin, counted off while
   its requirement is off (the admin's list too), uninstall and package removal refused while a plugin that is on needs
-  it. `packages.test.ts`: install refused before the required plugin, out of range, with a range not within one major
+  it. `packages.test.ts`: install refused before the required plugin, when it would close a cycle of requirements
+  (which the next start would leave out whole), out of range, with a range not within one major
   version (`*`, `>=1.0.0`, `>=1.0.0 <3.0.0`, `^1.0.0 || ^2.0.0`), or using a collection it doesn't
   share, or a collection of an installed plugin it doesn't require; the summary's `requires` and `sharedUses`; an
   update that uses more of a shared collection, or a provider that shares more, asks again; an update of the provider
@@ -318,12 +319,15 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   an unknown key, a tampered file and a path leaving the package are refused), the SHADE range, imports beyond the
   shared modules; install, update, the waiting-for-restart status, removal, the restart request; at start only
   packages whose key is still trusted load, and each one left out says why (`reason`: invalid, signature, shade,
-  modules; the API adds capabilities and requires), which `listPluginPackages` shows for that version without asking
+  modules; the API adds capabilities, requires and load: a plugin.mjs that throws when imported or is another
+  plugin, left out without stopping the start), which `listPluginPackages` shows for that version without asking
   a restart. The consent (decision 0008): the summary is generated from the capabilities and marks what is new, an
   install without consent to them is refused, an update that asks for more asks again and the consent for the
   version before does not cover it, an unknown capability is refused, and what was agreed is recorded per
   capability; without a database, `unlistedCapabilities` finds what a manifest needs beyond its declaration. `shade/test/features/plugin-manager/server/capabilities.test.ts` (Postgres): what a skipped capability gives is refused with the reason and
-  counted for the plugin, an optional one switches on without asking again, and readme-cards installs untrusted with
+  counted for the plugin, an optional one switches on without asking again, a trusted plugin is judged at run time
+  by the declaration of the version that runs (not an update waiting for a restart; only the stored package's
+  `capabilities` are read, never the whole file), and readme-cards installs untrusted with
   its process capability skipped. `shade/test/kernel/plugins/capabilities.test.ts`: trust, optional and skipped, the
   matrix of need, trust and allowed for, what an update asks again, the data declarations, and the manifest's
   `services` refused. `shade/test/features/plugin-manager/shared/packages.test.ts`: the format and its paths. Without a database:
@@ -436,7 +440,8 @@ developer docs.
 - **Tables**: `shade/features/plugin-manager/server/untrusted.sql.ts` (were `uploaded_plugins` and `plugin_uploads` in
   `uploads.sql.ts` until naming pull request 5):
   - `untrusted_plugins`: the manifest and code;
-  - its kv is every plugin's table, `plugin_kv` (`features/kv`), deleted when it is removed; it was
+  - its kv is every plugin's table, `plugin_kv` (`features/kv`), deleted when it is removed with the rest core keeps
+    for it (`pluginOwnedData()`, as `uninstallPlugin` does: planned notifications, queued jobs…); it was
     `uploaded_plugin_data` until migration `0010_kv_uploaded_plugin_data_into_plugin_kv` moved it;
   - `untrusted_plugin_settings`: the admin's switch, one row, off by default.
 
@@ -459,8 +464,12 @@ developer docs.
 - **Service**: `shade/features/plugin-manager/server/untrusted.ts`:
   - settings: `getUntrustedPluginSettings`, `updateUntrustedPluginSettings`;
   - the upload flow: `checkSandboxPackage` (the consent), `installSandboxPackage` (the typed name), `removeUntrustedPlugin`, `exportUntrustedPluginData`;
+    a name taken by a server package, installed or waiting for approval though not running before a restart, is
+    refused (under the `plugin-packages` and `plugins` locks, in that order), and so is the reverse: `summaryOf` and
+    `submitForApproval` read `untrusted_plugins`, not the process's catalog;
   - catalog and sandbox wiring: `untrustedPluginOf`, which turns a stored plugin into a catalog entry whose routes and hooks go to the sandbox;
-  - the bridge: `sandboxCall` (`kv.get|set|delete|list|increment` through `pluginKv` as the plugin itself, its refusals counted for the plugin; `settings.get`, `content.*`, `email.admins`, `live.send`, `notify.admins`, `notify.cancel`; each call starts with a capability check, `needCapability` or kv's own: the capability declared, allowed and, when optional, switched on, else FORBIDDEN, counted for the plugin; content read as the `ai` role) and `allowedHostsOf` (the `network` capability's hosts while it is active).
+  - the bridge: `sandboxCall` (first: installed, else NOT_FOUND, and on in Postgres, else FORBIDDEN counted as
+    `plugin.off`, so a plugin switched off is unreachable before its sandbox stops it; `kv.get|set|delete|list|increment` through `pluginKv` as the plugin itself, its refusals counted for the plugin; `settings.get`, `content.*`, `email.admins`, `live.send`, `notify.admins`, `notify.cancel`; each call starts with a capability check, `needCapability` or kv's own: the capability declared, allowed and, when optional, switched on, else FORBIDDEN, counted for the plugin; content read as the `ai` role) and `allowedHostsOf` (the `network` capability's hosts while it is active and the plugin is on).
 - **Catalog**: `setUntrustedPlugins` in `shade/kernel/plugins/loader.ts` adds untrusted plugins to the catalog, the
   route table and the hooks at runtime (`isUntrustedPlugin` tells them apart). An untrusted plugin may only have
   `UNTRUSTED_CORE_PARTS` and the feature parts with an `untrusted` handler (settings, routes, hooks, email and admin
@@ -476,7 +485,11 @@ developer docs.
     `--max-old-space-size` from `SANDBOX_MEMORY_MB`). It waits until the plugin answers and calls its routes and
     hooks with a time limit. `sync` starts and stops processes as plugins are switched, and restarts one whose code
     changed. Syncs run one at a time; each answers where its time went (`SyncTiming`: waiting behind earlier syncs,
-    stopping processes, starting each plugin).
+    stopping processes, starting each plugin). A stop sends SIGTERM, then SIGKILL after 3 seconds (a plugin stuck in
+    its own code ignores the first). A process that stops by itself after it answered is a crash (`onCrash`, the
+    error log): it is not started again until its code changes or it is switched off and on. One that never answered
+    is a failed start, logged once and tried again at the next sync. Its health answer is read up to 4 KB
+    (`readCapped`) and no further; a route of a plugin that is not running answers 503 `UNAVAILABLE`.
   - The watchdog (`check`, every 5 seconds): `procSampler` reads each process's CPU time and resident memory from
     `/proc` (Linux; elsewhere it returns null and nothing is checked). `overLimit` stops a plugin whose CPU averaged
     over a minute is above `SANDBOX_CPU_PERCENT` of one core, or whose resident memory is above twice the heap cap.
@@ -486,7 +499,8 @@ developer docs.
   - `workers.ts`: the gate worker (the plugin's `SHADE` binding and `globalOutbound`, adding the plugin's token) and
     the `shade` module (`connect(env)`: `kv`, `settings`, `content`, `email`).
   - `bridge.ts`: `/rpc` (the calls) and `/egress` (its `fetch`, https to listed hosts, 10 s, 5 MB), 600 calls a
-    minute per plugin.
+    minute per plugin. SHADE's own failure on a call answers 503 `UNAVAILABLE`; an outside host that fails answers
+    502 `BAD_GATEWAY` (504 past 10 seconds), never a 4xx the plugin would take for its own mistake.
 - **Runtime**: `reloadUntrustedPlugins` in `apps/api/src/bootstrap/runtime.ts` runs at start, after each change in
   that process (before the answer: the routes that install, remove or switch a plugin carry `reloadsSandbox`,
   `apps/api/src/http/middleware/sandbox.ts`), when another process announces one (the `plugins` and `sandbox` messages: a switch, a plugin
@@ -521,7 +535,9 @@ developer docs.
   - every bridge call checked against the capabilities;
   - `shade/test/features/plugin-manager/server/capabilities.test.ts`: a skipped capability refused with the reason and counted, the optional switch, and
     a required capability only trusted plugins have refusing the upload in one sentence;
-  - removing with its kv and settings, and `uninstallPlugin` refusing;
+  - removing with its kv and settings, and `uninstallPlugin` refusing; its planned notifications forgotten with it;
+  - the name of a server package installed or waiting for approval refused;
+  - no bridge call answered while it is off;
   - hooks only about public content, with ids;
   - `stopUntrustedPlugin`: switched off with the reason and `plugins.limit`, cleared by switching it on;
   - a signed sandbox package installed while untrusted plugins are off, a changed file refused, an unknown key counting as unsigned,

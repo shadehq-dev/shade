@@ -82,6 +82,19 @@ describe('loading installed packages that build on other plugins (decision 0009)
     const other = await importPluginPackages(unpackPluginPackages([requiring('3.0.2', { shelf: '^2.0.0' })], join(root, 'requires-other')))
     expect(other.refused).toEqual([{ name: 'wish-list', version: '3.0.2', reason: 'requires', detail: expect.stringContaining('its signed package shelf ^2.0.0') }])
   })
+
+  it('leaves out a package whose plugin.mjs throws when imported, or is another plugin, and still loads the rest', async () => {
+    const named = (name: string, version: string) => code.replace(`'wish-list'`, `'${name}'`).replace(`'1.0.0'`, `'${version}'`)
+    const throwing = { ...pkg('4.0.0'), files: { 'plugin.mjs': `throw new Error('broken at the top')` } }
+    const other = { ...pkg('4.0.1'), files: { 'plugin.mjs': named('someone-else', '4.0.1') } }
+    const fine = { ...pkg('4.0.2'), name: 'wish-list-2', files: { 'plugin.mjs': named('wish-list-2', '4.0.2') } }
+    const result = await importPluginPackages(unpackPluginPackages([throwing, other, fine], join(root, 'load')))
+    expect(result.loaded.map(({ plugin }) => plugin.name)).toEqual(['wish-list-2'])
+    expect(result.refused).toEqual([
+      { name: 'wish-list', version: '4.0.0', reason: 'load', detail: 'its plugin.mjs failed to load (Error: broken at the top)' },
+      { name: 'wish-list', version: '4.0.1', reason: 'load', detail: 'its plugin.mjs is not the wish-list plugin 4.0.1' }
+    ])
+  })
 })
 
 describe('deprecated names the loaded plugins use (decision 0009)', () => {

@@ -40,6 +40,10 @@ export function egressVerdict(url: URL, hosts: readonly string[]): OutboundVerdi
 const refuse = (code: ErrorCode, message: string) =>
   new Response(JSON.stringify({ error: { code, message } }), { status: ERROR_STATUS[code], headers: { 'content-type': 'application/json' } })
 
+/** The outside host did not answer (502) or not in time (504). */
+const badGateway = (message: string, status: 502 | 504) =>
+  new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message } }), { status, headers: { 'content-type': 'application/json' } })
+
 /** An open breaker's answer to an untrusted plugin's call: 503, `Retry-After`, and the reason and time in the body. */
 const unavailable = (message: string, retryAt: number) => new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message, reason: 'open', retryAt: new Date(retryAt).toISOString() } }), {
   status: 503,
@@ -92,8 +96,9 @@ export function createBridge(options: BridgeOptions): Hono {
       return c.json({ result: (await sandboxCall(options.ctx, plugin, sent.method, params)) ?? null })
     } catch (error) {
       if (isShadeError(error)) return refuse(error.code, error.message)
+      // SHADE's own failure (Postgres away, a bug), not the plugin's: a 503 it may try again, never a 4xx.
       loggerFor(plugin).error(`${sent.method} failed`, { error })
-      return refuse('VALIDATION', 'The call failed')
+      return refuse('UNAVAILABLE', 'SHADE could not answer the call')
     }
   })
 
@@ -136,8 +141,9 @@ export function createBridge(options: BridgeOptions): Hono {
       // The host's breaker is open (decision 0047): a 503 with when SHADE calls it again, as a trusted plugin's throw says.
       if (error instanceof OutboundFailure && error.reason === 'open' && error.retryAt !== null) return unavailable(error.message, error.retryAt)
       if (error instanceof OutboundFailure && error.reason === 'size') return refuse('VALIDATION', 'The answer is larger than 5 MB')
-      if (error instanceof OutboundFailure && error.reason === 'timeout') return refuse('VALIDATION', 'The request took longer than 10 seconds')
-      return refuse('VALIDATION', 'The request failed')
+      // The outside host's failure, not the plugin's: 504 or 502, as the API answers for a plugin that does not answer.
+      if (error instanceof OutboundFailure && error.reason === 'timeout') return badGateway('The request took longer than 10 seconds', 504)
+      return badGateway('The request failed', 502)
     }
   })
 

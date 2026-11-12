@@ -5,12 +5,15 @@ import {
   createRebuildTrigger,
   createPreviewTokens,
   createVault,
+  follow,
   sharedConnectionLimiter,
   withProcessConnections,
   refreshFeatureSwitch,
   refreshPluginSwitch,
   systemActor,
   type ConnectionStatus,
+  type Follower,
+  type Messages,
   type RebuildTrigger,
   type ServiceContext, useBreakers } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
@@ -32,10 +35,10 @@ import { configureLog, log, newRequestId, trace, runWithRequestId } from '@shade
  * It registers the plugin module hooks, imports the process's plugin and the plugins it requires from those the worker
  * loaded at start, and loads them as the worker did (actions, the plugin actor's `uses`, collections, hooks; no
  * migrations), finds the process, and runs it with a context of its own: the plugin's own actor (`asPlugin`),
- * its own small database pool (2 connections), and Redis only when it is
- * used. It posts 'ready', then a heartbeat every 5 seconds while the process runs; 'stop' from the supervisor aborts
- * the process's signal. A process that throws, or returns before it was stopped, ends the thread with code 1 and its
- * error; one that returns after the stop, with code 0. Hooks fired by what a process does reach the plugins loaded in
+ * its own small database pool (2 connections), and Redis: its messages keep the plugin and feature switches current,
+ * and its ports connect when first used. It posts 'ready', then a heartbeat every 5 seconds while the process runs;
+ * 'stop' from the supervisor aborts the process's signal. A process that throws, or returns before it was stopped,
+ * ends the thread with code 1 and its error; one that returns after the stop, with code 0. Hooks fired by what a process does reach the plugins loaded in
  * its thread; untrusted plugins' sandbox stays in the worker's main thread, so their hooks don't hear it.
  */
 
@@ -71,9 +74,10 @@ function errorText(error: unknown): string {
 
 /**
  * Runs the process in this thread until `stop` aborts or it ends; resolves to the thread's exit code. Errors are
- * posted (`error`) before it resolves. `given.db`: a database to use instead of its own pool (tests).
+ * posted (`error`) before it resolves. `given.db`: a database to use instead of its own pool; `given.messages`: the
+ * messages port the switches are followed on, instead of Redis's (tests).
  */
-export async function runProcessThread(data: ProcessThreadData, post: (message: ProcessThreadMessage) => void, stop: AbortSignal, given: { db?: Database } = {}): Promise<number> {
+export async function runProcessThread(data: ProcessThreadData, post: (message: ProcessThreadMessage) => void, stop: AbortSignal, given: { db?: Database, messages?: Messages } = {}): Promise<number> {
   const { config } = data
   // This thread's lines are written like the worker's own (decision 0033 point 2); a process has a request id of its own (point 1).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
@@ -84,6 +88,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
   let rebuild: RebuildTrigger | undefined
   let heartbeat: ReturnType<typeof setInterval> | undefined
   let closeConnections: (() => Promise<void>) | undefined
+  let switches: Follower | undefined
   const redisPorts = () => {
     redis ??= createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, name: `shade-process-${data.plugin}`, onError: () => {} })
     return redis.ports
@@ -120,6 +125,17 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     })
     await refreshPluginSwitch(db)
     await refreshFeatureSwitch(db)
+    // A process runs for days: the switches follow the admin's changes as the worker's do (the `plugins` and
+    // `features` messages, and the 60-second safety re-read), so hooks fired here stop reaching a plugin switched off.
+    switches = follow({
+      messages: given.messages ?? redisPorts().messages,
+      channels: ['plugins', 'features'],
+      reread: async () => {
+        await refreshPluginSwitch(db)
+        await refreshFeatureSwitch(db)
+      },
+      onError: error => log.warn('could not re-read which plugins and features are on', { error })
+    })
     const plugin = loaded.plugins.find(candidate => candidate.name === data.plugin)
     const found = plugin?.processes?.find(candidate => candidate.name === data.process)
     if (!found) throw new Error(`The ${data.plugin} plugin has no process named ${data.process}`)
@@ -194,6 +210,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     return 1
   } finally {
     if (heartbeat) clearInterval(heartbeat)
+    await switches?.stop().catch(() => {})
     await closeConnections?.().catch(() => {})
     await rebuild?.flush().catch(() => {})
     await redis?.close().catch(() => {})

@@ -10,7 +10,7 @@ import type { BridgeContext, SandboxCaller, SandboxRouteRequest } from '@shadest
 import type { SandboxHook } from '@shadestack/core/schema'
 import { createBridge } from './bridge.ts'
 import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers.ts'
-import { loggerFor } from '@shadestack/core/services'
+import { loggerFor, readCapped } from '@shadestack/core/services'
 
 /*
  * The sandbox for untrusted plugins (decision 0007): one workerd child process per plugin that is on, its worker
@@ -95,11 +95,16 @@ interface Running {
   process: ChildProcess
   dir: string
   samples: { at: number, cpuMs: number }[]
+  /** Whether it answered once (`waitUntilUp`): only then is a stop by itself a crash. */
+  up: boolean
 }
 
 const DEFAULT_LIMITS: SandboxLimits = { memoryMb: 128, cpuPercent: 50 }
 
-/** A free port on 127.0.0.1 (taken by workerd right after; a clash makes workerd fail to start, and sync retries). */
+/** How long a plugin's process gets to end after SIGTERM, and then after SIGKILL. */
+const STOP_GRACE_MS = 3000
+
+/** A free port on 127.0.0.1 (taken by workerd right after; a clash makes workerd fail to start, and the next sync tries again). */
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer()
@@ -178,6 +183,13 @@ export class SandboxHost implements SandboxCaller {
   private bridge: ServerType | undefined
   private bridgePort = 0
   private running = new Map<string, Running>()
+  /**
+   * The code of each plugin that crashed after it was up: it is not started again until its code changes, or it is
+   * switched off and on (decision 0007), so a plugin that always crashes is not respawned at every re-read.
+   */
+  private crashed = new Map<string, string>()
+  /** Plugins whose last start failed: logged once until one succeeds (each sync tries again). */
+  private failingStarts = new Set<string>()
   private syncing: Promise<unknown> = Promise.resolve()
   private watchdog: NodeJS.Timeout | undefined
   private readonly limits: SandboxLimits
@@ -217,21 +229,27 @@ export class SandboxHost implements SandboxCaller {
 
   private async apply(plugins: readonly SandboxPlugin[]): Promise<Omit<SyncTiming, 'queuedMs'>> {
     const wanted = new Map(plugins.map(plugin => [plugin.name, plugin.code]))
+    // A change (new code, or switched off) gives a crashed plugin another try.
+    for (const [name, code] of this.crashed) if (wanted.get(name) !== code) this.crashed.delete(name)
+    for (const name of this.failingStarts) if (!wanted.has(name)) this.failingStarts.delete(name)
     const stopping = Date.now()
     for (const running of [...this.running.values()]) {
       if (wanted.get(running.name) !== running.code) await this.stopOne(running)
     }
     const stopMs = Date.now() - stopping
     const startMs: Record<string, number> = {}
-    const starting = plugins.filter(plugin => !this.running.has(plugin.name))
+    const starting = plugins.filter(plugin => !this.running.has(plugin.name) && this.crashed.get(plugin.name) !== plugin.code)
     if (starting.length) await this.startBridge()
     for (const plugin of starting) {
       const at = Date.now()
       try {
         await this.startOne(plugin)
+        this.failingStarts.delete(plugin.name)
       } catch (error) {
-        // Not left registered: the next change starts it again (a plugin in the map counts as running).
-        loggerFor(plugin.name).error('could not start the plugin in the sandbox', { error })
+        // Not left registered: the next sync starts it again (a plugin in the map counts as running). Said once until
+        // a start works.
+        if (!this.failingStarts.has(plugin.name)) loggerFor(plugin.name).error('could not start the plugin in the sandbox; trying again at the next re-read', { error })
+        this.failingStarts.add(plugin.name)
       }
       startMs[plugin.name] = Date.now() - at
     }
@@ -259,12 +277,15 @@ export class SandboxHost implements SandboxCaller {
     }
     child.stdout?.on('data', output)
     child.stderr?.on('data', output)
-    const running: Running = { name: plugin.name, code: plugin.code, port, token, inbound, process: child, dir, samples: [] }
+    const running: Running = { name: plugin.name, code: plugin.code, port, token, inbound, process: child, dir, samples: [], up: false }
     const gone = (code: number | null, why: string) => {
       if (this.running.get(plugin.name) !== running) return
-      loggerFor(plugin.name).error(`${why}; the plugin is unavailable until the next change`)
       this.running.delete(plugin.name)
       rmSync(dir, { recursive: true, force: true })
+      // Before it answered, it is a failed start: `waitUntilUp` throws and the sync reports it.
+      if (!running.up) return
+      loggerFor(plugin.name).error(`${why}; the plugin is unavailable until its code changes or it is switched off and on`)
+      this.crashed.set(plugin.name, plugin.code)
       this.options.onCrash?.(plugin.name, code)
     }
     child.on('exit', code => gone(code, `stopped (${code})`))
@@ -273,6 +294,7 @@ export class SandboxHost implements SandboxCaller {
     this.running.set(plugin.name, running)
     try {
       await this.waitUntilUp(running)
+      running.up = true
     } catch (error) {
       // A process that never answered is stopped, not kept as if it ran.
       if (this.running.get(plugin.name) === running) await this.stopOne(running)
@@ -308,12 +330,15 @@ export class SandboxHost implements SandboxCaller {
   private async stopOne(running: Running): Promise<void> {
     this.running.delete(running.name)
     const child = running.process
-    if (child.exitCode === null) {
-      await new Promise<void>((resolve) => {
-        child.once('exit', () => resolve())
-        child.kill()
-        setTimeout(resolve, 3000).unref()
-      })
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise<boolean>(resolve => child.once('exit', () => resolve(true)))
+      const within = () => Promise.race([exited, new Promise<boolean>(resolve => setTimeout(() => resolve(false), STOP_GRACE_MS).unref())])
+      child.kill()
+      // A process stuck in the plugin's code (the busy loop the watchdog stops) may never handle SIGTERM.
+      if (!await within()) {
+        child.kill('SIGKILL')
+        if (!await within()) loggerFor(running.name).error(`its process ${child.pid ?? ''} did not end after SIGKILL`)
+      }
     }
     rmSync(running.dir, { recursive: true, force: true })
   }
@@ -370,7 +395,7 @@ export class SandboxHost implements SandboxCaller {
 
   async route(plugin: string, request: SandboxRouteRequest): Promise<Response> {
     const address = this.addressOf(plugin)
-    if (!address) return Response.json({ error: { code: 'NOT_FOUND', message: 'The plugin is not running', key: 'api.errors.pluginNotRunning' } }, { status: 503 })
+    if (!address) return Response.json({ error: { code: 'UNAVAILABLE', message: 'The plugin is not running', key: 'api.errors.pluginNotRunning' } }, { status: 503 })
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(request.query)) for (const one of [value].flat()) query.append(key, one)
     const headers = new Headers()
@@ -411,11 +436,12 @@ export class SandboxHost implements SandboxCaller {
     if (!address) throw new Error('The plugin is not running')
     const answer = await fetch(`http://127.0.0.1:${address.port}/__shade/health`, { headers: { 'x-shade-inbound': address.inbound }, signal })
     if (!answer.ok) throw new Error(`The plugin answered ${answer.status} to its health check`)
-    const text = await answer.text()
-    if (text.length > HEALTH_ANSWER_MAX) throw new Error('The health answer is longer than 4 KB')
+    // Read up to the cap and no further: a plugin that streams on is cut off, not kept in the API's memory.
+    const bytes = await readCapped(answer, HEALTH_ANSWER_MAX)
+    if (!bytes) throw new Error('The health answer is longer than 4 KB')
     let body: unknown
     try {
-      body = JSON.parse(text)
+      body = JSON.parse(new TextDecoder().decode(bytes))
     } catch {
       throw new Error('The health answer is not JSON')
     }

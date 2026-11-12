@@ -167,7 +167,7 @@ export function requirementProblems(plugins: readonly RequiringPlugin[], leftOut
 }
 
 /** Each cycle of requirements once, as the names along it with the first repeated at the end (`a → b → a`). */
-function requirementCycles(plugins: readonly RequiringPlugin[]): string[][] {
+export function requirementCycles(plugins: readonly RequiringPlugin[]): string[][] {
   const byName = new Map(plugins.map(plugin => [plugin.name, plugin]))
   const cycles: string[][] = []
   const seen = new Set<string>()

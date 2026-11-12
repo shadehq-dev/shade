@@ -49,7 +49,13 @@ export default {
       await shade.kv.set('broken', true)
       return reply({ ok: true })
     }
+    if (url.pathname === '/endless') {
+      await shade.kv.set('endless', true)
+      return reply({ ok: true })
+    }
     if (url.pathname === '/__shade/health') {
+      // An answer that never ends: SHADE must stop reading at its cap.
+      if (await shade.kv.get('endless')) return new Response(new ReadableStream({ pull(controller) { controller.enqueue(new TextEncoder().encode(' '.repeat(65536))) } }))
       if (await shade.kv.get('broken')) return new Response('not today', { headers: { 'content-type': 'text/plain' } })
       return reply({ ok: true, note: 'Counting' })
     }
@@ -158,6 +164,17 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     await expect(host.health('nobody', signal)).rejects.toThrow('The plugin is not running')
   })
 
+  it('stops reading a health answer at 4 KB, however long the plugin streams', async () => {
+    await call('/endless')
+    try {
+      const started = Date.now()
+      await expect(host.health('counter', AbortSignal.timeout(5_000))).rejects.toThrow('The health answer is longer than 4 KB')
+      expect(Date.now() - started).toBeLessThan(2_000)
+    } finally {
+      await test.db.delete(tables.pluginKvData).where(and(eq(tables.pluginKvData.plugin, 'counter'), eq(tables.pluginKvData.key, 'endless')))
+    }
+  })
+
   it('gives an untrusted plugin kv.increment only with the kv capability, atomically', async () => {
     // counter's package declares kv.
     expect(await (await call('/hits')).json()).toEqual({ counts: Array.from({ length: 20 }, (_, i) => i + 1), error: null, total: 20 })
@@ -217,14 +234,30 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     quiet.mockRestore()
   })
 
+  it('does not start a crashed plugin again until its code changes, so one that always crashes is not respawned every minute', async () => {
+    // The re-read after the crash above: the same code stays stopped, and is not reported again.
+    await host.sync([{ name: 'counter', code: CODE }])
+    expect(host.plugins).toEqual([])
+    expect(await test.db.select().from(tables.errorLog)).toHaveLength(1)
+    // New code (an update), or switched off and on: it starts.
+    await host.sync([])
+    await host.sync([{ name: 'counter', code: CODE }])
+    expect(host.plugins).toEqual(['counter'])
+  }, 30_000)
+
   it('leaves a plugin out whose process does not start, and still starts the others (state machines S1)', async () => {
     const logged = captureLog()
-    const other = new SandboxHost({ db: test.db, hooks: noopHooks, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000 })
+    const crashes: string[] = []
+    const other = new SandboxHost({ db: test.db, hooks: noopHooks, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000, onCrash: plugin => void crashes.push(plugin) })
     try {
       // Code workerd can't load: its process exits before it answers.
       await other.sync([{ name: 'broken', code: 'export default {' }, { name: 'counter', code: CODE }])
       expect(other.plugins).toEqual(['counter'])
       expect(logged.lines).toContainEqual(expect.objectContaining({ level: 'error', plugin: 'broken', error: expect.objectContaining({ message: expect.stringContaining('did not start') }) }))
+      // A failed start is no crash: not in the error log as one, and said once until a start works.
+      expect(crashes).toEqual([])
+      await other.sync([{ name: 'broken', code: 'export default {' }, { name: 'counter', code: CODE }])
+      expect(logged.lines.filter(line => line.plugin === 'broken' && line.level === 'error' && String(line.msg).startsWith('could not start'))).toHaveLength(1)
     } finally {
       await other.close()
       logged.restore()
@@ -236,6 +269,29 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     expect(host.plugins).toEqual([])
     expect((await call('/count')).status).toBe(503)
   })
+})
+
+describe('stopping the process of a plugin (decision 0007)', () => {
+  it('sends SIGKILL when the process does not end after SIGTERM, as a plugin stuck in its own code does not', async () => {
+    const { EventEmitter } = await import('node:events')
+    const signals: string[] = []
+    const child = Object.assign(new EventEmitter(), {
+      pid: 4242,
+      exitCode: null,
+      signalCode: null,
+      kill(signal: string = 'SIGTERM') {
+        signals.push(signal)
+        // A busy loop handles no SIGTERM; SIGKILL ends it.
+        if (signal === 'SIGKILL') setImmediate(() => child.emit('exit', null, 'SIGKILL'))
+        return true
+      }
+    })
+    const host = new SandboxHost({} as never, { watchIntervalMs: 3_600_000 })
+    ;(host as unknown as { running: Map<string, unknown> }).running.set('spinner', { name: 'spinner', code: '', process: child, dir: '/nonexistent/shade-sandbox-test', samples: [], up: true })
+    await host.sync([])
+    expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
+    expect(host.plugins).toEqual([])
+  }, 15_000)
 })
 
 describe('sandbox limits (decision 0007)', () => {

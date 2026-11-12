@@ -1,6 +1,6 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { and, eq, notInArray } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -22,6 +22,7 @@ import {
   type ResolvedCapability
 } from '../../../kernel/plugins/capabilities/index.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import type { PluginTrustLevel } from '../../../kernel/plugins/trust.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { countPluginRefusal } from '../../errors/server/index.ts'
@@ -150,12 +151,28 @@ interface Declared {
 }
 
 /**
+ * The declaration of a trusted plugin loaded at start, worked out once per loaded plugin (a restart loads new ones).
+ * A server package's manifest declares what was signed: the loader refuses a package whose plugin.mjs needs more.
+ */
+const loadedDeclarations = new WeakMap<ShadePlugin, ResolvedCapabilities>()
+function loadedDeclaration(loaded: ShadePlugin): ResolvedCapabilities {
+  let resolved = loadedDeclarations.get(loaded)
+  if (!resolved) {
+    resolved = loaded.capabilities ? resolveCapabilities(loaded) : derivedCapabilities(loaded)
+    loadedDeclarations.set(loaded, resolved)
+  }
+  return resolved
+}
+
+/**
  * A plugin's declaration as this instance knows it, or null for a plugin it doesn't know:
  * - an untrusted plugin: its sandbox package's (`sandboxCapabilitiesOf`);
- * - a server package: its signed declaration (`packageCapabilities`);
+ * - a server package: its signed declaration (`packageCapabilities`); only that part of the stored package is read;
  * - a development folder: its manifest's declaration, or what its parts need when it declares none.
+ * `running`: for the run-time checks, a trusted plugin loaded at start is judged by the declaration of the version that
+ * runs, not by an update stored since and waiting for a restart (which is what the Plugins page and its switches show).
  */
-async function declaredOf(db: DbOrTx, plugin: string): Promise<Declared | null> {
+async function declaredOf(db: DbOrTx, plugin: string, which: 'stored' | 'running' = 'stored'): Promise<Declared | null> {
   const [untrusted] = await db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
   if (untrusted) {
     try {
@@ -165,11 +182,12 @@ async function declaredOf(db: DbOrTx, plugin: string): Promise<Declared | null> 
       return { trust: 'untrusted', resolved: {} }
     }
   }
-  const [stored] = await db.select({ package: pluginPackages.package }).from(pluginPackages).where(eq(pluginPackages.name, plugin))
-  if (stored) return { trust: 'trusted', resolved: packageCapabilities(stored.package) }
   const loaded = installedPlugins().find(candidate => candidate.name === plugin && !candidate.sandbox)
+  if (loaded && which === 'running') return { trust: 'trusted', resolved: loadedDeclaration(loaded) }
+  const [stored] = await db.select({ capabilities: sql<unknown>`${pluginPackages.package} -> 'capabilities'` }).from(pluginPackages).where(eq(pluginPackages.name, plugin))
+  if (stored) return { trust: 'trusted', resolved: packageCapabilities({ capabilities: stored.capabilities }) }
   if (!loaded) return null
-  return { trust: 'trusted', resolved: loaded.capabilities ? resolveCapabilities(loaded) : derivedCapabilities(loaded) }
+  return { trust: 'trusted', resolved: loadedDeclaration(loaded) }
 }
 
 /**
@@ -264,7 +282,7 @@ const REASON_WORDS: Record<CapabilitySkipReason, string> = {
  * a plugin does not declare is missing too.
  */
 async function capabilityOf(db: DbOrTx, plugin: string, capability: CapabilityName): Promise<{ entry: ResolvedCapability, why: null } | { entry: null, why: string }> {
-  const declared = await declaredOf(db, plugin)
+  const declared = await declaredOf(db, plugin, 'running')
   const entry = declared?.resolved[capability]
   if (!declared || !entry) return { entry: null, why: 'not declared' }
   const env = await instanceCapabilityEnvironment(db)

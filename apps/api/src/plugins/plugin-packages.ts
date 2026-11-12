@@ -28,8 +28,10 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
 }
 
 /**
- * Imports each unpacked package's plugin.mjs. Throws when its manifest isn't the package it came in (another name or
- * version). A package whose manifest needs more than its signed capabilities and uses say (decision 0008: what the
+ * Imports each unpacked package's plugin.mjs. One that throws when imported (an error at its top level, or a name the
+ * SDK no longer exports) or whose manifest isn't the package it came in (another name or version) is left out with the
+ * reason `load`: one broken package never keeps the others, or the API, from starting.
+ * A package whose manifest needs more than its signed capabilities and uses say (decision 0008: what the
  * admin consented to; `unlistedCapabilities`), or shows in more places of the admin than its signed list says (decision
  * 0009: what the consent screen showed), is refused: left out with the reason `capabilities`, like a package whose
  * signature no longer checks out.
@@ -40,9 +42,16 @@ export async function importPluginPackages(unpacked: readonly { pkg: PluginPacka
   const loaded: (DevPlugin & { pkg: PluginPackageFile })[] = []
   const refused: ({ name: string } & PluginPackageLeftOut)[] = []
   for (const { pkg, dir } of unpacked) {
-    const plugin = ((await import(pathToFileURL(join(dir, 'plugin.mjs')).href)) as { default?: ShadePlugin }).default
+    let plugin: ShadePlugin | undefined
+    try {
+      plugin = ((await import(pathToFileURL(join(dir, 'plugin.mjs')).href)) as { default?: ShadePlugin }).default
+    } catch (error) {
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'load', detail: `its plugin.mjs failed to load (${error instanceof Error ? `${error.name}: ${error.message}` : String(error)})` })
+      continue
+    }
     if (!plugin || plugin.name !== pkg.name || plugin.version !== pkg.version) {
-      throw new Error(`The ${pkg.name} ${pkg.version} package's plugin.mjs is not that plugin`)
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'load', detail: `its plugin.mjs is not the ${pkg.name} plugin ${pkg.version}` })
+      continue
     }
     const unlisted = unlistedCapabilities(plugin, pkg)
     if (hasUnlistedCapabilities(unlisted)) {
