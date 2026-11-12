@@ -150,10 +150,11 @@ log. Where the code is: `shade/features/audit/README.md`. Choices the record did
    streams the same file from the same snapshot, its hash checked again at the end (a mismatch ends the stream with an
    error). The count in the entry is the whole file's, and the export's own entry is never in its file. The transaction
    holds one connection while the file streams; one export runs at a time.
-4. **The hash in the browser.** The dialog fetches the file instead of posting a form, works out its SHA-256 with Web
-   Crypto and compares it with the server's (`x-shade-sha256`; the count is in `x-shade-entries`); only then does it
-   save the file and show the hash and the count. A file that does not match is not saved. The browser holds the file
-   while it checks it; the server never does.
+4. **Saved as it streams, the hash shown.** The dialog posts a form with the ticket, so the browser saves the file as it
+   streams and never holds it in memory. Before the first byte the server keeps the file's name, count, size and SHA-256
+   for that ticket for five minutes; the dialog asks for them (`POST /api/audit/export/result`, the same admin and
+   session only) and shows the count and the hash, to compare with the saved file by hand (`sha256sum`,
+   `Get-FileHash`). The answer still carries `x-shade-sha256` and `x-shade-entries` for API callers.
 5. **The days in the dialog.** The screen's days, or the last 30 when the screen has none (one given alone is
    completed: today as the last, or 30 days back as the first). Days are UTC, as the screen's. The first day offered
    is the oldest entry the log still holds (point 10's "no day before the oldest one kept"), from `earliestAuditDay`.
@@ -178,3 +179,4 @@ log. Where the code is: `shade/features/audit/README.md`. Choices the record did
 - 11 November 2026: accepted by Dimitri.
 - 11 November 2026: built.
 - 12 November 2026: refused until email is set up, so every admin is always told (Dimitri's review of the As built choices).
+- 12 November 2026: saved as it streams instead of fetched and checked in the browser; the dialog shows the server's SHA-256 and count (Dimitri's review of the As built choices).

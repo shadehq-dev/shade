@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { AuditExportFactors, AuditExportFormat, AuditExportQuery } from '../../shared/audit'
+import type { AuditExportFactors, AuditExportFormat, AuditExportQuery, AuditExportResult } from '../../shared/audit'
 
 /**
  * Exporting the audit log (decision 0046): the format, the days (the screen's, or the last 30) and the screen's other
  * filters, a warning that the file holds personal data, then signing in again with the password and a two-factor code
- * or a passkey. The confirmation gives a ticket for five minutes; the file is fetched with it, its SHA-256 checked in
- * the browser against the one the server audited, then saved. The hash and the count stay on screen for the admin to
- * pass on. An admin with neither second factor is sent to their account page before anything is asked.
+ * or a passkey. The confirmation gives a ticket for five minutes, and a form post with it makes the browser save the
+ * file as it streams (decision 0046, As built point 3). The server's count and SHA-256, as audited and emailed, are then
+ * asked for with the same ticket and stay on screen, so the file can be checked against them by hand. An admin with neither second factor is sent to their account page before anything is asked.
  */
 const props = defineProps<{ filters: Omit<AuditExportQuery, 'from' | 'to'> & { from?: string, to?: string } }>()
 const emit = defineEmits<{ close: [] }>()
@@ -40,7 +40,7 @@ const method = ref<'code' | 'passkey'>('code')
 const password = ref('')
 const code = ref('')
 const busy = ref(false)
-const done = ref<{ sha256: string, entries: number, filename: string } | null>(null)
+const done = ref<AuditExportResult | null>(null)
 
 onMounted(async () => {
   try {
@@ -77,19 +77,34 @@ async function secondFactor(): Promise<{ code: string } | { passkey: Record<stri
   return { passkey: assertion }
 }
 
-/** The file's SHA-256 as hex, worked out in the browser. */
-async function sha256Of(file: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+/** A form post the browser answers with a file to save: the export streams to disk instead of into memory. */
+function saveWith(ticket: string) {
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = '/api/audit/export'
+  form.hidden = true
+  const field = document.createElement('input')
+  field.type = 'hidden'
+  field.name = 'ticket'
+  field.value = ticket
+  form.append(field)
+  document.body.append(form)
+  form.submit()
+  form.remove()
 }
 
-/** Saves the file in the browser: it never passes through another URL. */
-function save(file: Blob, filename: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(link.href)
+/** How often, and how many times, the dialog asks for what the export holds: it is known before the file's first byte. */
+const RESULT_EVERY_MS = 1000
+const RESULT_TRIES = 60
+
+/** The export's count and SHA-256, once the server has measured the file; null when it never started. */
+async function resultOf(ticket: string): Promise<AuditExportResult | null> {
+  for (let tries = 0; tries < RESULT_TRIES && open.value; tries++) {
+    await new Promise(resolve => setTimeout(resolve, RESULT_EVERY_MS))
+    const result = await $fetch<AuditExportResult>('/api/audit/export/result', { method: 'POST', body: { ticket } }).catch(() => null)
+    if (result) return result
+  }
+  return null
 }
 
 async function exportLog() {
@@ -102,16 +117,9 @@ async function exportLog() {
       method: 'POST',
       body: { password: password.value, ...factor, format: format.value, query }
     })
-    const answer = await $fetch.raw<Blob>('/api/audit/export', { method: 'POST', body: { ticket }, responseType: 'blob' })
-    const file = answer._data
-    const sha256 = answer.headers.get('x-shade-sha256') ?? ''
-    if (!file || !sha256 || await sha256Of(file) !== sha256) {
-      toast.add({ title: t('audit.export.failed'), description: t('audit.export.hashMismatch'), color: 'error' })
-      return
-    }
-    const filename = `audit-log-${from.value}-to-${to.value}.${format.value}`
-    save(file, filename)
-    done.value = { sha256, entries: Number(answer.headers.get('x-shade-entries') ?? 0), filename }
+    saveWith(ticket)
+    done.value = await resultOf(ticket)
+    if (!done.value) toast.add({ title: t('audit.export.failed'), description: t('audit.export.noResult'), color: 'error' })
   } catch (error) {
     toast.add({ title: t('audit.export.failed'), description: apiErrorMessage(error), color: 'error' })
   } finally {

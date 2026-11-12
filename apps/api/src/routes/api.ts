@@ -98,6 +98,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/audit/export/options', team.auditExportPasskey)
     .post('/audit/export/confirm', team.confirmExport)
     .post('/audit/export', team.exportAudit)
+    .post('/audit/export/result', team.exportResult)
 
   // Custom roles (decision 0006).
   personal.get('/roles', roles.index)

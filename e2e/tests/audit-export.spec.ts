@@ -21,8 +21,7 @@ test.afterEach(async ({ page }) => {
 
 test('an admin exports the audit log with the screen\'s filters after signing in again, and sees the file\'s hash', async ({ page }) => {
   const posted: Record<string, unknown>[] = []
-  let ticket = ''
-  let sha256 = 'not-the-hash'
+  let form = ''
   await page.route('**/api/audit/export/factors', route => route.fulfill({ json: { twoFactor: true, passkey: false, email: true, earliest: '2026-01-01' } }))
   await page.route('**/api/audit/export/confirm', async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>
@@ -30,10 +29,12 @@ test('an admin exports the audit log with the screen\'s filters after signing in
     if (body.code !== '123456') return route.fulfill({ status: 422, json: { error: { code: 'VALIDATION', message: 'Sign in again: the password or the second factor is not right', key: 'common.errors.signInAgain' } } })
     return route.fulfill({ json: { ticket: 'the-ticket', expiresAt: new Date(Date.now() + 300_000).toISOString() } })
   })
+  // A form post the browser saves as it streams; the count and hash come from the result route meanwhile.
   await page.route('**/api/audit/export', async (route) => {
-    ticket = (route.request().postDataJSON() as { ticket: string }).ticket
-    await route.fulfill({ status: 200, headers: { 'content-type': 'text/csv; charset=utf-8', 'x-shade-sha256': sha256, 'x-shade-entries': '0' }, body: FILE })
+    form = route.request().postData() ?? ''
+    await route.fulfill({ status: 200, headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="audit-log-2026-10-01-to-2026-10-31.csv"' }, body: FILE })
   })
+  await page.route('**/api/audit/export/result', route => route.fulfill({ json: { filename: 'audit-log-2026-10-01-to-2026-10-31.csv', entries: 0, bytes: FILE.length, sha256: SHA256 } }))
 
   await page.goto('/audit')
   await page.getByLabel('From').fill('2026-10-01')
@@ -53,28 +54,22 @@ test('an admin exports the audit log with the screen\'s filters after signing in
   await expect(dialog).toContainText('at most 366 days')
   await page.getByTestId('audit-export-from').fill('2026-10-01')
 
-  // A wrong code is said, and nothing is fetched.
+  // A wrong code is said, and nothing is saved.
   await page.getByTestId('audit-export-password').fill('the password')
   await page.getByTestId('audit-export-code').fill('000000')
   await confirm.click()
   await expect(page.getByText('Could not export the audit log').first()).toBeVisible()
-  expect(ticket).toBe('')
+  expect(form).toBe('')
 
-  // A file that is not the one the server hashed is not saved.
-  await page.getByTestId('audit-export-password').fill('the password')
-  await page.getByTestId('audit-export-code').fill('123456')
-  await confirm.click()
-  await expect(page.getByText('is not the one that was exported').first()).toBeVisible()
-  expect(ticket).toBe('the-ticket')
-
-  sha256 = SHA256
   await page.getByTestId('audit-export-password').fill('the password')
   await page.getByTestId('audit-export-code').fill('123456')
   const saved = page.waitForEvent('download')
   await confirm.click()
   expect((await saved).suggestedFilename()).toBe('audit-log-2026-10-01-to-2026-10-31.csv')
   expect(posted.at(-1)).toEqual({ password: 'the password', code: '123456', format: 'csv', query: { from: '2026-10-01', to: '2026-10-31' } })
+  expect(form).toBe('ticket=the-ticket')
   await expect(page.getByTestId('audit-export-sha256')).toHaveText(SHA256)
+  await expect(page.getByTestId('audit-export-done')).toContainText('sha256sum')
   await expectAccessible(page)
 })
 
@@ -83,7 +78,7 @@ test('the server asks admins to sign in again, and refuses anyone else', async (
   await setUpEmail(page.request)
   const confirm = await page.request.post('/api/audit/export/confirm', { data: { password: 'wrong', code: '123456', format: 'csv', query: { from: '2026-11-01', to: '2026-11-01' } } })
   expect(confirm.status()).toBe(403)
-  expect((await page.request.post('/api/audit/export', { data: { ticket: 'made-up' } })).status()).toBe(403)
+  expect((await page.request.post('/api/audit/export', { form: { ticket: 'made-up' } })).status()).toBe(403)
 
   const stamp = Date.now()
   const email = `ed-export-${stamp}@voorbeeld.test`
@@ -97,6 +92,6 @@ test('the server asks admins to sign in again, and refuses anyone else', async (
   await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(ed).not.toHaveURL(/\/login/)
   expect((await ed.request.get('/api/audit/export/factors')).status()).toBe(403)
-  expect((await ed.request.post('/api/audit/export', { data: { ticket: 'made-up' } })).status()).toBe(403)
+  expect((await ed.request.post('/api/audit/export', { form: { ticket: 'made-up' } })).status()).toBe(403)
   await context.close()
 })

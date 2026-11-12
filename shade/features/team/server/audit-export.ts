@@ -2,12 +2,12 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { systemContext } from '../../../kernel/context.ts'
 import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, forbidden, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
+import { conflict, forbidden, notFound, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
 import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { earliestAuditDay, recordAudit, writeAuditExport } from '../../audit/server/index.ts'
-import { AuditExportInput, ConfirmAuditExportInput, type AuditExportFormat, type AuditExportFactors, type AuditExportQuery } from '../../audit/shared/index.ts'
+import { AuditExportInput, ConfirmAuditExportInput, type AuditExportFormat, type AuditExportFactors, type AuditExportQuery, type AuditExportResult } from '../../audit/shared/index.ts'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import type { TeamAuth } from './auth-loader.ts'
@@ -50,6 +50,14 @@ interface Ticket {
 }
 
 const ticketKey = (ticket: string) => `audit:export-ticket:${createHash('sha256').update(ticket).digest('hex')}`
+
+/** What an export started with a ticket holds, kept for the admin and session that started it. */
+interface StoredResult extends AuditExportResult {
+  memberId: string
+  sessionId: string
+}
+
+const resultKey = (ticket: string) => `audit:export-result:${createHash('sha256').update(ticket).digest('hex')}`
 
 /** The admin's own second factors, whether email is set up and the first day the log holds, for the dialog. Permission: `audit.export`. */
 export async function auditExportFactors(ctx: ServiceContext): Promise<AuditExportFactors> {
@@ -147,10 +155,13 @@ export async function startAuditExport(ctx: ServiceContext, identity: ExportIden
       meta: { format, query, entries: file.entries, bytes: file.bytes, sha256: file.sha256, ipHash }
     })
     await emailAdmins(ctx, format, query, file)
+    const filename = `audit-log-${query.from}-to-${query.to}.${format}`
+    // The browser saves the file as it streams, so it cannot read the answer's headers: it asks for these instead.
+    await ctx.cache.set(resultKey(ticket), { memberId: ctx.actor.id, sessionId, filename, ...file } satisfies StoredResult, AUDIT_EXPORT_TICKET_TTL_MS)
     const opened = snapshot
     const body = checked(writeAuditExport(opened.tx, query, format), file.sha256)
     return {
-      filename: `audit-log-${query.from}-to-${query.to}.${format}`,
+      filename,
       contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/x-ndjson; charset=utf-8',
       ...file,
       body: guarded(body, () => {
@@ -163,6 +174,25 @@ export async function startAuditExport(ctx: ServiceContext, identity: ExportIden
     stop.abort()
     throw error
   }
+}
+
+/**
+ * What the export started with `ticket` holds: its file name, count, size and SHA-256, as audited and emailed, for the
+ * dialog to show while the browser saves the file (decision 0046, As built point 3). Permission: `audit.export`, in
+ * person; NOT_FOUND before the export started, five minutes after, and for another admin or session.
+ */
+export async function auditExportResult(ctx: ServiceContext, identity: ExportIdentity, input: AuditExportInput): Promise<AuditExportResult> {
+  assertCan(ctx.actor, 'audit.export')
+  assertInPerson(ctx.actor)
+  const { ticket } = parseInput(AuditExportInput, input)
+  if (!ctx.cache) throw new Error('auditExportResult needs the cache port on the context')
+  const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)
+  const stored = await ctx.cache.get<StoredResult>(resultKey(ticket))
+  if (!stored || stored.memberId !== ctx.actor.id || stored.sessionId !== sessionId) {
+    throw notFound({ key: 'audit.export.errors.noResult' }, 'No export was started with that confirmation in this session')
+  }
+  const { filename, entries, bytes, sha256 } = stored
+  return { filename, entries, bytes, sha256 }
 }
 
 /** A read-only transaction in `repeatable read`, held open until `close`: every read in it sees the same log. */

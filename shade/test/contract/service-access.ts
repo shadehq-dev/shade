@@ -136,6 +136,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   auditExportPasskeyOptions: checks({}),
   confirmAuditExport: checks({}, {}),
   startAuditExport: checks({}, {}, { ip: null }),
+  auditExportResult: checks({}, {}),
   instanceExportFactors: checks(),
   instanceExportPasskeyOptions: checks({}),
   confirmInstanceExport: checks({}, {}),

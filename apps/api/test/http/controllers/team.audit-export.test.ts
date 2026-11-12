@@ -63,7 +63,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the audit log export routes', () => {
     expect(confirm.status).toBe(200)
     const { ticket } = await confirm.json() as { ticket: string }
 
-    const answer = await request('/api/audit/export', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ ticket }) })
+    // A form post, as the dialog sends it: the browser saves the file as it streams.
+    const answer = await request('/api/audit/export', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
     expect(answer.status).toBe(200)
     expect(answer.headers.get('content-type')).toBe('application/x-ndjson; charset=utf-8')
     expect(answer.headers.get('content-disposition')).toContain(`filename="audit-log-${TODAY}-to-${TODAY}.ndjson"`)
@@ -74,8 +75,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the audit log export routes', () => {
     const lines = file.toString('utf8').trimEnd().split('\n')
     expect(lines).toHaveLength(Number(answer.headers.get('x-shade-entries')))
 
+    // What the dialog shows meanwhile: the same count and hash.
+    const result = await request('/api/audit/export/result', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ ticket }) })
+    expect(await result.json()).toEqual({ filename: `audit-log-${TODAY}-to-${TODAY}.ndjson`, entries: lines.length, bytes: file.length, sha256: answer.headers.get('x-shade-sha256') })
+
     // The ticket is used up.
-    const again = await request('/api/audit/export', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ ticket }) })
+    const again = await request('/api/audit/export', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cookie': cookies.admin! }, body: new URLSearchParams({ ticket }).toString() })
     expect(again.status).toBe(403)
   })
 

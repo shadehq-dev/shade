@@ -85,6 +85,14 @@ export const AuditExportInput = z.strictObject({ ticket: z.string().min(1).max(2
 export type AuditExportInput = z.infer<typeof AuditExportInput>
 
 /** `GET /api/audit/export/factors`: the admin's second factors, whether email is set up, and the first day the log still holds (null when empty). */
+/** What an export holds, as audited and emailed: the dialog shows it while the browser saves the file. */
+export interface AuditExportResult {
+  filename: string
+  entries: number
+  bytes: number
+  sha256: string
+}
+
 export interface AuditExportFactors {
   twoFactor: boolean
   passkey: boolean

@@ -1,4 +1,4 @@
-import { auditExportFactors, auditExportPasskeyOptions, confirmAuditExport, log, startAuditExport, createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
+import { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, log, startAuditExport, createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
 import { AuditExportInput, AuditQuery, ConfirmAuditExportInput, CreateApiTokenInput, CreateTeamMemberInput, UpdateTeamMemberInput, TeamListQuery } from '@shadestack/core/schema'
 import { attachmentHeaders, streamOf } from '../download.ts'
 import { forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
@@ -51,9 +51,14 @@ export async function auditExportPasskey(c: Ctx) {
 /** Signing in again for one export, its format and its filters: a ticket for five minutes. */
 export const confirmExport = async (c: Ctx) => c.json(await confirmAuditExport(c.var.ctx, await identity(c), await body(c, ConfirmAuditExportInput)))
 
-/** The export itself, audited and emailed before the first byte. A body that does not match its hash ends with an error. */
+/**
+ * The export itself, audited and emailed before the first byte: a form post the browser saves as it streams. A body
+ * that does not match its hash ends with an error.
+ */
 export async function exportAudit(c: Ctx) {
-  const started = await startAuditExport(c.var.ctx, await identity(c), await body(c, AuditExportInput), { ip: requestMeta(c).ip })
+  const form = await c.req.parseBody()
+  const ticket = typeof form.ticket === 'string' ? form.ticket : ''
+  const started = await startAuditExport(c.var.ctx, await identity(c), { ticket }, { ip: requestMeta(c).ip })
   const runtime = c.var.runtime
   async function* reported(): AsyncIterable<Uint8Array> {
     try {
@@ -74,3 +79,6 @@ export async function exportAudit(c: Ctx) {
     }
   })
 }
+
+/** What the export started with a ticket holds (its count, size and SHA-256), for the dialog while the browser saves it. */
+export const exportResult = async (c: Ctx) => c.json(await auditExportResult(c.var.ctx, await identity(c), await body(c, AuditExportInput)))
