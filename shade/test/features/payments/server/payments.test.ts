@@ -301,6 +301,103 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     expect((await listPayments(context(), {})).total).toBe(1)
   })
 
+  it('marks a payment failed when the provider refuses to start it, and starts it on a retry (codebase review F6)', async () => {
+    let refuse = true
+    const flaky: PaymentProvider = { ...fake.provider, async createPayment(input) {
+      if (refuse) throw new Error('Mollie said no')
+      return fake.provider.createPayment(input)
+    } }
+    const start = () => createCheckout(plugin('shop', flaky), { reference: 'order-1', amountCents: 2550, description: 'Bestelling 1001', redirectUrl: 'https://example.org/bedankt', idempotencyKey: 'retry-key-1' })
+    await expect(start()).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('Mollie said no') })
+    expect((await test.db.select().from(tables.payments))[0]).toMatchObject({ status: 'failed', checkoutUrl: null })
+    refuse = false
+    const started = await start()
+    expect((await test.db.select().from(tables.payments))).toMatchObject([{ id: started.paymentId, status: 'open', checkoutUrl: started.checkoutUrl }])
+  })
+
+  it('refuses a reused key for another amount or a finished payment, and gives a live checkout back (codebase review F6)', async () => {
+    const first = await checkout('reuse-key-1')
+    expect(await checkout('reuse-key-1')).toEqual(first)
+    await expect(checkout('reuse-key-1', 9999)).rejects.toMatchObject({ code: 'CONFLICT' })
+    fake.remote.set('tr_1aaaa', { status: 'expired', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    await expect(checkout('reuse-key-1')).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
+  it('never writes open over a status a webhook set while a second checkout of the same key ran (codebase review F6)', async () => {
+    // As Mollie does with one idempotency key: the second call gets the first call's payment, here only after a moment.
+    const byKey = new Map<string, { providerPaymentId: string, checkoutUrl: string }>()
+    let release!: () => void
+    const gate = new Promise<void>(resolve => (release = resolve))
+    const idempotent: PaymentProvider = { ...fake.provider, async createPayment(input) {
+      const known = byKey.get(input.idempotencyKey)
+      if (known) {
+        await gate
+        return known
+      }
+      const created = await fake.provider.createPayment(input)
+      byKey.set(input.idempotencyKey, created)
+      return created
+    } }
+    const start = () => createCheckout(plugin('shop', idempotent), { reference: 'order-1', amountCents: 2550, description: 'Bestelling 1001', redirectUrl: 'https://example.org/bedankt', idempotencyKey: 'race-key-1' })
+    const both = [start(), start()]
+    await Promise.race(both)
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    release()
+    await Promise.all(both)
+    expect((await test.db.select().from(tables.payments))[0]).toMatchObject({ status: 'paid' })
+  })
+
+  it('tells the plugin a status once when webhooks for it come in together (codebase review F6)', async () => {
+    const heard: string[] = []
+    registerPaymentHandler('shop', async (_ctx, payment) => {
+      await new Promise(resolve => setTimeout(resolve, 50))
+      heard.push(payment.status)
+    })
+    await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await Promise.all([webhook('tr_1aaaa'), webhook('tr_1aaaa'), deliverMissedPaymentStatuses(context(), 'shop')])
+    expect(heard).toEqual(['paid'])
+  })
+
+  it('keeps a status due when the plugin handler fails on switching on, and delivers it the next time (codebase review F6)', async () => {
+    let fail = true
+    const heard: string[] = []
+    registerPaymentHandler('shop', async (_ctx, payment) => {
+      if (fail) throw new Error('database away')
+      heard.push(payment.status)
+    })
+    await checkout()
+    setPluginSwitch(['shop'], [])
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    setPluginSwitch(['shop'], ['shop'])
+    expect(await deliverMissedPaymentStatuses(context(), 'shop')).toBe(0)
+    fail = false
+    expect(await deliverMissedPaymentStatuses(context(), 'shop')).toBe(1)
+    expect(heard).toEqual(['paid'])
+  })
+
+  it('cancels an open payment, and leaves a paid one or one the provider keeps open alone (codebase review F6)', async () => {
+    let answer: PaymentStatus = 'canceled'
+    const cancelling: PaymentProvider = { ...fake.provider, cancel: async () => ({ status: answer }) }
+    const first = await checkout('cancel-key-1')
+    expect(await cancelPayment(plugin('shop', cancelling), first.paymentId)).toBe(true)
+    expect((await getPaymentById(plugin(), first.paymentId)).status).toBe('canceled')
+
+    const second = await checkout('cancel-key-2')
+    answer = 'open'
+    expect(await cancelPayment(plugin('shop', cancelling), second.paymentId)).toBe(false)
+    expect((await getPaymentById(plugin(), second.paymentId)).status).toBe('open')
+
+    fake.remote.set('tr_2aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_2aaaa')
+    answer = 'canceled'
+    expect(await cancelPayment(plugin('shop', cancelling), second.paymentId)).toBe(false)
+    expect((await getPaymentById(plugin(), second.paymentId)).status).toBe('paid')
+  })
+
   it('counts the payments that still need the stored key (decision 3)', async () => {
     await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
     const open = await checkout('need-key-1')

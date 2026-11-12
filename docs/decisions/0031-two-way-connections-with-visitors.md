@@ -102,6 +102,10 @@ Built in one pull request, all points but the islands' part of point 6; the docs
   every other message still says "re-read". The handler runs per message as the plugin's own actor with
   `message.user` and the roles as they are now, like a user route (`forPlugin`, `bindRequestUser`). A `ShadeError` goes
   back as an `error` message; any other error closes with 1011 and goes to the error log (`scope: 'socket'`).
+  In a transaction (`inTransaction`) `sendSocketMessage` publishes once it commits, as `sendLiveUpdate` does (codebase
+  review F6, 13 November 2026): a message carries its data, so a rollback must never have reached visitors. Without
+  Redis it fails with UNAVAILABLE before the change; a publish that fails after the commit goes to the error log
+  (`scope: 'socket'`) and the change stays.
 - **Point 5.** A connection closes with 1001 after 30 minutes and when its container stops (`endSockets`, with the live
   streams, within the grace of 0034); every 15 seconds it checks that the plugin, the live feature and the `live`
   capability are on (4404) and that the user still has a session and the ability (4403). So a sign-out or a lost ability

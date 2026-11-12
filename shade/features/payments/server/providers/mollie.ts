@@ -82,7 +82,10 @@ export function createMollieProvider(options: MollieOptions): PaymentProvider {
     // that is still open answers 422 and stays payable.
     async cancel(providerPaymentId) {
       const payment = await call<{ status: string }>('DELETE', `/payments/${encodeURIComponent(providerPaymentId)}`)
-      return { status: STATUSES[payment.status] ?? 'canceled' }
+      // A status it does not know is no cancel: the payment may still be payable.
+      const status = STATUSES[payment.status]
+      if (!status) throw new Error(`Unknown Mollie payment status: ${payment.status}`)
+      return { status }
     },
 
     async refund(providerPaymentId, amountCents, reason) {

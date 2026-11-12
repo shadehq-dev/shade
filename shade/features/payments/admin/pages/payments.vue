@@ -18,14 +18,14 @@ const toast = useToast()
 const confirm = useConfirm()
 useSeoMeta({ title: () => t('payments.title') })
 
-const { data: view, refresh } = await useFetch<PaymentSettingsView>('/api/payments/settings')
+const { data: view, error: viewError, refresh } = await useFetch<PaymentSettingsView>('/api/payments/settings')
 const page = ref(1)
 const status = ref<'all' | Payment['status']>('all')
 const source = ref('')
 watch([status, source], () => {
   page.value = 1
 })
-// Payments hold personal data: admins only (`private.read`); a custom role with `settings.read` sees the settings.
+// Payments hold personal data: admins only (`private.read`); a custom role that may change settings sees the settings only.
 const mayReadList = can('private.read')
 const { data: list, error: listError, refresh: refreshList } = await useFetch<Paginated<Payment>>('/api/payments', {
   immediate: mayReadList,
@@ -38,7 +38,6 @@ const statusItems = computed(() => [{ label: t('payments.filters.allStatuses'), 
 const apiKey = ref('')
 // A key typed in and not saved: ask before leaving (frontend plan step 5).
 useUnsavedGuard(computed(() => !!apiKey.value))
-const readonly = computed(() => !can('settings.update'))
 
 /** Payments that still need the stored key: replacing or removing it asks first (decision 3). */
 const needKey = computed(() => (view.value?.secrets.mollieApiKey ? view.value.needKey : 0))
@@ -104,14 +103,14 @@ const columns = computed<TableColumn<Payment>[]>(() => [
             data-testid="payments-mode"
           />
           <UBadge
-            v-else
+            v-else-if="view"
             color="warning"
             variant="subtle"
             :label="t('payments.notSetUp')"
             data-testid="payments-mode"
           />
           <UButton
-            v-if="!readonly"
+            v-if="view"
             :label="t('common.actions.save')"
             :loading="saving"
             @click="save"
@@ -123,7 +122,8 @@ const columns = computed<TableColumn<Payment>[]>(() => [
     <template #body>
       <AdminPage :intro="t('payments.intro')">
         <UPageCard :title="t('payments.mollie')" :description="t('payments.mollieHelp')" variant="subtle">
-          <fieldset :disabled="readonly">
+          <ListError v-if="viewError" :error="viewError" @retry="refresh()" />
+          <div v-else>
             <UFormField :label="t('payments.apiKey')" :help="view?.secrets.mollieApiKey ? t('payments.keySaved') : t('payments.keyHelp')">
               <div class="flex gap-2">
                 <UInput
@@ -153,7 +153,7 @@ const columns = computed<TableColumn<Payment>[]>(() => [
               :description="t('payments.needKey.description', { count: needKey }, needKey)"
               data-testid="payments-need-key"
             />
-          </fieldset>
+          </div>
         </UPageCard>
 
         <section class="flex flex-col gap-2">

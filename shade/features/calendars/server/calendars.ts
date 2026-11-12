@@ -8,7 +8,7 @@ import { requirePluginCapability } from '../../../kernel/plugins/capabilities/in
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
-import { CalendarSettings, TimeSlotQuery, StoredCalendarSettings, type Calendar, type CalendarBooking, type TimeSlot } from '../shared/calendars.ts'
+import { type Calendar, type CalendarBooking, CalendarSettings, EnsureCalendarInput, ReserveSlotInput, StoredCalendarSettings, type TimeSlot, TimeSlotQuery } from '../shared/calendars.ts'
 import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from '../../../kernel/time.ts'
 import { calendarBookings, calendars as calendarsTable } from './calendars.sql.ts'
 
@@ -58,6 +58,7 @@ async function callingPlugin(ctx: ServiceContext): Promise<string> {
 /** A plugin's calendar by its key, created closed (no opening hours) the first time. */
 export async function ensureCalendar(ctx: ServiceContext, key: string, name: string): Promise<Calendar> {
   const source = await callingPlugin(ctx)
+  parseInput(EnsureCalendarInput, { key, name })
   const [existing] = await ctx.db.select().from(calendarsTable).where(and(eq(calendarsTable.source, source), eq(calendarsTable.key, key)))
   if (existing) return toCalendar(existing, await zoneOf(ctx.db))
   const [created] = await ctx.db.insert(calendarsTable).values({ source, key, name, settings: CalendarSettings.parse({}) })
@@ -154,6 +155,7 @@ export async function reserveSlot(
   now = new Date()
 ): Promise<CalendarBooking> {
   const source = await callingPlugin(ctx)
+  parseInput(ReserveSlotInput, input)
   const start = new Date(input.start)
   if (Number.isNaN(start.getTime())) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'start', message: 'Not a time', key: 'calendars.errors.notATime' }])
   return ctx.db.transaction(async (tx) => {

@@ -50,6 +50,8 @@
     "errors": {
       "refundAtMost": "Er kan nog hoogstens {cents} cent terugbetaald worden",
       "startFailed": "De betaling kon niet starten: {reason}",
+      "keyOtherAmount": "Deze idempotency-sleutel is voor een ander bedrag gebruikt: gebruik een nieuwe sleutel",
+      "keyFinished": "De betaling van deze idempotency-sleutel is afgerond: begin een nieuwe met een nieuwe sleutel",
       "invalidWebhook": "Ongeldige webhook",
       "refundPaidOnly": "Alleen betaalde betalingen kunnen worden terugbetaald",
       "notFound": "Betaling niet gevonden",

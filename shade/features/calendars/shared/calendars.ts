@@ -67,6 +67,19 @@ export interface TimeSlot {
   left: number
 }
 
+/** A plugin's calendar: its own key (`default`) and the name the admin shows. */
+export const EnsureCalendarInput = z.object({
+  key: z.string().regex(/^[a-z0-9-]{1,64}$/, 'Lowercase letters, digits and dashes, at most 64'),
+  name: z.string().trim().min(1).max(200)
+})
+
+/** A booking of a free slot: the calendar, the slot's start and the plugin's own record (an appointment's id). */
+export const ReserveSlotInput = z.object({
+  calendarId: z.string().max(100),
+  start: z.string().max(100),
+  reference: z.string().min(1).max(200)
+})
+
 export const TimeSlotQuery = z.object({
   /** First local date (in the calendar's time zone). */
   from: LocalDate,

@@ -1,7 +1,7 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as tables from '@shadestack/core/tables'
-import { createUserAuth, forbidden, forPlugin, giveUserRole, sendSocketMessage, takeUserRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
+import { createUserAuth, forbidden, forPlugin, giveUserRole, inTransaction, sendSocketMessage, takeUserRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadPlugins, setFeatureSwitch, setPluginSwitch, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq } from 'drizzle-orm'
@@ -203,6 +203,15 @@ describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision
     expect(await b.next()).toEqual({ type: 'direct', data: { n: 1 } })
     await quiet()
     expect(a.inbox).toEqual([])
+    // In a transaction it goes once that commits, and never when it rolls back (codebase review F6).
+    await inTransaction(plugin, async (tx) => {
+      await sendSocketMessage(tx, `user:${bob.id}`, 'direct', { n: 2 })
+      throw new Error('rolled back')
+    }).catch(() => {})
+    await quiet()
+    expect(b.inbox).toEqual([])
+    await inTransaction(plugin, tx => sendSocketMessage(tx, `user:${bob.id}`, 'direct', { n: 3 }))
+    expect(await b.next()).toEqual({ type: 'direct', data: { n: 3 } })
     await expect(sendSocketMessage(plugin, 'not a topic!', 'direct')).rejects.toThrow(/live topic/)
     await expect(sendSocketMessage(baseContext(runtime, 'api'), 'room:lobby', 'direct')).rejects.toThrow(/plugin's own/)
   })
