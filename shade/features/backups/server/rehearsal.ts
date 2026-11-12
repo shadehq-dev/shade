@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import { log } from '../../../kernel/log.ts'
@@ -28,6 +28,18 @@ const lastRehearsal = metrics.gauge({
 })
 
 const ERROR_CHARS = 500
+
+/**
+ * The mark a rehearsal leaves in the scratch database before it restores: an empty schema (no table, so the restored
+ * copy is compared as it is). Found by a later rehearsal in a database that is not empty, it says the copy is a
+ * rehearsal's own, left by one that was cut off (the worker killed while it restored): that one empties it first
+ * rather than refusing every week, and the copy of the instance's data never stays there (review F3).
+ */
+const MARK = 'shade_rehearsal'
+
+async function marked(scratch: Database): Promise<boolean> {
+  return (await scratch.execute(sql`select 1 from pg_namespace where nspname = ${MARK}`)).length > 0
+}
 
 export interface RehearsalOptions {
   /** The API's own pool: the record of the run. */
@@ -59,8 +71,13 @@ export async function runRehearsal(ctx: ServiceContext, options: RehearsalOption
   // Never emptied unless it was empty when the rehearsal began: what is in it is not ours.
   let owned = false
   try {
-    if (!await isDatabaseEmpty(scratch)) throw new Error('The scratch database for restore rehearsals is not empty: it must be a database of its own, and SHADE empties it only after it filled it')
+    if (!await isDatabaseEmpty(scratch)) {
+      if (!await marked(scratch)) throw new Error('The scratch database for restore rehearsals is not empty: it must be a database of its own, and SHADE empties it only after it filled it')
+      log.warn('the scratch database still held what a rehearsal cut off midway restored: emptied before this one')
+      await emptyDatabase(scratch)
+    }
     owned = true
+    await scratch.execute(sql`create schema if not exists ${sql.identifier(MARK)}`)
     await restoreBackup(source, manifest.id, { database: options.restoreDatabase }, signal)
     const { problems, tables } = await verifyRestored(scratch, manifest, { migrations: options.migrations })
     if (problems.length) throw new Error(`The restored database does not match the backup: ${problems.slice(0, 5).join('; ')}${problems.length > 5 ? `; and ${problems.length - 5} more` : ''}`)

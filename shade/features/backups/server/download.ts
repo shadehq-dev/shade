@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { systemContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, notFound, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
 import { log } from '../../../kernel/log.ts'
-import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
+import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { tarSize, writeTar, type TarEntry } from '../../../kernel/tar.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -95,7 +95,7 @@ function downloadSize(manifest: BackupManifest, manifestBytes: number): number {
 /** The admin's own second factors and whether email is set up, for the dialog. Permission: `backups.download`. */
 export async function backupDownloadFactors(ctx: ServiceContext): Promise<BackupDownloadFactors> {
   assertCan(ctx.actor, 'backups.download')
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db) }
 }
 
@@ -107,7 +107,7 @@ async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
 /** A passkey challenge for signing in again, with its cookie. Permission: `backups.download`. */
 export async function backupDownloadPasskeyOptions(ctx: ServiceContext, identity: DownloadIdentity): Promise<{ value: unknown, headers: Headers }> {
   assertCan(ctx.actor, 'backups.download')
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   return passkeyConfirmationOptions(ctx, identity.auth, identity.headers)
 }
 
@@ -119,7 +119,7 @@ export async function backupDownloadPasskeyOptions(ctx: ServiceContext, identity
  */
 export async function confirmBackupDownload(ctx: ServiceContext, identity: DownloadIdentity, maybe: RestoreSource | null, id: string, input: ConfirmBackupDownloadInput): Promise<{ ticket: string, expiresAt: string }> {
   assertCan(ctx.actor, 'backups.download')
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   await assertEmailSetUp(ctx)
   const source = bucket(maybe)
   const { password, code, passkey } = parseInput(ConfirmBackupDownloadInput, input)
@@ -174,7 +174,7 @@ export interface BackupDownload {
  */
 export async function startBackupDownload(ctx: ServiceContext, identity: DownloadIdentity, maybe: RestoreSource | null, id: string, input: BackupDownloadInput, request: { ip: string | null }): Promise<BackupDownload> {
   assertCan(ctx.actor, 'backups.download')
-  assertSignedIn(ctx.actor)
+  assertInPerson(ctx.actor)
   await assertEmailSetUp(ctx)
   const source = bucket(maybe)
   const { ticket } = parseInput(BackupDownloadInput, input)

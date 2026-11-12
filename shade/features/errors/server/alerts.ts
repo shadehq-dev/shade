@@ -50,7 +50,11 @@ const SETTINGS_ROW = 'alerts'
 /** The rules' switches as stored: a rule switched off is `false`; any other is on. */
 const AlertSwitches = z.object({ rules: z.record(z.string(), z.boolean()).default({}) })
 /** When the alerts last looked (an ISO time), or none yet. */
-const AlertsChecked = z.object({ at: z.iso.datetime({ offset: true }).nullable().default(null) })
+const AlertsChecked = z.object({
+  at: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** The rules that failed, each with where it must look again from: its window is never given up (review F3). */
+  behind: z.record(z.string(), z.iso.datetime({ offset: true })).default({})
+})
 /** Where the job keeps when it last looked, so every event is seen once. */
 const CHECKED = 'alerts-checked'
 const MAX_ITEMS = 10
@@ -393,7 +397,8 @@ export interface CheckAlertsOptions {
 /**
  * Runs every rule that is on over what happened since the last check (the `errors.alerts` job, every minute, as the
  * system). Needs `errors.read`. One transaction: each rule runs in its own savepoint, so a rule that fails is reported
- * and rolled back alone while the others and the mark of what was checked still commit. Emails go out only after
+ * and rolled back alone while the others and the mark of what was checked still commit; the failed rule keeps where it
+ * started (`behind`), so the next check looks at that window again rather than past it. Emails go out only after
  * that commit, so an alert is never emailed twice because a later step failed. Returns the rules that raised a new
  * alert.
  */
@@ -401,14 +406,17 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
   assertCan(ctx.actor, 'errors.read')
   const rules: Partial<Record<AlertRule, AlertCheck>> = { ...Object.fromEntries(RULES.entries()), ...options.rules }
   const raised = await ctx.db.transaction(async (tx) => {
-    const { at } = await readCoreSettings(tx, CHECKED, AlertsChecked, { at: null })
-    const since = at ? new Date(at) : new Date(now.getTime() - ALERTS_INTERVAL_MS)
+    const { at, behind } = await readCoreSettings(tx, CHECKED, AlertsChecked, { at: null, behind: {} })
+    const checkedSince = at ? new Date(at) : new Date(now.getTime() - ALERTS_INTERVAL_MS)
+    // A rule that failed before looks again from where it stopped; one that fails now keeps that place.
+    const stillBehind: Record<string, string> = {}
     const on = await switches(tx)
     const found: { rule: AlertRule, finding: AlertFinding, id: string }[] = []
     for (const rule of ALERT_RULES) {
       // A rule whose part isn't loaded has no check: it raises nothing (the API loads every part).
       const check = rules[rule]
       if (!on[rule] || !check) continue
+      const since = behind[rule] ? new Date(behind[rule]) : checkedSince
       try {
         const alert = await tx.transaction(async (savepoint) => {
           const finding = await check(savepoint, since, now)
@@ -417,9 +425,10 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
         if (alert?.raised) found.push({ rule, finding: alert.finding, id: alert.id })
       } catch (error) {
         log.error(`the ${rule} rule failed`, { error })
+        stillBehind[rule] = since.toISOString()
       }
     }
-    await writeCoreSettings(tx, ctx, CHECKED, { at: now.toISOString() })
+    await writeCoreSettings(tx, ctx, CHECKED, { at: now.toISOString(), behind: stillBehind })
     return found
   })
   for (const { rule, finding, id } of raised) {

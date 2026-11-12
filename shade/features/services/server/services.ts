@@ -12,7 +12,7 @@ import { assertCan, assertSignedIn, isForbiddenToPlugins, listActions } from '..
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { apiTokenPrefixes, confirmIdentity, deleteServiceToken, issueServiceToken, passkeyConfirmationOptions, secondFactorsOf, teamMembersOf, type TeamAuth } from '../../team/server/index.ts'
+import { apiTokenPrefixes, confirmIdentity, deleteServiceTokensOf, issueServiceToken, passkeyConfirmationOptions, secondFactorsOf, teamMembersOf, type TeamAuth } from '../../team/server/index.ts'
 import { ApproveServiceInput, RegisterServiceInput, ServiceDeclaration, ServiceName, type ApprovedService, type ServiceSecondFactors, type ServiceView } from '../shared/services.ts'
 import { hostRefusal, lockServices, notOnHost, registerOnHost } from './host.ts'
 import { services } from './services.sql.ts'
@@ -267,7 +267,8 @@ export async function revokeService(ctx: ServiceContext, name: string): Promise<
     if (!current) throw notFound({ key: 'services.errors.notFound', params: { name } }, `There is no service ${name}`)
     if (current.status === 'revoked' && ctx.serviceHost) return false
     if (current.status !== 'approved') throw conflict({ key: 'services.errors.notApproved', params: { name } }, `${name} is not approved`)
-    if (current.tokenId) await deleteServiceToken(tx, current.tokenId)
+    // Every token of the service, also one a start left behind when it died before taking it (review F3).
+    await deleteServiceTokensOf(tx, name)
     await tx.update(services)
       .set({ status: 'revoked', tokenId: null, updatedAt: new Date() })
       .where(eq(services.name, name))

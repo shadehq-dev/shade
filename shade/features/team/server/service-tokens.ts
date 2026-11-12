@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { generateToken, hashToken } from './crypto.ts'
 import { apiTokens } from './team.sql.ts'
@@ -18,6 +18,14 @@ export async function issueServiceToken(tx: DbOrTx, input: { ownerId: string, se
     .values({ userId: input.ownerId, name: input.service, kind: 'service', actions: [...input.actions], tokenHash: hashToken(raw), prefix: raw.slice(0, 10) })
     .returning({ id: apiTokens.id, prefix: apiTokens.prefix })
   return { id: created!.id, raw, prefix: created!.prefix }
+}
+
+/**
+ * Deletes every token of a service but `keep` (review F3): the service's name owns them, not only the one on its row,
+ * so a start that died after the host took its token leaves none that revoking misses.
+ */
+export async function deleteServiceTokensOf(tx: DbOrTx, service: string, keep?: string): Promise<void> {
+  await tx.delete(apiTokens).where(and(eq(apiTokens.kind, 'service'), eq(apiTokens.name, service), keep ? ne(apiTokens.id, keep) : undefined))
 }
 
 /** Deletes a service's token when its service is revoked. */
