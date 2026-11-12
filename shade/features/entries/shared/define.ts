@@ -75,8 +75,16 @@ export interface CollectionConfig<
   /** MCP exposure for ai users: reads and/or draft writes. Never publish or delete. Default off. */
   ai?: false | { read: boolean, write: boolean }
 
-  /** Composite indexes beyond per-field `index`/`unique`. */
-  indexes?: readonly { fields: readonly F[number]['name'][], unique?: boolean }[]
+  /**
+   * Composite indexes beyond per-field `index`/`unique`. `where` makes one partial: only the rows whose fields hold
+   * these values (top-level scalar fields), so `{ fields: ['kind'], unique: true, where: { default: true } }` allows
+   * one default per kind.
+   */
+  indexes?: readonly {
+    fields: readonly F[number]['name'][]
+    unique?: boolean
+    where?: { readonly [name in F[number]['name']]?: string | number | boolean }
+  }[]
 }
 
 /** Identity helper that keeps literal types (slug, field names, select values) for inference. */

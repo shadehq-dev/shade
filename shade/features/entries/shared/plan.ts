@@ -101,7 +101,9 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
   // Config-level composite indexes, then the list screen's system indexes.
   for (const definition of collection.indexes ?? []) {
     const columns = definition.fields.map(field => columnOf(main, field))
-    main.indexes.push({ name: `${mainName}_${columns.join('_')}_${definition.unique ? 'unique' : 'idx'}`, columns, unique: !!definition.unique })
+    const where = Object.entries(definition.where ?? {}).map(([field, value]) => ({ column: columnOf(main, field), value: value as string | number | boolean }))
+    const when = where.length ? `_when_${where.map(part => part.column).join('_')}` : ''
+    main.indexes.push({ name: indexName(`${mainName}_${columns.join('_')}${when}_${definition.unique ? 'unique' : 'idx'}`), columns, unique: !!definition.unique, ...(where.length ? { where } : {}) })
   }
   if (!singleton) {
     if (drafts) main.indexes.push({ name: `${mainName}_status_idx`, columns: ['status'], unique: false })

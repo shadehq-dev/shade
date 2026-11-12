@@ -127,6 +127,11 @@ export function validateCollections(collections: readonly CollectionConfig[]): v
         const field = top.get(name)
         if (!field || !fieldType(field).scalar) problems.push(`${where}: indexes reference "${name}", which is not a top-level scalar field`)
       }
+      for (const [name, value] of Object.entries(definition.where ?? {})) {
+        const field = top.get(name)
+        if (!field || !fieldType(field).scalar) problems.push(`${where}: an index's where references "${name}", which is not a top-level scalar field`)
+        if (!['string', 'boolean'].includes(typeof value) && !Number.isFinite(value)) problems.push(`${where}: an index's where gives "${name}" a value that is not a text, a number or on/off`)
+      }
     }
     if (collection.publicApi) {
       for (const name of collection.publicApi.fields ?? []) {

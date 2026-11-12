@@ -96,7 +96,7 @@ describe('validateCollections', () => {
     ], {
       titleField: 'rank',
       slugField: 'slug',
-      indexes: [{ fields: ['items'] }],
+      indexes: [{ fields: ['items'] }, { fields: ['slug'], where: { items: true, rank: Number.NaN } as never }],
       admin: { listColumns: ['nope'] },
       publicApi: { fields: ['missing'] }
     })])
@@ -104,6 +104,8 @@ describe('validateCollections', () => {
     expect(message).toContain('slugField "slug" should be unique')
     expect(message).toContain('index/unique is only allowed on scalar fields')
     expect(message).toContain('indexes reference "items"')
+    expect(message).toContain('an index\'s where references "items", which is not a top-level scalar field')
+    expect(message).toContain('an index\'s where gives "rank" a value that is not a text, a number or on/off')
     expect(message).toContain('listColumns references unknown field "nope"')
     expect(message).toContain('publicApi.fields references unknown field "missing"')
   })
