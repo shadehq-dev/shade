@@ -158,8 +158,9 @@ function renderTable(plan: CollectionPlan, table: TablePlan, used: Used): string
 
   if (table.role === 'main') {
     if (plan.versions) {
-      used.helpers.add('publishingColumns')
+      used.helpers.add('publishingColumns').add('publishedVersionCheck')
       columns.push(`...publishingColumns((): AnyPgColumn => ${camel(plan.versions.name)}.id)`)
+      extras.push(`publishedVersionCheck(${quote(table.name)}, t.status, t.publishedVersionId)`)
     }
     used.helpers.add('auditColumns')
     columns.push('...auditColumns()')

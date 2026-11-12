@@ -24,6 +24,10 @@ export const publishingColumns = (versionsId: () => AnyPgColumn) => ({
   publishedAt: timestamp('published_at', { withTimezone: true })
 })
 
+/** A published entry always has its published version (pair with `publishingColumns` on the main table). */
+export const publishedVersionCheck = (table: string, status: AnyPgColumn, publishedVersionId: AnyPgColumn) =>
+  check(`${table}_published_version`, sql`${status} <> 'published' or ${publishedVersionId} is not null`)
+
 export const auditColumns = () => ({
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

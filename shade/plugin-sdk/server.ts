@@ -182,6 +182,7 @@ export {
   entryId,
   linkKindCheck,
   localeColumns,
+  publishedVersionCheck,
   publishingColumns,
   singletonCheck,
   singletonId,

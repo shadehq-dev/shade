@@ -36,7 +36,10 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
 - **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so forms read their forms without the table).
 - **Tables:** generated per collection in `collections.generated.sql.ts` (`pnpm db:collections`). They are the
-  main table (working copy), `<slug>_versions`, child, join and `_locales` tables. See
+  main table (working copy), `<slug>_versions`, child, join and `_locales` tables. A main table with drafts holds
+  `<slug>_published_version` (`publishedVersionCheck`, `collection-columns.sql.ts`): a published entry always has its
+  published version, so that version can't be deleted from under it either (migration 0045; test
+  `shade/test/migrations/published-version-migration.test.ts`). See
   [Collections](https://docs.shadehq.dev/developers/collections).
 - **Admin API** (`apps/api/src/http/controllers/collections.ts`, under `/api/collections`):
   - `GET /:slug` and `POST /:slug`
