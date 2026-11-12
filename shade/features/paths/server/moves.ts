@@ -1,6 +1,7 @@
-import { count, inArray, like, sql } from 'drizzle-orm'
-import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
+import { count, like, sql } from 'drizzle-orm'
+import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock } from '../../../kernel/db/locks.ts'
 import { onCoreEvent } from '../../../kernel/events.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { hasAddresses, languagesOf, publicAddresses } from './addresses.ts'
@@ -28,26 +29,28 @@ export interface AddressMove {
 /**
  * Compares where every entry with an address is with where it was, remembers where it is now, and fires
  * `onAddressesMoved` with what changed (after the change is stored). Reads as the system (every public address).
+ * One at a time (an advisory lock), reading the addresses inside it: two publishes finishing together (two editors, a
+ * release's items) tell each move once, and the second finds what the first stored.
  */
 export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMove[]> {
-  // The caller's context with the system as actor; the rest is read through, only when used.
-  const current = await publicAddresses(systemContext(ctx, 'paths.moves', ctx.via), languagesOf(await readSiteSettings(ctx.db)))
   const moves: AddressMove[] = []
-  await ctx.db.transaction(async (tx) => {
+  const current = await ctx.db.transaction(async (tx) => {
+    await advisoryLock(tx, 'paths.moves')
+    // The caller's context with the system as actor, on this transaction; the rest is read through, only when used.
+    const here = withDb(ctx, tx)
+    const addresses = await publicAddresses(systemContext(here, 'paths.moves', ctx.via), languagesOf(await readSiteSettings(tx)))
     const stored = new Map((await tx.select().from(publicPaths)).map(row => [row.key, row.path]))
-    for (const address of current) {
+    for (const address of addresses) {
       const before = stored.get(`${address.id}:${address.locale}`)
       if (before === address.path) continue
       moves.push({ collection: address.collection, id: address.id, locale: address.locale, title: address.title, from: before ?? null, to: address.path })
     }
-    if (current.length) {
-      const rows = current.map(address => ({ key: `${address.id}:${address.locale}`, path: address.path }))
-      for (let at = 0; at < rows.length; at += 500) {
-        const batch = rows.slice(at, at + 500)
-        await tx.delete(publicPaths).where(inArray(publicPaths.key, batch.map(row => row.key)))
-        await tx.insert(publicPaths).values(batch)
-      }
+    const rows = addresses.map(address => ({ key: `${address.id}:${address.locale}`, path: address.path }))
+    for (let at = 0; at < rows.length; at += 500) {
+      await tx.insert(publicPaths).values(rows.slice(at, at + 500))
+        .onConflictDoUpdate({ target: publicPaths.key, set: { path: sql`excluded.path`, updatedAt: new Date() } })
     }
+    return addresses
   })
   if (moves.length) await ctx.hooks.run(ctx, 'onAddressesMoved', { moves, live: [...new Set(current.map(address => address.path))] })
   return moves

@@ -14,3 +14,4 @@ export { entryIdsPage, readSearchSource, type EntrySearchSource, type SearchVers
 export { registerEntrySearch, type EntrySearchRequest, type EntrySearcher } from './search-registry.ts'
 // What an instance's export reads of each collection (decision 0044).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
+export { registerKeptVersions, type KeptVersions } from './kept-data.ts'

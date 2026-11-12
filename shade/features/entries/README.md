@@ -182,7 +182,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
 - `packages/tree/test/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
 - `collections.test.ts` also: restoring the newest version adds nothing.
 - `pages.test.ts` also: the publish note in the audit log.
-- `retention.test.ts`: old versions go, the latest and the published one stay.
+- `retention.test.ts`: old versions go, the latest and the published one stay, and so do those a release, schedule or
+  review waits to publish.
 - `e2e/tests/entries.spec.ts`: "offers to overwrite when someone else saved the entry meanwhile".
 
 Scheduled publish and unpublish, review workflows and releases are in [Publishing and
@@ -326,7 +327,15 @@ Facts the guide used to give, kept here for developers.
   its versions by cascade; version references are set to null when media or items are deleted.
 - The site reads published versions only: `getPublicPage`, `listPublicPages`, and `readPublished` in the collection
   service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
-  thinned by retention kind `versions`.
+  thinned by retention kind `versions`, never one a release, schedule or review waits to publish (publishing registers
+  them, `registerKeptVersions`).
+- After a change commits, the parts above hear of it through core events (`entry.saved`, `entry.published`,
+  `entry.unpublished`, `entry.deleted`). A listener that fails is logged in the error log (source `hook`) and the others
+  still run: the caller gets the committed change, never an error to retry.
+- A language save in a collection without drafts asks for a rebuild, as a save does: the translation is public at once.
+- Publishing checks each translated slug as well as the default one: no two published entries share an address in a
+  language. The content API finds an entry by a translated slug among published versions only, else by its default slug,
+  and gives related entries (`depth`) in the language asked for.
 - AI users hold `collections.website-pages.update` (what restoring checks) but cannot reach the restore route: they
   cannot sign in to the admin and their MCP tokens only work on `/api/mcp`, where no tool restores. Saving an entry's
   text in another language goes through the collection route with `locale`, checking the collection's `update`; a

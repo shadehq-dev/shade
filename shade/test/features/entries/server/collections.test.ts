@@ -5,7 +5,7 @@ import type { ErrorCode } from '../../../../kernel/common.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import {
   compareEntryVersions,
   createEntry,
@@ -24,6 +24,7 @@ import {
 } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
+import { onCoreEvent } from '../../../../kernel/events.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -94,6 +95,27 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     createEntry(admin(), PAGES, { data: { title, slug, content } })
   const save = (entry: Entry, data: Record<string, unknown>) =>
     saveEntry(admin(), PAGES, entry.id, { data: { ...entry.data, ...data }, baseVersionId: entry.meta.latestVersionId })
+
+  it('answers a publish that committed even when a listener fails after it, and logs the failure (codebase review F4)', async () => {
+    const heard: string[] = []
+    onCoreEvent('entry.published', 'test.fails', () => {
+      throw new Error('a listener broke')
+    })
+    onCoreEvent('entry.published', 'test.hears', () => void heard.push('published'))
+    try {
+      const page = await createPage('Over', 'over')
+      const published = await publishEntry(admin(), PAGES, page.id, {})
+      expect(published.meta.status).toBe('published')
+      // The listeners after the failing one still ran, and so did the plugins' hooks.
+      expect(heard).toEqual(['published'])
+      expect(hooks).toContain('onEntryPublish')
+      const [logged] = await test.db.select().from(tables.errorLog)
+      expect(logged).toMatchObject({ source: 'hook', message: expect.stringContaining('a listener broke') })
+    } finally {
+      onCoreEvent('entry.published', 'test.fails', () => {})
+      onCoreEvent('entry.published', 'test.hears', () => {})
+    }
+  })
 
   it('creates incomplete drafts but only publishes complete content', async () => {
     const draft = await createPage(null, null)
@@ -212,6 +234,10 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
     const error = await expectCode(listEntries(admin(), PAGES, { where: { content: { eq: 1 }, title: { gt: 3 }, nope: { eq: 1 } } }), 'VALIDATION')
     expect(error.issues?.map(issue => issue.path).sort()).toEqual(['where.content', 'where.nope', 'where.title.gt'])
+    // Beyond what a number column holds: VALIDATION, not a database error (codebase review F4).
+    const outOfRange = await expectCode(listEntries(admin(), NOTES, { where: { price: { gt: 1e20 }, rank: { lt: 1.5 }, score: { eq: 1e15 } } }), 'VALIDATION')
+    expect(outOfRange.issues?.map(issue => issue.path).sort()).toEqual(['where.price.gt', 'where.rank.lt', 'where.score.eq'])
+    expect((await listEntries(admin(), NOTES, { where: { price: { gt: 2_147_483_647 }, score: { lt: 9_999_999_999_999.99 } } })).items).toEqual([])
     await expectCode(listEntries(admin(), PAGES, { sort: 'content' }), 'VALIDATION')
   })
 

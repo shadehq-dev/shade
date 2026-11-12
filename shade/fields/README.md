@@ -68,7 +68,8 @@ Facts the guide used to give, kept here for developers.
   `FieldToggle`, `FieldDate`, `FieldSelect`, `FieldRichText`, `FieldImage`, `FieldFile`, `FieldGroup`; every form goes
   through `FieldRenderer` (entry form `EntryForm`, page settings, plugin settings).
 - Value formats: date `YYYY-MM-DD`, or with `time` an ISO date-time with offset (the admin sends UTC); number stored as
-  `integer` or `numeric(15, decimals)`; richtext value `{ type: 'doc', content: [...] }` (TipTap JSON; inner node
+  `integer` or `numeric(15, decimals)`, and a value or a `where` filter beyond the column's range is VALIDATION
+  (`columnRange`; money's cents too); richtext value `{ type: 'doc', content: [...] }` (TipTap JSON; inner node
   structure not checked); link value `{ kind: 'entry', collection, id, anchor?, newTab }` or `{ kind: 'url', url,
   newTab }`; image/file value `{ mediaId }` plus a `media` map on the site; relation an id or a list of unique ids (at
   most 1000), objects `{ id, collection, data }` with `depth`; repeater items arrays of objects with `id`. Select

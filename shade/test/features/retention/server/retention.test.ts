@@ -6,6 +6,7 @@ import '../../../../features/users/server/kept-data.ts'
 import '../../../../features/payments/server/kept-data.ts'
 import '../../../../features/plugin-manager/server/kept-data.ts'
 import '../../../../features/entries/server/kept-data.ts'
+import '../../../../features/publishing/server/kept-data.ts'
 import { randomUUID } from 'node:crypto'
 import { captureLog } from '../../../testing/log.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -128,6 +129,29 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect((await test.db.select().from(tables.authSessions)).map(row => row.token)).toEqual(['live'])
     expect((await test.db.select().from(tables.userSessions)).map(row => row.token)).toEqual(['live'])
     expect(await test.db.$count(tables.userVerifications)).toBe(1)
+  })
+
+  it('keeps the old versions a release, a schedule or a review waits to publish (codebase review F4)', async () => {
+    await loadEntryProbe(test.db)
+    try {
+      const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan', date: '2026-01-01' } })
+      const scheduled = entry.meta.latestVersionId!
+      const reviewed = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: scheduled })).meta.latestVersionId!
+      const released = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 3' }, baseVersionId: reviewed })).meta.latestVersionId!
+      const dropped = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 4' }, baseVersionId: released })).meta.latestVersionId!
+      const latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 5' }, baseVersionId: dropped })).meta.latestVersionId!
+      await test.db.insert(tables.scheduledPublications).values({ targetType: 'entry', collection: POSTS, targetId: entry.id, action: 'publish', versionId: scheduled.toUpperCase(), runAt: new Date(NOW.getTime() + 45 * DAY) })
+      await test.db.insert(tables.reviewRequests).values({ collection: POSTS, entryId: entry.id, versionId: reviewed })
+      const [release] = await test.db.insert(tables.releases).values({ name: 'Launch' }).returning()
+      await test.db.insert(tables.releaseItems).values({ releaseId: release!.id, collection: POSTS, entryId: entry.id, action: 'publish', versionId: released })
+      await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
+
+      expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 1 })
+      const left = (await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()
+      expect(left).toEqual([scheduled, reviewed, released, latest].sort())
+    } finally {
+      resetEntryProbe()
+    }
   })
 
   it('thins out old versions, never the latest or the published one, in the collections of plugins too (decision 19)', async () => {

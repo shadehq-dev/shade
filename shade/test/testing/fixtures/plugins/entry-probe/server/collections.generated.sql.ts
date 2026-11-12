@@ -5,7 +5,7 @@
 import type { ProbeCard } from '../shared/cards.ts'
 import type { RichTextValue } from '@shadestack/plugin-sdk/shared'
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   auditColumns,
   childColumns,
@@ -13,6 +13,7 @@ import {
   entryId,
   linkKindCheck,
   localeColumns,
+  publishedVersionCheck,
   publishingColumns,
   singletonCheck,
   singletonId,
@@ -37,6 +38,7 @@ export const entryProbePages = pgTable('entry_probe_pages', {
   ...publishingColumns((): AnyPgColumn => entryProbePagesVersions.id),
   ...auditColumns()
 }, t => [
+  publishedVersionCheck('entry_probe_pages', t.status, t.publishedVersionId),
   index('entry_probe_pages_title_idx').on(t.title),
   index('entry_probe_pages_status_idx').on(t.status),
   index('entry_probe_pages_updated_at_idx').on(t.updatedAt)
@@ -97,6 +99,7 @@ export const entryProbeMenu = pgTable('entry_probe_menu', {
   ...auditColumns()
 }, t => [
   singletonCheck('entry_probe_menu', t.id),
+  publishedVersionCheck('entry_probe_menu', t.status, t.publishedVersionId),
   linkKindCheck('entry_probe_menu_button_kind_check', t.buttonKind),
   check('entry_probe_menu_align_check', sql`${t.align} in ('left', 'right')`)
 ])
@@ -196,6 +199,7 @@ export const entryProbePosts = pgTable('entry_probe_posts', {
   ...publishingColumns((): AnyPgColumn => entryProbePostsVersions.id),
   ...auditColumns()
 }, t => [
+  publishedVersionCheck('entry_probe_posts', t.status, t.publishedVersionId),
   index('entry_probe_posts_title_idx').on(t.title),
   index('entry_probe_posts_date_idx').on(t.date),
   index('entry_probe_posts_status_idx').on(t.status),
@@ -249,6 +253,7 @@ export const entryProbeCards = pgTable('entry_probe_cards', {
   ...publishingColumns((): AnyPgColumn => entryProbeCardsVersions.id),
   ...auditColumns()
 }, t => [
+  publishedVersionCheck('entry_probe_cards', t.status, t.publishedVersionId),
   index('entry_probe_cards_status_idx').on(t.status),
   index('entry_probe_cards_updated_at_idx').on(t.updatedAt)
 ])
@@ -298,6 +303,29 @@ export const entryProbeCardsVersionsExtras = pgTable('entry_probe_cards_versions
   index('entry_probe_cards_versions_extras_parent_idx').on(t.parentId, t.position)
 ])
 
+// ─── entry-probe-notes ────────────────────────────────────────────────────────────────────────────
+
+export const entryProbeNotes = pgTable('entry_probe_notes', {
+  id: entryId(),
+  title: text('title').notNull(),
+  rank: integer('rank'),
+  score: numeric('score', { precision: 15, scale: 2 }),
+  price: integer('price'),
+  pageId: uuid('page_id').references((): AnyPgColumn => entryProbePages.id, { onDelete: 'restrict' }),
+  ...auditColumns()
+}, t => [
+  index('entry_probe_notes_updated_at_idx').on(t.updatedAt)
+])
+
+export const entryProbeNotesLocales = pgTable('entry_probe_notes_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title')
+}, t => [
+  foreignKey({ name: 'entry_probe_notes_locales_parent_fk', columns: [t.parentId], foreignColumns: [entryProbeNotes.id] }).onDelete('cascade'),
+  uniqueIndex('entry_probe_notes_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 // ─── lookup for the generic collection service ────────────────────────────────────────────────────
 
 /**
@@ -336,6 +364,14 @@ export const collectionTables = {
     versionChildren: { extras: entryProbeCardsVersionsExtras },
     locales: { '': entryProbeCardsLocales },
     versionLocales: { '': entryProbeCardsVersionsLocales }
+  },
+  'entry-probe-notes': {
+    main: entryProbeNotes,
+    versions: null,
+    children: {},
+    versionChildren: {},
+    locales: { '': entryProbeNotesLocales },
+    versionLocales: {}
   }
 } as const
 

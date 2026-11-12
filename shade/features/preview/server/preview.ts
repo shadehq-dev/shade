@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { pluginOfContext } from '../../../kernel/context.ts'
 import { unauthorized } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
 import type { PreviewTokenClaims, PreviewTokens } from '../../../kernel/ports.ts'
 import { PreviewTokenPayload } from '../shared/index.ts'
 
@@ -80,6 +81,7 @@ const previewsOf = (ctx: ServiceContext): PreviewTokens => {
  */
 export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewTokenClaims, 'plugin'>): { token: string, expiresAt: Date } {
   if (!ctx.actor) throw unauthorized()
+  assertCan(ctx.actor, 'content.read')
   const plugin = issuerOf(ctx)
   return previewsOf(ctx).sign({ plugin, subject: claims.subject, versionId: claims.versionId, ...(claims.locale ? { locale: claims.locale } : {}) })
 }

@@ -22,7 +22,8 @@ import { altTextIssues } from './alt-text.ts'
 import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
-import { emitCoreEvent } from '../../../kernel/events.ts'
+import { emitCoreEvent, type CoreEventName, type CoreEvents } from '../../../kernel/events.ts'
+import { recordError } from '../../errors/server/index.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, readEntries, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
 import { listVersions, readVersion, readVersionIn } from './versions.ts'
@@ -149,6 +150,16 @@ async function writeEntry(
 /** Default data of a new entry (every field's default). */
 const defaultData = (model: Model): Data => buildEntrySchema(model.config, 'draft').parse({}) as Data
 
+/**
+ * Tells the parts above (search, moved addresses) after a change committed. A listener that fails is logged, and the
+ * others still run: the change went through, so the caller is never answered with an error and never tries again.
+ */
+async function announce<K extends CoreEventName>(ctx: ServiceContext, name: K, payload: CoreEvents[K]): Promise<void> {
+  await emitCoreEvent(ctx, name, payload, async (error) => {
+    await recordError(ctx, { source: 'hook', scope: name, error }).catch(() => null)
+  })
+}
+
 const rebuildReason = (model: Model, verb: string, title: string) => `${verb} ${model.config.labels.singular.toLowerCase()} "${title}"`
 
 // ─── admin API ────────────────────────────────────────────────────────────────────────────────────
@@ -262,7 +273,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     })
     return (await readEntry(tx, model, key))!
   })
-  await emitCoreEvent(ctx, 'entry.saved', { collection: slug, entry })
+  await announce(ctx, 'entry.saved', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
   if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
   return entry
@@ -333,8 +344,10 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     }
     return (await readEntry(tx, model, key, locale))!
   })
-  if (changed) await emitCoreEvent(ctx, 'entry.saved', { collection: model.slug, entry: withLanguageMeta(entry) })
+  if (changed) await announce(ctx, 'entry.saved', { collection: model.slug, entry: withLanguageMeta(entry) })
   if (changed && hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry: withLanguageMeta(entry) })
+  // Without drafts the translation is public at once, as a save is.
+  if (changed && !model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
   return withLanguageMeta(entry)
 }
 
@@ -380,7 +393,7 @@ async function saveData(
     return (await readEntry(tx, model, key))!
   })
   if (changed) {
-    await emitCoreEvent(ctx, 'entry.saved', { collection: model.slug, entry })
+    await announce(ctx, 'entry.saved', { collection: model.slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry })
     if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
   }
@@ -473,7 +486,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     const issues = [
       ...await missingReferenceIssues(tx, refs),
       ...await altTextIssues(tx, refs),
-      ...await publishedSlugIssues(tx, model, key, data),
+      ...await publishedSlugIssues(tx, model, key, versionId, data),
       ...await publishCheckIssues(tx, slug, { id: String(key), data }, ctx, prechecked ?? undefined)
     ]
     if (issues.length) throw validation({ key: 'entries.errors.cannotPublishYet' }, 'This version cannot be published yet', issues)
@@ -493,7 +506,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
   })
   if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), ctx.actor?.id)
   // Publishing and redirects follow (an item page whose slug changed redirects from its old address, decision 0013).
-  await emitCoreEvent(ctx, 'entry.published', { collection: slug, entry })
+  await announce(ctx, 'entry.published', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
   return entry
 }
@@ -533,7 +546,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
   })
   if (changed) {
     if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'unpublish', titleOf(model, entry.data)), ctx.actor?.id)
-    await emitCoreEvent(ctx, 'entry.unpublished', { collection: slug, entry })
+    await announce(ctx, 'entry.unpublished', { collection: slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntryUnpublish', { collection: slug, entry })
   }
   return entry
@@ -580,7 +593,7 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
     })
   })
   if (wasLive && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'delete', title), ctx.actor?.id)
-  await emitCoreEvent(ctx, 'entry.deleted', { collection: slug, id: String(key), data: last })
+  await announce(ctx, 'entry.deleted', { collection: slug, id: String(key), data: last })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
 }
 

@@ -33,8 +33,11 @@ export interface ServerFieldType<F extends FieldDescriptor = FieldDescriptor> {
   toColumns?: (field: F, value: unknown, access: ColumnAccess) => Record<string, unknown>
   /** The value, read back from a row. */
   fromColumns?: (field: F, row: Record<string, unknown>, access: ColumnAccess) => unknown
-  /** The column a `where` on this field compares (`suffix` appended to the column name), or null when not filterable. */
-  filter?: (field: F) => { suffix?: string, type: FilterValueType, numeric?: boolean } | null
+  /**
+   * The column a `where` on this field compares (`suffix` appended to the column name), or null when not filterable;
+   * for a number, the values its column holds (`range`).
+   */
+  filter?: (field: F) => { suffix?: string, type: FilterValueType, numeric?: boolean, range?: { min: number, max: number, integer: boolean } } | null
   /** Adds the media, entries and pages `value` refers to; `path` is the field's dotted path. */
   references?: (field: F, value: unknown, path: string, found: FoundReferences) => void
   /**

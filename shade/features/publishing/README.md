@@ -224,6 +224,7 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   collection's template; an earlier source wins an address two of them claim (a page wins over an item).
   `publicAddresses` gathers them for `listPublicPages` (the site's paths and the sitemap), the moved-address check
   (redirects) and so `public_paths`, which plugins (analytics) read. `pathOf` and `languagesOf` are the one path builder.
+  The moved-address check runs one at a time (an advisory lock): two publishes finishing together tell each move once.
 - **Deployment**: `Dockerfile`, `Caddyfile`, `Caddyfile.runner`, `runner/runner.mjs`; see [Setting up an instance
   (Coolify)](https://docs.shadehq.dev/getting-started/deployment) and [Architecture](https://docs.shadehq.dev/developers/architecture).
 
@@ -346,7 +347,8 @@ Facts the guide used to give, kept here for developers.
   `rebuild.request` in the plugin's `uses` (its own actor). Over MCP `rebuild.read`, `rebuild.trigger`, `build.report`
   and `rebuild.request` are on the never-exposed list (`shade/features/ai/server/mcp/tools.ts`). Reporting a build
   needs the build token (the site runner).
-- Previews: preview tokens are signed with `APP_SECRET` (HMAC-SHA256, at least 32 characters), name one page version
+- Previews: preview tokens are given to a plugin's code for a person with `content.read`, signed with `APP_SECRET`
+  (HMAC-SHA256, at least 32 characters), name one page version
   and optionally a language, and name the plugin that made them (only that plugin reads them back); the editor gets a
   new link a minute before its link expires and passes the token to the canvas (the canvas protocol's `token`). `GET
   /preview?token=…` is server-rendered, marked `noindex` and `no-store`, framed only by the site itself and the admin

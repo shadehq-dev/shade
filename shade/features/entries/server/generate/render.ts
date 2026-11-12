@@ -1,5 +1,6 @@
 import { propertyName } from '../../shared/naming.ts'
 import type { CollectionPlan, ColumnPlan, ColumnType, TablePlan } from '../../shared/plan.ts'
+import { NUMERIC_PRECISION } from '../../../../fields/index.ts'
 
 /** Core tables generated code may reference, and the module that exports each. */
 /** Import paths as seen from the generated file (features/entries/server/collections.generated.sql.ts). */
@@ -228,7 +229,7 @@ function builder(name: string, type: ColumnType, used: Used): string {
   used.pgCore.add(kind)
   switch (type.kind) {
     case 'numeric':
-      return `numeric(${quote(name)}, { precision: 15, scale: ${type.scale} })`
+      return `numeric(${quote(name)}, { precision: ${NUMERIC_PRECISION}, scale: ${type.scale} })`
     case 'timestamptz':
       return `timestamp(${quote(name)}, { withTimezone: true })`
     default:

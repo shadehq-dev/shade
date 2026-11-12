@@ -16,6 +16,7 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { CreateScheduleInput, ScheduleQuery, type Schedule, type ScheduleAction, type ScheduleStatus, type ScheduleTarget } from '../shared/schedules.ts'
 import { actorOf, teamMemberNames, teamMembersOf } from '../../team/server/index.ts'
 import { scheduledPublications } from './schedules.sql.ts'
+import './kept-data.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
 

@@ -24,6 +24,7 @@
       "unknownCollectionNamed": "Onbekende collectie \"{slug}\"",
       "expectedString": "Verwacht tekst",
       "expectedDate": "Verwacht een datum (JJJJ-MM-DD)",
+      "numberOutOfRange": "Verwacht een getal dat dit veld kan bevatten",
       "expectedDateTime": "Verwacht een datum en tijd (ISO)",
       "expectedId": "Verwacht een id",
       "invalidFilter": "Ongeldig filter",

@@ -23,7 +23,8 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   (`registerEntrySearch` in `features/entries/server/search-registry.ts`; a list uses its own text filter while the
   feature is off). Schemas in `shared/search.ts`.
 - The entries give the index what it reads (`readSearchSource`, `entryIdsPage`, `features/entries/server/searching.ts`).
-- Route: `GET /api/v1/content/search` (`apps/api/src/routes/content.ts`), rate limit `content.search`; the client's
+- Route: `GET /api/v1/content/search` (`apps/api/src/routes/content.ts`), rate limit `content.search`, which a
+  collection list with `search` counts against too; the client's
   `search` (`shade/sdk/index.ts`). A field's `search` option is in `fields/base.ts`.
 - Optional feature: `feature.ts` has `optional: true`, so an admin can switch it off (decision 0032 point 5).
 

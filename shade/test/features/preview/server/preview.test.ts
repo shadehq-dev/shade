@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
+import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signPreviewToken, verifyPreviewToken } from '../../../../features/preview/server/preview.ts'
@@ -46,6 +47,14 @@ describe('preview tokens', () => {
     expect(() => createPreviewToken({ ...base, plugin: 'pages-probe' }, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
     // Without anyone signed in there is no preview to show.
     expect(() => createPreviewToken(forPlugin({ ...base, actor: null }, 'pages-probe'), { subject: PAGE, versionId: VERSION })).toThrow()
+    // A role without content.read gets no token either (codebase review F4).
+    setCustomRoles([{ key: 'media-only', actions: ['media.read'] }])
+    try {
+      expect(() => createPreviewToken(forPlugin({ ...base, actor: { id: VERSION, role: 'editor', customRole: 'media-only', name: 'Media' } }, 'pages-probe'), { subject: PAGE, versionId: VERSION }))
+        .toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    } finally {
+      setCustomRoles([])
+    }
   })
 
   it('opens no draft for a reader of published content only, even with a valid token of the issuer', async () => {

@@ -3,9 +3,10 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
-import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { createEntry, getEntry, getEntryVersion, getSingleton, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { createEntry, getEntry, getEntryVersion, getSingleton, publishEntry, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { getPublicEntry, listPublicEntries } from '../../../../features/entries/server/published.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -74,6 +75,29 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     expect(generic.data).toMatchObject({ title: 'About' })
   })
 
+  it('asks for a rebuild when a language of a live collection with a public API is saved (codebase review F4)', async () => {
+    const rebuilds: string[] = []
+    const ctx = Object.create(admin(), { rebuild: { value: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} } } }) as ServiceContext
+    const note = await createEntry(ctx, NOTES, { data: { title: 'Open dag' } })
+    rebuilds.length = 0
+    await saveEntry(ctx, NOTES, note.id, { data: { title: 'Open day' }, baseVersionId: null, locale: 'en' })
+    expect(rebuilds).toEqual(['update note "Open day"'])
+    // Unchanged: nothing to rebuild.
+    await saveEntry(ctx, NOTES, note.id, { data: { title: 'Open day' }, baseVersionId: null, locale: 'en' })
+    expect(rebuilds).toHaveLength(1)
+  })
+
+  it('gives related entries in the language asked for (codebase review F4)', async () => {
+    const page = await createPage('Over ons', 'over-ons')
+    const en = await saveEntry(admin(), PAGES, page.id, { data: { title: 'About us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), PAGES, page.id, { versionId: en.meta.latestVersionId! })
+    await createEntry(admin(), NOTES, { data: { title: 'Open dag', page: page.id } })
+    const [note] = (await listPublicEntries(admin(), NOTES, { locale: 'en', depth: 1 })).items
+    expect(note!.data.page).toMatchObject({ id: page.id, data: { title: 'About us' } })
+    const [dutch] = (await listPublicEntries(admin(), NOTES, { depth: 1 })).items
+    expect(dutch!.data.page).toMatchObject({ data: { title: 'Over ons' } })
+  })
+
   it('keeps the text of a removed language, so adding the language again brings it back', async () => {
     const page = await createPage('Over ons', 'over-ons')
     await saveEntry(admin(), PAGES, page.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' })
@@ -96,6 +120,34 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
       .rejects.toMatchObject({ code: 'CONFLICT' })
     // The same slug in another language is fine.
     await saveEntry(admin(), PAGES, second.id, { data: { slug: 'get-in-touch' }, baseVersionId: second.meta.latestVersionId, locale: 'de' })
+  })
+
+  it('refuses to publish a translated slug another published page still has in that language (codebase review F4)', async () => {
+    const first = await createPage('Contact', 'contact')
+    const english = await saveEntry(admin(), PAGES, first.id, { data: { slug: 'contact-us' }, baseVersionId: first.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), PAGES, first.id, { versionId: english.meta.latestVersionId! })
+    // Renamed in a draft: the working copies free the slug, the published version still answers /en/contact-us.
+    await saveEntry(admin(), PAGES, first.id, { data: { slug: 'get-in-touch' }, baseVersionId: english.meta.latestVersionId, locale: 'en' })
+    const second = await createPage('Bereik ons', 'bereik-ons')
+    const taken = await saveEntry(admin(), PAGES, second.id, { data: { slug: 'contact-us' }, baseVersionId: second.meta.latestVersionId, locale: 'en' })
+    await expect(publishEntry(admin(), PAGES, second.id, { versionId: taken.meta.latestVersionId! }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'data.slug' }] })
+    // In another language the same slug is free.
+    const german = await saveEntry(admin(), PAGES, second.id, { data: { slug: 'kontakt' }, baseVersionId: taken.meta.latestVersionId, locale: 'en' })
+    const both = await saveEntry(admin(), PAGES, second.id, { data: { slug: 'contact-us' }, baseVersionId: german.meta.latestVersionId, locale: 'de' })
+    await publishEntry(admin(), PAGES, second.id, { versionId: both.meta.latestVersionId! })
+  })
+
+  it('finds a page by a translated slug only among published versions, else by its default slug (codebase review F4)', async () => {
+    const first = await createPage('Eerste', 'eerste')
+    const once = await saveEntry(admin(), PAGES, first.id, { data: { slug: 'contact' }, baseVersionId: first.meta.latestVersionId, locale: 'en' })
+    const now = await saveEntry(admin(), PAGES, first.id, { data: { slug: 'first' }, baseVersionId: once.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), PAGES, first.id, { versionId: now.meta.latestVersionId! })
+    const second = await createPage('Contact', 'contact')
+    await publishEntry(admin(), PAGES, second.id, {})
+    // An old version of the first page once had the English slug: the second page's default slug answers.
+    expect((await getPublicEntry(admin(), PAGES, 'contact', { locale: 'en' })).id).toBe(second.id)
+    expect((await getPublicEntry(admin(), PAGES, 'first', { locale: 'en' })).id).toBe(first.id)
   })
 
   it('only changes translatable text and refuses anything else', async () => {

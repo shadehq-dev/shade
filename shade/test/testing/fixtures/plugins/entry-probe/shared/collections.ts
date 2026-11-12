@@ -91,7 +91,7 @@ export const probeCards = defineCollection({
   titleField: 'title',
   fields: [
     { kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 200 },
-    { kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card', valueType: { name: 'ProbeCard', from: '../shared/cards' } },
+    { kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card', valueType: { name: 'ProbeCard', from: '../shared/cards.ts' } },
     { kind: 'repeater', name: 'extras', label: 'Extras', fields: [{ kind: 'json', name: 'card', label: 'Card', check: 'entry-probe:card' }] }
   ],
   admin: { group: 'Entry probe', icon: 'i-lucide-square', listColumns: ['title', 'status', 'updatedAt'] },
@@ -99,9 +99,31 @@ export const probeCards = defineCollection({
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'] }
 })
 
+/**
+ * Entries without drafts (live at once on every save), with a public API, number columns and a related page:
+ * a language save rebuilds, values stay in the columns' range, a related page comes in the language asked for.
+ */
+export const probeNotes = defineCollection({
+  slug: 'entry-probe-notes',
+  labels: { singular: 'Note', plural: 'Notes' },
+  titleField: 'title',
+  drafts: false,
+  fields: [
+    { kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 200 },
+    { kind: 'number', name: 'rank', label: 'Rank' },
+    { kind: 'number', name: 'score', label: 'Score', decimals: 2 },
+    { kind: 'money', name: 'price', label: 'Price' },
+    { kind: 'relation', name: 'page', label: 'Page', to: 'entry-probe-pages' }
+  ],
+  admin: { group: 'Entry probe', icon: 'i-lucide-sticky-note', listColumns: ['title', 'updatedAt'] },
+  publicApi: {},
+  access: { editor: ['read', 'create', 'update', 'delete'] }
+})
+
 export const PAGES = probePages.slug
 export const MENU = probeMenu.slug
 export const POSTS = probePosts.slug
 export const CARDS = probeCards.slug
+export const NOTES = probeNotes.slug
 
-export const probeCollections = [probePages, probeMenu, probePosts, probeCards]
+export const probeCollections = [probePages, probeMenu, probePosts, probeCards, probeNotes]

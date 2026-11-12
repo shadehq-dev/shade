@@ -24,6 +24,8 @@ interface Target {
   type: ValueType
   /** `numeric` columns are compared as strings by the driver. */
   numeric: boolean
+  /** A number column's values: a comparison beyond them is refused, as Postgres would with an error. */
+  range?: { min: number, max: number, integer: boolean }
 }
 
 const OPERATORS: Record<ValueType, readonly FilterOperator[]> = {
@@ -56,7 +58,7 @@ function resolvePath(fields: readonly FieldDescriptor[], table: PgTable, path: s
     const found = serverFieldType(field).filter?.(field)
     if (!found) return null
     const name = columnName(...prefix, field.name)
-    return { column: column(table, found.suffix ? `${name}_${found.suffix}` : name), type: found.type, numeric: !!found.numeric }
+    return { column: column(table, found.suffix ? `${name}_${found.suffix}` : name), type: found.type, numeric: !!found.numeric, ...(found.range ? { range: found.range } : {}) }
   }
   return null
 }
@@ -66,10 +68,14 @@ function convert(target: Target, value: unknown): { ok: true, value: unknown } |
   switch (target.type) {
     case 'text':
       return typeof value === 'string' && value.length <= 500 ? { ok: true, value } : { ok: false, message: 'Expected a string', key: 'entries.errors.expectedString' }
-    case 'number':
-      return typeof value === 'number' && Number.isFinite(value)
-        ? { ok: true, value: target.numeric ? String(value) : value }
-        : { ok: false, message: 'Expected a number', key: 'common.errors.expectedNumber' }
+    case 'number': {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return { ok: false, message: 'Expected a number', key: 'common.errors.expectedNumber' }
+      const range = target.range
+      if (range && (value < range.min || value > range.max || (range.integer && !Number.isInteger(value)))) {
+        return { ok: false, message: 'Expected a number this field can hold', key: 'entries.errors.numberOutOfRange' }
+      }
+      return { ok: true, value: target.numeric ? String(value) : value }
+    }
     case 'boolean':
       return typeof value === 'boolean' ? { ok: true, value } : { ok: false, message: 'Expected true or false', key: 'common.errors.expectedBoolean' }
     case 'date':

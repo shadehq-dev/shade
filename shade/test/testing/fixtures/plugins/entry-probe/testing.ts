@@ -17,7 +17,7 @@ import type { CollectionConfig } from '@shadestack/plugin-sdk/shared'
 import entryProbe from './plugin.ts'
 import { PAGES, probeCollections } from './shared/collections.ts'
 
-export { CARDS, MENU, PAGES, POSTS, probeCards, probeCollections, probeMenu, probePages, probePosts } from './shared/collections.ts'
+export { CARDS, MENU, NOTES, PAGES, POSTS, probeCards, probeCollections, probeMenu, probeNotes, probePages, probePosts } from './shared/collections.ts'
 
 const pluginsDir = fileURLToPath(new URL('..', import.meta.url))
 
