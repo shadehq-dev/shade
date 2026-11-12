@@ -23,7 +23,9 @@ Core's own background work has none.
    else is refused like any actor.
 2. **`systemContext(ctx, name, via)`** in the kernel builds it, once, from the context it is given (as `asPlugin`
    does): the API's two copies, notify's channel context, the worker's and the features' hand-built ones go. The audit
-   log shows `system: <name>` (`system: publishing.schedules`, `system: retention`).
+   log shows `system: <name>` (`system: publishing.schedules`, `system: retention`). Made over a plugin's context it is
+   no plugin's (`pluginOfContext` answers null): the system's actions never mix with the plugin's checks (its email,
+   its capabilities).
 3. **The email service checks a permission** like every service ([0004](0004-the-code-and-the-api.md)):
    `email.send` for core's own mail, held by `system` (and admins, who hold every action). A service that sends mail
    on a person's behalf (an invitation, a password link, a form's notification) checks its own action first, then
@@ -42,6 +44,7 @@ Core's own background work has none.
 | --- | --- | --- |
 | A bug in background work doing what an admin can | The `system` role holds only `SYSTEM_ACTIONS` and reads collections | `shade/kernel/permissions.test.ts`: "holds exactly SYSTEM_ACTIONS of core's actions", "reads every collection but never writes, publishes or deletes, and gets no plugin's actions" |
 | Background work passing as a signed-in person | `assertSignedIn` refuses the system actor | `shade/kernel/permissions.test.ts`: "is nobody signed in" |
+| Core's own work started in a plugin's context passing as that plugin, or the plugin as the system | `systemContext` records its context as no plugin's | `shade/test/kernel/context.test.ts`: "is no plugin’s: core’s own work never carries the plugin it was called in" |
 | Core's email sent by any caller | `sendEmail` checks `email.send` for core's own mail | `shade/features/email/server/email.test.ts`: "sends core's own email only as the system or an admin, never as an editor or nobody (decision 0027)" |
 
 ## Consequences

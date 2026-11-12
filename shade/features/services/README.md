@@ -95,7 +95,7 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
 - The actor, in the kernel: `Role` gains `service`; `serviceActor` (`kernel/actor.ts`, id `SYSTEM_ACTOR_ID`, name
   `service:<name>`, with `service` and `uses`); `can()` gives it exactly its `uses`, registered and never
   `isForbiddenToPlugins`; `assertSignedIn` refuses it. `services.read` and `services.manage` are core actions,
-  in `PLUGIN_FORBIDDEN_PREFIXES` (`services.`), the team's `ADMIN_ONLY` and `MCP_FORBIDDEN_ACTIONS`. A person's name
+  in `PLUGIN_FORBIDDEN_PREFIXES` (`services.`), the kernel's `ADMIN_ONLY_PREFIXES` and `MCP_FORBIDDEN_ACTIONS`. A person's name
   may not start with `service:`. The API does not count a service's refusals as an account's.
 - The admin screen: `shade/features/services/admin/pages/services.vue` and
   `components/ServiceApprovalModal.vue` (the passkey through `usePasskeyAssertion`), texts under `services.*`; its

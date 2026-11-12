@@ -49,7 +49,7 @@ const PROVIDER_SECRET = 'smtp-password-that-must-stay-home'
 
 /** Email set up to a host that does not exist (the contexts below send through `mail`, so nothing leaves). */
 const setUpEmail = (db: ServiceContext['db'], ctx: ServiceContext) =>
-  writeProviderSettings(db, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: PROVIDER_SECRET })
+  db.transaction(tx => writeProviderSettings(tx, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: PROVIDER_SECRET }))
 
 /** Every file of a tar, by name. */
 function untar(tar: Buffer): Map<string, Buffer> {

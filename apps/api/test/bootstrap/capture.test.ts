@@ -4,7 +4,7 @@ import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { baseContext } from '../../src/http/context.ts'
-import { hookFailures, onUnhandledRejection, sandboxCrashes } from '../../src/bootstrap/capture.ts'
+import { hookFailures, onUnhandledRejection, reportOnce, reportRecovered, sandboxCrashes } from '../../src/bootstrap/capture.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { startBackground } from '../../src/bootstrap/worker.ts'
 import { captureLog } from '../testing/log.ts'
@@ -120,5 +120,24 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     const failing = vi.fn()
     await onUnhandledRejection('again', () => Promise.reject(new Error('database gone')), { exit: failing, waitMs: 50 })
     expect(failing).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('reportOnce', () => {
+  it('logs a failure once per outage: after the operation succeeds again, the next failure is logged again', () => {
+    const log = captureLog()
+    try {
+      const key = `test:${Math.random()}`
+      expect(reportOnce(key, 'could not re-read the probe', new Error('database gone'))).toBe(true)
+      expect(reportOnce(key, 'could not re-read the probe', new Error('database gone'))).toBe(false)
+      reportRecovered(key)
+      // Day 20: a new outage is a new line (and, where the caller records it, a new error-log entry).
+      expect(reportOnce(key, 'could not re-read the probe', new Error('database gone again'))).toBe(true)
+      // Recovering what never failed says nothing.
+      reportRecovered(`test:${Math.random()}`)
+      expect(log.lines.map(line => line.msg)).toEqual(['could not re-read the probe', 'recovered: could not re-read the probe', 'could not re-read the probe'])
+    } finally {
+      log.restore()
+    }
   })
 })

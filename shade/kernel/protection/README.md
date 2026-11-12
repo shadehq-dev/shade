@@ -180,7 +180,9 @@ Facts the guide used to give, kept here for developers.
   private_ranges`). The token key is the bearer token from the `Authorization` header. One connection usually holds a
   whole IPv6 /64, so a fresh address inside it gets no new budget.
 - The `protection.rate-limited` audit entry has target type `route` (the limit's name) and meta the client's hashed
-  key, never the IP.
+  key, never the IP. It is written once per client and window, also while refusals go on into later windows: its
+  marker is a fixed window of its own on the counters port (`<name>:<client>:audited:<window>`), not the limit's
+  sliding estimate. An audit that cannot be written is reported to the error log and the answer stays 429.
 - Idempotency rules: only plugin routes marked `idempotent` require a key (today only `POST
   /api/v1/user/commerce/cart/checkout`); header `Idempotency-Key`, 8–128 printable ASCII characters, no spaces; a key
   belongs to one route (`<METHOD> <path>`), the same key on another route is a separate request; the body is

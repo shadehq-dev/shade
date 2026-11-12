@@ -68,12 +68,25 @@ export async function onUnhandledRejection(
   exit(1)
 }
 
-const reported = new Set<string>()
+/** The failures logged and not yet recovered from, with their messages. */
+const reported = new Map<string, string>()
 
-/** Logs a recurring failure once per process instead of on every request. True the first time. */
+/**
+ * Logs a recurring failure once per outage instead of on every request or re-read. True the first time, so the caller
+ * can also record it in the error log. Once the guarded operation succeeds again, `reportRecovered` ends the outage and
+ * the next failure is logged (and recorded) again.
+ */
 export function reportOnce(key: string, message: string, error: unknown): boolean {
   if (reported.has(key)) return false
-  reported.add(key)
+  reported.set(key, message)
   log.error(message, { error })
   return true
+}
+
+/** The operation `reportOnce` guarded under `key` succeeded: the outage is over, saying so when one was logged. */
+export function reportRecovered(key: string): void {
+  const message = reported.get(key)
+  if (message === undefined) return
+  reported.delete(key)
+  log.info(`recovered: ${message}`)
 }

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '../src/config.ts'
+import { loadConfig, loadRestoreConfig, readBackupKey } from '../src/config.ts'
 
 const key = randomBytes(32).toString('base64')
 const BASE = { DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade', APP_SECRET: 'x'.repeat(32), REDIS_URL: 'redis://:secret@redis:6379' }
@@ -61,5 +61,19 @@ describe('the settings of backups (decision 0035)', () => {
 
   it('refuse a key without a target: it would never be used', () => {
     expect(refusal({ ...BASE, SHADE_BACKUP_KEY: key })[0]).toContain('SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL')
+  })
+})
+
+describe('the backup key for the restore command (decision 0040 point 7)', () => {
+  it('is read by config.ts alone: with --from only the key is needed, so a key without a bucket is not refused there', () => {
+    expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: key })).toBe(key)
+    expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: ` ${key}\n` })).toBe(key)
+    expect(readBackupKey(BASE)).toBeNull()
+    expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: '' })).toBeNull()
+    // The API refuses a key without SHADE_BACKUP_URL; the restore command's config leaves it to readBackupKey.
+    expect(refusal({ ...BASE, SHADE_BACKUP_KEY: key })[0]).toContain('SHADE_BACKUP_KEY is set without SHADE_BACKUP_URL')
+    expect(loadRestoreConfig({ ...BASE, SHADE_BACKUP_KEY: key }).backups).toBeNull()
+    // With a bucket it is the API's config, key and all.
+    expect(loadRestoreConfig(BACKUPS).backups!.key).toEqual(Buffer.from(key, 'base64'))
   })
 })

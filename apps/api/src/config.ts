@@ -516,6 +516,23 @@ export function readRedisUrl(env: NodeJS.ProcessEnv = process.env): string | nul
   return parsed.success ? parsed.data : null
 }
 
+/**
+ * SHADE_BACKUP_KEY alone, for the restore command (decision 0040 point 7): with --from only the key is needed, so it is
+ * read here without SHADE_BACKUP_URL. The text, trimmed, or null when unset; its bytes are read where it opens a backup
+ * (`parseBackupKey`), as the API's own check does.
+ */
+export function readBackupKey(env: NodeJS.ProcessEnv = process.env): string | null {
+  return Env.shape.SHADE_BACKUP_KEY.parse(env.SHADE_BACKUP_KEY).trim() || null
+}
+
+/**
+ * The API's config for the restore command: `loadConfig`'s, except that a backup key without SHADE_BACKUP_URL is not
+ * refused (the command reads it with `readBackupKey`), and is then left out of the config.
+ */
+export function loadRestoreConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  return loadConfig(env.SHADE_BACKUP_URL ? env : { ...env, SHADE_BACKUP_KEY: '' })
+}
+
 /** The same database, by where it is: host, port and name (the user and the password do not make another database). */
 const placeOf = (address: string): string | null => {
   try {

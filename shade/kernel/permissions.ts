@@ -104,6 +104,21 @@ export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload'
  */
 export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'services.', 'collections.forms.']
 
+/**
+ * Actions that stay with admins (decision 0006): never part of a custom role. `can()` refuses them to an editor with a
+ * custom role whatever the stored role lists (a role saved before an action became admin-only keeps it in its row),
+ * and the role service refuses them when a role is written. `email.send` is held by core's own work and admins only.
+ */
+export const ADMIN_ONLY_ACTIONS: readonly CoreAction[] = ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'email.send']
+
+/** Namespaces that stay with admins whole: the team, roles, tokens, the audit and error logs, plugins, features, maintenance and services. */
+export const ADMIN_ONLY_PREFIXES: readonly string[] = ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'services.', 'roles.']
+
+/** True for an action that stays with admins: `ADMIN_ONLY_ACTIONS` and `ADMIN_ONLY_PREFIXES`. */
+export function isAdminOnly(action: string): boolean {
+  return (ADMIN_ONLY_ACTIONS as readonly string[]).includes(action) || ADMIN_ONLY_PREFIXES.some(prefix => action.startsWith(prefix))
+}
+
 /** True for an action no plugin may hold (decision 0008): `PLUGIN_FORBIDDEN_ACTIONS` and their prefixes. */
 export function isForbiddenToPlugins(action: string): boolean {
   return (PLUGIN_FORBIDDEN_ACTIONS as readonly string[]).includes(action) || PLUGIN_FORBIDDEN_PREFIXES.some(prefix => action.startsWith(prefix))
@@ -296,8 +311,9 @@ export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRo
   if (action === 'build.report' ? !actor.build : actor.readOnly && !action.endsWith('.read')) return false
   // A data token (decision 0006): only its collections, `read` or `write`, and still within its owner's role.
   if (actor.grants && !grantAllows(actor.grants, action)) return false
-  // An editor with a custom role has exactly its actions (decision 0006); an unknown role grants nothing.
-  if (actor.customRole && actor.role === 'editor') return registered.has(action) && (customGrants.get(actor.customRole)?.has(action) ?? false)
+  // An editor with a custom role has exactly its actions (decision 0006), never one that stays with admins; an unknown
+  // role grants nothing.
+  if (actor.customRole && actor.role === 'editor') return registered.has(action) && !isAdminOnly(action) && (customGrants.get(actor.customRole)?.has(action) ?? false)
   return grants.get(actor.role)?.has(action) ?? false
 }
 

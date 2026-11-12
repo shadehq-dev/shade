@@ -114,9 +114,11 @@ export interface ServiceContext {
  * The contexts core made for a plugin's code, with the plugin each was made for (decision 0008). `ctx.plugin` is
  * only a property: a plugin's code can set it on a context of its own making (`Object.create(ctx, { plugin: … })`,
  * `{ ...ctx, plugin: … }`). What reads the plugin to decide what code may do (`actAsPlugin`, `getPluginSettings`)
- * asks `pluginOfContext` instead, which only knows the contexts `forPlugin` and `asPlugin` made.
+ * asks `pluginOfContext` instead, which only knows the contexts `forPlugin` and `asPlugin` made. A context
+ * `systemContext` made is recorded as no plugin's (null), so core's own work started in a plugin's context is never
+ * that plugin's.
  */
-const pluginContexts = new WeakMap<object, string>()
+const pluginContexts = new WeakMap<object, string | null>()
 
 function recorded<C extends ServiceContext>(ctx: C, plugin: string): C {
   pluginContexts.set(ctx, plugin)
@@ -125,7 +127,7 @@ function recorded<C extends ServiceContext>(ctx: C, plugin: string): C {
 
 /**
  * The plugin core made this context for (`forPlugin`, `asPlugin`), or null when it made none: core's own
- * contexts, and contexts copied or made up by a plugin's code. A context derived from one core made (`withDb`, as a
+ * contexts (`systemContext` too, whatever it was made over), and contexts copied or made up by a plugin's code. A context derived from one core made (`withDb`, as a
  * transaction does) is still that plugin's: the nearest context core made along the prototypes decides, never
  * `ctx.plugin`.
  */
@@ -298,11 +300,16 @@ export function userRouteContext<C extends ServiceContext>(ctx: C, user: { id: s
  * The context for core's own work that no person started (decision 0027): `ctx` acting as the system actor
  * (`systemActor`), audited as `system: <name>`, holding exactly `SYSTEM_ACTIONS`. Without spreading, so lazy parts
  * (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
- * reading the site's public addresses.
+ * reading the site's public addresses. Made over a plugin's context, it is no plugin's (`pluginOfContext` is null).
  */
 export function systemContext<C extends ServiceContext>(ctx: C, name: string, via: Via = 'cli'): C {
-  return Object.create(ctx, {
+  const system = Object.create(ctx, {
     actor: { value: systemActor(name), enumerable: true },
-    via: { value: via, enumerable: true }
+    via: { value: via, enumerable: true },
+    plugin: { value: undefined, enumerable: true }
   }) as C
+  // Over a plugin's context it is no plugin's (`pluginOfContext`): the system's actions with the plugin's checks
+  // (its email, its capabilities) would mix two identities.
+  pluginContexts.set(system, null)
+  return system
 }

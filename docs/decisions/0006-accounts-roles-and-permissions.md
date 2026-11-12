@@ -329,9 +329,13 @@ What changed against the old records:
     - It replaces an editor's defaults: a team member with the `editor` role and a custom role has exactly its actions.
       Admins, AI accounts and plugins cannot get one.
     - It may hold every registered action (core's, each collection's, the plugins'), except what stays with admins:
-      `team.*` (the team's), `roles.*`, `tokens.*`, `audit.*`, `errors.*`, `plugins.*`,
-      `settings.update`, `private.read` and `users.roles` (giving users' roles). `settings.read` may be
-      held (for the settings screens), never the records behind `private.read`.
+      `team.*` (the team's), `roles.*`, `tokens.*`, `audit.*`, `errors.*`, `plugins.*`, `features.*`, `maintenance.*`,
+      `services.*`, `settings.update`, `private.read`, `users.roles` (giving users' roles), `backups.download`,
+      `instance.export` and `email.send` (core's own email, [0027](0027-a-system-actor.md)). `settings.read` may be
+      held (for the settings screens), never the records behind `private.read`. The list is the kernel's
+      (`ADMIN_ONLY_ACTIONS`, `ADMIN_ONLY_PREFIXES` in `kernel/permissions.ts`): the Roles service refuses these actions
+      when a role is written, and `can()` refuses them to a custom role whatever its stored row lists (a role saved
+      before an action became admin-only).
     - Deny by default stays: an action a role does not list is refused, actions of plugins that are off are refused, and
       an action that no longer exists (a removed plugin) is ignored.
     - It takes effect at once: the API reads the roles at start and after each change, and announces the change; the
@@ -508,7 +512,7 @@ What changed in the reviewed parts between 1.7.14 and 1.7.17:
 | Telling accounts apart by timing or by the answer | Every bad sign-in fails the same way; reset links never say whether an account exists | `shade/features/team/server/team.test.ts`: "fails every bad sign-in identically, without revealing accounts by timing"; `password-links.test.ts`: "never tells whether an account exists, and sends nothing to unknown, inactive or AI accounts" |
 | Locking every admin out | The last active admin is never removed, under row locks | `team.test.ts`: "never removes the last active admin and blocks self-lockout", "keeps one admin when two are demoted at the same moment", "never deletes the last active admin" |
 | A flood of user sign-ins keeping the team out, or exhausting memory | Two lines, the team first, at most 50 waiting and 10 seconds each, then 503 | `shade/features/team/server/crypto-limit.test.ts`: "keeps at most 50 waiting in each line, refuses the next as UNAVAILABLE, and lets editors go first", "refuses a hash that waited 10 seconds as UNAVAILABLE and takes it out of the line" |
-| A custom role reaching what stays with admins, an admin or AI account given one, or a role in use deleted | The Roles service refuses them | `shade/features/team/server/roles.test.ts`: "keeps users, tokens, the audit log, settings and plugins with admins", "lets a role read the settings, but not the records with personal data behind them", "refuses admins' actions, unknown actions and keys, roles for non-editors, and deleting a role in use" |
+| A custom role reaching what stays with admins, an admin or AI account given one, or a role in use deleted | The Roles service refuses them; `can()` refuses admins' actions to a custom role whatever its stored row lists | `shade/test/kernel/permissions.test.ts`: "never grant an action that stays with admins, whatever the stored role lists", "cannot be given email.send, which only the system and admins hold"; `shade/features/team/server/roles.test.ts`: "keeps users, tokens, the audit log, settings and plugins with admins", "lets a role read the settings, but not the records with personal data behind them", "refuses admins' actions, unknown actions and keys, roles for non-editors, and deleting a role in use" |
 | A role taken away still working | Roles take effect on the next request | `roles.test.ts`: "changes take effect at once, and the role can be taken away"; e2e `roles.spec.ts`: "a custom role gives an editor exactly the chosen actions" |
 | An account given the `plugin` role to escape custom roles, or a person passing as a plugin | `TeamRole` refuses `plugin`; `TeamMemberName` refuses `plugin:` names | `shade/kernel/permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0006)"; `team.test.ts`: "never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)" |
 | A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `team.test.ts`: "creates, limits by kind, expires and revokes API tokens" |

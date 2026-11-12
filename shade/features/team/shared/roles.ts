@@ -1,15 +1,12 @@
 import * as z from 'zod'
+import { isAdminOnly } from '../../../kernel/permissions.ts'
 import { RoleKey } from './auth.ts'
 
 /* Custom roles (decision 0006): a named set of actions, for editors. */
 
-/** Actions that stay with admins: they are never part of a custom role. */
-const ADMIN_ONLY = ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'services.', 'roles.']
-const ADMIN_ONLY_ACTIONS = new Set(['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export'])
-
-/** Whether an action may be part of a custom role. */
+/** Whether an action may be part of a custom role: every action except those that stay with admins (the kernel's list). */
 export function isAssignable(action: string): boolean {
-  return !ADMIN_ONLY_ACTIONS.has(action) && !ADMIN_ONLY.some(prefix => action.startsWith(prefix))
+  return !isAdminOnly(action)
 }
 
 export interface CustomRole {

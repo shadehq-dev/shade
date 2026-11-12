@@ -275,6 +275,21 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
     expect((await listAudit(system(), { action: 'plugins.approve-failed' })).items.map(item => item.meta?.reason)).toEqual(Array(5).fill('no valid confirmation'))
   })
 
+  it('keeps the ticket when the consent misses what the package asks: it is checked before the ticket is taken', async () => {
+    const file = serverPackage('1.0.0', { uses: ['media.read'] })
+    const hash = packageHash(file)
+    await submitForApproval(as(ann), ON, file)
+    const acknowledged = (await approvalReview(as(ann), ON, identityOf(ann, annCookie), 'approve-probe')).checks.findings.map(finding => finding.id)
+    const { ticket } = await reauthenticateForApproval(as(ann), ON, identityOf(ann, annCookie), { name: 'approve-probe', hash, password: PASSWORD, code: code() })
+    const approve = (uses: string[]) => approvePluginPackage(as(ann), ON, identityOf(ann, annCookie), 'approve-probe', { hash, ticket, confirm: 'approve-probe', accepted: { capabilities: {}, uses }, acknowledged })
+
+    // The new use left unticked: refused, and the ticket stays for the corrected consent.
+    await expect(approve([])).rejects.toMatchObject({ code: 'VALIDATION' })
+    await approve(['media.read'])
+    expect((await test.db.select().from(pluginPackages).where(eq(pluginPackages.name, 'approve-probe')))[0]?.version).toBe('1.0.0')
+    expect((await listAudit(system(), { action: 'plugins.approve-failed' })).items).toEqual([])
+  })
+
   it('records the hash, the approver and the time, audits plugins.approve and raises the plugins alert', async () => {
     const file = serverPackage()
     await submitForApproval(as(ann), ON, file)

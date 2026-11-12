@@ -37,7 +37,7 @@ import type { Config } from '../config.ts'
 import { createHostAdapter } from '../orchestrators/host.ts'
 import { baseContext } from '../http/context.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
-import { hookFailures, reportOnce, type ReportError } from './capture.ts'
+import { hookFailures, reportOnce, reportRecovered, type ReportError } from './capture.ts'
 import { createFilesFor } from './files.ts'
 import { createLifecycle, type Lifecycle } from './lifecycle.ts'
 import { followChanges } from './follow.ts'
@@ -305,6 +305,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       run: async (ctx, name, payload) => {
         try {
           await (await runtime.plugins()).hooks.run(ctx, name, payload)
+          reportRecovered(`hooks:${name}`)
         } catch (error) {
           reportOnce(`hooks:${name}`, `${name} hooks did not run`, error)
         }

@@ -34,7 +34,7 @@ const TODAY = new Date().toISOString().slice(0, 10)
 
 /** Email set up to a host that does not exist (the contexts below send through `mail`, so nothing leaves). */
 const setUpEmail = (db: ServiceContext['db'], ctx: ServiceContext) =>
-  writeProviderSettings(db, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: 'geheim123' })
+  db.transaction(tx => writeProviderSettings(tx, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: 'geheim123' }))
 
 describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', () => {
   let test: TestDatabase

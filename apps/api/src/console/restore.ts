@@ -45,7 +45,7 @@ import { createDb, type Database } from '@shadestack/core/db'
 import { checkBackup, createS3Objects, parseBackupKey, log, noopHooks, switchMaintenanceAsSystem, systemContext, trace, workerHeartbeatFresh, type ServiceContext, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
 import type { BackupManifest } from '@shadestack/core/schema'
 import { appliedMigrations, extractMediaInto, restoreDatabaseInto, restoreSourceFor } from '../bootstrap/backups.ts'
-import { loadConfig, type Config } from '../config.ts'
+import { loadRestoreConfig, readBackupKey, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { createRedisPorts } from '../redis/driver.ts'
 import { tarFileTarget } from './tar-source.ts'
@@ -386,8 +386,8 @@ function consoleContext(db: Database): ServiceContext {
 export async function main(argv: string[]): Promise<number> {
   loadEnvFiles()
   // With --from only the key is needed (decision 0040 point 7): a key without a bucket is not refused here.
-  const key = process.env.SHADE_BACKUP_KEY ?? ''
-  const config = loadConfig(process.env.SHADE_BACKUP_URL ? process.env : { ...process.env, SHADE_BACKUP_KEY: '' })
+  const key = readBackupKey() ?? ''
+  const config = loadRestoreConfig()
   const source = restoreSourceFor(config)
   return runRestore(argv, {
     config,

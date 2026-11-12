@@ -488,7 +488,7 @@ developer docs.
     stopping processes, starting each plugin). A stop sends SIGTERM, then SIGKILL after 3 seconds (a plugin stuck in
     its own code ignores the first). A process that stops by itself after it answered is a crash (`onCrash`, the
     error log): it is not started again until its code changes or it is switched off and on. One that never answered
-    is a failed start, logged once and tried again at the next sync. Its health answer is read up to 4 KB
+    is a failed start, logged once per outage (until a sync succeeds) and tried again at the next sync. Its health answer is read up to 4 KB
     (`readCapped`) and no further; a route of a plugin that is not running answers 503 `UNAVAILABLE`.
   - The watchdog (`check`, every 5 seconds): `procSampler` reads each process's CPU time and resident memory from
     `/proc` (Linux; elsewhere it returns null and nothing is checked). `overLimit` stops a plugin whose CPU averaged
