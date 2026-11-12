@@ -6,6 +6,7 @@ import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { tarSize, writeTar, type TarEntry } from '../../../kernel/tar.ts'
+import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
@@ -48,7 +49,7 @@ interface Ticket {
   backupId: string
 }
 
-const ticketKey = (ticket: string) => `backups:download-ticket:${createHash('sha256').update(ticket).digest('hex')}`
+const tickets = oneTimeTickets<Ticket>('backups:download-ticket', BACKUP_DOWNLOAD_TICKET_TTL_MS)
 
 /** The `.tar`'s README: what it is and how to restore it, with no secret in it. */
 export function downloadReadme(manifest: BackupManifest, file = `${manifest.id}.tar`): string {
@@ -134,9 +135,7 @@ export async function confirmBackupDownload(ctx: ServiceContext, identity: Downl
   if (!confirmed) {
     throw validation({ key: 'common.errors.signInAgain' }, 'Sign in again: the password or the second factor is not right', [{ path: 'password', message: 'The password or the second factor is not right', key: 'common.errors.passwordOrFactor' }])
   }
-  const ticket = randomBytes(32).toString('base64url')
-  await ctx.cache.set(ticketKey(ticket), { memberId, sessionId: confirmed.sessionId, backupId: id } satisfies Ticket, BACKUP_DOWNLOAD_TICKET_TTL_MS)
-  return { ticket, expiresAt: new Date(Date.now() + BACKUP_DOWNLOAD_TICKET_TTL_MS).toISOString() }
+  return tickets.issue(ctx.cache, { memberId, sessionId: confirmed.sessionId, backupId: id })
 }
 
 /** The bucket, after the permission check: NOT_FOUND where built-in backups are not set up. */
@@ -180,7 +179,7 @@ export async function startBackupDownload(ctx: ServiceContext, identity: Downloa
   const { ticket } = parseInput(BackupDownloadInput, input)
   if (!ctx.cache || !ctx.leases) throw new Error('startBackupDownload needs the cache and leases ports on the context')
   const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)
-  const bound = await ctx.cache.take<Ticket>(ticketKey(ticket))
+  const bound = await tickets.take(ctx.cache, ticket)
   if (!bound || bound.memberId !== ctx.actor.id || bound.sessionId !== sessionId || bound.backupId !== id) {
     throw forbidden({ key: 'backups.errors.confirmationLapsed' }, 'Sign in again to download: that confirmation was used, has expired, or is for another session or backup')
   }
@@ -204,7 +203,7 @@ export async function startBackupDownload(ctx: ServiceContext, identity: Downloa
       meta: { bytes, ipHash }
     })
     await emailAdmins(ctx, manifest)
-    return { filename: `${id}.tar`, bytes, body: guarded(streamBackup(source, manifest, stored), stop) }
+    return { filename: `${id}.tar`, bytes, body: whenStreamEnds(streamBackup(source, manifest, stored), () => stop.abort()) }
   } catch (error) {
     stop.abort()
     throw error
@@ -237,15 +236,6 @@ async function* checked(stream: AsyncIterable<Uint8Array>, part: BackupManifest[
     yield chunk
   }
   if (bytes !== part.bytes || hash.digest('hex') !== part.sha256) throw new Error(`${part.object} does not match its manifest: it was changed or damaged in the bucket`)
-}
-
-/** Gives the lease back when the stream ends, fails or is dropped by the browser. */
-async function* guarded(body: AsyncIterable<Uint8Array>, stop: AbortController): AsyncIterable<Uint8Array> {
-  try {
-    yield* body
-  } finally {
-    stop.abort()
-  }
 }
 
 const WORDS = {
