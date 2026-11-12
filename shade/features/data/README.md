@@ -28,7 +28,7 @@ What [Data sources](https://docs.shadehq.dev/guide/content/data-sources) in the 
 - Site: `pageSources` (`@shadestack/render`) finds the sources a tree reads; `site/src/lib/page.ts` fetches them with
   `shade.data` (`shade/sdk/index.ts`) and gives the items to `resolvePage`.
 - API routes:
-  - `GET /api/data-sources` (`apps/api/src/http/controllers/settings.ts`): sources without resolvers.
+  - The editor gets the sources without resolvers through the website plugin's `editorData` (`server/data.ts`).
   - `GET /api/v1/content/data/:name?parameters=<json>&locale=&page=` (`apps/api/src/http/controllers/content.ts`):
     `{ items, fields }`, read token. `page` is the address of the page the items are shown on, a path on the site
     (`DataQuery`, tested in `content.test.ts`); a source's `resolve` gets it with the language

@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { reasonOf } from './failure-reason.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import type { Action } from '../../../kernel/actions.ts'
@@ -163,7 +164,8 @@ export async function cancelSchedule(ctx: ServiceContext, id: string): Promise<S
   // Nobody signed in is refused before the schedule is looked up (decision 0019).
   assertSignedIn(ctx.actor)
   const t = scheduledPublications
-  const [row] = await ctx.db.select().from(t).where(eq(t.id, id))
+  const key = normalizeUuid(id)
+  const [row] = key ? await ctx.db.select().from(t).where(eq(t.id, key)) : []
   if (!row) throw notFound({ key: 'publishing.errors.scheduleNotFound' }, 'Schedule not found')
   const target = targetOf(row)
   assertCan(ctx.actor, actionFor(target, 'publish'))

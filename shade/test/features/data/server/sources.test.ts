@@ -102,13 +102,15 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
       { name: 'filterCategory', path: 'category', label: 'Category', field: field({ kind: 'relation', name: 'category', to: 'categories' }) }
     ]
     const now = new Date('2026-10-09T12:00:00Z')
-    expect(filterWhere(filters, { filterLevel: '*', filterStarts: '*', filterCategory: null }, now)).toEqual({})
-    expect(filterWhere(filters, { filterLevel: 'senior', filterStarts: 'upcoming', filterAt: 'past', filterCategory: 'c0ffee00-0000-4000-8000-000000000000' }, now)).toEqual({
+    expect(filterWhere(filters, { filterLevel: '*', filterStarts: '*', filterCategory: null }, 'Europe/Amsterdam', now)).toEqual({})
+    expect(filterWhere(filters, { filterLevel: 'senior', filterStarts: 'upcoming', filterAt: 'past', filterCategory: 'c0ffee00-0000-4000-8000-000000000000' }, 'Europe/Amsterdam', now)).toEqual({
       level: { eq: 'senior' },
       starts: { gte: '2026-10-09' },
       at: { lt: '2026-10-09T12:00:00.000Z' },
       category: { eq: 'c0ffee00-0000-4000-8000-000000000000' }
     })
+    // Half past midnight in Amsterdam is still yesterday in UTC: today is the site's day (codebase review F5).
+    expect(filterWhere(filters, { filterStarts: 'upcoming' }, 'Europe/Amsterdam', new Date('2026-10-08T22:30:00Z'))).toEqual({ starts: { gte: '2026-10-09' } })
   })
 
   it('tells a frontend how to show item fields', async () => {

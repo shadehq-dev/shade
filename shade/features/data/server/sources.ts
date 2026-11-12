@@ -1,10 +1,12 @@
 import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import { fromZodError, notFound } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
+import { localParts } from '../../../kernel/time.ts'
 import { isAvailable } from '../../../kernel/plugins/switch.ts'
 import { fieldType } from '../../../fields/index.ts'
 import { listPublicEntries } from '../../entries/server/index.ts'
 import { itemPathsOf } from '../../paths/server/index.ts'
+import { readSiteSettings } from '../../settings/server/index.ts'
 import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared/index.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources.ts'
@@ -122,9 +124,10 @@ function filterParameter(filter: Filter): FieldDescriptor {
 
 /**
  * The `where` of a collection source's validated settings. Dates compare with the moment of resolving: on the
- * static site that is the build, so "upcoming" is as fresh as the last build.
+ * static site that is the build, so "upcoming" is as fresh as the last build. A date without a time compares with
+ * today in the site's time zone, not in UTC.
  */
-export function filterWhere(filters: readonly Filter[], parameters: Record<string, unknown>, now = new Date()): EntryFilter {
+export function filterWhere(filters: readonly Filter[], parameters: Record<string, unknown>, timeZone: string, now = new Date()): EntryFilter {
   const where: EntryFilter = {}
   for (const filter of filters) {
     const value = parameters[filter.name]
@@ -132,7 +135,7 @@ export function filterWhere(filters: readonly Filter[], parameters: Record<strin
     const { field } = filter
     if (field.kind === 'toggle') where[filter.path] = { eq: value === 'yes' }
     else if (field.kind === 'date') {
-      const moment = field.time ? now.toISOString() : now.toISOString().slice(0, 10)
+      const moment = field.time ? now.toISOString() : localParts(now, timeZone).date
       where[filter.path] = value === 'upcoming' ? { gte: moment } : { lt: moment }
     } else where[filter.path] = { eq: value }
   }
@@ -162,7 +165,7 @@ function collectionSource(collection: CollectionConfig): DataSource {
     ],
     item,
     resolve: async (ctx, parameters, { locale }) => {
-      const where = filterWhere(filters, parameters)
+      const where = filterWhere(filters, parameters, (await readSiteSettings(ctx.db)).timeZone)
       const page = await listPublicEntries(ctx, collection.slug, {
         sort: parameters.sort as string,
         perPage: parameters.limit as number,

@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -158,6 +159,60 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     await runDueSchedules(system(), new Date(Date.now() + 11 * 60_000))
     expect((await listSchedules(eva, { type: 'release', id: empty.id }))[0]).toMatchObject({ status: 'failed', error: 'Add a page or entry to the release first' })
     expect((await getRelease(eva, empty.id)).status).toBe('open')
+  })
+
+  /** `ctx` whose next transaction starts only after `change` ran: what another request committed meanwhile. */
+  const meanwhile = (ctx: ServiceContext, change: () => Promise<unknown>): ServiceContext => {
+    let done = false
+    const db = Object.create(test.db, {
+      transaction: { value: async (run: (tx: unknown) => Promise<unknown>, config?: unknown) => {
+        if (!done) {
+          done = true
+          await change()
+        }
+        return test.db.transaction(run as never, config as never)
+      } }
+    }) as typeof test.db
+    return Object.create(ctx, { db: { value: db } }) as ServiceContext
+  }
+  const publishedMeanwhile = (id: string) => () => test.db.update(tables.releases).set({ status: 'published', publishedAt: new Date() }).where(eq(tables.releases.id, id))
+
+  it('never deletes, adds to or takes from a release published meanwhile (codebase review F5)', async () => {
+    const page = await createPage(eva, { title: 'Later', slug: 'later' })
+    const other = await createPage(eva, { title: 'Other', slug: 'other' })
+    const release = await createRelease(eva, { name: 'Launch' })
+    const added = await addToRelease(eva, release.id, { collection: PAGES, id: page.id })
+    await expect(addToRelease(meanwhile(eva, publishedMeanwhile(release.id)), release.id, { collection: PAGES, id: other.id })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await test.db.update(tables.releases).set({ status: 'open', publishedAt: null }).where(eq(tables.releases.id, release.id))
+    await expect(removeFromRelease(meanwhile(eva, publishedMeanwhile(release.id)), release.id, added.items[0]!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await test.db.update(tables.releases).set({ status: 'open', publishedAt: null }).where(eq(tables.releases.id, release.id))
+    await expect(deleteRelease(meanwhile(eva, publishedMeanwhile(release.id)), release.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+    // The record of what went live together stays.
+    expect(await getRelease(eva, release.id)).toMatchObject({ status: 'published', items: [{ entryId: page.id }] })
+  })
+
+  it('keeps an item in one open release when two adds race (codebase review F5)', async () => {
+    const page = await createPage(eva, { title: 'Race', slug: 'race' })
+    const first = await createRelease(eva, { name: 'First' })
+    const second = await createRelease(eva, { name: 'Second' })
+    const racing = meanwhile(eva, () => test.db.insert(tables.releaseItems).values({ releaseId: first.id, collection: PAGES, entryId: page.id, action: 'unpublish' }))
+    await expect(addToRelease(racing, second.id, { collection: PAGES, id: page.id, action: 'unpublish' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await getRelease(eva, second.id)).items).toEqual([])
+    // An id that is no uuid finds nothing, as an unknown one: NOT_FOUND, never a database error.
+    await expect(getRelease(eva, 'abc')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(removeFromRelease(eva, second.id, 'abc')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('marks the schedule of a release it publishes done, also one the scheduler had claimed (codebase review F5)', async () => {
+    const page = await createPage(eva, { title: 'Claimed', slug: 'claimed' })
+    const release = await createRelease(eva, { name: 'Claimed' })
+    await addToRelease(eva, release.id, { collection: PAGES, id: page.id })
+    const at = localParts(new Date(Date.now() + 10 * 60_000), 'Europe/Amsterdam')
+    const schedule = await createSchedule(eva, { target: { type: 'release', id: release.id }, action: 'publish', ...at })
+    // The scheduler claimed it and then stopped before it could record the outcome.
+    await test.db.update(tables.scheduledPublications).set({ status: 'running', claimedAt: new Date() }).where(eq(tables.scheduledPublications.id, schedule.id))
+    await publishRelease(eva, release.id)
+    expect((await listSchedules(eva, { type: 'release', id: release.id }))[0]).toMatchObject({ status: 'done' })
   })
 
   it('keeps an item in one open release, and refuses the ai role', async () => {
