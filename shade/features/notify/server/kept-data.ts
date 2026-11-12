@@ -1,4 +1,4 @@
-import { and, lt, ne, sql } from 'drizzle-orm'
+import { and, lt, notInArray, sql } from 'drizzle-orm'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
@@ -28,5 +28,5 @@ registerRetention({
   defaultDays: 30,
   minDays: 7,
   purge: async (db, before) => (await db.delete(notifications)
-    .where(and(ne(notifications.status, 'scheduled'), lt(notifications.sendAt, before))).returning({ id: notifications.id })).length
+    .where(and(notInArray(notifications.status, ['scheduled', 'sending']), lt(notifications.sendAt, before))).returning({ id: notifications.id })).length
 })

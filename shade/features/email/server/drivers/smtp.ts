@@ -37,10 +37,10 @@ export function createSmtpDriver(options: SmtpOptions): EmailDriver {
           ...(message.attachments?.length ? { attachments: message.attachments.map(file => ({ filename: file.filename, contentType: file.contentType, content: file.content, encoding: 'base64' })) } : {})
         }), { timeoutMs: 30_000, judge: judgeSmtp })
       } catch (error) {
-        // Every recipient refused with a permanent answer while sending (decision 0043): hard bounces. A 4xx, a time-out or a
-        // connection error stays a delivery failure, tried again.
+        // Every recipient refused with a permanent answer while sending (decision 0043): hard bounces. A 4xx, a time-out, a
+        // connection error or a 5xx to the sender or the message (MAIL FROM, DATA) stays a delivery failure, tried again.
         const refused = permanentRefusal(error)
-        if (refused) throw new EmailRejectedError(refused.addresses.length ? refused.addresses : message.to.map(address => address.toLowerCase()), refused.code)
+        if (refused) throw new EmailRejectedError(refused.addresses, refused.code)
         throw error
       }
       // Some recipients refused, the others accepted: the refused ones with a 5xx are hard bounces.
@@ -50,7 +50,7 @@ export function createSmtpDriver(options: SmtpOptions): EmailDriver {
   }
 }
 
-interface SmtpError { code?: unknown, responseCode?: unknown, rejected?: unknown, recipient?: unknown }
+interface SmtpError { code?: unknown, responseCode?: unknown, command?: unknown, rejected?: unknown, recipient?: unknown }
 
 /** nodemailer's codes for a server that could not be reached or did not answer in time. */
 const UNREACHABLE = new Set(['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND'])
@@ -68,10 +68,14 @@ export function judgeSmtp(outcome: { result: unknown } | { error: unknown }): Br
   return { kind: 'failure', note: 'connection' }
 }
 
-/** A 5xx answer to a recipient (nodemailer's `EENVELOPE`), never a connection error or a time-out. */
+/**
+ * A 5xx answer to a recipient (nodemailer's `EENVELOPE` at `RCPT TO`), never a connection error or a time-out. nodemailer
+ * raises the same code for a 5xx to `MAIL FROM` (a sender the relay refuses) or `DATA` (too large, refused as spam):
+ * no recipient is at fault there.
+ */
 function isPermanent(error: unknown): error is SmtpError {
   const found = error as SmtpError | null
-  return !!found && found.code === 'EENVELOPE' && typeof found.responseCode === 'number' && found.responseCode >= 500 && found.responseCode <= 599
+  return !!found && found.code === 'EENVELOPE' && found.command === 'RCPT TO' && typeof found.responseCode === 'number' && found.responseCode >= 500 && found.responseCode <= 599
 }
 
 /** The addresses an envelope error names, lower case. */
@@ -80,8 +84,9 @@ function recipientsOf(error: SmtpError): string[] {
   return named.filter((value): value is string => typeof value === 'string').map(address => address.toLowerCase())
 }
 
-/** The addresses and the code when sending failed with a permanent refusal, else null. */
+/** The addresses and the code when sending failed with a permanent refusal of named recipients, else null. */
 export function permanentRefusal(error: unknown): { addresses: string[], code: string } | null {
   if (!isPermanent(error)) return null
-  return { addresses: recipientsOf(error), code: String(error.responseCode) }
+  const addresses = recipientsOf(error)
+  return addresses.length ? { addresses, code: String(error.responseCode) } : null
 }

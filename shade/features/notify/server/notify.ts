@@ -1,10 +1,10 @@
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
-import { and, eq, getTableName, isNull, like, lte, or } from 'drizzle-orm'
+import { and, eq, getTableName, inArray, like, lt, lte, or } from 'drizzle-orm'
 import * as z from 'zod'
 import { systemActor } from '../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { forbidden, parseInput, validation } from '../../../kernel/errors.ts'
+import { forbidden, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { requireCapability, requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
@@ -113,15 +113,32 @@ export async function cancelNotificationsUnder(ctx: ServiceContext, key: string)
 }
 
 /**
- * Sends one planned notification, by id, if it still waits: it is claimed first (`scheduled` → `sent`), so it goes
- * once whoever runs it; then sent through its channel. One whose plugin is off or lost the capability is `skipped`; one
- * the channel refuses is `failed` with the reason (email that fails to arrive is the email service's to try again).
- * How it went, or null when it no longer waited (sent, called off, deleted with its plugin).
+ * How long a claimed notification may stay `sending` before a later try takes it over: well past the job's 30-second
+ * time, so only a try that was cut off (the worker stopped) is overtaken.
+ */
+const SENDING_GIVES_UP_MS = 5 * 60_000
+
+/**
+ * Sends one planned notification, by id, if it still waits: it is claimed first (`scheduled` → `sending`, `sent_at`
+ * the claim time), so it goes once whoever runs it; then sent through its channel, and only then `sent`. One whose
+ * plugin is off or lost the capability is `skipped`; one the channel refuses (a ShadeError: not set up, an odd message)
+ * is `failed` with the reason (email that fails to arrive is the email service's to try again). Any other failure (the
+ * database) puts it back to `scheduled` and throws, so its job tries again; a claim left `sending` by a try that was
+ * cut off is taken over after `SENDING_GIVES_UP_MS`. How it went, or null when it no longer waited (sent, called off,
+ * deleted with its plugin). Throws when another try is still sending it, so the job tries later.
  */
 async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sent' | 'skipped' | 'failed' | null> {
-  const [row] = await ctx.db.update(notifications).set({ status: 'sent', sentAt: now })
-    .where(and(eq(notifications.id, id), eq(notifications.status, 'scheduled'))).returning()
-  if (!row) return null
+  const [row] = await ctx.db.update(notifications).set({ status: 'sending', sentAt: new Date() })
+    .where(and(eq(notifications.id, id), or(
+      eq(notifications.status, 'scheduled'),
+      and(eq(notifications.status, 'sending'), lt(notifications.sentAt, new Date(Date.now() - SENDING_GIVES_UP_MS)))
+    ))).returning()
+  if (!row) {
+    const [current] = await ctx.db.select({ status: notifications.status }).from(notifications).where(eq(notifications.id, id))
+    if (current?.status === 'sending') throw new Error(`Notification ${id} is still being sent`)
+    return null
+  }
+  const claimed = and(eq(notifications.id, id), eq(notifications.status, 'sending'), eq(notifications.sentAt, row.sentAt!))
   try {
     if (!isPluginOn(row.plugin)) throw new Skipped('The plugin is off')
     await requireCapability(asPlugin(ctx, row.plugin), 'notify').catch(() => {
@@ -133,18 +150,24 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
     if (result.suppressed.length) throw new Skipped('suppressed')
     // Over the instance's emails-per-day limit (decision 0045): not sent, and said so.
     if (result.limited) throw new Skipped('limited')
-    return 'sent'
   } catch (error) {
     const skipped = error instanceof Skipped
-    await ctx.db.update(notifications).set({ status: skipped ? 'skipped' : 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' }).where(eq(notifications.id, id))
+    if (!skipped && !(error instanceof ShadeError)) {
+      await ctx.db.update(notifications).set({ status: 'scheduled', sentAt: null }).where(claimed)
+      throw error
+    }
+    await ctx.db.update(notifications).set({ status: skipped ? 'skipped' : 'failed', sentAt: null, error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' }).where(claimed)
     return skipped ? 'skipped' : 'failed'
   }
+  await ctx.db.update(notifications).set({ status: 'sent', sentAt: now }).where(claimed)
+  return 'sent'
 }
 
 /**
  * The planned notifications' jobs (decision 0026): each waits on the queue until its time, then sends its notification
  * (`deliver`), as the system on the worker. A refusal is recorded on the notification, not tried again; a try that
- * fails otherwise (the database) is tried again, three times.
+ * fails otherwise (the database), or meets the notification still being sent, is tried again, three times; past them
+ * the notification is `failed`.
  */
 export const notifyQueue = defineQueue<{ id: string }>({
   name: 'notify.send',
@@ -157,8 +180,8 @@ export const notifyQueue = defineQueue<{ id: string }>({
     await deliver(ctx, id, new Date())
   },
   giveUp: async (ctx, { id }, error) => {
-    await ctx.db.update(notifications).set({ status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' })
-      .where(and(eq(notifications.id, id), eq(notifications.status, 'sent'), isNull(notifications.error)))
+    await ctx.db.update(notifications).set({ status: 'failed', sentAt: null, error: error instanceof Error ? error.message.slice(0, 500) : 'Failed' })
+      .where(and(eq(notifications.id, id), inArray(notifications.status, ['scheduled', 'sending'])))
   }
 })
 

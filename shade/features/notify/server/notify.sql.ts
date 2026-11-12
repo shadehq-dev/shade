@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
-export const notificationStatusEnum = pgEnum('notification_status', ['scheduled', 'sent', 'failed', 'cancelled', 'skipped'])
+/** `sending`: claimed by a try, which sets `sent_at` to the claim time and settles it once the channel answered. */
+export const notificationStatusEnum = pgEnum('notification_status', ['scheduled', 'sending', 'sent', 'failed', 'cancelled', 'skipped'])
 
 /**
  * Plugins' notifications sent at a set time (decision 0010 point 25: the appointments

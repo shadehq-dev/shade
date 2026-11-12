@@ -168,7 +168,8 @@ function checkValue(field: PublishedFormField, raw: unknown, issues: ValidationI
  * Once it is stored and committed, each plugin connected to the form receives it in the background, as the plugin
  * itself (decision 0010, `deliveries.ts`): the answer never waits for a plugin, and one that fails or takes longer
  * than its timeout is recorded as a failed delivery and in the error log; the submission is kept. It is emailed to
- * the form's addresses (reply-to: the first email field); a failure is logged, never shown to the visitor.
+ * the form's addresses (reply-to: the first email field) after the answer, which never waits for a mail server either;
+ * a send that fails is tried again by the email queue, and a failure is logged, never shown to the visitor.
  */
 export async function submitForm(ctx: ServiceContext, id: string, input: z.input<typeof FormSubmitInput>, meta: { ip: string | null }): Promise<{ ok: true }> {
   const parsed = parseInput(FormSubmitInput, input)
@@ -209,7 +210,8 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
   if (committedJobs) announceJobs(ctx)
 
   if (notify.length) {
-    try {
+    // Not awaited: a slow or unreachable mail server never holds up the visitor (the email queue tries a failed send again).
+    void (async () => {
       const site = await readSiteSettings(ctx.db)
       const replyTo = form.fields.find(field => field.type === 'email' && answers.find(answer => answer.id === field.id)?.value)
       // In each recipient's own language (decision 0018): an editor's admin language, else the site's.
@@ -224,9 +226,9 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
         ].join('\n'),
         ...(replyTo ? { replyTo: answers.find(answer => answer.id === replyTo.id)!.value } : {})
       }), { source: 'forms' })
-    } catch (error) {
+    })().catch((error: unknown) => {
       log.error(`the submission of ${row.id} could not be emailed`, { error })
-    }
+    })
   }
   return { ok: true }
 }
@@ -302,13 +304,20 @@ export async function deleteFormSubmissions(ctx: ServiceContext, formId: string)
   })
 }
 
-/** Every submission of a form as CSV (UTF-8 with BOM for spreadsheets), oldest first. Permission `collections.forms.read`. */
+/**
+ * Every submission of a form as CSV (UTF-8 with BOM for spreadsheets), oldest first. Permission
+ * `collections.forms.read`. Audited (`forms.submissions.export`, target `form`, with how many): a bulk export of
+ * visitors' answers leaves a trace of who took it.
+ */
 export async function exportFormSubmissions(ctx: ServiceContext, formId: string): Promise<string> {
   assertCan(ctx.actor, 'collections.forms.read')
   const key = normalizeUuid(formId)
   if (!key) throw notFound({ key: 'forms.errors.notFound' }, 'Form not found')
   let csv = ''
   for await (const line of formSubmissionsCsv(ctx.db, key)) csv += line
+  const [total] = await ctx.db.select({ value: count() }).from(formSubmissions).where(eq(formSubmissions.formId, key))
+  const rows = total?.value ?? 0
+  await recordAudit(ctx.db, ctx, { action: 'forms.submissions.export', targetType: 'form', targetId: key, summary: `Exported ${rows} submission(s) of a form as CSV`, meta: { count: rows } })
   return csv
 }
 

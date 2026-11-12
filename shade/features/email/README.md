@@ -14,8 +14,8 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
 - `shade/features/email/server/email.ts`: `getEmailSettings`, `updateEmailSettings`, `sendEmail`, `sendTestEmail`,
   `listEmailLog` (`private.read`), and `isEmailConfigured(db)` (used by visitors and the plugin catalog).
   `sendEmail(ctx, message, { source, retry, link })`: core names its label in `source`; with a plugin's context the
-  label is the plugin's name, and a `source` is refused (FORBIDDEN). `{ link: true }` for a message with a sign-in or
-  reset link: never stored for a retry
+  label is the plugin's name, and a `source` or `link` is refused (FORBIDDEN). `{ link: true }` for core's own
+  message with a sign-in or reset link: never stored for a retry
   (`email.test.ts`: "never keeps an email with a sign-in or reset link"). A subject is kept to one line of at most
   200 characters by the message's schema (`EmailSubject`), so callers pass it as they build it.
   `sendEmailInLanguages(ctx, recipients, language => message)` sends one email per language (`languageGroups`): the
@@ -123,7 +123,9 @@ Facts the guide used to give, kept here for developers.
   `email.events` (confirms one hard bounce or complaint; a `429` queues it again for the reset time, five times at most),
   `checkEmailEvents` and the hourly core schedule `email.events`.
 - `server/email.ts`: `sendEmail` and `sendEmailInLanguages` resolve to `SendEmailResult`; blocked addresses are skipped
-  unless `link: true` and logged `suppressed`; `EmailRejectedError` blocks and logs `bounced`, never retried; the
+  unless `link: true` and logged `suppressed`, and a retry skips an address blocked while it waited (`suppressed` when
+  nobody is left); `EmailRejectedError` (only a 5xx to `RCPT TO` naming its recipients; a 5xx to `MAIL FROM` or
+  `DATA` is a failed send, tried again) blocks and logs `bounced`, never retried; the
   provider's message id on the entry; `renewEmailWebhook`, and the webhook token (`brevoWebhookToken`, sealed) made when
   Brevo is saved, its address only in that answer.
 - API: `GET/POST /api/email/suppressions`, `DELETE /api/email/suppressions/:id`, `POST /api/email/webhook/renew`

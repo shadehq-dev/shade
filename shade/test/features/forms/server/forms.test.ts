@@ -1,6 +1,6 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
 import '../../../../features/team/server/kept-data.ts'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -108,7 +108,25 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
       { id: ids.Akkoord, label: 'Akkoord', value: 'yes' }
     ])
     expect(row!.ipHash).not.toContain('203.0.113.5')
-    expect(sent).toMatchObject([{ to: ['info@voorbeeld.test'], subject: 'Aanmelden via Voorbeeld', replyTo: 'ann@example.org' }])
+    await vi.waitFor(() => expect(sent).toMatchObject([{ to: ['info@voorbeeld.test'], subject: 'Aanmelden via Voorbeeld', replyTo: 'ann@example.org' }]))
+  })
+
+  it('answers the visitor without waiting for the notification email', async () => {
+    const { id, ids } = await form()
+    let release: () => void = () => {}
+    const hanging = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // A mail server that does not answer: the visitor's answer never waits on it.
+    const slow: ServiceContext = Object.create(ctx(null), { mail: { value: { send: async (message: Parameters<EmailDriver['send']>[0]) => {
+      await hanging
+      sent.push(message)
+    } } } })
+    const values = { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }
+    expect(await submitForm(slow, id, { values, elapsedMs: 9000 }, { ip: null })).toEqual({ ok: true })
+    expect(sent).toEqual([])
+    release()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
   })
 
   it('takes a choice made on a page in another language, and stores it in the default language', async () => {
@@ -190,10 +208,13 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
 
     const [row] = await test.db.select().from(tables.formSubmissions)
     expect(row!.answers).toEqual([{ id: 'f0', label: 'Onderwerp', value: 'Een demo' }])
-    expect(sent).toHaveLength(1)
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
     expect(JSON.stringify(sent[0])).toContain('Een demo')
     const csv = await exportFormSubmissions(ctx('editor'), entry.id)
     expect(csv.replace('﻿', '').trim().split('\r\n')[1]).toMatch(/,Een demo$/)
+    // Taking every visitor's answers leaves a trace: who exported which form, and how many submissions.
+    const exported = (await test.db.select().from(tables.auditLog)).filter(row => row.action === 'forms.submissions.export')
+    expect(exported).toMatchObject([{ targetType: 'form', targetId: entry.id, meta: { count: 1 } }])
   })
 
   it('refuses missing and wrong values, and unpublished forms; drops bots quietly', async () => {
@@ -257,7 +278,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     await test.db.insert(tables.teamMembers).values({ email: 'info@voorbeeld.test', name: 'Info', role: 'editor', locale: 'en' })
     try {
       await submitForm(ctx(null), id, { values: { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }, elapsedMs: 9000 }, { ip: null })
-      expect(sent[0]!.text).toContain('A new submission of "Aanmelden"')
+      await vi.waitFor(() => expect(sent[0]?.text).toContain('A new submission of "Aanmelden"'))
     } finally {
       await test.db.delete(tables.teamMembers)
     }

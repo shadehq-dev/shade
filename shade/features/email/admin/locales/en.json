@@ -65,6 +65,7 @@
     "errors": {
       "sendingFailed": "Sending failed: {reason}",
       "sourceNotAllowed": "A plugin's email is its own: leave out the source, SHADE names the plugin",
+      "linkNotAllowed": "Link mail is for the sign-in and reset links SHADE sends itself, never for a plugin",
       "notSetUp": "Email is not set up",
       "noBrevoKey": "Email is not set up: the Brevo API key is missing",
       "neededByPlugin": "Email is still needed by a plugin that sends email: switch it off first",

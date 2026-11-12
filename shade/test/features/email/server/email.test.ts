@@ -195,6 +195,12 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       await sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Je bestelling', text: 'x' })
       await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Vermomd', text: 'x' }, { source: 'password-reset' }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // A link mail skips the blocked addresses and the day's limit: SHADE's own sign-in and reset links only, never a
+      // plugin's mail (decisions 0043 point 3, 0045 point 4).
+      await test.db.insert(tables.emailSuppressions).values({ address: 'gone@example.org', reason: 'complaint', source: 'manual' })
+      await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['gone@example.org'], subject: 'Toch', text: 'x' }, { link: true }))
+        .rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect(await test.db.select({ address: tables.emailSuppressions.address }).from(tables.emailSuppressions)).toEqual([{ address: 'gone@example.org' }])
       await expect(sendEmail(asPlugin(context(), 'quiet'), { to: ['ann@example.org'], subject: 'Stil', text: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
       expect(await test.db.select({ subject: tables.emailLog.subject, source: tables.emailLog.source }).from(tables.emailLog))
         .toEqual([{ subject: 'Je bestelling', source: 'shop' }])
@@ -233,6 +239,21 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, error: 'Connection refused' })
     expect((await listEmailLog(context(), {})).items.find(item => item.subject === 'Je bestelling')).toMatchObject({ status: 'failed', attempts: 6 })
     expect(sent).toHaveLength(1)
+  })
+
+  it('skips on a later try an address blocked while the email waited, and sends nothing when nobody is left', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['ann@example.org', 'bob@example.org'], subject: 'Twee', text: 'x' }, { source: 'bookings' })
+    await sendEmail(context(), { to: ['gone@example.org'], subject: 'Een', text: 'x' }, { source: 'bookings' })
+    // An admin blocks addresses (or a hard bounce comes in) while the emails wait for their next try.
+    await test.db.insert(tables.emailSuppressions).values([{ address: 'bob@example.org', reason: 'manual', source: 'admin' }, { address: 'gone@example.org', reason: 'hard', source: 'smtp' }])
+    failWith = null
+    await runQueuedJobs(context(), 1)
+    expect(sent.map(message => message.to)).toEqual([['ann@example.org']])
+    const entries = await test.db.select().from(tables.emailLog)
+    expect(entries.find(entry => entry.subject === 'Twee')).toMatchObject({ status: 'sent' })
+    expect(entries.find(entry => entry.subject === 'Een')).toMatchObject({ status: 'suppressed' })
   })
 
   it('waits while the provider\'s breaker is open: the email stays retrying, its try not counted (decision 0047)', async () => {

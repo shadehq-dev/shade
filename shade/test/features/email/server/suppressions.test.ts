@@ -78,6 +78,20 @@ describe.skipIf(!TEST_DATABASE_URL)('blocked addresses', () => {
     expect((await test.db.select().from(tables.emailSuppressions)).find(entry => entry.address === 'long@example.org')!.code).toBeNull()
   })
 
+  it('keeps the strongest of events for a new address that arrive at the same time, and counts every soft bounce', async () => {
+    // An SMTP refusal and the hourly provider run report the same new address at once: the hard bounce is never lost.
+    const addresses = Array.from({ length: 8 }, (_, index) => `race${index}@example.org`)
+    await Promise.all(addresses.flatMap(address => [
+      recordSuppression(test.db, { kind: 'soft', address, source: 'brevo' }, at(0)),
+      recordSuppression(test.db, { kind: 'hard', address, source: 'smtp' }, at(0))
+    ]))
+    const rows = (await test.db.select().from(tables.emailSuppressions)).filter(row => row.address.startsWith('race'))
+    expect(rows.map(row => row.reason)).toEqual(addresses.map(() => 'hard'))
+    // Three soft bounces at once block the address, as three in a row do.
+    await Promise.all([0, 1, 2].map(() => recordSuppression(test.db, { kind: 'soft', address: 'busy@example.org', source: 'brevo' }, at(0))))
+    expect((await suppressedAmong(test.db, ['busy@example.org'], at(0))).size).toBe(1)
+  })
+
   it('skips blocked addresses, still sends to the others, says who was skipped, and never throws for them', async () => {
     await recordSuppression(test.db, { kind: 'hard', address: 'gone@example.org', source: 'smtp' })
     const result = await sendEmail(context(), { to: ['ann@example.org', 'Gone@example.org'], subject: 'Nieuw', text: 'x' }, { source: 'forms' })
@@ -127,6 +141,7 @@ describe.skipIf(!TEST_DATABASE_URL)('blocked addresses', () => {
     await unblockEmailAddress(context(), blocked.id)
     expect((await listEmailSuppressions(context(), {})).total).toBe(0)
     await expect(unblockEmailAddress(context(), blocked.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(unblockEmailAddress(context(), 'abc')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(blockEmailAddress(context('editor'), { address: 'x@example.org' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(listEmailSuppressions(context('editor'), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const audit = (await test.db.select().from(tables.auditLog)).filter(row => row.action === 'email.suppressions.update')

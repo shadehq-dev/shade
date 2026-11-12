@@ -7,7 +7,7 @@ import { notFound, parseInput } from '../../../kernel/errors.ts'
 import type { Cache } from '../../../kernel/ports.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
-import { pageOf, toIso } from '../../../kernel/service-helpers.ts'
+import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
@@ -56,17 +56,29 @@ export async function suppressedAmong(db: DbOrTx, addresses: readonly string[], 
 /**
  * Records a confirmed bounce or complaint, or an admin's block. Returns whether the address is blocked afterwards.
  * A stronger reason replaces a weaker one; a soft bounce on an address blocked for another reason only moves `last_at`.
+ * The row is read locked, in a transaction, and a first event that loses the race to insert reads it again: two events
+ * at once (an SMTP refusal and the provider's hourly run) both count.
  */
 export async function recordSuppression(db: DbOrTx, event: SuppressionEvent, now = new Date()): Promise<boolean> {
   const address = normal(event.address)
   const code = shortCode(event.code)
-  const [row] = await db.select().from(emailSuppressions).where(eq(emailSuppressions.address, address))
-  if (!row) {
-    const soft = event.kind === 'soft'
-    await db.insert(emailSuppressions).values({ address, reason: event.kind, source: event.source, code, softCount: soft ? 1 : 0, until: null, firstAt: now, lastAt: now })
-      .onConflictDoNothing()
-    return !soft
-  }
+  const once = () => db.transaction(async (tx) => {
+    const [row] = await tx.select().from(emailSuppressions).where(eq(emailSuppressions.address, address)).for('update')
+    if (!row) {
+      const soft = event.kind === 'soft'
+      const [added] = await tx.insert(emailSuppressions).values({ address, reason: event.kind, source: event.source, code, softCount: soft ? 1 : 0, until: null, firstAt: now, lastAt: now })
+        .onConflictDoNothing().returning({ id: emailSuppressions.id })
+      return added ? !soft : null
+    }
+    return update(tx, row, event, code, now)
+  })
+  const recorded = await once() ?? await once()
+  if (recorded === null) throw new Error('The blocked address could not be recorded: its row went while it was written')
+  return recorded
+}
+
+/** Adds an event to an address's row, locked by the caller. */
+async function update(db: DbOrTx, row: typeof emailSuppressions.$inferSelect, event: SuppressionEvent, code: string | null, now: Date): Promise<boolean> {
   if (event.kind === 'soft') {
     if (row.reason !== 'soft') {
       await db.update(emailSuppressions).set({ lastAt: now }).where(eq(emailSuppressions.id, row.id))
@@ -160,11 +172,15 @@ export async function blockEmailAddress(ctx: ServiceContext, input: BlockEmailAd
   })
 }
 
-/** An admin lifts a block, whatever its reason. Permission: `settings.update`; audited with the entry's id. NOT_FOUND for none. */
+/**
+ * An admin lifts a block, whatever its reason. Permission: `settings.update`; audited with the entry's id. NOT_FOUND
+ * for none, and for an id that is no UUID.
+ */
 export async function unblockEmailAddress(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'settings.update')
+  const key = normalizeUuid(id)
   await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.delete(emailSuppressions).where(eq(emailSuppressions.id, id)).returning()
+    const [row] = key ? await tx.delete(emailSuppressions).where(eq(emailSuppressions.id, key)).returning() : []
     if (!row) throw notFound({ key: 'email.errors.noSuppression' }, 'That address is not blocked')
     await recordAudit(tx, ctx, { action: 'email.suppressions.update', targetType: 'email-suppression', targetId: row.id, summary: 'Unblocked an email address', meta: { change: 'unblock', reason: row.reason } })
   })

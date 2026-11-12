@@ -124,6 +124,21 @@ describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 poi
     expect(await jobs()).toEqual([])
   })
 
+  it('marks a planned one sent only once it went: a send cut off midway goes later, one still running is not sent twice', async () => {
+    const job = { attempt: 1, last: false, signal: new AbortController().signal }
+    await notify(salonCtx(), reminder(), { key: 'reminder:h8', at: new Date(Date.now() + hour) })
+    const [row] = await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:h8'))
+    // A try claimed it and is still sending: another try neither sends it nor finishes without it (the queue tries later).
+    await test.db.update(tables.notifications).set({ status: 'sending', sentAt: new Date() }).where(eq(tables.notifications.id, row!.id))
+    await expect(notifyQueue.handle(ctx(system), { id: row!.id }, job)).rejects.toThrow(/being sent/)
+    expect(sent).toEqual([])
+    // The worker stopped while sending: long past the job's time, a later try sends it, and only then is it sent.
+    await test.db.update(tables.notifications).set({ sentAt: new Date(Date.now() - 10 * 60_000) }).where(eq(tables.notifications.id, row!.id))
+    await notifyQueue.handle(ctx(system), { id: row!.id }, job)
+    expect(sent.map(message => message.subject)).toEqual(['Je afspraak morgen'])
+    expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.id, row!.id)))[0]).toMatchObject({ status: 'sent', error: null })
+  })
+
   it('refuses a plugin without the capability, core\'s own contexts, a planned one without a key, and odd messages', async () => {
     await expect(notify(asPlugin(ctx(), 'quiet'), reminder())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(notify(ctx(system), reminder())).rejects.toMatchObject({ code: 'FORBIDDEN' })

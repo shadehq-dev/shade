@@ -27,20 +27,23 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
     back to `queued` with its try not counted, and its job waits; nothing goes to the error log.
   - `shade/features/forms/server/deliveries.ts`: `registerSubmissionHandler`, `listFormPlugins`
     (`collections.forms.read`), `connectFormPlugin` and `disconnectFormPlugin` (`plugins.manage`: admins only,
-    audited `forms.connect` / `forms.disconnect`; a plugin without a handler is VALIDATION),
+    audited `forms.connect` / `forms.disconnect`; a plugin without a handler is VALIDATION; disconnecting also removes
+    the plugin's deliveries of that form that did not get through, so nothing waiting for a retry reaches it),
     `queueDeliveries` (called by `submitForm` in the submission's transaction: a `queued` row and a job of the
     `forms.deliver` queue per connected plugin; `submitForm` wakes the worker after the commit, `announceJobs`),
     `formDeliveries` (the queue, decision 0010 point 19: each try claims the delivery, `queued` → `sending` with a
     conditional update, so a job given twice delivers once, and runs the handler as `asPlugin`; a failed try goes back
-    to `queued`, the last to `failed`), `FORM_DELIVERY_RETRIES` (4 after the first try) and `FORM_DELIVERY_BACKOFF_MS`
+    to `queued`, the last to `failed`; it sends nothing when the plugin is no longer connected to the form, and throws,
+    so the queue tries later, when it finds the delivery still `sending` and not yet past its time), `FORM_DELIVERY_RETRIES` (4 after the first try) and `FORM_DELIVERY_BACKOFF_MS`
     (1 minute, then 2, 4 and 8), `SUBMISSION_HANDLER_TIMEOUT_MS` (10 s per try; longer is a failed try, "The plugin
     did not answer within 10 seconds"), `resendFormSubmission` (`plugins.manage`; only a failed delivery, claimed
     `failed` → `sending` before the handler runs: NOT_FOUND when nothing was ever sent to the plugin, CONFLICT when it
     was delivered, is being sent or waits for its next try; audited `forms.resend` with `delivered`),
-    `forgetFormPlugin` (through the part's front door `server/index.ts`: `uninstallPlugin` removes a plugin's
-    connections and its deliveries that did not get through, in its transaction), `failedDeliveriesOf` (also through
+    `forgetFormPlugin` (registered with `registerPluginOwnedData`: uninstalling a plugin removes its connections and
+    its deliveries that did not get through, in the uninstall's transaction), `failedDeliveriesOf` (also through
     the front door: the plugin's health counts them) and `deliveriesOf` (the `deliveries` of `FormSubmission`; a
-    `sending` row a minute past the timeout was cut off, shows as `queued`, and the queue gives it again). Only the last
+    `sending` row a minute past the timeout was cut off and shows as `failed`: a Send again has no job behind it, so the
+    screen offers Send again, which claims it). Only the last
     try's error is recorded in the error log (`recordError`, source `hook`, scope `forms.onSubmission`).
   - Tables in `forms.sql.ts`: `form_plugin_connections` (`form_id` → `forms` on delete cascade, `plugin`,
     `connected_at`) and `form_submission_deliveries` (`submission_id` → `form_submissions` on delete cascade,
@@ -71,6 +74,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
   - Building forms uses the generic collection routes (`/api/collections/forms…`), see
     [collections](https://docs.shadehq.dev/guide/content/collections).
 - Audit actions: `forms.submit`, `forms.submissions.delete` (target `form-submission`, or `form` for all of a form's),
+  `forms.submissions.export` (target `form`, `meta.count`: the CSV of a form's submissions),
   `forms.connect` and `forms.disconnect` (target `form`, `meta.plugin`), `forms.resend` (target `form-submission`,
   `meta.plugin`, `meta.delivered`). Uninstalling a plugin records its forms in `plugins.uninstall`
   (`meta.formConnections`, `meta.failedDeliveries`).
@@ -106,7 +110,9 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
   a connected one sends each submission once, as the plugin's own actor, with its fields, and the screen's list
   shows it; a failing handler keeps the submission, records the error and a failed delivery, and sending again works
   and is audited (failed again, then delivered); a plugin that is off receives nothing and can be sent it again;
-  disconnecting stops delivery (and nothing is sent again to a plugin no longer connected); a plugin without
+  disconnecting stops delivery, also of a submission waiting for its next try, and a job already on its way sends
+  nothing (and nothing is sent again to a plugin no longer connected); a Send again that was cut off shows as failed
+  and can be sent again; a queued try that finds its delivery still being sent is tried later; a plugin without
   `forms.onSubmission` or unknown cannot be connected; a plugin acting as itself and someone who may only read
   submissions can neither connect, disconnect nor send again; connections go with the form, deliveries with the
   submission. Also: a failing delivery is tried again by itself (`queued`, nothing in the error log, not to be sent

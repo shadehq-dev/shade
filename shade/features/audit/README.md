@@ -121,7 +121,7 @@ Facts the guide used to give, kept here for developers.
 - Target types and meta per action: content `collections.<slug>.*` target `<slug>` (meta `versionId`; a language save
   also `locale`; restore `restoredFrom`; publish the `note`; delete `title`); `forms.submit` target `form` (via `api`,
   no actor); `forms.submissions.delete` target `form-submission`, or `form` for all submissions of a deleted form (meta
-  `count`); `forms.connect`/`forms.disconnect` target `form` (meta `plugin`); `forms.resend` target `form-submission`
+  `count`); `forms.submissions.export` target `form` (meta `count`); `forms.connect`/`forms.disconnect` target `form` (meta `plugin`); `forms.resend` target `form-submission`
   (meta `plugin`, `delivered`); media target `media` (upload meta mime, size, width, height; update changed fields and
   alt text before/after per language; delete filename); redirects `redirects.manage` target `redirect` (moved:
   `target_id` the redirect, `meta.pageId` or `meta.itemId`; a plugin being turned off: no `target_id`, `meta.plugin`

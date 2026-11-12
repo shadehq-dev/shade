@@ -221,6 +221,59 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     await expect(disconnectFormPlugin(ctx(), id, 'leads')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
+  it('sends nothing more to a plugin disconnected while a delivery waits for its next try, and forgets that delivery', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    failing = true
+    await submit(id, 'Ann', 1)
+    expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'queued', attempts: 1 }])
+    // The admin withdraws the form's consent: what waits for a retry goes too, so the visitor's answers never reach it.
+    await disconnectFormPlugin(ctx(), id, 'leads')
+    expect(await deliveries()).toEqual([])
+    failing = false
+    await runQueuedJobs(ctx(), 2)
+    expect(received).toEqual([])
+    expect(await test.db.select().from(tables.queueOutbox).where(isNull(tables.queueOutbox.finishedAt))).toEqual([])
+    vi.restoreAllMocks()
+  })
+
+  it('never hands a plugin a delivery once it is disconnected, even one claimed back from a cut-off try', async () => {
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    await submitForm(ctx(null), id, { values: { f0: 'Ann', f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    // The connection went while the job was already on its way (a race with the disconnect's delete).
+    await test.db.delete(tables.formPluginConnections)
+    await formDeliveries.handle(ctx(), { submissionId: row!.id, plugin: 'leads' }, { attempt: 1, last: true, signal: new AbortController().signal })
+    expect(received).toEqual([])
+  })
+
+  it('shows a Send again that was cut off as failed, so it can be sent again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    failing = true
+    await submit(id, 'Ann')
+    // A Send again claimed it and the API stopped while the handler ran: no job is behind it.
+    await test.db.update(tables.formSubmissionDeliveries).set({ status: 'sending', at: new Date(Date.now() - 10 * 60_000) })
+    expect((await listFormSubmissions(ctx(), id, {})).items[0]!.deliveries).toMatchObject([{ plugin: 'leads', status: 'failed' }])
+    failing = false
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    expect(await resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' })).toEqual({ delivered: true })
+    vi.restoreAllMocks()
+  })
+
+  it('tries a queued delivery again later when it finds it still being sent, rather than finishing without it', async () => {
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    await submitForm(ctx(null), id, { values: { f0: 'Ann', f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    await test.db.update(tables.formSubmissionDeliveries).set({ status: 'sending', at: new Date() })
+    await expect(formDeliveries.handle(ctx(), { submissionId: row!.id, plugin: 'leads' }, { attempt: 1, last: false, signal: new AbortController().signal })).rejects.toThrow(/being sent/)
+    expect(received).toEqual([])
+  })
+
   it('tries a failing delivery again by itself, and calls it failed only after its last try', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const id = await form()
