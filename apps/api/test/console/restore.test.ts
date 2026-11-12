@@ -112,10 +112,22 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0035 point 6)
     expect(running.out.slice(-2)).toEqual(['A worker wrote its heartbeat in the last two minutes: the instance is running. Nothing was changed.', 'Set SHADE_MAINTENANCE=true on the admin and public containers, stop the worker, then restore.'])
     expect(running.asked).toEqual([])
     expect(await isDatabaseEmpty(other.db)).toBe(false)
-    // Redis that cannot be asked: said, and the restore goes on (asking for the name).
+    // Redis that cannot be asked: refused too, unless the operator says the worker is stopped.
     const unknown = deps(bucket, other, ['admin.example.org'], null)
-    expect(await runRestore(['restore', bucket.manifest.id, '--replace'], unknown.real)).toBe(0)
-    expect(unknown.out).toContain('Redis could not be asked whether a worker runs; go on only if every worker is stopped.')
+    expect(await runRestore(['restore', bucket.manifest.id, '--replace'], unknown.real)).toBe(1)
+    expect(unknown.out.slice(-2)).toEqual(['Redis could not be asked whether a worker runs. Nothing was changed.', 'Stop every worker, then restore again with --worker-stopped.'])
+    expect(unknown.asked).toEqual([])
+    expect(await isDatabaseEmpty(other.db)).toBe(false)
+    const stopped = deps(bucket, other, ['admin.example.org'], null)
+    expect(await runRestore(['restore', bucket.manifest.id, '--replace', '--worker-stopped'], stopped.real)).toBe(0)
+    expect(stopped.out).toContain('Redis could not be asked whether a worker runs; going on, as --worker-stopped says every worker is stopped.')
+    // A fresh heartbeat refuses whatever the flag says; the flag goes only with --replace.
+    const still = deps(bucket, other, ['admin.example.org'], true)
+    expect(await runRestore(['restore', bucket.manifest.id, '--replace', '--worker-stopped'], still.real)).toBe(1)
+    expect(still.asked).toEqual([])
+    const alone = deps(bucket, other, [], false)
+    expect(await runRestore(['restore', bucket.manifest.id, '--worker-stopped'], alone.real)).toBe(1)
+    expect(alone.out).toEqual([expect.stringContaining('usage: restore')])
   })
 
   it('refuses a database that is not empty, and with --replace asks for the instance\'s name before it empties anything', async () => {
