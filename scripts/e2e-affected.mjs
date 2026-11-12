@@ -1,0 +1,210 @@
+// The browser tests a branch needs (AGENTS.md, "Which browser tests"):
+//
+//   pnpm test:e2e:affected [--base <git ref>] [--dry]   → against origin/main; --dry only prints the choice
+//
+// It reads the files the branch changed (committed since the base, uncommitted and untracked) and picks one of three:
+// no browser tests (docs, unit tests, scripts the browser tests don't use), the specs of the features it touched, or
+// the full suite. Whatever it can't place runs the full suite, so a change is never let through by an unknown path.
+// The full suite always runs for what every spec stands on: the kernel, signing in (team, users), the API's routes and
+// middleware, the admin's shell, the e2e harness, migrations, dependencies and the deploy files. It also says when the
+// site's browser tests (`pnpm test:e2e` in site/) must run: when what the site reads changed.
+import { spawnSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+
+/** The specs of a core feature (`shade/features/<name>/`), where their names don't say it. Absent: `<name>.spec.ts`. */
+export const FEATURE_SPECS = {
+  'ai': ['ai-changes'],
+  'audit': ['audit', 'audit-export'],
+  'backups': ['backups', 'backup-download', 'maintenance'],
+  'calendars': [],
+  'consent': ['privacy'],
+  'dashboard': ['dashboard'],
+  'data': ['entries', 'lists', 'render-dom'],
+  'email': ['email', 'email-bounces'],
+  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search'],
+  'errors': ['errors', 'outside-services'],
+  'files': ['plugins-processes'],
+  'forms': ['forms'],
+  'instance-export': ['instance-export'],
+  'kv': ['plugins-untrusted'],
+  'limits': ['usage'],
+  'live': ['user-routes'],
+  'media': ['media'],
+  'notify': ['user-routes'],
+  'paths': ['entries', 'frontends'],
+  'payments': ['payments'],
+  'plugin-manager': ['plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
+  'preview': ['frontends'],
+  'privacy': ['privacy'],
+  'providers': ['email', 'payments', 'settings'],
+  'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history'],
+  'queue': ['webhooks', 'forms'],
+  'retention': ['retention'],
+  'search': ['search'],
+  'services': ['services'],
+  'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
+  'usage': ['media'],
+  'webhooks': ['webhooks']
+}
+
+/** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
+export const CONTROLLER_FEATURES = {
+  'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists'],
+  'dashboard': ['dashboard'], 'email': ['email', 'email-bounces'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
+  'forms': ['forms'], 'frontends': ['frontends'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
+  'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
+  'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
+  'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'privacy': ['privacy'],
+  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles'], 'schedules': ['scheduled-publishing'],
+  'services': ['services'], 'settings': ['settings'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
+}
+
+/** What the renderers' specs cover, for a change in the frontend packages. */
+const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'interactions', 'slots']
+
+/** Paths that need no browser test: docs, decisions, unit and integration tests, and scripts the e2e harness doesn't run. */
+const NONE = [
+  /\.md$/,
+  /^docs\//,
+  /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
+  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|release-packages|security-scan|framework-matrix|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected)/,
+  /^dependency-audit\.json$/, /^\.github\//, /^LICENSE|^NOTICE|^TRADEMARKS/
+]
+
+/**
+ * What every spec stands on: changed, the full suite runs. The reason is printed with it. Anything that matches no rule
+ * at all runs the full suite too (see e2eScope).
+ */
+const FULL = [
+  [/^shade\/kernel\//, 'the kernel (permissions, context, database, migrations)'],
+  [/^shade\/(exports|plugin-sdk|sdk)\//, 'core\'s entry points, the plugin SDK or the read client'],
+  [/^shade\/features\/(team|users)\//, 'signing in, which every spec does first (team, users)'],
+  [/^shade\/feature\.ts$|^shade\/features\/[^/]+\/feature\.ts$/, 'a feature\'s declaration'],
+  [/^apps\/api\/src\/(?!http\/controllers\/)/, 'the API\'s routes, middleware, start-up or runtime'],
+  [/^apps\/admin\//, 'the admin\'s shell'],
+  [/^e2e\/(?!tests\/[^/]+\.spec\.ts$)/, 'the e2e harness'],
+  [/^scripts\/test-/, 'the test database, Redis or slot the harness uses'],
+  [/(^|\/)package\.json$|^pnpm-(lock|workspace)\.yaml$|^tsconfig[^/]*\.json$|^vitest\.config\.ts$|^eslint\.config\.mjs$/, 'dependencies or build configuration'],
+  [/^deploy\/|^docker-compose\.yml$|Dockerfile$/, 'the images or the deploy files']
+]
+
+/** What the site reads: changed, the site's own browser tests must run too. */
+const SITE = [
+  /^packages\//, /^shade\/sdk\//, /^shade\/exports\/schema\.ts$/,
+  /^shade\/features\/entries\/server\/published\.ts$/, /^shade\/features\/publishing\/server\/public/,
+  /^apps\/api\/src\/routes\/(content|user)\.ts$/
+]
+
+/**
+ * The browser tests for a set of changed files (paths from the shade repository's root, with `/`): `full` with its
+ * reasons, or the specs (names without `.spec.ts`, sorted), and whether the site's tests must run too.
+ */
+export function e2eScope(changed, specs) {
+  const known = new Set(specs)
+  const reasons = new Set()
+  const picked = new Set()
+  let site = false
+  for (const file of changed) {
+    if (SITE.some(pattern => pattern.test(file))) site = true
+    if (NONE.some(pattern => pattern.test(file))) continue
+    const full = FULL.find(([pattern]) => pattern.test(file))
+    if (full) {
+      reasons.add(`${file}: ${full[1]}`)
+      continue
+    }
+    const spec = /^e2e\/tests\/([^/]+)\.spec\.ts$/.exec(file)?.[1]
+    if (spec) {
+      picked.add(spec)
+      continue
+    }
+    const feature = /^shade\/features\/([^/]+)\//.exec(file)?.[1]
+    if (feature) {
+      const listed = Object.hasOwn(FEATURE_SPECS, feature) ? FEATURE_SPECS[feature] : known.has(feature) ? [feature] : undefined
+      if (listed === undefined) reasons.add(`${file}: the feature "${feature}" has no specs listed (FEATURE_SPECS)`)
+      else listed.forEach(name => picked.add(name))
+      continue
+    }
+    if (/^shade\/fields\//.test(file)) {
+      ['entries', 'lists'].forEach(name => picked.add(name))
+      continue
+    }
+    const controller = /^apps\/api\/src\/http\/controllers\/([^/]+)\.ts$/.exec(file)?.[1]
+    if (controller) {
+      if (Object.hasOwn(CONTROLLER_FEATURES, controller)) CONTROLLER_FEATURES[controller].forEach(name => picked.add(name))
+      else reasons.add(`${file}: the controller "${controller}" has no specs listed (CONTROLLER_FEATURES)`)
+      continue
+    }
+    if (/^packages\//.test(file)) {
+      RENDER_SPECS.forEach(name => picked.add(name))
+      continue
+    }
+    reasons.add(`${file}: no rule places it`)
+  }
+  for (const name of picked) if (!known.has(name)) reasons.add(`the spec "${name}" is listed but e2e/tests/${name}.spec.ts doesn't exist`)
+  if (reasons.size) return { full: true, reasons: [...reasons].sort(), specs: [], site }
+  return { full: false, reasons: [], specs: [...picked].sort(), site }
+}
+
+/** The options: the git ref to compare with, and whether only to print the choice. */
+export function e2eAffectedOptions(args) {
+  let base = 'origin/main'
+  let dry = false
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--base') {
+      base = args[++i]
+      if (!base || base.startsWith('-')) throw new Error('--base needs a git ref')
+    } else if (args[i] === '--dry') dry = true
+    else throw new Error(`Unknown argument ${args[i]}: use [--base <git ref>] [--dry]`)
+  }
+  return { base, dry }
+}
+
+function git(args) {
+  const run = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
+  if (run.status !== 0) throw new Error(`git ${args.join(' ')} failed:\n${run.stderr}`)
+  return run.stdout.split('\n').map(line => line.trim()).filter(Boolean)
+}
+
+function pnpm(args) {
+  const execPath = process.env.npm_execpath
+  const options = { cwd: root, stdio: 'inherit' }
+  if (execPath && /pnpm/i.test(execPath)) {
+    return /\.[cm]?js$/.test(execPath) ? spawnSync(process.execPath, [execPath, ...args], options) : spawnSync(execPath, args, options)
+  }
+  return spawnSync('pnpm', args, { ...options, shell: process.platform === 'win32' })
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const { base, dry } = e2eAffectedOptions(process.argv.slice(2))
+    const changed = [...new Set([
+      ...git(['diff', '--name-only', `${base}...HEAD`]),
+      ...git(['diff', '--name-only', 'HEAD']),
+      ...git(['ls-files', '--others', '--exclude-standard'])
+    ])]
+    const specs = readdirSync(resolve(root, 'e2e/tests')).filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
+    const scope = e2eScope(changed, specs)
+    if (scope.full) console.info(`The full suite, because:\n${scope.reasons.map(reason => `  - ${reason}`).join('\n')}`)
+    else if (scope.specs.length) console.info(`These specs: ${scope.specs.join(', ')}`)
+    else console.info(`No browser tests: nothing the specs exercise changed since ${base}.`)
+    if (scope.site) console.info('The site reads what changed: run its browser tests too (pnpm test:e2e in site/).')
+    if (!dry && (scope.full || scope.specs.length)) {
+      for (const filter of ['@shadestack/admin', '@shadestack/api']) {
+        const built = pnpm(['--filter', filter, 'build'])
+        if (built.status !== 0) {
+          process.exitCode = built.status ?? 1
+          throw new Error(`${filter} did not build`)
+        }
+      }
+      const files = scope.full ? [] : scope.specs.map(name => `tests/${name}.spec.ts`)
+      process.exitCode = pnpm(['--filter', '@shadestack/e2e', 'e2e', ...files]).status ?? 1
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    process.exitCode ||= 1
+  }
+}
