@@ -75,6 +75,7 @@ test('approves a service after signing in again with a passkey, starts it with i
     // A passkey on the account page.
     await admin.goto('/account')
     await admin.getByPlaceholder('Name, for example "Work laptop"').fill('Services key')
+    await admin.getByLabel('Password for the new passkey').fill(password)
     await admin.getByRole('button', { name: 'Add passkey' }).click()
     await expect(admin.getByText('Services key')).toBeVisible()
 

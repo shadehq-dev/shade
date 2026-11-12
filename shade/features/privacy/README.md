@@ -17,8 +17,11 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
 - Data kept by account id: `registerAccountData({ key, label, find(db, ids), erase(db, ids) })`, found and erased by
   the accounts with the address (`registerAccountDirectory`, the visitors part's: `idsOf(db, email)`, `existing(db,
   ids)`), before the sources by address, so the accounts can still be found. Deleting an account calls
-  `eraseAccountData(db, ids)` in the same step (`deleteUser`, and Better Auth's after-delete hook when a user
-  deletes their own). The one source today is kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`; [kv](https://docs.shadehq.dev/developers/kv)).
+  `eraseAccountData(db, ids)` first (`deleteUser`, and Better Auth's `user.deleteUser.beforeDelete` when a user
+  deletes their own, before Better Auth deletes anything): an erase that fails stops the delete with the account
+  whole. `erasePersonalData` erases the source that deletes the accounts (`accounts: true`, users' `user-account`)
+  after every other one, so a plugin's rows that refer to an account are erased by its own source, not by the
+  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`). The one source today is kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`; [kv](https://docs.shadehq.dev/developers/kv)).
 - Plugins: the manifest's `personalData` field (`shade/kernel/plugins/define.ts`):
   `[{ key, label, find(ctx, email, accountIds), erase?(ctx, email, accountIds) | keepReason }]`. The loader prefixes
   keys with the plugin name. `email` is lowercase; compare with `lower(column)`. `accountIds` are the ids of the
@@ -36,7 +39,9 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
   visitor's own download only with a confirmed address, audited without it.
 - `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account" (found by the
   account's address, erased before the account, and deleted with an account an admin deletes);
-  `shade/test/features/users/server/users.test.ts`: a user deleting their own account deletes their kv keys.
+  `shade/test/features/users/server/users.test.ts`: a user deleting their own account deletes their kv keys, and keeps
+  the account when that erase fails; `privacy.test.ts`: a plugin's erase still finds the account, and a failing source
+  is recorded.
 - `site/e2e/site.spec.ts`: a user downloads their data from the account page.
 - Plugin service tests: contact messages found and deleted; appointments deleted and the time freed again;
   orders found and kept.

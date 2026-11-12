@@ -13,6 +13,7 @@ import '../../../../features/kv/server/manifest.ts'
 import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from '../../../../features/users/server/auth-loader.ts'
 import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
+import { registerAccountData } from '../../../../features/privacy/server/privacy.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -209,6 +210,27 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'users.delete'))
     expect(entry).toMatchObject({ summary: 'A user deleted their own account', via: 'api', actorId: null })
     expect(JSON.stringify(entry)).not.toContain('ann@example.org')
+  })
+
+  it('keeps the account when what is kept by its id cannot be erased, so nothing is left behind unfindable (review F2)', async () => {
+    let failing = true
+    registerAccountData({ key: 'test.account-data', label: 'x', find: async () => [], erase: async () => {
+      if (failing) throw new Error('The erase failed')
+      return 0
+    } })
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
+    const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+    const [ann] = await test.db.select().from(tables.users)
+    await test.db.insert(tables.pluginKvData).values({ plugin: 'shop', key: `${ann!.id}cart`, userId: ann!.id, value: ['mug'] })
+    // The erase fails: the account stays, so asking again (or an admin's erase by address) still finds it all.
+    expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(false)
+    expect(await test.db.$count(tables.users)).toBe(1)
+    failing = false
+    // Nothing else went either: she is still signed in, and asks again.
+    expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
+    expect(await test.db.$count(tables.users)).toBe(0)
+    expect(await test.db.$count(tables.pluginKvData)).toBe(0)
   })
 
   it('resets a forgotten password by email', async () => {

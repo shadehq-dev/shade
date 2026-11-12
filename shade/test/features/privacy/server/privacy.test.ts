@@ -14,7 +14,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { erasePersonalData, exportOwnPersonalData, findPersonalData, registerPersonalData } from '../../../../features/privacy/server/privacy.ts'
+import { erasePersonalData, exportOwnPersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -78,6 +78,35 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
     const [entry] = (await listAudit(ctx(), { action: 'privacy.erase' })).items
     expect(entry).toMatchObject({ summary: 'Deleted the personal data of a person on their request', meta: { deleted: { 'user-account': 1 } } })
     expect(JSON.stringify(entry)).not.toContain('ann@')
+  })
+
+  it('erases a plugin’s data of a user before the user account, so its erase still finds the account (review F2)', async () => {
+    // As a plugin's erase does with `ownedBy`: its rows are found through the account, which must still be there.
+    registerPersonalData({ key: 'probe.notes', label: 'x', find: async () => [], erase: async (ctx, email) => {
+      const accounts = await ctx.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email))
+      return accounts.length
+    } })
+    try {
+      await seed()
+      const erased = await erasePersonalData(ctx(), { email: 'ann@example.org' })
+      expect(erased.deleted).toMatchObject({ 'probe.notes': 1, 'user-account': 1 })
+    } finally {
+      unregisterPersonalData('probe.notes')
+    }
+  })
+
+  it('records what it erased before a source failed, and which one, then fails (review F2)', async () => {
+    registerPersonalData({ key: 'probe.broken', label: 'x', find: async () => [], erase: async () => {
+      throw new Error('The plugin’s erase failed')
+    } })
+    try {
+      await seed()
+      await expect(erasePersonalData(ctx(), { email: 'ann@example.org' })).rejects.toThrow(/erase failed/)
+      const [entry] = (await listAudit(ctx(), { action: 'privacy.erase' })).items
+      expect(entry).toMatchObject({ meta: { failed: 'probe.broken', deleted: { 'form-submissions': 1 } } })
+    } finally {
+      unregisterPersonalData('probe.broken')
+    }
   })
 
   it('counts what the law keeps instead of deleting it', async () => {

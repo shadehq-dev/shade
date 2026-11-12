@@ -23,12 +23,14 @@ test('a signed-out editor asks for a reset link; a bad link is refused', async (
   await context.close()
 })
 
-test('an admin sends an invitation from the Team screen', async ({ page }) => {
+test('an admin sends an invitation from the Team screen, and is told when it did not go out', async ({ page }) => {
   await setUpEmail(page.request)
   const email = `invited-${Date.now()}@shade.test`
   expect((await page.request.post('/api/team', { data: { email, name: 'Invited Editor', role: 'editor' } })).ok()).toBe(true)
   await page.goto('/team?role=editor')
   await page.getByRole('row').filter({ hasText: email }).getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Send invitation' }).click()
-  await expect(page.getByText(`Invitation sent to ${email}`).first()).toBeVisible()
+  // The test's mail server is never reached: the screen says so, never that it was sent (review F2).
+  await expect(page.getByText('The invitation could not be sent: try again in a moment').first()).toBeVisible()
+  await expect(page.getByText(`Invitation sent to ${email}`)).toHaveCount(0)
 })

@@ -338,7 +338,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
       await expect(erasePersonalData(asAnn(), { email: 'ann@example.org' })).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'services.errors.serviceFailed' })
       expect(await test.db.select({ id: users.id }).from(users)).toHaveLength(1)
       expect(memory.kept.get('model')!.has(user!.id)).toBe(true)
-      expect((await listAudit(system(), { action: 'privacy.erase' })).items).toHaveLength(0)
+      // The audit log says the erase stopped there, with nothing deleted (review F2).
+      expect((await listAudit(system(), { action: 'privacy.erase' })).items).toMatchObject([{ meta: { failed: 'services', deleted: {} } }])
 
       // Asked again: the service first, then SHADE's own.
       const erased = await erasePersonalData(asAnn(), { email: 'ann@example.org' })

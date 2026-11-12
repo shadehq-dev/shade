@@ -9,7 +9,8 @@ import type { EmailDriver } from '../../../../features/email/server/drivers/type
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { verifyPassword } from '../../../../features/team/server/crypto.ts'
 import { confirmEmailChange, requestEmailChange, requestPasswordReset, resetPasswordWithLink, sendInvitation } from '../../../../features/team/server/password-links.ts'
-import { createTeamMember, getCurrentTeamMember, resetTwoFactor, updateOwnProfile } from '../../../../features/team/server/team.ts'
+import { changePassword, createTeamMember, getCurrentTeamMember, resetTwoFactor, updateOwnProfile, updateTeamMember } from '../../../../features/team/server/team.ts'
+import type { TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -72,6 +73,35 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     expect(entries).toEqual(expect.arrayContaining(['Asked for a password reset link', 'Set own password with an emailed link']))
   })
 
+  it('forgets every password link once the address it went to no longer belongs to the member, or an admin sets the password', async () => {
+    await emailOn()
+    const admin = await createTeamMember(system(), { email: 'ann@example.org', name: 'Ann', role: 'admin', password: 'een-lang-wachtwoord' })
+    const asAnn = ctx({ id: admin.id, role: 'admin', name: 'Ann' })
+    const linkSent = () => tokenIn(sent.at(-1)!.text)
+    const refused = (token: string) => expect(resetPasswordWithLink(ctx(), { token, newPassword: 'een-overgenomen-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'token' }] })
+
+    // An invitation to a mistyped address, then corrected by the admin: the first mailbox's link no longer works.
+    const cas = await createTeamMember(asAnn, { email: 'cas@exampel.org', name: 'Cas', role: 'editor', invite: true })
+    const toTypo = linkSent()
+    await updateTeamMember(asAnn, cas.id, { email: 'cas@example.org' })
+    await refused(toTypo)
+
+    // A reset link to the old mailbox, then the member's own email change: the old link goes.
+    const bea = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
+    await requestPasswordReset(ctx(), { email: 'bea@example.org' })
+    const toOld = linkSent()
+    await requestEmailChange(ctx({ id: bea.id, role: 'editor', name: 'Bea' }), { email: 'bea.new@example.org', currentPassword: 'een-oud-wachtwoord' })
+    const change = /\/confirm-email\?token=([\w-]+)/.exec(sent.find(message => message.to[0] === 'bea.new@example.org')!.text)?.[1] ?? ''
+    await confirmEmailChange(ctx(), { token: change })
+    await refused(toOld)
+
+    // An admin sets the password: links sent before stop working too.
+    await requestPasswordReset(ctx(), { email: 'bea.new@example.org' })
+    const before = linkSent()
+    await changePassword(asAnn, undefined as unknown as TeamAuth, { userId: bea.id, newPassword: 'een-gezet-wachtwoord' }, new Headers())
+    await refused(before)
+  })
+
   it('never tells whether an account exists, and sends nothing to unknown, inactive or AI accounts', async () => {
     await emailOn()
     await createTeamMember(system(), { email: 'old@example.org', name: 'Old', role: 'editor', password: 'een-oud-wachtwoord' })
@@ -121,6 +151,20 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({ to: ['eva@example.org'] })
     expect(sent[0]!.text).toContain('/reset-password?token=')
+  })
+
+  it('keeps a new member whose invitation could not be sent, and says so, so it can be sent again (review F2)', async () => {
+    await emailOn()
+    // The mail server refuses the invitation (a link mail is never kept to try again).
+    const failing: ServiceContext = Object.create(system(), { mail: { value: { send: async () => {
+      throw new Error('Connection refused')
+    } } } })
+    const eva = await createTeamMember(failing, { email: 'eva@example.org', name: 'Eva', role: 'editor', invite: true })
+    expect(eva).toMatchObject({ email: 'eva@example.org', invitationSent: false })
+    expect(await test.db.$count(tables.teamMembers)).toBe(1)
+    // Sent again from the list once email works.
+    expect(await sendInvitation(system(), eva.id)).toEqual({ ok: true })
+    expect(sent.at(-1)).toMatchObject({ to: ['eva@example.org'] })
   })
 
   it('lets users change their own name, and their email once the new address confirms it (decision 17)', async () => {

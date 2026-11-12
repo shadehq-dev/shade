@@ -206,6 +206,7 @@ POST /api/account/email                                            401       401
 POST /api/account/password                                         401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/account/two-factor/confirm                               401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/account/two-factor/disable                               401       401  422    422    401  401   401  401       401         401 401       401        422
+POST /api/account/passkeys/allow                                   401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/account/two-factor/start                                 401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/ai-changes/:versionId/revert                             401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/ai-changes/:versionId/revert#pages                       401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -270,8 +271,8 @@ POST /api/plugins/uploads/:name/remove                             401       401
 POST /api/plugins/uploads/check                                    401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/plugins/user-probe/notes                                 404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/user-probe/roles                                 404       404  404    404    404  404   404  404       404         404 404       404        404
-POST /api/privacy/erase                                            401       401  403    403    401  401   401  401       401         401 401       403        200
-POST /api/privacy/find                                             401       401  403    403    401  401   401  401       401         401 401       403        200
+POST /api/privacy/erase                                            401       401  403    403    401  401   401  401       401         401 401       401        200
+POST /api/privacy/find                                             401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/releases                                                 401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/releases/:id/items                                       401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/releases/:id/items#pages                                 401       401  404    403    401  401   401  401       401         401 401       403        404

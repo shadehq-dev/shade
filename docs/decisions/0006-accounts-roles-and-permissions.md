@@ -93,6 +93,11 @@ none covers 1.7.17. `confirmUserAddress` refuses a link that was sent to another
 (point 6, the limits table), after the advisory check against it (*The advisory check*, 12 November 2026: 1.7.18); the
 `minimumReleaseAgeExclude` entries for 1.7.17 are gone.
 
+*Amended* on 12 November 2026 (codebase review F2): adding a passkey needs the password first (point 2), since a
+passkey then signs in without the password or a code; a session alone, a stolen cookie, could add one before. Invitation
+and reset links go when the member's address changes or an admin sets their password. Privacy's find and erase take a
+session only, never a token (point 12).
+
 *Amended* on 5 November 2026 (automation tokens, roadmap item 9, Dimitri, 5 November 2026: a token kind for trusted
 scripts that write content, such as the workspace's `pnpm site:content`, which signed in with an admin's password and met
 the sign-in limit on repeated runs): point 12 gains the token kind **`automation`** (migration 0029). An admin makes one
@@ -167,7 +172,10 @@ What changed against the old records:
      ceremonies run in the browser.
    - **Two-factor** (TOTP with backup codes) and **passkeys**: team members set them up on the account page; admins can
      reset someone's two-factor, never their own. Passkeys are bound to the host of `SHADE_ADMIN_URL` (was
-     `PUBLIC_URL`), which must be the address the team uses.
+     `PUBLIC_URL`), which must be the address the team uses. Adding one needs the password first, as turning
+     two-factor on does: `POST /api/account/passkeys/allow` (`allowPasskeyAddition`) gives the session five minutes, and
+     `/api/auth/passkey/generate-register-options` is refused (FORBIDDEN) without it (`assertPasskeyAdditionAllowed`,
+     in the API's handler before Better Auth); the leave is used up by the passkey it added.
    - The rules carried from the first hand-written sign-in, and from the Go attempt that was reverted
      ([0004](0004-the-code-and-the-api.md)): every bad sign-in fails the same way and in the same time (a dummy hash for
      unknown accounts); the last active admin is never removed, demoted or deleted, under row locks, also when two are

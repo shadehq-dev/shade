@@ -1,4 +1,6 @@
 import {
+  allowPasskeyAddition,
+  assertPasskeyAdditionAllowed,
   changePassword,
   confirmEmailChange,
   confirmTwoFactor,
@@ -104,11 +106,15 @@ export const me = async (c: Ctx) => c.json(await getCurrentTeamMember(c.var.ctx)
 export async function betterAuth(c: Ctx, next: Next) {
   const path = teamAuthPath(c.req.path)
   if (!PUBLIC_AUTH_PATHS.some(prefix => path.startsWith(prefix))) return next()
-  const limitName = PASSKEY_SIGN_IN_LIMITS[path.replace(/\/+$/, '')]
+  const endpoint = path.replace(/\/+$/, '')
+  const limitName = PASSKEY_SIGN_IN_LIMITS[endpoint]
   if (limitName) {
     await signInLimit(c, limitName)
   }
-  return (await c.var.runtime.auth).handler(c.req.raw)
+  const auth = await c.var.runtime.auth
+  // Adding a passkey needs the password first (review F2): a session alone does not start one.
+  if (endpoint === '/passkey/generate-register-options') await assertPasskeyAdditionAllowed(c.var.runtime.db, auth, c.req.raw.headers)
+  return auth.handler(c.req.raw)
 }
 
 /** The path after `/api/auth`, with repeated slashes taken as one and in lower case. */
@@ -127,6 +133,10 @@ export async function updatePassword(c: Ctx) {
   if (issued) forwardAuthHeaders(c, issued)
   return c.json({ ok: true })
 }
+
+// The password before adding a passkey (review F2): this session may start one for five minutes.
+export const allowPasskey = async (c: Ctx) =>
+  c.json(await allowPasskeyAddition(c.var.ctx, await c.var.runtime.auth, await body(c, PasswordConfirmInput), c.req.raw.headers))
 
 export const startTwoFactorSetup = async (c: Ctx) =>
   c.json(await startTwoFactor(c.var.ctx, await c.var.runtime.auth, await body(c, PasswordConfirmInput), c.req.raw.headers))

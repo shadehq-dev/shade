@@ -90,6 +90,14 @@ test('passkeys: add one on the account page, then sign in with it', async ({ pag
   await expect(editor.page).not.toHaveURL(/\/login/)
   await editor.page.goto('/account')
   await editor.page.getByPlaceholder('Name, for example "Work laptop"').fill('Test key')
+  // The password first: a session alone does not add a passkey (review F2).
+  const passwordField = editor.page.getByLabel('Password for the new passkey')
+  await passwordField.fill('not the password')
+  await editor.page.getByRole('button', { name: 'Add passkey' }).click()
+  await expect(editor.page.getByText('Password is incorrect')).toBeVisible()
+  const refused = await editor.page.request.get('/api/auth/passkey/generate-register-options')
+  expect(refused.status()).toBe(403)
+  await passwordField.fill(editor.password)
   await editor.page.getByRole('button', { name: 'Add passkey' }).click()
   await expect(editor.page.getByText('Test key')).toBeVisible()
 
