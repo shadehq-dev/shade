@@ -29,10 +29,13 @@ test('an admin sees that built-in backups are off and sets when they run and how
   expect(saved.settings).toEqual({ cron: '30 2 * * *', keep: { daily: 14, weekly: 4, monthly: 6 } })
   expect(saved.status.enabled).toBe(false)
 
-  // Back to the environment's values for the other tests.
+  // Back to the environment's values for the other tests. The button fills the form at once, so the form can't say the
+  // save is done: its answer does.
   await page.getByRole('button', { name: 'Use the environment\'s values' }).click()
-  await page.getByTestId('backups-save').click()
   await expect(page.getByTestId('backups-cron')).toHaveValue(DEFAULTS.cron)
+  const reset = page.waitForResponse(answer => answer.url().endsWith('/api/backups') && answer.request().method() === 'PATCH')
+  await page.getByTestId('backups-save').click()
+  expect((await reset).ok()).toBe(true)
   expect((await (await page.request.get('/api/backups')).json() as { settings: typeof DEFAULTS }).settings).toEqual(DEFAULTS)
 })
 

@@ -1,6 +1,6 @@
 import type { LoadedPlugins, PluginRoute } from '@shadestack/core/plugins'
 import { untrustedPluginOf, type SandboxRouteRequest } from '@shadestack/core/services'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
 import { API_ANSWER_CSP, pluginCacheControl, SVG_ANSWER_CSP } from '../../src/http/plugin-answers.ts'
 import { memoryRedis } from '../testing/redis.ts'
@@ -14,6 +14,13 @@ function app(routes: Record<string, PluginRoute>, role: 'public' | 'all' = 'publ
   const loaded = { plugins: [], hooks: new Map(), schedules: [], routes: new Map(Object.entries(routes).map(([key, route]) => [key, { plugin: 'probe', route }])) }
   return createApp(Object.assign(runtime, { plugins: async () => loaded as unknown as LoadedPlugins, siteOrigin: async () => 'https://www.example.test', frontendOrigins: async () => [] }))
 }
+
+// A session route makes the team's Better Auth, imported with its first instance (core's auth-loader.ts): about two
+// seconds alone, past the first such case's 5 under load. Once, here, with the time an import that slow needs while
+// other checks run.
+beforeAll(async () => {
+  await roleRuntime('all', { redis: memoryRedis() }).auth
+}, 30_000)
 
 describe('plugins’ visitor routes', () => {
   const script = (): Promise<Response> => Promise.resolve(new Response('console.log(1)', { headers: { 'content-type': 'text/javascript' } }))
