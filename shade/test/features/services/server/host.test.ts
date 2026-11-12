@@ -16,6 +16,7 @@ import { queueOutbox } from '../../../../features/queue/server/queue.sql.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { createTeamMember, resolveApiToken } from '../../../../features/team/server/team.ts'
 import { apiTokens } from '../../../../features/team/server/index.ts'
+import { issueServiceToken } from '../../../../features/team/server/service-tokens.ts'
 import { deleteUser } from '../../../../features/users/server/users.ts'
 import { users } from '../../../../features/users/server/users.sql.ts'
 import { callService } from '../../../../features/services/server/calls.ts'
@@ -153,10 +154,23 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
     expect(await resolveApiToken(system(), second, 'read')).not.toBeNull()
     expect(await serviceTokens()).toHaveLength(1)
 
-    // Revoked: its token goes with it.
+    // A start that died after the host took its token, before the swap: that token is the service's too.
+    const stray = await issueServiceToken(test.db, { ownerId: ann.id, service: 'model', actions: ['content.read'] })
+    // Revoked: every token of the service goes with it, the stray one too (review F3).
     await revokeService(asAnn(), 'model')
     expect(await resolveApiToken(system(), second, 'read')).toBeNull()
+    expect(await resolveApiToken(system(), stray.raw, 'read')).toBeNull()
     expect(await serviceTokens()).toHaveLength(0)
+  })
+
+  it('takes a stray token of an earlier start that died back with the next start (review F3)', async () => {
+    await approved()
+    await startService(asAnn(), 'model')
+    const stray = await issueServiceToken(test.db, { ownerId: ann.id, service: 'model', actions: ['content.read'] })
+    await stopService(asAnn(), 'model')
+    await startService(asAnn(), 'model')
+    expect(await resolveApiToken(system(), stray.raw, 'read')).toBeNull()
+    expect(await test.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'service'))).toHaveLength(1)
   })
 
   it('refuses a start whose token would not work, and keeps no token when the service is revoked while it starts (step H6)', async () => {

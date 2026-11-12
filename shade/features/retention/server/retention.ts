@@ -37,7 +37,9 @@ export interface RetentionTarget {
   fixed?: boolean
   /**
    * Deletes everything older than `before`; returns how many records went. Runs in a transaction of its own. None for a
-   * kind that only limits a capability's data (kv's keys, files: `registerCapabilityPurge` purges those).
+   * kind that only limits a capability's data (kv's keys, files: `registerCapabilityPurge` purges those). It must only
+   * touch the `db` it is given: the preview runs it in a transaction it rolls back, so anything done outside (stored
+   * files, outside calls, caches) would really happen.
    */
   purge?: (db: DbOrTx, before: Date, now: Date) => Promise<number>
 }
@@ -217,10 +219,12 @@ const PREVIEW = Symbol('retention preview')
 
 /**
  * What the next clean-up would delete, per kind (kinds with nothing to delete are left out). Every kind's purge runs
- * in a transaction that is rolled back, so the counts are exact and nothing changes. Permission `settings.read`.
+ * in a transaction that is rolled back, so the counts are exact and nothing in the database changes. Permission
+ * `settings.update`, as running the clean-up (review F3): the purges really run, plugins' code included, so this is no
+ * read; a purge must only touch the `db` it is given.
  */
 export async function previewPurge(ctx: ServiceContext, now = new Date()): Promise<Record<string, number>> {
-  assertCan(ctx.actor, 'settings.read')
+  assertCan(ctx.actor, 'settings.update')
   const stored = await storedDays(ctx.db)
   const due: Record<string, number> = {}
   for (const target of retentionTargets()) {

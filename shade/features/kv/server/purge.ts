@@ -1,10 +1,11 @@
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
-import { and, eq, lt, lte } from 'drizzle-orm'
+import { and, eq, like, lt, lte, not } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { registerCapabilityPurge } from '../../retention/server/index.ts'
 import { pluginKvData } from './kv.sql.ts'
+import { ADMIN_KV_PREFIX } from './admin-values.ts'
 
 /*
  * kv's purge (decision 0018; plugin platform design §3.6): a core schedule on the worker container role deletes the
@@ -13,9 +14,16 @@ import { pluginKvData } from './kv.sql.ts'
  * purge, also while the plugin is off: switching off keeps the data, so its period still applies.
  */
 
-/** Deletes a plugin's keys not written since `before` (by `updated_at`); returns how many. */
+/**
+ * Deletes a plugin's keys not written since `before` (by `updated_at`); returns how many. An admin's own values for the
+ * plugin's admin page stay: they are core's, not the plugin's data (review F3).
+ */
 export async function purgeKv(db: DbOrTx, plugin: string, before: Date): Promise<number> {
-  return (await db.delete(pluginKvData).where(and(eq(pluginKvData.plugin, plugin), lt(pluginKvData.updatedAt, before))).returning({ key: pluginKvData.key })).length
+  return (await db.delete(pluginKvData).where(and(
+    eq(pluginKvData.plugin, plugin),
+    lt(pluginKvData.updatedAt, before),
+    not(like(pluginKvData.key, `${ADMIN_KV_PREFIX}%`))
+  )).returning({ key: pluginKvData.key })).length
 }
 
 /** Deletes every plugin's expired keys; returns how many. */

@@ -450,6 +450,22 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     expect((await listAlerts(context())).every(alert => alert.emailedAt)).toBe(true)
   })
 
+  it('looks again from where a failed rule stopped: what happened while it failed is still alerted (review F3)', async () => {
+    const logged = captureLog()
+    await audit('tokens.manage', 'Created read token Feed', at(0.5))
+    const broken = { 'new-token': async (db: DbOrTx) => {
+      await db.execute(sql`select * from no_such_table`)
+      return null
+    } }
+    // The new-token rule fails for a moment: nothing raised, but its window is not given up.
+    expect(await checkAlerts(context(), at(1), { rules: broken })).toEqual([])
+    logged.restore()
+    // The next check, with the rule working: the token made before the failed check is still seen.
+    expect(await checkAlerts(context(), at(2))).toEqual(['new-token'])
+    // And only once.
+    expect(await checkAlerts(context(), at(3))).toEqual([])
+  })
+
   it('the job checks on its own pool, so it commits before it emails whatever the job runner\'s transaction does', async () => {
     await audit('tokens.manage', 'Created read token Feed', at(0.5))
     const job = alertsSchedule(test.db)

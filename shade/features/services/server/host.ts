@@ -5,7 +5,7 @@ import { conflict, notFound, parseInput, serviceUnavailable, validation } from '
 import { ServiceHostError, type HostedService, type ServiceHost } from '../../../kernel/ports.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { deleteServiceToken, issueServiceToken, teamMembersOf } from '../../team/server/index.ts'
+import { deleteServiceToken, deleteServiceTokensOf, issueServiceToken, teamMembersOf } from '../../team/server/index.ts'
 import { ServiceLogsQuery, ServiceMetricsQuery, ServiceName, type ServiceHostState, type ServiceLogs, type ServiceMetrics } from '../shared/services.ts'
 import { services } from './services.sql.ts'
 
@@ -125,7 +125,8 @@ export async function startService(ctx: ServiceContext, name: string): Promise<H
       await deleteServiceToken(tx, issued.token.id)
       return false
     }
-    if (current.tokenId) await deleteServiceToken(tx, current.tokenId)
+    // Every other token of the service goes: the old one, and any left by a start that died before this swap.
+    await deleteServiceTokensOf(tx, name, issued.token.id)
     await tx.update(services).set({ tokenId: issued.token.id, updatedAt: new Date() }).where(eq(services.name, name))
     await recordAudit(tx, ctx, {
       action: 'services.start',

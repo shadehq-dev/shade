@@ -138,7 +138,7 @@ GET /api/releases/for                                              401       401
 GET /api/releases/for#pages                                        401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
 GET /api/retention                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
-GET /api/retention/preview                                         401       401  403    403    401  401   401  401       401         401 401       200        200
+GET /api/retention/preview                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/reviews                                                   401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/reviews/count                                             401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/reviews/for                                               401       401  200    200    401  401   401  401       401         401 401       200        200

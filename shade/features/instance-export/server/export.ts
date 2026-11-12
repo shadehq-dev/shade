@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
-import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
+import { openSnapshot, type Snapshot } from '../../../kernel/db/snapshot.ts'
 import { conflict, forbidden, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
 import { log } from '../../../kernel/log.ts'
 import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
@@ -147,7 +147,7 @@ export async function startInstanceExport(ctx: ServiceContext, identity: Instanc
   try {
     const day = await hitRateLimit(ctx.counters, 'instance.export', INSTANCE_EXPORTS_PER_DAY, 24 * 60 * 60_000)
     if (!day.allowed) throw new ShadeError('RATE_LIMITED', `An instance can be exported at most ${INSTANCE_EXPORTS_PER_DAY} times a day. Try again tomorrow.`, undefined, { key: 'instanceExport.errors.perDay', params: { count: INSTANCE_EXPORTS_PER_DAY } })
-    snapshot = await openSnapshot(ctx.db)
+    snapshot = await openSnapshot(ctx.db, 'an instance export')
     const inSnapshot = withDb(ctx, snapshot.tx)
     const plugins = await exportedPlugins(inSnapshot.db)
     const write = (sink: ExportSink) => writeExport(inSnapshot, sink, plugins)
@@ -261,25 +261,6 @@ history of entries. The encrypted backup holds what an instance needs to come ba
 
 Docs: https://docs.shadehq.dev/guide/users-and-security/exporting
 `
-}
-
-/** A read-only transaction in `repeatable read`, held open until `close`: every read in it sees the same instance. */
-interface Snapshot {
-  tx: DbOrTx
-  close: () => void
-}
-
-function openSnapshot(db: Database): Promise<Snapshot> {
-  return new Promise((resolve, reject) => {
-    let opened = false
-    db.transaction(tx => new Promise<void>((close) => {
-      opened = true
-      resolve({ tx, close: () => close() })
-    }), { isolationLevel: 'repeatable read', accessMode: 'read only' }).catch((error: unknown) => {
-      if (opened) log.error('the snapshot of an instance export ended with an error', { error })
-      else reject(error instanceof Error ? error : new Error(String(error)))
-    })
-  })
 }
 
 /** Calls `done` when the stream ends, fails or is dropped by the browser. */

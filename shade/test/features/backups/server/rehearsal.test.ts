@@ -172,6 +172,19 @@ describe.skipIf(!TEST_DATABASE_URL)('restoring backups and the weekly rehearsal 
     expect(run!.outcome).toBe('failed')
   })
 
+  it('empties what a rehearsal cut off midway left in the scratch database, then rehearses (review F3)', async () => {
+    const { source, manifest } = await backedUp()
+    // A rehearsal killed while it restored: its mark and a full copy are still in the scratch database.
+    await scratch.db.execute(sql`create schema shade_rehearsal`)
+    await restoreBackup(source, manifest.id, { database: rowsSink(scratch.db) })
+    expect(await isDatabaseEmpty(scratch.db)).toBe(false)
+    // The next rehearsal knows the copy is a rehearsal's own: it empties it and goes on.
+    expect(await rehearse(source)).toMatchObject({ backupId: manifest.id })
+    expect(await isDatabaseEmpty(scratch.db)).toBe(true)
+    const marks = await scratch.db.execute(sql`select 1 from pg_namespace where nspname = 'shade_rehearsal'`)
+    expect(marks).toHaveLength(0)
+  })
+
   it('refuses a scratch database that holds something, and leaves it as it is', async () => {
     const { source } = await backedUp()
     await scratch.db.execute(sql`create table somebody_elses_table (id int)`)

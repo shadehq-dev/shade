@@ -29,7 +29,10 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   (`list`, `check <backup>`, `restore <backup> [--replace]`). `--replace` refuses while a worker wrote its heartbeat in the last two minutes (`workerHeartbeatFresh`) and when Redis cannot be asked, unless `--worker-stopped`, and every restore
   leaves maintenance mode on in the restored database, as `system: restore` (`maintenanceAfterRestore`; decision 0041 point 5).
 - Rehearsal: `server/rehearsal.ts`, `runRehearsal`: the newest backup restored into the operator's scratch database (`SHADE_BACKUP_REHEARSAL_DATABASE_URL`), verified, and the scratch database emptied;
-  a scratch database that held something is refused and left alone. Recorded in `backup_runs`, audited (`backups.rehearse`).
+  a scratch database that held something is refused and left alone, unless it carries the rehearsal's mark (an empty
+  schema `shade_rehearsal`, made before restoring): then it is what a rehearsal cut off midway left, a copy of the
+  instance's data, and it is emptied before this one. Until the next rehearsal runs, such a copy stays in the scratch
+  database, out of reach of erasures and retention. Recorded in `backup_runs`, audited (`backups.rehearse`).
 - Before migrations: `apps/api/src/bootstrap/backups.ts`, `backupBeforeMigrating`, called by `bootstrap/start.ts` on the admin container; no record in `backup_runs` (the table may be about to be migrated).
 - Settings: `server/settings.ts`: `getBackupOverview` (`errors.read`), `updateBackupSettings` (`settings.update`, audited; the cron checked by `parseCron`), stored in `provider_settings` row `backups`.
   API: `GET`/`PATCH /api/backups` (`apps/api/src/http/controllers/backups.ts`). Admin: `admin/components/BackupSettings.vue`, the card on Settings.
@@ -54,7 +57,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   (a row written during the dump is in neither), a failed dump (no manifest, the error scrubbed, the status, the alert after 26 hours, throttled), the
   alert with an old good backup, a run cut off, retention after a good backup only, unfinished folders.
 - `shade/test/features/backups/server/rehearsal.test.ts` (Postgres; the dump is every table's rows as JSON and the sink rebuilds a scratch database from it with the real migrations, `shade/test/testing/backups.ts`):
-  listing, checking a changed, cut or missing part, restoring into sinks, what `verifyRestored` finds, the rehearsal passing, failing and refusing, the alert for a failed rehearsal, `erasuresSince`.
+  listing, checking a changed, cut or missing part, restoring into sinks, what `verifyRestored` finds, the rehearsal passing, failing and refusing, emptying what a rehearsal cut off midway left, the alert for a failed rehearsal, `erasuresSince`.
 - `shade/test/features/backups/server/settings.test.ts`: when a backup is due, the settings saved, audited and refused, the runs listed, `backups.run` and `backups.rehearse` over a clock.
 - `shade/test/kernel/tar.test.ts`, `shade/test/features/backups/server/download.test.ts` (who may, signing in again, the ticket, the stream checked, one at a time, five a day), `apps/api/test/http/controllers/backups.download.test.ts` (the routes, the form post and its headers), `e2e/tests/backup-download.spec.ts` (the card and the dialog).
 - `apps/api/test/console/restore.test.ts` (the command end to end: list, check, refusals, `--replace` with the name typed back, the erasures listed, exit code 2, `--from` a downloaded file), `apps/api/test/config.backups.test.ts`,

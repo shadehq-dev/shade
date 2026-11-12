@@ -18,6 +18,7 @@ import { deleteUser } from '../../../../features/users/server/users.ts'
 import { uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { pluginKv } from '../../../../features/kv/server/kv.ts'
 import { purgeKvKeys } from '../../../../features/kv/server/purge.ts'
+import { writeAdminKvValue } from '../../../../features/kv/server/admin-values.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { recordSpans } from '../../../testing/trace.ts'
@@ -307,12 +308,14 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     await own('shop').forUser(ann!.id).set('cart', ['mug'])
     await own('shop').set('fresh', 1)
     await own('shop').set('stale', 1)
+    // An admin's own values for the plugin's admin page are core's, not the plugin's data: never purged (review F3).
+    await writeAdminKvValue(test.db, 'shop', 'admin:settings', { greeting: 'Hallo' })
     // A plugin that declares no retention keeps its keys until it is uninstalled, however old.
     await own('counter').set('stale', 1)
     const days = (n: number) => sql`now() - ${`${n} days`}::interval`
-    await test.db.update(tables.pluginKvData).set({ updatedAt: days(31) }).where(sql`${tables.pluginKvData.key} in ('stale') or ${tables.pluginKvData.userId} is not null`)
+    await test.db.update(tables.pluginKvData).set({ updatedAt: days(31) }).where(sql`${tables.pluginKvData.key} in ('stale', 'admin:settings') or ${tables.pluginKvData.userId} is not null`)
     expect(await purgeExpired(as())).toMatchObject({ 'shop.carts': 2 })
-    expect((await test.db.select().from(tables.pluginKvData)).map(row => `${row.plugin} ${row.key}`).sort()).toEqual(['counter stale', 'shop fresh'])
+    expect((await test.db.select().from(tables.pluginKvData)).map(row => `${row.plugin} ${row.key}`).sort()).toEqual(['counter stale', 'shop admin:settings', 'shop fresh'])
     const [entry] = (await listAudit(as(), { action: 'retention.purge' })).items
     expect(entry).toMatchObject({ targetId: 'shop.carts', meta: { count: 2, capability: 'kv' } })
     // The period is the admin's: longer, and a key written 31 days ago stays.
