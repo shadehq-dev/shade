@@ -340,6 +340,8 @@ export interface ShadeChannels {
   features: true
   /** Maintenance mode (decision 0041, `kernel/maintenance.ts`). */
   maintenance: true
+  /** An outside service's breaker was tried now (decision 0047 point 10, `kernel/breaker.ts`). */
+  breakers: true
   roles: true
   site: true
   sandbox: true

@@ -1,5 +1,6 @@
 import { listBreakers, resetBreaker } from '../../../kernel/breaker.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
+import { announce } from '../../../kernel/coordination/follow.ts'
 import { notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -29,7 +30,8 @@ export async function listOutsideServices(ctx: ServiceContext): Promise<OutsideS
 /**
  * "Try now": the breaker goes half-open, so the next call to the service is its probe (decision 0047 point 10).
  * Permission: `features.manage`, as resuming a feature. NOT_FOUND for a breaker that is not open (it closed meanwhile).
- * Audited as `breakers.reset`. Returns the list as it is now.
+ * Audited as `breakers.reset`, and announced, so every container asks the shared breaker again at its next call to the
+ * service. Returns the list as it is now.
  */
 export async function retryOutsideService(ctx: ServiceContext, input: RetryOutsideServiceInput): Promise<OutsideService[]> {
   assertCan(ctx.actor, 'features.manage')
@@ -43,5 +45,6 @@ export async function retryOutsideService(ctx: ServiceContext, input: RetryOutsi
     summary: `Tried ${breaker.host} again for ${breaker.owner}`,
     meta: { owner: breaker.owner, host: breaker.host, state: breaker.state }
   })
+  announce(ctx, 'breakers', 'reset')
   return listOutsideServices(ctx)
 }

@@ -1,4 +1,4 @@
-import { follow, loadCustomRoles, refreshFeatureSwitch, refreshMaintenance, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
+import { follow, forgetOpenBreakers, loadCustomRoles, refreshFeatureSwitch, refreshMaintenance, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
 import { reportOnce } from './capture.ts'
 import type { Runtime } from './runtime.ts'
 
@@ -55,6 +55,15 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
       reread: () => refreshMaintenance(runtime.db),
       onError: error => reportOnce('maintenance', 'could not re-read maintenance mode', error)
+    }),
+    // "Try now" on an outside service (decision 0047 point 10): every container asks the shared breaker again, instead of
+    // refusing until the time it saw. The 60-second safety re-read does the same, which only costs a Redis call.
+    follow({
+      messages,
+      channels: ['breakers'],
+      ...timing,
+      reread: async () => forgetOpenBreakers(),
+      onError: error => reportOnce('breakers', 'could not forget the breakers seen open', error)
     }),
     // Custom roles (decision 0006).
     follow({
