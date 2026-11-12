@@ -2,7 +2,7 @@ import type { DataResult } from '../features/data/shared/index.ts'
 import type { EntryFilter, PublishedEntry } from '../features/entries/shared/index.ts'
 import type { PublishedMedia, PublishedSiteData } from '../features/publishing/shared/index.ts'
 import type { SearchResult } from '../features/search/shared/index.ts'
-import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../kernel/common.ts'
+import type { ApiErrorBody, ApiErrorCode, Paginated, ValidationIssue } from '../kernel/common.ts'
 
 export interface ShadeClientOptions {
   /** SHADE's base URL, e.g. `https://admin.example.com` (no trailing slash needed). */
@@ -17,12 +17,12 @@ export interface ShadeClientOptions {
 export class ShadeApiError extends Error {
   override readonly name = 'ShadeApiError'
   readonly status: number
-  readonly code: ErrorCode | undefined
+  readonly code: ApiErrorCode | undefined
   readonly issues: ValidationIssue[] | undefined
   /** The message's key (decision 0029), when SHADE sent one: `api.errors.maintenance` in maintenance mode (decision 0041). */
   readonly key: string | undefined
 
-  constructor(status: number, message: string, code?: ErrorCode, issues?: ValidationIssue[], key?: string) {
+  constructor(status: number, message: string, code?: ApiErrorCode, issues?: ValidationIssue[], key?: string) {
     super(message)
     this.status = status
     this.code = code

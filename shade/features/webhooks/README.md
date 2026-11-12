@@ -22,7 +22,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     enabled address that takes `<plugin>.<event>`, and a job of `webhooks.deliver` for each (`enqueue`), in `ctx.db`:
     the change's transaction, from `inTransaction`. The worker is woken once it commits (`afterCommit`); on a
     transaction opened by hand it refuses.
-  - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing.
+  - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing. Tested on its own in `shade/test/kernel/deliveries.test.ts`.
   - `webhookQueue` (`webhooks.deliver`, core's queue): each try claims its delivery (`queued` → `sending`), signs the
     message and sends it with `postWebhook` (breaker owner `webhooks`, decision 0047: while the address's host has its
     breaker open nothing is sent, the delivery goes back to `queued` with its try not counted and the job waits;

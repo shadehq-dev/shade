@@ -53,11 +53,11 @@ and each polls on its own timer. A new kind of later work would add a sixth.
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| A job for later held only in Redis, lost with it | A waiting job is a row until it is due; Redis holds only what is due | `shade/features/queue/server/queue.test.ts`: "keeps a job for later in Postgres until it is due (decision 0026)" |
+| A job for later held only in Redis, lost with it | A waiting job is a row until it is due; Redis holds only what is due | `shade/test/features/queue/server/queue.test.ts`: "keeps a job for later in Postgres until it is due (decision 0026)" |
 | A moved reminder sent at its old time too | One waiting job per key, replaced by the next | `queue.test.ts`: "keeps one waiting job per key, replaced by the next, and takes it back (decision 0026)"; `notify.test.ts`: "waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0026)" |
 | A person's data kept in finished jobs | A finished job's data is cleared; finished jobs are purged after their period | `queue.test.ts`: "purges finished jobs after 7 days, never waiting ones (decision 0026)" |
-| An email sent after its person was erased | Its job sends only while its log entry still waits | `shade/features/email/server/email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
-| A plugin queuing work it may not, or another plugin's | `enqueueJob` only from the plugin's own context, with the `queue` capability, for its declared jobs; each runs as the plugin | `shade/features/queue/server/plugin-jobs.test.ts`: "refuses core's own contexts, a plugin without the capability, and a job the manifest does not have", "runs a job the plugin asked for in its change later, as the plugin's own actor, once it is due" |
+| An email sent after its person was erased | Its job sends only while its log entry still waits | `shade/test/features/email/server/email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
+| A plugin queuing work it may not, or another plugin's | `enqueueJob` only from the plugin's own context, with the `queue` capability, for its declared jobs; each runs as the plugin | `shade/test/features/queue/server/plugin-jobs.test.ts`: "refuses core's own contexts, a plugin without the capability, and a job the manifest does not have", "runs a job the plugin asked for in its change later, as the plugin's own actor, once it is due" |
 
 ## Rejected alternatives
 - **Keeping each loop and sharing only the backoff helper**: the smallest step, and part of this record's point 1, but

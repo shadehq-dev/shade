@@ -1,4 +1,3 @@
-import { isInternalAddress } from './internal-networks.ts'
 import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, type OutboundSeams, type OutboundVerdict } from './outbound.ts'
 
 /*
@@ -10,9 +9,6 @@ import { guardedFetch, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, ty
  * most. Redirects are not followed (a redirect is reported, never called), and what is kept of a failure is the
  * status only, never the other side's text.
  */
-
-/** Whether an IP address is in our own network (`kernel/internal-networks.ts`, shared with plugins' outgoing calls). */
-export { isInternalAddress }
 
 export interface WebhookResult {
   ok: boolean

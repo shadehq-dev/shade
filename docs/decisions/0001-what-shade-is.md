@@ -113,8 +113,8 @@ This record has no checks of its own. The rules that keep it true are in other r
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| Core growing a website part again | The architecture test refuses parts named `pages`, `layout`, `theme`, `redirects`, `deploys` ([0004](0004-the-code-and-the-api.md), [0013](0013-website-editing-is-an-official-plugin.md)) | `scripts/architecture/architecture.test.ts`: "has none of the website’s parts and imports none" |
-| Core naming a plugin, so a plugin becomes part of SHADE | The plugin names rule ([0007](0007-trusted-and-untrusted-plugins.md)) | `scripts/plugin-names.test.ts`: "finds no plugin’s name in core’s other files" |
+| Core growing a website part again | The architecture test refuses parts named `pages`, `layout`, `theme`, `redirects`, `deploys` ([0004](0004-the-code-and-the-api.md), [0013](0013-website-editing-is-an-official-plugin.md)) | `test/scripts/architecture/architecture.test.ts`: "has none of the website’s parts and imports none" |
+| Core naming a plugin, so a plugin becomes part of SHADE | The plugin names rule ([0007](0007-trusted-and-untrusted-plugins.md)) | `test/scripts/plugin-names.test.ts`: "finds no plugin’s name in core’s other files" |
 | A client unable to leave | Exports, the image and packages handed over; the licence ([0020](0020-releases-licence-and-names.md)) | The client contract; no test |
 
 ## Consequences

@@ -1,0 +1,29 @@
+# Usage
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+"Who uses this?" (decision 0004). A part low on the map sometimes has to know what refers to its data, while the parts
+holding those references sit above it. They answer here instead: each registers its answer when it loads, and the asking
+part reads them all without importing the answering one. This part owns no tables.
+
+## Code
+
+- `server/usage.ts`, on the kernel's `createRegistry` (`kernel/registry.ts`); registering a name again replaces its
+  answer (a module evaluated again in development).
+- **Media users**: `registerMediaUsers` and `findMediaUsers` (every answer, in registration order; `MediaUser`: an entry
+  in its working copy, its published version or both, or the site's settings). Answered by the entries
+  (`features/entries/server/refs.ts`, every collection, plugins' own included) and the site settings' default social
+  image (`features/settings/server/settings.ts`); asked by the media library before it shows or deletes an item
+  (`features/media/server/media.ts`).
+- **Content checks**: `registerContentCheck` and `hasContent` (whether any check finds stored content). Answered by the
+  entries (`features/entries/server/model.ts`); asked by the site settings before the default language changes.
+- `usageSources`: the names of the registered answers, so a test can check that SHADE's own are there once it has
+  loaded.
+
+## Tests
+
+- `shade/test/features/usage/server/usage.test.ts`: every answer gathered, a name registered again replacing its answer,
+  content found when any check finds it, and the entries' answers present once SHADE has loaded.
+- Through their users: `shade/test/features/media/server/media.test.ts` and
+  `shade/test/features/settings/server/settings.languages.test.ts`.

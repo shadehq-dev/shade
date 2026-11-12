@@ -95,7 +95,7 @@ function assertApprovals(ctx: ServiceContext, setting: ApprovalSetting): asserts
   assertSignedIn(ctx.actor)
 }
 
-/** The signed-in team member's id, null for the system (the CLI), which is no row of `team_members`. */
+/** One change to the server packages at a time. */
 const lockPackages = (tx: DbOrTx) => advisoryLock(tx, 'plugin-packages')
 
 /** A pending row's package, checked again as at upload (a stored row is never trusted to still be one). */

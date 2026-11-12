@@ -90,5 +90,5 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
   }
   if (error instanceof HTTPException) return error.getResponse()
   report()
-  return c.json({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } }, 500)
+  return c.json({ error: { code: 'INTERNAL', message: 'Internal server error', key: 'common.errors.internal' } } satisfies ApiErrorBody, 500)
 }

@@ -1,8 +1,63 @@
 # Settings
 
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
-code it describes. The site settings and the feature switch (decision 0032) are described in their own files' comments
-(`server/settings.ts`, `server/features.ts`); this file starts with maintenance mode.
+code it describes.
+
+## Site settings
+
+### Code
+
+- **The row**: `server/settings.sql.ts` (`settings`, one row, `id` 1, its `values` a `Record<string, unknown>`; no row
+  reads as `DEFAULT_SETTINGS`) and
+  `shared/settings.ts` (`SiteSettings`: the site's name, Site URL, time zone, SEO defaults, languages and what differs per
+  language; `PublishedSettings`, without the SEO defaults and translations; `UpdateSiteSettingsInput`; `settingsIn`).
+- **Services**: `server/settings.ts`. `getSettings` (`settings.read`), `getPublicSettings` (the name, URL and languages
+  for every team member with `content.read`), `updateSettings` (`settings.update`: a partial update, `defaultSeo` with
+  any of its fields, merged onto the current values and checked as a whole, audited as `settings.update` with the changed paths, a rebuild requested after
+  commit; a changed Site URL or time zone is announced on the `site` channel), `readSiteSettings` (server code and the
+  content API).
+- **Reading field by field** (`readSettings`): a missing field takes its default, and so does one that no longer fits
+  (a time zone the runtime no longer knows), logged once; the others are kept. A save writes such a field back as it
+  was stored unless it replaces it (`toStore`), so no default is ever saved that an admin has not seen.
+- **Languages** (decision 0005): `Languages` in `shared/settings.ts` (a default and up to 20 others, each once, hidden
+  until made visible), `readLanguages`, `getLanguages` and `publicLanguage` (the language a public read asks for:
+  NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `features/usage`). Admin:
+  `admin/composables/useLanguages.ts`.
+- The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `features/usage`).
+- **Admin**: `admin/pages/settings.vue`.
+
+### Tests
+
+- `shade/test/features/settings/server/settings.test.ts`: defaults, audit and rebuild only on a change, one SEO field
+  alone, a stored field that no longer fits (the others kept, never saved over unseen), no build hook or Preview
+  address any more, what every team member may read.
+- `shade/test/features/settings/server/settings.languages.test.ts`: the languages, added and made visible, and the
+  default fixed once there is content.
+
+## Feature switch
+
+What switching optional core features off, pausing and resuming them is made of (decision 0032 points 5 and 6).
+
+### Code
+
+- **The table**: `server/features.sql.ts` (`feature_switches`, one row per optional feature switched off or on again,
+  with its pause; migration `0037_settings_feature_switches`). A feature without a row is on.
+- **Services**: `server/features.ts`. `listFeatures` and `setFeature` (`features.manage`: admins; one switch at a time on
+  an advisory lock, audited as `features.enable` and `features.disable`; switching off clears a pause, switching on
+  again sets `resumedAt`, so the health round counts only what fails from then on), `listOffFeatures`
+  (any signed-in team member), `pauseFeature` (the system only: the worker's health round,
+  `features/plugin-manager/server/feature-health.ts`; audited as `features.pause`), `resumeFeature` (admins;
+  `features.resume`), `refreshFeatureSwitch` and `featureSwitchRows`. Every change is announced on the `features`
+  channel.
+- **What each container keeps**: `shade/kernel/features.ts` (`setFeatureSwitch`, `featureState`, `isFeatureOn`,
+  `assertFeatureOn`), re-read on the `features` channel and every 60 seconds (`apps/api/src/bootstrap/follow.ts`).
+- **Admin**: `admin/components/FeatureSwitches.vue` (the Settings card).
+
+### Tests
+
+- `shade/test/features/settings/server/features.test.ts` (Postgres): switching off and on, audits and messages, admins
+  only, reading the switch again, pausing and resuming, and on again starting fresh.
+- `shade/test/kernel/features.test.ts`, `apps/api/test/routes/features.test.ts`.
 
 ## Maintenance mode
 

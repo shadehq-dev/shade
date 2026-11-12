@@ -35,6 +35,7 @@ export * from '../kernel/errors.ts'
 export * from '../kernel/hooks.ts'
 export * from '../kernel/read-capped.ts'
 // One way out for plugins (decision 0008 point 3): `pluginFetch`'s rules, which the sandbox's `/egress` uses too.
+export { INTERNAL_NETWORKS, isOwnNetwork } from '../kernel/internal-networks.ts'
 export { guardedFetch, OutboundFailure, OutboundRefusal, targetOf, type OutboundPolicy, type OutboundSeams, type OutboundVerdict } from '../kernel/outbound.ts'
 export { networkRefusal, type NetworkRefusalReason } from '../kernel/plugins/capabilities/index.ts'
 export { isDeclaredHost, pluginFetch, stubPluginNetwork, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'

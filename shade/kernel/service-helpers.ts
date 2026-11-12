@@ -1,8 +1,8 @@
 import { validation } from './errors.ts'
 
 /**
- * Helpers shared by the services: pagination, timestamps, id checks and Postgres error checks.
- * Not exported from the package.
+ * Helpers shared by the services: pagination, timestamps, id checks and Postgres error checks. Plugins get
+ * `likePattern`, `normalizeUuid`, `pageOf`, `toIso` and `toIsoOrNull` too (`plugin-sdk/server.ts`, in the SDK contract).
  */
 
 /** Limit and offset for a parsed `ListQuery` (defaults already applied by Zod). */

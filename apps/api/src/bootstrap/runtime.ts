@@ -129,7 +129,7 @@ export interface Runtime {
    */
   adminFrames(): Promise<string[]>
   /**
-   * The instance's Redis (decision 0003): the five ports for work in flight (leases, queue, messages, counters, cache)
+   * The instance's Redis (decision 0003): the six ports for work in flight (leases, queue, messages, counters, cache, breakers)
    * on every request's context, its health and its connections. Made on first use; start-up checks that it answers.
    * Messages replace polling (`follow`); the worker's scheduler takes leases and writes its heartbeat in the cache
    * (bootstrap/worker.ts); every rate limit counts on the counters (`hitRateLimit`, http/middleware/protection.ts).

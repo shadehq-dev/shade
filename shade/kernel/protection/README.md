@@ -79,7 +79,8 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   a limit of 5; each window's counter kept two windows; `UNAVAILABLE` without the counters or while they fail;
   idempotency claim, replay, mismatch, per-route keys, freeing after failure and expiry after a day; a row freed between
   the conflict and the read is claimed, not run without a claim; a claim left by a crash taken over after
-  `IDEMPOTENCY_STALE_MS`, and the first request's late ending leaving the new claim alone.
+  `IDEMPOTENCY_STALE_MS`, and the first request's late ending leaving the new claim alone; `purgeIdempotencyKeys`
+  deleting every key stored before the period, whatever its route or state.
 - `shade/test/kernel/scrub.test.ts` (unit): email addresses with letters beyond ASCII (umlauts, IDNs in Unicode and as
   `xn--`, Cyrillic and Greek) taken out whole, other words left alone, the length cut.
 - `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the user API

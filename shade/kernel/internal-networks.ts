@@ -1,7 +1,7 @@
 /**
  * The address ranges of our own network: the proxies in front of the API (a reverse proxy, the site's Caddy) live
- * here. A visitor's IP is read from the right of `X-Forwarded-For`, past these (Better Auth's `trustedProxies`, and
- * `clientIp` in apps/api/src/http/client-ip.ts, which keeps the same list).
+ * here. A visitor's IP is read from the right of `X-Forwarded-For`, past these: Better Auth's `trustedProxies`, and
+ * `clientIp` in apps/api/src/http/client-ip.ts through `isOwnNetwork`, so both pick the same visitor.
  */
 export const INTERNAL_NETWORKS = [
   '10.0.0.0/8',
@@ -121,4 +121,16 @@ export function isInternalAddress(ip: string): boolean {
   if (words[0] === 0x64 && words[1] === 0xFF9B && words.slice(2, 6).every(word => word === 0)) return isInternalAddress(v4Text(v4Of(words[6]!, words[7]!)))
   if (words[0] === 0x2002) return isInternalAddress(v4Text(v4Of(words[1]!, words[2]!)))
   return NON_PUBLIC_V6.some(range => inV6(words, range))
+}
+
+/** Whether an IP address is in INTERNAL_NETWORKS: one of our own proxies. Anything that is not an IP address is not. */
+export function isOwnNetwork(ip: string): boolean {
+  const v4 = v4Number(ip)
+  const words = v4 === null ? v6Words(ip) : null
+  return INTERNAL_NETWORKS.some((network) => {
+    const [first, prefix] = network.split('/') as [string, string]
+    const range = [first, Number(prefix)] as const
+    if (first.includes(':')) return words !== null && inV6(words, range)
+    return v4 !== null && inV4(v4, range)
+  })
 }

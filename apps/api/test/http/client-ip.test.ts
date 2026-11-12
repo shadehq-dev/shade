@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { captureLog } from '../testing/log.ts'
 import { describe, expect, it } from 'vitest'
+import { INTERNAL_NETWORKS } from '@shadestack/core/services'
 import { clientIp, proxiedClientIp, rateLimitSubject, sameSecret } from '../../src/http/client-ip.ts'
 import { requestMeta } from '../../src/http/middleware/auth.ts'
 import type { AppEnv } from '../../src/http/env.ts'
@@ -19,6 +20,13 @@ describe('clientIp', () => {
     expect(clientIp('::ffff:cb00:7107', '10.0.1.5')).toBe('::ffff:cb00:7107')
     // ::ffff:a00:105 is 10.0.1.5: our own proxy, so the address before it is the visitor.
     expect(clientIp('203.0.113.7, ::ffff:a00:105', '10.0.1.9')).toBe('203.0.113.7')
+  })
+
+  it('passes the same proxies as Better Auth (INTERNAL_NETWORKS), and only those', () => {
+    for (const network of INTERNAL_NETWORKS) expect(clientIp(`203.0.113.7, ${network.split('/')[0]}`, undefined), network).toBe('203.0.113.7')
+    // Not in the list: the visitor, as Better Auth sees it too.
+    expect(clientIp('203.0.113.7, 0.0.0.0', undefined)).toBe('0.0.0.0')
+    expect(clientIp('203.0.113.7, ::', undefined)).toBe('::')
   })
 
   it('falls back to the connection, and to the leftmost address inside the network', () => {

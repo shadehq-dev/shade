@@ -22,7 +22,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
     (`onSubmission`; registered from this file, trusted plugins only, never optional); a package built before has it
     as the ability `formSubmissions: ['onSubmission']`.
     Loaded by `shade/exports/manifest-parts.ts`.
-  - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing.
+  - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing. Tested on its own in `shade/test/kernel/deliveries.test.ts`.
   - A queued delivery whose plugin handler met an outside service's open breaker (decision 0047, `openBreakerIn`) goes
     back to `queued` with its try not counted, and its job waits; nothing goes to the error log.
   - `shade/features/forms/server/deliveries.ts`: `registerSubmissionHandler`, `listFormPlugins`

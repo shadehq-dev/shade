@@ -50,7 +50,7 @@ which is data, not events.
 ## Threat model
 | Threat | Mitigation | Test |
 | --- | --- | --- |
-| A listener seeing a change that rolled back | Its job is written in the sender's transaction | `shade/features/webhooks/server/events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
+| A listener seeing a change that rolled back | Its job is written in the sender's transaction | `shade/test/features/webhooks/server/events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
 | A listener acting with the sender's rights | It runs as its own actor (`asPlugin`) and gets only the event | same test |
 | A listener that is off still acting | It is checked when its job runs: off or without the capability, nothing happens | `events.test.ts`: "is quiet while the listener is off, and in the error log as the listener's after its last try" |
 | An untrusted plugin listening, or a plugin hearing what its consent doesn't list | `on` is refused for untrusted plugins and without the `events` capability, whose lines are the events | `events.test.ts`: "refuses a listener of its own events, one without the capability, and odd listeners" |

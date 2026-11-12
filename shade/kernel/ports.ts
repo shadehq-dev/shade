@@ -389,7 +389,6 @@ export interface Cache {
   take<T>(key: string): Promise<T | null>
 }
 
-/** The five ports for work in flight, as one driver (Redis) or the memory ports make them. */
 /** A breaker's state (decision 0047 point 5). */
 export type BreakerState = 'closed' | 'open' | 'half-open'
 
@@ -445,6 +444,7 @@ export interface BreakerStatus {
   lastFailure: string | null
 }
 
+/** The six ports for work in flight, as one driver (Redis) or the memory ports make them. */
 export interface CoordinationPorts {
   leases: Leases
   queue: WorkQueue
@@ -452,31 +452,6 @@ export interface CoordinationPorts {
   counters: Counters
   cache: Cache
   breakers: Breakers
-}
-
-/** A side container as the orchestrator runs it (the `sideContainer` entry, decision 0002 point 9). */
-export interface ContainerSpec {
-  /** `<plugin>-<container>`. */
-  name: string
-  /** Pinned by digest: `image@sha256:…`. */
-  image: string
-  memoryMb: number
-  cpus: number
-  ports?: number[]
-}
-
-/** How a side container is doing. */
-export type ContainerStatus = 'missing' | 'starting' | 'running' | 'stopped' | 'failed'
-
-/**
- * Runs side containers (decision 0002 point 9; to be built). The adapters live in `apps/api/src/orchestrators/`, so
- * core never names a host.
- */
-export interface Orchestrator {
-  /** What to run by hand, for an instance without an orchestrator. */
-  describe(spec: ContainerSpec): string
-  start(spec: ContainerSpec): Promise<void>
-  status(name: string): Promise<ContainerStatus>
 }
 
 /*

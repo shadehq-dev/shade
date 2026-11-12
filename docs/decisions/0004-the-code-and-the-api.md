@@ -117,7 +117,7 @@ What changed against the old records:
      the plugin loader and the manifest's core parts, the vault, and the ports (leases, queue, messages, counters,
      cache, files, rebuild, mail) as interfaces only
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); beside the plugin loader, the parts that run
-     background work: `Scheduler`, `ProcessSupervisor` and `QueueConsumer` (to be built;
+     background work: `Scheduler`, `ProcessSupervisor` and `QueueConsumer` (all built;
      [0010](0010-services-shade-gives-plugins.md) point 16);
    - **foundation**: people (the team, users); records (audit, errors, settings, privacy, retention, consent,
      references, media); providers (email, payments, calendars, kv, queue, files, notify, live, webhooks), each behind
@@ -153,7 +153,7 @@ What changed against the old records:
    `manifest.ts`, a `ManifestPart`, registered in `kernel/plugins/manifest-parts.ts`; called "slots" until naming pull
    request 3). The admin's plugin parts are such a feature
    part too: `admin` left the kernel's parts and is the plugin manager's (old 0056 point 3, amending old 0048).
-8. **The architecture test** (`scripts/architecture/architecture.test.ts`, part of `pnpm test`) reads every import with
+8. **The architecture test** (`test/scripts/architecture/architecture.test.ts`, part of `pnpm test`) reads every import with
    the TypeScript compiler and fails on an import the map doesn't allow, an import past a front door, a new runtime
    cycle, a part missing from the map, and any part of core named `pages`, `layout`, `theme`, `redirects` or `deploys`
    or an import of one (old 0059 point 6). Canary cases prove each check can fail.
@@ -399,15 +399,15 @@ What changed against the old records:
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| An import against the layers, past a front door, or into a cycle | The architecture test, with canaries proving each check fails | `scripts/architecture/architecture.test.ts`: "adds no import against the layer map, into another part’s internals, or into a cycle", "finds an upward import, a deep import and a runtime cycle, and ignores type-only cycles", "maps every part of the core to a layer" |
+| An import against the layers, past a front door, or into a cycle | The architecture test, with canaries proving each check fails | `test/scripts/architecture/architecture.test.ts`: "adds no import against the layer map, into another part’s internals, or into a cycle", "finds an upward import, a deep import and a runtime cycle, and ignores type-only cycles", "maps every part of the core to a layer" |
 | The baseline hiding new violations | The ratchet only shrinks | `architecture.test.ts`: "lists only what still breaks the rules in the baseline", "lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one" |
 | A part of core growing a website part again | The test refuses the website's part names and imports of them | `architecture.test.ts`: "has none of the website’s parts and imports none", "finds a website part in core and every import of one (decision 0013)" |
-| A route protected only by an exception list, or not at all | Middleware per route group; every route checked against every actor | `apps/api/src/routes/access.test.ts`: "answers every route as the table says, for every actor" (with `access-table.ts`) |
-| The OpenAPI document drifting from the routes | Built from the routes' own schemas; every described route is a served one | `apps/api/src/routes/openapi.test.ts`: "describes the public and visitor routes of v1, from the schemas the routes parse with"; `access.test.ts`: "lists every route of the OpenAPI document among the routes it checks (decision 0004)" |
+| A route protected only by an exception list, or not at all | Middleware per route group; every route checked against every actor | `apps/api/test/sweep/access.test.ts`: "answers every route as the table says, for every actor" (with `access-table.ts`) |
+| The OpenAPI document drifting from the routes | Built from the routes' own schemas; every described route is a served one | `apps/api/test/http/openapi.test.ts`: "describes the public and visitor routes of v1, from the schemas the routes parse with"; `access.test.ts`: "lists every route of the OpenAPI document among the routes it checks (decision 0004)" |
 | An old unversioned path still answering | The aliases are gone | `openapi.test.ts`: "answers on /api/v1 and on the old paths" (its name is older than its check, which expects 404 on the old paths) |
 | A registration missing, so "who uses this?" answers nothing | The entries part's answers checked once SHADE has loaded | `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Database code or secrets reaching the browser | Folder rules in lint | `pnpm lint`; no test |
-| A rename dropping a custom role's actions or a stored name | Hand-written migrations; stored action names migrated with a test (point 18) | The team and users rename: `shade/kernel/db/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing", "keeps the memberships with who gave them: a team member, or a user", "renames the audit log's actions, targets and the meta of roles given, so the alert rules and the audit screen read them", "leaves the tables, keys and indexes the schema names (meta/0011_snapshot.json)"; the other naming PRs to be built with each |
+| A rename dropping a custom role's actions or a stored name | Hand-written migrations; stored action names migrated with a test (point 18) | The team and users rename: `shade/test/migrations/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing", "keeps the memberships with who gave them: a team member, or a user", "renames the audit log's actions, targets and the meta of roles given, so the alert rules and the audit screen read them", "leaves the tables, keys and indexes the schema names (meta/0011_snapshot.json)"; the other naming PRs to be built with each |
 
 ## Consequences
 - A feature or field kind is read and changed in one folder; new code fits the map from the start, and a shortcut needs
