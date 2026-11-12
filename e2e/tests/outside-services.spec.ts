@@ -3,7 +3,7 @@ import { expect, test } from '../test.ts'
 
 /*
  * The outside services SHADE stopped calling (decision 0047 point 10), on the Plugins page: the test instance calls no
- * outside service, so the list is given in the browser; "Try now" is checked to send the breaker's key. The breakers
+ * real outside service, so the list is given in the browser; "Try now" is checked to send the breaker's key. The breakers
  * themselves are tested in `shade/test/kernel/breaker.test.ts` and the service in
  * `shade/test/features/plugin-manager/server/outside-services.test.ts`.
  */
@@ -44,9 +44,12 @@ test('lists the outside services SHADE stopped calling, and lets an admin try on
   await expect(mollie.getByRole('button', { name: 'Try now: api.mollie.com' })).toHaveCount(0)
 })
 
-test('the server lists none on the test instance, and refuses Try now for a breaker that is not open', async ({ page }) => {
-  expect(await (await page.request.get('/api/outside-services')).json()).toEqual([])
+test('the server refuses Try now for a breaker that is not open, and the card shows only what it lists', async ({ page }) => {
+  // Other specs on the same server may have opened a breaker (the email spec sends to an SMTP server that does not
+  // exist), so the list is read, not assumed empty; the test instance never calls Mollie.
+  const listed = await (await page.request.get('/api/outside-services')).json() as { key: string }[]
+  expect(listed.map(service => service.key)).not.toContain('payments:api.mollie.com')
   expect((await page.request.post('/api/outside-services/retry', { data: { key: 'payments:api.mollie.com' } })).status()).toBe(404)
   await page.goto('/plugins')
-  await expect(page.getByTestId('outside-services')).toHaveCount(0)
+  await expect(page.getByTestId('outside-services')).toHaveCount(listed.length ? 1 : 0)
 })
