@@ -114,6 +114,13 @@ export interface BackupOverview {
   runs: BackupRunRow[]
 }
 
+/** The admin's own second factors and whether email is set up, for the download dialog (decision 0040). */
+export interface BackupDownloadFactors {
+  twoFactor: boolean
+  passkey: boolean
+  email: boolean
+}
+
 /** A good backup still in the bucket, which an admin may download (decision 0040). */
 export interface DownloadableBackup {
   id: string

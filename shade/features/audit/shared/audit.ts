@@ -84,9 +84,10 @@ export type ConfirmAuditExportInput = z.infer<typeof ConfirmAuditExportInput>
 export const AuditExportInput = z.strictObject({ ticket: z.string().min(1).max(200) })
 export type AuditExportInput = z.infer<typeof AuditExportInput>
 
-/** `GET /api/audit/export/factors`: the admin's second factors, and the first day the log still holds (null when empty). */
+/** `GET /api/audit/export/factors`: the admin's second factors, whether email is set up, and the first day the log still holds (null when empty). */
 export interface AuditExportFactors {
   twoFactor: boolean
   passkey: boolean
+  email: boolean
   earliest: string | null
 }

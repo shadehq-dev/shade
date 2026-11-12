@@ -47,6 +47,10 @@ import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 const PASSWORD = 'a long enough password'
 const PROVIDER_SECRET = 'smtp-password-that-must-stay-home'
 
+/** Email set up to a host that does not exist (the contexts below send through `mail`, so nothing leaves). */
+const setUpEmail = (db: ServiceContext['db'], ctx: ServiceContext) =>
+  writeProviderSettings(db, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: PROVIDER_SECRET })
+
 /** Every file of a tar, by name. */
 function untar(tar: Buffer): Map<string, Buffer> {
   const files = new Map<string, Buffer>()
@@ -93,7 +97,8 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0044)', () 
     counters: ports.counters,
     leases: ports.leases,
     vault,
-    adminUrl: 'https://admin.example.com'
+    adminUrl: 'https://admin.example.com',
+    mail: { send: async () => ({}) }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (member: TeamMember) => context({ id: member.id, role: member.role, name: member.name })
@@ -121,6 +126,7 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0044)', () 
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())
     ports = memoryCoordination(clock)
+    await setUpEmail(test.db, system())
     ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const cookie = await signInAs('ann@example.com')
     const setup = await startTwoFactor(as(ann), auth, { password: PASSWORD }, cookie)
@@ -147,7 +153,7 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0044)', () 
   })
 
   it('asks for a second factor that is set up and the right password, and takes a ticket only once, in its session', async () => {
-    expect(await instanceExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false })
+    expect(await instanceExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: true })
     const bob = await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     const bobCookie = await signInAs('bob@example.com')
     await expect(confirmInstanceExport(as(bob), identity(bobCookie), { password: PASSWORD, code: '123456' })).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'instanceExport.errors.needsSecondFactor' })
@@ -173,7 +179,6 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0044)', () 
     const media = await uploadMedia(as(ann), { filename: 'team photo.png', data: picture })
     await test.db.insert(users).values({ email: 'visitor@example.org', name: 'Visitor', emailVerified: true })
     const token = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
-    await writeProviderSettings(test.db, as(ann), 'email', { host: 'smtp.example.org' }, { password: PROVIDER_SECRET })
     const [account] = await test.db.select().from(tables.authAccounts)
     const [twoFactor] = await test.db.select().from(tables.authTwoFactors)
 
@@ -223,12 +228,21 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0044)', () 
     expect(files.get(`forms/${form.id}.csv`)!.toString('utf8')).toBe(await exportFormSubmissions(as(ann), form.id))
     expect(lines(files.get('team.ndjson'))).toEqual([expect.objectContaining({ id: ann.id, name: 'Ann', email: 'ann@example.com', role: 'admin' })])
     expect(lines(files.get('users.ndjson'))).toEqual([expect.objectContaining({ email: 'visitor@example.org', roles: [], lastSeenAt: null })])
-    expect(JSON.parse(files.get('settings.json')!.toString('utf8'))).toMatchObject({ site: { siteName: expect.any(String) }, providers: { email: { host: 'smtp.example.org' } } })
+    expect(JSON.parse(files.get('settings.json')!.toString('utf8'))).toMatchObject({ site: { siteName: expect.any(String) }, providers: { email: { smtp: { host: 'smtp.example.org' } } } })
 
     // No secret of any kind, nor the visitor's IP hash.
     const all = tar.toString('latin1')
     for (const secret of [account!.password!, twoFactor!.secret, twoFactor!.backupCodes, token.raw, PROVIDER_SECRET, 'visitor-ip-hash-0044']) expect(all).not.toContain(secret)
     for (const name of ['password', 'secret', 'token', 'ipHash', 'storageKey', 'variants']) expect(all).not.toContain(`"${name}"`)
+  })
+
+  it('refuses until email is set up, so every admin is always told', async () => {
+    const value = await ticket()
+    await test.db.delete(tables.providerSettings)
+    expect(await instanceExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: false })
+    const refused = { code: 'CONFLICT', key: 'instanceExport.errors.emailNotSetUp' }
+    await expect(ticket()).rejects.toMatchObject(refused)
+    await expect(exportWith(value)).rejects.toMatchObject(refused)
   })
 
   it('lists a media original that is not in storage instead of failing', async () => {

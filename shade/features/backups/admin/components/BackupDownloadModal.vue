@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { DownloadableBackup } from '../../shared/backups'
+import type { BackupDownloadFactors, DownloadableBackup } from '../../shared/backups'
 
 /**
  * Downloading one backup (decision 0040): what the file is (encrypted; the key is not in the admin), then signing in
  * again with the password and a two-factor code or a passkey. The confirmation gives a ticket for five minutes, and a
- * form post with it makes the browser save the `.tar` as it streams. An admin with neither second factor is sent to
+ * form post with it makes the browser save the `.tar` as it streams. Without email set up, the dialog says so and
+ * links to the Email screen (every admin is emailed about a download); an admin with neither second factor is sent to
  * their account page before anything is asked.
  */
 const props = defineProps<{ backup: DownloadableBackup }>()
@@ -18,7 +19,7 @@ watch(open, (value) => {
   if (!value) emit('close')
 })
 
-const factors = ref<{ twoFactor: boolean, passkey: boolean } | null>(null)
+const factors = ref<BackupDownloadFactors | null>(null)
 const loadError = ref<string | null>(null)
 const method = ref<'code' | 'passkey'>('code')
 const password = ref('')
@@ -27,7 +28,7 @@ const busy = ref(false)
 
 onMounted(async () => {
   try {
-    factors.value = await $fetch<{ twoFactor: boolean, passkey: boolean }>('/api/backups/download/factors')
+    factors.value = await $fetch<BackupDownloadFactors>('/api/backups/download/factors')
     method.value = factors.value.twoFactor ? 'code' : 'passkey'
   } catch (error) {
     loadError.value = apiErrorMessage(error)
@@ -121,7 +122,25 @@ async function download() {
           :description="loadError"
         />
         <UAlert
-          v-if="factors && !hasSecondFactor"
+          v-if="factors && !factors.email"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-mail"
+          :description="t('backups.download.needsEmail')"
+          data-testid="backup-download-email-first"
+        >
+          <template #actions>
+            <UButton
+              to="/email"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :label="t('backups.download.emailPage')"
+            />
+          </template>
+        </UAlert>
+        <UAlert
+          v-if="factors?.email && !hasSecondFactor"
           color="error"
           variant="subtle"
           icon="i-lucide-key-round"
@@ -139,7 +158,7 @@ async function download() {
           </template>
         </UAlert>
 
-        <section v-if="factors && hasSecondFactor" class="flex flex-col gap-2">
+        <section v-if="factors?.email && hasSecondFactor" class="flex flex-col gap-2">
           <h3 class="font-medium text-highlighted">
             {{ t('backups.download.reauthenticate') }}
           </h3>
@@ -184,6 +203,7 @@ async function download() {
           @click="open = false"
         />
         <UButton
+          v-if="!factors || factors.email"
           icon="i-lucide-download"
           :label="t('backups.download.confirm')"
           :loading="busy"

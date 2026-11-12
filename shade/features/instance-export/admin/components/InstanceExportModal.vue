@@ -119,7 +119,25 @@ async function start() {
           :description="loadError"
         />
         <UAlert
-          v-if="factors && !hasSecondFactor"
+          v-if="factors && !factors.email"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-mail"
+          :description="t('instanceExport.needsEmail')"
+          data-testid="instance-export-email-first"
+        >
+          <template #actions>
+            <UButton
+              to="/email"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :label="t('instanceExport.emailPage')"
+            />
+          </template>
+        </UAlert>
+        <UAlert
+          v-if="factors?.email && !hasSecondFactor"
           color="error"
           variant="subtle"
           icon="i-lucide-key-round"
@@ -137,7 +155,7 @@ async function start() {
           </template>
         </UAlert>
 
-        <section v-if="factors && hasSecondFactor" class="flex flex-col gap-2">
+        <section v-if="factors?.email && hasSecondFactor" class="flex flex-col gap-2">
           <h3 class="font-medium text-highlighted">
             {{ t('instanceExport.reauthenticate') }}
           </h3>
@@ -182,6 +200,7 @@ async function start() {
           @click="open = false"
         />
         <UButton
+          v-if="!factors || factors.email"
           icon="i-lucide-download"
           :label="t('instanceExport.confirm')"
           :loading="busy"

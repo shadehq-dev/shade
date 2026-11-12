@@ -55,7 +55,12 @@ const ticketKey = (ticket: string) => `instance:export-ticket:${createHash('sha2
 export async function instanceExportFactors(ctx: ServiceContext): Promise<InstanceExportFactors> {
   assertCan(ctx.actor, 'instance.export')
   assertInPerson(ctx.actor)
-  return secondFactorsOf(ctx.db, ctx.actor.id)
+  return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db) }
+}
+
+/** An export is refused until email is set up, so every admin is always told (decision 0044 point 5). */
+async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
+  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'instanceExport.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when the instance is exported')
 }
 
 /** A passkey challenge for signing in again, with its cookie. Permission: `instance.export`. */
@@ -67,13 +72,14 @@ export async function instanceExportPasskeyOptions(ctx: ServiceContext, identity
 
 /**
  * Signing in again before an export: the password and a two-factor code or a passkey (decision 0044 point 5).
- * - Permission: `instance.export`, in person (never a token). FORBIDDEN without a second factor set up; RATE_LIMITED
- *   after 5 tries in 15 minutes; VALIDATION for a wrong password or factor.
+ * - Permission: `instance.export`, in person (never a token). CONFLICT until email is set up; FORBIDDEN without a
+ *   second factor set up; RATE_LIMITED after 5 tries in 15 minutes; VALIDATION for a wrong password or factor.
  * - Returns a ticket for five minutes, bound to this admin and this session, used once.
  */
 export async function confirmInstanceExport(ctx: ServiceContext, identity: InstanceExportIdentity, input: ConfirmInstanceExportInput): Promise<{ ticket: string, expiresAt: string }> {
   assertCan(ctx.actor, 'instance.export')
   assertInPerson(ctx.actor)
+  await assertEmailSetUp(ctx)
   const { password, code, passkey } = parseInput(ConfirmInstanceExportInput, input)
   if (!ctx.cache) throw new Error('confirmInstanceExport needs the cache port on the context')
   const memberId = ctx.actor.id
@@ -114,7 +120,7 @@ export interface InstanceExportParts {
 
 /**
  * Starts an export (decision 0044 points 1 to 6).
- * - Permission: `instance.export`, in person; FORBIDDEN unless `ticket` was given to this admin, in this session, less
+ * - Permission: `instance.export`, in person; CONFLICT until email is set up; FORBIDDEN unless `ticket` was given to this admin, in this session, less
  *   than five minutes ago (it is used up either way); CONFLICT while another export runs; RATE_LIMITED past five in
  *   24 hours.
  * - Measures every file in one snapshot, then audits (`instance.export`: its size, its parts and the IP as a keyed
@@ -125,6 +131,7 @@ export interface InstanceExportParts {
 export async function startInstanceExport(ctx: ServiceContext, identity: InstanceExportIdentity, input: InstanceExportInput, request: { ip: string | null }): Promise<InstanceExport> {
   assertCan(ctx.actor, 'instance.export')
   assertInPerson(ctx.actor)
+  await assertEmailSetUp(ctx)
   const { ticket } = parseInput(InstanceExportInput, input)
   if (!ctx.cache || !ctx.leases) throw new Error('startInstanceExport needs the cache and leases ports on the context')
   const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)

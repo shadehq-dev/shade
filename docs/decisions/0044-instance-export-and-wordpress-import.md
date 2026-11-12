@@ -232,11 +232,13 @@ Choices the record did not settle:
     it waits for point 7.
 11. **Audit and email.** The entry `instance.export` (target type `instance`) holds `bytes`, `parts` (counts of files,
     collections, entries, media, missing media, forms, submissions, team members and users, and the plugins' names)
-    and `ipHash`. The email gives the size and the counts and says the file is not encrypted. One export at a time is
-    a lease, five a day a counter; an export that stops part way counts, as 0040's.
+    and `ipHash`. The email gives the size and the counts and says the file is not encrypted. The export is refused
+    (CONFLICT) until email is set up, and the dialog says so. One export at a time is a lease, five a day a counter; an
+    export that stops part way counts, as 0040's.
 
 ## History
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
 - 11 November 2026: the export moved before the first release; Part 2 waits for a survey of clients' WordPress sites (*Order*).
 - 11 November 2026: Part 1's export (points 1 to 6) built; 0001 point 7 amended (*As built*).
+- 12 November 2026: refused until email is set up, so every admin is always told (Dimitri's review of the As built choices).

@@ -12,6 +12,8 @@
     "loading": "Laden…",
     "needsSecondFactor": "Voor het exporteren van de omgeving is tweestapsverificatie of een passkey nodig. Stel er eerst een in op je accountpagina.",
     "accountPage": "Accountpagina",
+    "needsEmail": "Stel e-mail in voordat je de omgeving exporteert: elke beheerder krijgt een e-mail over elke export.",
+    "emailPage": "E-mail openen",
     "reauthenticate": "Opnieuw aanmelden",
     "password": "Wachtwoord",
     "code": "Code voor tweestapsverificatie",
@@ -25,6 +27,7 @@
     "failed": "De omgeving kon niet worden geëxporteerd",
     "errors": {
       "needsSecondFactor": "Stel tweestapsverificatie of een passkey in op je accountpagina voordat je de omgeving exporteert.",
+      "emailNotSetUp": "Stel eerst e-mail in: elke beheerder krijgt een e-mail als de omgeving wordt geëxporteerd.",
       "confirmationLapsed": "Meld je opnieuw aan om te exporteren: die bevestiging is gebruikt of verlopen.",
       "running": "Er loopt al een export van deze omgeving. Probeer het opnieuw als die klaar is.",
       "perDay": "Een omgeving kan hooguit {count} keer per dag worden geëxporteerd. Probeer het morgen opnieuw."

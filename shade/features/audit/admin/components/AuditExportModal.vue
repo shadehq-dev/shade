@@ -189,7 +189,25 @@ async function exportLog() {
           :description="loadError"
         />
         <UAlert
-          v-if="factors && !hasSecondFactor"
+          v-if="factors && !factors.email"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-mail"
+          :description="t('audit.export.needsEmail')"
+          data-testid="audit-export-email-first"
+        >
+          <template #actions>
+            <UButton
+              to="/email"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :label="t('audit.export.emailPage')"
+            />
+          </template>
+        </UAlert>
+        <UAlert
+          v-if="factors?.email && !hasSecondFactor"
           color="error"
           variant="subtle"
           icon="i-lucide-key-round"
@@ -207,7 +225,7 @@ async function exportLog() {
           </template>
         </UAlert>
 
-        <section v-if="factors && hasSecondFactor" class="flex flex-col gap-2">
+        <section v-if="factors?.email && hasSecondFactor" class="flex flex-col gap-2">
           <h3 class="font-medium text-highlighted">
             {{ t('audit.export.reauthenticate') }}
           </h3>
@@ -258,6 +276,7 @@ async function exportLog() {
             @click="open = false"
           />
           <UButton
+            v-if="!factors || factors.email"
             icon="i-lucide-download"
             :label="t('audit.export.confirm')"
             :loading="busy"

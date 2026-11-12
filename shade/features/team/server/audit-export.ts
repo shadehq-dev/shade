@@ -51,11 +51,16 @@ interface Ticket {
 
 const ticketKey = (ticket: string) => `audit:export-ticket:${createHash('sha256').update(ticket).digest('hex')}`
 
-/** The admin's own second factors and the first day the log holds, for the dialog. Permission: `audit.export`. */
+/** The admin's own second factors, whether email is set up and the first day the log holds, for the dialog. Permission: `audit.export`. */
 export async function auditExportFactors(ctx: ServiceContext): Promise<AuditExportFactors> {
   assertCan(ctx.actor, 'audit.export')
   assertInPerson(ctx.actor)
-  return { ...await secondFactorsOf(ctx.db, ctx.actor.id), earliest: await earliestAuditDay(ctx.db) }
+  return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db), earliest: await earliestAuditDay(ctx.db) }
+}
+
+/** An export is refused until email is set up, so every admin is always told (decision 0046 point 6). */
+async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
+  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'audit.export.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when the audit log is exported')
 }
 
 /** A passkey challenge for signing in again, with its cookie. Permission: `audit.export`. */
@@ -67,13 +72,14 @@ export async function auditExportPasskeyOptions(ctx: ServiceContext, identity: E
 
 /**
  * Signing in again before an export: the password and a two-factor code or a passkey (decision 0046 point 5).
- * - Permission: `audit.export`. FORBIDDEN without a second factor set up; VALIDATION for filters the export does not
+ * - Permission: `audit.export`. CONFLICT until email is set up; FORBIDDEN without a second factor set up; VALIDATION for filters the export does not
  *   take (no days, more than 366 of them) and for a wrong password or factor; RATE_LIMITED after 5 tries in 15 minutes.
  * - Returns a ticket for five minutes, bound to this admin, this session, the format and the filters, used once.
  */
 export async function confirmAuditExport(ctx: ServiceContext, identity: ExportIdentity, input: ConfirmAuditExportInput): Promise<{ ticket: string, expiresAt: string }> {
   assertCan(ctx.actor, 'audit.export')
   assertInPerson(ctx.actor)
+  await assertEmailSetUp(ctx)
   const { password, code, passkey, format, query } = parseInput(ConfirmAuditExportInput, input)
   if (!ctx.cache) throw new Error('confirmAuditExport needs the cache port on the context')
   const memberId = ctx.actor.id
@@ -103,7 +109,7 @@ export interface AuditExport {
 
 /**
  * Starts an export (decision 0046 points 2 to 8).
- * - Permission: `audit.export`; FORBIDDEN unless `ticket` was given to this admin, in this session, less than five
+ * - Permission: `audit.export`; CONFLICT until email is set up; FORBIDDEN unless `ticket` was given to this admin, in this session, less than five
  *   minutes ago (it is used up either way); CONFLICT while another export runs; RATE_LIMITED past ten in 24 hours.
  * - Reads the entries in one snapshot: once for the count, size and SHA-256, which are audited (`audit.export`, with the
  *   format, the filters and the IP as a keyed hash) and emailed to every admin before the first byte; then again as the
@@ -113,6 +119,7 @@ export interface AuditExport {
 export async function startAuditExport(ctx: ServiceContext, identity: ExportIdentity, input: AuditExportInput, request: { ip: string | null }): Promise<AuditExport> {
   assertCan(ctx.actor, 'audit.export')
   assertInPerson(ctx.actor)
+  await assertEmailSetUp(ctx)
   const { ticket } = parseInput(AuditExportInput, input)
   if (!ctx.cache || !ctx.leases) throw new Error('startAuditExport needs the cache and leases ports on the context')
   const sessionId = await currentSessionId(ctx, identity.auth, identity.headers)

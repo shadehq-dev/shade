@@ -15,7 +15,7 @@ code, and its tests. Decision [0044](../../../docs/decisions/0044-instance-expor
     minutes, bound to the admin and the session, used once; five tries in 15 minutes) and `startInstanceExport` (the
     ticket taken, a lease `instance.export` for one at a time, five a day, the snapshot opened, every file measured,
     then the audit entry and the email to every admin before the first byte; the body gives the snapshot and the lease
-    back when it ends, fails or is dropped). `exportReadme` is the tar's `README.md`.
+    back when it ends, fails or is dropped). `exportReadme` is the tar's `README.md`. Both refuse with CONFLICT (`instanceExport.errors.emailNotSetUp`) until email is set up, so every admin is always told; the factors say `email`.
   - `server/layout.ts` — `writeExport(ctx, sink, plugins)`: what goes where, in a fixed order, read only through
     `ctx.db`, so a second run writes the same files. `collections/`, `media/`, `forms/`, `team.ndjson`,
     `users.ndjson`, `settings.json`, `plugins/<name>/`. `mediaFileName` (safe, at most 100 bytes) and

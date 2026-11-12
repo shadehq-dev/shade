@@ -209,8 +209,8 @@ POST /api/account/two-factor/disable                               401       401
 POST /api/account/two-factor/start                                 401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/ai-changes/:versionId/revert                             401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/ai-changes/:versionId/revert#pages                       401       401  404    403    401  401   401  401       401         401 401       403        404
-POST /api/audit/export                                             401       401  403    403    401  401   401  401       401         401 401       401        403
-POST /api/audit/export/confirm                                     401       401  403    403    401  401   401  401       401         401 401       401        403
+POST /api/audit/export                                             401       401  403    403    401  401   401  401       401         401 401       401        409
+POST /api/audit/export/confirm                                     401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/audit/export/options                                     401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/auth/*                                                   404       404  404    404    401  401   401  401       401         401 401       401        404
 POST /api/auth/confirm-email                                       422       422  422    422    401  401   401  401       401         401 401       401        422
@@ -219,8 +219,8 @@ POST /api/auth/login                                               200       200
 POST /api/auth/logout                                              200       200  200    200    401  401   401  401       401         401 401       401        200
 POST /api/auth/reset-password                                      422       422  422    422    401  401   401  401       401         401 401       401        422
 POST /api/auth/two-factor                                          401       401  401    401    401  401   401  401       401         401 401       401        401
-POST /api/backups/:id/download                                     401       401  403    403    401  401   401  401       401         401 401       401        404
-POST /api/backups/:id/download/confirm                             401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/backups/:id/download                                     401       401  403    403    401  401   401  401       401         401 401       401        409
+POST /api/backups/:id/download/confirm                             401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/backups/download/options                                 401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/backups/run                                              401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/collections/:slug                                        401       401  201    403    401  401   401  401       401         401 401       403        201
@@ -238,8 +238,8 @@ POST /api/errors/plugin-parts                                      401       401
 POST /api/forms/:id/plugins                                        401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/forms/:id/submissions/:submission/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/frontends                                                401       401  403    403    401  401   401  401       401         401 401       403        201
-POST /api/instance/export                                          401       401  403    403    401  401   401  401       401         401 401       401        422
-POST /api/instance/export/confirm                                  401       401  403    403    401  401   401  401       401         401 401       401        403
+POST /api/instance/export                                          401       401  403    403    401  401   401  401       401         401 401       401        409
+POST /api/instance/export/confirm                                  401       401  403    403    401  401   401  401       401         401 401       401        409
 POST /api/instance/export/options                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/mcp                                                      401       401  401    401    401  401   401  401       401         400 401       401        401
 POST /api/mcp#tools                                                401       401  401    401    401  401   401  401       401         200 401       401        401

@@ -1,4 +1,5 @@
 import { expectAccessible } from '../a11y.ts'
+import { setUpEmail, tearDownEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
@@ -9,9 +10,14 @@ import { expect, test } from '../test.ts'
  * `shade/test/features/instance-export/server/export.test.ts`.
  */
 
+// Email is set up only by the tests that need it; back to not set up after each, failed or not (email.spec.ts expects it).
+test.afterEach(async ({ page }) => {
+  await tearDownEmail(page.request)
+})
+
 test('an admin exports the instance after signing in again, warned that the file is not encrypted', async ({ page }) => {
   const posted: Record<string, unknown>[] = []
-  await page.route('**/api/instance/export/factors', route => route.fulfill({ json: { twoFactor: true, passkey: false } }))
+  await page.route('**/api/instance/export/factors', route => route.fulfill({ json: { twoFactor: true, passkey: false, email: true } }))
   await page.route('**/api/instance/export/confirm', async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>
     posted.push(body)
@@ -56,7 +62,8 @@ test('an admin exports the instance after signing in again, warned that the file
 })
 
 test('the server asks admins to sign in again, and refuses anyone else', async ({ page, browser }) => {
-  // The test admin has no second factor: signing in again is refused before the password is tried.
+  // Email is set up, which an export needs first; the test admin has no second factor: signing in again is refused before the password is tried.
+  await setUpEmail(page.request)
   expect((await page.request.post('/api/instance/export/confirm', { data: { password: 'wrong', code: '123456' } })).status()).toBe(403)
   expect((await page.request.post('/api/instance/export', { form: { ticket: 'made-up' } })).status()).toBe(403)
 

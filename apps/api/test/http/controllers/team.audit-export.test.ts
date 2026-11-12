@@ -46,6 +46,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the audit log export routes', () => {
     const confirmed = await request('/api/account/two-factor/confirm', { method: 'POST', headers: { ...json, cookie: first }, body: JSON.stringify({ code: code() }) })
     expect(confirmed.status).toBe(200)
     cookies.admin = cookiesOf(confirmed) || first
+    // Email set up (to a host that does not exist): every admin is emailed about it, so it is refused without.
+    const email = await request('/api/email/settings', { method: 'PUT', headers: { ...json, cookie: cookies.admin }, body: JSON.stringify({ driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } }) })
+    expect(email.status).toBe(200)
   })
   afterAll(async () => {
     await test?.drop()
@@ -54,7 +57,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the audit log export routes', () => {
   it('confirms and answers with the file to save, its size, hash and count', async () => {
     const factors = await request('/api/audit/export/factors', { headers: { cookie: cookies.admin! } })
     expect(factors.status).toBe(200)
-    expect(await factors.json()).toEqual({ twoFactor: true, passkey: false, earliest: TODAY })
+    expect(await factors.json()).toEqual({ twoFactor: true, passkey: false, email: true, earliest: TODAY })
 
     const confirm = await request('/api/audit/export/confirm', { method: 'POST', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ password: PASSWORD, code: code(), format: 'ndjson', query: { from: TODAY, to: TODAY } }) })
     expect(confirm.status).toBe(200)
