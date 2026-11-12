@@ -143,7 +143,9 @@ What changed against the old records:
      password alone. An admin with neither is told to set one up first, and cannot approve until they have. Signing in
      again gives a ticket: 32 random bytes kept in the cache only as their SHA-256, for five minutes, used once, bound
      to the team member, the session and the package's hash. Five attempts per team member a quarter hour; each
-     failure is audited (`plugins.approve-failed`);
+     failure is audited (`plugins.approve-failed`). Approving checks the findings, the consent and what the package
+     builds on before it takes the ticket (and the consent again under the lock), so a consent item left unticked
+     costs no sign-in again;
    - SHADE shows the automated checks: what `shade-plugin build` checks (no environment variables read, no import of the
      SDK's testing entries, only shared modules imported, the code doing no more than its declaration, a stylesheet
      scoped to the plugin), the modules it imports (`importedModules`) and its declaration

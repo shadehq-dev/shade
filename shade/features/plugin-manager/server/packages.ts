@@ -429,18 +429,28 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, c
 }
 
 /**
+ * Checks `accepted` against what installing `pkg` asks (`summaryOf`): every capability that asks again and the new
+ * uses agreed to, what it builds on holding. Reads only: the approval runs it before taking the sign-in-again ticket,
+ * and `storePackage` again under the lock. VALIDATION otherwise.
+ */
+export async function checkConsent(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null, accepted: z.output<typeof PackageConsentInput>): Promise<{ summary: PluginPackageSummary, on: Set<CapabilityName> }> {
+  const summary = await summaryOf(db, pkg, signedBy)
+  const on = agreedOptional(summary.consent, accepted.capabilities)
+  const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
+  if (unaccepted.length) {
+    throw validation({ key: 'pluginManager.errors.agreeCan' }, 'Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
+  }
+  return { summary, on }
+}
+
+/**
  * Stores a checked package as the installed one, inside the caller's transaction under the `shade:plugin-packages`
  * lock: the consent checked against what is installed (every capability that asks again, the new uses), the row
  * written (signed, or with its approval) and the capabilities' states recorded. Install and approval alike.
  */
 export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg: PluginPackageFile, file: Record<string, unknown>, signedBy: string | null, approvalId: string | null, accepted: z.output<typeof PackageConsentInput> }): Promise<{ summary: PluginPackageSummary, on: Set<CapabilityName> }> {
   const { pkg, file, signedBy, approvalId, accepted } = input
-  const summary = await summaryOf(tx, pkg, signedBy)
-  const on = agreedOptional(summary.consent, accepted.capabilities)
-  const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
-  if (unaccepted.length) {
-    throw validation({ key: 'pluginManager.errors.agreeCan' }, 'Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
-  }
+  const { summary, on } = await checkConsent(tx, pkg, signedBy, accepted)
   const values = { version: pkg.version, package: file, signedBy, approvalId, installedBy: teamMemberIdOf(ctx) }
   await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
     .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })

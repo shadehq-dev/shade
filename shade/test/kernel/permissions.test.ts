@@ -1,7 +1,8 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
 import { CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
 import { ShadeError } from '../../kernel/errors.ts'
 // Collections with a site's pages (decision 0013: no longer built in): the entry-probe fixture's.
@@ -233,5 +234,23 @@ describe('the plugin role is no user’s (decision 0008)', () => {
     expect(UpdateTeamMemberInput.safeParse({ role: 'plugin' }).success).toBe(false)
     // A plugin actor that says it has a custom role still holds only its plugin's grants.
     expect(can({ role: 'plugin', plugin: 'quiet', customRole: 'blog-editor' }, 'media.read')).toBe(false)
+  })
+})
+
+describe('custom roles (decision 0006)', () => {
+  afterEach(() => resetPermissions())
+
+  it('never grant an action that stays with admins, whatever the stored role lists', () => {
+    // A role saved before an action became admin-only, or written past the role service, still lists it.
+    const adminOnly: Action[] = ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'plugins.manage']
+    setCustomRoles([{ key: 'old', actions: [...adminOnly, 'media.read'] }])
+    const editor: Actor = { ...actor('editor'), customRole: 'old' }
+    for (const action of adminOnly) expect(can(editor, action), action).toBe(false)
+    expect(can(editor, 'media.read')).toBe(true)
+  })
+
+  it('cannot be given email.send, which only the system and admins hold', () => {
+    expect(isAssignable('email.send')).toBe(false)
+    expect(can(actor('admin'), 'email.send')).toBe(true)
   })
 })

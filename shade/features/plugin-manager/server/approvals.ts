@@ -16,7 +16,7 @@ import { ApprovePluginInput, ReauthenticateForApprovalInput, type AdvisoryList, 
 import { SHIPPED_ADVISORIES } from './advisories.ts'
 import { approvalChecks } from './approval-checks.ts'
 import { pluginApprovals, pluginPackagePending } from './approvals.sql.ts'
-import { assertNoUntrustedNamed, packageProblems, storePackage, summaryOf, type PluginPackageSummary } from './packages.ts'
+import { assertNoUntrustedNamed, checkConsent, packageProblems, storePackage, summaryOf, type PluginPackageSummary } from './packages.ts'
 import { pluginPackages } from './packages.sql.ts'
 import { refreshPluginSwitch } from './plugins.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
@@ -286,7 +286,8 @@ export async function reauthenticateForApproval(ctx: ServiceContext, setting: Ap
  * - VALIDATION: `confirm` isn't the plugin's name, a check finding isn't acknowledged, or the consent misses what it
  *   asks (every capability that asks again, the new uses), or what it builds on doesn't hold.
  * - FORBIDDEN, audited `plugins.approve-failed`, unless the ticket is one from signing in again in the last five
- *   minutes, unused, for this team member, this session and this package's hash. Taking it uses it up.
+ *   minutes, unused, for this team member, this session and this package's hash. Taking it uses it up; the checks
+ *   above (and the consent's) run before it is taken, so a VALIDATION leaves it for the corrected call.
  * - NOT_FOUND unless that package is waiting; CONFLICT when a newer upload replaced it meanwhile.
  * - Under the `shade:plugin-packages` lock, in one transaction: the approval recorded (hash, checks, approver, time),
  *   the package installed (no signature, its approval), the pending row deleted, the capabilities' states recorded, and
@@ -302,6 +303,9 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
   const checks = approvalChecks(waiting.package, SHIPPED_ADVISORIES)
   const unread = checks.findings.filter(finding => !acknowledged.includes(finding.id))
   if (unread.length) throw validation({ key: 'pluginManager.errors.acknowledgeFindings' }, 'Acknowledge every finding of the checks', unread.map(finding => ({ path: 'acknowledged', message: `Not acknowledged: ${finding.id}` })))
+  // The consent and what it builds on, before the ticket is taken (read only; checked again under the lock): a consent
+  // item left unticked doesn't cost the admin a sign-in again.
+  await checkConsent(ctx.db, pendingPackage(waiting), null, accepted)
 
   const sessionId = await identity.sessionId()
   const bound = await (ctx.cache ?? null)?.take<Ticket>(ticketKey(ticket))

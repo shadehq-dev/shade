@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { afterCommit, asPlugin, inTransaction, pluginOfContext, withDb, type ServiceContext } from '../../kernel/context.ts'
+import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
 import { noopHooks } from '../../kernel/hooks.ts'
 
@@ -89,5 +89,20 @@ describe.skipIf(!TEST_DATABASE_URL)('a context on a transaction', () => {
     await afterCommit(ctx, () => void order.push('now'))
     expect(order).toEqual(['kept savepoint', 'now'])
     await expect(test.db.transaction(tx => afterCommit(withDb(ctx, tx), () => undefined))).rejects.toThrow('open it with inTransaction')
+  })
+})
+
+describe('systemContext over a plugin’s context', () => {
+  it('is no plugin’s: core’s own work never carries the plugin it was called in', () => {
+    const base = { db: {}, actor: null, via: 'test', hooks: noopHooks } as unknown as ServiceContext
+    for (const pluginCtx of [asPlugin(base, 'shop'), forPlugin(base, 'shop')]) {
+      const system = systemContext(pluginCtx, 'mail', pluginCtx.via)
+      expect(system.actor?.role).toBe('system')
+      expect(pluginOfContext(system)).toBeNull()
+      expect(system.plugin).toBeUndefined()
+      // What derives from it stays the system's, and the plugin's own context stays the plugin's.
+      expect(pluginOfContext(withDb(system, base.db))).toBeNull()
+      expect(pluginOfContext(pluginCtx)).toBe('shop')
+    }
   })
 })

@@ -5,6 +5,7 @@ import { createShutdown } from './bootstrap/shutdown.ts'
 import { createRuntime } from './bootstrap/runtime.ts'
 import { listen } from './bootstrap/listen.ts'
 import { start } from './bootstrap/start.ts'
+import { startUp } from './bootstrap/start-up.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
 import { endLiveStreams } from './http/live.ts'
 import { attachSockets, endSockets } from './http/sockets.ts'
@@ -111,36 +112,38 @@ async function main(): Promise<void> {
     return
   }
 
-  try {
-    await start(runtime)
-    // Background work runs on the worker container role (and `all`, for development) only, with no fallback on `admin`,
-    // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
-    // Plugins' processes run in worker threads from this entry, beside the server (decision 0010 point 16).
-    stopRoleWork = await startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) })
-  } catch (error) {
-    // A stop during start-up (a signal while it waits for migrations) closes what start-up was using: not a failure.
-    if (runtime.lifecycle.stopping) return
-    throw error
-  }
-  runtime.lifecycle.starting = false
-  // Better Auth is imported on first use, not before listening (core's auth-loader.ts); the roles that sign people
-  // in load it now, so the first sign-in doesn't wait for it. A failure shows on that request instead.
-  if (config.serveAdmin) runtime.auth.catch(() => {})
-  if (config.servePublic) runtime.userAuth.catch(() => {})
-
   // Server packages take effect after a restart (decision 0007). When an admin asks for one, every process
   // that started before the request stops gracefully, and whatever runs the container (a restart policy) starts it
   // again. In development `pnpm dev` would not, so it says what to do instead. The `restart` message makes each
   // process check at once; each also checks every 60 seconds (decision 0003 point 3).
-  await followRestartRequests({
-    messages: runtime.redis.ports.messages,
-    latest: () => latestRestartRequest(runtime.db),
-    startedAt: new Date(),
-    onRequest: () => {
-      if (config.restartOnRequest) shutdown('restart requested')
-      else log.info('a restart was asked for: stop and start pnpm dev to load the server packages')
-    }
-  }).ready
+  const startup = startUp({
+    start: () => start(runtime),
+    // Background work runs on the worker container role (and `all`, for development) only, with no fallback on `admin`,
+    // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
+    // Plugins' processes run in worker threads from this entry, beside the server (decision 0010 point 16).
+    startRoleWork: () => startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) }),
+    started: () => {
+      runtime.lifecycle.starting = false
+      // Better Auth is imported on first use, not before listening (core's auth-loader.ts); the roles that sign people
+      // in load it now, so the first sign-in doesn't wait for it. A failure shows on that request instead.
+      if (config.serveAdmin) runtime.auth.catch(() => {})
+      if (config.servePublic) runtime.userAuth.catch(() => {})
+    },
+    followRestarts: since => followRestartRequests({
+      messages: runtime.redis.ports.messages,
+      latest: () => latestRestartRequest(runtime.db),
+      startedAt: since,
+      onRequest: () => {
+        if (config.restartOnRequest) shutdown('restart requested')
+        else log.info('a restart was asked for: stop and start pnpm dev to load the server packages')
+      }
+    }).ready,
+    stopping: () => runtime.lifecycle.stopping
+  })
+  // The shutdown stops the role's work, after it has started when the signal comes while it still starts. A stop during
+  // start-up (a signal while it waits for migrations) closes what start-up was using: not a failure (start-up.ts).
+  stopRoleWork = startup.stopRoleWork
+  await startup.done
 }
 
 main().catch((error: unknown) => {

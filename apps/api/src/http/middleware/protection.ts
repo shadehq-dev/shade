@@ -63,16 +63,24 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   c.header('RateLimit-Reset', String(resetSeconds))
   if (result.allowed) return
   if (options.audit) {
-    // Once per client and window: the marker's own limit of one says whether this is the first refusal.
+    // Once per client and window: a fixed window of its own, with no carry-over (the limit's sliding estimate would
+    // count this window's refusals into the next and never audit again while the attack goes on).
     const client = clientKey(config.APP_SECRET, subjectOf(c, options.key))
-    if ((await hitRateLimit(counters, `${options.name}:${client}:audited`, 1, options.windowMs)).allowed) {
-      await recordAudit(db, { actor: null, via: options.audit }, {
-        action: 'protection.rate-limited',
-        targetType: 'route',
-        targetId: options.name,
-        summary: `Refused requests to ${options.name}: more than ${options.limit} from one address`,
-        meta: { client, limit: options.limit, windowMs: options.windowMs }
-      })
+    const window = Math.floor(Date.now() / options.windowMs)
+    try {
+      const marker = await counters.hit(`${options.name}:${client}:audited:${window}`, { limit: 1, windowMs: options.windowMs })
+      if (marker.allowed) {
+        await recordAudit(db, { actor: null, via: options.audit }, {
+          action: 'protection.rate-limited',
+          targetType: 'route',
+          targetId: options.name,
+          summary: `Refused requests to ${options.name}: more than ${options.limit} from one address`,
+          meta: { client, limit: options.limit, windowMs: options.windowMs }
+        })
+      }
+    } catch (error) {
+      // The refusal stands: the answer stays 429, and the error log says why it isn't audited.
+      void c.var.runtime.reportError({ source: 'api', scope: `${options.name}: rate limit audit`, error })
     }
   }
   c.header('Retry-After', String(resetSeconds))

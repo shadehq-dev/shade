@@ -41,13 +41,14 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   (`apps/admin/app/plugins/plugin-permissions.ts`, from `apps/admin/modules/shade-plugins.ts`). See
   [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
 - **Custom roles** (decision 0006):
-  - shared: `shared/roles.ts` (`isAssignable`, `CustomRole`, the inputs); `RoleKey` and the `customRole` fields of
+  - shared: `shared/roles.ts` (`isAssignable`: every action but the kernel's `isAdminOnly`; `CustomRole`, the inputs); `RoleKey` and the `customRole` fields of
     `TeamMember`, `Actor`, `CreateTeamMemberInput` and `UpdateTeamMemberInput` in `shared/auth.ts`;
   - table: `custom_roles` and the column `team_members.custom_role` (FK, restrict) in `kernel/identity/identity.sql.ts`;
   - service: `server/roles.ts`, which lists, creates, changes and deletes roles (audit `roles.*`);
     `loadCustomRoles` hands them to the permission check;
   - permission check: `setCustomRoles` and `customRoleOf` in `shade/kernel/permissions.ts`. `can` checks an
-    editor with a custom role against that role's actions only;
+    editor with a custom role against that role's actions only, never one that stays with admins (`isAdminOnly`,
+    whatever the stored row lists);
   - session and tokens: Better Auth's `additionalFields.customRole`, and `actorOf` / `resolveApiToken` carry it in
     the actor;
   - loading: the API loads the roles at start (`runtime.plugins()` in `apps/api/src/bootstrap/runtime.ts`) and right
@@ -82,7 +83,8 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   no password in the audit log); becoming ai removes sessions and password, leaving ai revokes MCP tokens; own
   and admin password changes; listing with filters, pagination and permissions.
 - `shade/test/features/team/server/team.two-factor.test.ts` (Postgres): turning two-factor on and off, and an admin reset.
-- `shade/test/kernel/permissions.test.ts`: what ai, editor and admin may do; `assertCan` errors; `registerActions`
+- `shade/test/kernel/permissions.test.ts`: what ai, editor and admin may do; a stored custom role never granting what
+  stays with admins; `assertCan` errors; `registerActions`
   grants admin automatically, others only when listed, denies unregistered actions and refuses names outside the
   plugin's namespace or duplicates.
 - Plugin switch: each plugin's `test/server/turn-off.test.ts` (in its own repository) and `shade/test/features/plugin-manager/server/plugins.test.ts`.

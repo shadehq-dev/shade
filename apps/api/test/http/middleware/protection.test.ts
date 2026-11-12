@@ -1,7 +1,9 @@
 import { createHmac } from 'node:crypto'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { sql } from 'drizzle-orm'
+import * as tables from '@shadestack/core/tables'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppEnv } from '../../../src/http/env.ts'
 import { onError } from '../../../src/http/errors.ts'
 import { applyWebhookSignature, rateLimit, withIdempotency } from '../../../src/http/middleware/protection.ts'
@@ -23,13 +25,18 @@ describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
     calls = 0
   })
   afterEach(async () => {
+    vi.useRealTimers()
     await redis.close()
     await test.drop()
   })
 
+  /** What the app reported to the error log. */
+  let reported: unknown[] = []
+
   /** A small app with the runtime pieces protection uses (database, Redis, APP_SECRET). */
   function app() {
-    const runtime = { db: test.db, redis: ports, config: { APP_SECRET: 'x'.repeat(32) } } as unknown as Runtime
+    reported = []
+    const runtime = { db: test.db, redis: ports, config: { APP_SECRET: 'x'.repeat(32) }, reportError: async (error: unknown) => void reported.push(error) } as unknown as Runtime
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)
@@ -37,6 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
       })
       .onError(onError)
       .post('/limited', rateLimit({ name: 'test', key: 'ip', limit: 2, windowMs: 60_000 }), c => c.json({ ok: true }))
+      .post('/audited', rateLimit({ name: 'audited', key: 'ip', limit: 2, windowMs: 60_000, audit: 'api' }), c => c.json({ ok: true }))
       .post('/pay', async (c) => {
         const raw = await c.req.text()
         return withIdempotency(c, raw, async () => {
@@ -66,6 +74,32 @@ describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
     expect(Number(third.headers.get('retry-after'))).toBeGreaterThan(0)
     expect(await third.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
     expect((await post('/limited', '{}', { 'x-forwarded-for': '198.51.100.1' })).status).toBe(200) // another IP
+  })
+
+  it('audits refusals once per client and window, also while the attack goes on into later windows', async () => {
+    // Only Date: Valkey's expiry and the request's own timers run on.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Math.ceil(Date.now() / 60_000) * 60_000 + 1_000
+    vi.setSystemTime(start)
+    const audited = async () => (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'protection.rate-limited')
+    for (let i = 0; i < 2; i++) expect((await post('/audited', '{}')).status).toBe(200)
+    for (let i = 0; i < 4; i++) expect((await post('/audited', '{}')).status).toBe(429)
+    expect(await audited()).toHaveLength(1)
+    // The next windows: the refusals go on (last window's count carries over), and each window gets its entry.
+    for (const window of [1, 2]) {
+      vi.setSystemTime(start + window * 60_000)
+      for (let i = 0; i < 3; i++) expect((await post('/audited', '{}')).status).toBe(429)
+      expect(await audited()).toHaveLength(1 + window)
+    }
+  })
+
+  it('still answers 429 when the refusal cannot be audited, and reports why', async () => {
+    for (let i = 0; i < 2; i++) await post('/audited', '{}')
+    await test.db.execute(sql`drop table audit_log cascade`)
+    const refused = await post('/audited', '{}')
+    expect(refused.status).toBe(429)
+    expect(await refused.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
+    expect(reported).toMatchObject([{ source: 'api', scope: 'audited: rate limit audit' }])
   })
 
   it('counts an IPv6 /64 as one client, so changing the address does not reset the budget', async () => {

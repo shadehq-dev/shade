@@ -9,7 +9,7 @@ import {
 import { isPluginOn, setUntrustedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import { baseContext } from '../http/context.ts'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host.ts'
-import { reportOnce, sandboxCrashes, type ReportError } from './capture.ts'
+import { reportOnce, reportRecovered, sandboxCrashes, type ReportError } from './capture.ts'
 import { oneAtATime } from './one-at-a-time.ts'
 import type { Runtime } from './runtime.ts'
 
@@ -56,6 +56,7 @@ export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin
         try {
           setUntrustedPlugins([...accepted, plugin], onHookError)
           accepted.push(plugin)
+          reportRecovered(`untrusted:${row.name}`)
         } catch (error) {
           if (reportOnce(`untrusted:${row.name}`, `the untrusted ${row.name} plugin cannot be loaded`, error)) {
             await runtime().reportError({ source: `plugin:${row.name}`, plugin: row.name, error }, { hooks: false })
@@ -74,6 +75,7 @@ export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin
       steps['waiting for earlier syncs'] = timing.queuedMs
       steps['stopping processes'] = timing.stopMs
       for (const [name, ms] of Object.entries(timing.startMs)) steps[`starting ${name}`] = ms
+      reportRecovered('sandbox')
     } catch (error) {
       step('the sync that failed (queue and starts)')
       if (reportOnce('sandbox', 'untrusted plugins could not start', error)) await runtime().reportError({ source: 'sandbox', error }, { hooks: false })
