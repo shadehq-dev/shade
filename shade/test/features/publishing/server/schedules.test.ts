@@ -172,6 +172,8 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     const canceled = await cancelSchedule(as(eva), schedule.id)
     expect(canceled).toMatchObject({ status: 'canceled', error: 'Canceled' })
     await expect(cancelSchedule(as(eva), schedule.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+    // An id that is no uuid: NOT_FOUND, never a database error (codebase review F5).
+    await expect(cancelSchedule(as(eva), 'abc')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(await runDueSchedules(system(), new Date(Date.now() + 20 * 60_000))).toBe(0)
     const actions = (await test.db.select().from(tables.auditLog)).map(entry => entry.action)
     expect(actions).toEqual(expect.arrayContaining(['publishing.schedule', 'publishing.unschedule']))

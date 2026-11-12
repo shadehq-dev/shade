@@ -1,13 +1,15 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
+import { onCoreEvent } from '../../../kernel/events.ts'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { assertCan, can, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { getEntry, lockLatestVersion, precheckPublish, publishEntryPrechecked, resolveModel, titleOf } from '../../entries/server/index.ts'
-import { getCollection } from '../../entries/shared/index.ts'
+import { getCollection, listCollections } from '../../entries/shared/index.ts'
 import type { AiChange } from '../shared/ai-changes.ts'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
@@ -105,30 +107,47 @@ export function registerPendingAiChanges(list: (ctx: ServiceContext) => Promise<
   pendingAiChanges = list
 }
 
+/** The collections this reviewer may publish: their requests are the queue's. */
+function publishable(ctx: ServiceContext): string[] {
+  return listCollections().map(collection => collection.slug).filter(slug => can(ctx.actor, actionOn(slug, 'publish')))
+}
+
+/** The pending requests this reviewer may decide, filtered in SQL before any limit (decision 0012 point 14). */
+function pendingFor(collections: readonly string[]) {
+  return and(eq(reviewRequests.status, 'pending'), inArray(reviewRequests.collection, [...collections]))
+}
+
+/** The unreviewed AI changes of what this reviewer may publish (at most 100). */
+async function aiChangesFor(ctx: ServiceContext): Promise<AiChange[]> {
+  // The AI change list needs `content.read`; a role that reviews only posts sees its requests without it.
+  const ai = can(ctx.actor, 'content.read') && pendingAiChanges ? await pendingAiChanges(ctx) : []
+  return ai.filter(change => can(ctx.actor, actionOn(change.collection, 'publish')))
+}
+
 /**
- * What waits for this reviewer: pending review requests and unreviewed AI changes of what they may publish, oldest
- * request first. Any signed-in user; an empty queue for those who may publish nothing.
+ * What waits for this reviewer: pending review requests (the oldest 200) and unreviewed AI changes of what they may
+ * publish, oldest request first. Any signed-in user; an empty queue for those who may publish nothing.
  */
 export async function getReviewQueue(ctx: ServiceContext): Promise<ReviewQueue> {
   assertSignedIn(ctx.actor)
-  const t = reviewRequests
-  const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(t.createdAt).limit(200))
-    .filter(row => can(ctx.actor, actionOn(row.collection, 'publish')))
+  const collections = publishable(ctx)
+  const rows = collections.length ? await ctx.db.select().from(reviewRequests).where(pendingFor(collections)).orderBy(reviewRequests.createdAt).limit(200) : []
   const names = await namesOf(ctx, rows)
   const requests = await Promise.all(rows.map(row => requestOf(ctx, row, names)))
-  // The AI change list needs `content.read`; a role that reviews only posts sees its requests without it.
-  const ai = can(ctx.actor, 'content.read') && pendingAiChanges ? await pendingAiChanges(ctx) : []
-  return { requests, aiChanges: ai.filter(change => can(ctx.actor, actionOn(change.collection, 'publish'))) }
+  return { requests, aiChanges: await aiChangesFor(ctx) }
 }
 
-/** For the sidebar badge: how much waits for this reviewer. */
+/** For the sidebar badge: how much waits for this reviewer, counted without loading the requests. */
 export async function countReviewQueue(ctx: ServiceContext): Promise<{ count: number }> {
-  const queue = await getReviewQueue(ctx)
-  return { count: queue.requests.length + queue.aiChanges.length }
+  assertSignedIn(ctx.actor)
+  const collections = publishable(ctx)
+  const [requests] = collections.length ? await ctx.db.select({ total: count() }).from(reviewRequests).where(pendingFor(collections)) : [{ total: 0 }]
+  return { count: requests!.total + (await aiChangesFor(ctx)).length }
 }
 
 async function pendingRow(ctx: ServiceContext, id: string): Promise<Row> {
-  const [row] = await ctx.db.select().from(reviewRequests).where(eq(reviewRequests.id, id))
+  const key = normalizeUuid(id)
+  const [row] = key ? await ctx.db.select().from(reviewRequests).where(eq(reviewRequests.id, key)) : []
   if (!row) throw notFound({ key: 'publishing.errors.reviewNotFound' }, 'Review request not found')
   if (row.status !== 'pending') throw conflict({ key: 'publishing.errors.reviewDecided' }, 'This review request was already decided')
   return row
@@ -192,8 +211,15 @@ export async function withdrawReview(ctx: ServiceContext, id: string): Promise<R
   const [updated] = await ctx.db.transaction(async (tx) => {
     const changed = await tx.update(reviewRequests).set({ status: 'withdrawn', decidedAt: new Date() })
       .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
+    if (!changed.length) throw conflict({ key: 'publishing.errors.reviewDecided' }, 'This review request was already decided')
     await recordAudit(tx, ctx, { action: 'reviews.withdraw', targetType: row.collection, targetId: row.entryId, summary: 'Withdrew a review request', meta: { reviewId: id } })
     return changed
   })
-  return requestOf(ctx, updated ?? row, await namesOf(ctx, [updated ?? row]))
+  return requestOf(ctx, updated!, await namesOf(ctx, [updated!]))
 }
+
+// A deleted page or entry has nothing left to review: its pending requests are withdrawn, so no queue keeps them.
+onCoreEvent('entry.deleted', 'publishing.reviews', async (ctx, { collection, id }) => {
+  await ctx.db.update(reviewRequests).set({ status: 'withdrawn', decidedAt: new Date() })
+    .where(and(eq(reviewRequests.collection, collection), eq(reviewRequests.entryId, id), eq(reviewRequests.status, 'pending')))
+})

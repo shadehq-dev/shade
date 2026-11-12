@@ -4,8 +4,10 @@ import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock } from '../../../kernel/db/locks.ts'
 import { deferredContext } from './deferred.ts'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { reasonOf } from './failure-reason.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -97,13 +99,34 @@ async function releasesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Re
 }
 
 async function rowOf(ctx: ServiceContext, id: string): Promise<Row> {
-  const [row] = await ctx.db.select().from(releasesTable).where(eq(releasesTable.id, id))
+  // An id that is no uuid finds nothing, as an unknown one does (never a database error).
+  const key = normalizeUuid(id)
+  const [row] = key ? await ctx.db.select().from(releasesTable).where(eq(releasesTable.id, key)) : []
   if (!row) throw notFound({ key: 'publishing.errors.releaseNotFound' }, 'Release not found')
   return row
 }
 
 function assertOpen(row: Row): void {
   if (row.status !== 'open') throw conflict({ key: 'publishing.errors.releasePublished' }, 'This release is already published')
+}
+
+/**
+ * The release, locked for this transaction and still open: a change to it waits for a publish that holds it, and
+ * then finds it published (CONFLICT), so nothing is added to, taken from or deleted with a release that went live.
+ */
+async function lockOpen(tx: DbOrTx, id: string): Promise<Row> {
+  const [locked] = await tx.select().from(releasesTable).where(eq(releasesTable.id, id)).for('update')
+  if (!locked) throw notFound({ key: 'publishing.errors.releaseNotFound' }, 'Release not found')
+  assertOpen(locked)
+  return locked
+}
+
+/** The open release an item is in, read on `db` (inside a transaction: after `advisoryLock` on the item). */
+async function openReleaseOf(db: DbOrTx, collection: string, id: string): Promise<{ name: string } | undefined> {
+  const [row] = await db.select({ name: releasesTable.name }).from(releaseItems)
+    .innerJoin(releasesTable, eq(releasesTable.id, releaseItems.releaseId))
+    .where(and(eq(releaseItems.collection, collection), eq(releaseItems.entryId, id), eq(releasesTable.status, 'open')))
+  return row
 }
 
 /** Open releases first (newest first), then the last 20 published. Permission: `releases.read`. */
@@ -180,6 +203,7 @@ export async function deleteRelease(ctx: ServiceContext, id: string): Promise<vo
   const row = await rowOf(ctx, id)
   assertOpen(row)
   await ctx.db.transaction(async (tx) => {
+    await lockOpen(tx, id)
     const s = scheduledPublications
     await tx.update(s).set({ status: 'canceled', error: 'The release was deleted', ranAt: new Date() })
       .where(and(eq(s.targetType, 'release'), eq(s.targetId, id), eq(s.status, 'pending')))
@@ -223,6 +247,11 @@ export async function addToRelease(ctx: ServiceContext, releaseId: string, input
   if (action === 'publish' && !state.latestVersionId) throw validation({ key: 'common.errors.nothingToPublish' }, 'Nothing to publish yet: save first')
   const versionId = action === 'publish' ? state.latestVersionId : null
   await ctx.db.transaction(async (tx) => {
+    await lockOpen(tx, releaseId)
+    // One open release per item (decision 0012 point 18): adds of the same item wait for each other, then look again.
+    await advisoryLock(tx, `releases.item:${collection}:${id}`)
+    const taken = await openReleaseOf(tx, collection, id)
+    if (taken) throw conflict({ key: 'publishing.errors.alreadyInRelease', params: { release: taken.name } }, `Already in the release "${taken.name}"`)
     // Kept only while it is still the latest, the entry's row held until the item is in (`lockLatestVersion`).
     if (versionId && await lockLatestVersion(tx, collection, id) !== versionId) throw conflict({ key: 'publishing.errors.savedAgain' }, 'This was saved again just now: try again')
     await tx.insert(releaseItems).values({ releaseId, collection, entryId: id, action, versionId, addedBy: teamMemberIdOf(ctx) })
@@ -238,7 +267,9 @@ export async function removeFromRelease(ctx: ServiceContext, releaseId: string, 
   assertOpen(release)
   const i = releaseItems
   await ctx.db.transaction(async (tx) => {
-    const [removed] = await tx.delete(i).where(and(eq(i.id, itemId), eq(i.releaseId, releaseId))).returning()
+    await lockOpen(tx, releaseId)
+    const key = normalizeUuid(itemId)
+    const [removed] = key ? await tx.delete(i).where(and(eq(i.id, key), eq(i.releaseId, releaseId))).returning() : []
     if (!removed) throw notFound({ key: 'publishing.errors.notInRelease' }, 'This page or entry is not in the release')
     await recordAudit(tx, ctx, { action: 'releases.remove', targetType: removed.collection, targetId: removed.entryId, summary: `Removed an item from the release "${release.name}"`, meta: { releaseId } })
   })
@@ -305,9 +336,7 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
   let flush = async () => {}
   try {
     await ctx.db.transaction(async (tx) => {
-      const [locked] = await tx.select().from(releasesTable).where(eq(releasesTable.id, id)).for('update')
-      if (!locked) throw notFound({ key: 'publishing.errors.releaseNotFound' }, 'Release not found')
-      assertOpen(locked)
+      await lockOpen(tx, id)
       const items = await itemsOf(tx)
       if (!items.length) throw validation({ key: 'publishing.errors.releaseEmpty' }, 'Add a page or entry to the release first')
       // Its items as they were checked, or none of them goes live.
@@ -329,7 +358,8 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
 
       await tx.update(releasesTable).set({ status: 'published', error: null, publishedBy: teamMemberIdOf(ctx), publishedAt: new Date() }).where(eq(releasesTable.id, id))
       const s = scheduledPublications
-      await tx.update(s).set({ status: 'done', ranAt: new Date() }).where(and(eq(s.targetType, 'release'), eq(s.targetId, id), eq(s.status, 'pending')))
+      // Also one the scheduler claimed: the outcome commits with the publish, so a run after a crash finds nothing to do.
+      await tx.update(s).set({ status: 'done', ranAt: new Date() }).where(and(eq(s.targetType, 'release'), eq(s.targetId, id), inArray(s.status, ['pending', 'running'])))
       await recordAudit(tx, ctx, { action: 'releases.publish', targetType: 'release', targetId: id, summary: `Published the release "${release.name}" (${items.length} item(s))${note ? `: ${note}` : ''}`, meta: { items: items.length, ...(note ? { note } : {}) } })
     })
   } catch (error) {

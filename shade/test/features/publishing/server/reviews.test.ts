@@ -1,7 +1,9 @@
 // The ai part registers its pending changes with the review queue when it loads, as it does in the API.
 import '../../../../features/ai/server/ai-changes.ts'
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createPage, getPage, loadEntryProbe, PAGES, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { createPage, deletePage, getPage, loadEntryProbe, PAGES, POSTS, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -85,6 +87,41 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     const actions = (await test.db.select().from(tables.auditLog)).map(entry => entry.action)
     expect(actions).toEqual(expect.arrayContaining(['reviews.submit', 'reviews.approve', 'collections.entry-probe-pages.publish']))
     await expect(approveReview(asReviewer(), request.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
+  it('lists what a reviewer may publish however many others wait, and counts it alike (codebase review F5)', async () => {
+    setCustomRoles([{ key: 'post-reviewer', actions: ['content.read', 'collections.entry-probe-posts.read', 'collections.entry-probe-posts.publish'] }])
+    const long = new Date('2026-01-01T00:00:00Z')
+    await test.db.insert(tables.reviewRequests).values(Array.from({ length: 205 }, () => ({ collection: PAGES, entryId: randomUUID(), versionId: randomUUID(), createdAt: long })))
+    const [post] = await test.db.insert(tables.reviewRequests).values({ collection: POSTS, entryId: randomUUID(), versionId: randomUUID() }).returning()
+    const postReviewer = context({ id: reviewer.id, role: 'editor', name: 'Rita', customRole: 'post-reviewer' })
+    expect((await getReviewQueue(postReviewer)).requests.map(request => request.id)).toEqual([post!.id])
+    expect(await countReviewQueue(postReviewer)).toEqual({ count: 1 })
+    expect(await countReviewQueue(asReviewer())).toEqual({ count: 206 })
+  })
+
+  it('refuses to withdraw a request decided meanwhile, and audits nothing (codebase review F5)', async () => {
+    const page = await createPage(asWriter(), { title: 'Hours', slug: 'hours' })
+    const request = await submitForReview(asWriter(), { collection: PAGES, id: page.id })
+    const db = Object.create(test.db, {
+      transaction: { value: async (run: never, config?: never) => {
+        await test.db.update(tables.reviewRequests).set({ status: 'sent-back' }).where(eq(tables.reviewRequests.id, request.id))
+        return test.db.transaction(run, config)
+      } }
+    }) as typeof test.db
+    const withdrawing = Object.create(asWriter(), { db: { value: db } }) as ServiceContext
+    await expect(withdrawReview(withdrawing, request.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'reviews.withdraw'))).toEqual([])
+    await expect(approveReview(asReviewer(), 'abc')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('withdraws the pending requests of a page that is deleted (codebase review F5)', async () => {
+    const page = await createPage(asWriter(), { title: 'Gone', slug: 'gone' })
+    const request = await submitForReview(asWriter(), { collection: PAGES, id: page.id })
+    await deletePage(asReviewer(), page.id)
+    const [row] = await test.db.select().from(tables.reviewRequests).where(eq(tables.reviewRequests.id, request.id))
+    expect(row!.status).toBe('withdrawn')
+    expect(await countReviewQueue(asReviewer())).toEqual({ count: 0 })
   })
 
   it('approves and publishes together: a withdrawal in between leaves neither half done (state machines S1)', async () => {

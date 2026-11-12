@@ -35,7 +35,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     runner's `/rebuild` is the website plugin's build hook, called through `pluginFetch`, never a frontend's.
   - The site's builds (their log, Rebuild now, the site runner's report with `build.report`) are the website plugin's:
     `server/builds.ts` and the table `website_builds` (Website plugin).
-  - `server/public.ts`: `createPreviewLink`, `createThemePreviewLink`, `getPreviewPage` (plus the content API).
+  - `server/public.ts`: `getPublicSite` and `readPluginModel` (the content API's site and plugins' read models). The
+    preview links and the page read models are the website plugin's (`server/preview.ts`, `server/read.ts`).
   - The preview part (`shade/features/preview`): `shared/preview.ts` (`PreviewTokenPayload`, `PreviewLink`; the canvas
     protocol, editor ↔ canvas, is `@shadestack/tree/canvas`) and `server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`,
     `PREVIEW_TOKEN_TTL_SECONDS`, `createPreviewToken`, `readPreviewToken`, behind `server/index.ts`); the read API asks it
@@ -62,7 +63,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     a target is `{ type: 'entry', collection, id }` (pages too: cleanup step 4) or
     `{ type: 'release', id }`;
   - table: `server/schedules.sql.ts` (`scheduled_publications`, one pending per item and action; `version_id`: the version a publish puts live, kept when scheduling);
-  - service: `server/schedules.ts`. `createSchedule`, `listSchedules`, `listUpcomingSchedules`, `cancelSchedule`
+  - service: `server/schedules.ts`. `createSchedule`, `listSchedules`, `cancelSchedule`
     (audit `publishing.schedule` / `publishing.unschedule`), and `runDueSchedules`, which claims each due
     schedule (`pending` → `running`, `claimed_at`; one left `running` for `RUNNING_GIVES_UP_MS`, 10 minutes, is due again), runs it as the scheduling
     editor via `cli` and records done, failed or canceled only while it is still in its claim;
@@ -84,7 +85,10 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     the ai part sits above publishing, so it registers `listAiChanges` with `registerPendingAiChanges`),
     `countReviewQueue`, `approveReview` (approves and publishes the submitted version in one transaction, through
     `deferredContext` as a release publishes its items: a request withdrawn meanwhile is refused, never left live
-    under a withdrawn request), `sendBackReview`, `withdrawReview` (the submitter or a publisher). Audit `reviews.*`;
+    under a withdrawn request), `sendBackReview`, `withdrawReview` (the submitter or a publisher; CONFLICT when
+    decided meanwhile). The queue and its count filter on the collections the reviewer may publish in SQL, before the
+    queue's limit of 200; the count loads no request. A deleted entry's pending requests are withdrawn
+    (`entry.deleted`). Audit `reviews.*`;
   - API: `GET /api/reviews`, `GET /api/reviews/count`, `GET /api/reviews/for?collection=&id=`, `POST /api/reviews`,
     `POST /api/reviews/:id/approve|send-back|withdraw` (`controllers/reviews.ts`);
   - admin: `admin/pages/reviews.vue` (the queue, with the AI changes' comparison `diffEntryData` +
@@ -111,7 +115,12 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     commit. Failures are collected per item (issue path = the item's id) and roll everything back; the reasons are
     kept in `releases.error`. Before that transaction it runs each publish item's prechecks (`precheckPublish`, the
     plugins' `publishPrechecks`: the website's accessibility check), so nothing is locked while they run, and hands
-    them to `publishEntryPrechecked`; items changed meanwhile refuse the release with CONFLICT;
+    them to `publishEntryPrechecked`; items changed meanwhile refuse the release with CONFLICT. Its schedule is marked
+    done in the same transaction, also one the scheduler had claimed, so a run after a crash finds nothing to do.
+    Adding, taking out and deleting lock the release (`FOR UPDATE`) and check it is still open inside their
+    transaction, so nothing changes a release a publish holds or finished; adding takes an advisory lock on the item and
+    looks again for an open release that has it, so an item is in one open release at most. Ids that are no uuid are
+    NOT_FOUND, here and in reviews and schedules;
   - `server/waiting.ts`: `versionsAwaitingPublish(db, collection, id)` (in the plugin SDK), the versions an open
     release, a pending schedule or a pending review keeps. Each of them keeps the version it read only after reading
     it again in its own transaction with the entry's row locked (`lockLatestVersion` in `entries/server`, `FOR SHARE`
@@ -129,12 +138,10 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 
 ### Tests
 
-- `shade/test/features/publishing/server/rebuild.test.ts` (Postgres): a burst becomes one logged call with deduplicated
-  reasons; failures are logged as `failed`; no webhook means no call and no row; an internal webhook is called
-  for the runner's `/rebuild` only, any other internal path is refused and logged as failed; **Rebuild now** is refused without a
-  webhook and for the ai role, and works for admin; a rebuild cut off during its call reads as failed; a build report
-  settles the rebuilds sent before the build started, is refused for a read token, a signed-in user and the ai role,
-  and is audited.
+- `shade/test/features/publishing/server/rebuild.test.ts`: `requestRebuild` asks for an editor's change with the
+  plugin's name and one line of reason, needs `rebuild.request` in the uses of the plugin's own actor or of a service
+  calling a plugin's route with its token, and refuses a read token and no actor. The builds' log, bursts, Rebuild now
+  and build reports are tested in the website plugin.
 - `shade/test/features/publishing/shared/frontends.test.ts` (unit): the schema refuses a public `http://` build hook,
   accepts `https://` and refuses an internal `http://` address, the runner's `http://…/rebuild` included.
   `shade/test/features/publishing/server/frontends.test.ts` (Postgres): the same rule on save; a plain-http hook stored before still loads with its
@@ -217,19 +224,19 @@ What [The website](https://docs.shadehq.dev/guide/website/the-site) in the docs 
   `@shadestack/client/render`'s `createSiteClient` (the website plugin's `/pages`, `/pages/by-slug`, `/layout`,
   `/preview`, `/canvas`, `/redirects`).
 - **Content API**: `apps/api/src/http/controllers/content.ts`, mounted at `/api/v1/content` behind
-  `withToken('read')`; services in `shade/features/publishing/server/public.ts` (`getPublicSite`,
-  `listPublicPages`, `getPublicPage`, `getPreviewPage`).
+  `withToken('read')`; services in `shade/features/publishing/server/public.ts` (`getPublicSite`, `readPluginModel`)
+  and the entries' published reads (`listPublicEntries`, `getPublicEntry`).
 - **Public addresses**: `shade/features/paths/server/addresses.ts` is the one place that says where entries
   live (cleanup step 4). Address sources register there in order: pages by their slug, then items through their
   collection's template; an earlier source wins an address two of them claim (a page wins over an item).
-  `publicAddresses` gathers them for `listPublicPages` (the site's paths and the sitemap), the moved-address check
+  `publicAddresses` gathers them for the website plugin's page list (the site's paths and the sitemap), the moved-address check
   (redirects) and so `public_paths`, which plugins (analytics) read. `pathOf` and `languagesOf` are the one path builder.
   The moved-address check runs one at a time (an advisory lock): two publishes finishing together tell each move once.
 - **Deployment**: `Dockerfile`, `Caddyfile`, `Caddyfile.runner`, `runner/runner.mjs`; see [Setting up an instance
   (Coolify)](https://docs.shadehq.dev/getting-started/deployment) and [Architecture](https://docs.shadehq.dev/developers/architecture).
 
 - **The Preview address** (decision 0013, replacing the earlier own-site switch): `SiteSettings.previewUrl` (null: no
-  live preview). `createPreviewLink` (`shade/features/publishing/server/public.ts`) builds
+  live preview). The website plugin's `createPreviewLink` (`server/preview.ts`) builds
   `<previewUrl>/preview?token=…` for the page editor, the theme and the layout, and answers CONFLICT without one; the
   page editor reads it from `GET /api/settings/public` and shows `editor-no-preview` instead. The admin's
   Content-Security-Policy frames its origin (`Runtime.previewOrigin()`). A migration (folded into the baseline since) gave
