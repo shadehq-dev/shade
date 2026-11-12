@@ -151,7 +151,7 @@ export { aboutShade, type AboutFiles } from '../features/settings/server/about.t
 export * from '../features/team/server/team.ts'
 export * from '../features/team/server/roles.ts'
 export * from '../features/team/server/password-links.ts'
-export { auditExportFactors, auditExportPasskeyOptions, confirmAuditExport, startAuditExport, AUDIT_EXPORTS_PER_DAY, AUDIT_EXPORT_TICKET_TTL_MS, type AuditExport, type ExportIdentity } from '../features/team/server/audit-export.ts'
+export { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, startAuditExport, AUDIT_EXPORTS_PER_DAY, AUDIT_EXPORT_TICKET_TTL_MS, type AuditExport, type ExportIdentity } from '../features/team/server/audit-export.ts'
 export * from '../features/media/server/files/index.ts'
 export * from '../features/plugin-manager/server/plugins.ts'
 export * from '../kernel/vault.ts'

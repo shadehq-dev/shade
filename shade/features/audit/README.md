@@ -30,8 +30,9 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
     the factors say `email`.
     Action `audit.export`: the admin role only, in `AUTOMATION_FORBIDDEN_ACTIONS` and `MCP_FORBIDDEN_ACTIONS`; `audit.`
     is already in `PLUGIN_FORBIDDEN_PREFIXES` and the admin-only prefixes of custom roles.
-  - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`, which fetches
-    the file, checks its SHA-256 in the browser against `x-shade-sha256`, saves it and shows the hash.
+  - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`, which posts a
+    form so the browser saves the file as it streams, then shows its count and SHA-256 from `POST /api/audit/export/result`
+    (`auditExportResult`, the same admin and session, five minutes).
 - **API:** `GET /api/audit` and `GET /api/audit/actions` in `apps/api/src/http/controllers/team.ts` (session
   routes; admin role). Exporting: `GET /api/audit/export/factors`, `POST /api/audit/export/options` (a passkey
   challenge), `POST /api/audit/export/confirm` and `POST /api/audit/export` (the file, with `content-length`,
@@ -64,7 +65,7 @@ Postgres integration tests, and one Playwright test:
 - `shade/test/features/team/server/audit-export.test.ts` — who may export, signing in again, the ticket, the file and
   its audit entry (count, size, SHA-256, filters, IP only hashed), the export's own entry left out of its file, one at
   a time, ten a day; `apps/api/test/http/controllers/team.audit-export.test.ts` — the routes and their headers;
-  `e2e/tests/audit-export.spec.ts` — the dialog, the hash checked in the browser.
+  `e2e/tests/audit-export.spec.ts` — the dialog, the form post and the hash shown.
 - `shade/test/features/team/server/team.test.ts` — sign-in audited once with the user as actor, its IP only hashed;
   sign-out audited once with the user's name; `team.manage` entries never contain the password; editors get FORBIDDEN
   on `listAudit`; filters (`via: 'cli'`, search), system actor stored as `actorId: null, actorName: 'CLI'`,

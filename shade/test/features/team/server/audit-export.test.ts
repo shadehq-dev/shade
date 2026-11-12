@@ -16,7 +16,7 @@ import { writeProviderSettings } from '../../../../features/providers/server/set
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
-import { AUDIT_EXPORTS_PER_DAY, auditExportFactors, confirmAuditExport, startAuditExport } from '../../../../features/team/server/audit-export.ts'
+import { AUDIT_EXPORTS_PER_DAY, auditExportFactors, auditExportResult, confirmAuditExport, startAuditExport } from '../../../../features/team/server/audit-export.ts'
 import { confirmTwoFactor, createTeamMember, signIn, startTwoFactor } from '../../../../features/team/server/team.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -140,6 +140,18 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', (
     const ndjson = (await read(second.body)).toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line) as { action: string })
     expect(second.entries).toBe(ndjson.length)
     expect(ndjson.filter(line => line.action === 'audit.export')).toHaveLength(1)
+  })
+
+  it('gives the export\'s count, size and SHA-256 back to the admin who started it, in that session, for the browser that saves it as it streams', async () => {
+    const ticket = await ticketFor()
+    // Not before the export started.
+    await expect(auditExportResult(as(ann), identity(annCookie), { ticket })).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'audit.export.errors.noResult' })
+    const started = await exportWith(ticket)
+    const file = await read(started.body)
+    expect(await auditExportResult(as(ann), identity(annCookie), { ticket })).toEqual({ filename: started.filename, entries: started.entries, bytes: file.length, sha256: createHash('sha256').update(file).digest('hex') })
+    // Not for a sign-in still waiting for its second factor, nor for another ticket.
+    await expect(auditExportResult(as(ann), identity(await signInAs('ann@example.com')), { ticket })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(auditExportResult(as(ann), identity(annCookie), { ticket: 'made-up' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('takes a ticket once, and only with a full session', async () => {
