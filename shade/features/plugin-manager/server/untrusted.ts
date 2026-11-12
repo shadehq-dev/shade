@@ -18,7 +18,8 @@ import { sendEmail } from '../../email/server/index.ts'
 import { sendLiveUpdate } from '../../live/server/index.ts'
 import { cancelNotificationsUnder, notify } from '../../notify/server/index.ts'
 import { countPluginRefusal } from '../../errors/server/index.ts'
-import { forgetKv, kvRowsOf, pluginKv, type KvValue } from '../../kv/server/index.ts'
+import { kvRowsOf, pluginKv, type KvValue } from '../../kv/server/index.ts'
+import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { getPublicEntry, listPublicEntries } from '../../entries/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
 import type { FieldDescriptor } from '../../entries/shared/index.ts'
@@ -43,6 +44,8 @@ import {
 import { activeAdmins } from '../../team/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPluginSettings, untrustedPlugins } from './untrusted.sql.ts'
+import { pluginPackages } from './packages.sql.ts'
+import { pluginPackagePending } from './approvals.sql.ts'
 
 /*
  * Untrusted plugins (decision 0007): checking a sandbox package, the admin's consent, installing and removing, and
@@ -335,6 +338,18 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
   return plugin
 }
 
+/**
+ * VALIDATION when a server package of `name` is installed or waiting for approval, running or not (an install waits
+ * for a restart): the two would share the plugin's switch, settings and capability states.
+ */
+async function assertNoServerPackageNamed(db: DbOrTx, name: string): Promise<void> {
+  const [installed] = await db.select({ name: pluginPackages.name }).from(pluginPackages).where(eq(pluginPackages.name, name))
+  const [waiting] = installed ? [] : await db.select({ name: pluginPackagePending.name }).from(pluginPackagePending).where(eq(pluginPackagePending.name, name))
+  if (installed || waiting) {
+    throw validation({ key: 'pluginManager.errors.trustedName', params: { plugin: name } }, `"${name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin', key: 'pluginManager.errors.takenByTrusted' }])
+  }
+}
+
 function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined, signature: PluginSignatureStatus, on: ReadonlySet<string> = new Set()): PluginConsent {
   const resolved = sandboxCapabilitiesOf(file)
   const previous = installed ? readCapabilities(installed.manifest) : null
@@ -384,6 +399,7 @@ export async function checkSandboxPackage(ctx: ServiceContext, file: unknown): P
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = parseSandboxPackage(file)
   const signature = await signatureAllowing(ctx, file)
+  await assertNoServerPackageNamed(ctx.db, plugin.name)
   const [installed] = await ctx.db.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
   return consentOf(plugin, installed, signature, installed ? await optionalOn(ctx.db, plugin.name) : new Set())
 }
@@ -407,7 +423,11 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
   if (confirm.trim() !== plugin.name) throw validation({ key: 'pluginManager.errors.typeNameToConfirm' }, 'Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
   const asked = await ctx.db.transaction(async (tx) => {
+    // Server packages are stored under `plugin-packages`, then `plugins`: the same order here, so one of this name
+    // can't be stored at the same time.
+    await advisoryLock(tx, 'plugin-packages')
     await advisoryLock(tx, 'plugins')
+    await assertNoServerPackageNamed(tx, plugin.name)
     const [installed] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
     // The typed name agrees to every required capability; optional ones as the admin switched them, else as they were
@@ -439,7 +459,7 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
 }
 
 /**
- * Removes an untrusted plugin: its code, its kv and its settings.
+ * Removes an untrusted plugin: its code, its settings and what core keeps for it (its kv, planned notifications…).
  * - Permission: `plugins.manage`. NOT_FOUND for names that are not untrusted plugins.
  * - `confirm` must be the plugin's name (VALIDATION). Audit `plugins.remove`.
  */
@@ -451,12 +471,15 @@ export async function removeUntrustedPlugin(ctx: ServiceContext, name: string, i
     const [row] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
     if (confirm.trim() !== name) throw validation({ key: 'pluginManager.errors.typeNameToConfirm' }, 'Type the plugin\'s name to confirm', [{ path: 'confirm', message: `Type "${name}"` }])
-    // Its kv goes with it (`exportUntrustedPluginData` saves it first, when the admin wants it).
-    const stored = await forgetKv(tx, name)
+    // What core keeps for it goes with it, as an uninstall's does (`registerPluginOwnedData`): its kv
+    // (`exportUntrustedPluginData` saves that first, when the admin wants it), its planned notifications, its jobs…
+    // Installed again under this name, a plugin starts with none of it.
+    const forgotten: Record<string, number> = {}
+    for (const owned of pluginOwnedData()) Object.assign(forgotten, await owned.forget(tx, name))
     await tx.delete(untrustedPlugins).where(eq(untrustedPlugins.name, name))
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
-    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, storedItems: stored } })
+    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the untrusted ${name} plugin`, meta: { version: row.version, ...forgotten } })
   })
   // Stopped in every container's sandbox at once (decision 0003 point 3; decision 0007).
   announce(ctx, 'sandbox', 'removed')
@@ -480,17 +503,33 @@ export async function exportUntrustedPluginData(ctx: ServiceContext, name: strin
  */
 export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'hooks' | 'files' | 'apiUrl' | 'counters' | 'messages' | 'mail'>
 
-/** That the untrusted plugin is installed: NOT_FOUND otherwise, before anything else is looked at. */
-async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
-  const [row] = await db.select({ name: untrustedPlugins.name }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))
-  if (!row) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
+/** Whether the untrusted plugin is installed, and switched on in Postgres (not what this container last read). */
+async function untrustedState(db: DbOrTx, plugin: string): Promise<'missing' | 'off' | 'on'> {
+  const [row] = await db.select({ enabled: pluginsTable.enabled }).from(untrustedPlugins)
+    .leftJoin(pluginsTable, eq(pluginsTable.name, untrustedPlugins.name))
+    .where(eq(untrustedPlugins.name, plugin))
+  return !row ? 'missing' : row.enabled ? 'on' : 'off'
 }
 
 /**
- * The hosts an untrusted plugin may call: those its `network` capability names, while it has it (decision 0008). None
- * otherwise.
+ * That the untrusted plugin is installed (NOT_FOUND) and on (FORBIDDEN, counted for the plugin), before anything else
+ * is looked at: off means unreachable (decision 0007), also while its sandbox has not stopped it yet.
+ */
+async function assertUntrusted(db: DbOrTx, plugin: string): Promise<void> {
+  const state = await untrustedState(db, plugin)
+  if (state === 'missing') throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
+  if (state === 'off') {
+    await countPluginRefusal(db, plugin, 'plugin.off')
+    throw forbidden(`The ${plugin} plugin is switched off`)
+  }
+}
+
+/**
+ * The hosts an untrusted plugin may call: those its `network` capability names, while it has it and is on (decision
+ * 0008). None otherwise.
  */
 export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
+  if (await untrustedState(db, plugin) !== 'on') return []
   const declared = await declaredCapabilities(db, plugin)
   if (declared?.trust !== 'untrusted' || !declared.resolved.network || !await capabilityActive(db, plugin, 'network')) return []
   return hostsOf(declared.resolved)

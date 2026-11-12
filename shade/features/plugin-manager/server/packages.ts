@@ -10,8 +10,8 @@ import { assertCan, assertSignedIn, can } from '../../../kernel/permissions.ts'
 import { capabilitiesBeyond, derivedCapabilities, describeCapabilities, hasCapabilities, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 import { satisfiesVersion } from '../../../kernel/plugins/compat.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
-import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader.ts'
-import { requiredPlugins, requiresRangeProblem } from '../../../kernel/plugins/requires.ts'
+import { installedPlugins } from '../../../kernel/plugins/loader.ts'
+import { requiredPlugins, requirementCycles, requiresRangeProblem } from '../../../kernel/plugins/requires.ts'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type PluginTrust, type TrustApproval } from '../../../kernel/plugins/trust.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -27,6 +27,7 @@ import { pluginApprovals } from './approvals.sql.ts'
 import { instanceRestarts, pluginPackages } from './packages.sql.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
+import { untrustedPlugins } from './untrusted.sql.ts'
 
 /*
  * Server packages of trusted plugins (decision 0007): a server package signed by a trusted key is stored here and
@@ -207,13 +208,20 @@ const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): PluginAdminPlaces
 const newOf = (uses: readonly string[], before: readonly string[]) => uses.filter(use => !before.includes(use))
 
 /**
+ * VALIDATION when an untrusted plugin of `name` is installed: read from `untrusted_plugins`, not from what this process
+ * loaded, so one installed since the last start counts too.
+ */
+export async function assertNoUntrustedNamed(db: DbOrTx, name: string): Promise<void> {
+  const [untrusted] = await db.select({ name: untrustedPlugins.name }).from(untrustedPlugins).where(eq(untrustedPlugins.name, name))
+  if (untrusted) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'name', message: `An untrusted ${name} plugin is installed; remove it first` }])
+}
+
+/**
  * What installing `pkg` would do, for the consent screen: install and approval alike (`signedBy` null for a package an
  * admin approves). VALIDATION when an untrusted plugin of its name is installed or what it builds on doesn't hold.
  */
 export async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null): Promise<PluginPackageSummary> {
-  if (isUntrustedPlugin(pkg.name)) {
-    throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'name', message: `An untrusted ${pkg.name} plugin is installed; remove it first` }])
-  }
+  await assertNoUntrustedNamed(db, pkg.name)
   const [installed] = await db.select({ version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
   const inDevelopment = installedPlugins().some(plugin => plugin.name === pkg.name)
   const capabilities = packageCapabilities(pkg)
@@ -307,6 +315,7 @@ function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForReq
  * - it requires a plugin with a range that isn't within one major version (`*`, `>=1.0.0`, `1.x || 2.x`);
  * - a plugin it requires is not installed, or is of a version outside its range;
  * - an installed plugin requires this one with a range its new version is outside of (an update that would break it);
+ * - with it, plugins would require each other in a cycle;
  * - its own actor would act on another installed plugin's collection that it does not require, or that that plugin
  *   does not share;
  * - an installed plugin's actor acts on a collection of this one that its new version no longer shares (an update
@@ -330,6 +339,10 @@ async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile): Promise<Pick<
   const shares = packageCapabilities(pkg).sharedCollections?.lines ?? []
   const after = new Map(installed)
   after.set(pkg.name, { version: pkg.version, requires: requiredPlugins(pkg), uses, collections: installed.get(pkg.name)?.collections ?? [], shares })
+  // A cycle through this package: the loader would leave every plugin in it out at the next start.
+  for (const cycle of requirementCycles([...after].map(([name, other]) => ({ name, version: other.version, requires: other.requires })))) {
+    if (cycle.includes(pkg.name)) issues.push({ path: 'requires', message: `Plugins ${cycle.map(member => `"${member}"`).join(' → ')} would require each other in a cycle` })
+  }
   for (const [name, other] of installed) {
     if (name === pkg.name || !Object.hasOwn(other.requires, pkg.name)) continue
     const range = other.requires[pkg.name]!

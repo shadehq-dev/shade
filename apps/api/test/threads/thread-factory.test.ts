@@ -69,4 +69,14 @@ describe('nodeThreadFactory', () => {
     const thrown = factory('throw new TypeError(\'boom\')')(spec)
     expect(await thrown.exited).toEqual({ code: 1, error: 'TypeError: boom' })
   })
+
+  it('frees the connection slot when a thread cannot be made, so failed starts never use up the plugin’s 32', async () => {
+    const workerData: Record<string, unknown> = { config: { DATABASE_URL: 'postgres://x' }, plugins: [], packageRoots: [] }
+    const make = nodeThreadFactory({ entry: script('process.exit(0)'), workerData: workerData as never, execArgv: [] })
+    // A function cannot be sent to a thread: the Worker constructor throws (DataCloneError).
+    workerData.unclonable = () => {}
+    for (let i = 0; i < 33; i++) expect(() => make(spec)).toThrow(/could not be cloned/)
+    delete workerData.unclonable
+    expect((await make(spec).exited).code).toBe(0)
+  })
 })

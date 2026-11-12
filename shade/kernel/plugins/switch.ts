@@ -4,7 +4,8 @@
  * AI tools stop, and its collections are hidden.
  *
  * Browser-safe (no imports): the server sets it from the `plugins` table, the admin from `/api/plugins/catalog`.
- * Until it is set, nothing is switched off (tests, scripts).
+ * Until it is set, nothing is switched off (tests, scripts); once set from the catalog, a name it does not know is off,
+ * even when the catalog is empty.
  */
 
 let known: readonly string[] = []
@@ -18,6 +19,15 @@ export function setPluginSwitch(names: readonly string[], enabled: Iterable<stri
   known = [...names]
   on = new Set(enabled)
   switched = known.length > 0
+}
+
+/**
+ * Sets the switch from the instance's catalog (`refreshPluginSwitch`, the admin's switches): set even when the catalog
+ * is empty, so a name it does not know is off then too. Only `setPluginSwitch` with no names resets it.
+ */
+export function setCatalogSwitch(names: readonly string[], enabled: Iterable<string>): void {
+  setPluginSwitch(names, enabled)
+  switched = true
 }
 
 /** The plugins each plugin requires (decision 0009), set by the plugin loader. */

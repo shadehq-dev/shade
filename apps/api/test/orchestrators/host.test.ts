@@ -79,4 +79,14 @@ describe('the host adapter (decision 0024)', () => {
     const odd = fakeHost(() => json(500, { error: { code: 'INTERNAL', message: 'boom' } }))
     await expect(odd.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'boom' })
   })
+
+  it('stops reading an answer past 8 MB, chunked or without a length, as a client service may send one', async () => {
+    const megabytes = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(new Uint8Array(1024 * 1024).fill(32))
+      }
+    })
+    const endless = fakeHost(() => new Response(megabytes, { headers: { 'content-type': 'application/json' } }))
+    await expect(endless.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: expect.stringContaining('too large') })
+  }, 10_000)
 })

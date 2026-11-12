@@ -7,7 +7,6 @@ import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, serviceUnavailable, ShadeError, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
-import { isUntrustedPlugin } from '../../../kernel/plugins/loader.ts'
 import { packageHash } from '../../../kernel/plugins/signing.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -17,7 +16,7 @@ import { ApprovePluginInput, ReauthenticateForApprovalInput, type AdvisoryList, 
 import { SHIPPED_ADVISORIES } from './advisories.ts'
 import { approvalChecks } from './approval-checks.ts'
 import { pluginApprovals, pluginPackagePending } from './approvals.sql.ts'
-import { packageProblems, storePackage, summaryOf, type PluginPackageSummary } from './packages.ts'
+import { assertNoUntrustedNamed, packageProblems, storePackage, summaryOf, type PluginPackageSummary } from './packages.ts'
 import { pluginPackages } from './packages.sql.ts'
 import { refreshPluginSwitch } from './plugins.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
@@ -135,10 +134,10 @@ export async function submitForApproval(ctx: ServiceContext, setting: ApprovalSe
   if (signature?.status === 'trusted') {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'signature', message: `This package is signed with "${signature.key}", a key this instance trusts: install it under Server packages, no approval needed` }])
   }
-  if (isUntrustedPlugin(pkg.name)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'name', message: `An untrusted ${pkg.name} plugin is installed; remove it first` }])
   const hash = packageHash(whole)
   const row = await ctx.db.transaction(async (tx) => {
     await lockPackages(tx)
+    await assertNoUntrustedNamed(tx, pkg.name)
     const values = { version: pkg.version, package: whole, hash, uploadedBy: teamMemberIdOf(ctx), uploadedAt: new Date() }
     const [stored] = await tx.insert(pluginPackagePending).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: pluginPackagePending.name, set: values }).returning()

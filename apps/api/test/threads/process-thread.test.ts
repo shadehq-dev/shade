@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq } from 'drizzle-orm'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { loadPlugins } from '@shadestack/core/plugins'
+import { isPluginOn, loadPlugins, setPluginSwitch } from '@shadestack/core/plugins'
+import { memoryCoordination } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { testConfig } from '../testing/runtime.ts'
@@ -42,10 +43,10 @@ describe.skipIf(!TEST_DATABASE_URL)('runProcessThread', () => {
   })
 
   /** Starts the thread's work; returns what it posted, a way to stop it and its exit code. */
-  function run(process: string) {
+  function run(process: string, messages = memoryCoordination().messages) {
     const posted: ProcessThreadMessage[] = []
     const stop = new AbortController()
-    const exited = runProcessThread(data(process), message => posted.push(message), stop.signal, { db: test.db })
+    const exited = runProcessThread(data(process), message => posted.push(message), stop.signal, { db: test.db, messages })
     return { posted, stop: () => stop.abort(), exited }
   }
 
@@ -79,5 +80,22 @@ describe.skipIf(!TEST_DATABASE_URL)('runProcessThread', () => {
     const missing = run('nothing')
     expect(await missing.exited).toBe(1)
     expect(missing.posted).toEqual([{ type: 'error', error: 'The process-probe plugin has no process named nothing' }])
+  })
+
+  it('follows the plugin switch while it runs, so hooks fired here stop reaching a plugin switched off', async () => {
+    const { messages } = memoryCoordination()
+    const counter = run('counter', messages)
+    try {
+      await until(() => counter.posted.length > 0)
+      expect(isPluginOn('process-probe')).toBe(true)
+      // Switched off in another container: the row changes and the message comes.
+      await test.db.update(tables.plugins).set({ enabled: false })
+      await messages.publish('plugins', { kind: 'switched' })
+      await until(() => !isPluginOn('process-probe'))
+    } finally {
+      counter.stop()
+      await counter.exited
+      setPluginSwitch([], [])
+    }
   })
 })

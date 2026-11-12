@@ -1,5 +1,5 @@
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
-import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { setCatalogSwitch } from '../../../../kernel/plugins/switch.ts'
 
 /**
  * Which plugins are on, in the admin (decision 0007): sets the shared plugin switch, so `useCan` refuses the
@@ -16,7 +16,7 @@ export function usePluginSwitch() {
     if (enabled.value && !force) return
     // The server knows every installed plugin, of every kind: one switch, the same as the server's.
     const switches = await $fetch<{ known: string[], plugins: string[], offFeatures: string[] }>('/api/plugins/catalog/switches')
-    setPluginSwitch(switches.known, switches.plugins)
+    setCatalogSwitch(switches.known, switches.plugins)
     setFeatureSwitch(switches.offFeatures)
     offFeatures.value = switches.offFeatures
     enabled.value = switches.plugins

@@ -444,6 +444,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   settleJob: internal(`${CORE_WORK}: the worker's consumer removes a done job from the outbox (decision 0010 point 19)`),
   startIdempotent: internal(PROTECTION),
   storePackage: internal('stores a checked server package inside the transaction of a service that checked already (installing or approving, decision 0007)'),
+  assertNoUntrustedNamed: internal('whether an untrusted plugin holds a package’s name, read inside a service that checked already (installing, approving or submitting a package, decision 0007)'),
   summaryOf: internal('what installing a checked package would do, read inside a service that checked already (installing or approving, decision 0007)'),
   touchProcessStatus: internal(`${CORE_WORK}: the worker marks its processes' rows as seen`),
   untrustedPluginsVersion: internal(PLUGIN_LOADER),

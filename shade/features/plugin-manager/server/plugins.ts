@@ -12,7 +12,7 @@ import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { pluginsRequiring, requiredPlugins } from '../../../kernel/plugins/requires.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import type { PluginTrust } from '../../../kernel/plugins/trust.ts'
-import { setPluginSwitch } from '../../../kernel/plugins/switch.ts'
+import { setCatalogSwitch } from '../../../kernel/plugins/switch.ts'
 import { openSealed } from '../../../kernel/vault.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
@@ -56,7 +56,7 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
  */
 export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
-  setPluginSwitch(installedPlugins().map(plugin => plugin.name), enabled)
+  setCatalogSwitch(installedPlugins().map(plugin => plugin.name), enabled)
 }
 
 /**

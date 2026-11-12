@@ -1,4 +1,4 @@
-import { ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '@shadestack/core/services'
+import { readCapped, ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '@shadestack/core/services'
 
 /*
  * The adapter `host` (decisions 0002 point 9 and 0024; shade-services plan step H5): SHADE's side of shade-services'
@@ -41,11 +41,12 @@ export function createHostAdapter(options: HostAdapterOptions): ServiceHost {
     }
     if (response.status === 401) throw new ServiceHostError('UNREACHABLE', 'it refused SHADE_SERVICES_TOKEN')
     if (response.status === 204) return undefined as T
-    const length = Number(response.headers.get('content-length') ?? 0)
-    if (length > MAX_ANSWER_BYTES) throw new ServiceHostError('UNREACHABLE', 'its answer is too large')
+    // Counted as it is read, not only by Content-Length: a chunked answer can be as long as it likes.
+    const bytes = await readCapped(response, MAX_ANSWER_BYTES)
+    if (!bytes) throw new ServiceHostError('UNREACHABLE', 'its answer is too large')
     let parsed: unknown
     try {
-      parsed = await response.json()
+      parsed = JSON.parse(new TextDecoder().decode(bytes))
     } catch {
       throw new ServiceHostError('UNREACHABLE', `it answered ${response.status} without JSON: is SHADE_SERVICES_URL shade-services' address?`)
     }

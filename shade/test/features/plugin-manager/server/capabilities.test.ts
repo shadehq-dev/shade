@@ -70,8 +70,11 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
   })
   const bridge = () => ({ db: test.db, vault, hooks: noopHooks }) as never
 
+  /** As the runtime does after an install, with the plugins switched on: the bridge answers only a plugin that is on. */
   async function reload() {
-    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
+    const rows = await listUntrustedPluginRows(test.db)
+    for (const row of rows) await test.db.insert(tables.plugins).values({ name: row.name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
+    setUntrustedPlugins(rows.map(row => untrustedPluginOf(row, noSandbox)))
   }
 
   it('refuses what a skipped capability gives, with the reason, counted for the plugin', async () => {
@@ -180,6 +183,23 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
     await updateUserAccountSettings(as(), { enabled: false })
     expect(await hasCapability(forPlugin(as(), 'guests'), 'users')).toBe(false)
     await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+  })
+
+  it('judges a trusted plugin by the declaration of the version that runs, not by an update waiting for a restart', async () => {
+    const mailer = definePlugin({ name: 'mailer', version: '1.0.0', description: 'Sends email', capabilities: { email: {} } })
+    await loadPlugins([mailer], { db: test.db, migrate: false, pluginsDir: '.' })
+    // Its update, installed and waiting for a restart, declares http instead of email.
+    await test.db.insert(tables.pluginPackages).values({ name: 'mailer', version: '2.0.0', package: { capabilities: { http: { need: 'required', params: {}, lines: ['GET /hello (public)'] } } }, signedBy: 'rg-digital' })
+    try {
+      const running = forPlugin(as(), 'mailer')
+      await expect(requireCapability(running, 'email')).resolves.not.toBeUndefined()
+      await expect(requireCapability(running, 'http')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The mailer plugin does not have the http capability (not declared)' })
+      // The Plugins page and its switches show the version that was agreed to last: the one waiting.
+      expect((await capabilityStates(as(), 'mailer')).capabilities.map(item => item.name)).toEqual(['http'])
+    } finally {
+      await test.db.delete(tables.pluginPackages)
+      await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    }
   })
 
   it('installs readme-cards untrusted with its process capability skipped, and its routes working', async () => {

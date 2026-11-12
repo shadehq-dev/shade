@@ -70,6 +70,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
       if (url.pathname === '/redirect' && redirect) return new Response(null, { status: 302, headers: { location: redirect } })
       const chain = /^\/chain\/(\d+)$/.exec(url.pathname)
       if (chain) return new Response(null, { status: 302, headers: { location: Number(chain[1]) > 0 ? `/chain/${Number(chain[1]) - 1}` : '/ok' } })
+      if (url.pathname === '/refused') throw new TypeError('fetch failed')
       if (url.pathname === '/silent') {
         // Answers nothing until the egress gives up.
         await new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)))
@@ -92,6 +93,17 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     expect(sent.length).toBe(calls)
     // Not a refusal: nothing counted against the plugin.
     expect(await refusals()).toBe(0)
+  })
+
+  it('answers SHADE’s own failure on a call with 503, never as the plugin’s mistake (a 4xx)', async () => {
+    const broken = createBridge({
+      // Postgres away: every query throws.
+      ctx: { db: { select: () => { throw new Error('connection refused') } }, hooks: noopHooks, counters } as never,
+      tokens: () => new Map([['token', 'counter']])
+    })
+    const answer = await broken.request('/rpc', { method: 'POST', headers: { 'x-shade-token': 'token', 'content-type': 'application/json' }, body: JSON.stringify({ method: 'kv.get', params: { key: 'x' } }) })
+    expect(answer.status).toBe(503)
+    expect(await answer.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'SHADE could not answer the call' } })
   })
 
   it('calls a declared host over https', async () => {
@@ -143,7 +155,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     expect(large.status).toBe(422)
     expect(await message(large)).toBe('The answer is larger than 5 MB')
     const silent = await egress('https://api.example.test/silent')
-    expect(await message(silent)).toBe('The request took longer than 10 seconds')
+    // The outside host's failure, not the plugin's: a 5xx, as for a plugin that does not answer.
+    expect(silent.status).toBe(504)
+    expect(await silent.json()).toEqual({ error: { code: 'BAD_GATEWAY', message: 'The request took longer than 10 seconds' } })
+    const refused = await egress('https://api.example.test/refused')
+    expect(refused.status).toBe(502)
+    expect(await refused.json()).toEqual({ error: { code: 'BAD_GATEWAY', message: 'The request failed' } })
     expect(await refusals()).toBe(0)
   }, 20_000)
 

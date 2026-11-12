@@ -420,6 +420,30 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     await removePluginPackage(ctx(), 'shelf')
   })
 
+  it('refuses an update that closes a cycle of requirements, which the next start would leave out whole (decision 0009)', async () => {
+    const declaring = (changes: Partial<PluginPackage>) => signed({ capabilities: {}, uses: [], ...changes })
+    await installPluginPackage(ctx(), declaring({ name: 'loop-b', version: '1.0.0' }), trusting())
+    await installPluginPackage(ctx(), declaring({ name: 'loop-a', version: '1.0.0', requires: { 'loop-b': '^1.0.0' } }), trusting())
+    // loop-a is installed and 1.1.0 fits its range: only the cycle is wrong.
+    await expect(inspectPluginPackage(ctx(), declaring({ name: 'loop-b', version: '1.1.0', requires: { 'loop-a': '^1.0.0' } }))).rejects.toMatchObject({
+      code: 'VALIDATION',
+      issues: [{ path: 'requires', message: expect.stringMatching(/^Plugins "loop-[ab]" → "loop-[ab]" → "loop-[ab]" would require each other in a cycle$/) }]
+    })
+    await removePluginPackage(ctx(), 'loop-a')
+    await removePluginPackage(ctx(), 'loop-b')
+  })
+
+  it('refuses the name of an untrusted plugin installed since this process started (decision 0007)', async () => {
+    // In untrusted_plugins, not yet in this process's catalog: a sandbox upload another container took.
+    await test.db.insert(tables.untrustedPlugins).values({ name: 'dev-probe', version: '1.0.0', code: '', manifest: {} as never })
+    try {
+      await expect(inspectPluginPackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'name', message: 'An untrusted dev-probe plugin is installed; remove it first' }] })
+      await expect(installPluginPackage(ctx(), signed(), trusting())).rejects.toMatchObject({ code: 'VALIDATION' })
+    } finally {
+      await test.db.delete(tables.untrustedPlugins)
+    }
+  })
+
   it('loads at start only what still checks out against the trusted keys', async () => {
     expect((await pluginPackagesForStart(test.db, trustedPluginKeys)).packages.map(item => `${item.name}@${item.version}`)).toEqual(['dev-probe@0.0.2'])
     const later = await pluginPackagesForStart(test.db, [{ name: 'rg-digital', publicKey: other.publicKey }])

@@ -1,5 +1,6 @@
 // Every feature's manifest part, as the API loads them (decision 0004).
 import '../../../../exports/manifest-parts.ts'
+import { desc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -17,6 +18,7 @@ import { probePages, probePosts } from '../../../testing/fixtures/plugins/entry-
 import { getSwitches, listPlugins, refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import {
+  allowedHostsOf,
   checkSandboxPackage,
   exportUntrustedPluginData,
   getUntrustedPluginSettings,
@@ -126,6 +128,12 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
   /** What the API does after a change: the untrusted plugins join the catalog. */
   async function reload() {
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
+    await refreshPluginSwitch(test.db)
+  }
+
+  /** Switched on, settings or not: the bridge answers only a plugin that is on (decision 0007). */
+  async function switchOn(name = 'weather') {
+    await test.db.insert(tables.plugins).values({ name, enabled: true, settings: {} }).onConflictDoUpdate({ target: tables.plugins.name, set: { enabled: true } })
     await refreshPluginSwitch(test.db)
   }
 
@@ -285,6 +293,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
+    await switchOn()
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
     const bridge = { db: test.db, vault, hooks: noopHooks } as never
 
@@ -323,6 +332,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     const routes = [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit: limit, live: 'order:{id}' }]
     await installSandboxPackage(as(), { file: file({ routes, capabilities: declared({ live: {}, notify: { channels: ['email'] } }) }), confirm: 'weather' })
     await reload()
+    await switchOn()
     // Its route says its topic, as a trusted plugin's `live` does.
     const route = installedPlugins().find(plugin => plugin.name === 'weather')!.server!.routes!.find(candidate => candidate.path === '/orders/:id')!
     expect(route.live?.({ params: { id: '42' }, query: {}, headers: {} } as never)).toBe('order:42')
@@ -361,6 +371,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
+    await switchOn()
     const bridge = { db: test.db, vault, hooks: noopHooks, messages: memoryCoordination(manualClock()).messages } as never
     await expect(sandboxCall(bridge, 'weather', 'live.send', { topic: 'order:42' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(sandboxCall(bridge, 'weather', 'notify.admins', { subject: 'Hi', text: 'Hello' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -371,6 +382,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await installSandboxPackage(as(), { file: file({ capabilities: declared({ content: {} }) }), confirm: 'weather' })
     await test.db.insert(tables.plugins).values({ name: 'billing', enabled: true })
     await reload()
+    await switchOn()
     const bridge = { db: test.db, vault, hooks: noopHooks } as never
     expect(await sandboxCall(bridge, 'weather', 'content.read', { path: '/billing/invoices', query: { year: '2026' } })).toEqual({ query: { year: '2026' } })
     // Only under the plugin's prefix: core serves no plugin's path without it.
@@ -385,6 +397,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
+    await switchOn()
     await sandboxCall({ db: test.db } as never, 'weather', 'kv.set', { key: 'k', value: 1 })
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123' } })
     await expect(uninstallPlugin(as(), 'weather', { confirm: 'weather' })).rejects.toMatchObject({ code: 'CONFLICT' })
@@ -394,6 +407,59 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(await test.db.select().from(tables.plugins)).toEqual([])
     await reload()
     expect(installedPlugins().map(plugin => plugin.name)).toEqual(['billing'])
+  })
+
+  it('answers no bridge call of a plugin that is off, though its sandbox has not stopped it yet (decision 0007)', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
+    await reload()
+    const bridge = { db: test.db, vault, hooks: noopHooks } as never
+    await expect(sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The weather plugin is switched off' })
+    await expect(sandboxCall(bridge, 'weather', 'settings.get')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await allowedHostsOf(test.db, 'weather')).toEqual([])
+    const [refused] = await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'weather'))
+    expect(refused).toMatchObject({ lastAction: 'plugin.off' })
+    await switchOn()
+    expect(await sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).toBeNull()
+    expect(await allowedHostsOf(test.db, 'weather')).toEqual(['api.open-meteo.com'])
+  })
+
+  it('refuses the name of a server package installed or waiting for approval, though it runs only after a restart', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    await test.db.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'weather'))
+    try {
+      await test.db.insert(tables.pluginPackages).values({ name: 'weather', version: '2.0.0', package: {}, signedBy: 'rg-digital' })
+      await expect(checkSandboxPackage(as(), file())).rejects.toMatchObject({ code: 'VALIDATION', message: '"weather" is the name of a trusted plugin' })
+      await expect(installSandboxPackage(as(), { file: file(), confirm: 'weather' })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await test.db.delete(tables.pluginPackages)
+      await test.db.insert(tables.pluginPackagePending).values({ name: 'weather', version: '2.0.0', package: {}, hash: 'h' })
+      await expect(installSandboxPackage(as(), { file: file(), confirm: 'weather' })).rejects.toMatchObject({ code: 'VALIDATION' })
+      expect(await test.db.select().from(tables.untrustedPlugins)).toEqual([])
+      expect(await test.db.select().from(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'weather'))).toEqual([])
+    } finally {
+      await test.db.delete(tables.pluginPackages)
+      await test.db.delete(tables.pluginPackagePending)
+    }
+  })
+
+  it('forgets its planned notifications when removed: installed again under its name, none of them is sent (decision 0007)', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    await installSandboxPackage(as(), { file: file({ capabilities: declared({ notify: { channels: ['email'] } }) }), confirm: 'weather' })
+    await reload()
+    await switchOn()
+    await test.db.delete(tables.notifications)
+    await test.db.insert(tables.teamMembers).values({ email: 'ann@example.org', name: 'Ann', role: 'admin' })
+    try {
+      const bridge = { db: test.db, vault, hooks: noopHooks } as never
+      await sandboxCall(bridge, 'weather', 'notify.admins', { subject: 'Storm', text: 'A storm tomorrow', at: new Date(Date.now() + 3600_000).toISOString(), key: 'storm' })
+      expect(await test.db.select().from(tables.notifications)).toHaveLength(1)
+      await removeUntrustedPlugin(as(), 'weather', { confirm: 'weather' })
+      expect(await test.db.select().from(tables.notifications)).toEqual([])
+      const [removed] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.remove')).orderBy(desc(tables.auditLog.createdAt))
+      expect(removed?.meta).toMatchObject({ version: '1.0.0', notifications: 1, kvKeys: 0 })
+    } finally {
+      await test.db.delete(tables.teamMembers)
+    }
   })
 
   it('asks the sandbox for its own health check only when its package says it has one (decision 0010 point 23)', async () => {
