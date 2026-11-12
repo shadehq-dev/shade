@@ -22,10 +22,11 @@ export type ConfirmInstanceExportInput = z.infer<typeof ConfirmInstanceExportInp
 export const InstanceExportInput = z.strictObject({ ticket: z.string().min(1).max(200) })
 export type InstanceExportInput = z.infer<typeof InstanceExportInput>
 
-/** The admin's own second factors, for the dialog. */
+/** The admin's own second factors and whether email is set up, for the dialog. */
 export interface InstanceExportFactors {
   twoFactor: boolean
   passkey: boolean
+  email: boolean
 }
 
 /** One file of the export, as `manifest.json` lists it. */

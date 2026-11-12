@@ -13,6 +13,8 @@ import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/au
 import { runBackup } from '../../../../features/backups/server/backup.ts'
 import { BACKUP_DOWNLOADS_PER_DAY, backupDownloadFactors, confirmBackupDownload, listDownloadableBackups, startBackupDownload } from '../../../../features/backups/server/download.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
+import { providerSettings } from '../../../../features/providers/server/providers.sql.ts'
+import { writeProviderSettings } from '../../../../features/providers/server/settings.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
@@ -29,6 +31,10 @@ import { cookiesOf, totp } from '../../../testing/team-auth.ts'
  */
 
 const PASSWORD = 'a long enough password'
+
+/** Email set up to a host that does not exist (the contexts below send through `mail`, so nothing leaves). */
+const setUpEmail = (db: ServiceContext['db'], ctx: ServiceContext) =>
+  writeProviderSettings(db, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: 'geheim123' })
 
 /** The files of a tar, by name. */
 async function untar(body: AsyncIterable<Uint8Array>): Promise<Record<string, Buffer>> {
@@ -72,7 +78,8 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0040)', () =
     messages: ports.messages,
     counters: ports.counters,
     leases: ports.leases,
-    vault
+    vault,
+    mail: { send: async () => ({}) }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (member: TeamMember) => context({ id: member.id, role: member.role, name: member.name })
@@ -96,6 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0040)', () =
     clock = manualClock(Date.now())
     ports = memoryCoordination(clock)
     bucket = fakeTarget()
+    await setUpEmail(test.db, system())
     ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const cookie = await signInAs('ann@example.com')
     const setup = await startTwoFactor(as(ann), auth, { password: PASSWORD }, cookie)
@@ -124,7 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0040)', () =
     const listed = await listDownloadableBackups(as(ann), source())
     expect(listed.map(backup => backup.id)).toEqual([second.id, first.id])
     expect(listed[0]!.bytes).toBeGreaterThan(second.parts.reduce((total, part) => total + part.bytes, 0))
-    expect(await backupDownloadFactors(as(ann))).toEqual({ twoFactor: true, passkey: false })
+    expect(await backupDownloadFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: true })
 
     const bob = await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     const bobCookie = await signInAs('bob@example.com')
@@ -169,6 +177,16 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0040)', () =
     bucket.objects.set(part, changed)
     const started = await download(manifest.id, await ticketFor(manifest.id))
     await expect(untar(started.body)).rejects.toThrow('does not match its manifest')
+  })
+
+  it('refuses until email is set up, so every admin is always told', async () => {
+    const manifest = await backUp('2026-11-11T03:00:00Z')
+    const ticket = await ticketFor(manifest.id)
+    await test.db.delete(providerSettings)
+    expect(await backupDownloadFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: false })
+    const refused = { code: 'CONFLICT', key: 'backups.errors.emailNotSetUp' }
+    await expect(confirmBackupDownload(as(ann), identity(annCookie), source(), manifest.id, { password: PASSWORD, code: code() })).rejects.toMatchObject(refused)
+    await expect(download(manifest.id, ticket)).rejects.toMatchObject(refused)
   })
 
   it('runs one download at a time, gives the lease back when a stream ends, and allows five a day', async () => {

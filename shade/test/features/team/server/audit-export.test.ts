@@ -11,6 +11,8 @@ import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
 import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { AuditExportFormat, AuditExportQuery } from '../../../../features/audit/shared/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
+import { providerSettings } from '../../../../features/providers/server/providers.sql.ts'
+import { writeProviderSettings } from '../../../../features/providers/server/settings.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
@@ -29,6 +31,10 @@ import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 
 const PASSWORD = 'a long enough password'
 const TODAY = new Date().toISOString().slice(0, 10)
+
+/** Email set up to a host that does not exist (the contexts below send through `mail`, so nothing leaves). */
+const setUpEmail = (db: ServiceContext['db'], ctx: ServiceContext) =>
+  writeProviderSettings(db, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: 'geheim123' })
 
 describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', () => {
   let test: TestDatabase
@@ -53,7 +59,8 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', (
     messages: ports.messages,
     counters: ports.counters,
     leases: ports.leases,
-    vault
+    vault,
+    mail: { send: async () => ({}) }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (member: TeamMember) => context({ id: member.id, role: member.role, name: member.name })
@@ -75,6 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', (
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())
     ports = memoryCoordination(clock)
+    await setUpEmail(test.db, system())
     ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const cookie = await signInAs('ann@example.com')
     const setup = await startTwoFactor(as(ann), auth, { password: PASSWORD }, cookie)
@@ -101,7 +109,7 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', (
   })
 
   it('asks for a second factor that is set up, the right password and days the export takes', async () => {
-    expect(await auditExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, earliest: TODAY })
+    expect(await auditExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: true, earliest: TODAY })
     const bob = await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
     const bobCookie = await signInAs('bob@example.com')
     const query = { from: TODAY, to: TODAY }
@@ -141,6 +149,15 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', (
     // A sign-in still waiting for its second factor is no session to export with.
     const halfway = await signInAs('ann@example.com')
     await expect(startAuditExport(as(ann), identity(halfway), { ticket: await ticketFor() }, { ip: null })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  it('refuses until email is set up, so every admin is always told', async () => {
+    const ticket = await ticketFor()
+    await test.db.delete(providerSettings)
+    expect(await auditExportFactors(as(ann))).toEqual({ twoFactor: true, passkey: false, email: false, earliest: TODAY })
+    const refused = { code: 'CONFLICT', key: 'audit.export.errors.emailNotSetUp' }
+    await expect(ticketFor()).rejects.toMatchObject(refused)
+    await expect(exportWith(ticket)).rejects.toMatchObject(refused)
   })
 
   it('runs one export at a time, gives the lease back when a stream ends or is dropped, and allows ten a day', async () => {

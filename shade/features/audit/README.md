@@ -26,6 +26,8 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
     `confirmAuditExport`: a five-minute ticket for one session, format and filters; `startAuditExport`: the ticket
     taken, a lease `audit.export` for one at a time, ten a day, the file read twice in one `repeatable read` snapshot,
     audited and emailed with its count, size and SHA-256 before the first byte, the body's hash checked at its end).
+    Both refuse with CONFLICT (`audit.export.errors.emailNotSetUp`) until email is set up, so every admin is always told;
+    the factors say `email`.
     Action `audit.export`: the admin role only, in `AUTOMATION_FORBIDDEN_ACTIONS` and `MCP_FORBIDDEN_ACTIONS`; `audit.`
     is already in `PLUGIN_FORBIDDEN_PREFIXES` and the admin-only prefixes of custom roles.
   - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`, which fetches

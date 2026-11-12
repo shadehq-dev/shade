@@ -55,6 +55,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the backup download routes', () => {
     const confirmed = await request('/api/account/two-factor/confirm', { method: 'POST', headers: { ...json, cookie: first }, body: JSON.stringify({ code: code() }) })
     expect(confirmed.status).toBe(200)
     cookies.admin = cookiesOf(confirmed) || first
+    // Email set up (to a host that does not exist): every admin is emailed about it, so it is refused without.
+    const email = await request('/api/email/settings', { method: 'PUT', headers: { ...json, cookie: cookies.admin }, body: JSON.stringify({ driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } }) })
+    expect(email.status).toBe(200)
 
     const target = fakeTarget()
     const key = randomBytes(32)

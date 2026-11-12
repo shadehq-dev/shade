@@ -167,8 +167,9 @@ log. Where the code is: `shade/features/audit/README.md`. Choices the record did
 9. **Limits** as 0040's: a lease `audit.export` (renewed while it streams, given back when the stream ends, fails or
    the browser stops reading), a counter of ten in 24 hours counted at the start, and tries at signing in again limited
    to 5 in 15 minutes per admin, every try counted.
-10. **The email** goes to every active admin in their own language where email is set up, with the format, the days,
-    the count and the SHA-256, and says the file holds personal data.
+10. **The email** goes to every active admin in their own language, with the format, the days, the count and the
+    SHA-256, and says the file holds personal data. The export is refused (CONFLICT) until email is set up, and the
+    dialog says so.
 11. **0040's amendment**: its point 5 no longer says every audit entry keeps a hashed IP; `backups.download` keeps it
     as `ipHash`, as it already did, like a sign-in.
 
@@ -176,3 +177,4 @@ log. Where the code is: `shade/features/audit/README.md`. Choices the record did
 - 11 November 2026: proposed.
 - 11 November 2026: accepted by Dimitri.
 - 11 November 2026: built.
+- 12 November 2026: refused until email is set up, so every admin is always told (Dimitri's review of the As built choices).

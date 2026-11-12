@@ -10,7 +10,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { activeAdmins, confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type TeamAuth } from '../../team/server/index.ts'
-import { BackupDownloadInput, ConfirmBackupDownloadInput, type BackupManifest, type DownloadableBackup } from '../shared/backups.ts'
+import { BackupDownloadInput, ConfirmBackupDownloadInput, type BackupDownloadFactors, type BackupManifest, type DownloadableBackup } from '../shared/backups.ts'
 import { listBackups, readManifest, type RestoreSource } from './restore.ts'
 
 /*
@@ -92,11 +92,16 @@ function downloadSize(manifest: BackupManifest, manifestBytes: number): number {
   return tarSize([new TextEncoder().encode(downloadReadme(manifest)).length, manifestBytes, ...manifest.parts.map(part => part.bytes)])
 }
 
-/** The admin's own second factors, for the dialog. Permission: `backups.download`. */
-export async function backupDownloadFactors(ctx: ServiceContext): Promise<{ twoFactor: boolean, passkey: boolean }> {
+/** The admin's own second factors and whether email is set up, for the dialog. Permission: `backups.download`. */
+export async function backupDownloadFactors(ctx: ServiceContext): Promise<BackupDownloadFactors> {
   assertCan(ctx.actor, 'backups.download')
   assertSignedIn(ctx.actor)
-  return secondFactorsOf(ctx.db, ctx.actor.id)
+  return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db) }
+}
+
+/** A download is refused until email is set up, so every admin is always told (decision 0040 point 5). */
+async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
+  if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'backups.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when a backup is downloaded')
 }
 
 /** A passkey challenge for signing in again, with its cookie. Permission: `backups.download`. */
@@ -108,13 +113,14 @@ export async function backupDownloadPasskeyOptions(ctx: ServiceContext, identity
 
 /**
  * Signing in again before a download: the password and a two-factor code or a passkey (decision 0040 point 2).
- * - Permission: `backups.download`. FORBIDDEN without a second factor set up; NOT_FOUND for a backup that is not a
+ * - Permission: `backups.download`. CONFLICT until email is set up; FORBIDDEN without a second factor set up; NOT_FOUND for a backup that is not a
  *   good one in the bucket; RATE_LIMITED after 5 tries in 15 minutes; VALIDATION for a wrong password or factor.
  * - Returns a ticket for five minutes, bound to this admin, this session and this backup, used once.
  */
 export async function confirmBackupDownload(ctx: ServiceContext, identity: DownloadIdentity, maybe: RestoreSource | null, id: string, input: ConfirmBackupDownloadInput): Promise<{ ticket: string, expiresAt: string }> {
   assertCan(ctx.actor, 'backups.download')
   assertSignedIn(ctx.actor)
+  await assertEmailSetUp(ctx)
   const source = bucket(maybe)
   const { password, code, passkey } = parseInput(ConfirmBackupDownloadInput, input)
   if (!ctx.cache) throw new Error('confirmBackupDownload needs the cache port on the context')
@@ -158,7 +164,7 @@ export interface BackupDownload {
 
 /**
  * Starts a download (decision 0040 points 3 to 6).
- * - Permission: `backups.download`; FORBIDDEN unless `ticket` was given to this admin, in this session, for this
+ * - Permission: `backups.download`; CONFLICT until email is set up; FORBIDDEN unless `ticket` was given to this admin, in this session, for this
  *   backup, less than five minutes ago (it is used up either way); CONFLICT while another download runs; RATE_LIMITED
  *   past five in 24 hours.
  * - Audited (`backups.download`: the backup, its size and the IP as a keyed hash) and emailed to every admin before
@@ -169,6 +175,7 @@ export interface BackupDownload {
 export async function startBackupDownload(ctx: ServiceContext, identity: DownloadIdentity, maybe: RestoreSource | null, id: string, input: BackupDownloadInput, request: { ip: string | null }): Promise<BackupDownload> {
   assertCan(ctx.actor, 'backups.download')
   assertSignedIn(ctx.actor)
+  await assertEmailSetUp(ctx)
   const source = bucket(maybe)
   const { ticket } = parseInput(BackupDownloadInput, input)
   if (!ctx.cache || !ctx.leases) throw new Error('startBackupDownload needs the cache and leases ports on the context')

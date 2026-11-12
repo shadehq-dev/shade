@@ -48,6 +48,8 @@
       "loading": "Laden…",
       "needsSecondFactor": "Voor het exporteren van de auditlog is tweestapsverificatie of een passkey nodig. Stel er eerst een in op je accountpagina.",
       "accountPage": "Accountpagina",
+      "needsEmail": "Stel e-mail in voordat je de auditlog exporteert: elke beheerder krijgt een e-mail over elke export.",
+      "emailPage": "E-mail openen",
       "reauthenticate": "Opnieuw aanmelden",
       "password": "Wachtwoord",
       "code": "Code voor tweestapsverificatie",
@@ -64,6 +66,7 @@
       "close": "Sluiten",
       "errors": {
         "needsSecondFactor": "Stel tweestapsverificatie of een passkey in op je accountpagina voordat je de auditlog exporteert",
+        "emailNotSetUp": "Stel eerst e-mail in: elke beheerder krijgt een e-mail als de auditlog wordt geëxporteerd",
         "confirmationLapsed": "Meld je opnieuw aan om te exporteren: die bevestiging is gebruikt, verlopen of hoort bij een andere sessie",
         "running": "Er loopt al een export van de auditlog. Probeer het opnieuw als die klaar is.",
         "perDay": "De auditlog kan hoogstens {count} keer per dag worden geëxporteerd. Probeer het morgen opnieuw.",

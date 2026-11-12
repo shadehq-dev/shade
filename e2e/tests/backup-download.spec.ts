@@ -1,4 +1,5 @@
 import { expectAccessible } from '../a11y.ts'
+import { setUpEmail, tearDownEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
@@ -18,11 +19,16 @@ const OVERVIEW = {
   runs: []
 }
 
+// Email is set up only by the tests that need it; back to not set up after each, failed or not (email.spec.ts expects it).
+test.afterEach(async ({ page }) => {
+  await tearDownEmail(page.request)
+})
+
 test('an admin downloads a backup after signing in again, with the key never in the admin', async ({ page }) => {
   const posted: Record<string, unknown>[] = []
   await page.route('**/api/backups', route => route.request().method() === 'GET' ? route.fulfill({ json: OVERVIEW }) : route.fallback())
   await page.route('**/api/backups/downloads', route => route.fulfill({ json: [{ id: ID, createdAt: '2026-11-11T03:00:00.000Z', reason: 'schedule', bytes: 3_150_000 }] }))
-  await page.route('**/api/backups/download/factors', route => route.fulfill({ json: { twoFactor: true, passkey: false } }))
+  await page.route('**/api/backups/download/factors', route => route.fulfill({ json: { twoFactor: true, passkey: false, email: true } }))
   await page.route(`**/api/backups/${ID}/download/confirm`, async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>
     posted.push(body)
@@ -68,7 +74,23 @@ test('an admin downloads a backup after signing in again, with the key never in 
   await expect(page.locator('body')).not.toContainText('SHADE_BACKUP_KEY=')
 })
 
+test('without email set up, the dialog says so and offers no way to confirm', async ({ page }) => {
+  await page.route('**/api/backups', route => route.request().method() === 'GET' ? route.fulfill({ json: OVERVIEW }) : route.fallback())
+  await page.route('**/api/backups/downloads', route => route.fulfill({ json: [{ id: ID, createdAt: '2026-11-11T03:00:00.000Z', reason: 'schedule', bytes: 3_150_000 }] }))
+  await page.route('**/api/backups/download/factors', route => route.fulfill({ json: { twoFactor: true, passkey: false, email: false } }))
+
+  await page.goto('/settings')
+  await page.getByTestId('backups-downloads').getByRole('button', { name: /Download the backup of/ }).click()
+  const notice = page.getByTestId('backup-download-email-first')
+  await expect(notice).toContainText('Set up email before you download a backup')
+  await expect(notice.getByRole('link', { name: 'Open Email' })).toHaveAttribute('href', '/email')
+  await expect(page.getByTestId('backup-download-confirm')).toHaveCount(0)
+  await expect(page.getByTestId('backup-download-password')).toHaveCount(0)
+  await expectAccessible(page)
+})
+
 test('the server refuses downloads without a bucket, and to anyone but admins', async ({ page, browser }) => {
+  await setUpEmail(page.request)
   expect((await page.request.get('/api/backups/downloads')).status()).toBe(404)
   expect((await page.request.post(`/api/backups/${ID}/download`, { form: { ticket: 'made-up' } })).status()).toBe(404)
 

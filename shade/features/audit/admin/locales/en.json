@@ -48,6 +48,8 @@
       "loading": "Loading…",
       "needsSecondFactor": "Exporting the audit log needs two-factor or a passkey. Set one up on your account page first.",
       "accountPage": "Account page",
+      "needsEmail": "Set up email before you export the audit log: every admin is emailed about each export.",
+      "emailPage": "Open Email",
       "reauthenticate": "Sign in again",
       "password": "Password",
       "code": "Two-factor code",
@@ -64,6 +66,7 @@
       "close": "Close",
       "errors": {
         "needsSecondFactor": "Set up two-factor or a passkey on your account page before you export the audit log",
+        "emailNotSetUp": "Set up email first: every admin is emailed when the audit log is exported",
         "confirmationLapsed": "Sign in again to export: that confirmation was used, has expired, or is for another session",
         "running": "Another export of the audit log is running. Try again when it is done.",
         "perDay": "The audit log can be exported at most {count} times a day. Try again tomorrow.",

@@ -113,7 +113,8 @@ Every point, in one pull request. No migration: the limits are in Redis, the rec
    `backups: download`), so the browser shows the download as failed.
 4. **The key** is in no answer and in no screen; the dialog and the README say who has it.
 5. **Seen by every admin**: audited before the first byte (`backups.download`, with the size and `ipHash`, the vault's
-   keyed hash), and emailed to every active admin in their own language, with the site's name, where email is set up.
+   keyed hash), and emailed to every active admin in their own language, with the site's name. The download is refused
+   (CONFLICT) until email is set up, and the dialog says so.
 6. **Limits**: a lease `backups.download` (renewed while it streams, given back when the stream ends, fails or the
    browser stops reading) and a counter of five in 24 hours, counted at the start.
 7. **`restore --from <file>`** (`check --from` too): `apps/api/src/console/tar-source.ts` reads the `.tar` as a read-only
@@ -128,3 +129,4 @@ the test instance has no bucket; the stream itself is tested through the API wit
 - 11 November 2026: proposed and accepted by Dimitri.
 - 11 November 2026: built.
 - 11 November 2026: point 5 amended by 0046: the IP is kept as a keyed hash in this entry, not in every audit entry.
+- 12 November 2026: refused until email is set up, so every admin is always told (Dimitri's review of the As built choices).

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expectAccessible } from '../a11y.ts'
+import { setUpEmail, tearDownEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
@@ -13,11 +14,16 @@ import { expect, test } from '../test.ts'
 const FILE = Buffer.from('\uFEFFid,createdAt,actorId,actorName,actorPlugin,via,action,targetType,targetId,summary,meta\r\n')
 const SHA256 = createHash('sha256').update(FILE).digest('hex')
 
+// Email is set up only by the tests that need it; back to not set up after each, failed or not (email.spec.ts expects it).
+test.afterEach(async ({ page }) => {
+  await tearDownEmail(page.request)
+})
+
 test('an admin exports the audit log with the screen\'s filters after signing in again, and sees the file\'s hash', async ({ page }) => {
   const posted: Record<string, unknown>[] = []
   let ticket = ''
   let sha256 = 'not-the-hash'
-  await page.route('**/api/audit/export/factors', route => route.fulfill({ json: { twoFactor: true, passkey: false, earliest: '2026-01-01' } }))
+  await page.route('**/api/audit/export/factors', route => route.fulfill({ json: { twoFactor: true, passkey: false, email: true, earliest: '2026-01-01' } }))
   await page.route('**/api/audit/export/confirm', async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>
     posted.push(body)
@@ -73,7 +79,8 @@ test('an admin exports the audit log with the screen\'s filters after signing in
 })
 
 test('the server asks admins to sign in again, and refuses anyone else', async ({ page, browser }) => {
-  // The test admin has no second factor: signing in again is refused before the password is tried.
+  // Email is set up, which an export needs first; the test admin has no second factor: signing in again is refused before the password is tried.
+  await setUpEmail(page.request)
   const confirm = await page.request.post('/api/audit/export/confirm', { data: { password: 'wrong', code: '123456', format: 'csv', query: { from: '2026-11-01', to: '2026-11-01' } } })
   expect(confirm.status()).toBe(403)
   expect((await page.request.post('/api/audit/export', { data: { ticket: 'made-up' } })).status()).toBe(403)
