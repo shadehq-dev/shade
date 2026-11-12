@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/bootstrap/app.ts'
 import { addressProblem, loadConfig } from '../src/config.ts'
 import { TEST_ENV, testRuntime } from './testing/runtime.ts'
@@ -22,6 +22,12 @@ const passkeyParty = async (env: Record<string, string>) => {
   const plugin = (await runtime(env).auth).options.plugins?.find(each => each.id === 'passkey') as { options?: { rpID?: string, origin?: string } } | undefined
   return { rpID: plugin?.options?.rpID, origin: plugin?.options?.origin }
 }
+
+// Better Auth is imported when its first instance is made (core's auth-loader.ts): about two seconds alone, past the
+// first case's 5 under load. Once, here, with the time an import that slow needs while other checks run.
+beforeAll(async () => {
+  await runtime().auth
+}, 30_000)
 
 afterEach(() => {
   vi.restoreAllMocks()
