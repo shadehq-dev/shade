@@ -30,7 +30,7 @@ How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/
 - `shade/features/live/server/sockets.ts`: the manifest part's types (`PluginSocket`, `SocketMessage`, `SocketConnection`,
   `SocketRequest`), `SOCKET_LIMITS` and `SOCKET_CLOSE` (the close codes), `socketProblems` and `socketLines` (the load check and
   the consent's lines), `matchSocket`, `socketEnvelope` and `sendSocketMessage` (a message to a topic's connections in every
-  container, on the channel `socket:<plugin>:<topic>`, whose messages carry `data`). `manifest.ts` registers the part
+  container, on the channel `socket:<plugin>:<topic>`, whose messages carry `data`; in a transaction once it commits). `manifest.ts` registers the part
   `sockets` (no `untrusted`: refused for untrusted plugins) beside the capability. No Node import.
 - `apps/api/src/http/controllers/sockets.ts`: `socketUpgrade`, the checks before a connection opens, answered inside the
   API's own app: 204 and an admission, or the refusal's ordinary answer.

@@ -50,6 +50,8 @@
     "errors": {
       "refundAtMost": "At most {cents} cents can still be refunded",
       "startFailed": "The payment could not be started: {reason}",
+      "keyOtherAmount": "This idempotency key was used for another amount: use a new key",
+      "keyFinished": "The payment of this idempotency key has finished: start a new one with a new key",
       "invalidWebhook": "Invalid webhook",
       "refundPaidOnly": "Only paid payments can be refunded",
       "notFound": "Payment not found",

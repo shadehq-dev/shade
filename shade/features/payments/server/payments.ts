@@ -1,5 +1,5 @@
 import { breakerUnavailable, openBreakerIn } from '../../../kernel/breaker.ts'
-import { and, count, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../kernel/common.ts'
 import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
@@ -73,15 +73,21 @@ function toPayment(row: Row): Payment {
 
 // ─── settings ────────────────────────────────────────────────────────────────────────────────────
 
-async function stored(db: DbOrTx): Promise<PaymentSettingsView> {
+/** The settings as stored, without counting payments: what every checkout, webhook and refund asks. */
+async function stored(db: DbOrTx): Promise<Omit<PaymentSettingsView, 'needKey'>> {
   const { settings, secrets } = await readProviderSettings(db, PROVIDER)
   const parsed = PaymentSettings.safeParse(settings)
   const mode = secrets.mollieApiKey && (settings.mode === 'live' || settings.mode === 'test') ? settings.mode : null
+  return { settings: parsed.success ? parsed.data : null, secrets: { mollieApiKey: !!secrets.mollieApiKey }, mode, configured: parsed.success && !!secrets.mollieApiKey }
+}
+
+/** The payments that still need the stored key (open, pending, or paid with something left to refund): the settings screen's. */
+async function needingKey(db: DbOrTx): Promise<number> {
   const [needKey] = await db.select({ value: count() }).from(paymentsTable).where(or(
     inArray(paymentsTable.status, ['open', 'pending']),
     and(eq(paymentsTable.status, 'paid'), lt(paymentsTable.refundedCents, paymentsTable.amountCents))
   ))
-  return { settings: parsed.success ? parsed.data : null, secrets: { mollieApiKey: !!secrets.mollieApiKey }, mode, configured: parsed.success && !!secrets.mollieApiKey, needKey: needKey?.value ?? 0 }
+  return needKey?.value ?? 0
 }
 
 /** True when payments can be taken (plugins needing payments check it for "needs setup"). */
@@ -94,7 +100,7 @@ registerProviderSetup({ name: PROVIDER, configured: isPaymentsConfigured })
 /** The payment settings, without the API key. Permission: `settings.read`. */
 export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSettingsView> {
   assertCan(ctx.actor, 'settings.read')
-  return stored(ctx.db)
+  return { ...await stored(ctx.db), needKey: await needingKey(ctx.db) }
 }
 
 /**
@@ -141,8 +147,10 @@ async function callingPlugin(ctx: ServiceContext): Promise<string> {
 /**
  * Starts a hosted checkout for the calling plugin. No permission check: plugins call it for visitors after their own
  * checks.
- * - CONFLICT when payments are not set up, or the provider refuses (the payment is then marked failed).
- * - The same `idempotencyKey` (per plugin) returns the payment already started instead of a second one.
+ * - CONFLICT when payments are not set up, or the provider refuses (the payment is then marked failed, unless another
+ *   start with the same key got a checkout meanwhile: that one is given back).
+ * - The same `idempotencyKey` (per plugin) returns the payment already started instead of a second one while it can
+ *   still be paid (open or pending); CONFLICT for a finished one, or for another amount under the same key.
  * - The provider's webhook is `<apiUrl>/api/v1/user/payments/webhook`.
  */
 export async function createCheckout(ctx: ServiceContext, input: z.input<typeof CheckoutInput>): Promise<{ paymentId: string, checkoutUrl: string }> {
@@ -152,7 +160,12 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
   if (!ctx.apiUrl) throw conflict({ key: 'payments.errors.needsApiUrl' }, 'Payments need SHADE\'s address (SHADE_API_URL)')
   const [existing] = await ctx.db.select().from(paymentsTable)
     .where(and(eq(paymentsTable.source, source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey)))
-  if (existing?.checkoutUrl) return { paymentId: existing.id, checkoutUrl: existing.checkoutUrl }
+  if (existing) {
+    if (existing.amountCents !== parsed.amountCents) throw conflict({ key: 'payments.errors.keyOtherAmount' }, 'This idempotency key was used for another amount: use a new key')
+    const live = livingCheckout(existing)
+    if (live) return live
+    if (existing.checkoutUrl) throw conflict({ key: 'payments.errors.keyFinished' }, 'The payment of this idempotency key has finished: start a new one with a new key')
+  }
 
   // Two requests with the same key at once: one insert wins, the other takes its row. Both go on to Mollie with the
   // same idempotency key, so Mollie makes one payment.
@@ -180,16 +193,27 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
       ...(parsed.locale ? { locale: parsed.locale } : {}),
       idempotencyKey: `${source}:${parsed.idempotencyKey}`
     })
-    await ctx.db.update(paymentsTable).set({ providerPaymentId: created.providerPaymentId, checkoutUrl: created.checkoutUrl, status: 'open' }).where(eq(paymentsTable.id, row.id))
+    // Open only where a start may still put it (`PAYMENT_TRANSITIONS`): never over a status a webhook set meanwhile.
+    await ctx.db.update(paymentsTable).set({ providerPaymentId: created.providerPaymentId, checkoutUrl: created.checkoutUrl, status: 'open' })
+      .where(and(eq(paymentsTable.id, row.id), or(isNull(paymentsTable.providerPaymentId), eq(paymentsTable.status, 'open'))))
     return { paymentId: row.id, checkoutUrl: created.checkoutUrl }
   } catch (error) {
     // Mollie's breaker is open (decision 0047 point 7): nothing reached it, so the payment is not failed and the same
     // idempotency key starts it once the provider is back.
     const open = openBreakerIn(error)
     if (open) throw breakerUnavailable(open, { message: 'Payments are not available just now. Try again in a few minutes.', key: 'payments.errors.unavailable' })
-    await ctx.db.update(paymentsTable).set({ status: 'failed' }).where(eq(paymentsTable.id, row.id))
+    // Another start with the same key got a checkout meanwhile: that one stands, and is given back.
+    const [now] = await ctx.db.select().from(paymentsTable).where(eq(paymentsTable.id, row.id))
+    const live = now ? livingCheckout(now) : null
+    if (live) return live
+    await ctx.db.update(paymentsTable).set({ status: 'failed' }).where(and(eq(paymentsTable.id, row.id), isNull(paymentsTable.checkoutUrl)))
     throw conflict({ key: 'payments.errors.startFailed', params: { reason: error instanceof Error ? error.message : String(error) } }, `The payment could not be started: ${error instanceof Error ? error.message : String(error)}`)
   }
+}
+
+/** The checkout of a payment that can still be paid (open or pending), or null. */
+function livingCheckout(row: typeof paymentsTable.$inferSelect): { paymentId: string, checkoutUrl: string } | null {
+  return row.checkoutUrl && (row.status === 'open' || row.status === 'pending') ? { paymentId: row.id, checkoutUrl: row.checkoutUrl } : null
 }
 
 // ─── webhook ─────────────────────────────────────────────────────────────────────────────────────
@@ -243,12 +267,29 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
     return changed!
   })
   if (!updated) return
+  await deliverStatus(ctx, updated)
+}
 
-  if (updated.handledStatus === updated.status) return
-  const handler = handlers.get(updated.source)
-  if (!handler || !isPluginOn(updated.source)) return
-  await handler(asPlugin(ctx, updated.source), toPayment(updated))
-  await ctx.db.update(paymentsTable).set({ handledStatus: updated.status }).where(eq(paymentsTable.id, updated.id))
+/**
+ * Tells the plugin a status it has not heard yet, once: the status is claimed (`handled_status`) before the handler
+ * runs, so webhooks and a switch-on handled together never call it twice for one status. When the handler throws,
+ * the claim is given back and the error goes on: the status stays due. False when there was nothing to tell.
+ */
+async function deliverStatus(ctx: ServiceContext, row: typeof paymentsTable.$inferSelect): Promise<boolean> {
+  const handler = handlers.get(row.source)
+  if (!handler || !isPluginOn(row.source)) return false
+  const [claimed] = await ctx.db.update(paymentsTable).set({ handledStatus: row.status })
+    .where(and(eq(paymentsTable.id, row.id), eq(paymentsTable.status, row.status), sql`${paymentsTable.handledStatus} is distinct from ${row.status}`))
+    .returning({ id: paymentsTable.id })
+  if (!claimed) return false
+  try {
+    await handler(asPlugin(ctx, row.source), toPayment(row))
+  } catch (error) {
+    await ctx.db.update(paymentsTable).set({ handledStatus: row.handledStatus })
+      .where(and(eq(paymentsTable.id, row.id), eq(paymentsTable.handledStatus, row.status)))
+    throw error
+  }
+  return true
 }
 
 /**
@@ -265,9 +306,7 @@ export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: 
   let delivered = 0
   for (const row of due) {
     try {
-      await handler(asPlugin(ctx, source), toPayment(row))
-      await ctx.db.update(paymentsTable).set({ handledStatus: row.status }).where(eq(paymentsTable.id, row.id))
-      delivered++
+      if (await deliverStatus(ctx, row)) delivered++
     } catch (error) {
       log.error(`the ${row.status} status of payment ${row.id} could not be passed to ${source}`, { error })
     }

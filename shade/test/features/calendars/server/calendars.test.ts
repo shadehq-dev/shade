@@ -79,6 +79,12 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
   it('creates a plugin\'s calendar once, closed until it gets hours', async () => {
     const first = await ensureCalendar(ctx(), 'default', 'Afspraken')
     expect((await ensureCalendar(ctx(), 'default', 'Afspraken')).id).toBe(first.id)
+    // Keys, names and references are checked like every other input (codebase review F6).
+    for (const [key, name] of [['', 'Afspraken'], ['Has Spaces', 'Afspraken'], ['x'.repeat(65), 'Afspraken'], ['default', ''], ['default', 'n'.repeat(201)]]) {
+      await expect(ensureCalendar(ctx(), key!, name!)).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
+    await expect(reserveSlot(ctx(), { calendarId: first.id, start: new Date().toISOString(), reference: '' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(reserveSlot(ctx(), { calendarId: first.id, start: new Date().toISOString(), reference: 'r'.repeat(201) })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await availableSlots(ctx(), first.id, { from: '2026-10-12', to: '2026-10-20' }, now)).toEqual([])
     await expect(updateCalendar(ctx(), first.id, { week: [[{ from: '11:00', to: '09:00' }], [], [], [], [], [], []] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })

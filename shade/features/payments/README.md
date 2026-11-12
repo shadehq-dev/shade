@@ -11,8 +11,8 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
   `UpdatePaymentSettingsInput`, `MollieApiKey`, `RefundInput`, `PaymentListQuery`).
 - `PAYMENT_TRANSITIONS` (`server/payments.ts`): the moves a status may make; `paid` is final (a refund is `refunded_cents`), a finished payment never reopens. The webhook locks the payment row before it asks the provider.
 - `shade/features/payments/server/payments.ts`: `getPaymentSettings`, `updatePaymentSettings`,
-  `isPaymentsConfigured`, `createCheckout`, `handlePaymentWebhook`, `listPayments`, `getPaymentById`,
-  `refundPayment`, `registerPaymentHandler`.
+  `isPaymentsConfigured`, `createCheckout`, `handlePaymentWebhook`, `deliverMissedPaymentStatuses`, `listPayments`,
+  `getPaymentById`, `cancelPayment`, `refundPayment`, `registerPaymentHandler`, `unregisterPaymentHandler`.
 - `shade/features/payments/server/providers/types.ts`: the `PaymentProvider` interface (`createPayment`,
   `getPayment`, `refund`, `parseWebhook`), so Stripe or others can be added.
 - `shade/features/payments/server/providers/mollie.ts`: Mollie API v2 over `fetch`, no SDK, each call through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`),
@@ -78,13 +78,18 @@ Facts the guide used to give, kept here for developers.
   Mollie calls `POST /api/v1/user/payments/webhook` with the form body `id=tr_…`, everything else in the request is
   ignored, the payment is fetched from Mollie again, its status stored and the plugin told.
 - Statuses `open`, `pending`, `paid`, `failed`, `canceled`, `expired`; Mollie's `authorized` counts as `pending`, an
-  unknown Mollie status is an error; the service does not restrict transitions. Amounts are integer cents everywhere (1
+  unknown Mollie status is an error, also in an answer to a cancel. A status moves only as `PAYMENT_TRANSITIONS`
+  allows: `paid` is final; `failed`, `canceled` and `expired` move only to `paid`. Amounts are integer cents everywhere (1
   to 100,000,000); currency always EUR; conversion to and from Mollie's `"12.34"` strings uses integer math.
 - `createCheckout` input: the plugin's name from its context is stored as the payment's `source`; `reference` max 200,
   `description` 1-255, `redirectUrl` a URL, `idempotencyKey` 8-200 characters. Same plugin and `idempotencyKey` returns
   the payment already started (unique index on both columns; two requests at the same moment both get the one row); the
   key is sent to Mollie as `<source>:<key>`; a retry after a failure before a checkout URL was stored reuses the
-  payment row. The shop uses `order:<order id>` as key and its checkout route requires the visitor's `Idempotency-Key`
+  payment row. The key gives its checkout back only while the payment can be paid (open or pending); CONFLICT for a
+  finished one, or for another amount. A start sets `open` only on a row no webhook moved on, and marks a failure only
+  when no other start with the key got a checkout meanwhile (that checkout is given back instead). Whether payments
+  are set up is read from the settings alone; the payments that still need the key are counted for the settings
+  screen only. The shop uses `order:<order id>` as key and its checkout route requires the visitor's `Idempotency-Key`
   header on top.
 - Refunds: the payment row stays locked from the check until the refund is recorded, so concurrent refunds of one
   payment wait for each other. Before refunding and on every webhook the service reads Mollie's `amountRefunded` and

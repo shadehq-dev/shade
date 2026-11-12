@@ -34,3 +34,21 @@ test('filters payments, and removes the key', async ({ page }) => {
   await expect(page.getByTestId('payments-mode')).toHaveText('Not set up')
   expect((await (await page.request.get('/api/payments/settings')).json()).secrets).toEqual({ mollieApiKey: false })
 })
+
+test('says the settings could not be loaded instead of "not set up", and loads them again (codebase review F6)', async ({ page }) => {
+  let fail = true
+  await page.route('**/api/payments/settings', route => (fail ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
+  await page.goto('/payments')
+  const alert = page.getByRole('alert').filter({ hasText: 'This could not be loaded.' })
+  await expect(alert).toBeVisible()
+  // Nothing claims payments are not set up, and no key can be typed over what may be stored.
+  await expect(page.getByTestId('payments-mode')).toHaveCount(0)
+  await expect(page.getByLabel('API key')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+  fail = false
+  await alert.getByRole('button', { name: 'Try again' }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(page.getByLabel('API key')).toBeVisible()
+  await expect(page.getByTestId('payments-mode')).toBeVisible()
+})

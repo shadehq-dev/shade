@@ -1,11 +1,12 @@
 import * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden, serviceUnavailable, validation } from '../../../kernel/errors.ts'
 import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { LIVE_TOPIC, routeAuthKind, routeUserAbility, type PluginRequest, type PluginUser, type ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { matchPath, rateLimitProblems } from '../../../kernel/plugins/loader.ts'
 import type { ShadeChannel } from '../../../kernel/ports.ts'
 import { abilityRef, isPlainObject, userRoleAbilities, userRolesOf } from '../../../kernel/plugins/user-roles.ts'
+import { recordError } from '../../errors/server/index.ts'
 
 /**
  * Two-way connections with visitors (decision 0031): a trusted plugin's manifest part `sockets` declares WebSocket
@@ -156,17 +157,29 @@ export function socketEnvelope(type: string, data?: unknown): string {
  * to a room, or to one user (`user:<id>`). Only from the plugin's own context, with the `live` capability; the message
  * is JSON of at most 64 KB. Nothing says who is listening: topics are the plugin's, and each connection was let in by
  * the plugin's own `topics`. Redis being away fails with UNAVAILABLE, since a message lost is not asked for again.
+ * In the change's transaction (`inTransaction`) it goes once that commits, as a live update does (decision 0031): a
+ * message carries its data, so visitors never see a change that rolls back. Without Redis it fails before the change;
+ * a publish that fails after the commit is in the error log, and the change stays.
  */
 export async function sendSocketMessage(ctx: ServiceContext, topic: string, type: string, data?: unknown): Promise<void> {
   const plugin = pluginOf(ctx, () => forbidden({ key: 'live.errors.pluginsOwn' }, 'Live updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   if (!LIVE_TOPIC.test(topic)) throw validation({ key: 'live.errors.topic' }, 'A live topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a live topic', key: 'live.errors.notATopic' }])
   const text = socketEnvelope(type, data)
   await requireCapability(ctx, 'live')
-  try {
-    await ctx.messages!.publish(socketChannel(plugin, topic), { kind: 'message', data: text })
-  } catch {
-    throw serviceUnavailable({ key: 'live.errors.socketsUnavailable' }, 'Two-way connections are not available just now')
-  }
+  const messages = ctx.messages
+  const unavailable = () => serviceUnavailable({ key: 'live.errors.socketsUnavailable' }, 'Two-way connections are not available just now')
+  if (!messages) throw unavailable()
+  // On no transaction the step runs within `afterCommit`, and its failure is the caller's; after a commit, it is logged.
+  let atOnce = true
+  await afterCommit(ctx, async () => {
+    try {
+      await messages.publish(socketChannel(plugin, topic), { kind: 'message', data: text })
+    } catch (error) {
+      if (atOnce) throw unavailable()
+      await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: 'socket', error }).catch(() => null)
+    }
+  })
+  atOnce = false
 }
 
 /** A plugin's socket for `path` (as visitors write it under the plugin's name), with its `:params`; null for none. */

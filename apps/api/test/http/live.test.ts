@@ -9,7 +9,7 @@ import { createApp } from '../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { baseContext } from '../../src/http/context.ts'
-import { LIVE_STREAMS_PER_IP } from '../../src/http/live.ts'
+import { endLiveStreams, LIVE_STREAMS_PER_IP, openStreamEndings, streamLifetime } from '../../src/http/live.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 const SITE = 'https://www.example.test'
@@ -148,6 +148,20 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
     await Promise.all([again, ...open.slice(1)].map(response => response.body!.cancel()))
   })
 
+  it('opens no more streams for one address than allowed when they all come at once (codebase review F6)', async () => {
+    // Subscribing takes a moment, as with a real Redis: every open waits there at the same time.
+    const subscribe = redis.ports.messages.subscribe.bind(redis.ports.messages)
+    redis.ports.messages.subscribe = async (...args) => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      return subscribe(...args)
+    }
+    const { api } = app()
+    const all = await Promise.all(Array.from({ length: LIVE_STREAMS_PER_IP + 3 }, () => stream(api, '/note?id=n1', '203.0.113.90')))
+    expect(all.filter(response => response.status === 200)).toHaveLength(LIVE_STREAMS_PER_IP)
+    expect(all.filter(response => response.status === 429)).toHaveLength(3)
+    await Promise.all(all.filter(response => response.status === 200).map(response => response.body!.cancel()))
+  })
+
   it('sends only a plugin\'s own topics, from its own context, with a topic of the allowed letters', async () => {
     const { ctx, core } = app()
     const heard: string[] = []
@@ -158,5 +172,29 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
     await expect(sendLiveUpdate(ctx, 'note n1')).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(sendLiveUpdate(ctx, 'x'.repeat(201))).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(sendLiveUpdate(core, 'note:n1')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+})
+
+describe('the lifetime of a live stream', () => {
+  it('forgets its ending whichever way it ends: time up, page gone or container stopping (codebase review F6)', async () => {
+    const before = openStreamEndings()
+    await streamLifetime(() => {}, async () => {}, 5)
+    expect(openStreamEndings()).toBe(before)
+
+    let leave!: () => void
+    const gone = streamLifetime((listener) => {
+      leave = listener
+    }, async () => {}, 60_000)
+    expect(openStreamEndings()).toBe(before + 1)
+    leave()
+    await gone
+    expect(openStreamEndings()).toBe(before)
+
+    const told: string[] = []
+    const stopping = streamLifetime(() => {}, async () => void told.push('reconnect'), 60_000)
+    endLiveStreams()
+    await stopping
+    expect(told).toEqual(['reconnect'])
+    expect(openStreamEndings()).toBe(before)
   })
 })

@@ -58,6 +58,11 @@ describe('Mollie', () => {
     expect(await createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: mollie.fetch }).cancel!('tr_abc123')).toEqual({ status: 'canceled' })
   })
 
+  it('never takes a status it does not know as canceled (codebase review F6)', async () => {
+    const mollie = fakeMollie({ 'DELETE /payments/tr_abc123': { body: { status: 'something-new', amount: { currency: 'EUR', value: '25.50' } } } })
+    await expect(createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: mollie.fetch }).cancel!('tr_abc123')).rejects.toThrow(/something-new/)
+  })
+
   it('reads how much Mollie has refunded', async () => {
     const mollie = fakeMollie({ 'GET /payments/tr_abc123': { body: { status: 'paid', amount: { currency: 'EUR', value: '25.50' }, amountRefunded: { currency: 'EUR', value: '10.00' } } } })
     expect(await createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: mollie.fetch }).getPayment('tr_abc123')).toMatchObject({ status: 'paid', refundedCents: 1000 })
