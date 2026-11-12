@@ -1,6 +1,6 @@
 import { openBreakerIn } from '../../../kernel/breaker.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../../../kernel/log-context.ts'
 import { currentTraceParent, span } from '../../../kernel/trace.ts'
@@ -20,20 +20,25 @@ import { queueOutbox } from './queue.sql.ts'
  *   `queue_outbox`); after the commit, `announceJobs` wakes the worker's relay.
  * - Later work (decision 0026): a job may wait until `runAt`, in Postgres, and Redis only ever holds what is due. A job
  *   with a `key` is the only one waiting with that key in its queue: the same key again replaces it (a moved reminder),
- *   and `cancelJob` takes it back.
- * - The relay (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) adds each job that is due
- *   to the queue (Redis) under its outbox id, so a job added twice runs once while the first is in flight, and marks it
- *   sent. A job sent but not done after `OUTBOX_RESEND_MS` is added again: Redis lost it (it keeps no data, decision
- *   0003).
- * - The kernel's `QueueConsumer` runs them; a job done or given up is marked finished with its data cleared
- *   (`settleJob`), and kept for its retention period, 7 days by default (`kept-data.ts`).
+ *   and `cancelJob` takes it back. A job already sent that was replaced or taken back is skipped at its next try.
+ * - The relay (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) marks each job that is
+ *   due sent, then adds it to the queue (Redis) under its outbox id, so a job added twice runs once while the first is
+ *   in flight. A job sent but not done after `OUTBOX_RESEND_MS` is added again, in case Redis lost it (it keeps no
+ *   data, decision 0003); one still in flight holds its dedupe key, so that adds nothing. It sends only the jobs of
+ *   queues defined in this process; a plugin's jobs go when it is uninstalled (`plugin-jobs.ts`).
+ * - The kernel's `QueueConsumer` runs them; each try first checks that the job's row still waits (`stillWaiting`). A job
+ *   done or given up is marked finished with its data cleared (`settleJob`), and kept for its retention period, 7 days
+ *   by default (`kept-data.ts`).
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
  * - A queue can belong to a core feature (`feature`, decision 0032 point 5). While an admin has it switched off, its jobs
  *   are neither sent nor claimed: they wait (never dropped) and run when the feature is on again.
- * - Core's queues only: plugins get theirs with the first plugin that needs one.
+ * - Plugins' jobs are queues too, `plugin:<plugin>:<job>` (`plugin-jobs.ts`, decision 0026 point 4).
  */
 
-/** A job sent to the queue but not done after this long is sent again. Past any queue's retries. */
+/**
+ * A job sent to the queue but not done after this long is sent again, in case Redis lost it. A job still in flight
+ * (retried or postponed, however long) holds its dedupe key, so the queue keeps it as one job.
+ */
 export const OUTBOX_RESEND_MS = 60 * 60_000
 /** How often the relay looks without being woken. */
 export const OUTBOX_RELAY_EVERY_MS = 5_000
@@ -97,9 +102,29 @@ export function consumedQueues(contextFor: (queue: string) => ServiceContext, op
     backoffMs: options.backoffMs ?? definition.backoffMs,
     timeoutMs: definition.timeoutMs,
     ...(definition.feature ? { feature: definition.feature } : {}),
-    handle: (job, signal) => inRequestOf(job, 'job', id => definition.handle(withRequestId(contextFor(definition.name), id), payloadOf(job).data as never, { attempt: job.attempt, last: job.attempt > definition.retries, signal })),
-    giveUp: (job, error) => inRequestOf(job, 'job give-up', id => definition.giveUp(withRequestId(contextFor(definition.name), id), payloadOf(job).data as never, error))
+    handle: async (job, signal) => {
+      const ctx = contextFor(definition.name)
+      if (!await stillWaiting(ctx.db, job)) return
+      await inRequestOf(job, 'job', id => definition.handle(withRequestId(ctx, id), payloadOf(job).data as never, { attempt: job.attempt, last: job.attempt > definition.retries, signal }))
+    },
+    giveUp: async (job, error) => {
+      const ctx = contextFor(definition.name)
+      if (!await stillWaiting(ctx.db, job)) return
+      await inRequestOf(job, 'job give-up', id => definition.giveUp(withRequestId(ctx, id), payloadOf(job).data as never, error))
+    }
   }))
+}
+
+/**
+ * Whether a job's outbox row still waits for it: not taken back (`cancelJob`), replaced by a job with its key
+ * (`enqueue`) or already finished (recorded, then not acked). Otherwise the copy in the queue is skipped: acked as done,
+ * its row left as it is.
+ */
+async function stillWaiting(db: DbOrTx, job: QueuedJob): Promise<boolean> {
+  const { outbox } = payloadOf(job)
+  if (typeof outbox !== 'string') return true
+  const [row] = await db.select({ id: queueOutbox.id }).from(queueOutbox).where(and(eq(queueOutbox.id, outbox), isNull(queueOutbox.finishedAt))).limit(1)
+  return !!row
 }
 
 /** When a job runs and what it replaces (decision 0026). */
@@ -116,28 +141,39 @@ const waitingWithKey = sql`${queueOutbox.finishedAt} is null and ${queueOutbox.k
 /**
  * Writes a job of `queue` with `data`, in the transaction of the change that asks for it (`tx`): it exists exactly
  * when the change commits. With `runAt` it waits until then; with `key` it replaces the job waiting under that key,
- * which runs again from the start (a job already in flight for it may still run once: handlers check their record; its
- * row is finished as `replaced`, so it ends apart from the new one).
+ * which runs again from the start (a job already sent for it has its row finished as `replaced`, so it ends apart from
+ * the new one: its next try is skipped, though a try running now still ends, so handlers check their record).
  * Call `announceJobs` after the commit, so the worker sends a job that is due at once. Its outbox id.
  */
 export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T, options: EnqueueOptions = {}): Promise<string> {
   // The request that asks (the async context; a schedule run has an id of its own) travels with the job (decision 0033 point 1).
   const values = { queue: queue.name, payload: data as object, runAt: options.runAt ?? new Date(), key: options.key ?? null, causedBy: currentRequestId() ?? null, traceParent: currentTraceParent() ?? null }
-  if (options.key !== undefined) {
+  if (options.key === undefined) {
+    const [row] = await tx.insert(queueOutbox).values(values).returning({ id: queueOutbox.id })
+    return row!.id
+  }
+  // Twice at most: the relay may mark the waiting job sent between the two statements. The second time it can't: the
+  // job waiting is then this one, not committed yet.
+  for (let round = 0; round < 2; round++) {
     // A job of this key already sent may still be running: its row is finished as replaced, so the new job gets a row
-    // of its own, which that job's ending (`finish`) can't mark done (state machines audit, S1).
+    // of its own, which that job's ending (`finish`) can't mark done (state machines audit, S1), and its copy in the
+    // queue is skipped at its next try (`stillWaiting`).
     await tx.update(queueOutbox).set({ finishedAt: new Date(), outcome: 'replaced', payload: {} })
       .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, options.key), isNull(queueOutbox.finishedAt), isNotNull(queueOutbox.sentAt)))
+    // Only a job not sent yet takes the new data; a sent one keeps the data it was sent with.
+    const [row] = await tx.insert(queueOutbox).values(values)
+      .onConflictDoUpdate({ target: [queueOutbox.queue, queueOutbox.key], targetWhere: waitingWithKey, set: { payload: values.payload, runAt: values.runAt, causedBy: values.causedBy, traceParent: values.traceParent }, setWhere: isNull(queueOutbox.sentAt) })
+      .returning({ id: queueOutbox.id })
+    if (row) return row.id
   }
-  const insert = tx.insert(queueOutbox).values(values)
-  const [row] = await (options.key === undefined
-    ? insert
-    : insert.onConflictDoUpdate({ target: [queueOutbox.queue, queueOutbox.key], targetWhere: waitingWithKey, set: { payload: values.payload, runAt: values.runAt, causedBy: values.causedBy, traceParent: values.traceParent, sentAt: null } })
-  ).returning({ id: queueOutbox.id })
-  return row!.id
+  throw new Error(`The job "${options.key}" of ${queue.name} was sent again while it was being replaced`)
 }
 
-/** Takes back the job waiting under `key` in `queue` (decision 0026); whether there was one. One that ran stays finished. */
+/**
+ * Takes back the job waiting under `key` in `queue` (decision 0026); whether there was one. One already sent is taken
+ * back too: its copy in the queue is skipped at its next try (`stillWaiting`), though a try running now still ends.
+ * One that ran stays finished.
+ */
 export async function cancelJob(tx: DbOrTx, queue: { name: string }, key: string): Promise<boolean> {
   const removed = await tx.delete(queueOutbox)
     .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, key), isNull(queueOutbox.finishedAt)))
@@ -159,19 +195,33 @@ export function announceJobs(ctx: Pick<ServiceContext, 'messages'>): void {
 
 /**
  * Sends the outbox's jobs that are due (`runAt` passed) to the queue, and the sent ones not done after
- * `OUTBOX_RESEND_MS` again, each under its outbox id (one job while it is in flight), then marks them sent. How many it
- * sent.
+ * `OUTBOX_RESEND_MS` again, each under its outbox id (one job while it is in flight). Each is marked sent first, with
+ * its data read in the same step, so a job replaced meanwhile (`enqueue` with its key) gets a row of its own instead
+ * of being marked sent with data that never went. How many it sent.
  */
 export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()): Promise<number> {
+  // Only the queues defined here: a removed plugin's jobs would never be claimed. The jobs of a feature an admin
+  // switched off stay in the outbox, unsent and kept, until it is on again (decision 0032 point 5).
+  const sendable = queues.entries().filter(([, definition]) => !definition.feature || isFeatureOn(definition.feature)).map(([name]) => name)
+  if (!sendable.length) return 0
   const unsent = or(isNull(queueOutbox.sentAt), lt(queueOutbox.sentAt, new Date(now.getTime() - OUTBOX_RESEND_MS)))
-  // The jobs of a feature an admin switched off stay in the outbox, unsent and kept, until it is on again (decision 0032 point 5).
-  const paused = queues.entries().filter(([, definition]) => definition.feature && !isFeatureOn(definition.feature)).map(([name]) => name)
-  const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now), unsent, paused.length ? notInArray(queueOutbox.queue, paused) : undefined)
-  const rows = await db.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt).limit(RELAY_BATCH)
-  for (const row of rows) {
-    await queue.add(row.queue, { outbox: row.id, data: row.payload, causedBy: row.causedBy, traceParent: row.traceParent } satisfies JobPayload, { dedupeKey: row.id })
-    // Only if no other relay marked it meanwhile; added twice, the dedupe key ran it once anyway.
-    await db.update(queueOutbox).set({ sentAt: now }).where(and(eq(queueOutbox.id, row.id), row.sentAt ? eq(queueOutbox.sentAt, row.sentAt) : isNull(queueOutbox.sentAt)))
+  const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now), unsent, inArray(queueOutbox.queue, sendable))
+  // Another relay (a second worker) skips the rows this one holds, and `enqueue` waits for them.
+  const rows = await db.transaction(async (tx) => {
+    const found = await tx.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt).limit(RELAY_BATCH).for('update', { skipLocked: true })
+    if (found.length) await tx.update(queueOutbox).set({ sentAt: now }).where(inArray(queueOutbox.id, found.map(row => row.id)))
+    return found
+  })
+  for (const [at, row] of rows.entries()) {
+    try {
+      await queue.add(row.queue, { outbox: row.id, data: row.payload, causedBy: row.causedBy, traceParent: row.traceParent } satisfies JobPayload, { dedupeKey: row.id })
+    } catch (error) {
+      // Redis is away: the jobs not added are marked as they were, so the next round sends them, not an hour later.
+      for (const left of rows.slice(at)) {
+        await db.update(queueOutbox).set({ sentAt: left.sentAt }).where(and(eq(queueOutbox.id, left.id), eq(queueOutbox.sentAt, now)))
+      }
+      throw error
+    }
   }
   return rows.length
 }

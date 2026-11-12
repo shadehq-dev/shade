@@ -220,6 +220,68 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect((await test.db.select().from(tables.queueOutbox)).find(row => row.id === sent!.id)).toMatchObject({ outcome: 'replaced', payload: {} })
   })
 
+  it('sends a job moved while the relay sends it with its new data: the relay never marks data it did not send', async () => {
+    const ports = memoryCoordination(manualClock())
+    await enqueue(test.db, probe, { text: 'at nine' }, { key: 'reminder:1' })
+    // The reminder is moved while the relay is between reading the row and marking it sent.
+    const queue = { ...ports.queue, add: async (...args: Parameters<typeof ports.queue.add>) => {
+      const id = await ports.queue.add(...args)
+      await enqueue(test.db, probe, { text: 'at ten' }, { key: 'reminder:1' })
+      return id
+    } }
+    expect(await relayOutbox(test.db, queue)).toBe(1)
+    // The moved job waits to be sent; the one sent before ends as replaced, apart from it.
+    expect((await test.db.select().from(tables.queueOutbox)).filter(row => !row.finishedAt)).toMatchObject([{ payload: { text: 'at ten' }, sentAt: null }])
+    expect(await relayOutbox(test.db, ports.queue)).toBe(1)
+    const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', onSettled: job => settleJob(test.db, job), onError: () => {} })
+    consumer.start(consumedQueues(() => ctx()).filter(queue => queue.name === 'test.probe'))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await consumer.stop()
+    // The copy of 'at nine' already in the queue is skipped: its row was replaced.
+    expect(seen).toEqual(['at ten'])
+  })
+
+  it('skips a job cancelled after it was sent, when its next try comes', async () => {
+    const clock = manualClock()
+    const ports = memoryCoordination(clock)
+    await enqueue(test.db, probe, { text: 'reminder' }, { key: 'reminder:1' })
+    expect(await relayOutbox(test.db, ports.queue)).toBe(1)
+    expect(await cancelJob(test.db, probe, 'reminder:1')).toBe(true)
+    const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', clock, onSettled: job => settleJob(test.db, job), onError: () => {} })
+    consumer.start(consumedQueues(() => ctx()).filter(queue => queue.name === 'test.probe'))
+    await clock.advance(0)
+    await consumer.stop()
+    expect(seen).toEqual([])
+    expect(await ports.queue.depth('test.probe')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+    expect(await test.db.select().from(tables.queueOutbox)).toEqual([])
+  })
+
+  it('never sends the jobs of a queue no longer defined (a removed plugin\'s): they wait, unsent', async () => {
+    const ports = memoryCoordination(manualClock())
+    await test.db.insert(tables.queueOutbox).values({ queue: 'plugin:gone:sync', payload: {} })
+    expect(await relayOutbox(test.db, ports.queue)).toBe(0)
+    expect(await ports.queue.depth('plugin:gone:sync')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+    expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ sentAt: null, finishedAt: null }])
+  })
+
+  it('sends no second copy of a job in flight for more than a day (postponed by an open breaker, then retried)', async () => {
+    const clock = manualClock()
+    const ports = memoryCoordination(clock)
+    const hours = (n: number) => n * 3600_000
+    const start = Date.now()
+    await enqueue(test.db, probe, { text: 'patient' })
+    expect(await relayOutbox(test.db, ports.queue, new Date(start))).toBe(1)
+    for (const [step, at] of [['postpone', 20], ['retry', 40], ['postpone', 60]] as const) {
+      const [job] = await ports.queue.claim('test.probe', 'w1', { max: 1, visibilityMs: 60_000 })
+      expect(job).toBeDefined()
+      await ports.queue[step]('test.probe', job!, hours(20))
+      await clock.advance(hours(20))
+      // The hourly resend finds it sent long ago and not finished: still one job, as its dedupe key holds.
+      expect(await relayOutbox(test.db, ports.queue, new Date(start + hours(at)))).toBe(1)
+      expect(await ports.queue.depth('test.probe')).toEqual({ ready: 0, delayed: 1, claimed: 0 })
+    }
+  })
+
   it('purges finished jobs after 7 days, never waiting ones (decision 0026)', async () => {
     await enqueue(test.db, probe, { text: 'old' })
     await runQueuedJobs(ctx())
@@ -243,10 +305,12 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     consumer.start(consumedQueues(() => ctx()).filter(queue => queue.name === 'test.asked'))
     await clock.advance(0)
     await consumer.stop()
-    expect(requests.slice(0, 2)).toEqual([{ inContext: 'req-queued', onCtx: 'req-queued' }, { inContext: 'req-failing', onCtx: 'req-failing' }])
+    // The three run at once (the queue's concurrency), in any order.
+    const [own, ...fromRequests] = [...requests].sort((a, b) => Number(a.inContext?.startsWith('req-')) - Number(b.inContext?.startsWith('req-')) || String(b.inContext).localeCompare(String(a.inContext)))
+    expect(fromRequests).toEqual([{ inContext: 'req-queued', onCtx: 'req-queued' }, { inContext: 'req-failing', onCtx: 'req-failing' }])
     // A job nobody asked for gets an id of its own.
-    expect(requests[2]!.inContext).toMatch(/^[0-9a-f-]{36}$/)
-    expect(requests[2]!.onCtx).toBe(requests[2]!.inContext)
+    expect(own!.inContext).toMatch(/^[0-9a-f-]{36}$/)
+    expect(own!.onCtx).toBe(own!.inContext)
     // The error log of the job that gave up knows the request that queued it.
     expect(await test.db.select({ requestId: tables.errorLog.requestId }).from(tables.errorLog)).toEqual([{ requestId: 'req-failing' }])
   })

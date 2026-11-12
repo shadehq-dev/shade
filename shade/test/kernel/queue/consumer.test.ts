@@ -230,6 +230,51 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     expect(stopped).toBe(true)
   })
 
+  it('acks a job only once it is recorded: one whose record failed comes back, never acked and forgotten', async () => {
+    let failSettle = 1
+    const { clock, ports, handled, settled, errors, queue } = setup()
+    const consumer = new QueueConsumer({
+      queue: ports.queue,
+      consumer: 'w1',
+      clock,
+      onSettled: async (job) => {
+        if (failSettle-- > 0) throw new Error('Postgres went away')
+        settled.push(job)
+      },
+      onError: (_name, error) => void errors.push(error)
+    })
+    await ports.queue.add('test.jobs', { n: 1 })
+    consumer.start([queue])
+    await clock.advance(0)
+    expect(handled).toEqual([{ n: 1 }])
+    expect(errors).toEqual([new Error('Postgres went away')])
+    // Still claimed: the record of it is not written, so it is not acked either.
+    expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 0, delayed: 0, claimed: 1 })
+    // Its claim runs out: it comes back as a next try, and this time it is recorded and acked.
+    await clock.advance(QUEUE_VISIBILITY_MS + QUEUE_POLL_MS)
+    expect(settled).toMatchObject([{ payload: { n: 1 }, attempt: 2 }])
+    expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+    await consumer.stop()
+  })
+
+  it('gives up a job claimed again past its last try without running it: its tries stopped the worker', async () => {
+    const gaveUp: unknown[] = []
+    const { clock, ports, handled, settled, queue, consumer } = setup({ retries: 1, giveUp: async (_job, error) => void gaveUp.push(error) })
+    await ports.queue.add('test.jobs', { n: 1 })
+    // Two workers died with it: claimed twice, never acked.
+    for (const worker of ['w0', 'w9']) {
+      expect(await ports.queue.claim('test.jobs', worker, { max: 1, visibilityMs: QUEUE_VISIBILITY_MS })).toHaveLength(1)
+      await clock.advance(QUEUE_VISIBILITY_MS)
+    }
+    consumer.start([queue])
+    await clock.advance(0)
+    expect(handled).toEqual([])
+    expect(gaveUp).toEqual([new Error('It stopped its worker on its last try')])
+    expect(settled).toMatchObject([{ attempt: 3 }])
+    expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+    await consumer.stop()
+  })
+
   it('refuses a queue whose try lasts as long as a claim', () => {
     const { queue, consumer } = setup({ timeoutMs: QUEUE_VISIBILITY_MS })
     expect(() => consumer.start([queue])).toThrow(/longer than a claim lasts/)

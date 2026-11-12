@@ -3,6 +3,7 @@ import { Redis } from 'ioredis'
 import { afterAll, describe, expect, it } from 'vitest'
 // The contract is core's test code (it imports vitest), so it is not in the package's entry points.
 import { coordinationContract } from '../../../../shade/kernel/coordination/contract.ts'
+import { DEDUPE_TTL_MS } from '@shadestack/core/services'
 import { checkRedis } from '../../src/bootstrap/start.ts'
 import { createRedisPorts } from '../../src/redis/driver.ts'
 
@@ -43,6 +44,9 @@ coordinationContract('the Redis driver', () => {
       expect(ids).toHaveLength(1)
       await admin.call('CLIENT', 'KILL', 'ID', ids[0]!)
     },
+    // Every key of this case gone, as a Valkey restart without persistence leaves it (deploy/compose.yml). Only this
+    // case's keys: a FLUSHDB would take those of the test files running beside it on this test slot's database.
+    restart: () => removeKeys(prefix),
     async close() {
       await redis.close()
       await removeKeys(prefix)
@@ -90,6 +94,27 @@ describe('the Redis driver', () => {
       expect(heard).toEqual([{ kind: 'message', data: '{"type":"said"}' }])
     } finally {
       await redis.close()
+    }
+  })
+
+  it('keeps a job\'s dedupe key for as long as the job is retried or postponed, so the outbox never sends a second copy', async () => {
+    const prefix = `shade-test-${randomUUID()}:`
+    const redis = createRedisPorts(url, { prefix })
+    const dedupe = `${prefix}queue:q:dedupe:outbox-1`
+    try {
+      const { queue } = redis.ports
+      const id = await queue.add('q', { n: 1 }, { dedupeKey: 'outbox-1' })
+      for (const step of ['retry', 'postpone'] as const) {
+        const [job] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+        // Nearly a day in flight: its key would expire within the second.
+        await admin.pexpire(dedupe, 1_000)
+        await queue[step]('q', job!, 0)
+        expect(await admin.pttl(dedupe)).toBeGreaterThan(DEDUPE_TTL_MS - 60_000)
+        expect(await queue.add('q', { n: 2 }, { dedupeKey: 'outbox-1' })).toBe(id)
+      }
+    } finally {
+      await redis.close()
+      await removeKeys(prefix)
     }
   })
 

@@ -13,7 +13,8 @@ coordinationContract('the memory ports', () => {
   return {
     ports,
     wait: ms => clock.advance(ms),
-    reconnect: async () => ports.reconnect()
+    reconnect: async () => ports.reconnect(),
+    restart: async () => ports.restart()
   }
 })
 

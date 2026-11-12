@@ -18,6 +18,8 @@ export interface CoordinationHarness {
   wait(ms: number): Promise<void>
   /** Drops the connection messages arrive on, as a network failure would, and lets it come back. */
   reconnect(): Promise<void>
+  /** As if Redis restarted and kept nothing (the deploy template's Valkey keeps no data on disk): every key is gone. */
+  restart(): Promise<void>
   /** Closes connections and removes what the case stored. */
   close?(): Promise<void>
 }
@@ -109,6 +111,15 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(Number.isInteger(c.token)).toBe(true)
     }))
 
+    it('raises the fencing token past every earlier one after Redis restarted and kept nothing', run(async ({ ports: { leases }, restart }) => {
+      const a = (await leases.acquire('fenced', TTL, 'a'))!
+      await a.release()
+      await restart()
+      const b = (await leases.acquire('fenced', TTL, 'b'))!
+      expect(b.token).toBeGreaterThan(a.token)
+      expect(Number.isSafeInteger(b.token)).toBe(true)
+    }))
+
     it('aborts lost when a renewal fails', run(async ({ ports: { leases }, wait }) => {
       const a = (await leases.acquire('lost', TTL, 'a'))!
       await wait(TTL * 1.5)
@@ -175,9 +186,37 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(await queue.claim('q', 'c2', { max: 1, visibilityMs: TTL })).toEqual([])
       await wait(TTL * 1.5)
       const [again] = await queue.claim('q', 'c2', { max: 1, visibilityMs: TTL })
-      expect(again).toMatchObject({ id, attempt: 1 })
+      expect(again).toMatchObject({ id, attempt: 2 })
       await queue.ack('q', id)
       expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+    }))
+
+    it('counts a claim that ran out as a try: a job that stops its worker each time ends', run(async ({ ports: { queue }, wait }) => {
+      const id = await queue.add('q', { n: 1 })
+      expect(await queue.claim('q', 'c1', { max: 1, visibilityMs: TTL })).toMatchObject([{ id, attempt: 1 }])
+      await wait(TTL * 1.5)
+      expect(await queue.claim('q', 'c2', { max: 1, visibilityMs: TTL })).toMatchObject([{ id, attempt: 2 }])
+      await wait(TTL * 1.5)
+      const [again] = await queue.claim('q', 'c1', { max: 1, visibilityMs: TTL })
+      expect(again).toMatchObject({ id, attempt: 3, payload: { n: 1 } })
+      // A retry counts on from there.
+      await queue.retry('q', again!, 0)
+      expect(await queue.claim('q', 'c1', { max: 1, visibilityMs: TTL })).toMatchObject([{ id, attempt: 4 }])
+    }))
+
+    it('keeps working after Redis restarted and kept nothing', run(async ({ ports: { queue }, restart }) => {
+      await queue.add('q', { n: 1 })
+      expect(await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })).toHaveLength(1)
+      await restart()
+      // The job claimed before is gone with Redis (the outbox sends it again); a job added now runs.
+      const id = await queue.add('q', { n: 2 })
+      expect(await queue.depth('q')).toEqual({ ready: 1, delayed: 0, claimed: 0 })
+      expect(await queue.claim('q', 'c1', { max: 5, visibilityMs: 60_000 })).toMatchObject([{ id, payload: { n: 2 } }])
+      await queue.ack('q', id)
+      expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 0, claimed: 0 })
+      // A queue never added to since is claimed from too.
+      await restart()
+      expect(await queue.claim('q', 'c1', { max: 5, visibilityMs: 60_000 })).toEqual([])
     }))
 
     it('holds a delayed job until it is due, and retries with the attempt raised', run(async ({ ports: { queue }, wait }) => {

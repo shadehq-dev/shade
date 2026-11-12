@@ -53,7 +53,7 @@ describe.skipIf(!TEST_DATABASE_URL)('"Back up now" (decision 0035, step 3)', () 
 
   it('has the worker take the backup as the system under the scheduled backup\'s lease, and wait while that lease is held', async () => {
     const queue = consumedQueues(() => context(system)).find(item => item.name === 'backups.manual')!
-    const job = { id: '1', queue: 'backups.manual', payload: { outbox: 'x', data: {} }, attempt: 1, enqueuedAt: 0 }
+    const job = { id: '1', queue: 'backups.manual', payload: { data: {} }, attempt: 1, enqueuedAt: 0 }
     const ran: (string | null)[] = []
     let finish: () => void = () => {}
     provideManualBackup(async (ctx) => {

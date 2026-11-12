@@ -7,6 +7,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
+import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { cancelPluginJob, enqueueJob, failedJobsOf } from '../../../../features/queue/server/plugin-jobs.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
@@ -84,6 +85,18 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins\' jobs (decision 0026)', () => {
     setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     await runQueuedJobs(ctx(), 2)
     expect(ran).toMatchObject([{ data: { order: 'D-4' }, attempt: 2 }])
+  })
+
+  it('forgets a plugin\'s jobs not finished when it is uninstalled, so none waits for a queue that is gone', async () => {
+    await enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'E-5' })
+    await runQueuedJobs(ctx(), 1)
+    await enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'F-6' }, { runAt: new Date(Date.now() + 3600_000) })
+    await enqueueJob(asPlugin(ctx(), 'shop'), 'invoice', { order: 'G-7' })
+    await test.db.insert(tables.queueOutbox).values({ queue: 'plugin:shopping:sync', payload: {} })
+    const jobs = pluginOwnedData().find(owned => owned.key === 'jobs')!
+    expect(await jobs.forget(test.db, 'shop')).toEqual({ queuedJobs: 2 })
+    // The finished one stays for its retention (the health card counts it); another plugin's jobs stay.
+    expect((await test.db.select().from(tables.queueOutbox)).map(row => [row.queue, row.outcome]).sort()).toEqual([['plugin:shop:invoice', 'done'], ['plugin:shopping:sync', null]])
   })
 
   it('refuses core\'s own contexts, a plugin without the capability, and a job the manifest does not have', async () => {

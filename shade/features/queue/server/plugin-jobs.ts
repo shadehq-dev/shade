@@ -1,4 +1,5 @@
-import { and, count, eq, gte, like } from 'drizzle-orm'
+import { and, count, eq, gte, isNull, like } from 'drizzle-orm'
+import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { afterCommit, asPlugin, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { forbidden, notFound } from '../../../kernel/errors.ts'
@@ -118,6 +119,15 @@ export async function enqueueJob<T>(ctx: ServiceContext, name: string, data: T, 
 export async function cancelPluginJob(ctx: ServiceContext, name: string, key: string): Promise<boolean> {
   return cancelJob(ctx.db, await ownJob(ctx, name), key)
 }
+
+// A plugin's jobs not finished go when it is uninstalled: its queues are gone, so the relay would never send them and
+// they would count against the instance's queued-jobs limit for good. Its finished ones stay for their retention period.
+registerPluginOwnedData({
+  key: 'jobs',
+  forget: async (tx, plugin) => ({
+    queuedJobs: (await tx.delete(queueOutbox).where(and(like(queueOutbox.queue, `${pluginJobQueue(plugin, '')}%`), isNull(queueOutbox.finishedAt))).returning({ id: queueOutbox.id })).length
+  })
+})
 
 /** How many of a plugin's jobs gave up since `since`: its health card (decision 0010 point 23). */
 export async function failedJobsOf(db: DbOrTx, plugin: string, since: Date): Promise<number> {

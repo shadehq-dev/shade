@@ -19,7 +19,7 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
     const stream = key('queue', queue)
     return { stream, delayed: `${stream}:delayed`, claimed: `${stream}:claimed`, dedupe: (dedupeKey: string) => `${stream}:dedupe:${dedupeKey}` }
   }
-  /** Makes the stream and its group once per process (reading from the start, so nothing added before is missed). */
+  /** Makes the stream and its group, once per process while Redis keeps them (reading from the start, so nothing added before is missed). */
   async function ensureGroup(stream: string): Promise<void> {
     if (groups.has(stream)) return
     try {
@@ -28,6 +28,21 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
       if (!String((error as Error).message).startsWith('BUSYGROUP')) throw error
     }
     groups.add(stream)
+  }
+  /**
+   * Runs `read` on the stream's group. Redis that restarted kept no stream (the deploy template's Valkey keeps no data on
+   * disk), so a group made before is gone: it is made again and `read` runs once more.
+   */
+  async function onGroup<T>(stream: string, read: () => Promise<T>): Promise<T> {
+    await ensureGroup(stream)
+    try {
+      return await read()
+    } catch (error) {
+      if (!String((error as Error).message).startsWith('NOGROUP')) throw error
+      groups.delete(stream)
+      await ensureGroup(stream)
+      return await read()
+    }
   }
   type Entry = [id: string, fields: string[]]
   const field = (fields: string[], name: string) => {
@@ -39,7 +54,10 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
   async function settleLater(name: string, job: QueuedJob, delayMs: number): Promise<void> {
     const keys = queueKeys(name)
     const later = JSON.stringify({ id: job.id, payload: job.payload ?? null, attempt: job.attempt, enqueuedAt: job.enqueuedAt, ...(job.postponedSince === undefined ? {} : { postponedSince: job.postponedSince }) })
-    await client.eval(SETTLE, 3, keys.stream, keys.claimed, keys.delayed, job.id, GROUP, Date.now() + Math.max(0, delayMs), later)
+    const dedupe = await client.eval(SETTLE, 3, keys.stream, keys.claimed, keys.delayed, job.id, GROUP, Date.now() + Math.max(0, delayMs), later) as string | null
+    // Still in flight: its dedupe key holds as long again, so the outbox's hourly resend adds no second copy of a job
+    // retried or postponed for more than a day.
+    if (dedupe) await client.pexpire(keys.dedupe(dedupe), DEDUPE_TTL_MS)
   }
 
   return {
@@ -61,8 +79,7 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
       if (delayMs > 0) {
         await client.zadd(keys.delayed, Date.now() + delayMs, `${dedupeKey ?? ''}\n${job}`)
       } else {
-        await ensureGroup(keys.stream)
-        await client.xadd(keys.stream, '*', 'dedupe', dedupeKey ?? '', 'job', job)
+        await onGroup(keys.stream, () => client.xadd(keys.stream, '*', 'dedupe', dedupeKey ?? '', 'job', job))
       }
       return id
     },
@@ -71,10 +88,16 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
       await ensureGroup(keys.stream)
       await client.eval(PROMOTE, 2, keys.stream, keys.delayed, Date.now(), PROMOTE_BATCH)
       // Claimed before and never acked within `visibilityMs` (its consumer died): back to work.
-      const [, reclaimed] = await client.xautoclaim(keys.stream, GROUP, consumer, Math.max(0, Math.floor(visibilityMs)), '0-0', 'COUNT', max) as [string, (Entry | null)[], string[]]
+      const [, reclaimed] = await onGroup(keys.stream, () => client.xautoclaim(keys.stream, GROUP, consumer, Math.max(0, Math.floor(visibilityMs)), '0-0', 'COUNT', max) as Promise<[string, (Entry | null)[], string[]]>)
       const entries: Entry[] = reclaimed.filter((entry): entry is Entry => Array.isArray(entry) && Array.isArray(entry[1]))
+      // A claim that ran out counts as a try (its handler may have stopped the worker): how often each was handed out.
+      const deliveries = new Map<string, number>()
+      for (const [entry] of entries) {
+        const [pending] = await client.xpending(keys.stream, GROUP, entry, entry, 1) as [string, string, number, number][]
+        deliveries.set(entry, Number(pending?.[3] ?? 1))
+      }
       if (entries.length < max) {
-        const read = await client.xreadgroup('GROUP', GROUP, consumer, 'COUNT', max - entries.length, 'STREAMS', keys.stream, '>') as [string, Entry[]][] | null
+        const read = await onGroup(keys.stream, () => client.xreadgroup('GROUP', GROUP, consumer, 'COUNT', max - entries.length, 'STREAMS', keys.stream, '>') as Promise<[string, Entry[]][] | null>)
         entries.push(...(read?.[0]?.[1] ?? []))
       }
       const jobs: QueuedJob[] = []
@@ -83,7 +106,8 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
         if (!raw) continue
         const job = JSON.parse(raw) as Omit<QueuedJob, 'queue'>
         await client.hset(keys.claimed, job.id, `${entry}\n${field(fields, 'dedupe') ?? ''}`)
-        jobs.push({ id: job.id, queue: name, payload: job.payload, attempt: job.attempt, enqueuedAt: job.enqueuedAt, ...(job.postponedSince === undefined ? {} : { postponedSince: job.postponedSince }) })
+        const attempt = job.attempt + (deliveries.get(entry) ?? 1) - 1
+        jobs.push({ id: job.id, queue: name, payload: job.payload, attempt, enqueuedAt: job.enqueuedAt, ...(job.postponedSince === undefined ? {} : { postponedSince: job.postponedSince }) })
       }
       return jobs
     },
@@ -101,10 +125,9 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
     },
     async depth(name) {
       const keys = queueKeys(name)
-      await ensureGroup(keys.stream)
       const [length, pending, delayed] = await Promise.all([
         client.xlen(keys.stream),
-        client.xpending(keys.stream, GROUP) as Promise<[number, ...unknown[]]>,
+        onGroup(keys.stream, () => client.xpending(keys.stream, GROUP) as Promise<[number, ...unknown[]]>),
         client.zcard(keys.delayed)
       ])
       const claimed = Number(pending[0] ?? 0)

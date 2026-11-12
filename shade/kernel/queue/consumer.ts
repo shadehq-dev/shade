@@ -19,11 +19,12 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
  *   try without counting a try (`postpone`), and its queue's `giveUp` does not run. After `QUEUE_POSTPONE_MAX_MS` of
  *   that, its tries count again, so a host gone for good still ends in `giveUp`.
  * - A job claimed and never acked (its worker died) comes back after `QUEUE_VISIBILITY_MS`, so handlers are
- *   idempotent: the queue gives a job at least once.
+ *   idempotent: the queue gives a job at least once. That claim counts as a try: a job claimed again past its last try
+ *   (its handler stopped the worker each time) is given up without running.
+ * - A job is acked only after `onSettled` recorded how it ended; one whose record failed comes back as its next try.
  * - It claims every `pollMs`, at once on `wake` (the outbox relay after it added jobs), and when a retry it put back
  *   comes due.
- * - Core's queues only, for now: plugins get queues of their own with the first plugin that needs one
- *   (decision 0010 point 3).
+ * - Core's queues and plugins' jobs (decision 0026 point 4), each a queue of its own.
  */
 
 /** A claimed job comes back to the queue after this long without an ack. Longer than any queue's `timeoutMs`. */
@@ -33,7 +34,6 @@ export const QUEUE_POLL_MS = 5_000
 /** How long a job waits out open breakers without counting tries (decision 0047 point 8): a day. */
 export const QUEUE_POSTPONE_MAX_MS = 24 * 60 * 60_000
 
-/** A queue the consumer runs. */
 /** How a queue runs (review kernel 16): what its definition says and the consumer reads, kept in one place. */
 export interface QueueSettings {
   /** `<part>.<queue>`, such as `forms.deliver`. */
@@ -173,14 +173,15 @@ export class QueueConsumer {
   }
 
   async #run(queue: ConsumedQueue, job: QueuedJob): Promise<void> {
-    const failure = await this.#try(queue, job)
+    // Claimed again past its last try: its tries stopped the worker (a claim that ran out counts as a try), so it is not
+    // run again but given up.
+    const failure = job.attempt > queue.retries + 1 ? { error: new Error('It stopped its worker on its last try') } : await this.#try(queue, job)
     try {
       let gaveUp = false
       const open = failure === null ? null : openBreakerIn(failure.error)
       const now = this.#clock.now()
       if (failure === null) {
-        await this.#options.queue.ack(queue.name, job.id)
-        jobsTotal.inc({ queue: queue.name, outcome: 'done' })
+        // Done: recorded and acked below.
       } else if (open && (job.postponedSince === undefined || now - job.postponedSince < QUEUE_POSTPONE_MAX_MS)) {
         // An open breaker (decision 0047 point 8): back until its next try, the attempt not counted, nothing given up.
         const delay = Math.max(1_000, open.retryAt! - now)
@@ -200,13 +201,16 @@ export class QueueConsumer {
         } catch (error) {
           this.#options.onError(queue.name, error)
         }
-        await this.#options.queue.ack(queue.name, job.id)
         gaveUp = true
-        jobsTotal.inc({ queue: queue.name, outcome: 'gave_up' })
       }
+      // Recorded first, acked after: a job whose record failed stays claimed and comes back as its next try once its
+      // claim runs out, rather than being forgotten by the queue and sent again by the outbox an hour later.
       await this.#options.onSettled?.(job, gaveUp ? { gaveUp, attempts: job.attempt, error: failure!.error } : { gaveUp, attempts: job.attempt })
+      await this.#options.queue.ack(queue.name, job.id)
+      jobsTotal.inc({ queue: queue.name, outcome: gaveUp ? 'gave_up' : 'done' })
     } catch (error) {
-      // Not acked: the job comes back after its claim runs out, and is tried again then.
+      // Not acked: the job comes back after its claim runs out (`QUEUE_VISIBILITY_MS`) as its next try. One already
+      // recorded finished is skipped then (the outbox's `consumedQueues`).
       this.#options.onError(queue.name, error)
     }
   }

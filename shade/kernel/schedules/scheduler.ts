@@ -25,7 +25,7 @@ import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
  *   a run that lost its lease never commits after another worker took over (decision 0003's threat model).
  * - Missed due times (the worker was down, or busy) are not caught up: the next due time runs.
  * - A cron schedule (decision 0010 point 17; design §4.8, §7.1 item 7) is due at the times `nextRun` (cron.ts, croner
- *   10.0.1) works out in its time zone, or in the instance's (`timeZone`, the site setting) when it names none. Every
+ *   11.0.0) works out in its time zone, or in the instance's (`timeZone`, the site setting) when it names none. Every
  *   worker works out the same times, so the due-time marks, the lease, the skip while running and the abort are the
  *   interval schedules'. Its timer wakes at least once a minute and works the next due time out again from where it
  *   last looked: a change of the instance's time zone applies from the next due time on, and a far due time (a yearly
