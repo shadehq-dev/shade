@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { Counters } from '../../../kernel/ports.ts'
-import { abandonIdempotent, finishIdempotent, hitRateLimit, IDEMPOTENCY_TTL_MS, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { abandonIdempotent, finishIdempotent, hitRateLimit, IDEMPOTENCY_STALE_MS, IDEMPOTENCY_TTL_MS, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection.ts'
 
 describe('verifyHmacSignature', () => {
   const body = '{"id":"tr_123"}'
@@ -94,22 +95,72 @@ describe.skipIf(!TEST_DATABASE_URL)('idempotency keys', () => {
     await test.drop()
   })
 
+  /** A claim of `key` on POST /checkout: what `startIdempotent` answered `'new'` with. */
+  const claim = async (key: string, hash = 'hash-a', now?: Date) => {
+    const start = await startIdempotent(test.db, key, 'POST /checkout', hash, now)
+    if (start.kind !== 'new') throw new Error(`Expected a claim, got ${start.kind}`)
+    return start.claimedAt
+  }
+
   it('runs a keyed request once, replays it, and refuses reuse with another body', async () => {
-    expect(await startIdempotent(test.db, 'key-1', 'POST /checkout', 'hash-a')).toEqual({ kind: 'new' })
+    const claimedAt = await claim('key-1')
     expect(await startIdempotent(test.db, 'key-1', 'POST /checkout', 'hash-a')).toEqual({ kind: 'processing' })
-    await finishIdempotent(test.db, 'key-1', 'POST /checkout', 201, '{"order":"VS-1"}')
+    await finishIdempotent(test.db, 'key-1', 'POST /checkout', claimedAt, 201, '{"order":"VS-1"}')
     expect(await startIdempotent(test.db, 'key-1', 'POST /checkout', 'hash-a')).toEqual({ kind: 'replay', status: 201, body: '{"order":"VS-1"}' })
     expect(await startIdempotent(test.db, 'key-1', 'POST /checkout', 'hash-b')).toEqual({ kind: 'mismatch' })
-    expect(await startIdempotent(test.db, 'key-1', 'POST /other', 'hash-b')).toEqual({ kind: 'new' })
+    expect(await startIdempotent(test.db, 'key-1', 'POST /other', 'hash-b')).toMatchObject({ kind: 'new' })
   })
 
   it('frees a key after a failure and forgets keys after a day', async () => {
-    await startIdempotent(test.db, 'key-2', 'POST /checkout', 'hash-a')
-    await abandonIdempotent(test.db, 'key-2', 'POST /checkout')
-    expect(await startIdempotent(test.db, 'key-2', 'POST /checkout', 'hash-a')).toEqual({ kind: 'new' })
-
-    await finishIdempotent(test.db, 'key-2', 'POST /checkout', 200, '{}')
+    await abandonIdempotent(test.db, 'key-2', 'POST /checkout', await claim('key-2'))
+    const claimedAt = await claim('key-2')
+    await finishIdempotent(test.db, 'key-2', 'POST /checkout', claimedAt, 200, '{}')
     const later = new Date(Date.now() + IDEMPOTENCY_TTL_MS + 60_000)
-    expect(await startIdempotent(test.db, 'key-2', 'POST /checkout', 'hash-b', later)).toEqual({ kind: 'new' })
+    expect(await startIdempotent(test.db, 'key-2', 'POST /checkout', 'hash-b', later)).toMatchObject({ kind: 'new' })
+  })
+
+  it('claims a key whose row went away between the conflict and the read, so a retry meanwhile does not run too', async () => {
+    const first = await claim('key-3')
+    // The first request fails and frees its key just after the second one's insert met it.
+    const racing = beforeSelect(test.db, () => abandonIdempotent(test.db, 'key-3', 'POST /checkout', first))
+    expect(await startIdempotent(racing, 'key-3', 'POST /checkout', 'hash-a')).toMatchObject({ kind: 'new' })
+    // The second one holds the key: a third waits for it.
+    expect(await startIdempotent(test.db, 'key-3', 'POST /checkout', 'hash-a')).toEqual({ kind: 'processing' })
+  })
+
+  it('lets a claim left by a crash be taken over once no client can still be waiting for it', async () => {
+    const start = new Date()
+    const crashed = await claim('key-4', 'hash-a', start)
+    // Within the limit the first request may still be running.
+    expect(await startIdempotent(test.db, 'key-4', 'POST /checkout', 'hash-a', new Date(start.getTime() + IDEMPOTENCY_STALE_MS - 1000))).toEqual({ kind: 'processing' })
+    // Past it, the same request takes the key over; another body is still refused.
+    const later = new Date(start.getTime() + IDEMPOTENCY_STALE_MS + 1000)
+    expect(await startIdempotent(test.db, 'key-4', 'POST /checkout', 'hash-b', later)).toEqual({ kind: 'mismatch' })
+    const takenOver = await claim('key-4', 'hash-a', later)
+    expect(await startIdempotent(test.db, 'key-4', 'POST /checkout', 'hash-a', later)).toEqual({ kind: 'processing' })
+    // Had the first request only been slow, its ending changes nothing of the claim that took over.
+    await finishIdempotent(test.db, 'key-4', 'POST /checkout', crashed, 201, '{"order":"old"}')
+    await abandonIdempotent(test.db, 'key-4', 'POST /checkout', crashed)
+    expect(await startIdempotent(test.db, 'key-4', 'POST /checkout', 'hash-a', later)).toEqual({ kind: 'processing' })
+    await finishIdempotent(test.db, 'key-4', 'POST /checkout', takenOver, 201, '{"order":"new"}')
+    expect(await startIdempotent(test.db, 'key-4', 'POST /checkout', 'hash-a', later)).toEqual({ kind: 'replay', status: 201, body: '{"order":"new"}' })
   })
 })
+
+/** `db`, running `first` before each select it makes runs: what another request did in between. */
+function beforeSelect(db: DbOrTx, first: () => Promise<unknown>): DbOrTx {
+  const delayed = (builder: object): object => new Proxy(builder, {
+    get(target, prop) {
+      const value: unknown = Reflect.get(target, prop)
+      if (prop === 'then') return (resolve: (value: unknown) => void, reject: (error: unknown) => void) => first().then(() => (target as PromiseLike<unknown>).then(resolve, reject), reject)
+      return typeof value === 'function' ? (...args: unknown[]) => delayed((value as (...args: unknown[]) => object).apply(target, args)) : value
+    }
+  })
+  return new Proxy(db, {
+    get(target, prop) {
+      const value: unknown = Reflect.get(target, prop)
+      if (prop === 'select') return (...args: unknown[]) => delayed((value as (...args: unknown[]) => object).apply(target, args))
+      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value
+    }
+  })
+}

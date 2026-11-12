@@ -9,7 +9,7 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 
 - **Services**: `shade/kernel/protection/protection.ts`: `hitRateLimit`, `RATE_LIMIT_UNAVAILABLE`,
   `startIdempotent`, `finishIdempotent`, `abandonIdempotent`, `verifyHmacSignature`, `clientKey`,
-  `IDEMPOTENCY_TTL_MS`. Exported from `@shadestack/core/services`. They take the counters port (`hitRateLimit`) or a
+  `IDEMPOTENCY_TTL_MS`, `IDEMPOTENCY_STALE_MS`. Exported from `@shadestack/core/services`. They take the counters port (`hitRateLimit`) or a
   database, not a `ServiceContext`: they are infrastructure, with no actor, permission check or audit entry.
 - **Counters** (decision 0003 point 3; [Redis and the ports](https://docs.shadehq.dev/developers/redis#counters)): `hitRateLimit(counters,
   key, limit, windowMs)` counts on the counters port, in Redis, so every container of an instance shares each budget.
@@ -77,7 +77,11 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
   prefixed hex and base64, and refusal of wrong bodies, secrets, garbage and empty secrets; counting per client and a
   fresh count once the previous window has passed; no double burst at a window's edge; 20 concurrent hits never pass
   a limit of 5; each window's counter kept two windows; `UNAVAILABLE` without the counters or while they fail;
-  idempotency claim, replay, mismatch, per-route keys, freeing after failure and expiry after a day.
+  idempotency claim, replay, mismatch, per-route keys, freeing after failure and expiry after a day; a row freed between
+  the conflict and the read is claimed, not run without a claim; a claim left by a crash taken over after
+  `IDEMPOTENCY_STALE_MS`, and the first request's late ending leaving the new claim alone.
+- `shade/test/kernel/scrub.test.ts` (unit): email addresses with letters beyond ASCII (umlauts, IDNs in Unicode and as
+  `xn--`, Cyrillic and Greek) taken out whole, other words left alone, the length cut.
 - `apps/api/test/http/middleware/protection.rate-limits.test.ts` (Valkey): two containers on one Valkey share every limit of the user API
   (`user.auth.read`, `user.account.confirm`, `user.data`, `forms.submit`, `errors.report`, `payments.webhook`), a
   token's (MCP) and a plugin route's declared limit, trusted or untrusted; 429 with the right `Retry-After` (the
@@ -181,15 +185,17 @@ Facts the guide used to give, kept here for developers.
   /api/v1/user/commerce/cart/checkout`); header `Idempotency-Key`, 8–128 printable ASCII characters, no spaces; a key
   belongs to one route (`<METHOD> <path>`), the same key on another route is a separate request; the body is
   fingerprinted (SHA-256) to spot reuse; successful and 4xx answers are stored and replayed with header
-  `Idempotent-Replayed: true`; a 5xx or crash frees the key; kept 24 hours (`IDEMPOTENCY_TTL_MS`), then the key counts
-  as new; the commerce checkout also refuses a second order for the same key in its own table. Answers:
-  missing/malformed key 422 VALIDATION (issue on `Idempotency-Key`); same key other body 422 "This Idempotency-Key was
-  used for a different request"; same key while running 409 CONFLICT "A request with this Idempotency-Key is still
-  running". The site's cart (`plugins/commerce/site/Cart.astro`) sends the key with each checkout attempt and keeps it
-  for retries of that attempt.
-- Every idempotent request first deletes all idempotency keys older than 24 hours; the hourly retention kind
-  `request-protection` removes keys older than a day using the `created_at` index. Rate-limit counts expire at most two
-  windows after their first request.
+  `Idempotent-Replayed: true`; a 5xx or an exception frees the key; a request that never ended (its container crashed
+  or restarted) holds it for 5 minutes (`IDEMPOTENCY_STALE_MS`, Node's request timeout, past which no client still
+  waits), and the same request then takes it over, so a retry gets 409 until then; kept 24 hours
+  (`IDEMPOTENCY_TTL_MS`), then the key counts as new; the commerce checkout also refuses a second order for the same
+  key in its own table. Answers: missing/malformed key 422 VALIDATION (issue on `Idempotency-Key`); same key other
+  body 422 "This Idempotency-Key was used for a different request"; same key while running 409 CONFLICT "A request
+  with this Idempotency-Key is still running". The site's cart (`plugins/commerce/site/Cart.astro`) sends the key with
+  each checkout attempt and keeps it for retries of that attempt.
+- An idempotent request first deletes its own key when it is older than 24 hours; the hourly retention kind
+  `request-protection` removes the other keys older than a day using the `created_at` index. A key's `created_at` is
+  when its current claim was made. Rate-limit counts expire at most two windows after their first request.
 - Plugin webhooks: a route declaring `webhook: { header, secret }` gets an HMAC-SHA256 check of the raw body (hex,
   base64 or `sha256=`-prefixed, compared in constant time) with the plugin's secret setting; while that setting is
   empty every call is refused with 401 UNAUTHORIZED "Invalid signature". No catalog plugin receives webhooks yet, so it

@@ -56,9 +56,20 @@ export async function hitRateLimit(counters: Counters | undefined, key: string, 
 /** Idempotency keys are kept this long. */
 export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000
 
+/**
+ * A claim still `processing` after this long was left by a request that never ended (its container crashed or
+ * restarted mid-handler): the same request may take it over. Five minutes is Node's request timeout (300 s), which the
+ * API's own timeouts stay below (`KEEP_ALIVE_TIMEOUT_MS` at most 280 s) and which every proxy in front of it gives up
+ * before: past it no client is still waiting for that answer.
+ */
+export const IDEMPOTENCY_STALE_MS = 5 * 60 * 1000
+
 export type IdempotencyStart
-  /** First time: run the handler, then `finishIdempotent` (or `abandonIdempotent` when it fails). */
-  = | { kind: 'new' }
+  /**
+   * First time (or a claim taken over): run the handler, then `finishIdempotent` (or `abandonIdempotent` when it
+   * fails) with `claimedAt`, so only this claim is finished.
+   */
+  = | { kind: 'new', claimedAt: Date }
   /** Finished before with the same request: send this response again. */
     | { kind: 'replay', status: number, body: string }
   /** The first request with this key is still running. */
@@ -68,33 +79,51 @@ export type IdempotencyStart
 
 /**
  * Claims `key` for `route`. The insert decides: whoever inserts first runs the handler; everyone else sees the stored
- * outcome. This key, when older than IDEMPOTENCY_TTL_MS, is expired here first (it counts as new); the others are
- * purged by retention (`request-protection`, daily), not on every request.
+ * outcome. A claim's `created_at` is when it was claimed (a `processing` row is never changed otherwise), so:
+ * - this key, when older than IDEMPOTENCY_TTL_MS, is expired here first (it counts as new); other keys are purged by
+ *   retention (`request-protection`, hourly), not on every request;
+ * - a claim still `processing` after IDEMPOTENCY_STALE_MS (a crash) is taken over by the same request, in one
+ *   conditional update, so two requests never both take it.
+ * A row freed between the insert and the read (the first request failed) is claimed on a second insert.
  */
 export async function startIdempotent(db: DbOrTx, key: string, route: string, requestHash: string, now = new Date()): Promise<IdempotencyStart> {
-  await db.delete(idempotencyKeys).where(and(eq(idempotencyKeys.key, key), eq(idempotencyKeys.route, route), lt(idempotencyKeys.createdAt, new Date(now.getTime() - IDEMPOTENCY_TTL_MS))))
-  const inserted = await db.insert(idempotencyKeys)
-    .values({ key, route, requestHash, status: 'processing' })
-    .onConflictDoNothing()
-    .returning({ key: idempotencyKeys.key })
-  if (inserted.length) return { kind: 'new' }
-  const [row] = await db.select().from(idempotencyKeys).where(and(eq(idempotencyKeys.key, key), eq(idempotencyKeys.route, route)))
-  if (!row) return { kind: 'new' } // expired between the two statements: treat as new on the next try
-  if (row.requestHash !== requestHash) return { kind: 'mismatch' }
-  if (row.status !== 'done') return { kind: 'processing' }
-  return { kind: 'replay', status: row.responseStatus!, body: row.responseBody ?? '' }
+  const thisKey = and(eq(idempotencyKeys.key, key), eq(idempotencyKeys.route, route))
+  await db.delete(idempotencyKeys).where(and(thisKey, lt(idempotencyKeys.createdAt, new Date(now.getTime() - IDEMPOTENCY_TTL_MS))))
+  for (let round = 0; round < 2; round++) {
+    const inserted = await db.insert(idempotencyKeys)
+      .values({ key, route, requestHash, status: 'processing', createdAt: now })
+      .onConflictDoNothing()
+      .returning({ key: idempotencyKeys.key })
+    if (inserted.length) return { kind: 'new', claimedAt: now }
+    const [row] = await db.select().from(idempotencyKeys).where(thisKey)
+    // Freed between the two statements: insert again.
+    if (!row) continue
+    if (row.requestHash !== requestHash) return { kind: 'mismatch' }
+    if (row.status === 'done') return { kind: 'replay', status: row.responseStatus!, body: row.responseBody ?? '' }
+    if (row.createdAt.getTime() > now.getTime() - IDEMPOTENCY_STALE_MS) return { kind: 'processing' }
+    const [taken] = await db.update(idempotencyKeys).set({ createdAt: now })
+      .where(and(thisKey, eq(idempotencyKeys.status, 'processing'), eq(idempotencyKeys.createdAt, row.createdAt)))
+      .returning({ key: idempotencyKeys.key })
+    return taken ? { kind: 'new', claimedAt: now } : { kind: 'processing' }
+  }
+  // Freed twice in a row: another request is busy with this key; the client tries again.
+  return { kind: 'processing' }
 }
 
-/** Stores the response of a claimed key, for replays. */
-export async function finishIdempotent(db: DbOrTx, key: string, route: string, status: number, body: string): Promise<void> {
+/** The claim made at `claimedAt`, still `processing`: a claim taken over is no longer the first request's. */
+const claimOf = (key: string, route: string, claimedAt: Date) =>
+  and(eq(idempotencyKeys.key, key), eq(idempotencyKeys.route, route), eq(idempotencyKeys.status, 'processing'), eq(idempotencyKeys.createdAt, claimedAt))
+
+/** Stores the response of the claim made at `claimedAt`, for replays. */
+export async function finishIdempotent(db: DbOrTx, key: string, route: string, claimedAt: Date, status: number, body: string): Promise<void> {
   await db.update(idempotencyKeys)
     .set({ status: 'done', responseStatus: status, responseBody: body })
-    .where(and(eq(idempotencyKeys.key, key), eq(idempotencyKeys.route, route)))
+    .where(claimOf(key, route, claimedAt))
 }
 
-/** Releases a claimed key after a failure (5xx or an exception), so the client may retry with the same key. */
-export async function abandonIdempotent(db: DbOrTx, key: string, route: string): Promise<void> {
-  await db.delete(idempotencyKeys).where(and(eq(idempotencyKeys.key, key), eq(idempotencyKeys.route, route), eq(idempotencyKeys.status, 'processing')))
+/** Releases the claim made at `claimedAt` after a failure (5xx or an exception), so the client may retry with the same key. */
+export async function abandonIdempotent(db: DbOrTx, key: string, route: string, claimedAt: Date): Promise<void> {
+  await db.delete(idempotencyKeys).where(claimOf(key, route, claimedAt))
 }
 
 /**
