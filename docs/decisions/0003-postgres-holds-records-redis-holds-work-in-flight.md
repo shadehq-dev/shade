@@ -246,3 +246,9 @@ What changed against the old records:
 - A host can't run Redis next to the instance (a managed Redis then, on the instance's private network).
 - A trusted plugin needs Redis itself, beyond the ports: a raw capability with a key prefix per plugin, never across
   prefixes, with its own record.
+
+## History
+- 12 November 2026: Postgres 18 (18.6) in place of 16, supported until November 2030: the deployment template (its
+  database and the rehearsal's, pinned by digest), the development and test compose files and the image's `pg_dump`
+  (`POSTGRES_CLIENT_MAJOR`, decision 0035). The 18 image keeps its data in `/var/lib/postgresql/18/docker`, so every
+  volume mounts at `/var/lib/postgresql`. New databases get data checksums.

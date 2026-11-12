@@ -31,10 +31,10 @@ RUN pnpm --filter @shadestack/admin build \
 
 FROM node:26-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9 AS runtime
 # The PostgreSQL client tools the built-in backups run (`pg_dump`, decision 0035): the major version of the database
-# the deployment template runs (16). `pg_dump` refuses a server newer than itself, and Debian bookworm carries 15, so the
+# the deployment template runs (18). `pg_dump` refuses a server newer than itself, and Debian bookworm carries 15, so the
 # client comes from PostgreSQL's own apt repository (apt.postgresql.org), whose signing key is checked against its
 # published fingerprint. Build with --build-arg POSTGRES_CLIENT_MAJOR=17 for a database of another major version.
-ARG POSTGRES_CLIENT_MAJOR=16
+ARG POSTGRES_CLIENT_MAJOR=18
 # workerd will not start without the system's CA certificates, which slim leaves out. The base's own packages get
 # Debian's security fixes released since the digest above (decision 0019: Trivy fails the image on fixable ones).
 # npm and yarn come with the Node image (corepack too before Node 25) but nothing runs them here (the build stage

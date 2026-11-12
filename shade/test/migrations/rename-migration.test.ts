@@ -127,7 +127,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the team and users rename (migration 0011)'
     const snapshot = JSON.parse(readFileSync(join(MIGRATIONS, 'meta', '0011_snapshot.json'), 'utf8')) as {
       tables: Record<string, { name: string, columns: Record<string, unknown>, indexes: Record<string, unknown>, foreignKeys: Record<string, unknown>, uniqueConstraints: Record<string, unknown>, checkConstraints: Record<string, unknown> }>
     }
-    const constraints = new Set((await query<{ name: string }>(`select conname as name from pg_constraint join pg_namespace on pg_namespace.oid = connamespace where nspname = 'public'`)).map(row => row.name))
+    // Postgres 18 lists each NOT NULL as a constraint too, named after the table it was made in and kept so across a
+    // rename: not a key, so left out.
+    const constraints = new Set((await query<{ name: string }>(`select conname as name from pg_constraint join pg_namespace on pg_namespace.oid = connamespace where nspname = 'public' and contype <> 'n'`)).map(row => row.name))
     const indexes = new Set((await query<{ name: string }>(`select indexname as name from pg_indexes where schemaname = 'public'`)).map(row => row.name))
     const columns = new Set((await query<{ name: string }>(`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public'`)).map(row => row.name))
     const missing: string[] = []

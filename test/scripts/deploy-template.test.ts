@@ -89,7 +89,11 @@ describe('the deployment template (decision 0019)', () => {
   })
 
   it('pins Postgres and Redis by their digests', () => {
-    expect(services.postgres!.image).toMatch(/^postgres:16-alpine@sha256:[0-9a-f]{64}$/)
+    expect(services.postgres!.image).toMatch(/^postgres:18-alpine@sha256:[0-9a-f]{64}$/)
+    expect(services['postgres-rehearsal']!.image).toBe(services.postgres!.image)
+    // Postgres 18's image keeps its data in /var/lib/postgresql/18/docker: a volume at the old .../data would leave the
+    // data outside it, lost with the container.
+    expect(services.postgres!.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['postgres:/var/lib/postgresql'])
     // Valkey, the BSD-licensed server of the Redis protocol (decision 0003).
     expect(services.redis!.image).toMatch(/^valkey\/valkey:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/)
   })
@@ -167,7 +171,7 @@ describe('the deployment template (decision 0019)', () => {
     expect(rehearsal.image).toBe(services.postgres!.image)
     expect(rehearsal.ports ?? []).toEqual([])
     // Its own volume, user, database and (by default) the instance's password: nothing is shared with the database of record.
-    expect(rehearsal.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['rehearsal:/var/lib/postgresql/data'])
+    expect(rehearsal.volumes?.map(volume => `${volume.source}:${volume.target}`)).toEqual(['rehearsal:/var/lib/postgresql'])
     expect(rehearsal.environment).toMatchObject({ POSTGRES_USER: 'rehearsal', POSTGRES_DB: 'rehearsal', POSTGRES_PASSWORD: 'password' })
     // The worker's rehearsal points at it, and never at the instance's own database.
     const worker = services.worker!.environment!
