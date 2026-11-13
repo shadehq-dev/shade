@@ -64,7 +64,7 @@ export const CONTROLLER_FEATURES = {
 }
 
 /** What the renderers' specs cover, for a change in the frontend packages. */
-const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'interactions', 'slots']
+const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'render-preview', 'interactions', 'slots']
 
 /** Paths that need no browser test: docs, decisions, unit and integration tests, and scripts the e2e harness doesn't run. */
 const NONE = [

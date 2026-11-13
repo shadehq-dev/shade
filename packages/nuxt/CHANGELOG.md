@@ -9,3 +9,6 @@ versions. `pnpm release:packages` refuses to publish a version without a section
 Not released yet.
 
 - The first release: SHADE's tree renderer and read client for Nuxt (decision 0017), for SHADE `^0.1.0`.
+- The preview route: the module gives `/preview` its headers and policy; `readPreview` and `shadePreviewHeaders` for
+  its server route. The rebuild route for SHADE's build hook (`POST /shade-rebuild`, `SHADE_REBUILD_TOKEN`) clears
+  Nitro's cached pages.

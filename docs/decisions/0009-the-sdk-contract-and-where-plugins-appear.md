@@ -131,8 +131,8 @@ where plugins add modules.
      Every run packs and checks every package, the adapters too.
    - **The framework matrix** (`pnpm test:frameworks`, `scripts/framework-matrix.mjs`): each adapter's typecheck, its
      tests (the rendering core's conformance suite) and the render bundles' browser tests
-     (`e2e/tests/render-frameworks.spec.ts`, `render-deferred.spec.ts`), against the framework version the lockfile
-     installs (`current`), against the newest version of its next major that pnpm may install, a release or else a
+     (`e2e/tests/render-frameworks.spec.ts`, `render-deferred.spec.ts`, `render-preview.spec.ts`), against the
+     framework version the lockfile installs (`current`), against the newest version of its next major that pnpm may install, a release or else a
      pre-release, at least `minimumReleaseAge` old (`next`, none while there is no such version), at the newest release
      of each older major its peer range still promises (Next.js 15 while the range says `^15.0.0 || ^16.0.0`), or an
      exact version. Another version is installed into the adapter's folder in CI only, on a checkout that is thrown

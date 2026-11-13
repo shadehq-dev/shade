@@ -9,3 +9,5 @@ versions. `pnpm release:packages` refuses to publish a version without a section
 Not released yet.
 
 - The first release: SHADE's tree renderer and read client for Next.js (decision 0017), for SHADE `^0.1.0`.
+- The preview route (`shadePreviewProxy`, `shadePreviewNonce`, `readPreview`) and the revalidate route for SHADE's
+  build hook (`revalidateRoute`, `SHADE_REBUILD_TOKEN`).

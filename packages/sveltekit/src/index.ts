@@ -10,6 +10,9 @@ import { keep } from './no-store.ts'
  * - `shadeFromEnv(env)` (pass `$env/dynamic/private`) and `findPage()` for a catch-all route (`[...slug]`).
  * - `deferServerIslands(result, env)` in a prerendered page's `load` and `serverIslandRoute(env)` in
  *   `src/routes/shade-island/+server.ts`: the page's server islands filled per visitor from the site's own route.
+ * - The preview route: `readPreview` in its `load`, and `shadePreviewHandle(env)` (`@shadestack/sveltekit/preview`, on
+ *   the server only) in `src/hooks.server.ts` for its headers and policy. SvelteKit has no revalidation of its own: SHADE's build hook rebuilds a prerendered site (the host's
+ *   deploy hook).
  * - Everything of `@shadestack/client`, and of `@shadestack/client/render` the site client (`createSiteClient`),
  *   `slugOfSegments`, `hasMainHeading` and the theme as CSS: with the website plugin, put `themeToCss(site.theme)`
  *   in the root layout; without it the site has no theme from SHADE and styles itself.
@@ -24,6 +27,8 @@ export { default as ShadeClientIsland } from './ShadeClientIsland.svelte'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'
 export type { CodeComponents } from './types.ts'
+export { PREVIEW_MESSAGES, readPreview } from '@shadestack/client/preview'
+export type { PreviewRead } from '@shadestack/client/preview'
 
 /** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token): pass `env` from `$env/dynamic/private`. */
 export function shadeFromEnv(env: Record<string, string | undefined>): SiteClient {

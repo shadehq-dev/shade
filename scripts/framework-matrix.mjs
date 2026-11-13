@@ -30,8 +30,8 @@ export const FRAMEWORKS = {
   sveltekit: { adapter: '@shadestack/sveltekit', folder: 'packages/sveltekit', packages: ['svelte'] }
 }
 
-/** The browser tests that render each framework's page (React, Vue, Svelte) from the adapters' folders. */
-export const E2E_SPECS = ['tests/render-frameworks.spec.ts', 'tests/render-deferred.spec.ts']
+/** The browser tests that render each framework's page (React, Vue, Svelte) from the adapters' folders, and its preview. */
+export const E2E_SPECS = ['tests/render-frameworks.spec.ts', 'tests/render-deferred.spec.ts', 'tests/render-preview.spec.ts']
 
 const VERSION = /^(\d+)\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const major = version => Number(VERSION.exec(version)?.[1])

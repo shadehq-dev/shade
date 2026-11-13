@@ -10,3 +10,5 @@ Not released yet.
 
 - The first release: SHADE's tree renderer and read client for SvelteKit (decision 0017), for SHADE `^0.1.0`.
 - SvelteKit `^2.26.0 || ^3.0.0`: the base path comes from `resolve` in `$app/paths` (SvelteKit 3 has no `base`).
+- The preview route: `readPreview` in its `load`, `shadePreviewHandle` (`@shadestack/sveltekit/preview`, with
+  `kit.csp`) for its headers and policy.

@@ -1,6 +1,6 @@
 import type { AstroIntegration } from 'astro'
 import { renderServerIslandRuntime } from 'astro/runtime/server/render/server-islands.js'
-import { createHash } from 'node:crypto'
+import { headOf, policyDirectives, policyText, scriptHashes, sha256, styleHashes, type PolicyDirective } from '@shadestack/client/content-security'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,10 +32,6 @@ export interface ContentSecurityOptions {
 }
 
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/gi
-const INLINE_STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi
-
-/** A hash source for text in the page, with its line breaks as the browser reads them (`\r\n` and `\r` as `\n`). */
-const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text.replace(/\r\n?/g, '\n')).digest('base64')}'`
 
 const ENTITIES: Record<string, string> = { quot: '"', apos: '\'', amp: '&', lt: '<', gt: '>', nbsp: String.fromCodePoint(0xa0) }
 
@@ -47,9 +43,6 @@ function decodeEntities(text: string): string {
     return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : String.fromCodePoint(0xfffd)
   })
 }
-
-/** What the page's `<head>` holds (empty without one): only the layout writes there. */
-const headOf = (html: string) => /<head(?:\s[^>]*)?>([\s\S]*?)<\/head\s*>/i.exec(html)?.[1] ?? ''
 
 /** Astro's server island replacer, as it writes it once before a page's first deferred island. */
 const SERVER_ISLAND_REPLACER = /^<script>([\s\S]+)<\/script>$/.exec(renderServerIslandRuntime())?.[1]
@@ -97,11 +90,7 @@ const isServerIslandScript = (text: string) => text === SERVER_ISLAND_REPLACER |
  * anywhere. JSON data (structured data for search engines, islands' data) is not run.
  */
 export function inlineScriptHashes(html: string): string[] {
-  const hashes = new Set<string>()
-  for (const [, attributes = '', body = ''] of headOf(html).matchAll(INLINE_SCRIPT)) {
-    if (/type=["']?application\/(ld\+)?json/i.test(attributes)) continue
-    hashes.add(sha256(body))
-  }
+  const hashes = new Set(scriptHashes(headOf(html)))
   for (const [, , body = ''] of html.matchAll(INLINE_SCRIPT)) {
     if (isServerIslandScript(body.replace(/\r\n?/g, '\n'))) hashes.add(sha256(body))
   }
@@ -110,7 +99,7 @@ export function inlineScriptHashes(html: string): string[] {
 
 /** `'sha256-…'` sources for the `<head>`'s `<style>` blocks: the theme's variables and web fonts, the site's styles. */
 export function inlineStyleHashes(html: string): string[] {
-  return [...new Set([...headOf(html).matchAll(INLINE_STYLE)].map(([, body = '']) => sha256(body)))]
+  return styleHashes(headOf(html))
 }
 
 /** What holds no attributes: comments, and the text of scripts, styles and the other elements the browser reads as text. */
@@ -166,8 +155,8 @@ function validSources(value: unknown): ContentSources {
 }
 
 /** The directives extended with the hosts; a directive left to `default-src` is added as `'self'` plus them. */
-function withSources(directives: [string, ...string[]][], sources: ContentSources): [string, ...string[]][] {
-  const out = directives.map(([name, ...values]): [string, ...string[]] => [name, ...values, ...(sources[name.replace(/-src$/, '') as keyof ContentSources] ?? [])])
+function withSources(directives: PolicyDirective[], sources: ContentSources): PolicyDirective[] {
+  const out = directives.map(([name, ...values]): PolicyDirective => [name, ...values, ...(sources[name.replace(/-src$/, '') as keyof ContentSources] ?? [])])
   for (const kind of SOURCE_KINDS) {
     if (sources[kind]?.length && !directives.some(([name]) => name === `${kind}-src`)) out.push([`${kind}-src`, '\'self\'', ...sources[kind]])
   }
@@ -189,31 +178,20 @@ export function pageContentSources(html: string): ContentSources {
 }
 
 /**
- * The policy for one page.
- * - Scripts: the site's own files and the inline scripts the page wrote (by hash: `inlineScriptHashes`).
- *   `wasm-unsafe-eval` lets the Search block's Pagefind run its WebAssembly; it does not allow `eval`.
- * - Styles: the site's own files, the head's `<style>` blocks and, with `'unsafe-hashes'` only on a page that has
- *   some, its images' focal points (each by hash): CSS put in some other way doesn't apply.
- * - Calls: the site and SHADE's user API. Images, fonts and everything else: the site only.
- * - Plus the outside hosts of switched-on plugins (`pageContentSources`): an embedded map's frame, say.
+ * The policy for one page: the site's (`policyDirectives`, `@shadestack/client/content-security`), with the inline
+ * scripts the page wrote (`inlineScriptHashes`), the head's `<style>` blocks and, with `'unsafe-hashes'` only on a
+ * page that has some, its images' focal points (each by hash), plus the outside hosts of switched-on plugins
+ * (`pageContentSources`): an embedded map's frame, say.
  */
 export function sitePolicy(html: string, options: ContentSecurityOptions): string {
   const attributes = styleAttributeHashes(html)
-  const api = new URL(options.userApiUrl).origin
-  const media = options.mediaBaseUrl ? [new URL(options.mediaBaseUrl).origin] : []
-  const directives: [string, ...string[]][] = [
-    ['default-src', '\'self\''],
-    ['script-src', '\'self\'', '\'wasm-unsafe-eval\'', ...inlineScriptHashes(html)],
-    ['style-src', '\'self\'', ...inlineStyleHashes(html), ...(attributes.length ? ['\'unsafe-hashes\'', ...attributes] : [])],
-    ['img-src', '\'self\'', 'data:', ...media],
-    // Web fonts: copied into the site by the build; the preview loads them from SHADE's media.
-    ['font-src', '\'self\'', 'data:', ...media],
-    ['connect-src', '\'self\'', api],
-    ['form-action', '\'self\'', api],
-    ['base-uri', '\'self\''],
-    ['object-src', '\'none\'']
-  ]
-  return withSources(directives, pageContentSources(html)).map(([name, ...sources]) => [name, ...new Set(sources)].join(' ')).join('; ')
+  const directives = policyDirectives({
+    userApiUrl: options.userApiUrl,
+    mediaBaseUrl: options.mediaBaseUrl,
+    scripts: inlineScriptHashes(html),
+    styles: [...inlineStyleHashes(html), ...(attributes.length ? ['\'unsafe-hashes\'', ...attributes] : [])]
+  })
+  return policyText(withSources(directives, pageContentSources(html)))
 }
 
 /**
