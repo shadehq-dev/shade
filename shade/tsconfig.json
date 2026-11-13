@@ -17,6 +17,8 @@
     ".astro",
     "features/*/admin",
     "fields/*/admin",
+    "test/features/*/admin",
+    "test/fields/*/admin",
     "test/testing/fixtures/plugins/*/site",
     "plugin-sdk/site.ts"
   ]

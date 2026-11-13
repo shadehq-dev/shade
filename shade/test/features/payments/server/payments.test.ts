@@ -4,8 +4,8 @@ import * as tables from '../../../../exports/tables.ts'
 import '../../../../exports/manifest-parts.ts'
 // The capability check the API runs (a plugin without `payments` is refused), as the plugin manager registers it.
 import '../../../../features/plugin-manager/server/capabilities.ts'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { eq, sql } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
@@ -194,11 +194,13 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
 
   it('ends in the later provider status when two webhooks are handled at the same moment', async () => {
     await checkout()
-    // The first to ask is told "pending" slowly, the second "paid" at once: taken in turns, the later answer stays.
+    // The first to ask is told "pending" only once the second webhook waits for the payment's row, the second "paid" at
+    // once: taken in turns, the later answer stays. (Without the row lock the second would never wait, and this times out.)
     const answers: ('pending' | 'paid')[] = ['pending', 'paid']
+    const waitingForRow = async () => (await test.db.execute<{ waiting: number }>(sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`))[0]!.waiting
     const slow: PaymentProvider = { ...fake.provider, async getPayment(id) {
       const status = answers.shift()!
-      if (status === 'pending') await new Promise(resolve => setTimeout(resolve, 100))
+      if (status === 'pending') await vi.waitFor(async () => expect(await waitingForRow()).toBeGreaterThan(0), { timeout: 10_000, interval: 20 })
       return { ...fake.remote.get(id)!, status }
     } }
     const ctxWith = context(null, slow)
@@ -350,18 +352,25 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
   })
 
   it('never writes open over a status a webhook set while a second checkout of the same key ran (codebase review F6)', async () => {
-    // As Mollie does with one idempotency key: the second call gets the first call's payment, here only after a moment.
-    const byKey = new Map<string, { providerPaymentId: string, checkoutUrl: string }>()
+    // As Mollie does with one idempotency key: the second call gets the first call's payment, here only after the
+    // webhook. The key is taken before anything is awaited, so two calls in one tick still make one payment; the first
+    // answers only once the second has reached the provider, so under load the second start can't arrive after the
+    // webhook (it would then rightly be refused a finished payment) instead of overlapping with it.
+    const byKey = new Map<string, ReturnType<PaymentProvider['createPayment']>>()
+    let arrived!: () => void
+    const second = new Promise<void>(resolve => (arrived = resolve))
     let release!: () => void
     const gate = new Promise<void>(resolve => (release = resolve))
     const idempotent: PaymentProvider = { ...fake.provider, async createPayment(input) {
       const known = byKey.get(input.idempotencyKey)
       if (known) {
+        arrived()
         await gate
         return known
       }
-      const created = await fake.provider.createPayment(input)
+      const created = fake.provider.createPayment(input)
       byKey.set(input.idempotencyKey, created)
+      await second
       return created
     } }
     const start = () => createCheckout(plugin('shop', idempotent), { reference: 'order-1', amountCents: 2550, description: 'Bestelling 1001', redirectUrl: 'https://example.org/bedankt', idempotencyKey: 'race-key-1' })

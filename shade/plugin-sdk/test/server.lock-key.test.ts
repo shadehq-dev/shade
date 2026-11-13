@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { forPlugin, inTransaction, type ServiceContext } from '../../kernel/context.ts'
+import { forPlugin, inTransaction, type ServiceContext, withDb } from '../../kernel/context.ts'
 import { advisoryLock } from '../../kernel/db/locks.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
 import { log } from '../../kernel/log.ts'
@@ -85,6 +85,6 @@ describe.skipIf(!TEST_DATABASE_URL)('lockKey', () => {
     await expect(lockKey(ctxOf('shop'), 'skus')).rejects.toThrow('lockKey needs a transaction')
     await expect(inTransaction(ctxOf('shop'), tx => lockKey(tx, ''))).rejects.toThrow('lockKey needs a key')
     // A context of core's own, or one made up that says it is the plugin's.
-    await expect(test.db.transaction(tx => lockKey({ ...base(), db: tx, plugin: 'shop' }, 'skus'))).rejects.toThrow('lockKey needs the context SHADE gave')
+    await expect(test.db.transaction(tx => lockKey(withDb({ ...base(), plugin: 'shop' }, tx), 'skus'))).rejects.toThrow('lockKey needs the context SHADE gave')
   })
 })

@@ -11,7 +11,7 @@
     "./site-images": "./site-images.ts"
   },
   "scripts": {
-    "e2e": "playwright test",
+    "e2e": "node run.ts test",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

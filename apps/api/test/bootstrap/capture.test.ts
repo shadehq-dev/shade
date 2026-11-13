@@ -58,10 +58,12 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
       forwarded.push(group.message)
       throw new Error('GlitchTip is down')
     } } }])
+    const reports = vi.spyOn(runtime, 'reportError')
     await runtime.reportError({ source: 'api', error: new Error('Saving failed') })
     await vi.waitFor(() => expect(captured.lines).toContainEqual(expect.objectContaining({ msg: 'hook onErrorReported failed', plugin: 'forwarder', level: 'error' })))
-    // Give a loop the time it would need, then: still the one error, heard once.
-    await new Promise(resolve => setTimeout(resolve, 200))
+    // The failure is logged and would be reported in the same step (bootstrap/capture.ts, hookFailures): no second
+    // report started, so no loop; still the one error, heard once.
+    expect(reports).toHaveBeenCalledTimes(1)
     expect(await logged()).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
     expect(forwarded).toEqual(['Saving failed'])
   })
@@ -84,10 +86,14 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
   })
 
   it('runs a report\'s hooks on the test\'s plugins, never the real loader: one report, one row', async () => {
+    let heard = 0
+    withPlugins([{ name: 'listener', hooks: { onErrorReported: async () => void heard++ } }])
+    const reports = vi.spyOn(runtime, 'reportError')
     await runtime.reportError({ source: 'api', error: new Error('Saving failed') })
-    await vi.waitFor(() => expect(runtime.plugins).toHaveBeenCalled())
-    // Give the real loader the time it would need to fail and report that too.
-    await new Promise(resolve => setTimeout(resolve, 200))
+    // The hooks ran, on the test's plugins: the real loader (which would fail on the unused pool and report that too)
+    // was never asked.
+    await vi.waitFor(() => expect(heard).toBe(1))
+    expect(reports).toHaveBeenCalledTimes(1)
     expect(await logged()).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
     expect(captured.lines.filter(line => line.level === 'error')).toEqual([])
   })

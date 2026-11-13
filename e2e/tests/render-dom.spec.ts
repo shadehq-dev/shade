@@ -8,6 +8,7 @@ import { initialView, resolvePage, scriptJson, toHtml, type RenderInput, type Re
 import { compileStyles, emptyStyleSheet, hex, keyword, px, type StyleSheet } from '../../packages/styles/src/index.ts'
 import { FIXTURES } from '../../packages/render/src/conformance/index.ts'
 import { bound, el, ex, lit, text, tree } from '../../packages/render/src/test-helpers.ts'
+import type { TreeNode } from '../../packages/tree/src/index.ts'
 
 /*
  * The rendering core's browser side in a real browser (decision 0017): SHADE's widgets' keyboard behaviour and focus
@@ -130,7 +131,7 @@ test.describe('SHADE\'s widgets in the browser (decision 0017)', () => {
   })
 
   test('in a right-to-left page ArrowLeft moves to the next tab and ArrowRight to the previous one', async ({ page }) => {
-    type Node = RenderInput['tree']['nodes'][number]
+    type Node = TreeNode
     const tab = (id: string, label: string): Node => ({ id, type: 'component', component: 'shade:tab', props: { label: lit({ en: label }) }, slots: { content: [text(`${id}-text`, label)] } }) as Node
     const tabs = { id: 'tabs', type: 'component', component: 'shade:tabs', props: { label: lit({ en: 'Seasons' }) }, slots: { tabs: [tab('t1', 'Spring'), tab('t2', 'Summer'), tab('t3', 'Autumn')] } } as Node
     await open(page, { ...widgets, tree: tree(tabs) }, 'main { direction: rtl; }')

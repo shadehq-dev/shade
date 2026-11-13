@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Redis } from 'ioredis'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 // The contract is core's test code (it imports vitest), so it is not in the package's entry points.
 import { coordinationContract } from '../../../../shade/kernel/coordination/contract.ts'
 import { DEDUPE_TTL_MS } from '@shadestack/core/services'
@@ -65,8 +65,11 @@ describe('the Redis driver', () => {
       await redis.ports.messages.subscribe('plugins', message => heard.push(`own ${message.kind}`))
       await other.ports.messages.subscribe('plugins', message => heard.push(`other ${message.kind}`))
       await redis.ports.messages.publish('plugins', { kind: 'switched' })
-      await new Promise(resolve => setTimeout(resolve, 200))
-      expect(heard).toEqual(['own switched'])
+      // Then one under the other prefix: Redis delivers a connection's messages in order, so once the other driver
+      // hears its own, anything of ours it would have heard came before it.
+      await other.ports.messages.publish('plugins', { kind: 'switched' })
+      await vi.waitFor(() => expect(heard).toHaveLength(2))
+      expect(heard.sort()).toEqual(['other switched', 'own switched'])
       await redis.ports.cache.set('k', 1, 60_000)
       await redis.ports.leases.acquire('l', 60_000, 'a')
       expect(await other.ports.cache.get('k')).toBeNull()
@@ -90,8 +93,10 @@ describe('the Redis driver', () => {
       await redis.ports.messages.publish('socket:chat:room:a', { kind: 'message', data: '{"type":"said"}' })
       await expect(redis.ports.messages.publish('socket:chat:room:a', { kind: 'message', data: 'x'.repeat(70_000) })).rejects.toThrow(/never the truth/)
       await expect(redis.ports.messages.publish('socket:chat:room:a', { kind: 'message', data: 1 as never })).rejects.toThrow(/never the truth/)
-      await new Promise(resolve => setTimeout(resolve, 200))
-      expect(heard).toEqual([{ kind: 'message', data: '{"type":"said"}' }])
+      // A last one: messages arrive in order, so once it is heard nothing refused went out before it.
+      await redis.ports.messages.publish('socket:chat:room:a', { kind: 'message', data: '{"type":"left"}' })
+      await vi.waitFor(() => expect(heard).toHaveLength(2))
+      expect(heard).toEqual([{ kind: 'message', data: '{"type":"said"}' }, { kind: 'message', data: '{"type":"left"}' }])
     } finally {
       await redis.close()
     }

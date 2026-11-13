@@ -55,8 +55,9 @@ export default defineNuxtConfig({
       compilerOptions: {
         noUncheckedIndexedAccess: true
       },
-      // The tests of the app's own code use its auto-imports: checked here, not by scripts/tsconfig.json.
-      include: ['../test/app/**/*']
+      // The tests of the app's own code use its auto-imports: checked here, not by scripts/tsconfig.json. So do the tests
+      // of core's admin parts (shade/tsconfig.json leaves them out, as it does the parts).
+      include: ['../test/app/**/*', '../../../shade/test/features/*/admin/**/*', '../../../shade/test/fields/*/admin/**/*']
     }
   },
 
