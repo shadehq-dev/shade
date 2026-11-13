@@ -12,6 +12,7 @@ import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } fr
 import { hasTranslatable } from '../../../fields/index.ts'
 import { cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations.ts'
 import { column, resolveModel, type Model } from './model.ts'
+import { entryAiVersions } from './ai-versions.sql.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What entries count toward the entries limit (decision 0002 point 17).
 import './limit-counts.ts'
@@ -143,6 +144,8 @@ async function writeEntry(
     ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0]!
     : {}
   const versionId = await insertSnapshot(tx, model, key, data, current, note, userId)
+  // What counts as an AI change is decided now, by who writes it, not later by the author's role (decision 0012 point 14).
+  if (ctx.actor?.role === 'ai') await tx.insert(entryAiVersions).values({ collection: model.slug, versionId })
   await tx.update(model.main.table).set({ latestVersionId: versionId } as never).where(eq(idColumn(model), key))
   return { key, versionId }
 }

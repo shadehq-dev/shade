@@ -23,7 +23,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   - `GET /api/auth/me` (`CurrentTeamMember`: the team member with `siteTimeZone`, the site's time zone, which the admin
     shows every date in), `PUT /api/account/locale`, `POST /api/account/password` (own password, or another team member's with
     `userId`)
-- **Asked by other parts** (`server/directory.ts`, decision 0004 point 20.2; the team owns `team_members` and `custom_roles`, declared in the kernel): `teamMembersOf`, `teamMemberNames`, `activeAdmins`, `aiTeamMemberIds`, `apiTokenPrefixes`.
+- **Asked by other parts** (`server/directory.ts`, decision 0004 point 20.2; the team owns `team_members` and `custom_roles`, declared in the kernel): `teamMembersOf`, `teamMemberNames`, `activeAdmins`, `apiTokenPrefixes`.
 - **Tables**: `team_members` (`teamMembers`; email, name, role, active, two_factor_enabled, last_login_at, locale…), plus Better Auth's
   `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys`, and `api_tokens`.
   Postgres enum `role` = admin, editor, ai (`TeamRole`). An actor's `Role` adds `plugin`, a plugin acting as itself

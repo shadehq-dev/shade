@@ -5,9 +5,9 @@ import { noopHooks } from '../../../../kernel/hooks.ts'
 import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
-import { createTeamMember } from '../../../../features/team/server/team.ts'
+import { createTeamMember, updateTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
-import { listAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
+import { listAiChanges, pendingAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -85,6 +85,58 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
     ])
     await revertAiChange(admin(), aiEdit.meta.latestVersionId!, { collection: POSTS })
     expect((await getEntry(admin(), POSTS, post.id)).data.title).toBe('Nieuw bericht (nagekeken)')
+  })
+
+  it('counts a version as an AI change by who wrote it then, not by the author role today', async () => {
+    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons', content: spacer('a') })
+    const aiVersion = await saveDraft(asAi(), page.id, { content: spacer('a', 'xl'), baseVersionId: page.draft!.id })
+    const editor = await createTeamMember(admin(), { email: 'editor@example.com', name: 'Eva', role: 'editor' })
+    const post = await createEntry(context({ id: editor.id, role: 'editor', name: editor.name }), POSTS, { data: { title: 'Door Eva', slug: 'door-eva' } })
+
+    // The AI account leaves the ai role, and the editor becomes one: the AI's draft still waits, Eva's post never does.
+    await updateTeamMember(admin(), ai.id, { role: 'editor' })
+    await updateTeamMember(admin(), editor.id, { role: 'ai' })
+    expect((await listAiChanges(admin(), { pendingOnly: true })).items).toMatchObject([{ versionId: aiVersion.id }])
+    expect((await listAiChanges(admin(), { collection: POSTS })).items).toEqual([])
+    await expect(revertAiChange(admin(), post.meta.latestVersionId!, { collection: POSTS })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('reverts only a change that is still the latest version, so later edits by people are never undone', async () => {
+    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons', content: spacer('a') })
+    const aiVersion = await saveDraft(asAi(), page.id, { content: spacer('a', 'xl'), baseVersionId: page.draft!.id })
+    const edited = await saveDraft(admin(), page.id, { content: spacer('b'), baseVersionId: aiVersion.id })
+
+    await expect(revertAiChange(admin(), aiVersion.id, { collection: PAGES })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await getPage(admin(), page.id)).data.content).toEqual(spacer('b'))
+    expect((await getPage(admin(), page.id)).draft!.id).toBe(edited.id)
+    // A person's own version is no AI change to revert.
+    await expect(revertAiChange(admin(), edited.id, { collection: PAGES })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('refuses a revert to someone who may not update the collection', async () => {
+    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons', content: spacer('a') })
+    const aiVersion = await saveDraft(asAi(), page.id, { content: spacer('a', 'xl'), baseVersionId: page.draft!.id })
+    const reader = context({ id: '00000000-0000-4000-8000-0000000000aa', role: 'viewer' as never, name: 'Lezer' })
+    await expect(revertAiChange(reader, aiVersion.id, { collection: PAGES })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('pages AI changes across collections newest first, with the total of all of them', async () => {
+    const page = await createPage(asAi(), { title: 'Eerste', slug: 'eerste' })
+    const post = await createEntry(asAi(), POSTS, { data: { title: 'Tweede', slug: 'tweede' } })
+    const second = await createPage(asAi(), { title: 'Derde', slug: 'derde' })
+    const first = await listAiChanges(admin(), { perPage: 2 })
+    const next = await listAiChanges(admin(), { perPage: 2, page: 2 })
+    expect(first.total).toBe(3)
+    expect(next.total).toBe(3)
+    expect([...first.items, ...next.items].map(change => change.entryId)).toEqual([second.id, post.id, page.id])
+  })
+
+  it('gives the review queue every pending AI change, oldest first, however many wait', async () => {
+    const ids: string[] = []
+    for (let i = 0; i < 105; i++) ids.push((await createEntry(asAi(), POSTS, { data: { title: `Bericht ${i}`, slug: `bericht-${i}` } })).id)
+    const pending = await pendingAiChanges(admin())
+    expect(pending).toHaveLength(105)
+    expect(pending.map(change => change.entryId)).toEqual(ids)
   })
 
   it('treats a published AI change as reviewed', async () => {

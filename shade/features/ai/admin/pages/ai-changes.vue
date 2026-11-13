@@ -72,7 +72,8 @@ function rowActions(change: AiChange): DropdownMenuItem[] {
       label: t('ai.changes.actions.revert'),
       icon: 'i-lucide-undo-2',
       color: 'error',
-      disabled: !change.previousVersionId || !canUpdate(change),
+      // Only the latest version: reverting a superseded one would undo the later versions too (the API refuses it).
+      disabled: !change.previousVersionId || !change.isLatest || !canUpdate(change),
       onSelect: () => void revert(change)
     }
   ]

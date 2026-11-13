@@ -116,7 +116,7 @@ export function createMcpServer(contextFactory: McpContextFactory, options: McpS
     server.registerTool(spec.name, {
       description: spec.description,
       inputSchema: spec.input,
-      annotations: { readOnlyHint: spec.readOnly, destructiveHint: !spec.readOnly && spec.name === 'remove_block_from_draft' }
+      annotations: { readOnlyHint: spec.readOnly, destructiveHint: !spec.readOnly && spec.destructive === true }
     }, async (args: unknown) => callTool(spec, contextFactory, args))
   }
   return server

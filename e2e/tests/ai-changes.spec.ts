@@ -40,3 +40,37 @@ test('reviews a change an AI client made over MCP, and reverts it', async ({ pag
   const draft = await (await page.request.get(`/api/collections/entry-probe-pages/${pageId}`)).json() as { data: { content: unknown } }
   expect(headingOf(draft.data.content)).toBe('Welkom')
 })
+
+test('offers no revert for an AI change a person edited after it', async ({ page }) => {
+  const stamp = Date.now()
+  const created = await page.request.post('/api/collections/entry-probe-pages', {
+    data: { data: { title: `AI superseded ${stamp}`, slug: `ai-superseded-${stamp}`, content: headingTree('Welkom') } }
+  })
+  const { id: pageId, meta } = await created.json() as { id: string, meta: { latestVersionId: string } }
+  const ai = await (await page.request.post('/api/team', { data: { email: `bot-s-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' } })).json() as { id: string }
+  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', userId: ai.id } })).json() as { raw: string }
+  const call = await page.request.post('/api/mcp', {
+    headers: { authorization: `Bearer ${raw}`, accept: 'application/json, text/event-stream' },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'update_draft_entry', arguments: { collection: 'entry-probe-pages', id: pageId, data: { title: `AI superseded ${stamp}`, slug: `ai-superseded-${stamp}`, content: headingTree('Hallo') }, baseVersionId: meta.latestVersionId } } }
+  })
+  expect(await call.text()).not.toContain('"isError":true')
+  const aiVersion = (await (await page.request.get(`/api/collections/entry-probe-pages/${pageId}`)).json() as { meta: { latestVersionId: string } }).meta.latestVersionId
+  // A person edits the page after the AI.
+  const saved = await page.request.put(`/api/collections/entry-probe-pages/${pageId}`, {
+    data: { data: { title: `AI superseded ${stamp}`, slug: `ai-superseded-${stamp}`, content: headingTree('Van een mens') }, baseVersionId: aiVersion }
+  })
+  expect(saved.ok()).toBe(true)
+
+  await page.goto('/ai-changes')
+  await page.getByRole('switch', { name: 'Awaiting review only' }).click()
+  const row = page.getByRole('row', { name: new RegExp(`AI superseded ${stamp}`) })
+  await expect(row).toContainText('Superseded')
+  await row.getByRole('button', { name: `Actions for AI superseded ${stamp}` }).click()
+  await expect(page.getByRole('menuitem', { name: 'Revert' })).toBeDisabled()
+
+  // The API refuses it too, and the person's edit stays.
+  const reverted = await page.request.post(`/api/ai-changes/${aiVersion}/revert?collection=entry-probe-pages`)
+  expect(reverted.status()).toBe(409)
+  const draft = await (await page.request.get(`/api/collections/entry-probe-pages/${pageId}`)).json() as { data: { content: unknown } }
+  expect(headingOf(draft.data.content)).toBe('Van een mens')
+})

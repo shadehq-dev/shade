@@ -395,6 +395,7 @@
       "tooManyConnections": "Too many connections are open from this address",
       "starting": "SHADE is starting up. Try again in a moment.",
       "mcpOnlyForAi": "MCP is only available to AI accounts",
+      "mcpBatch": "Send one MCP message per request: batches are not accepted",
       "noFileReceived": "No file received (expected multipart field \"file\")",
       "bodyNotJson": "Request body is not valid JSON",
       "otherSitesRefused": "Requests from other sites are refused",

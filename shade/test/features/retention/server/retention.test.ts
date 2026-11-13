@@ -165,9 +165,13 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
       // Every version is three years old now.
       await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
 
+      // The AI's marks: one of a version this purge removes, one of a version it keeps.
+      await test.db.insert(tables.entryAiVersions).values([{ collection: POSTS, versionId: third.meta.latestVersionId! }, { collection: POSTS, versionId: fourth.meta.latestVersionId! }])
+
       expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 2 })
       const left = (await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()
       expect(left).toEqual([second.meta.latestVersionId, fourth.meta.latestVersionId].sort())
+      expect((await test.db.select().from(tables.entryAiVersions)).map(row => row.versionId)).toEqual([fourth.meta.latestVersionId])
     } finally {
       resetEntryProbe()
     }

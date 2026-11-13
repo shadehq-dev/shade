@@ -36,7 +36,7 @@ registerManifestPart({
    * `safe-for-ai` tools: a fixed action granted to `ai` (one of the plugin's own, or a verb of one of its own
    * collections that the collection's `access.ai` grants, decision 0013), never one MCP may not reach
    * (`isMcpForbidden`), name prefixed `<snake_name>_` (no collisions with core tools); read-only tools use a `.read`
-   * action.
+   * action, and tools that write never do.
    */
   validate: (plugin, problems) => {
     const aiGrants = new Set<string>([
@@ -57,6 +57,8 @@ registerManifestPart({
       if (!aiGrants.has(spec.action)) problems.push(`${where}: action "${spec.action}" is not granted to ai`)
       if (isMcpForbidden(spec.action)) problems.push(`${where}: action "${spec.action}" is never allowed over MCP`)
       if (spec.readOnly && !spec.action.endsWith('.read')) problems.push(`${where} is read-only but its action "${spec.action}" is not a read`)
+      // A write gated only by a read action would let the AI write with read rights, unless the handler checks again.
+      if (!spec.readOnly && spec.action.endsWith('.read')) problems.push(`${where} writes but its action "${spec.action}" is a read`)
     }
   },
   // Another plugin's tool of the same name (a tool registered by this plugin earlier is the catalog loading again).
