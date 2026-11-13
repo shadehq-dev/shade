@@ -192,6 +192,17 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
   const stored = await (await page.request.get('/api/plugins/uploads/stations/export')).json() as { data: Record<string, unknown> }
   expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })
 
+  // Another admin saves the page meanwhile (the concurrency pass): this one's save is refused, said, and reloaded.
+  const theirs = await (await page.request.get('/api/plugins/uploads/stations/pages/settings')).json() as { updatedAt: string }
+  expect((await page.request.put('/api/plugins/uploads/stations/pages/settings', { data: { values: { station: 'Eelde' }, baseUpdatedAt: theirs.updatedAt } })).ok()).toBe(true)
+  await form.getByLabel('Station').fill('Vlissingen')
+  await form.getByRole('button', { name: 'Save' }).click()
+  const changed = page.getByTestId('plugin-page-changed')
+  await expect(changed).toContainText('Someone else changed this meanwhile')
+  await changed.getByRole('button', { name: 'Reload' }).click()
+  await expect(changed).toHaveCount(0)
+  await expect(form.getByLabel('Station')).toHaveValue('Eelde')
+
   await page.request.post('/api/plugins/catalog/stations/turn-off')
   await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirm: 'stations' } })
   await page.request.put('/api/plugins/uploads/settings', { data: { allowUntrusted: false } })

@@ -15,7 +15,12 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 
 - **Service:** `shade/features/plugin-manager/server/plugins.ts`: `listPlugins`, `listEnabledPlugins`, `setPluginEnabled`,
   `switchPlugin`, `updatePluginSettings`, `getPluginSettings` (decrypted, server only, no permission check),
-  `refreshPluginSwitch`.
+  `refreshPluginSwitch`. `updatePluginSettings` and an untrusted plugin's admin page (`saveUntrustedPluginPage`) take
+  the `baseUpdatedAt` their form loaded (`PluginInfo.settings.updatedAt`, `UntrustedPluginPage.updatedAt`) and refuse a
+  save over a newer one (CONFLICT `common.errors.changedMeanwhile`; the forms show `ChangedMeanwhileAlert`). The
+  turn-off checks the plugin's guards again in the switch's transaction, the uninstall backs up under the `plugins`
+  lock in its own transaction, a package's removal waits for an install in flight (`plugin-packages` first), and an
+  untrusted install checks "Allow untrusted plugins" again under the lock that its switch takes too.
 - **Turn-off and uninstall:** `shade/features/plugin-manager/server/turn-off.ts`: `getPluginImpact`, `turnOffPlugin`,
   `exportPluginData`, `uninstallPlugin`, `listPluginBackups`, `getPluginBackup`, `deletePluginBackup`. `uninstallPlugin`
   also removes the plugin's form connections and failed deliveries in its transaction (`forgetFormPlugin`, the forms

@@ -35,7 +35,11 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
 - **Core's own rows**: the same table keeps core's state beside the providers' settings, read through a schema with
   `readCoreSettings` and written with `writeCoreSettings` (no secrets): `alerts` and `alerts-checked`
   (`features/errors/server/alerts.ts`), `retention` (`features/retention/server/retention.ts`) and `backups`
-  (`features/backups/server/settings.ts`). The rows keep their names across renames.
+  (`features/backups/server/settings.ts`). The rows keep their names across renames. A change to one goes through
+  `updateCoreSettings` (locks the row's `provider:<name>` lock, reads, then writes what the change makes of it), so two
+  changes at the same moment each keep the other's; a caller that reads a provider's settings to write them back
+  takes `lockProviderSettings` before it reads (email's webhook renewal). Tested with two saves lined up at the lock
+  (`test/testing/locks.ts`) in the alerts', retention's, backups' and email's tests.
 
 ## Tests
 

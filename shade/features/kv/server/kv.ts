@@ -43,8 +43,12 @@ export interface KvListedKey {
 export interface PluginKv {
   /** The value, or a counter's count; null for a key that is not there or has expired. */
   get<T extends KvValue = KvValue>(key: string): Promise<T | null>
-  /** Sets a value (JSON, at most `maxValueBytes`); `ttlMs` (1 second to 366 days) makes it expire. */
-  set(key: string, value: KvValue, options?: { ttlMs?: number }): Promise<void>
+  /**
+   * Sets a value (JSON, at most `maxValueBytes`); `ttlMs` (1 second to 366 days) makes it expire. `ifUnchanged` sets it
+   * only while the key still holds that value, as `get` gave it (`null`: while it is not there), and is CONFLICT
+   * (`kv.errors.changed`) otherwise: read again and redo the change. For a list or map changed by read, change, write.
+   */
+  set(key: string, value: KvValue, options?: { ttlMs?: number, ifUnchanged?: KvValue }): Promise<void>
   delete(key: string): Promise<void>
   /** Keys starting with `prefix`, in key order, at most `limit` (default 100, at most 1000), after `cursor`. */
   list(options?: { prefix?: string, limit?: number, cursor?: string }): Promise<{ keys: KvListedKey[], cursor: string | null }>
@@ -177,16 +181,25 @@ function scopedKv(ctx: ServiceContext, scope: Scope, check: () => Promise<KvLimi
       const ttlMs = checkedTtl(options.ttlMs)
       const limits = await check()
       const stored = checkedValue(value, limits)
+      // What the key must still hold, as JSON; undefined when the set is not conditional.
+      const expected = 'ifUnchanged' in options && options.ifUnchanged !== undefined ? JSON.stringify(checkedValue(options.ifUnchanged, { ...limits, maxValueBytes: Number.MAX_SAFE_INTEGER })) : undefined
+      const changed = () => conflict({ key: 'kv.errors.changed', params: { key } }, `The value of "${key}" changed since it was read: read it again and redo the change`)
       const expiresAt = ttlMs === undefined ? null : sql`now() + ${`${ttlMs} milliseconds`}::interval`
       await ctx.db.transaction(async (tx) => {
-        // A key it has already: no place taken, no lock.
+        // A key it has already: no place taken, no lock. Conditional: only while it holds what was read (as `get` reads
+        // it: an expired key is missing, a counter its count); a write that commits first makes this one match nothing.
+        const unchanged = expected === undefined
+          ? []
+          : [sql`(case when ${t.expiresAt} is not null and ${t.expiresAt} <= now() then 'null'::jsonb else coalesce(to_jsonb(${t.counter}), ${t.value}, 'null'::jsonb) end) = ${expected}::jsonb`]
         const updated = await tx.update(t).set({ value: stored, counter: null, expiresAt, updatedAt: sql`now()` })
-          .where(and(inScope(scope), eq(t.key, name))).returning({ key: t.key })
+          .where(and(inScope(scope), eq(t.key, name), ...unchanged)).returning({ key: t.key })
         if (updated.length) return
+        // Not set: either the key isn't there, or it holds something else than what was read.
+        if (expected !== undefined && (expected !== 'null' || (await tx.select({ key: t.key }).from(t).where(and(inScope(scope), eq(t.key, name)))).length)) throw changed()
         await roomForOneMore(tx, scope, limits)
         const inserted = await tx.insert(t).values({ plugin: scope.plugin, key: name, userId: scope.userId, value: stored, counter: null, expiresAt, updatedAt: sql`now()` })
           .onConflictDoNothing().returning({ key: t.key })
-        if (!inserted.length) throw conflict(`The key "${key}" is taken`)
+        if (!inserted.length) throw expected === undefined ? conflict(`The key "${key}" is taken`) : changed()
       })
     },
 

@@ -3,12 +3,12 @@ import { and, count, eq, getTableName, gt, inArray, lt, ne } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
-import { type Calendar, type CalendarBooking, CalendarSettings, EnsureCalendarInput, ReserveSlotInput, StoredCalendarSettings, type TimeSlot, TimeSlotQuery } from '../shared/calendars.ts'
+import { type Calendar, type CalendarBooking, CalendarSettings, EnsureCalendarInput, UpdateCalendarInput, ReserveSlotInput, StoredCalendarSettings, type TimeSlot, TimeSlotQuery } from '../shared/calendars.ts'
 import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from '../../../kernel/time.ts'
 import { calendarBookings, calendars as calendarsTable } from './calendars.sql.ts'
 
@@ -66,10 +66,11 @@ export async function ensureCalendar(ctx: ServiceContext, key: string, name: str
   return created ? toCalendar(created, await zoneOf(ctx.db)) : ensureCalendar(ctx, key, name)
 }
 
-/** One of the plugin's own calendars. NOT_FOUND for an unknown one, or another plugin's. */
-async function calendarRow(db: DbOrTx, id: string, source: string): Promise<CalendarRow> {
+/** One of the plugin's own calendars (locked, with `forUpdate`, until `db`'s transaction ends). NOT_FOUND for an unknown one, or another plugin's. */
+async function calendarRow(db: DbOrTx, id: string, source: string, forUpdate = false): Promise<CalendarRow> {
   const key = normalizeUuid(id)
-  const [row] = key ? await db.select().from(calendarsTable).where(and(eq(calendarsTable.id, key), eq(calendarsTable.source, source))) : []
+  const select = db.select().from(calendarsTable).where(and(eq(calendarsTable.id, key ?? ''), eq(calendarsTable.source, source)))
+  const [row] = key ? await (forUpdate ? select.for('update') : select) : []
   if (!row) throw notFound({ key: 'calendars.errors.notFound' }, 'Calendar not found')
   return row
 }
@@ -77,15 +78,19 @@ async function calendarRow(db: DbOrTx, id: string, source: string): Promise<Cale
 /**
  * Changes when a calendar is open. Existing bookings stay. Audited. VALIDATION for impossible settings (overlapping
  * periods on one day among them). Closed days that have passed are dropped, so they don't count toward the 366.
+ * The settings are saved whole: with `baseUpdatedAt` (the calendar's `updatedAt` as the plugin's screen read it), a
+ * calendar saved since is not overwritten (CONFLICT `common.errors.changedMeanwhile`), so a closed day another admin
+ * added meanwhile is never dropped. Left out, the last save wins.
  */
-export async function updateCalendar(ctx: ServiceContext, id: string, input: z.input<typeof CalendarSettings>, now = new Date()): Promise<Calendar> {
+export async function updateCalendar(ctx: ServiceContext, id: string, input: z.input<typeof UpdateCalendarInput>, now = new Date()): Promise<Calendar> {
   const source = await callingPlugin(ctx)
-  const parsed = parseInput(CalendarSettings, input)
+  const { baseUpdatedAt, ...parsed } = parseInput(UpdateCalendarInput, input)
   const timeZone = await zoneOf(ctx.db)
   const today = localParts(now, timeZone).date
   const settings = { ...parsed, closed: parsed.closed.filter(day => day.date >= today) }
-  const row = await calendarRow(ctx.db, id, source)
   const [saved] = await ctx.db.transaction(async (tx) => {
+    const row = await calendarRow(tx, id, source, true)
+    assertUnchangedSince(baseUpdatedAt, row.updatedAt)
     const result = await tx.update(calendarsTable).set({ settings }).where(eq(calendarsTable.id, row.id)).returning()
     await recordAudit(tx, ctx, { action: 'calendars.hours.update', targetType: 'calendar', targetId: row.id, summary: `Changed the opening hours of "${row.name}"` })
     return result

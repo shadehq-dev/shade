@@ -63,6 +63,19 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     expect(audit.filter(entry => entry.targetType === 'frontend').map(entry => entry.summary)).toEqual(expect.arrayContaining([expect.stringContaining('Added the frontend App'), expect.stringContaining('Removed the frontend Voorbeeld app')]))
   })
 
+  it('refuses a change from a form loaded before someone else changed the frontend; a rebuild meanwhile is no change (the concurrency pass)', async () => {
+    const app = await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org' })
+    // A rebuild writes how it went on the frontend: that is not a change to what the form edits.
+    await test.db.update(tables.frontends).set({ lastRebuildAt: new Date(), lastRebuildOk: true })
+    const renamed = await updateFrontend(as('admin'), app.id, { name: 'Voorbeeld app', address: 'https://app.example.org', baseUpdatedAt: app.updatedAt })
+    // The second admin's form, loaded before, still has the old name: its build hook save would put it back.
+    await expect(updateFrontend(as('admin'), app.id, { name: 'App', address: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/hook', baseUpdatedAt: app.updatedAt }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    expect((await listFrontends(as('admin')))[0]).toMatchObject({ name: 'Voorbeeld app', buildHookUrl: null })
+    await updateFrontend(as('admin'), app.id, { name: 'Voorbeeld app', address: 'https://app.example.org', buildHookUrl: 'https://deploy.example.test/hook', baseUpdatedAt: renamed.updatedAt })
+    expect((await listFrontends(as('admin')))[0]).toMatchObject({ name: 'Voorbeeld app', buildHookUrl: 'https://deploy.example.test/••••••••' })
+  })
+
   it('saves a build hook only over https, never the site runner’s http://…/rebuild, and keeps loading an http one stored before', async () => {
     const https = 'A build hook must start with https://'
     for (const url of ['http://deploy.example.test/hook', 'http://shade-site:8081/rebuild?token=abc']) {

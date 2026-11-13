@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { BaseUpdatedAt } from '../../../kernel/common.ts'
 
 /*
  * Outgoing webhooks (decision 0010 point 20) as the admin and the API see them: the addresses an admin sets up on the
@@ -15,6 +16,9 @@ export const WebhookEndpointInput = z.strictObject({
   description: z.string().trim().max(200).optional(),
   enabled: z.boolean().optional()
 })
+
+/** A change to an address, with its `updatedAt` as the form loaded it: a change on a form someone else saved since is refused. */
+export const UpdateWebhookEndpointInput = WebhookEndpointInput.extend({ baseUpdatedAt: BaseUpdatedAt })
 
 /** An event a plugin that is on can send. */
 export interface WebhookEvent {
@@ -33,6 +37,8 @@ export interface WebhookEndpoint {
   description: string | null
   enabled: boolean
   createdAt: string
+  /** When it was last changed: a change sends it back as `baseUpdatedAt`. */
+  updatedAt: string
   /** The last delivery's status, or null before the first. */
   lastDelivery: { status: WebhookDeliveryStatus, at: string } | null
 }

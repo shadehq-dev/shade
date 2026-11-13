@@ -133,6 +133,19 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     expect((await test.db.select().from(tables.auditLog)).map(entry => entry.action)).toEqual(expect.arrayContaining(['webhooks.create', 'webhooks.update', 'webhooks.delete']))
   })
 
+  it('refuses a change from a form loaded before someone else changed the address, and one to an address removed meanwhile (the concurrency pass)', async () => {
+    const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'], description: 'Bookkeeping' })
+    // One admin switches the address off (its receiver leaked); another, from a form loaded before, edits its description.
+    const off = await updateWebhookEndpoint(ctx(), endpoint.id, { url: endpoint.url, events: endpoint.events, description: 'Bookkeeping', enabled: false, baseUpdatedAt: endpoint.updatedAt })
+    await expect(updateWebhookEndpoint(ctx(), endpoint.id, { url: endpoint.url, events: endpoint.events, description: 'Boekhouding', enabled: true, baseUpdatedAt: endpoint.updatedAt }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    expect((await listWebhookEndpoints(ctx()))[0]).toMatchObject({ enabled: false, description: 'Bookkeeping' })
+    // Removed meanwhile: not found, and nothing audited.
+    await deleteWebhookEndpoint(ctx(), endpoint.id)
+    await expect(updateWebhookEndpoint(ctx(), endpoint.id, { url: endpoint.url, events: endpoint.events, baseUpdatedAt: off.updatedAt })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await test.db.select().from(tables.auditLog)).filter(entry => entry.action === 'webhooks.update')).toHaveLength(1)
+  })
+
   it('sends a plugin\'s event with its change to the addresses that take it, signed, once delivered', async () => {
     const { endpoint, secret } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     await createWebhookEndpoint(ctx(), { url: 'https://other.example/in', events: ['shop.order.refunded'] })

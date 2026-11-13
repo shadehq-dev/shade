@@ -99,6 +99,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 - **Other frontends** (decision 0017): `shared/frontends.ts` (`FrontendInput`, `Frontend`), `server/frontends.sql.ts`
   (`frontends`: name, origin, build hook and the last call's outcome), `server/frontends.ts`
   (`listFrontends`, `createFrontend`, `updateFrontend`, `deleteFrontend`, `frontendOrigins`, `rebuildFrontends`).
+  `updateFrontend` locks the row and refuses a change over a newer one (`baseUpdatedAt` against `updated_at`,
+  migration 0049, which only an admin's change sets, never a rebuild's outcome; CONFLICT `common.errors.changedMeanwhile`).
   `createRebuildTrigger` calls `rebuildFrontends` with every rebuild, also when the site itself has no webhook. The
   user API's CORS rules (`apps/api/src/routes/user.ts`) accept the site's origin (the Site URL setting, `Runtime.siteOrigin()`) and the
   frontends' origins (`Runtime.frontendOrigins()`), both kept in memory until a change is announced on the `site`

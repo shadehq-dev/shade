@@ -80,3 +80,27 @@ test('shows a plugin\'s capabilities, and switches an optional one on and off (d
   // A required one has no switch.
   await expect(forms.getByRole('switch')).toHaveCount(0)
 })
+
+/*
+ * A plugin's settings saved on a form loaded before someone else saved them (the concurrency pass, 13 November 2026):
+ * refused, said, and reloaded. With the fixture plugin `slot-probe`, whose settings page shows whether it is on or off.
+ */
+test('refuses plugin settings saved on a stale form, and reloads them', async ({ page }) => {
+  await page.goto('/plugin-settings/slot-probe')
+  const form = page.getByTestId('plugin-settings-form')
+  await expect(form.getByLabel('Greeting')).toBeVisible()
+  // Meanwhile another admin saves a greeting.
+  const theirs = `Hallo ${Date.now()}`
+  expect((await page.request.put('/api/plugins/catalog/slot-probe/settings', { data: { values: { greeting: theirs } } })).ok()).toBe(true)
+
+  await form.getByLabel('Greeting').fill('Mijn groet')
+  await form.getByRole('button', { name: 'Save' }).click()
+  const changed = page.getByTestId('plugin-settings-changed')
+  await expect(changed).toContainText('Someone else changed this meanwhile')
+  await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect((await (await page.request.get('/api/plugins/catalog')).json()).find((plugin: { name: string }) => plugin.name === 'slot-probe').settings.values.greeting).toBe(theirs)
+
+  await changed.getByRole('button', { name: 'Reload' }).click()
+  await expect(page.getByTestId('plugin-settings-form').getByLabel('Greeting')).toHaveValue(theirs)
+  await expect(page.getByTestId('plugin-settings-changed')).toHaveCount(0)
+})

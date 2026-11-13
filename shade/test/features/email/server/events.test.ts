@@ -14,6 +14,7 @@ import { getEmailSettings, renewEmailWebhook, sendEmail, updateEmailSettings } f
 import { checkEmailEvents, handleEmailWebhook } from '../../../../features/email/server/events.ts'
 import { suppressedAmong } from '../../../../features/email/server/suppressions.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { holdLock } from '../../../testing/locks.ts'
 
 /*
  * Bounces and complaints from Brevo (decision 0010 point 29.1): the webhook only hints, Brevo's API confirms, soft bounces
@@ -127,6 +128,35 @@ describe.skipIf(!TEST_DATABASE_URL)('the webhook, its confirmation and the hourl
     const renewed = await renewEmailWebhook(context())
     expect(renewed.webhook!.address).toMatch(/^https:\/\/www\.example\.org\/api\/v1\/user\/email\/events\/[\w-]+$/)
     await expect(handleEmailWebhook(context(), token, { event: 'hard_bounce', email: 'a@example.org' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('keeps a settings change saved while a new webhook address is made (the concurrency pass)', async () => {
+    const brevoSettings = { driver: 'brevo' as const, fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: '', port: 587, secure: false, username: '' } }
+    // The save comes first to the email row's lock, the renewal second, having read the settings: the save commits first.
+    const lock = await holdLock(test.db, 'provider:email')
+    const saved = updateEmailSettings(context(), { ...brevoSettings, fromName: 'Nieuwe naam' })
+    await lock.waiting(1)
+    const renewed = renewEmailWebhook(context())
+    await lock.waiting(2)
+    await lock.release()
+    await Promise.all([saved, renewed])
+    expect((await getEmailSettings(context())).settings).toMatchObject({ fromName: 'Nieuwe naam' })
+  })
+
+  it('makes one webhook address when two saves choose Brevo at the same moment (the concurrency pass)', async () => {
+    await test.db.delete(tables.providerSettings)
+    const brevo = { driver: 'brevo' as const, fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: '', port: 587, secure: false, username: '' }, brevoApiKey: 'xkeysib' }
+    // Both saves start before either stored a token, lined up at the providers' lock.
+    const lock = await holdLock(test.db, 'providers')
+    const saves = [updateEmailSettings(context(), brevo), updateEmailSettings(context(), brevo)]
+    await lock.waiting(2)
+    await lock.release()
+    const views = await Promise.all(saves)
+    // One of them made the address and shows it; the other found it made and shows none, so no shown address is dead.
+    const shown = views.map(view => view.webhook?.address).filter(Boolean) as string[]
+    expect(shown).toHaveLength(1)
+    // The address shown is the one stored: a wrong token would be NOT_FOUND.
+    await handleEmailWebhook(context(), shown[0]!.split('/').at(-1)!, { event: 'delivered', email: 'a@example.org' })
   })
 
   it('refuses a wrong token, drops what Brevo does not confirm, and records what it does, moving the log entry', async () => {

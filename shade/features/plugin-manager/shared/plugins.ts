@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { BaseUpdatedAt } from '../../../kernel/common.ts'
 import type { FieldDescriptor } from '../../entries/shared/index.ts'
 import { RedirectTarget } from '../../paths/shared/index.ts'
 import type { PluginTrustView } from './trust.ts'
@@ -31,6 +32,8 @@ export interface PluginInfo {
     values: Record<string, unknown>
     /** Secret setting name → whether it holds a value (the value itself never leaves the server). */
     secrets: Record<string, boolean>
+    /** When its row was last saved (settings or switch), null before the first save: the form sends it back with its save. */
+    updatedAt: string | null
   } | null
   /**
    * Whether it is trusted and how (decision 0007), as SHADE worked it out (`trustOf`): its badge on the Plugins page.
@@ -46,9 +49,10 @@ export type SetPluginEnabledInput = z.infer<typeof SetPluginEnabledInput>
 
 /**
  * New settings values. Secret settings: a string replaces the stored value, `null` clears it, leaving it out
- * keeps it. Other settings are replaced as a whole and checked against the plugin's fields.
+ * keeps it. Other settings are replaced as a whole and checked against the plugin's fields. `baseUpdatedAt`: the
+ * settings' `updatedAt` as the form loaded them; a save from a form someone else saved since is refused.
  */
-export const UpdatePluginSettingsInput = z.object({ values: z.record(z.string(), z.unknown()) })
+export const UpdatePluginSettingsInput = z.object({ values: z.record(z.string(), z.unknown()), baseUpdatedAt: BaseUpdatedAt })
 export type UpdatePluginSettingsInput = z.infer<typeof UpdatePluginSettingsInput>
 
 /** What switching a plugin off affects (decision 0007, the impact report). */

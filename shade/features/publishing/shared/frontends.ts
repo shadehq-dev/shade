@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { BaseUpdatedAt } from '../../../kernel/common.ts'
 import { isMaskedWebhook } from '../../../kernel/webhook-addresses.ts'
 import { buildHookProblem } from './build-hooks.ts'
 
@@ -23,6 +24,8 @@ export interface Frontend {
    */
   buildHookProblem: 'address' | 'https' | null
   lastRebuild: { at: string, ok: boolean, error: string | null } | null
+  /** When an admin last changed it: a change sends it back as `baseUpdatedAt`. */
+  updatedAt: string
   createdAt: string
 }
 
@@ -49,3 +52,6 @@ export const FrontendInput = z.object({
     .nullable().default(null)
 })
 export type FrontendInput = z.infer<typeof FrontendInput>
+
+/** A change to a frontend, with its `updatedAt` as the form loaded it: a change on a form someone else saved since is refused. */
+export const UpdateFrontendInput = FrontendInput.extend({ baseUpdatedAt: BaseUpdatedAt })

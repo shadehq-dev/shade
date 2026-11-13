@@ -12,6 +12,7 @@ import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { chunks, fakeTarget, stampedMigrations } from '../../../testing/backups.ts'
+import { holdLock } from '../../../testing/locks.ts'
 
 const DEFAULTS = { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } }
 const ENVIRONMENT: BackupEnvironment = { enabled: true, rehearsalEnabled: false, defaults: DEFAULTS }
@@ -58,6 +59,24 @@ describe.skipIf(!TEST_DATABASE_URL)('what an admin sets about backups, and the w
     await expect(updateBackupSettings(context(editor), DEFAULTS, ENVIRONMENT)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(getBackupOverview(context(editor), ENVIRONMENT)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(getBackupOverview(context(null), ENVIRONMENT)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  it('audits two saves at the same moment one after the other: the second changed what the first saved (the concurrency pass)', async () => {
+    // Both read the settings before either writes: lined up at the backups row's lock, then let go together.
+    const lock = await holdLock(test.db, 'provider:backups')
+    const first = { cron: '30 2 * * *', keep: DEFAULTS.keep }
+    const second = { cron: '0 4 * * *', keep: DEFAULTS.keep }
+    const saves = [updateBackupSettings(context(), first, ENVIRONMENT), updateBackupSettings(context(), second, ENVIRONMENT)]
+    await lock.waiting(2)
+    await lock.release()
+    await Promise.all(saves)
+    const entries = (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Changed when backups run or how many are kept')).orderBy(tables.auditLog.createdAt))
+      .map(entry => entry.meta as { from: unknown, to: unknown })
+    expect(entries).toHaveLength(2)
+    const [earlier, later] = entries[0]!.from && JSON.stringify(entries[0]!.from) === JSON.stringify(DEFAULTS) ? [entries[0]!, entries[1]!] : [entries[1]!, entries[0]!]
+    expect(earlier.from).toEqual(DEFAULTS)
+    expect(later.from).toEqual(earlier.to)
+    expect((await getBackupOverview(context(), ENVIRONMENT)).settings).toEqual(later.to)
   })
 
   it('shows the recent runs, newest first', async () => {

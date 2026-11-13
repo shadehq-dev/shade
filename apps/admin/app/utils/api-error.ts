@@ -8,6 +8,15 @@ export function apiErrorOf(error: unknown): ApiError | undefined {
   return data?.error && typeof data.error.message === 'string' ? data.error : undefined
 }
 
+/**
+ * A save refused because someone else changed what it was based on since it was loaded (`assertUnchangedSince` on the
+ * server): the screen shows `ChangedMeanwhileAlert` and offers to reload.
+ */
+export function isChangedMeanwhile(error: unknown): boolean {
+  const body = apiErrorOf(error)
+  return body?.code === 'CONFLICT' && body.key === 'common.errors.changedMeanwhile'
+}
+
 /** A message to show the user: the API's message, else `fallback` (default: the generic "something went wrong"). */
 export function apiErrorMessage(error: unknown, fallback?: string): string {
   const body = apiErrorOf(error)

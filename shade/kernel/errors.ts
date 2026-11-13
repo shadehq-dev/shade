@@ -66,6 +66,21 @@ export const rateLimited = helper('RATE_LIMITED', 'Too many requests. Try again 
  */
 export const serviceUnavailable = helper('UNAVAILABLE', 'Service unavailable', { key: 'common.errors.serviceUnavailable' })
 
+/**
+ * CONFLICT when what a save is based on changed since it was read (the concurrency pass, 13 November 2026). `base` is
+ * the `updatedAt` the caller read (`BaseUpdatedAt`: null when nothing was stored then), `current` the row's, read under
+ * the save's lock (null when there is none now). Left out (`undefined`), nothing is checked. Compared to the millisecond,
+ * as JSON carries it. The admin says someone else changed it meanwhile and offers to reload.
+ */
+export function assertUnchangedSince(base: string | null | undefined, current: Date | null | undefined): void {
+  if (base === undefined) return
+  if ((base === null ? null : new Date(base).getTime()) === (current ? current.getTime() : null)) return
+  throw changedMeanwhile()
+}
+
+/** The CONFLICT `assertUnchangedSince` throws, for a save that finds the change some other way (a first save made meanwhile). */
+export const changedMeanwhile = (): ShadeError => conflict({ key: 'common.errors.changedMeanwhile' }, 'Someone else changed this meanwhile. Reload to see their changes.')
+
 const REFUSED = Symbol('refused action')
 const REFUSED_PLUGIN = Symbol('refused plugin')
 

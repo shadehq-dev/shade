@@ -21,7 +21,7 @@ What [Calendars and time slots](https://docs.shadehq.dev/guide/services/scheduli
 | Function | Does |
 |---|---|
 | `ensureCalendar(ctx, key, name)` | The plugin's calendar by its `key`; created closed (default settings) the first time. Safe when two calls race. |
-| `updateCalendar(ctx, id, settings, now?)` | Replaces the settings in a transaction, audited; drops closed days that have passed. VALIDATION, NOT_FOUND. |
+| `updateCalendar(ctx, id, settings, now?)` | Replaces the settings in a transaction, audited, the row locked; drops closed days that have passed. With `baseUpdatedAt` in the settings (the calendar's `updatedAt` as the plugin's screen read it), CONFLICT `common.errors.changedMeanwhile` for a calendar saved since. VALIDATION, NOT_FOUND. |
 | `availableSlots(ctx, calendarId, { from, to }, now?)` | Free slots with `left`. |
 | `reserveSlot(ctx, { calendarId, start, reference }, now?)` | Takes one place; CONFLICT when not bookable. |
 | `cancelBooking(ctx, bookingId)` | Frees a place; NOT_FOUND (also for another plugin's booking). |

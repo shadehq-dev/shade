@@ -1,5 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { assertUnchangedSince, changedMeanwhile } from '../../../kernel/errors.ts'
 import { pluginKvData } from './kv.sql.ts'
 
 /*
@@ -14,17 +15,29 @@ import { pluginKvData } from './kv.sql.ts'
  */
 export const ADMIN_KV_PREFIX = 'admin:'
 
-/** The value kept under `key` for the plugin, as a plain value of its own (not a user's); none when there is none. */
-export async function readAdminKvValue(db: DbOrTx, plugin: string, key: string): Promise<unknown> {
+/** The value kept under `key` for the plugin, as a plain value of its own (not a user's), with when it was written; null when there is none. */
+export async function readAdminKvValue(db: DbOrTx, plugin: string, key: string): Promise<{ value: unknown, updatedAt: Date } | null> {
   const d = pluginKvData
-  const [stored] = await db.select({ value: d.value }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, key), isNull(d.userId)))
-  return stored?.value
+  const [stored] = await db.select({ value: d.value, updatedAt: d.updatedAt }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, key), isNull(d.userId)))
+  return stored ?? null
 }
 
-/** Keeps `value` under `key` for the plugin: a plain value of its own, whatever the key held, never expiring. */
-export async function writeAdminKvValue(db: DbOrTx, plugin: string, key: string, value: Record<string, unknown>): Promise<void> {
+/**
+ * Keeps `value` under `key` for the plugin: a plain value of its own, whatever the key held, never expiring. In the
+ * caller's transaction. With `baseUpdatedAt` (when the value the admin's page loaded was written, null for none), a
+ * value written since is not overwritten: CONFLICT `common.errors.changedMeanwhile`.
+ */
+export async function writeAdminKvValue(tx: DbOrTx, plugin: string, key: string, value: Record<string, unknown>, baseUpdatedAt?: string | null): Promise<void> {
   if (!key.startsWith(ADMIN_KV_PREFIX)) throw new Error(`An admin's value is kept under ${ADMIN_KV_PREFIX}…, not ${key}`)
   const d = pluginKvData
-  await db.insert(d).values({ plugin, key, value })
+  const [current] = await tx.select({ updatedAt: d.updatedAt }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, key))).for('update')
+  assertUnchangedSince(baseUpdatedAt, current?.updatedAt ?? null)
+  if (!current && baseUpdatedAt !== undefined) {
+    // Nothing was there when the page was loaded: a first value written meanwhile is someone else's.
+    const [made] = await tx.insert(d).values({ plugin, key, value }).onConflictDoNothing().returning({ key: d.key })
+    if (!made) throw changedMeanwhile()
+    return
+  }
+  await tx.insert(d).values({ plugin, key, value })
     .onConflictDoUpdate({ target: [d.plugin, d.key], set: { value, counter: null, userId: null, expiresAt: null, updatedAt: new Date() } })
 }

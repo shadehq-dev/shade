@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { ImageValue } from '../../../kernel/common.ts'
+import { BaseUpdatedAt, ImageValue } from '../../../kernel/common.ts'
 
 /** A language with an optional region (`nl`, `en`, `nl-BE`). Also the URL prefix of that language. */
 export const LanguageCode = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'A language code such as nl, en or nl-BE')
@@ -77,8 +77,15 @@ export function settingsIn(settings: Pick<SiteSettings, 'siteName' | 'defaultSeo
   }
 }
 
-/** Any of the settings; `defaultSeo` with any of its fields (the rest are kept). */
+/** The settings as the Settings screen loads them: with when they were last saved (null before the first save). */
+export type SiteSettingsView = SiteSettings & { updatedAt: string | null }
+
+/**
+ * Any of the settings; `defaultSeo` with any of its fields (the rest are kept). `baseUpdatedAt`: the settings' `updatedAt`
+ * as the form loaded them, which a save of `languages` or `translations` (each sent whole) is checked against.
+ */
 export const UpdateSiteSettingsInput = SiteSettings.extend({ defaultSeo: SiteSettings.shape.defaultSeo.partial() }).partial()
+  .extend({ baseUpdatedAt: BaseUpdatedAt })
 export type UpdateSiteSettingsInput = z.infer<typeof UpdateSiteSettingsInput>
 
 export const DEFAULT_SETTINGS: SiteSettings = {

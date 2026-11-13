@@ -4,7 +4,7 @@ import type * as z from 'zod'
 import { afterCommit, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery } from '../../../kernel/deliveries.ts'
-import { conflict, forbidden, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, forbidden, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
@@ -17,7 +17,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
 import { queueEvent } from './events.ts'
-import { WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks.ts'
+import { UpdateWebhookEndpointInput, WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks.ts'
 import { generateWebhookSecret, webhookHeaders } from './signing.ts'
 import { webhookDeliveries, webhookEndpoints } from './webhooks.sql.ts'
 // What the delivery log keeps about people, and for how long (privacy and retention, decision 0018).
@@ -77,8 +77,7 @@ export async function listWebhookEvents(ctx: ServiceContext): Promise<WebhookEve
 }
 
 /** The input checked: events some plugin that is on declares (VALIDATION names the others). */
-function checkedInput(input: unknown) {
-  const parsed = parseInput(WebhookEndpointInput, input)
+function checkedInput<T extends { events: string[] }>(parsed: T): T {
   const known = new Set(declaredEvents().map(event => event.key))
   const unknown = parsed.events.filter(event => !known.has(event))
   if (unknown.length) throw validation({ key: 'webhooks.errors.noPluginSends' }, 'No plugin that is on sends these events', unknown.map(event => ({ path: 'events', message: `No plugin that is on sends ${event}` })))
@@ -99,6 +98,7 @@ async function endpointsOf(db: DbOrTx, ids?: readonly string[]): Promise<Webhook
     description: row.description,
     enabled: row.enabled,
     createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt),
     lastDelivery: lastOf.get(row.id) ?? null
   }))
 }
@@ -124,7 +124,7 @@ async function endpointRow(db: DbOrTx, id: string) {
  */
 export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<typeof WebhookEndpointInput>): Promise<WebhookEndpointCreated> {
   assertCan(ctx.actor, 'plugins.manage')
-  const parsed = checkedInput(input)
+  const parsed = checkedInput(parseInput(WebhookEndpointInput, input))
   if (!ctx.vault) throw new Error('Webhooks need the vault (APP_SECRET) to keep their secrets')
   const secret = generateWebhookSecret()
   const id = await ctx.db.transaction(async (tx) => {
@@ -142,14 +142,24 @@ export async function createWebhookEndpoint(ctx: ServiceContext, input: z.input<
   return { endpoint: (await endpointsOf(ctx.db, [id]))[0]!, secret }
 }
 
-/** Changes an address, its events or whether it is on (the secret stays). Permission `plugins.manage`. Audited (`webhooks.update`). */
-export async function updateWebhookEndpoint(ctx: ServiceContext, id: string, input: z.input<typeof WebhookEndpointInput>): Promise<WebhookEndpoint> {
+/**
+ * Changes an address, its events or whether it is on (the secret stays). Permission `plugins.manage`. Audited
+ * (`webhooks.update`). NOT_FOUND, also for one removed meanwhile; CONFLICT (`common.errors.changedMeanwhile`) when
+ * `baseUpdatedAt` is sent and the address was changed since: the form sends every field, `enabled` too, and would
+ * switch an address back on that another admin switched off.
+ */
+export async function updateWebhookEndpoint(ctx: ServiceContext, id: string, input: z.input<typeof UpdateWebhookEndpointInput>): Promise<WebhookEndpoint> {
   assertCan(ctx.actor, 'plugins.manage')
-  const row = await endpointRow(ctx.db, id)
-  const parsed = checkedInput(input)
-  await ctx.db.transaction(async (tx) => {
+  const { id: known } = await endpointRow(ctx.db, id)
+  const parsed = checkedInput(parseInput(UpdateWebhookEndpointInput, input))
+  const row = await ctx.db.transaction(async (tx) => {
+    // Locked, and read again: it may have been changed or removed since.
+    const [row] = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, known)).for('update')
+    if (!row) throw notFound({ key: 'webhooks.errors.addressNotFound' }, 'Webhook address not found')
+    assertUnchangedSince(parsed.baseUpdatedAt, row.updatedAt)
     await tx.update(webhookEndpoints).set({ url: parsed.url, events: parsed.events, description: parsed.description || null, enabled: parsed.enabled ?? row.enabled, updatedAt: new Date() }).where(eq(webhookEndpoints.id, row.id))
     await recordAudit(tx, ctx, { action: 'webhooks.update', targetType: 'webhook', targetId: row.id, summary: 'Changed a webhook address', meta: { host: new URL(parsed.url).host, events: parsed.events, enabled: parsed.enabled ?? row.enabled } })
+    return row
   })
   return (await endpointsOf(ctx.db, [row.id]))[0]!
 }

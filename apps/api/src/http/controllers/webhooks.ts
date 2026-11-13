@@ -7,7 +7,7 @@ import {
   resendWebhookDelivery,
   updateWebhookEndpoint
 } from '@shadestack/core/services'
-import { WebhookEndpointInput } from '@shadestack/core/schema'
+import { UpdateWebhookEndpointInput, WebhookEndpointInput } from '@shadestack/core/schema'
 import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
@@ -15,7 +15,7 @@ import { body, param } from '../input.ts'
 export const events = async (c: Ctx) => c.json(await listWebhookEvents(c.var.ctx))
 export const index = async (c: Ctx) => c.json(await listWebhookEndpoints(c.var.ctx))
 export const store = async (c: Ctx) => c.json(await createWebhookEndpoint(c.var.ctx, await body(c, WebhookEndpointInput)), 201)
-export const update = async (c: Ctx) => c.json(await updateWebhookEndpoint(c.var.ctx, param(c, 'id'), await body(c, WebhookEndpointInput)))
+export const update = async (c: Ctx) => c.json(await updateWebhookEndpoint(c.var.ctx, param(c, 'id'), await body(c, UpdateWebhookEndpointInput)))
 export const destroy = async (c: Ctx) => {
   await deleteWebhookEndpoint(c.var.ctx, param(c, 'id'))
   return c.body(null, 204)

@@ -1,11 +1,11 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { registerMediaUsers, hasContent } from '../../usage/server/index.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings.ts'
+import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
+import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages, type SiteSettingsView } from '../shared/settings.ts'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
-import { conflict, fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
 import { log } from '../../../kernel/log.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -73,7 +73,7 @@ function readSettings(stored: unknown): ReadSettings {
  * The row to write: the new settings, except stored values that no longer fit and that this update does not replace.
  * Those are written back as they were, never as the defaults they were read as, which no admin has seen saved.
  */
-function toStore(next: SiteSettings, stored: unknown, unfit: readonly string[], patch: UpdateSiteSettingsInput): Record<string, unknown> {
+function toStore(next: SiteSettings, stored: unknown, unfit: readonly string[], patch: Omit<UpdateSiteSettingsInput, 'baseUpdatedAt'>): Record<string, unknown> {
   const value = isRecord(stored) ? stored : {}
   const row: Record<string, unknown> = { ...next, defaultSeo: { ...next.defaultSeo } }
   for (const path of unfit) {
@@ -85,15 +85,15 @@ function toStore(next: SiteSettings, stored: unknown, unfit: readonly string[], 
 }
 
 /**
- * Site settings, for the Settings screen.
- * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`.
+ * Site settings, for the Settings screen, with when they were last saved (`updatedAt`, which its saves send back).
+ * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`, `updatedAt` null.
  * - The site gets `PublishedSettings` through the read API, and editors through `getPublicSettings`. The site's build
  *   webhook and its Preview address are the website plugin's settings since decision 0013.
  */
-export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
+export async function getSettings(ctx: ServiceContext): Promise<SiteSettingsView> {
   assertCan(ctx.actor, 'settings.read')
   const [row] = await ctx.db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
-  return row ? readSettings(row.values).settings : DEFAULT_SETTINGS
+  return row ? { ...readSettings(row.values).settings, updatedAt: row.updatedAt.toISOString() } : { ...DEFAULT_SETTINGS, updatedAt: null }
 }
 
 /**
@@ -110,16 +110,19 @@ export async function getPublicSettings(ctx: ServiceContext): Promise<PublishedS
  * - Permission: `settings.update`. Validated with `UpdateSiteSettingsInput`; merged onto the current
  *   values (`defaultSeo` merged one level deep, so any of its fields may be sent alone) and re-validated as a whole
  *   with `SiteSettings`. A stored value that no longer fits stays stored as it was until the update replaces it.
+ * - `languages` and `translations` are each sent whole: a save that changes either is checked against the
+ *   `baseUpdatedAt` it sends (CONFLICT `common.errors.changedMeanwhile` when someone saved the settings since), so a
+ *   language another admin added meanwhile is not dropped. The other settings are single values, not checked.
  * - Upserts row id 1. Audits `settings.update` with the changed paths.
  * - Requests a rebuild after commit when anything changed; a changed Site URL is announced on the `site` channel.
  */
 export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.update')
-  const parsed = parseInput(UpdateSiteSettingsInput, input)
+  const { baseUpdatedAt, ...parsed } = parseInput(UpdateSiteSettingsInput, input)
   // `.partial()` keeps the schema's defaults, so parsing fills in fields the caller never sent (a missing
   // `translations` would wipe the saved ones). Keep only the keys that were sent.
   const sent = (input ?? {}) as Record<string, unknown>
-  const patch: UpdateSiteSettingsInput = {}
+  const patch: Omit<UpdateSiteSettingsInput, 'baseUpdatedAt'> = {}
   for (const key of Object.keys(parsed) as (keyof SiteSettings)[]) {
     if (key in sent) (patch as Record<string, unknown>)[key] = parsed[key]
   }
@@ -140,6 +143,9 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     next = parsed.data
     changed = changedPaths(current, next)
     if (!changed.length) return
+    if (changed.some(path => ['languages', 'translations'].some(key => path === key || path.startsWith(`${key}.`)))) assertUnchangedSince(baseUpdatedAt, row?.updatedAt ?? null)
+    // A first entry being created holds this lock shared (`holdDefaultLanguage`): the change waits for it, then sees it.
+    if (next.languages.default !== current.languages.default) await advisoryLock(tx, DEFAULT_LANGUAGE_LOCK)
     if (next.languages.default !== current.languages.default && await hasContent(tx)) {
       throw conflict({ key: 'settings.errors.defaultLanguageLocked' }, 'The default language cannot change once there is content: every stored text is in it')
     }
@@ -161,6 +167,17 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     if (changed.some(path => ['siteUrl', 'timeZone'].some(key => path === key || path.startsWith(`${key}.`)))) announce(ctx, 'site', 'settings')
   }
   return next
+}
+
+const DEFAULT_LANGUAGE_LOCK = 'settings.language'
+
+/**
+ * Keeps the default language as it is until `tx` ends, for a write that stores content in it (creating an entry): a
+ * change of the default language waits for it and then finds the content, so the first entry can't be stored while
+ * the default language changes (the concurrency pass, 13 November 2026). Shared: such writes don't wait for each other.
+ */
+export async function holdDefaultLanguage(tx: DbOrTx): Promise<void> {
+  await advisoryLock(tx, DEFAULT_LANGUAGE_LOCK, { shared: true })
 }
 
 /** The site settings without a permission check, for other services (public read models). */

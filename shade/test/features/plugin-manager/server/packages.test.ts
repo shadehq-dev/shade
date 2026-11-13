@@ -5,6 +5,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { holdLock } from '../../../testing/locks.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -248,6 +249,21 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     // A required capability cannot be left off.
     await expect(installPluginPackage(ctx(), signed(), trusting({ capabilities: { http: { on: false } } }))).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await test.db.$count(tables.pluginPackages)).toBe(0)
+  })
+
+  it('waits with a removal for an install in flight, so the install never asks consent against a version removed meanwhile (the concurrency pass)', async () => {
+    await installPluginPackage(ctx(), signed(), trusting({ capabilities: { http: { on: true } } }))
+    // An install holds the packages' lock: it read what was agreed to for the installed version.
+    const lock = await holdLock(test.db, 'plugin-packages')
+    let removed = false
+    const removing = removePluginPackage(ctx(), 'dev-probe').then(() => {
+      removed = true
+    })
+    await lock.waiting(1)
+    expect(removed).toBe(false)
+    await lock.release()
+    await removing
+    expect(await listPluginPackages(ctx(), {})).toMatchObject({ packages: [] })
   })
 
   it('takes effect after a restart: listed as waiting until this process runs that version', async () => {

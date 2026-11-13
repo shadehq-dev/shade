@@ -13,7 +13,7 @@ import { countAuditEntries, findAuditEntries, findAuditSubjects, recordAudit, ty
 import { isEmailConfigured, languageGroups, sendEmail, watchedSuppressionsSince } from '../../email/server/index.ts'
 import { limitsToAlert } from '../../limits/server/index.ts'
 import type { LimitName } from '../../limits/shared/index.ts'
-import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
+import { readCoreSettings, updateCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors.ts'
 import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
@@ -218,10 +218,13 @@ function quote(message: string): string {
   return clean.length > QUOTED_MESSAGE ? `${clean.slice(0, QUOTED_MESSAGE - 1)}…` : clean
 }
 
-/** Which rules are on: every rule, unless an admin switched it off. */
+/** Which rules are on in the stored switches: every rule, unless an admin switched it off. */
+const rulesOn = ({ rules }: { rules: Record<string, boolean> }): Record<AlertRule, boolean> =>
+  Object.fromEntries(ALERT_RULES.map(rule => [rule, rules[rule] !== false])) as Record<AlertRule, boolean>
+
+/** Which rules are on. */
 async function switches(db: DbOrTx): Promise<Record<AlertRule, boolean>> {
-  const { rules } = await readCoreSettings(db, SETTINGS_ROW, AlertSwitches, { rules: {} })
-  return Object.fromEntries(ALERT_RULES.map(rule => [rule, rules[rule] !== false])) as Record<AlertRule, boolean>
+  return rulesOn(await readCoreSettings(db, SETTINGS_ROW, AlertSwitches, { rules: {} }))
 }
 
 /** The alert rules and whether each is on. Permission `errors.read`. */
@@ -240,10 +243,14 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
   assertCan(ctx.actor, 'errors.manage')
   const { rules } = parseInput(UpdateAlertRulesInput, input)
   const changed = await ctx.db.transaction(async (tx) => {
-    const before = await switches(tx)
-    const changes = (Object.entries(rules) as [AlertRule, boolean][]).filter(([rule, on]) => before[rule] !== on)
+    // Read under the lock: a switch saved at the same moment is kept (the concurrency pass).
+    const changesTo = (before: Record<AlertRule, boolean>) => (Object.entries(rules) as [AlertRule, boolean][]).filter(([rule, on]) => before[rule] !== on)
+    const { before } = await updateCoreSettings(tx, ctx, SETTINGS_ROW, AlertSwitches, { rules: {} }, (stored) => {
+      const on = rulesOn(stored)
+      return changesTo(on).length ? { rules: { ...on, ...rules } } : null
+    })
+    const changes = changesTo(rulesOn(before))
     if (!changes.length) return changes
-    await writeCoreSettings(tx, ctx, SETTINGS_ROW, { rules: { ...before, ...rules } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'provider',

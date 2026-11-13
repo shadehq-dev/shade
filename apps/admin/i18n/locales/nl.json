@@ -28,6 +28,7 @@
       "forbidden": "Dat mag je niet",
       "unauthorized": "Log eerst in",
       "conflict": "Dit botst met een andere wijziging",
+      "changedMeanwhile": "Iemand anders heeft dit intussen gewijzigd. Laad opnieuw om die wijzigingen te zien.",
       "rateLimited": "Te veel verzoeken. Probeer het later opnieuw.",
       "serviceUnavailable": "Even niet beschikbaar. Probeer het zo opnieuw.",
       "outsideServiceOpen": "SHADE belt {host} even niet meer na herhaalde fouten. Het probeert het over een paar minuten opnieuw.",
@@ -45,6 +46,11 @@
       "systemNotUser": "Het eigen werk van SHADE is geen ingelogde gebruiker",
       "automationNotOwnAccount": "Een automatiseringstoken komt nooit aan het eigen account van zijn eigenaar",
       "cursorText": "Een cursor is de tekst die een lijst gaf"
+    },
+    "changedMeanwhile": {
+      "title": "Iemand anders heeft dit intussen gewijzigd",
+      "description": "Je wijzigingen zijn niet opgeslagen, dus die van de ander gaan niet verloren. Laad opnieuw om te zien hoe het nu is; wat je hier wijzigde, vervalt.",
+      "reload": "Opnieuw laden"
     },
     "time": {
       "justNow": "zojuist"

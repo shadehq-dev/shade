@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, Timestamp } from '../../../kernel/common.ts'
+import { BaseUpdatedAt, Id, Timestamp } from '../../../kernel/common.ts'
 
 /*
  * Calendars and availability (decision 0010 point 8; was scheduling): plugins that book time (appointments, rentals, classes) keep a
@@ -44,6 +44,12 @@ export const CalendarSettings = StoredCalendarSettings.extend({
   week: z.array(z.array(OpeningPeriod).max(4).refine(periods => !overlaps(periods), { message: 'Periods on one day may not overlap', params: { key: 'calendars.errors.periodsOverlap' } })).length(7).default([[], [], [], [], [], [], []])
 })
 export type CalendarSettings = z.infer<typeof CalendarSettings>
+
+/**
+ * New hours for a calendar: the whole settings, with `baseUpdatedAt`, the calendar's `updatedAt` as the plugin's screen
+ * loaded it, so a save on a screen someone else saved since is refused instead of putting back what they changed.
+ */
+export const UpdateCalendarInput = CalendarSettings.extend({ baseUpdatedAt: BaseUpdatedAt })
 
 export const Calendar = z.object({
   id: Id,

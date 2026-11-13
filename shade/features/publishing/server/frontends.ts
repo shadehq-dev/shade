@@ -3,14 +3,15 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
+import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import type { OutboundSeams } from '../../../kernel/outbound.ts'
 import { postWebhook } from '../../../kernel/post-webhook.ts'
 import { isMaskedWebhook, maskWebhook } from '../../../kernel/webhook-addresses.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { buildHookRedirectMessage } from '../shared/build-hooks.ts'
-import { buildHookProblem, FrontendInput, type Frontend } from '../shared/frontends.ts'
+import { buildHookProblem, FrontendInput, UpdateFrontendInput, type Frontend } from '../shared/frontends.ts'
 import { frontends as frontendsTable } from './frontends.sql.ts'
 
 /*
@@ -29,6 +30,7 @@ function frontendOf(row: Row): Frontend {
     buildHookUrl: maskWebhook(row.buildHookUrl),
     buildHookProblem: row.buildHookUrl ? buildHookProblem(row.buildHookUrl) : null,
     lastRebuild: row.lastRebuildAt ? { at: row.lastRebuildAt.toISOString(), ok: row.lastRebuildOk ?? false, error: row.lastRebuildError } : null,
+    updatedAt: row.updatedAt.toISOString(),
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -65,28 +67,34 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
   return frontendOf(row)
 }
 
-/** Changes a frontend. Permission `settings.update`. NOT_FOUND; CONFLICT for an address listed already. */
-export async function updateFrontend(ctx: ServiceContext, id: string, input: z.input<typeof FrontendInput>): Promise<Frontend> {
+/**
+ * Changes a frontend. Permission `settings.update`. NOT_FOUND; CONFLICT for an address listed already, and
+ * (`common.errors.changedMeanwhile`) when `baseUpdatedAt` is sent and another admin changed it since: the form sends
+ * every field, and would put back what they changed.
+ */
+export async function updateFrontend(ctx: ServiceContext, id: string, input: z.input<typeof UpdateFrontendInput>): Promise<Frontend> {
   assertCan(ctx.actor, 'settings.update')
-  const { name, address, buildHookUrl } = parseInput(FrontendInput, input)
+  const { name, address, buildHookUrl, baseUpdatedAt } = parseInput(UpdateFrontendInput, input)
   const origin = new URL(address).origin
   await checkOrigin(ctx, origin, id)
   const row = await ctx.db.transaction(async (tx) => {
+    const key = normalizeUuid(id)
+    const [stored] = key ? await tx.select().from(frontendsTable).where(eq(frontendsTable.id, key)).for('update') : []
+    if (!stored) throw notFound({ key: 'publishing.errors.frontendNotFound' }, 'Frontend not found')
+    assertUnchangedSince(baseUpdatedAt, stored.updatedAt)
     // The mask sent back keeps the stored build hook: it must pass the same rule as a new one (a plain-http address
     // stored before build hooks had to be https is refused here, until it is changed or cleared).
     if (isMaskedWebhook(input.buildHookUrl)) {
-      const [stored] = await tx.select({ url: frontendsTable.buildHookUrl }).from(frontendsTable).where(eq(frontendsTable.id, id))
-      if (stored?.url && buildHookProblem(stored.url)) {
+      if (stored.buildHookUrl && buildHookProblem(stored.buildHookUrl)) {
         throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'buildHookUrl', message: 'A build hook must start with https://', key: 'publishing.errors.buildHookHttps' }])
       }
     }
     const [updated] = await tx.update(frontendsTable)
-      .set({ name, origin, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }) })
-      .where(eq(frontendsTable.id, id))
+      .set({ name, origin, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }), updatedAt: new Date() })
+      .where(eq(frontendsTable.id, stored.id))
       .returning()
-    if (!updated) throw notFound({ key: 'publishing.errors.frontendNotFound' }, 'Frontend not found')
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Changed the frontend ${name} (${origin})` })
-    return updated
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: stored.id, summary: `Changed the frontend ${name} (${origin})` })
+    return updated!
   })
   announce(ctx, 'site', 'frontends')
   return frontendOf(row)

@@ -5,7 +5,7 @@ import { parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
+import { readCoreSettings, updateCoreSettings } from '../../providers/server/index.ts'
 import { BackupSettings, UpdateBackupSettingsInput, type BackupOverview, type BackupRunRow } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
 import { isBackupBusy } from './manual.ts'
@@ -65,9 +65,9 @@ export async function updateBackupSettings(ctx: ServiceContext, input: unknown, 
     throw validation({ key: 'backups.errors.cron' }, 'Not a cron expression', [{ path: 'cron', message: 'Five fields, such as 0 3 * * *', key: 'backups.errors.cron' }])
   }
   await ctx.db.transaction(async (tx) => {
-    const before = await readBackupSettings(tx, environment.defaults)
-    if (JSON.stringify(before) === JSON.stringify(settings)) return
-    await writeCoreSettings(tx, ctx, ROW, settings)
+    // Read under the lock: with two saves at once, the second's audit says what it changed of the first's.
+    const { before, after } = await updateCoreSettings(tx, ctx, ROW, BackupSettings, environment.defaults, current => (JSON.stringify(current) === JSON.stringify(settings) ? null : settings))
+    if (!after) return
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: ROW, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
   })
   return getBackupOverview(ctx, environment)
