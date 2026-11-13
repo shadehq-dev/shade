@@ -44,7 +44,7 @@ describe('the preview\'s handle in SvelteKit (decision 0017)', () => {
   })
 
   it('refuses to send the preview without SvelteKit\'s own sources (kit.csp unset): its script would not run', async () => {
-    await expect(handle('/preview', page('<p>Draft</p>', null)).answer).rejects.toThrow(/kit\.csp/)
+    await expect(handle('/preview', page('<p>Draft</p>', null)).answer).rejects.toThrow(/kit\.csp.*https:\/\/docs\.shadehq\.dev\/developers\/frameworks#sveltekit-content-security-policy/)
   })
 
   it('sends no policy in development, whose own scripts it would block', async () => {
