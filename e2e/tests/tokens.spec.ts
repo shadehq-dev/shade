@@ -1,4 +1,5 @@
 import { expect, test } from '../test.ts'
+import { createTeamMember } from '../helpers.ts'
 
 test('creates a read token, shows it once, and revokes it', async ({ page }) => {
   const name = `Site build ${Date.now()}`
@@ -51,7 +52,7 @@ test('creates a build token that reads like a read token', async ({ page }) => {
 
 test('marks the tokens of a deactivated user, and does not offer that user', async ({ page }) => {
   const stamp = Date.now()
-  const user = await (await page.request.post('/api/team', { data: { email: `bouw-${stamp}@example.test`, name: `Bouw ${stamp}`, role: 'editor' } })).json() as { id: string }
+  const user = await createTeamMember(page.request, { email: `bouw-${stamp}@example.test`, name: `Bouw ${stamp}`, role: 'editor' })
   const name = `Bouwtoken ${stamp}`
   expect((await page.request.post('/api/tokens', { data: { name, kind: 'read', userId: user.id } })).ok()).toBe(true)
   expect((await page.request.patch(`/api/team/${user.id}`, { data: { active: false } })).ok()).toBe(true)

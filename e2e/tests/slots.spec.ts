@@ -1,6 +1,7 @@
 import { expectAccessible } from '../a11y.ts'
 import { e2eAuthFile, e2eBaseUrl } from '../servers.ts'
 import { expect, test, type Browser, type Page } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
  * Where plugins appear in the admin (decision 0009), with core's slot-probe fixture installed as a package
@@ -17,15 +18,11 @@ async function pluginErrors(page: Page): Promise<{ message: string, scope: strin
 
 const stamp = Date.now()
 
-async function signIn(browser: Browser, email: string, password: string, address: string): Promise<Page> {
+async function signedInPage(browser: Browser, email: string, password: string, address: string): Promise<Page> {
   // From an address of its own: the sign-in rate limit counts per address.
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': address } })
   const page = await context.newPage()
-  await page.goto('/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/login/)
+  await signIn(page, email, password)
   return page
 }
 
@@ -187,8 +184,8 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   const id = await newForm(page, `Werkplaats ${stamp} editor`)
   const password = `pw-${crypto.randomUUID()}`
   const email = `slots-editor-${stamp}@shade.test`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Edda Editor', role: 'editor', password } })).ok()).toBe(true)
-  const editor = await signIn(browser, email, password, '203.0.113.81')
+  await createTeamMember(page.request, { email, name: 'Edda Editor', role: 'editor', password })
+  const editor = await signedInPage(browser, email, password, '203.0.113.81')
 
   // The widget for everyone, and the broken one's notice; not the admins' widget.
   await editor.goto('/')
@@ -210,8 +207,8 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   const role = await page.request.post('/api/roles', { data: { key: `slot-reader-${stamp}`, name: `Slot reader ${stamp}`, actions: ['content.read', 'settings.read', 'collections.forms.read', 'slot-probe.read'] } })
   expect(role.ok()).toBe(true)
   const readerEmail = `slots-reader-${stamp}@shade.test`
-  expect((await page.request.post('/api/team', { data: { email: readerEmail, name: 'Rik Reader', role: 'editor', password, customRole: `slot-reader-${stamp}` } })).ok()).toBe(true)
-  const reader = await signIn(browser, readerEmail, password, '203.0.113.82')
+  await createTeamMember(page.request, { email: readerEmail, name: 'Rik Reader', role: 'editor', password, customRole: `slot-reader-${stamp}` })
+  const reader = await signedInPage(browser, readerEmail, password, '203.0.113.82')
   await reader.goto(`/collections/forms/${id}`)
   await expect(reader.getByTestId('panel-slot-probe-facts')).toBeVisible()
   await reader.goto('/settings')

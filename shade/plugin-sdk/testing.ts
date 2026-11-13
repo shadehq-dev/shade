@@ -280,3 +280,6 @@ export async function fakeServiceHost(db: Database, answers: Readonly<Record<str
   }
   return { serviceHost: memory.serviceHost, calls: memory.calls }
 }
+
+// Two writes at once, in a set order: a table lock held in a transaction of the test's own (the plugins' concurrency tests).
+export { holdLock, outcomeOf, untilWaiting } from './tools/lock-waits.ts'

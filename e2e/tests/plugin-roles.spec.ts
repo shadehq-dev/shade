@@ -1,5 +1,5 @@
 import { expect, test } from '../test.ts'
-import { setUpEmail } from '../helpers.ts'
+import { createTeamMember, setUpEmail, signIn } from '../helpers.ts'
 
 /*
  * Plugin roles: the slot-probe fixture declares two team roles (a lead, who always holds `slot-probe.read`, holds
@@ -41,17 +41,13 @@ test('a lead sees only the members of the roles it manages on the Team screen, a
   const editor = `plain-${stamp}@shade.test`
   await setUpEmail(page.request)
   for (const [email, name, customRole] of [[lead, 'Lea Lead', 'slot-probe.lead'], [helper, 'Hugo Helper', 'slot-probe.helper'], [editor, 'Eddy Editor', null]] as const) {
-    expect((await page.request.post('/api/team', { data: { email, name, role: 'editor', password, ...(customRole ? { customRole } : {}) } })).ok()).toBe(true)
+    await createTeamMember(page.request, { email, name, role: 'editor', password, ...(customRole ? { customRole } : {}) })
   }
 
   // Lea signs in, from an address of her own (the sign-in rate limit is per address).
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.37' } })
   const lea = await context.newPage()
-  await lea.goto('/login')
-  await lea.getByLabel('Email').fill(lead)
-  await lea.getByLabel('Password').fill(password)
-  await lea.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(lea).not.toHaveURL(/\/login/)
+  await signIn(lea, lead, password)
 
   await lea.goto('/team')
   await expect(lea.getByText('The team members of the roles you manage.')).toBeVisible()

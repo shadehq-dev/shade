@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { createApiToken, createTeamMember, createUserAuth, erasePersonalData, noopHooks, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, erasePersonalData, noopHooks, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, findVisitorRoute, loadDevPlugins, loadPlugins, visitorRouteList, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq, sql } from 'drizzle-orm'
@@ -10,6 +10,8 @@ import { createApp } from '../../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { memoryRedis } from '../../testing/redis.ts'
 import { baseContext } from '../../../src/http/context.ts'
+import { testApp } from '../../testing/app.ts'
+import { signUpUser, TEST_PASSWORD } from '../../testing/auth.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /*
@@ -76,28 +78,14 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
 
   /** The real app (both roles), on the test database, with the plugins above. */
   function app() {
-    const runtime = testRuntime({}, { redis })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
-    // User sign-in on the test database too (the runtime's own is made on its configured one).
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
-    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
-    return createApp(runtime)
+    return testApp(test.db, { redis, site: SITE, plugins: loaded, userAuth: true })
   }
 
   const notesCount = async () => Number((await test.db.execute<{ count: string }>(sql`select count(*) as count from user_probe_notes`))[0]?.count)
 
-  /** The cookies a response sets, as a request `cookie` header. */
-  const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
-
   /** Signs a user up, confirms their address as the admin would, and signs them in: their session cookie. */
   async function signedIn(api: ReturnType<typeof app>, email: string, ip: string): Promise<string> {
-    const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
-    const up = await api.request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email, password: 'een-lang-wachtwoord' }) })
-    expect(up.ok).toBe(true)
-    await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
-    const signIn = await api.request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: 'een-lang-wachtwoord' }) })
-    expect(signIn.ok).toBe(true)
-    return cookiesOf(signIn)
+    return (await signUpUser(api.request.bind(api), test.db, email, { 'origin': SITE, 'x-forwarded-for': ip }, 'Vera')).cookie
   }
 
   const call = (api: ReturnType<typeof app>, method: string, path: string, options: { cookie?: string, origin?: string | null, body?: unknown, headers?: Record<string, string> } = {}) => {
@@ -341,7 +329,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     for (const name of ['cdn-cache-control', 'surrogate-control', 'expires']) expect(mine.headers.get(name), name).toBeNull()
 
     const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
-    const admin = await createTeamMember(system, { email: 'cache-admin@example.test', name: 'Admin', role: 'admin', password: 'een-lang-wachtwoord' })
+    const admin = await createTeamMember(system, { email: 'cache-admin@example.test', name: 'Admin', role: 'admin', password: TEST_PASSWORD })
     const token = await createApiToken(system, { name: 'build', kind: 'read', userId: admin.id })
     const exported = await api.request('/api/plugins/user-echo/export', { headers: { 'authorization': `Bearer ${token.raw}`, 'x-forwarded-for': '203.0.113.14' } })
     expect(exported.status).toBe(200)

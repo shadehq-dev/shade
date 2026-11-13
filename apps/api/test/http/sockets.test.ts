@@ -1,7 +1,7 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as tables from '@shadestack/core/tables'
-import { createUserAuth, forbidden, forPlugin, giveUserRole, inTransaction, sendSocketMessage, takeUserRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
+import { forbidden, forPlugin, giveUserRole, inTransaction, sendSocketMessage, takeUserRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadPlugins, setFeatureSwitch, setPluginSwitch, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq } from 'drizzle-orm'
@@ -14,7 +14,8 @@ import { baseContext } from '../../src/http/context.ts'
 import { attachSockets, endSockets, type SocketTiming } from '../../src/http/sockets.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
-import { testRuntime } from '../testing/runtime.ts'
+import { testRuntimeOn } from '../testing/app.ts'
+import { signUpUser } from '../testing/auth.ts'
 
 /*
  * Two-way connections with visitors (decision 0011 point 21), end to end: a real server on a free port, the real app, real
@@ -66,7 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins
-  let runtime: ReturnType<typeof testRuntime>
+  let runtime: ReturnType<typeof testRuntimeOn>
   let server: Server
   let port: number
   const clients: WebSocket[] = []
@@ -98,9 +99,7 @@ describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision
 
   /** The real app and a server on a free port, with `timing` for how long a connection lives and checks again. */
   async function start(timing: SocketTiming = { lifetimeMs: 60_000, recheckMs: 100 }) {
-    runtime = testRuntime({}, { redis })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, frontendOrigins: async () => [FRONTEND], plugins: async () => loaded, reportError: vi.fn(async () => {}) })
-    Object.defineProperty(runtime, 'userAuth', { value: createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} }) })
+    runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded, frontendOrigins: [FRONTEND], userAuth: true, runtime: { reportError: vi.fn(async () => {}) } })
     const app = createApp(runtime)
     port = await new Promise<number>((resolve) => {
       server = listen(app.fetch, { port: 0, hostname: '127.0.0.1', keepAliveTimeoutMs: 1000 }, (info: AddressInfo) => resolve(info.port))
@@ -110,18 +109,13 @@ describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision
   }
 
   const admin = (): ServiceContext => ({ ...baseContext(runtime, 'admin'), actor: { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'CLI' } })
-  const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
 
   /** Signs a user up, confirms the address, gives them the `member` role and signs them in. */
   async function member(app: Awaited<ReturnType<typeof start>>, email: string, role = true) {
-    const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.9' }
-    expect((await app.request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: email.split('@')[0], email, password: 'een-lang-wachtwoord' }) })).ok).toBe(true)
-    await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
-    const signIn = await app.request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: 'een-lang-wachtwoord' }) })
-    expect(signIn.ok).toBe(true)
+    const { cookie } = await signUpUser(app.request.bind(app), test.db, email, { 'origin': SITE, 'x-forwarded-for': '203.0.113.9' })
     const [row] = await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email))
     const memberships = role ? await giveUserRole(admin(), row!.id, { role: 'socket-chat:member' }) : []
-    return { id: row!.id, cookie: cookiesOf(signIn), membership: memberships[0] }
+    return { id: row!.id, cookie, membership: memberships[0] }
   }
 
   interface Attempt { ws?: WebSocket, status?: number, body?: string }

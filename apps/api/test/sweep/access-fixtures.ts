@@ -4,6 +4,7 @@ import { definePlugin } from '@shadestack/core/plugins'
 // The collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
 import { POSTS } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import type { Actor } from './access-table.ts'
+import { TEST_PASSWORD as PASSWORD } from '../testing/auth.ts'
 
 /*
  * What the route sweep (access-sweep.ts) calls the routes with: its own fixture plugins (a trusted one with an editor
@@ -15,7 +16,7 @@ export const SITE = 'https://www.example.test'
 export const ADMIN = 'http://localhost:3000'
 export const fixtures = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/plugins', import.meta.url))
 export const ID = '00000000-0000-4000-8000-00000000c0de'
-export const PASSWORD = 'a-long-enough-password'
+export { PASSWORD }
 export const WEBHOOK_SECRET = 'the-access-probe-signing-secret'
 export const WEBHOOK_HEADER = 'x-access-probe-signature'
 /** A day a schedule may be set for (within a year). */

@@ -1,4 +1,5 @@
 import { expect, test } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
  * Custom roles (decision 0006): an admin creates "Blog editor" with only the posts' actions on the Roles screen and
@@ -24,8 +25,7 @@ test('a custom role gives an editor exactly the chosen actions', async ({ page, 
   await expect(card.getByText('3 actions · 0 team members')).toBeVisible()
 
   // A new editor with the role.
-  const created = await page.request.post('/api/team', { data: { email, name: 'Bea Blog', role: 'editor', password, customRole: `blog-editor-${stamp}` } })
-  expect(created.ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Bea Blog', role: 'editor', password, customRole: `blog-editor-${stamp}` })
   await page.goto('/team?role=editor')
   await expect(page.getByText(`Blog editor ${stamp}`).first()).toBeVisible()
 
@@ -33,11 +33,7 @@ test('a custom role gives an editor exactly the chosen actions', async ({ page, 
   // under the sign-in rate limit (ten per address in fifteen minutes).
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.36' } })
   const bea = await context.newPage()
-  await bea.goto('/login')
-  await bea.getByLabel('Email').fill(email)
-  await bea.getByLabel('Password').fill(password)
-  await bea.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(bea).not.toHaveURL(/\/login/)
+  await signIn(bea, email, password)
   const sidebar = bea.getByRole('navigation').first()
   await expect(sidebar.getByRole('link', { name: 'Posts' })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: 'Pages' })).toHaveCount(0)

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { testDatabase } from '../test-database.ts'
+import { pluginTestConfig, testDatabase } from '../test-database.ts'
 
 describe('a plugin\'s test database settings', () => {
   afterEach(() => {
@@ -12,5 +12,12 @@ describe('a plugin\'s test database settings', () => {
     expect(testDatabase().env.SHADE_TEST_SLOT).toBe('7')
     vi.stubEnv('SHADE_TEST_SLOT', '0')
     expect(testDatabase().env.SHADE_TEST_SLOT).toBe('0')
+  })
+
+  it('gives every plugin the same vitest settings: its own module cache, the tests of test/ and the test server', () => {
+    vi.stubEnv('SHADE_TEST_SLOT', '7')
+    const { test } = pluginTestConfig()
+    expect(test).toMatchObject({ fsModuleCachePath: 'node_modules/.vitest-cache', include: ['test/**/*.test.ts'], env: { SHADE_TEST_SLOT: '7' } })
+    expect(test.globalSetup).toEqual(testDatabase().globalSetup)
   })
 })

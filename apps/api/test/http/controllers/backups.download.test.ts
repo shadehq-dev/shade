@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto'
-import { createTeamAuth, createTeamMember, noopHooks, runBackup, SYSTEM_ACTOR_ID, type RestoreSource, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, runBackup, type RestoreSource } from '@shadestack/core/services'
 import { readTarHeader, TAR_BLOCK } from '@shadestack/core/plugins'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app.ts'
+import type { createApp } from '../../../src/bootstrap/app.ts'
 import { memoryRedis } from '../../testing/redis.ts'
-import { testRuntime } from '../../testing/runtime.ts'
+import { testApp } from '../../testing/app.ts'
+import { signInTeam, systemContext, TEST_PASSWORD as PASSWORD } from '../../testing/auth.ts'
+import { cookieOf, JSON_HEADERS as json } from '../../testing/http.ts'
 import { chunks, fakeTarget, rowsDump, stampedMigrations } from '../../../../../shade/test/testing/backups.ts'
 import { totp } from '../../../../../shade/test/testing/team-auth.ts'
 
@@ -22,7 +24,6 @@ vi.mock('../../../src/bootstrap/backups.ts', async (importOriginal) => {
  */
 describe.skipIf(!TEST_DATABASE_URL)('the backup download routes', () => {
   const ADMIN = 'https://admin.example.test'
-  const PASSWORD = 'een-lang-genoeg-wachtwoord'
   let test: TestDatabase
   let api: ReturnType<typeof createApp>
   let address = 0
@@ -33,28 +34,22 @@ describe.skipIf(!TEST_DATABASE_URL)('the backup download routes', () => {
 
   const request = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
     api.request(path, { ...init, headers: { 'origin': ADMIN, 'x-forwarded-for': `2001:db8:${(++address).toString(16)}::1`, ...init.headers } })
-  const json = { 'content-type': 'application/json' }
-  const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
   const code = () => totp(totpURI, Date.now() + 30_000 * (step++ % 2))
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const runtime = testRuntime({ SHADE_API_URL: ADMIN }, { redis: memoryRedis() })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', frontendOrigins: async () => [], adminFrames: async () => [], plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
-    Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
-    api = createApp(runtime)
-    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    api = testApp(test.db, { env: { SHADE_API_URL: ADMIN }, redis: memoryRedis(), plugins: 'none', frontendOrigins: [], adminFrames: [], teamAuth: ADMIN })
+    const system = systemContext(test.db)
     await createTeamMember(system, { email: 'admin@example.test', name: 'Anna Admin', role: 'admin', password: PASSWORD })
     await createTeamMember(system, { email: 'editor@example.test', name: 'Eddie Editor', role: 'editor', password: PASSWORD })
-    const signIn = async (email: string) => cookiesOf(await request('/api/auth/login', { method: 'POST', headers: json, body: JSON.stringify({ email, password: PASSWORD }) }))
-    cookies.editor = await signIn('editor@example.test')
+    cookies.editor = await signInTeam(request, 'editor@example.test')
     // Anna sets up two-factor, then signs in with it.
-    const first = await signIn('admin@example.test')
+    const first = await signInTeam(request, 'admin@example.test')
     const setup = await (await request('/api/account/two-factor/start', { method: 'POST', headers: { ...json, cookie: first }, body: JSON.stringify({ password: PASSWORD }) })).json() as { totpURI: string }
     totpURI = setup.totpURI
     const confirmed = await request('/api/account/two-factor/confirm', { method: 'POST', headers: { ...json, cookie: first }, body: JSON.stringify({ code: code() }) })
     expect(confirmed.status).toBe(200)
-    cookies.admin = cookiesOf(confirmed) || first
+    cookies.admin = cookieOf(confirmed) || first
     // Email set up (to a host that does not exist): every admin is emailed about it, so it is refused without.
     const email = await request('/api/email/settings', { method: 'PUT', headers: { ...json, cookie: cookies.admin }, body: JSON.stringify({ driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } }) })
     expect(email.status).toBe(200)

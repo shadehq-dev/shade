@@ -1,4 +1,5 @@
 import { expect, test } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
  * Review workflows (decision 0012): a writer whose role may edit pages but not publish them submits a page for review;
@@ -13,8 +14,7 @@ test('a writer submits for review, a reviewer sends back and then approves', asy
 
   const role = await page.request.post('/api/roles', { data: { key: `writer-${stamp}`, name: `Writer ${stamp}`, actions: ['content.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] } })
   expect(role.ok()).toBe(true)
-  const user = await page.request.post('/api/team', { data: { email, name: 'Wendy Writer', role: 'editor', password, customRole: `writer-${stamp}` } })
-  expect(user.ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Wendy Writer', role: 'editor', password, customRole: `writer-${stamp}` })
   const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title, slug: `opening-hours-${stamp}` } } })
   expect(created.ok()).toBe(true)
   const { id } = await created.json() as { id: string }
@@ -22,11 +22,7 @@ test('a writer submits for review, a reviewer sends back and then approves', asy
   // Wendy signs in from an address of her own (the sign-in rate limit counts per address).
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.37' } })
   const wendy = await context.newPage()
-  await wendy.goto('/login')
-  await wendy.getByLabel('Email').fill(email)
-  await wendy.getByLabel('Password').fill(password)
-  await wendy.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(wendy).not.toHaveURL(/\/login/)
+  await signIn(wendy, email, password)
 
   // No Publish for her: Submit for review instead.
   await wendy.goto(`/collections/entry-probe-pages/${id}`)

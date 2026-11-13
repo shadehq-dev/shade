@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { createUserAuth, memoryCoordination, pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { memoryCoordination, pluginActor, publishEntry, Scheduler, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { isPluginOn, loadDevPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 // The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).
@@ -12,7 +12,8 @@ import { createApp } from '../../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { memoryRedis } from '../../testing/redis.ts'
 import { baseContext } from '../../../src/http/context.ts'
-import { testRuntime } from '../../testing/runtime.ts'
+import { testRuntimeOn } from '../../testing/app.ts'
+import { signUpUser } from '../../testing/auth.ts'
 
 /*
  * A plugin acting as itself (decision 0008), end to end on the real app: core's content-probe fixture reads and adds
@@ -43,11 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
   })
 
   function runtime() {
-    const value = testRuntime({}, { redis })
-    Object.assign(value, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: value.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
-    Object.defineProperty(value, 'userAuth', { value: userAuth })
-    return value
+    return testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded, userAuth: true })
   }
 
   const call = (api: ReturnType<typeof createApp>, method: string, path: string, options: { cookie?: string, body?: unknown } = {}) => {
@@ -85,11 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)',
     await test.db.delete(tables.users)
     await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'user-accounts'))
     await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
-    const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }
-    await api.request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
-    await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, 'vera@example.test'))
-    const signIn = await api.request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
-    const cookie = signIn.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
+    const { cookie } = await signUpUser(api.request.bind(api), test.db, 'vera@example.test', { 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }, 'Vera')
     const res = await call(api, 'GET', '/content-probe/mine', { cookie })
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ actor: pluginActor('content-probe') })

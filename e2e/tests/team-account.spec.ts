@@ -1,5 +1,5 @@
 import { expect, test } from '../test.ts'
-import { setUpEmail } from '../helpers.ts'
+import { createTeamMember, setUpEmail, signIn } from '../helpers.ts'
 
 /** Own name and email (decision 17), on a user of its own so the shared admin keeps its name and address. */
 test('changes your own name, and your email once the new address confirms it', async ({ browser, request }) => {
@@ -7,15 +7,11 @@ test('changes your own name, and your email once the new address confirms it', a
   const stamp = Date.now()
   const email = `self-${stamp}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
-  expect((await request.post('/api/team', { data: { email, name: 'Self Editor', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(request, { email, name: 'Self Editor', role: 'editor', password })
 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const page = await context.newPage()
-  await page.goto('/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/login/)
+  await signIn(page, email, password)
 
   await page.goto('/account')
   await page.getByLabel('Name', { exact: true }).fill('Self Renamed')

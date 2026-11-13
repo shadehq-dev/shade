@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '../test.ts'
-import { toasts } from '../helpers.ts'
+import { createTeamMember, signIn, toasts } from '../helpers.ts'
 
 /*
  * The Services screen (decision 0002 point 14; shade-services plan step H2): an admin pastes a service's declaration, reviews
@@ -28,7 +28,7 @@ test('approves a service after signing in again with a passkey, starts it with i
   // A fresh admin, signed in in a browser of their own with a passkey authenticator.
   const email = `services-${randomUUID().slice(0, 8)}@shade.test`
   const password = `pw-${randomUUID()}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Services Admin', role: 'admin', password } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Services Admin', role: 'admin', password })
   const context = await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })
   const admin = await context.newPage()
   const cdp = await context.newCDPSession(admin)
@@ -37,11 +37,7 @@ test('approves a service after signing in again with a passkey, starts it with i
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true }
   })
   try {
-    await admin.goto('/login')
-    await admin.getByLabel('Email').fill(email)
-    await admin.getByLabel('Password').fill(password)
-    await admin.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(admin).not.toHaveURL(/\/login/)
+    await signIn(admin, email, password)
 
     await admin.goto('/services')
     await expect(admin.getByTestId('services-list')).toBeVisible()

@@ -1,11 +1,13 @@
 import { setMaintenance, setMaintenanceForced } from '@shadestack/core/plugins'
-import { createTeamAuth, createTeamMember, SYSTEM_ACTOR_ID, noopHooks, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app.ts'
+import type { createApp } from '../../../src/bootstrap/app.ts'
 import { maintenancePass } from '../../../src/http/middleware/maintenance.ts'
 import { memoryRedis } from '../../testing/redis.ts'
-import { testRuntime } from '../../testing/runtime.ts'
+import { testApp } from '../../testing/app.ts'
+import { signInTeam, systemContext, TEST_PASSWORD as PASSWORD } from '../../testing/auth.ts'
+import { JSON_HEADERS as json } from '../../testing/http.ts'
 
 /* Maintenance mode's gate (decision 0002 points 16.2, 16.3 and 16.7). */
 describe('what maintenance mode lets through', () => {
@@ -46,7 +48,6 @@ describe('what maintenance mode lets through', () => {
 describe.skipIf(!TEST_DATABASE_URL)('maintenance mode in the real app', () => {
   const ADMIN = 'https://admin.example.test'
   const SITE = 'https://www.example.test'
-  const PASSWORD = 'een-lang-genoeg-wachtwoord'
   let test: TestDatabase
   let api: ReturnType<typeof createApp>
   let address = 0
@@ -54,26 +55,17 @@ describe.skipIf(!TEST_DATABASE_URL)('maintenance mode in the real app', () => {
 
   const request = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
     api.request(path, { ...init, headers: { 'origin': ADMIN, 'x-forwarded-for': `2001:db8:${(++address).toString(16)}::1`, ...init.headers } })
-  const json = { 'content-type': 'application/json' }
-  const signIn = async (email: string) => {
-    const response = await request('/api/auth/login', { method: 'POST', headers: json, body: JSON.stringify({ email, password: PASSWORD }) })
-    expect(response.status, email).toBe(200)
-    return response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
-  }
   const switchTo = (on: boolean, message?: string) => request('/api/maintenance', { method: 'PUT', headers: { ...json, cookie: cookies.admin! }, body: JSON.stringify({ on, ...(message ? { message } : {}) }) })
   const submit = () => request('/api/v1/user/forms/00000000-0000-4000-8000-000000000001/submit', { method: 'POST', headers: { ...json, origin: SITE }, body: '{}' })
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    const runtime = testRuntime({ SHADE_API_URL: ADMIN }, { redis: memoryRedis() })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, frontendOrigins: async () => [], adminFrames: async () => [], plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
-    Object.defineProperty(runtime, 'auth', { value: createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN }) })
-    api = createApp(runtime)
-    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    api = testApp(test.db, { env: { SHADE_API_URL: ADMIN }, redis: memoryRedis(), site: SITE, plugins: 'none', frontendOrigins: [], adminFrames: [], teamAuth: ADMIN })
+    const system = systemContext(test.db)
     await createTeamMember(system, { email: 'admin@example.test', name: 'Anna Admin', role: 'admin', password: PASSWORD })
     await createTeamMember(system, { email: 'editor@example.test', name: 'Eddie Editor', role: 'editor', password: PASSWORD })
-    cookies.admin = await signIn('admin@example.test')
-    cookies.editor = await signIn('editor@example.test')
+    cookies.admin = await signInTeam(request, 'admin@example.test')
+    cookies.editor = await signInTeam(request, 'editor@example.test')
   })
   afterEach(async () => {
     setMaintenance()
@@ -109,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('maintenance mode in the real app', () => {
     expect(await (await request('/api/maintenance', { headers: { cookie: cookies.admin! } })).json()).toMatchObject({ on: true, by: 'Anna Admin', forced: false })
     // Signed out: told so (not closed), and signing in still works; the editor then learns at /api/auth/me.
     expect((await request('/api/auth/me')).status).toBe(401)
-    expect((await signIn('editor@example.test')).length).toBeGreaterThan(0)
+    expect((await signInTeam(request, 'editor@example.test')).length).toBeGreaterThan(0)
     // Tokens and their APIs: closed, whoever owns them.
     expect((await request('/api/media', { headers: { authorization: 'Bearer shade_nothing' } })).status).toBe(503)
     expect((await request('/api/v1/data/collections/posts', { headers: { authorization: 'Bearer shade_nothing' } })).status).toBe(503)

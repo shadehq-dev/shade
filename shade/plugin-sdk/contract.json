@@ -400,6 +400,9 @@
       "listPublicEntries": { "since": "0.1.0", "kind": "value" },
       "loadPlugins": { "since": "0.1.0", "kind": "value" },
       "log": { "since": "0.1.0", "kind": "value" },
+      "holdLock": { "since": "0.1.0", "kind": "value" },
+      "outcomeOf": { "since": "0.1.0", "kind": "value" },
+      "untilWaiting": { "since": "0.1.0", "kind": "value" },
       "noopHooks": { "since": "0.1.0", "kind": "value" },
       "pluginContext": { "since": "0.1.0", "kind": "value" },
       "pluginReader": { "since": "0.1.0", "kind": "value" },
@@ -433,6 +436,7 @@
       "validatePlugin": { "since": "0.1.0", "kind": "value" }
     },
     "@shadestack/plugin-sdk/test-database": {
+      "pluginTestConfig": { "since": "0.1.0", "kind": "value" },
       "testDatabase": { "since": "0.1.0", "kind": "value" }
     },
     "@shadestack/plugin-sdk/contract": {
@@ -689,7 +693,8 @@
         "Refunds made at the payment provider (codebase review, 13 November 2026): `payments.onStatus` also runs when the provider reports a refund SHADE did not make (one made in Mollie's dashboard), with the same status and the new `refundedCents`; a handler failing there gets it again on the next webhook or switch-on. Handlers compare `refundedCents` with what they recorded, so a repeat never counts twice.",
         "A plugin's settings saved (codebase review, 13 November 2026): the hook `onPluginSettings` (`{ plugin, changed }`, the names of the settings that changed, a secret's too, never a value) runs after the Plugins page saves a plugin's settings, for every plugin that is on. The testing entry's `testInstance` also gives `hooks`, the loaded plugins' hooks, for a test whose change should run them (`ctx('admin', { extra: { hooks } })`); `ctx` alone still runs none.",
         "Saves against what was read (the concurrency pass, 13 November 2026): `updateCalendar` takes `baseUpdatedAt` in its input, the calendar's `updatedAt` as the plugin's screen read it; a calendar saved since is not overwritten (CONFLICT `common.errors.changedMeanwhile`), so a closed day another admin added is never dropped. Left out, the last save wins. kv's `set` takes `ifUnchanged` (`PluginKv`, and the sandbox's `kv.set`): it sets the value only while the key still holds the value `get` gave (`null`: while it is not there), and is CONFLICT (`kv.errors.changed`) otherwise, so a list or map changed by read, change, write loses no change made at the same moment. Nothing is renamed.",
-        "A plugin's own locks (concurrency pass, 13 November 2026): `lockKey(ctx, key)` in the server entry holds the lock `key` of the calling plugin until the transaction `ctx.db` is on ends, for a rule over several rows of the plugin's own tables or over a row that doesn't exist yet (the website's redirect loops). The key is the plugin's own (`plugin:<name>:<key>`), so it never waits on or holds up SHADE's own locks or another plugin's. It throws on a handle that is not a transaction (use `inTransaction`, or `withDb(ctx, tx)` in a check) and for a context SHADE did not make for a plugin. Where a unique index can hold the rule, prefer the index."
+        "A plugin's own locks (concurrency pass, 13 November 2026): `lockKey(ctx, key)` in the server entry holds the lock `key` of the calling plugin until the transaction `ctx.db` is on ends, for a rule over several rows of the plugin's own tables or over a row that doesn't exist yet (the website's redirect loops). The key is the plugin's own (`plugin:<name>:<key>`), so it never waits on or holds up SHADE's own locks or another plugin's. It throws on a handle that is not a transaction (use `inTransaction`, or `withDb(ctx, tx)` in a check) and for a context SHADE did not make for a plugin. Where a unique index can hold the rule, prefer the index.",
+        "Tests of two writes at once and one test setup for every plugin (test improvements, batch T2, 14 November 2026): the testing entry gains `holdLock(db, statement)`, `untilWaiting(db, sessions, ...running)` and `outcomeOf(running)`, which hold a table lock in a transaction of the test's own so another write lands in between, and the `test-database` entry gains `pluginTestConfig()`, the vitest settings every plugin's service tests share (`export default defineConfig(pluginTestConfig())`)."
       ]
     }
   }

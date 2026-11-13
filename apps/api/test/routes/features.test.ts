@@ -2,11 +2,10 @@ import { setFeatureSwitch } from '@shadestack/core/plugins'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app.ts'
 import type { AppEnv } from '../../src/http/env.ts'
 import { onError } from '../../src/http/errors.ts'
 import { featureOn } from '../../src/http/middleware/features.ts'
-import { testRuntime } from '../testing/runtime.ts'
+import { testApp } from '../testing/app.ts'
 
 /* The routes of an optional core feature answer 404 while an admin has it switched off (decision 0004 point 20.5). */
 describe('featureOn', () => {
@@ -54,9 +53,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the routes of an optional feature, in the r
   })
 
   function app() {
-    const runtime = testRuntime()
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
-    return createApp(runtime)
+    return testApp(test.db, { plugins: 'none' })
   }
   const asVisitor = { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'origin': 'https://www.example.test' } }
 

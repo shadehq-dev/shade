@@ -10,7 +10,7 @@ import type { RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { baseContext } from '../../src/http/context.ts'
 import { endLiveStreams, LIVE_STREAMS_PER_IP, openStreamEndings, streamLifetime } from '../../src/http/live.ts'
-import { testRuntime } from '../testing/runtime.ts'
+import { testRuntimeOn } from '../testing/app.ts'
 
 const SITE = 'https://www.example.test'
 const notes = new Map([['n1', 'draft'], ['n2', 'draft']])
@@ -69,8 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
   })
 
   function app() {
-    const runtime = testRuntime({}, { redis })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
+    const runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded })
     return { api: createApp(runtime), ctx: forPlugin(baseContext(runtime, 'api'), 'live-echo'), core: baseContext(runtime, 'api') }
   }
 

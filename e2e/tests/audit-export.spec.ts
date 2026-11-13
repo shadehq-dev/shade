@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expectAccessible } from '../a11y.ts'
-import { setUpEmail, tearDownEmail } from '../helpers.ts'
+import { createTeamMember, setUpEmail, signIn, tearDownEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
@@ -83,14 +83,10 @@ test('the server asks admins to sign in again, and refuses anyone else', async (
   const stamp = Date.now()
   const email = `ed-export-${stamp}@voorbeeld.test`
   const password = `export-test-password-${stamp}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Ed Export', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Ed Export', role: 'editor', password })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.96' } })
   const ed = await context.newPage()
-  await ed.goto('/login')
-  await ed.getByLabel('Email').fill(email)
-  await ed.getByLabel('Password').fill(password)
-  await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(ed).not.toHaveURL(/\/login/)
+  await signIn(ed, email, password)
   expect((await ed.request.get('/api/audit/export/factors')).status()).toBe(403)
   expect((await ed.request.post('/api/audit/export', { form: { ticket: 'made-up' } })).status()).toBe(403)
   await context.close()

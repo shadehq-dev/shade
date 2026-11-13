@@ -1,7 +1,6 @@
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app.ts'
-import { testRuntime } from '../testing/runtime.ts'
+import { testApp } from '../testing/app.ts'
 
 interface Operation {
   summary: string
@@ -27,10 +26,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
   })
 
   function app() {
-    const runtime = testRuntime()
     // No plugins: the document adds the public and user routes of those that are on (plugin-user-routes.test.ts).
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
-    return createApp(runtime)
+    return testApp(test.db, { plugins: 'none' })
   }
 
   it('describes the public and visitor routes of v1, from the schemas the routes parse with', async () => {
