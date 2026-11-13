@@ -220,6 +220,7 @@
       "addPasskey": "Add passkey",
       "passkeyAdded": "Passkey added",
       "passkeyAddFailed": "Could not add the passkey",
+      "passkeyAddFailedHelp": "Your browser or security key stopped it, or it took too long. Try again.",
       "removePasskey": "Remove passkey",
       "removePasskeyTitle": "Remove \"{name}\"?",
       "removePasskeyDescription": "You can no longer sign in with it.",

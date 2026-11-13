@@ -581,7 +581,9 @@ Facts the guide used to give, kept here for developers.
   plugin and its requirement off at the same time.
 - Plugin secrets are sealed with the vault (AES-256-GCM, key derived from `APP_SECRET`) and stored apart from the other
   settings (the `plugins` table's secrets); the API never returns them; the audit entry `plugins.settings` names the
-  changed settings, never their values; export and backups leave secrets out.
+  changed settings, never their values; export and backups leave secrets out. After a save that changed something,
+  the hook `onPluginSettings` (`server/hooks.ts`: `{ plugin, changed }`, names only) tells the plugins that are on;
+  tested in `shade/test/features/plugin-manager/server/turn-off.test.ts`.
 - Errors in a plugin's `onEnable`/`onDisable` are logged; the switch still happens.
 - The plain API call `PUT /api/plugins/catalog/<name>/enabled {enabled: false}` takes the guided turn-off's path, with
   its guards. Switching off never asks for the typed name (the data is kept); uninstalling does.

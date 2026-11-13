@@ -16,7 +16,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import type { Payment, PaymentStatus } from '../../../../features/payments/shared/payments.ts'
-import { cancelPayment, clearPaymentHandlers, createCheckout, deliverMissedPaymentStatuses, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from '../../../../features/payments/server/payments.ts'
+import { cancelPayment, clearPaymentHandlers, createCheckout, deliverMissedPaymentStatuses, getPaymentById, getPaymentsByIds, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from '../../../../features/payments/server/payments.ts'
 import type { PaymentProvider } from '../../../../features/payments/server/providers/types.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -160,6 +160,12 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     // Nobody signed in started it (decision 0008): the plugin acts as itself, with only what its `uses` lists.
     expect(actors).toEqual([{ actor: pluginActor('shop'), plugin: 'shop' }])
 
+    // A refund made at the provider (its dashboard): the plugin hears the payment again, once, with what it holds now.
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR', refundedCents: 1000 })
+    await webhook('tr_1aaaa')
+    await webhook('tr_1aaaa')
+    expect(heard.map(payment => [payment.status, payment.refundedCents])).toEqual([['paid', 0], ['paid', 1000]])
+
     // Unknown payments are ignored; a request without one is refused.
     await webhook('tr_unknown')
     await expect(handlePaymentWebhook(context(null), { rawBody: 'nothing', headers: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -225,6 +231,25 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     // Delivered once: the next switch-on has nothing left to pass on.
     expect(await deliverMissedPaymentStatuses(adminCtx, 'shop')).toBe(0)
     expect(heard).toEqual(['paid'])
+  })
+
+  it('tells the plugin a refund made at the provider again when its handler failed, on the next webhook or the switch-on', async () => {
+    const heard: number[] = []
+    let failing = false
+    registerPaymentHandler('shop', async (_ctx, payment) => {
+      if (failing) throw new Error('the shop is busy')
+      heard.push(payment.refundedCents)
+    })
+    await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    failing = true
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR', refundedCents: 500 })
+    await expect(webhook('tr_1aaaa')).rejects.toThrow('the shop is busy')
+    failing = false
+    expect(await deliverMissedPaymentStatuses(context(), 'shop')).toBe(1)
+    expect(heard).toEqual([0, 500])
+    expect(await deliverMissedPaymentStatuses(context(), 'shop')).toBe(0)
   })
 
   it('retries a failed plugin handler on the next webhook', async () => {
@@ -418,6 +443,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
     await webhook('tr_1aaaa')
     await expect(getPaymentById(plugin('rentals'), paymentId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(await getPaymentsByIds(plugin('rentals'), [paymentId])).toEqual([])
     await expect(refundPayment(plugin('rentals'), paymentId, { amountCents: 100 })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(cancelPayment(plugin('rentals'), paymentId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(fake.refunds).toEqual([])
@@ -425,6 +451,11 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     const theirs = await createCheckout(plugin('rentals'), { reference: 'r-1', amountCents: 500, description: 'Huur', redirectUrl: 'https://example.org/', idempotencyKey: 'checkout-1' })
     expect(theirs.paymentId).not.toBe(paymentId)
     expect((await getPaymentById(plugin(), paymentId)).status).toBe('paid')
+    // Several at once (a list of orders): only the plugin's own, in one query; an id that is no uuid is skipped.
+    expect((await getPaymentsByIds(plugin(), [paymentId, theirs.paymentId, 'not-a-uuid'])).map(payment => payment.id)).toEqual([paymentId])
+    expect((await getPaymentsByIds(plugin('rentals'), [paymentId, theirs.paymentId])).map(payment => payment.id)).toEqual([theirs.paymentId])
+    expect(await getPaymentsByIds(plugin(), [])).toEqual([])
+    await expect(getPaymentsByIds(plugin('quiet'), [paymentId])).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Without the capability, or with core's own context: nothing at all.
     await expect(getPaymentById(plugin('quiet'), paymentId)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(getPaymentById(context(), paymentId)).rejects.toMatchObject({ code: 'FORBIDDEN' })

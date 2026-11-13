@@ -37,7 +37,7 @@ const blank = () => ({ driver: 'smtp' as 'smtp' | 'brevo', fromName: '', fromAdd
 const secrets = reactive<{ smtpPassword: string, brevoApiKey: string }>({ smtpPassword: '', brevoApiKey: '' })
 // The draft, and the question before leaving with changes that are not saved (frontend plan step 5): the settings, or
 // a secret typed in.
-const { state } = useSettingsForm(() => view.value?.settings ?? blank(), { alsoUnsaved: () => !!secrets.smtpPassword || !!secrets.brevoApiKey })
+const { state, markSaved } = useSettingsForm(() => view.value?.settings ?? blank(), { alsoUnsaved: () => !!secrets.smtpPassword || !!secrets.brevoApiKey })
 const testTo = ref('')
 const testing = ref(false)
 const readonly = computed(() => !can('settings.update'))
@@ -50,12 +50,15 @@ const drivers = computed(() => [
 /** Brevo's webhook address, shown only in the answer that made it (decision 0010 point 29): kept here until the page is left. */
 const shownWebhook = ref<string | null>(null)
 const { busy: saving, run: save } = useApiAction(async () => {
+  // A copy: what is typed while the save runs is not what was sent.
+  const sent = JSON.parse(JSON.stringify(state.value)) as typeof state.value
   const saved = await $fetch<EmailSettingsView>('/api/email/settings', {
     method: 'PUT',
-    body: { ...state.value, ...(secrets.smtpPassword ? { smtpPassword: secrets.smtpPassword } : {}), ...(secrets.brevoApiKey ? { brevoApiKey: secrets.brevoApiKey } : {}) }
+    body: { ...sent, ...(secrets.smtpPassword ? { smtpPassword: secrets.smtpPassword } : {}), ...(secrets.brevoApiKey ? { brevoApiKey: secrets.brevoApiKey } : {}) }
   })
   Object.assign(secrets, { smtpPassword: '', brevoApiKey: '' })
   shownWebhook.value = saved.webhook?.address ?? shownWebhook.value
+  markSaved(sent)
   await refresh()
   toast.add({ title: t('email.saved'), color: 'success' })
 }, { failed: 'email.saveFailed' })

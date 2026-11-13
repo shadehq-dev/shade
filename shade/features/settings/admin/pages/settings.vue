@@ -17,7 +17,7 @@ const form = useTemplateRef('form')
 const { data: saved, refresh } = await useFetch<SiteSettings>('/api/settings', { default: () => structuredClone(DEFAULT_SETTINGS) })
 // The draft, and the question before leaving with changes that are not saved (frontend plan step 5). Keys compare as
 // `changes()` compares them, and an empty one (an empty translation) counts as absent.
-const { state } = useSettingsForm(saved, {
+const { state, markSaved } = useSettingsForm(saved, {
   comparable: value => Object.fromEntries((Object.keys(value) as (keyof SiteSettings)[]).map(key => [key, comparable(key, value[key])]).filter(([, text]) => text !== 'null'))
 })
 
@@ -90,11 +90,14 @@ const [DefineCardSave, ReuseCardSave] = createReusableTemplate<{ card: Card }>()
 
 /** Saves one card: only its settings; what is typed in the other cards stays, unsaved. */
 async function saveCard(card: Card) {
-  const patch = changes(card)
+  // A copy: what is typed while the save runs is not what was sent.
+  const patch = JSON.parse(JSON.stringify(changes(card))) as Partial<SiteSettings>
   if (savingCard.value || !Object.keys(patch).length) return
   savingCard.value = card
   try {
     await $fetch('/api/settings', { method: 'PATCH', body: patch })
+    // What the server stored for these (a trimmed name, say) replaces what was typed.
+    markSaved(patch)
     // Reloading replaces the whole draft: put back what the other cards hold.
     const others = Object.fromEntries((Object.keys(state.value) as (keyof SiteSettings)[])
       .filter(key => !CARDS[card].includes(key))

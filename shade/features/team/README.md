@@ -120,9 +120,12 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 - `e2e/tests/team.spec.ts`: the three tabs filter by role (and set `?role=`); creating an editor from the Editors
   tab; the invitation ticked by default (and gone once a password is typed); your own role locked; *Set password*,
   then that editor refused the Team and API tokens screens; deactivation ends their session.
-  `e2e/tests/team-account.spec.ts`: changing your own name; an email change refused with a wrong password, then sent;
+  `e2e/tests/team-account.spec.ts`: changing your own name (the user menu follows at once); an email change refused with a wrong password, then sent;
   an invalid confirmation link. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page; an admin
   resetting someone's two-factor on the Team screen, after which the password is enough.
+  `shade/test/features/team/admin/composables/usePasskeys.test.ts`: a failed passkey ceremony is a failure whose
+  Better Auth text is only its details; the screens show their own translated text (and a failed list as an error with
+  a retry).
 
 ## Signing in
 

@@ -258,6 +258,7 @@ async function holdsData(db: DbOrTx, plugin: ShadePlugin): Promise<boolean> {
  *   complete: VALIDATION when a required setting would become empty.
  * - Secrets (`settings.secrets`): a string replaces the stored value (sealed with `ctx.vault`), `null` clears it,
  *   leaving it out keeps it. Audit `plugins.settings` names the changed settings, never their values.
+ * - Then the hook `onPluginSettings` tells the plugins that are on which settings changed.
  */
 export async function updatePluginSettings(ctx: ServiceContext, name: string, input: z.input<typeof UpdatePluginSettingsInput>): Promise<PluginInfo> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -297,7 +298,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       ...fields.filter(field => !secrets.has(field.name) && JSON.stringify(nextSettings[field.name] ?? null) !== JSON.stringify(row?.settings[field.name] ?? null)).map(field => field.name),
       ...changedSecrets
     ]
-    if (!changed.length) return false
+    if (!changed.length) return null
 
     const next = { name, enabled: row?.enabled ?? false, settings: nextSettings, secrets: nextSecrets } as PluginRow
     if (next.enabled) {
@@ -313,11 +314,15 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       summary: `Changed the settings of the ${name} plugin`,
       meta: { settings: changed }
     })
-    return true
+    return changed
   })
   // A plugin's settings may hold an address the admin frames (the website plugin's Preview address, `adminFrames`):
   // every container reads the framed origins again (decision 0003 point 3).
-  if (saved) announce(ctx, 'site', 'plugin-settings')
+  if (saved) {
+    announce(ctx, 'site', 'plugin-settings')
+    // The plugins hear which settings changed (a plugin follows its own: planned reminders move with their hours).
+    await ctx.hooks.run(ctx, 'onPluginSettings', { plugin: name, changed: saved })
+  }
   return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyProviders(ctx.db), {})
 }
 

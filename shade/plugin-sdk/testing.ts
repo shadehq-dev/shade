@@ -95,6 +95,9 @@ export {
 // moves that follow a publish, preview tokens and worker checks as the API makes them.
 export { createPreviewTokens, followPublicPaths, getPublicSite, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core.ts'
 
+// A plugin's jobs (decision 0003 point 8.4) run in its tests as the worker runs them: every due job, one try each.
+export { runQueuedJobs } from '../features/queue/server/queue.ts'
+
 /** How a process ended in `runProcessOnce`. */
 export interface ProcessRunOnce {
   /**
@@ -174,6 +177,11 @@ export interface TestInstance {
    * default the first given), with files refused, a rebuild that does nothing and the harness's vault.
    */
   ctx: (role?: 'admin' | 'editor' | 'ai' | null, options?: { plugin?: string, extra?: Partial<ServiceContext> }) => ServiceContext
+  /**
+   * The loaded plugins' hooks, as the API runs them. `ctx` runs none; a test that needs a change's hooks (say
+   * `onPluginSettings` after `updatePluginSettings`) gives these: `ctx('admin', { extra: { hooks: test.hooks } })`.
+   */
+  hooks: ServiceContext['hooks']
   /** Switches the plugins off, forgets their collections and permissions, and drops the database. */
   close: () => Promise<void>
 }
@@ -191,8 +199,9 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   registerCollectionActions(collections)
   const test = await createTestDatabase()
   const names = plugins.map(plugin => plugin.name)
+  let hooks: ServiceContext['hooks']
   try {
-    await loadPlugins(plugins, { db: test.db, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
+    hooks = (await loadPlugins(plugins, { db: test.db, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })).hooks
     // Their team roles (plugin roles), as the API keeps them at start: a context's actor may hold one.
     await syncPluginRoles(test.db, plugins)
     await loadCustomRoles(test.db)
@@ -209,6 +218,7 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   return {
     db: test.db,
+    hooks,
     ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => forPlugin({
       db: test.db,
       actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null,

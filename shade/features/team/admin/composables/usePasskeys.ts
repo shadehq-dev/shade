@@ -9,6 +9,15 @@ export interface Passkey {
   deviceType: string
 }
 
+/** A ceremony that failed. `details` is Better Auth's own text, in English: for the console, never the text a screen shows. */
+export interface PasskeyFailure {
+  details: string
+}
+
+/** Better Auth's answer as a failure, or null when it worked. */
+const failureOf = (result: { error?: { message?: string } | null } | null | undefined): PasskeyFailure | null =>
+  result?.error ? { details: result.error.message ?? '' } : null
+
 let client: ReturnType<typeof createPasskeyAuthClient> | undefined
 
 function createPasskeyAuthClient() {
@@ -17,8 +26,8 @@ function createPasskeyAuthClient() {
 
 /**
  * Passkeys for the signed-in editor and for signing in. The WebAuthn ceremonies run in the browser with Better Auth's
- * client against `/api/auth/passkey/*`, the only Better Auth endpoints the API exposes. Each call resolves to an
- * error message (or null), so screens can show it directly.
+ * client against `/api/auth/passkey/*`, the only Better Auth endpoints the API exposes. A ceremony resolves to a
+ * failure (or null): screens show their own translated text for it.
  */
 export function usePasskeys() {
   client ??= createPasskeyAuthClient()
@@ -29,9 +38,8 @@ export function usePasskeys() {
     return await $fetch<Passkey[]>('/api/auth/passkey/list-user-passkeys')
   }
 
-  async function add(name: string): Promise<string | null> {
-    const result = await auth.passkey.addPasskey({ name })
-    return result?.error ? result.error.message ?? 'Could not add the passkey' : null
+  async function add(name: string): Promise<PasskeyFailure | null> {
+    return failureOf(await auth.passkey.addPasskey({ name }))
   }
 
   async function remove(id: string): Promise<void> {
@@ -42,9 +50,8 @@ export function usePasskeys() {
     await $fetch('/api/auth/passkey/update-passkey', { method: 'POST', body: { id, name } })
   }
 
-  async function signIn(): Promise<string | null> {
-    const result = await auth.signIn.passkey()
-    return result?.error ? result.error.message ?? 'Could not sign in with a passkey' : null
+  async function signIn(): Promise<PasskeyFailure | null> {
+    return failureOf(await auth.signIn.passkey())
   }
 
   return { supported, list, add, remove, rename, signIn }

@@ -306,6 +306,6 @@ export { languageGroups, sendEmail, sendEmailInLanguages } from '../features/ema
 export type { SendEmailResult } from '../features/email/shared/email.ts'
 // A file sent with an email (an invoice): its bytes as an attachment's base64 `content`.
 export { attachmentContent, type EmailAttachment } from '../features/email/shared/email.ts'
-export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments.ts'
+export { cancelPayment, createCheckout, getPaymentById, getPaymentsByIds, refundPayment } from '../features/payments/server/payments.ts'
 export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/calendars/server/calendars.ts'
 export { addDays, localParts, zonedInstant } from '../kernel/time.ts'

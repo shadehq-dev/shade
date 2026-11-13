@@ -92,8 +92,17 @@ const keyPassword = ref('')
 const keyPasswordError = ref<string>()
 const adding = ref(false)
 
+/** Why the passkeys could not be listed: shown with a retry, not as an empty list. */
+const keysError = ref<unknown>(null)
+
 async function loadKeys() {
-  keys.value = passkeys.supported ? await passkeys.list() : []
+  if (!passkeys.supported) return
+  try {
+    keys.value = await passkeys.list()
+    keysError.value = null
+  } catch (error) {
+    keysError.value = error
+  }
 }
 
 async function addKey() {
@@ -109,7 +118,9 @@ async function addKey() {
     keyPassword.value = ''
     const failed = await passkeys.add(newKeyName.value.trim() || t('team.security.defaultPasskeyName'))
     if (failed) {
-      toast.add({ title: t('team.security.passkeyAddFailed'), description: failed, color: 'error' })
+      // Better Auth's text is English and technical: for the console, not the toast.
+      console.warn('[passkeys] adding failed:', failed.details)
+      toast.add({ title: t('team.security.passkeyAddFailed'), description: t('team.security.passkeyAddFailedHelp'), color: 'error' })
       return
     }
     newKeyName.value = ''
@@ -271,7 +282,8 @@ onMounted(async () => {
           {{ t('team.security.passkeysHelp') }}
         </p>
       </div>
-      <ul v-if="keys.length" class="divide-y divide-default rounded-md border border-default">
+      <ListError v-if="keysError" :error="keysError" @retry="loadKeys()" />
+      <ul v-else-if="keys.length" class="divide-y divide-default rounded-md border border-default">
         <li v-for="key in keys" :key="key.id" class="flex items-center justify-between gap-2 px-3 py-2 text-sm">
           <form v-if="renaming === key.id" class="flex flex-1 items-center gap-2" @submit.prevent="saveRename(key)">
             <UInput

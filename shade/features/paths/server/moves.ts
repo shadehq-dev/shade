@@ -1,4 +1,4 @@
-import { count, like, sql } from 'drizzle-orm'
+import { like, sql } from 'drizzle-orm'
 import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
@@ -71,8 +71,9 @@ onCoreEvent('entry.published', 'paths.moves', async (ctx, { collection }) => {
  * should only count real addresses (analytics). True for every path until the first publish fills the list.
  */
 export async function isSitePath(db: DbOrTx, path: string): Promise<boolean> {
-  const [paths] = await db.select({ total: count(), known: count(sql`case when ${publicPaths.path} = ${path} then 1 end`) }).from(publicPaths)
-  return !paths || paths.total === 0 || paths.known > 0
+  // Two EXISTS, each stopping at the first row it finds, not a count over every address (analytics asks on every hit).
+  const [row] = await db.execute<{ known: boolean, any: boolean }>(sql`select exists (select 1 from ${publicPaths} where ${publicPaths.path} = ${path}) as known, exists (select 1 from ${publicPaths}) as any`)
+  return !row || row.known || !row.any
 }
 
 /** Whether the entry `id` has an address on the site now (it was public at its last publish), as forms ask of the page a submission came from. */

@@ -12,7 +12,8 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
 - `PAYMENT_TRANSITIONS` (`server/payments.ts`): the moves a status may make; `paid` is final (a refund is `refunded_cents`), a finished payment never reopens. The webhook locks the payment row before it asks the provider.
 - `shade/features/payments/server/payments.ts`: `getPaymentSettings`, `updatePaymentSettings`,
   `isPaymentsConfigured`, `createCheckout`, `handlePaymentWebhook`, `deliverMissedPaymentStatuses`, `listPayments`,
-  `getPaymentById`, `cancelPayment`, `refundPayment`, `registerPaymentHandler`, `unregisterPaymentHandler`.
+  `getPaymentById`, `getPaymentsByIds` (several of the plugin's own in one query), `cancelPayment`, `refundPayment`,
+  `registerPaymentHandler`, `unregisterPaymentHandler`.
 - `shade/features/payments/server/providers/types.ts`: the `PaymentProvider` interface (`createPayment`,
   `getPayment`, `refund`, `parseWebhook`), so Stripe or others can be added.
 - `shade/features/payments/server/providers/mollie.ts`: Mollie API v2 over `fetch`, no SDK, each call through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`),
@@ -95,7 +96,8 @@ Facts the guide used to give, kept here for developers.
   payment wait for each other. Before refunding and on every webhook the service reads Mollie's `amountRefunded` and
   takes the higher amount over.
 - Plugin notifications: `payments.onStatus` runs once per new status; the last handled status is stored in
-  `handled_status`; if the handler throws, the webhook answers with an error and Mollie retries later. No handler runs
+  `handled_status`, cleared when a webhook takes over a refund SHADE did not record (made in Mollie's dashboard), so
+  the plugin hears the payment again with its new `refundedCents` (tested in `payments.test.ts`); if the handler throws, the webhook answers with an error and Mollie retries later. No handler runs
   while the plugin is off; when switched on again, `deliverMissedPaymentStatuses` passes on every status not handled
   yet (`handled_status` behind `status`). The handler acts as the plugin itself with only what its manifest's `uses`
   lists.
