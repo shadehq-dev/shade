@@ -130,7 +130,7 @@ export interface RenderInput {
 
 export type RenderIssueCode
   = | 'structure' | 'tag' | 'attribute' | 'expression' | 'component' | 'recursion' | 'property' | 'slot' | 'island'
-    | 'state' | 'event' | 'embed' | 'widget' | 'too-large' | 'too-deep'
+    | 'state' | 'event' | 'embed' | 'widget' | 'too-large' | 'too-deep' | 'data'
 
 /** One thing that was not rendered, and where: never the data's values (decision 0019). */
 export interface RenderIssue {

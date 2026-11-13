@@ -28,7 +28,8 @@ export interface UserCallOptions {
 /**
  * Calls a plugin's public or user route and returns its JSON answer: `callUserRoute('wishlist', '/items')`. Sends the
  * visitor's cookies (`credentials: 'include'`); throws `ShadeApiError` for any answer that is not 2xx (401 when the
- * visitor is not signed in or has not confirmed their address). An answer without a body is `null`.
+ * visitor is not signed in or has not confirmed their address), and for a 2xx answer that is not JSON (code
+ * `INTERNAL`). An answer without a body is `null`.
  */
 export async function callUserRoute<T = unknown>(plugin: string, path: string, options: UserCallOptions = {}): Promise<T> {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(plugin)) throw new TypeError(`"${plugin}" is not a plugin name`)
@@ -59,5 +60,11 @@ export async function callUserRoute<T = unknown>(plugin: string, path: string, o
     throw new ShadeApiError(response.status, error?.message ?? `${response.status} ${response.statusText} for ${plugin}${path}`, error?.code, error?.issues, error?.key)
   }
   const text = await response.text()
-  return (text ? JSON.parse(text) : null) as T
+  if (!text) return null as T
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    // A proxy or host that answers the route with a page of its own.
+    throw new ShadeApiError(response.status, `${plugin}${path} did not answer JSON`, 'INTERNAL')
+  }
 }

@@ -12,24 +12,39 @@ export interface UserApi {
   SHADE_USER_URL?: string
 }
 
+/** How long the session lookup may take before the island renders as signed out. */
+const SESSION_TIMEOUT_MS = 3000
+
 /** The visitor fields a deferred server island may read (editor plan rule 2: an allow-listed projection). */
 export const VISITOR_FIELDS = ['name', 'email'] as const
 
 /**
+ * SHADE's own cookies in a site request's Cookie header (`shade_user.*`, `__Secure-shade_user.*` over https), as one
+ * header: the site's other cookies are none of SHADE's business. Empty when there are none.
+ */
+function userCookies(cookie: string): string {
+  return cookie.split(';').map(part => part.trim()).filter((part) => {
+    const name = part.slice(0, part.indexOf('='))
+    return name.startsWith('shade_user.') || name.startsWith('__Secure-shade_user.')
+  }).join('; ')
+}
+
+/**
  * The user's projection for a server island: the allowed fields it reads (`fields`; `*` for all of
- * `VISITOR_FIELDS`), or null when nobody is signed in or the API can't say.
+ * `VISITOR_FIELDS`), or null when nobody is signed in or the API can't say (within 3 seconds).
  */
 export async function visitorProjection(api: UserApi, cookie: string, fields: readonly string[], fetcher: typeof fetch = fetch): Promise<Record<string, string> | null> {
-  if (!cookie.includes('shade_user.')) return null
+  const own = userCookies(cookie)
+  if (!own) return null
   try {
-    const response = await fetcher(userSessionUrl(api), { headers: { cookie } })
+    const response = await fetcher(userSessionUrl(api), { headers: { cookie: own }, signal: AbortSignal.timeout(SESSION_TIMEOUT_MS) })
     const session = response.ok ? await response.json() as { user?: Record<string, unknown> } | null : null
     const user = session?.user
     if (!user || typeof user !== 'object') return null
     const wanted = fields.includes('*') ? VISITOR_FIELDS : VISITOR_FIELDS.filter(field => fields.includes(field))
     return Object.fromEntries(wanted.flatMap(field => (typeof user[field] === 'string' ? [[field, user[field] as string]] : [])))
   } catch {
-    // The API is away: render as signed out rather than not at all.
+    // The API is away or too slow: render as signed out rather than not at all.
     return null
   }
 }

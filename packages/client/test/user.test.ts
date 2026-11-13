@@ -35,6 +35,13 @@ describe('callUserRoute', () => {
     expect(error).toMatchObject({ status: 401, code: 'UNAUTHORIZED', message: 'Sign in first' })
   })
 
+  it('throws ShadeApiError for a 2xx answer that is not JSON (a proxy answering with an HTML page)', async () => {
+    const { fetch } = recording(new Response('<!doctype html><p>Home</p>', { status: 200, headers: { 'content-type': 'text/html' } }))
+    const error = await callUserRoute('wishlist', '/items', { fetch }).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(ShadeApiError)
+    expect(error).toMatchObject({ status: 200, code: 'INTERNAL', message: 'wishlist/items did not answer JSON' })
+  })
+
   it('refuses a plugin name or a path that would leave the plugin\'s routes', async () => {
     const { calls, fetch } = recording(Response.json(null))
     await expect(callUserRoute('../auth', '/sign-out', { fetch })).rejects.toThrow(TypeError)

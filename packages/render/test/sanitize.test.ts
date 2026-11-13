@@ -205,4 +205,16 @@ describe('tokenize', () => {
   it('decodes character references once', () => {
     expect(decodeEntities('&amp;lt; &#x3C; &#60 &colon; &nope;')).toBe('&lt; < < : &nope;')
   })
+
+  it('decodes the accented letters and symbols of HTML 4 in text and attribute values, and the forms without ;', () => {
+    expect(tokenize('<p title="&euml;&eacute;&uuml;&szlig;">financi&euml;le &eacute;tude, Gr&uuml;&szlig;e &alpha; &rarr; &hearts;</p>')).toEqual([
+      { type: 'start', name: 'p', attributes: [['title', 'ëéüß']], selfClosing: false },
+      { type: 'text', text: 'financiële étude, Grüße α → ♥' },
+      { type: 'end', name: 'p' }
+    ])
+    // Without the `;`, as browsers read text: the HTML 4 Latin-1 names only, the longest that fits.
+    expect(decodeEntities('caf&eacute caf&eacute! &copy2026 &notin; &notit &ampx')).toBe('café café! ©2026 ∉ ¬it &x')
+    // In an attribute value a name without `;` followed by a letter, digit or `=` stays, as in a query string.
+    expect(tokenize('<a href="/?a=1&copy=2&amp=3&not">')[0]).toMatchObject({ attributes: [['href', '/?a=1&copy=2&amp=3¬']] })
+  })
 })

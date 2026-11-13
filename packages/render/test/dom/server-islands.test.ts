@@ -50,6 +50,17 @@ describe('loadServerIslands (decision 0017)', () => {
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
+  it('asks again on the next call after a request that failed or an answer it refused', async () => {
+    for (const failing of [answer('', 500), answer('{"a":1}', 200, 'application/json'), vi.fn(async () => {
+      throw new Error('offline')
+    })]) {
+      const one = wrapper('tok')
+      await loadServerIslands({ root: root(one.element), fetcher: failing as unknown as typeof fetch })
+      await loadServerIslands({ root: root(one.element), fetcher: answer('<p>Hi</p>') as unknown as typeof fetch })
+      expect(one.filled).toEqual(['<p>Hi</p>'])
+    }
+  })
+
   it('leaves the placeholder empty for a refusal, an answer that is not HTML, a failed request, or a wrapper gone meanwhile', async () => {
     for (const fetcher of [answer('', 400), answer('{"a":1}', 200, 'application/json'), vi.fn(async () => {
       throw new Error('offline')

@@ -36,7 +36,8 @@ export function serverIslandAddress(base = ''): string {
 /**
  * Fills every deferred server island under `root` not filled yet for its sealed payload: one request each, to
  * `<base>/shade-island`. Safe to call again (after a page change, say): a wrapper already filled for the same payload
- * is left alone, and an answer that comes after its wrapper changed or left the page is dropped.
+ * is left alone, one whose request failed or was refused is asked again, and an answer that comes after its wrapper
+ * changed or left the page is dropped.
  */
 export async function loadServerIslands({ base, root = document, fetcher = fetch }: ServerIslandsOptions = {}): Promise<void> {
   const route = serverIslandAddress(base)
@@ -45,6 +46,7 @@ export async function loadServerIslands({ base, root = document, fetcher = fetch
     const token = wrapper.getAttribute(DEFER_ATTRIBUTE)
     if (!token || LOADED.get(wrapper) === token) return
     LOADED.set(wrapper, token)
+    let filled = false
     try {
       const response = await fetcher(`${route}?${SERVER_ISLAND_PARAMETER}=${encodeURIComponent(token)}`, { credentials: 'same-origin', headers: { accept: 'text/html' } })
       if (!response.ok || !(response.headers.get('content-type') ?? '').startsWith('text/html')) return
@@ -53,8 +55,12 @@ export async function loadServerIslands({ base, root = document, fetcher = fetch
       const template = wrapper.ownerDocument.createElement('template')
       template.innerHTML = html
       wrapper.replaceChildren(template.content)
+      filled = true
     } catch {
       // The site's server is away: the island stays empty, as for nobody.
+    } finally {
+      // Not filled: the next call asks again, unless a newer call is already asking for another payload.
+      if (!filled && LOADED.get(wrapper) === token) LOADED.delete(wrapper)
     }
   }))
 }

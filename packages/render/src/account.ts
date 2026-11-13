@@ -28,14 +28,14 @@ export const ACCOUNT_FORM_FIELDS: Readonly<Partial<Record<AccountStep, readonly 
   deleteAccount: ['password']
 }
 
-/** The email link the page was opened from: its kind and token, or an older link's. */
-type AccountLink = { kind: 'confirm' | 'reset', token: string } | { kind: 'expired' }
+/** The email link the page was opened from: its kind and token. */
+type AccountLink = { kind: 'confirm' | 'reset', token: string }
 
 let link: AccountLink | null | undefined
 
 /**
- * The email link the page was opened from, read once: `#confirm=`, `#reset=`, or an older link's `?token=` or `?error=`
- * (no longer working). Taken off the address bar at once: the token stays only here, in memory.
+ * The email link the page was opened from, read once: `#confirm=` or `#reset=`. Taken off the address bar at once (the
+ * query stays: a `?token=` there is the page's own, a preview's for one): the token stays only here, in memory.
  */
 export function accountLink(): AccountLink | null {
   if (link !== undefined) return link
@@ -43,19 +43,11 @@ export function accountLink(): AccountLink | null {
   const location = globalThis.location
   if (!location) return link
   const fragment = new URLSearchParams(location.hash.slice(1))
-  const params = new URLSearchParams(location.search)
   const confirm = fragment.get('confirm')
   const reset = fragment.get('reset')
-  const old = params.has('token') || params.has('error')
   if (confirm) link = { kind: 'confirm', token: confirm }
   else if (reset) link = { kind: 'reset', token: reset }
-  else if (old) link = { kind: 'expired' }
-  if (confirm || reset || old) {
-    params.delete('token')
-    params.delete('error')
-    const query = params.toString()
-    globalThis.history?.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`)
-  }
+  if (link) globalThis.history?.replaceState(null, '', `${location.pathname}${location.search}`)
   return link
 }
 
@@ -118,7 +110,7 @@ export async function accountStep(base: string, step: AccountStep, fields: Reado
       case 'session': {
         // Opened from an email's link: say which, for the confirm or reset view.
         const opened = accountLink()
-        if (opened) return { status: opened.kind === 'confirm' ? 'confirmLink' : opened.kind === 'reset' ? 'resetLink' : 'linkExpired' }
+        if (opened) return { status: opened.kind === 'confirm' ? 'confirmLink' : 'resetLink' }
         return await session()
       }
       case 'signIn': {

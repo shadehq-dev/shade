@@ -34,6 +34,23 @@ describe('createShadeClient', () => {
     expect(error).toMatchObject({ status: 404, code: 'NOT_FOUND', message: 'Page not found', isNotFound: true })
   })
 
+  it('gives up on an answer that never comes: after `timeoutMs` (10 s by default), or when the caller aborts', async () => {
+    const asked: (AbortSignal | null | undefined)[] = []
+    // A server that never answers, only to an abort.
+    const hanging = vi.fn((_url: URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      asked.push(init?.signal)
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+    }))
+    const client = createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch: hanging as unknown as typeof fetch, timeoutMs: 20 })
+    await expect(client.site()).rejects.toMatchObject({ name: 'TimeoutError' })
+    const controller = new AbortController()
+    const cancellable = createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch: hanging as unknown as typeof fetch, signal: controller.signal })
+    const all = cancellable.collection('posts').all()
+    controller.abort()
+    await expect(all).rejects.toMatchObject({ name: 'AbortError' })
+    expect(asked).toHaveLength(2)
+  })
+
   it('skips the request for an empty media list', async () => {
     const fetch = mockFetch(200, [])
     await createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch }).media([])
