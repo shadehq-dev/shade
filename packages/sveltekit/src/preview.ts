@@ -19,6 +19,9 @@ function kitSources(policy: string | null, directive: string): string[] {
 /** Whether SvelteKit matched the preview route (`src/routes/preview`, in a route group or not): under any base path. */
 const isPreviewRoute = (id: string | null) => id?.replace(/\/\([^)]*\)/g, '') === '/preview'
 
+/** Where the docs show how to set `kit.csp`, scripts in `<svelte:head>` included (Dimitri, 13 November 2026). */
+const KIT_CSP_DOCS = 'How to set it, and what it means for scripts in <svelte:head>: https://docs.shadehq.dev/developers/frameworks#sveltekit-content-security-policy'
+
 /**
  * The handle for `src/hooks.server.ts` (`export const handle = shadePreviewHandle(env, dev)`, with
  * `$env/dynamic/private` and `$app/environment`'s `dev`, or in `sequence`): the preview route (`src/routes/preview`) and its data are answered never cached,
@@ -38,7 +41,7 @@ export function shadePreviewHandle(env: Record<string, string | undefined>, dev 
     const html = await response.text()
     const kit = headers.get('content-security-policy')
     const kitScripts = kitSources(kit, 'script-src')
-    if (!kitScripts.length) throw new Error('The preview needs SvelteKit\'s own nonce or hash for its script: set kit.csp (mode \'auto\', a script-src) in svelte.config.js')
+    if (!kitScripts.length) throw new Error(`The preview needs kit.csp: SvelteKit marks its own script with a nonce or hash only when kit.csp (mode 'auto', with a script-src) is set in svelte.config.js. ${KIT_CSP_DOCS}`)
     const head = headOf(html)
     headers.set('content-security-policy', previewPolicyFromEnv(env, {
       scripts: [...kitScripts, ...scriptHashes(head)],
