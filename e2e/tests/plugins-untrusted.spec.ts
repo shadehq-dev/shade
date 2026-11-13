@@ -78,6 +78,8 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await expect(card.getByText('Needs setup')).toHaveCount(0)
   await card.getByRole('switch', { name: 'greeter on' }).click()
   await expect(card.getByText('On', { exact: true })).toBeVisible()
+  // Its settings in the sidebar, under its name: it has no title text of its own.
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'greeter', exact: true })).toBeVisible()
 
   // A visitor's request runs in the sandbox; the plugin keeps its own count.
   const first = await (await page.request.get('/api/v1/user/greeter/greet?name=Ann')).json()

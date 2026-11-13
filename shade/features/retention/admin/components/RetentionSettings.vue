@@ -26,7 +26,11 @@ const label = (key: string) => (te(key) ? t(key) : key)
 
 /** SHADE's own kinds first, then each plugin's under its title, A to Z; within a group, the fixed periods last. */
 const groups = computed(() => {
-  const titleOf = (plugin: string) => label(`${plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`)
+  // A plugin's own title, else its name (never the raw key of a title it has no text for).
+  const titleOf = (plugin: string) => {
+    const key = `${plugin.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`
+    return te(key) ? t(key) : plugin
+  }
   const byGroup = new Map<string, RetentionKindView[]>()
   for (const kind of data.value.kinds) byGroup.set(kind.plugin ?? '', [...byGroup.get(kind.plugin ?? '') ?? [], kind])
   return [...byGroup.entries()]
