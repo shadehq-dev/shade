@@ -1,0 +1,47 @@
+# Paths
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+Where entries live on the site, and what moved. The website plugin gives most addresses (pages by their slug, items
+through their collection's template); core only keeps the registry, the memory of where each address was and the hook
+that tells plugins when one moved ([0013](../../../docs/decisions/0013-website-editing-is-an-official-plugin.md): redirects
+and the address sources are the website plugin's; [0004](../../../docs/decisions/0004-the-code-and-the-api.md): a part
+registers, the part that asks reads through its front door).
+
+## Code
+
+- Addresses: `server/addresses.ts`.
+  - `registerAddressSource` (`AddressSource`: `name`, `covers(collection)`, `list(ctx, languages)`, optional
+    `paths(...)`) and `registerItemPaths`. A plugin gives them in its manifest's `paths: { addresses, itemPaths }`
+    (`server/manifest.ts`: names start with the plugin's, a source needs `covers` and `list`); they count only while
+    the plugin is on, and the earlier source wins an address two of them claim.
+  - `publicAddresses(ctx, languages)`: every address of every source in every public language, sorted by path. The
+    default language lives at `/<slug>`, every visible other language at `/<code>/<slug>` (`pathOf`, `languagesOf`).
+  - `entryPaths`: the paths of linked entries in one language, by id (a source's own `paths`, else its `list`);
+    entries without an address are left out. `itemPathsOf`: where a collection's items live, for data sources.
+    `addressTitles`: titles of entries with an address (forms' "sent from"). `hasAddresses(collection)`: whether
+    publishing an entry of it can move an address.
+- Links: `server/links.ts` hands `hasAddresses` and `entryPaths` to the entries part (`setEntryLinks`), so entries
+  link to what has an address without reading this part.
+- Moves: `server/moves.ts` and the table `server/paths.sql.ts` (`public_paths`: `<id>:<locale>` to the path last
+  public).
+  - `followPublicPaths(ctx)` compares the addresses now with the stored ones, stores the new ones and runs the hook
+    `onAddressesMoved` (`server/hooks.ts`: `{ moves, live }`) after the change is stored. One at a time under the
+    advisory lock `paths.moves`, reading the addresses inside it, so two publishes finishing together tell each move once.
+  - It runs after `entry.published` for a collection with addresses. `entry.deleted` removes the entry's rows. Entries
+    that went offline keep their last path, so republishing under a new slug is a move.
+  - `isSitePath(db, path)`: whether a path is one of the site's addresses (true for every path until the first publish
+    fills the list; analytics uses it). `hasPublicAddress(db, id)`: whether the entry was public at its last publish
+    (forms ask it of the page a submission came from; anything but a UUID has none).
+- Shared: `shared/paths.ts` (`PublishedPageSummary`, `RedirectPath`, `RedirectTarget`; the redirects themselves are the
+  website plugin's).
+
+## Tests
+
+- `shade/test/features/paths/server/addresses.test.ts`: paths per language; every source gathered, the earlier winning
+  a claimed address, sorted by path; `entryPaths` through a source's own `paths` and through its `list`; `addressTitles`.
+- `shade/test/features/paths/server/moves.test.ts`: the manifest slot (names, repeats, unknown keys); a move told to the
+  plugins and remembered; two publishes at once tell each move once; a plugin's sources count only while it is on;
+  `isSitePath` and `hasPublicAddress`; the `entry.deleted` clean-up.
+- The redirects that follow the moves are tested in the website plugin (`redirects.test.ts`).

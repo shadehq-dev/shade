@@ -2,14 +2,14 @@ import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 /*
- * Versions the AI wrote (decision 23): any collection's, listed on the "AI changes" page and in the review queue
+ * Versions the AI wrote (decision 0012 point 14): any collection's, listed on the "AI changes" page and in the review queue
  * (decision 0006), and reverted by restoring the version before.
  */
 
 /** A version of an entry written through MCP, for the "AI changes" page and the review queue. */
 export const AiChange = z.object({
   versionId: Id,
-  /** The collection of the changed entry: `pages`, `posts`, a plugin's (decision 23). */
+  /** The collection of the changed entry: `pages`, `posts`, a plugin's (decision 0012 point 14). */
   collection: z.string(),
   entryId: Id,
   /** The entry's title (its title field). */

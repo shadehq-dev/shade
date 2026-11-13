@@ -32,3 +32,21 @@ test('sets up email, and a failed test shows in the log', async ({ page }) => {
   await page.getByRole('option', { name: 'Failed' }).click()
   await expect(page.getByRole('row', { name: /SHADE test email/ })).toBeVisible()
 })
+
+test('says the settings could not be loaded instead of "not set up", and loads them again (codebase review F9)', async ({ page }) => {
+  let fail = true
+  await page.route('**/api/email/settings', route => (fail && route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
+  await page.goto('/email')
+  const alert = page.getByRole('alert').filter({ hasText: 'This could not be loaded.' })
+  await expect(alert).toBeVisible()
+  // Nothing claims email is not set up, and no blank form can be saved over what may be stored.
+  await expect(page.getByText('Not set up', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Sender name')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+  fail = false
+  await alert.getByRole('button', { name: 'Try again' }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(page.getByLabel('Sender name')).toBeVisible()
+  await expect(page.getByText('Ready', { exact: true })).toBeVisible()
+})

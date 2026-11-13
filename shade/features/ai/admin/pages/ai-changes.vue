@@ -7,7 +7,7 @@ import type { FieldChange } from '../../../entries/shared'
 definePageMeta({ can: 'content.read' })
 
 /**
- * Changes the AI made through MCP, to pages and to the entries of other collections (decision 23), for review:
+ * Changes the AI made through MCP, to pages and to the entries of other collections (decision 0012 point 14), for review:
  * awaiting review (still the latest version, not published) or all. Each can be opened in its editor, compared with
  * the version before it (field by field, a json field as the plugin checking it describes its changes), or reverted, which restores the previous version as
  * a new version.

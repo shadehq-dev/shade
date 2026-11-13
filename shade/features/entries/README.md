@@ -63,12 +63,11 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - Client-side permissions: `apps/admin/app/plugins/plugin-permissions.ts`.
 - **Item templates:** the website plugin's `server/pages.ts` (its save and publish checks) and
   the website plugin's `server/paths.ts` (`itemTemplates`) and `shade/features/paths/server/addresses.ts` (`itemPathsOf`). Item pages are resolved in
-  `publishing/server/public.ts`.
+  the website plugin's `server/read.ts` (`getPublicPage`).
 - **MCP:** `shade/features/ai/server/mcp/collection-tools.ts` provides `list_collections`, `list_entries`,
   `get_entry`, `create_draft_entry` and `update_draft_entry`.
 - **Hooks:** `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`, `onEntryDelete` (run after commit).
-- **Audit actions:** `collections.<slug>.create|update|publish|delete`. Unpublish is recorded as `publish` with
-  the summary "Unpublished …".
+- **Audit actions:** `collections.<slug>.create|update|restore|publish|unpublish|delete`.
 - **An instance's export** (decision 0003 point 11): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests
@@ -301,7 +300,7 @@ Facts the guide used to give, kept here for developers.
   labels, checked with `checkPluginTexts`. Every API error message carries a key (decision 0004 point 19) and the admin shows it
   by that key's admin text, with values (`{item} not found`); `apps/admin/test/checks/messages.test.ts` fails on a message
   without a key or a key without its texts.
-- Item pages: SHADE builds them in `getPublicPage`; data source items of a collection with a template carry their
+- Item pages: the website plugin builds them in `getPublicPage` (`server/read.ts`); data source items of a collection with a template carry their
   `path`; when a published item's slug changes, `followPublicPaths` runs after every publish in a collection with item
   pages and leaves a redirect.
 - Entry rules in API terms: duplicate unique value → CONFLICT naming the field; delete refused with CONFLICT listing
@@ -328,7 +327,7 @@ Facts the guide used to give, kept here for developers.
   in draft mode against today's fields and components (missing references → VALIDATION). `note` on save, create and
   publish (at most 200 characters); the publish note is kept in the audit entry's `meta.note`. Deleting an item deletes
   its versions by cascade; version references are set to null when media or items are deleted.
-- The site reads published versions only: `getPublicPage`, `listPublicPages`, and `readPublished` in the collection
+- The site reads published versions only: the website plugin's `getPublicPage` and `listPublicPages` (`server/read.ts`), and `readPublished` in the collection
   service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
   thinned by retention kind `versions`, never one a release, schedule or review waits to publish (publishing registers
   them, `registerKeptVersions`).

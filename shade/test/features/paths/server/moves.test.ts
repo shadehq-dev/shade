@@ -9,7 +9,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
-import { hasAddresses, isSitePath } from '../../../../features/paths/server/index.ts'
+import { hasAddresses, hasPublicAddress, isSitePath } from '../../../../features/paths/server/index.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -114,6 +114,9 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     expect(await isSitePath(test.db, '/wie-we-zijn')).toBe(true)
     expect(await isSitePath(test.db, '/over-ons')).toBe(false)
 
+    expect(await hasPublicAddress(test.db, page.id)).toBe(true)
+    expect(await hasPublicAddress(test.db, page.id.toUpperCase())).toBe(true)
+
     // Offline, it keeps its last path, so republishing it under another slug is a move too.
     await unpublishEntry(admin(), PAGES, page.id)
     await rename(page.id, 'team')
@@ -123,6 +126,13 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     await unpublishEntry(admin(), PAGES, page.id)
     await deleteEntry(admin(), PAGES, page.id)
     expect(await test.db.$count(tables.publicPaths)).toBe(0)
+    expect(await hasPublicAddress(test.db, page.id)).toBe(false)
+  })
+
+  it('says an entry has no public address for anything that is not an id, wildcards included', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
+    await publishEntry(admin(), PAGES, page.id, {})
+    for (const id of ['%', '_', '', `${page.id.slice(0, 8)}%`, 'not-an-id']) expect(await hasPublicAddress(test.db, id)).toBe(false)
   })
 
   it('counts a plugin\'s sources only while the plugin is on', async () => {

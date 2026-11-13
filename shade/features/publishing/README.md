@@ -15,7 +15,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `network` gives tests stand-ins for the network (`OutboundSeams`: a resolver, a dial, the connection).
     In maintenance mode (decision 0002 point 16) it calls no build hook: what was asked is kept and asked for once when this
     container leaves maintenance (`onMaintenanceChange`, `kernel/maintenance.ts`); tested in
-    `test/features/publishing/server/rebuild-trigger.test.ts`.
+    `test/features/publishing/server/rebuild-trigger.test.ts`, which also covers the debounce and its cap, one rebuild at a time, the system actor never stored as requester, a target's own requests dropped and a throwing target not stopping the others.
   - `shared/frontends.ts`: `FrontendInput` saves a build hook only over https, with no exception, by
     `buildHookProblem` (`shared/build-hooks.ts`, browser-safe: also the admin form's check in
     `admin/components/FrontendsCard.vue`, and `postWebhook`'s, so the three never disagree); the mask sent back keeps

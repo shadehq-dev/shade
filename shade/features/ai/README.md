@@ -23,8 +23,9 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   required). The
   shapes (`AiChange`, `AiChangeQuery`, `RevertAiChangeQuery`) are in `shade/features/publishing/shared/ai-changes.ts`,
   shared with the review queue.
-- Admin: `shade/features/ai/admin/pages/ai-changes.vue`, locales in `shade/features/ai/admin/locales`; sidebar
-  entry in `apps/admin/app/layouts/default.vue`.
+- Admin: `shade/features/ai/admin/pages/ai-changes.vue`, locales in `shade/features/ai/admin/locales`; its entry is in
+  `shade/features/ai/admin/nav.ts` with `inSidebar: false`: the screen is a tab of Reviews (`apps/admin/app/components/ReviewTabs.vue`)
+  and is found by search.
 - API routes: `GET`, `POST` and `DELETE /api/mcp` (`apps/api/src/routes/mcp.ts`, with the token middleware
   `withToken('mcp')` and a rate limit of 120 calls a minute per token; handler `mcp` in
   `apps/api/src/http/controllers/ai.ts`, which refuses a JSON-RPC batch of more than one message (the limit counts
