@@ -131,12 +131,17 @@ function list(value: unknown, name: string): unknown[] {
   throw new ExpressionError(value === null ? 'empty' : 'type', `${name} needs a list, not ${kindOf(value)}`)
 }
 
+/** Refuses a result of `length` characters that would be longer than `LIMITS.result`, before it is built. */
+function withinResult(length: number, name: string): void {
+  if (length > LIMITS.result) throw new ExpressionError('range', `${name} gives a text longer than ${LIMITS.result} characters`)
+}
+
 /**
  * A result text, within `LIMITS.result`. Every function that can give a longer text than it was given checks it:
  * `replace` and `join`, and `upper` and `lower`, since a case can take more characters (`ß` is `SS`).
  */
 function result(value: string, name: string): string {
-  if (value.length > LIMITS.result) throw new ExpressionError('range', `${name} gives a text longer than ${LIMITS.result} characters`)
+  withinResult(value.length, name)
   return value
 }
 
@@ -287,7 +292,11 @@ const FUNCTION_LIST: ExpressionFunction[] = [
       const find = text(search, 'replace', 'search')
       if (!find) throw new ExpressionError('range', 'replace needs a text to search for')
       // split and join: no pattern, and no `$&`-style replacement codes.
-      return result(text(value, 'replace', 'text').split(find).join(text(replacement, 'replace', 'replacement')), 'replace')
+      const source = text(value, 'replace', 'text')
+      const by = text(replacement, 'replace', 'replacement')
+      const parts = source.split(find)
+      withinResult(source.length + (parts.length - 1) * (by.length - find.length), 'replace')
+      return parts.join(by)
     }
   }),
 
@@ -405,7 +414,9 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     },
     run: ([value, separator = ', ']) => {
       const glue = text(separator, 'join', 'separator')
-      return result(list(value, 'join').map((item, index) => text(item, 'join', `item ${index + 1}`)).join(glue), 'join')
+      const items = list(value, 'join').map((item, index) => text(item, 'join', `item ${index + 1}`))
+      withinResult(items.reduce((sum, item) => sum + item.length, 0) + Math.max(0, items.length - 1) * glue.length, 'join')
+      return items.join(glue)
     }
   },
 

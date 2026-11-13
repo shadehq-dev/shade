@@ -1,4 +1,5 @@
 import { connectIsland, createIsland, type Island, type IslandOptions } from '../island.ts'
+import { ISLAND_DATA_ATTRIBUTE } from '../island-data.ts'
 import type { ClientIslandData } from '../resolved.ts'
 import { patchChildren } from './patch.ts'
 
@@ -8,15 +9,14 @@ import { patchChildren } from './patch.ts'
  * - `defineWidgets()`: `shade-dialog`, `shade-tabs` and `shade-menu` (widgets.ts).
  * - `mountIsland(wrapper, data, options)`: a client island on the server-rendered markup, patched in place when its
  *   state changes, its events caught on its wrapper.
- * - `defineIslands(options)`: mounts every `<shade-island>` followed by its data (`islandDataScript`), also those
+ * - `defineIslands(options)`: mounts every `<shade-island>` followed by its data (`islandDataScript`, written by the renderer), also those
  *   added later.
  */
 
 export { defineWidgets } from './widgets.ts'
 export { patchChildren } from './patch.ts'
 
-/** The attribute of the `<script type="application/json">` after an island's wrapper that holds its data. */
-export const ISLAND_DATA_ATTRIBUTE = 'data-shade-island-data'
+export { ISLAND_DATA_ATTRIBUTE }
 
 /** Mounts a client island on its server-rendered wrapper. Returns a function that stops it. */
 export function mountIsland(wrapper: Element, data: ClientIslandData, options: IslandOptions = {}): { island: Island, stop: () => void } {
@@ -33,7 +33,12 @@ export function defineIslands(options: IslandOptions = {}, registry: CustomEleme
 
     connectedCallback(): void {
       const script = this.nextElementSibling
-      if (!script || script.localName !== 'script' || !script.hasAttribute(ISLAND_DATA_ATTRIBUTE)) return
+      if (!script) {
+        // Defined before the parser reached the data: look once more when the document is ready.
+        if (this.ownerDocument.readyState === 'loading') this.ownerDocument.addEventListener('DOMContentLoaded', () => this.connectedCallback(), { once: true })
+        return
+      }
+      if (script.localName !== 'script' || !script.hasAttribute(ISLAND_DATA_ATTRIBUTE)) return
       try {
         const data = JSON.parse(script.textContent ?? '') as ClientIslandData
         if (data.key !== this.getAttribute('data-shade-island')) return

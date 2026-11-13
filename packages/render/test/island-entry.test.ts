@@ -80,9 +80,11 @@ const NEVER_IN_THE_BROWSER = [
  * for the account action's client (layout plan step 2, 31 October 2026), which every page with an account part needs,
  * from 210 k for the mode switch and the copy action, and from 215 k for the deferred islands' base path (7 November 2026);
  * back to 210 k, room for what comes next, once the route calls' client and the account action became chunks of their own;
- * to 215 k for the islands' stop and the one-send-at-a-time guard (11 November 2026).
+ * to 215 k for the islands' stop and the one-send-at-a-time guard (11 November 2026);
+ * to 216 k for the island's second look at its data when the parser hadn't reached it, and to 217 k with the tabs'
+ * and menu's upgrade from their no-script markup (K5; 13 November 2026).
  */
-const BUDGET = 215_000
+const BUDGET = 217_000
 
 describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {

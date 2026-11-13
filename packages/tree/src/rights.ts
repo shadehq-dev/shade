@@ -14,8 +14,8 @@ import { childLists, type NodeTree, type NodeType, type TreeNode } from './nodes
  *   properties and an embed's HTML (who may change that is the embed permission's). Bindings, tags, classes, logic and
  *   locks stay as they are.
  * Locks bind builders and content editors: `structure` keeps a node where it is with its lists as they are,
- * `properties` keeps the fields it names, and `styles` keeps its classes and its own styles (and, once built, its
- * interactions: decision 0015's open question, answered by C6).
+ * `properties` keeps the fields it names, and `styles` keeps its classes and its own styles (and its
+ * interactions: decision 0015).
  */
 
 /** Who is editing: a designer, a builder or a content editor. */
