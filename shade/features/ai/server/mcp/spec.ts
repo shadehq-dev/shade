@@ -19,6 +19,8 @@ export interface McpToolSpec<I extends z.ZodObject = z.ZodObject> {
   action: Action | ((input: z.output<I>) => Action)
   /** True for tools that never write. Maps to the MCP `readOnlyHint` annotation. */
   readOnly: boolean
+  /** True for a write that removes something (a node, a field's value): maps to the MCP `destructiveHint` annotation, so the AI client can ask first. */
+  destructive?: boolean
   input: I
   handler: (ctx: ServiceContext, input: z.output<I>) => Promise<unknown>
 }

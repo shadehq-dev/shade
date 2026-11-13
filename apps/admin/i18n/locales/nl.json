@@ -395,6 +395,7 @@
       "tooManyConnections": "Er staan te veel verbindingen open vanaf dit adres",
       "starting": "SHADE start op. Probeer het zo opnieuw.",
       "mcpOnlyForAi": "MCP is alleen beschikbaar voor AI-accounts",
+      "mcpBatch": "Stuur één MCP-bericht per verzoek: batches worden niet aangenomen",
       "noFileReceived": "Geen bestand ontvangen (verwacht het multipart-veld \"file\")",
       "bodyNotJson": "De inhoud van het verzoek is geen geldige JSON",
       "otherSitesRefused": "Verzoeken van andere sites worden geweigerd",

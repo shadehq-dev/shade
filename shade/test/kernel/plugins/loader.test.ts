@@ -121,6 +121,11 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_list', 'my-shop.items.read')] } }))).not.toThrow()
   })
 
+  it('rejects a safe-for-ai MCP tool that writes behind a read action', () => {
+    expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_rename', 'my-shop.items.read', false)] } })))
+      .toThrow(/writes but its action "my-shop.items.read" is a read/)
+  })
+
   it('rejects duplicate method + path routes', () => {
     const handler = async () => null
     expect(() => validatePlugin(testPlugin('my-shop', {

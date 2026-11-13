@@ -98,8 +98,8 @@ export async function listReviewRequests(ctx: ServiceContext, query: z.input<typ
 }
 
 /**
- * How the queue lists unreviewed AI changes (at most 100, oldest first as the AI change list gives them). The ai
- * part registers it when it loads: it sits above publishing, so reviews cannot import it. Not registered: none.
+ * How the queue lists unreviewed AI changes (every one, oldest first). The ai part registers it when it loads: it sits
+ * above publishing, so reviews cannot import it. Not registered: none.
  */
 let pendingAiChanges: ((ctx: ServiceContext) => Promise<AiChange[]>) | null = null
 
@@ -117,7 +117,7 @@ function pendingFor(collections: readonly string[]) {
   return and(eq(reviewRequests.status, 'pending'), inArray(reviewRequests.collection, [...collections]))
 }
 
-/** The unreviewed AI changes of what this reviewer may publish (at most 100). */
+/** The unreviewed AI changes of what this reviewer may publish, oldest first. */
 async function aiChangesFor(ctx: ServiceContext): Promise<AiChange[]> {
   // The AI change list needs `content.read`; a role that reviews only posts sees its requests without it.
   const ai = can(ctx.actor, 'content.read') && pendingAiChanges ? await pendingAiChanges(ctx) : []

@@ -43,11 +43,6 @@ export async function activeAdmins(db: DbOrTx, limit?: number): Promise<{ id: st
   return limit === undefined ? query : query.limit(limit)
 }
 
-/** The ids of the team members that are AI accounts (role `ai`). */
-export async function aiTeamMemberIds(db: DbOrTx): Promise<string[]> {
-  return (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.role, 'ai'))).map(row => row.id)
-}
-
 /** The first characters of each API token among `ids`, by token id, for display. One query. */
 export async function apiTokenPrefixes(db: DbOrTx, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
   const wanted = unique(ids)

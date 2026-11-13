@@ -1,4 +1,4 @@
-import { forbidden, listAiChanges, revertAiChange } from '@shadestack/core/services'
+import { forbidden, listAiChanges, revertAiChange, validation } from '@shadestack/core/services'
 import { activeMcpTools } from '@shadestack/core/plugins'
 import { AiChangeQuery, RevertAiChangeQuery } from '@shadestack/core/schema'
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response'
@@ -13,11 +13,14 @@ export const revert = async (c: Ctx) =>
 /**
  * MCP Streamable HTTP, stateless (routes/mcp.ts: /api/mcp). The group's middleware accepts only an `mcp` token;
  * the user must also be an active ai-role user. The MCP SDK is imported on the first call, not when the API starts.
+ * One message per request: the rate limit counts requests, and the SDK would take a JSON-RPC batch of up to 100 tool
+ * calls in one, so a batch of more than one message is refused.
  */
 export async function mcp(c: Ctx) {
   const ctx = c.var.ctx
   if (ctx.actor?.role !== 'ai') throw forbidden({ key: 'api.errors.mcpOnlyForAi' }, 'MCP is only available to AI accounts')
-  const sent = c.req.method === 'POST' ? await c.req.json().catch(() => undefined) : undefined
+  const sent: unknown = c.req.method === 'POST' ? await c.req.json().catch(() => undefined) : undefined
+  if (Array.isArray(sent) && sent.length > 1) throw validation({ key: 'api.errors.mcpBatch' }, 'Send one MCP message per request: batches are not accepted')
   // Only the tools of plugins that are on (decision 0007).
   const tools = activeMcpTools()
   const { handleMcpHttpRequest } = await import('@shadestack/core/mcp')

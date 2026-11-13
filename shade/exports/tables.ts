@@ -2,6 +2,7 @@
 // (decision 0004). Core's parts import their own tables and never another part's (decision 0004, point 20.2: the
 // architecture test's table check); the database client needs none (drizzle-kit reads the *.sql.ts files itself).
 export * from '../features/audit/server/audit.sql.ts'
+export * from '../features/entries/server/ai-versions.sql.ts'
 export * from '../features/entries/server/collection-columns.sql.ts'
 export * from '../features/entries/server/collections.generated.sql.ts'
 export * from '../features/media/server/media.sql.ts'

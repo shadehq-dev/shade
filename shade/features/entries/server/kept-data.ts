@@ -1,7 +1,8 @@
-import { and, lt, notInArray, sql } from 'drizzle-orm'
+import { and, eq, lt, notInArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { listCollections } from '../shared/index.ts'
+import { entryAiVersions } from './ai-versions.sql.ts'
 import { column, resolveModel } from './model.ts'
 
 /*
@@ -44,6 +45,8 @@ registerRetention({
       const waiting = keptVersions ? await keptVersions(db, collection.slug) : []
       const notWaiting = waiting.length > 0 ? notInArray(sql`lower(${id}::text)`, waiting) : undefined
       deleted += (await db.delete(versions).where(and(lt(column(versions, 'version_created_at'), before), sql`${id} not in (${kept})`, notWaiting)).returning({ id })).length
+      // The AI's mark of each version gone, this purge's or one deleted with its entry.
+      await db.delete(entryAiVersions).where(and(eq(entryAiVersions.collection, collection.slug), sql`${entryAiVersions.versionId} not in (select ${id} from ${versions})`))
     }
     return deleted
   }
