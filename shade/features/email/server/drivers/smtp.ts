@@ -37,7 +37,7 @@ export function createSmtpDriver(options: SmtpOptions): EmailDriver {
           ...(message.attachments?.length ? { attachments: message.attachments.map(file => ({ filename: file.filename, contentType: file.contentType, content: file.content, encoding: 'base64' })) } : {})
         }), { timeoutMs: 30_000, judge: judgeSmtp })
       } catch (error) {
-        // Every recipient refused with a permanent answer while sending (decision 0043): hard bounces. A 4xx, a time-out, a
+        // Every recipient refused with a permanent answer while sending (decision 0010 point 29): hard bounces. A 4xx, a time-out, a
         // connection error or a 5xx to the sender or the message (MAIL FROM, DATA) stays a delivery failure, tried again.
         const refused = permanentRefusal(error)
         if (refused) throw new EmailRejectedError(refused.addresses, refused.code)

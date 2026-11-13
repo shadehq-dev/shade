@@ -101,7 +101,7 @@ registerCapability<NetworkParams>({
 })
 
 type ConnectionsParams = z.infer<typeof ConnectionsParamsSchema>
-// Long-lived connections out of a process (decision 0030): each host with its protocol is a line, so a new one asks again.
+// Long-lived connections out of a process (decision 0010 point 28): each host with its protocol is a line, so a new one asks again.
 registerCapability<ConnectionsParams>({
   name: 'connections',
   allowedFor: 'trusted',

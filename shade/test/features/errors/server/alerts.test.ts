@@ -254,7 +254,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
       for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await countPluginRefusal(test.db, 'shop', 'collections.posts.publish', at(minute))
     },
     // A new group each time: another name.
-    // A team member's address blocked after a hard bounce (decision 0043): named, never by the address.
+    // A team member's address blocked after a hard bounce (decision 0010 point 29): named, never by the address.
     'email-suppressed': async minute => recordSuppression(test.db, { kind: 'hard', address: (await user('ed@example.org')).email, source: 'smtp' }, at(minute)),
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute)),
     // A breaker that has been open for ten minutes at that minute (decision 0019 point 13.11).

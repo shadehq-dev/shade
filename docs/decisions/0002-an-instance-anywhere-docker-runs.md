@@ -406,7 +406,7 @@ is preparation. Several instances stay one client's; one instance never holds se
       - **The user API** (`/api/v1/user/*`, plugins' public and user routes, payment webhooks): 503 `UNAVAILABLE`,
         key `api.errors.maintenance`, `Retry-After: 120`, and the admin's message, refused after CORS so a page reads
         it and its preflight is answered. Nothing goes to the error log. A payment provider retries its webhook. Open
-        live streams and plugin sockets ([0031](0031-two-way-connections-with-visitors.md)) end with a `reconnect`
+        live streams and plugin sockets ([0011](0011-visitors-routes-and-groups.md) point 21) end with a `reconnect`
         event and new ones are refused. Signed-in users stay signed in.
       - **The content API** (`/api/v1/content`): reads keep answering, so a frontend that renders per request stays
         up and a build can still run; writes are refused. Rebuilds are held: no build hook is called while on, and

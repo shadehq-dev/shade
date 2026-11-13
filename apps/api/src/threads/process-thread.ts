@@ -54,7 +54,7 @@ export interface ProcessThreadData {
   plugins: readonly PluginEntry[]
   /** Where server packages are unpacked: the module hooks give them the API's own SDK, zod and drizzle. */
   packageRoots: readonly string[]
-  /** The plugin's count of open connections, shared by the threads of its processes: one slot of the buffer per thread (decision 0030 point 3); null in tests. */
+  /** The plugin's count of open connections, shared by the threads of its processes: one slot of the buffer per thread (decision 0010 point 28.3); null in tests. */
   connectionSlots: { buffer: SharedArrayBuffer, slot: number } | null
 }
 
@@ -183,7 +183,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
     }
     // The plugin's own actor: what its `uses` lists, nothing more (decision 0008).
-    // Only this context has connections (decision 0030): they are the plugin's own, never inherited by other plugins' hooks.
+    // Only this context has connections (decision 0010 point 28): they are the plugin's own, never inherited by other plugins' hooks.
     const withConnections = withProcessConnections(asPlugin(system, data.plugin), {
       ...(data.connectionSlots ? { limiter: sharedConnectionLimiter(new Int32Array(data.connectionSlots.buffer), data.connectionSlots.slot) } : {}),
       webSocket: connectWebSocket,

@@ -3,14 +3,14 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/live) in the developer docs (its last section is the sockets of decision 0031).
+How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/live) in the developer docs (its last section is the sockets of decision 0011 point 21).
 
 ## Code
 
 - `shade/kernel/plugins/define.ts`: `PluginRoute.live`, `LIVE_TOPIC` and `routeLiveProblems` (the loader refuses
   `live` on session or token routes, on other methods, without an `answer` or with a `cache`).
 - `shade/kernel/plugins/capabilities/lines.ts`: the `live` capability's lines are the routes with `live` (`GET /order-status`);
-  `features/live/server/manifest.ts` registers it, for both kinds of plugin (decision 0028), may be optional. An
+  `features/live/server/manifest.ts` registers it, for both kinds of plugin (decision 0008 point 12), may be optional. An
   untrusted plugin's public GET route names its topic (`live: 'order:{id}'`) and it sends updates through the bridge
   (`live.send`); the controller streams a route that answers a whole Response, as the sandbox's do.
 - `shade/features/live/server/live.ts` (foundation): `sendLiveUpdate(ctx, topic)`: only from the context SHADE gave
@@ -25,7 +25,7 @@ How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/
   `text/event-stream` on the same route.
 - The plugin SDK's server entry exports `sendLiveUpdate`.
 
-### Sockets (decision 0031)
+### Sockets (decision 0011 point 21)
 
 - `shade/features/live/server/sockets.ts`: the manifest part's types (`PluginSocket`, `SocketMessage`, `SocketConnection`,
   `SocketRequest`), `SOCKET_LIMITS` and `SOCKET_CLOSE` (the close codes), `socketProblems` and `socketLines` (the load check and

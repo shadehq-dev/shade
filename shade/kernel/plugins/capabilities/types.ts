@@ -89,7 +89,7 @@ export interface PluginCapabilities {
   process?: CapabilityEntry & { processes: Record<string, ProcessParams> }
   /** `hosts`: public names (`*.example.com` for trusted plugins only); `fromSettings`: trusted plugins only. */
   network?: CapabilityEntry & { hosts: string[], fromSettings?: string[] }
-  /** Long-lived connections out of a process (decision 0030): `wss://host` WebSockets and `https://host` streams. Trusted plugins only. */
+  /** Long-lived connections out of a process (decision 0010 point 28): `wss://host` WebSockets and `https://host` streams. Trusted plugins only. */
   connections?: CapabilityEntry & { hosts: string[] }
   files?: CapabilityEntry & { maxBytes: number, data: CapabilityData }
   /**
@@ -97,7 +97,7 @@ export interface PluginCapabilities {
    * they go is the admins' (the Webhooks screen); the delivery log is core's.
    */
   webhooks?: CapabilityEntry & { events: Record<string, string> }
-  /** Hears other plugins' webhook events (decision 0025): lines from the manifest part `on`. Trusted plugins only. */
+  /** Hears other plugins' webhook events (decision 0010 point 27): lines from the manifest part `on`. Trusted plugins only. */
   events?: CapabilityEntry
   /** Its lines are the routes with `live` (decision 0010 point 24). */
   live?: CapabilityEntry

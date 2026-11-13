@@ -128,7 +128,7 @@ export async function runProcessOnce(ctx: ServiceContext, plugin: ShadePlugin, n
   const params = (plugin.capabilities?.process as { processes?: Record<string, { stopTimeoutMs?: number }> } | undefined)?.processes?.[name]
   const stop = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
-  // The process's own connections, as its thread has them (decision 0030); closed when it stops, however it ended.
+  // The process's own connections, as its thread has them (decision 0010 point 28); closed when it stops, however it ended.
   const own = withProcessConnections(asPlugin(ctx, plugin.name))
   const result = process.run(own.ctx, stop.signal).then(
     (): ProcessRunOnce => ({ ended: stop.signal.aborted ? 'stopped' : 'ended' }),

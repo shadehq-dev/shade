@@ -4,7 +4,7 @@ import DashboardGreeting from '~/components/dashboard/DashboardGreeting.vue'
 import DashboardReviews from '~/components/dashboard/DashboardReviews.vue'
 import DashboardWaiting from '~/components/dashboard/DashboardWaiting.vue'
 
-/** A module the dashboard can show (decision 0038): core's own or a plugin's widget. */
+/** A module the dashboard can show (decision 0009 point 22): core's own or a plugin's widget. */
 export interface DashboardModuleDefinition {
   /** `core:<name>` or `<plugin>:<id>`. */
   id: string
@@ -23,7 +23,7 @@ export interface DashboardModuleDefinition {
 }
 
 /**
- * The modules this editor may put on the dashboard (decision 0038): core's own, then the plugins' widgets that are on
+ * The modules this editor may put on the dashboard (decision 0009 point 22): core's own, then the plugins' widgets that are on
  * and whose `requires` they may perform (usePluginParts). A layout names modules by id; one not here (a plugin off, a
  * module this editor may not see) is left out when it renders and kept in the layout.
  */

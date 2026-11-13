@@ -1,162 +1,11 @@
 # 0010 — Capabilities SHADE gives plugins
 
-**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0006, old 0012 (its
-decision, update and the implementation notes of the services that stay in core), old 0020 (email), old 0025 (one form
-feature), the service parts of old 0026, old 0034, old 0047 and old 0055 (point 7 and payment handlers), and adds the
-services Dimitri chose on 20 October 2026.
-
-*Amended* in place on 21 October 2026, settled with Dimitri: point 13 (the bridge's `kv.*`), point 16 (where the
-scheduler, the process supervisor and the queue consumer live, and their names), point 17 (cron through `croner`),
-point 19 (the queue consumer), point 23 (health measured by SHADE), with their rejected alternatives, threat rows and
-consequences.
-
-*Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 ([0004](0004-the-code-and-the-api.md) point 18).
-
-*Amended* on 21 October 2026: the consequence on the manifest's `services` key, which went with the capabilities pull
-request.
-
-*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): point 14's
-schedules run on the worker container role through the kernel's `Scheduler` (point 16), one run per due time across
-workers on a Redis lease, with no fallback to the admin container role; cron (point 17) is still to be built.
-
-*Amended* on 22 October 2026 (the cron schedules pull request, plugin platform design §7.1 item 7): point 17's cron
-schedules are built, with `croner` 10.0.1 in `shade/package.json`; point 14 names them; the threat model's row on the
-nights the clocks change names its tests, and a row on misread expressions joins it; the consequence on `croner` says
-it is a dependency now, and one on frequent schedules the night the clocks go back joins it.
-
-*Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 18's kv is built for
-both kinds of plugin, and point 13 says untrusted plugins' kv is the same service; the threat model's row on reaching
-another plugin's kv covers both kinds and names its tests, and rows on kv's quotas and on a user's keys join it.
-
-*Amended* on 22 October 2026 (the team and users rename, naming pull requests 6 and 7, [0004](0004-the-code-and-the-api.md) point 18): the paths and the cited test titles follow the code's new names.
-
-*Amended* on 22 October 2026 (the user API pull request): the visitor API is now the user API (Dimitri, 22 October 2026, after the team and users rename): its paths are `/api/v1/user/*` (were `/api/v1/visitor/*`), the payment webhook and the forms intake among them. "Visitor" still means anyone on the site, signed in or not: the render context's `visitor`, the tree's `visitor` bindings and the content API's `visitorAccounts` keep the word, and so do the signed `abilities` kinds (`visitorRoutes`…).
-
-*Amended* on 23 October 2026 (the http cache headers and SVG policy pull request, plugin platform design §7.1 item 9): point 22 is built, for trusted and untrusted plugins alike, with what it sets on every plugin answer (the SVG policy, `nosniff`, the plugin's own cache headers dropped) and an untrusted plugin's SVG answers; two rows of the *Threat model*.
-
-*Amended* on 23 October 2026 (the supervisor and process capability pull request, plugin platform design §7.1 item 10): point 16's processes are built: the manifest part `processes` (`{ name, run(ctx, signal) }`,
-its parameters in the `process` capability), the kernel's `ProcessSupervisor` with its numbers, worker threads with a
-heap limit and a heartbeat, a lease per singleton process, the status in `plugin_process_status` with an admin's
-Restart, and crashes in the error log. The *Threat model*'s rows on processes name their tests, and rows on a process
-acting with more than its plugin's grants and an untrusted plugin running one join them; a consequence on the memory a
-process thread needs joins the *Consequences*, with Dimitri's decision of the same day: `memoryMb` is at least 64 and
-64 by default.
-
-*Amended* on 23 October 2026 (the `pluginFetch` pull request, plugin platform design §7.1 item 12): trusted plugins
-call out through `pluginFetch` ([0008](0008-one-capabilities-declaration.md) point 3), under the same rules as the
-sandbox's egress, which gained the address check and SHADE-followed redirects; the threat model's row on an untrusted
-plugin reaching hosts it was not given names the egress's tests, and a row on a trusted plugin's calls joins it.
-
-*Amended* on 23 October 2026 (the plugin health pull request, plugin platform design §7.1 item 14): point 23 is built.
-SHADE measures each plugin from its processes on the current workers, how its schedules' last runs ended (the
-scheduler keeps the last run of each in Redis for eight days) and the errors SHADE recorded for it in this hour and the
-hour before (10 or more is unhealthy; what browsers report is left out). Dead letters and failed outgoing webhooks join
-with the queue and outgoing webhooks. The manifest part `health` is the plugin's own check, called every 5 minutes on
-the worker as the plugin's own actor with a 10-second limit; an untrusted plugin says `health: true` in its sandbox
-package and answers `GET /__shade/health`. A plugin unhealthy for 10 minutes raises the `plugin-health` alert of
-[0019](0019-errors-alerts-and-security-testing.md), once per stretch; the plugin's own note is never quoted in it. The
-threat model's row on a plugin failing while it says it is healthy names its tests.
-
-*Amended* on 31 October 2026 (the queue pull request, plugin platform design §7.1 item 15; Dimitri chose its first
-users and how it shows, 31 October 2026): point 19's queue is built for core's own work, with form deliveries (point 10)
-as its first user. A part defines a queue (`defineQueue` in `features/queue`); a job is written in the transaction of
-the change that asks for it (`queue_outbox`), the worker's relay sends it to the queue (Redis) under its outbox id when
-the commit announces it on the `queue` channel and every 5 seconds, and again after an hour when Redis lost it; the
-kernel's `QueueConsumer` runs it with retries (`backoffMs × 2^(attempt − 1)`), and a job done leaves the outbox. A job
-that runs out of tries shows where it belongs, not in a dead-letter list of its own: a form delivery as failed on the
-Form submissions screen, where Send again stays, and counted on its plugin's health card. A form delivery has five
-tries, about 1, 2, 4 and 8 minutes apart; only the last failure goes to the error log. Plugins get queues of their own
-(`enqueue`, a `queues` part, the `queue` capability) with the first plugin that needs one. Two threat-model rows.
-
-*Amended* on 31 October 2026 (the outgoing webhooks pull request, plugin platform design §7.1 item 15; Dimitri chose
-how they are signed, where they are set up and the shop's events, 31 October 2026): point 20 is built, with the shop's
-order events as its first user. Each message is signed with the Standard Webhooks spec (`webhook-id`,
-`webhook-timestamp`, `webhook-signature`: HMAC-SHA256 with a secret per address, `whsec_…`, sealed with the vault and
-shown once). Admins set up where events go on one Webhooks screen (`plugins.manage`: an address, its events from every
-plugin that is on, and its delivery log with Send again); a plugin's `webhooks` capability lists the events it sends
-(no hosts: the addresses are the admins'), and `sendWebhookEvent` sends one in the transaction of the change it is
-about, as a job of core's queue (point 19). Six tries, about 1, 2, 4, 8 and 16 minutes apart, through `postWebhook`
-(https, public addresses only, no redirects); the delivery log keeps 30 days by default (retention
-`webhook-deliveries`), found and erased with a person it names; a plugin's failed events count on its health card.
-The shop sends `order.created`, `order.paid`, `order.cancelled` (also a payment that failed or expired) and
-`order.refunded`, optional. Two threat-model rows name their tests.
-
-*Amended* on 31 October 2026 (the live updates pull request, plugin platform design §7.1 item 15; Dimitri chose what an
-update carries, what a page does when its connection drops and who gets them first, 31 October 2026): point 24 is
-built, with the shop's Order status page as its first user. A public or user `GET` route that says what it answers
-names its answer's topic (`live: request => 'order:<id>'`); a page that keeps the answer (a client island's repeating
-call with `repeat.live`) asks the route's own address for `text/event-stream`, and the API runs the route as for any
-call (its rate limit, auth and handler) before it opens the stream, so only whoever may read the answer listens. The
-plugin calls `sendLiveUpdate(ctx, topic)` after its change committed; an update says only "ask again" (a `changed`
-event), never what changed, so the route's own check decides what the page sees. Updates go between containers on the
-messages port (`live:<plugin>:<topic>`, decision 0003). The browser reconnects by itself, and the page still asks every
-30 seconds (`every`) in case it missed one; a stream ends after five minutes, is pinged every 25 seconds, and one
-address keeps at most ten open per container. Visitors only for now (the site's islands); team members follow with
-their own first user. The `live` capability is the routes with `live` (it no longer takes `streams`). Two threat-model
-rows name their tests.
-
-*Amended* on 31 October 2026 (the private files pull request, plugin platform design §7.1 item 15; Dimitri chose where
-they are kept, how invoices are numbered and sent, credit invoices, and no PDF library, 31 October 2026): point 21 is
-built, with the shop's invoices as its first user, and points 11 and 21 change where private files live: in Postgres
-(`plugin_files`), not on the media drivers. The media drivers serve what they hold (the local `/uploads` folder serves
-PDFs, and an S3 bucket behind media is publicly readable), so a private file there would be one guessed address away
-from anyone; in Postgres it is never served, is saved in the transaction of the change it belongs to (an invoice
-exactly when its order is paid), is in every backup, and needs no setting of its own. A file is at most 25 MB, and a
-plugin's files together at most its `files` capability's `maxBytes` (now at most 10 GB), checked under a lock per
-plugin; they are purged by the declared retention kind (by when they were written), found through the plugin's own
-personal data part (a source named `files`), and backed up and deleted when the plugin is uninstalled. Large files
-(video) would need the drivers back, with a private bucket, when a plugin needs them. Email takes attachments (at most
-5 and 10 MB together, kept as base64 while a message waits to be tried again). The shop numbers its invoices in their
-own unbroken series per year, given when an order is paid, attaches the PDF to the customer's email, makes a credit
-invoice naming it for each refund, and lets the team download both from the order; the PDFs are made by a small writer
-of the shop's own (standard Helvetica, no dependency). Two threat-model rows name their tests.
-
-*Amended* on 31 October 2026 (the notify pull request, plugin platform design §7.1 item 15; Dimitri chose when a
-reminder goes, that it can't be turned off apart from the booking, and what it says, 31 October 2026): point 25 is
-built, with the appointments plugin's booking reminders as its first user. `notify(ctx, message, { key, at })` tells a
-person something now, or keeps it in Postgres (`notifications`) under the plugin's own key to send at `at`; the same key
-again moves it, `cancelNotification` calls it off, and the worker sends what is due every minute (`NOTIFY_SCHEDULE`), each
-claimed first so two workers never send one twice, and only while the plugin is on with the capability (otherwise
-`skipped`). Email is the only channel, through the email service; the `notify` capability covers it, so a plugin needs
-no `email` capability for it. Planned messages are found and erased with the person they are for, purged after 30 days
-once sent, called off or skipped (retention `notifications`), and deleted with the plugin. The appointments plugin plans
-a reminder with each booking (in its transaction), its *Reminder (hours before)* setting deciding when (24 by default,
-0 for none; none for an appointment sooner than that), with when, where and the cancel link, and calls it off with a
-cancellation. Two threat-model rows name their tests.
-
-*Amended* on 3 November 2026 (the refinement review): points 6 and 8. A plugin starts, reads, cancels and refunds only
-its own payments, and keeps only its own calendars and bookings: the services take the plugin from the context SHADE
-gave its code (another plugin's payment, calendar or booking is not found), instead of a `source` argument. Calendars
-need the new `calendars` capability ([0008](0008-one-capabilities-declaration.md)), trusted plugins only.
-Point 7 likewise: a plugin's email is labelled with the plugin from its context; it names no `source` of its own.
-
-*Amended* on 4 November 2026 (the refinement review, plugins 11): point 5 says which capabilities untrusted plugins
-may have per capability, and points 19 to 25 did not say it. As built: `queue`, `webhooks`, `files`, `live` and
-`notify` are for trusted plugins only (their definitions' `allowedFor`); cache headers (point 22) are part of a
-route's `http` line and hold for both; health (point 23) is no capability and covers both. Since
-[0028](0028-more-capabilities-for-untrusted-plugins.md) (accepted and built 4 November 2026), `live` and `notify` are
-for both: an untrusted plugin's public GET routes may be live and it sends updates through the bridge (`live.send`),
-and it notifies the instance's admins only (`notify.admins`, `notify.cancel`).
-
-*Amended* on 4 November 2026 by [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8 (later work on one queue): point 19's jobs get a
-time (`runAt`, waiting in Postgres until due) and a key (one waiting job per key), are kept finished for 7 days, and
-trusted plugins get their own (`jobs`, `enqueueJob`, the `queue` capability); email's retries and point 25's planned
-notifications are jobs, without pollers of their own.
-
-*Amended* on 4 November 2026 by [0025](0025-events-between-plugins.md) (events between plugins): point 20's events
-reach the trusted plugins that listen too (manifest part `on`, capability `events`), each through a job of the queue.
-
-*Amended* on 5 November 2026 (the package updates): `croner` is pinned to 11.0.0 (point 17, the threat model), was
-10.0.1. Croner 11 runs a time a clock change skips at the first valid time and runs an expression with more than one
-hour or minute on both occurrences of a repeated time; SHADE's `nextRun` still runs every expression once on the
-night the clocks go back and at the jump on the night they go forward, and its tests are unchanged.
-
-*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 3; Dimitri, 7 November 2026: a core
-port for trusted plugins to run an exported function in a worker thread with a budget, reusing the process threads'
-machinery): point 26 is new, thread tasks. They replace core's own accessibility check in a worker thread
-(`ThreadChecks`, `checkAccessibilityOnServer`), which the website plugin now runs as a thread task of its own
-([0013](0013-website-editing-is-an-official-plugin.md), [0016](0016-accessibility-blocks-only-wcag-failures.md)). A
-rejected alternative, four threat-model rows and a consequence join.
+**Status: Accepted** (21 October 2026). Built, except the forms plugin that takes the form builder over from core
+(point 9), live updates on team members' screens (point 24) and listeners in untrusted plugins (point 27).
+Consolidates the old records 0006, old 0012 (its decision, update and the implementation notes of the services that
+stay in core), old 0020 (email), old 0025 (one form feature), the service parts of old 0026, old 0034, old 0047 and old
+0055 (point 7 and payment handlers), and adds the capabilities Dimitri chose on 20 October 2026. On 13 November 2026 it
+took in 0025 (point 27), 0030 (point 28) and 0043 (point 29), which were records of their own.
 
 ## Context
 Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
@@ -164,33 +13,45 @@ and donations all take payments; forms, orders and bookings all send email. Buil
 again, differently, and each copy would be a new place for a security mistake. So core offers them (old 0012 called
 them services), and a plugin calls one small interface.
 
-What changed with this rewrite:
-- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): each service is
-  a **capability** with a **provider** in foundation (was "foundation service"); **capability settings** (was
-  `service_settings`, now `provider_settings`, was `capability_settings`) and the **provider registry** (was the services registry,
-  `features/services`, then the capability registry, now `features/providers`); the manifest's `services` key goes away; `schedule` and the manifest part `schedules` (was `jobs`; "job" now
-  means only a queued job); `process` and `processes` (was "supervised service"); `kv` (was key-value storage), `live`
-  (was live updates), `notify` (was notifications); **calendars** (was `scheduling`; `TimeSlot` was `Slot`); **user
-  accounts** (was visitor accounts); **forms intake** (core) and the forms plugin (the builder); `SHADE_API_URL` (was
-  `PUBLIC_URL`); team members (was editors). Where code still uses an old name it is renamed by the naming pull requests
-  ([0004](0004-the-code-and-the-api.md) point 18).
-- **Forms** (Dimitri, 21 October 2026): core keeps only the forms intake; the visual form builder moves to a forms
-  plugin (points 9 and 10).
+- **Names** (21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`): each service is a
+  **capability** with a **provider** in foundation (was "foundation service"); **capability settings** in
+  `provider_settings` (was `service_settings`, then `capability_settings`) and the **provider registry**
+  (`features/providers`, was the services registry `features/services`, then the capability registry); the manifest's
+  `services` key is gone; `schedule` and the manifest part `schedules` (was `jobs`; "job" now means only a queued job);
+  `process` and `processes` (was "supervised service"); `kv` (was key-value storage), `live` (was live updates),
+  `notify` (was notifications); **calendars** (was `scheduling`; `TimeSlot` was `Slot`); **user accounts** (was visitor
+  accounts); **forms intake** (core) and the forms plugin (the builder); `SHADE_API_URL` (was `PUBLIC_URL`); team
+  members (was editors). The code was renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point
+  18).
+- **Forms**: core keeps only the forms intake; the visual form builder moves to a forms plugin (points 9 and 10).
 - Some of old 0012's services left core. Redirects belong to the website plugin
   ([0013](0013-website-editing-is-an-official-plugin.md)); analytics is the official plugin `analytics`
   ([0018](0018-privacy-and-the-european-market.md)); site search is Pagefind in a frontend's build
   ([0017](0017-frontends-and-the-rendering-core.md)). User accounts are in
   [0011](0011-visitors-routes-and-groups.md), consent in [0018](0018-privacy-and-the-european-market.md).
 - SMTP is the default email driver (Dimitri, 20 October 2026); Brevo stays a second driver.
-- Dimitri chose a set of capabilities that do not exist yet (direction 7): processes, cron schedules, kv for every
-  plugin, a job queue with a dead-letter list, outgoing signed webhooks, cache headers, health per plugin, live updates,
-  private file storage and notifications beyond email. This record says which are built and which are to be built.
+- On 20 October 2026 Dimitri chose a set of capabilities beyond the first ones: processes, cron schedules, kv for every
+  plugin, a job queue, outgoing signed webhooks, cache headers, health per plugin, live updates, private file storage
+  and notifications. Each was built with its first user (points 16 to 25). Thread tasks (point 26), events between
+  plugins (point 27) and long-lived connections for processes (point 28) came later.
 - Redis is on every instance ([0002](0002-an-instance-anywhere-docker-runs.md),
-  [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); several new providers use it for work in flight,
+  [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); several providers use it for work in flight,
   never for records. Redis is reached through the kernel's ports; the providers are in foundation.
-- The worker container role ([0002](0002-an-instance-anywhere-docker-runs.md)) is where background work runs. Schedules
-  run there since 22 October 2026, with no fallback to the admin container role: nothing is live, and the deployment
-  template always has a worker.
+- The worker container role ([0002](0002-an-instance-anywhere-docker-runs.md)) is where background work runs, with no
+  fallback to the admin container role: nothing is live, and the deployment template always has a worker.
+- A plugin calls out through one gate (`shade/kernel/outbound.ts`): `pluginFetch` for a trusted plugin, `fetch` through
+  the sandbox's egress for an untrusted one: a request and its answer over HTTPS, to a declared host, on a checked public
+  address pinned against DNS rebinding, with at most five redirects, 10 seconds and 5 MB per call. Some client systems
+  need a connection that stays open (a broker or device feed over WebSocket, a price stream, a chat service, an event
+  stream that runs for hours), which a 10-second call does not fit (point 28).
+- A plugin tells other systems about its changes through outgoing webhooks (point 20), but another plugin on the same
+  instance could not hear them without going out over the internet or reading the sender's tables, which it may not
+  ([0007](0007-trusted-and-untrusted-plugins.md)). Core's own hooks cover only core's events (each feature's
+  `server/hooks.ts`), and plugins' contributions ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)) are data,
+  not events (point 27).
+- Mail that keeps going to dead or unwilling addresses hurts the sender's reputation, and then the business's own mail
+  lands in spam too. Before 11 November 2026 nothing in SHADE heard a bounce or a complaint, and a mail server's "550
+  no such user" was retried like a time-out (point 29).
 
 ## Decision
 ### How every capability is made
@@ -202,30 +63,36 @@ What changed with this rewrite:
 2. **Dormant until used.** A capability does nothing until a plugin that needs it is on, or the client uses it directly.
    Its settings screen is always there for admins. A plugin can only be switched on once the capabilities it needs are
    set up, and a capability cannot be switched off while a plugin that is on needs it (the **provider registry**,
-   `features/providers`, was the capability registry).
+   `features/providers`).
 3. **Built with its first user**, not ahead of time. The error log is the exception: core needs it itself
-   ([0019](0019-errors-alerts-and-security-testing.md)).
+   ([0019](0019-errors-alerts-and-security-testing.md)). Long-lived connections (point 28) were built ahead of a
+   first client, by Dimitri's choice.
 4. **Capability settings in one place**, replacing "foundation services": settings are kept in one shared table
    (`provider_settings`); secrets (an SMTP password, an API key) are sealed with the vault. In tests and development,
    `ServiceContext` replaces a driver (`mail`, `payments`).
 5. **A plugin declares each capability it uses**, with its parameters, in its `capabilities` declaration
    ([0008](0008-one-capabilities-declaration.md)), and the consent shows them. Needing email, payments or user accounts
-   is a capability (`email`, `payments`, `users`); the manifest's `services` key goes away. Which capabilities untrusted
-   plugins may have is said per capability below.
+   is a capability (`email`, `payments`, `users`); the manifest has no `services` key. Which capabilities untrusted
+   plugins may have is said per capability below, and is enforced by each definition's `allowedFor`: `queue`,
+   `webhooks`, `files`, `events`, `connections` and `process` are for trusted plugins only; `live` and `notify` are for
+   both ([0008](0008-one-capabilities-declaration.md) point 12); cache headers (point 22) are part of a route's `http`
+   line and hold for both; health (point 23) is no capability and covers both.
 
-### Built
+### The capabilities
 6. **Payments through a hosted checkout** (capability `payments`, `features/payments`). Card data never touches the
    instance, which keeps it out of PCI DSS scope beyond the simplest questionnaire; the provider is the one outside
    service a shop cannot avoid, and it is the client's own account.
    - Mollie first, behind `PaymentProvider`, over `fetch` (no SDK). The API key is sealed; test or live comes from the
      key.
-   - `createCheckout(ctx, { source, reference, amountCents, description, redirectUrl, locale, idempotencyKey })` returns
-     the hosted checkout's URL. The same idempotency key returns the same payment, also for two requests at the same
+   - `createCheckout(ctx, { reference, amountCents, description, redirectUrl, locale, idempotencyKey })` returns the
+     hosted checkout's URL. The same idempotency key returns the same payment, also for two requests at the same
      moment.
-   - The webhook (`POST /api/v1/user/payments/webhook`) only names a payment; SHADE fetches it again from the
-     provider before anything changes. A paid amount or currency that differs counts as failed. The address given to the
-     provider is built from `SHADE_API_URL` (`<SHADE_API_URL>/api/v1/user/payments/webhook`, the service context's
-     `apiUrl`).
+   - A plugin starts, reads, cancels and refunds only its own payments: the service takes the plugin from the context
+     SHADE gave its code, never from an argument, so another plugin's payment is not found.
+   - The webhook (`POST /api/v1/user/payments/webhook`, rate limit `paymentsWebhook`) only names a payment; SHADE
+     fetches it again from the provider before anything changes. A paid amount or currency that differs counts as
+     failed. The address given to the provider is built from `SHADE_API_URL`
+     (`<SHADE_API_URL>/api/v1/user/payments/webhook`, the service context's `apiUrl`).
    - A checkout validates the cart and the stock, reserves the stock in a transaction, creates the payment and redirects
      to the provider (old 0006); how a shop does that is the commerce plugin's (see *Consequences*).
    - Tests point `MOLLIE_API_URL` (`apps/api/src/config.ts`, Mollie's own API by default) at a local fake Mollie, so a
@@ -238,47 +105,51 @@ What changed with this rewrite:
      payments is on.
    - Trusted plugins only.
 7. **Email** (capability `email`, `features/email`).
-   - `sendEmail(ctx, { to, subject, text, replyTo })`: plain text only. A plugin's email is labelled with the plugin
-     from its context; core's own mail names its label (`{ source: 'forms' }`). It throws CONFLICT when email is not set
-     up. A delivery failure waits in the log and is tried again, then given up; the test email fails at once.
+   - `sendEmail(ctx, { to, subject, text, replyTo, attachments })`: plain text only. A plugin's email is labelled with
+     the plugin from its context, never a label it names; core's own mail names its label (`{ source: 'forms' }`). It
+     throws CONFLICT when email is not set up, and resolves to `{ sent, suppressed }`: an address blocked after a hard
+     bounce, a complaint or an admin's block is skipped, unless the mail has a link (point 29).
+   - A failed send is a job of the queue (`email.send`, [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+     point 8.2), tried again, then given up; an SMTP 5xx to a recipient is a hard bounce and is not retried (point 29);
+     the test email fails at once.
+   - Attachments: at most 5, 10 MB together, kept as base64 while a message waits to be tried again (the shop's
+     invoices, point 21).
    - **SMTP is the default driver** (nodemailer, always encrypted: TLS, or STARTTLS required), so a client uses any
-     provider they already have (an EU host, Microsoft 365, Scaleway TEM). **Brevo** (EU, France) over `fetch` is a
-     second driver. Another mail API is another driver, written when a client needs it.
+     provider they already have (an EU host, Microsoft 365, Scaleway TEM); the Email screen preselects it. **Brevo**
+     (EU, France) over `fetch` is a second driver. Another mail API is another driver, written when a client needs it,
+     with its own way of hearing bounces (point 29.1).
    - `email_log` records every attempt without its body (it may be personal); an email with a sign-in or reset link is
      never kept, not even to try again. Its retention is in [0018](0018-privacy-and-the-european-market.md).
-   - *Amended by [0043](0043-email-bounces-and-complaints.md) (11 November 2026):* `sendEmail` resolves to `{ sent, suppressed }`;
-     an address blocked after a hard bounce, a complaint or an admin's block is skipped unless the mail has a link; an SMTP
-     5xx is a hard bounce, not retried; Brevo's webhook, confirmed with Brevo's API, and an hourly check block bounced and
-     complaining addresses.
-   - An Email screen with a test email, in the admin's language, for admins (`settings.update`).
+   - An Email screen with a test email, in the admin's language, for admins (`settings.update`), with the blocked
+     addresses (point 29.5).
    - Email cannot be switched off while user accounts or a plugin need it.
    - Untrusted plugins: `email` reaches only the instance's admins, never other addresses
-     ([0007](0007-trusted-and-untrusted-plugins.md)).
+     ([0007](0007-trusted-and-untrusted-plugins.md)); `email.toAdmins` resolves to counts only, so a sandbox never
+     learns the admins' addresses.
 8. **Calendars and availability** (`features/calendars`, was `features/scheduling`; renamed on 24 October 2026, with
    the audit action `calendars.hours.update`, was `scheduling.hours.update`, migration 0021).
-   - Calendars belong to a plugin (`ensureCalendar(ctx, key, name)`, with the `calendars` capability), created closed until they get hours:
-     opening periods per weekday (no overlaps), slot length, places per slot, a buffer around each booking, closed days,
-     minimum notice and how far ahead.
+   - Calendars belong to a plugin (`ensureCalendar(ctx, key, name)`, with the `calendars` capability), created closed
+     until they get hours: opening periods per weekday (no overlaps), slot length, places per slot, a buffer around each
+     booking, closed days, minimum notice and how far ahead.
    - One time zone per site (the site setting `timeZone`, Europe/Amsterdam by default), used by every calendar: one
      instance is one business. A time zone stored in a calendar is ignored. Times are handled with `Intl` alone, no date
      library; clock changes are tested.
-   - `availableSlots` gives the free time slots (`TimeSlot`, was `Slot`) between two local dates; `reserveSlot` locks
-     the calendar row, so the last place is never taken twice; `cancelBooking` frees a place. A plugin reaches only its
-     own calendars and bookings, in its transaction.
+   - `availableSlots` gives the free time slots (`TimeSlot`) between two local dates; `reserveSlot` locks the calendar
+     row, so the last place is never taken twice; `cancelBooking` frees a place. A plugin reaches only its own calendars
+     and bookings, the plugin taken from the context SHADE gave its code, in its transaction.
    - The calendar holds time only (`calendar_bookings`); who booked and why stays in the plugin. `CalendarEditor` is a
      component plugin pages show for opening hours.
    - Trusted plugins only.
 9. **Forms: core keeps the intake, a forms plugin the builder** (`features/forms`; the contact form plugin was merged
    into it, old 0025; Dimitri, 21 October 2026).
    - **Core keeps only the forms intake**: receiving safely (rate limits, the honeypot, consent), storing submissions
-     with privacy and retention, and delivering them to plugins (point 10), through the queue once it is built (today
-     in the background, with the delivery rows).
-   - **A forms plugin** (official, to be built) owns the visual form builder: steps, the order and layout of fields,
+     with privacy and retention, and delivering them to plugins through the queue (point 10).
+   - (to be built) **A forms plugin** (official) owns the visual form builder: steps, the order and layout of fields,
      fields side by side. It stores form definitions as data. Forms are rendered from that data by the shared rendering
      packages ([0017](0017-frontends-and-the-rendering-core.md)), so any frontend (the website plugin, a Next.js site …)
      draws them the same way. The website plugin only places a form on a page
      ([0013](0013-website-editing-is-an-official-plugin.md)).
-   - Today the builder is still core's: forms are a built-in collection (`forms`): a name, fields (label, type,
+   - Until then the builder is core's: forms are a built-in collection (`forms`): a name, fields (label, type,
      required, choices, help), a button, a message after sending, the consent it asks for, and where submissions are
      emailed (left out of the content API). It moves to the forms plugin; the rules below about receiving, storing and
      delivering submissions stay core's.
@@ -286,9 +157,9 @@ What changed with this rewrite:
      fields are accepted, each checked against its type; fields are keyed by position (`f0`, `f1`), because repeater
      rows get new ids with every version and the site and the service both read the published version. A honeypot and a
      fill-time check drop bots quietly. Only a keyed hash of the IP is kept.
-   - A contact form is a form with name, email and message fields, placed with the Form block (old 0025). The Form block
-     picks a form; the site resolves the forms a page uses at build, like data blocks (`RenderContext.forms`,
-     `shade/features/rendering/shared/render.ts`). Placing a form on a page is the website plugin's.
+   - A contact form is a form with name, email and message fields. On a website page it is the website plugin's Form
+     starter component, built from a published form when it is added and sent with the tree's `submitForm` action
+     ([0014](0014-pages-are-a-typed-node-tree.md)); placing a form on a page is the website plugin's.
    - Submissions keep labels with values (`form_submissions`), so they read right after a form changes, and the page
      they came from when it is a published page. They are emailed to the form's addresses in each recipient's language
      (reply-to: the first email field).
@@ -296,7 +167,6 @@ What changed with this rewrite:
      export (UTF-8 with BOM, values that would be spreadsheet formulas defused), delete on request. Reading submissions
      needs `collections.forms.read`, deleting them `collections.forms.delete` (the submissions' actions; they keep these
      names until the builder moves).
-   - How forms render on a page is the node tree's ([0014](0014-pages-are-a-typed-node-tree.md)).
 10. **Form submissions for plugins** (capability `forms`, was `formSubmissions`). A plugin with
     `forms: { onSubmission(ctx, submission) }` (the forms feature part of the manifest) can receive submissions; the
     consent words it "Can receive the submissions of forms you connect to it".
@@ -310,12 +180,12 @@ What changed with this rewrite:
       plugin's own actor, with `PluginFormSubmission` (the form's id and name, each field's id, label and value, the
       page, the consent and when). A try has 10 seconds (`SUBMISSION_HANDLER_TIMEOUT_MS`); past it, it fails.
     - Each delivery is a row of `form_submission_deliveries`: `queued` (waiting for its first or next try), `sending`,
-      then `delivered`, or `failed` once its five tries ran out (about 1, 2, 4 and 8 minutes apart; Dimitri,
-      31 October 2026); a `sending` row a minute past the timeout was cut off, and the queue gives it again. A failing
-      handler never loses the submission: the last try's error goes to the error log (source `hook`, scope
-      `forms.onSubmission`), the plugin's health card counts it, and an admin can send it again (`resendFormSubmission`,
-      audited as `forms.resend`). Only a failed delivery can be sent again, claimed with a conditional update (`failed`
-      → `sending`), so two resends deliver it once, and a job given twice delivers once. A timed-out handler may still have finished, so a plugin treats a
+      then `delivered`, or `failed` once its five tries ran out (about 1, 2, 4 and 8 minutes apart); a `sending` row a
+      minute past the timeout was cut off, and the queue gives it again. A failing handler never loses the submission:
+      the last try's error goes to the error log (source `hook`, scope `forms.onSubmission`), the plugin's health card
+      counts it, and an admin can send it again (`resendFormSubmission`, audited as `forms.resend`). Only a failed
+      delivery can be sent again, claimed with a conditional update (`failed` → `sending`), so two resends deliver it
+      once, and a job given twice delivers once. A timed-out handler may still have finished, so a plugin treats a
       submission it already has (by its id) as done.
     - A plugin that is off receives nothing (its delivery fails) and can be sent the submission again once it is on.
       `resendFormSubmission` answers NOT_FOUND for a submission never sent to the plugin (one from before it was
@@ -328,52 +198,45 @@ What changed with this rewrite:
     - The consent words are in English and Dutch, like every capability's.
     - Plugins never get the submissions' actions, `collections.forms.*` ([0008](0008-one-capabilities-declaration.md)).
       Untrusted plugins may not receive submissions.
-11. **Media storage drivers.** Local volume or S3 behind `FilesDriver` (the `files` port, was `StorageDriver`)
+11. **Media storage drivers.** Local volume or S3 behind `FilesDriver` (the `files` port)
     ([0005](0005-collections-fields-languages-and-media.md)). Private file storage per plugin (`files`, point 21) does
-    not use them: what they hold is served (amended 31 October 2026).
+    not use them: what they hold is served.
 12. **Retention and privacy as capabilities core keeps.** A plugin registers its kinds of personal data
     (`registerRetention`, the manifest's `retention`, keys prefixed with its name) and its personal data sources; core
     purges and exports them ([0018](0018-privacy-and-the-european-market.md)).
-13. **`kv` for untrusted plugins.** Each untrusted plugin has its own kv store (`kv.get/set/delete/list/increment`,
-    through the `shade` module's `kv`), in Postgres. The sandbox bridge's `storage.*` became `kv.*` in naming pull
-    request 4 ([0004](0004-the-code-and-the-api.md) point 18). Since the kv pull request (22 October 2026) the bridge
-    answers it with point 18's service, as the plugin itself, so untrusted plugins have the same quotas and rules as
-    trusted ones, and their keys moved from `uploaded_plugin_data` into `plugin_kv` in one migration.
-14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `schedules` run on an interval
-    (`{ name, intervalMs, run(ctx, signal) }`), due at the multiples of the interval, or by a cron expression
-    (`{ name, cron, timeZone?, run }`, point 17), a due time skipped while the
-    previous run goes on, as the plugin's own actor, each run one transaction. They run on the worker container role
-    (and `all`) through the kernel's `Scheduler` (point 16): with several workers one takes each due time, and the run
-    holds a Redis lease; a lost lease aborts `signal` and rolls the run back. Schedules of plugins that are off skip
-    their due times; errors go to the error log and never crash the process. Trusted plugins only; untrusted plugins'
-    schedules are decided in [0023](0023-schedules-for-untrusted-plugins.md), to be built with their first user. "Job"
-    now means only a queued job (point 19).
+13. **`kv` for untrusted plugins.** Each untrusted plugin has its own kv store (`kv.get/set/delete/list/increment` on
+    the sandbox bridge, was `storage.*`, through the `shade` module's `kv`), in Postgres. The bridge answers it with
+    point 18's service, as the plugin itself, so untrusted plugins have the same quotas and rules as trusted ones; their
+    keys moved from `uploaded_plugin_data` into `plugin_kv` in one migration.
+14. **Schedules** (capability `schedule`, manifest part `schedules`, was `jobs`). A plugin's `schedules` run on an
+    interval (`{ name, intervalMs, run(ctx, signal) }`), due at the multiples of the interval, or by a cron expression
+    (`{ name, cron, timeZone?, run }`, point 17), a due time skipped while the previous run goes on, as the plugin's own
+    actor, each run one transaction. They run on the worker container role (and `all`) through the kernel's `Scheduler`
+    (point 16): with several workers one takes each due time, and the run holds a Redis lease; a lost lease aborts
+    `signal` and rolls the run back. Schedules of plugins that are off skip their due times; errors go to the error log
+    and never crash the process. Trusted plugins only; untrusted plugins' schedules are
+    [0008](0008-one-capabilities-declaration.md) point 11 (to be built, with their first user). "Job" means only a
+    queued job (point 19).
 15. **Cross-origin public routes** (capability `http`). A public route may say `crossOrigin: true`
     (`Cross-Origin-Resource-Policy: cross-origin`), so a script such as analytics' can be loaded from other sites.
-
-### Decided direction, to be built
-None of the following exists in code yet. Each comes with its first user, as point 3 says, and each is a capability with
-parameters in [0008](0008-one-capabilities-declaration.md).
-
-16. **Processes** (built, 23 October 2026; capability `process`, manifest part `processes`, was "supervised services";
+16. **Processes** (built 23 October 2026; capability `process`, manifest part `processes`, was "supervised services";
     trusted plugins only): long-running work a plugin declares (a connection to a device, a queue consumer). They run on
     the worker container role, each in a worker thread (`node:worker_threads`), restarted with backoff, with a memory
     limit, a maximum number of restarts and a graceful stop. Processes never run outside the worker. A singleton process
     runs once per instance through a Redis lease. Each process's status is kept in a Postgres table and shown in the
     admin.
     - A process is `{ name, run(ctx, signal) }` in the manifest's `processes`, with its parameters under its name in
-      the `process` capability: `mode` (`singleton` or `per-instance`), `memoryMb` (64–256, default 64; the minimum
-      decided by Dimitri on 23 October 2026, see *Consequences*),
-      `stopTimeoutMs` (1000–30000, default 10000), `maxRestarts` (1–50, default 10). The worker runs what the signed
-      (or loaded) declaration says. An untrusted plugin can have no `processes`, and its `process` capability is
-      refused when required and skipped when optional.
-    - The supervisor's numbers: backoff from 1 s doubling to 5 min, plus 0–20 % jitter; `failed` after `maxRestarts`,
-      until an admin's Restart, a switch on or an update; restarts back to 0 after 10 minutes of running; a heartbeat
-      every 5 s, and a thread that misses three is terminated as a crash; a stop posts `stop` (the signal aborts),
-      waits `stopTimeoutMs`, then terminates; a process whose `memoryMb` exceeds what is left of
-      `SHADE_PROCESSES_MEMORY_MB` (192 by default) is `failed` with that reason; a singleton's lease
-      `process:<plugin>:<process>` lives 30 s and is renewed every 10 s, a lost renewal stops it at once, and a worker
-      in standby tries again every 10 s (its lease token is the process's `ctx.leaseToken`).
+      the `process` capability: `mode` (`singleton` or `per-instance`), `memoryMb` (64–256, default 64; see
+      *Consequences*), `stopTimeoutMs` (1000–30000, default 10000), `maxRestarts` (1–50, default 10). The worker runs
+      what the signed (or loaded) declaration says. An untrusted plugin can have no `processes`, and its `process`
+      capability is refused when required and skipped when optional.
+    - The supervisor's numbers: backoff from 1 s doubling to 5 min, plus 0–20 % jitter (`backoffDelay`, shared with the
+      queue and webhooks); `failed` after `maxRestarts`, until an admin's Restart, a switch on or an update; restarts
+      back to 0 after 10 minutes of running; a heartbeat every 5 s, and a thread that misses three is terminated as a
+      crash; a stop posts `stop` (the signal aborts), waits `stopTimeoutMs`, then terminates; a process whose
+      `memoryMb` exceeds what is left of `SHADE_PROCESSES_MEMORY_MB` (192 by default) is `failed` with that reason; a
+      singleton's lease `process:<plugin>:<process>` lives 30 s and is renewed every 10 s, a lost renewal stops it at
+      once, and a worker in standby tries again every 10 s (its lease token is the process's `ctx.leaseToken`).
     - Each thread loads the process's plugin and the plugins it requires, as the worker did, and runs the process as
       the plugin's own actor with its own database pool (2 connections) and no environment. The hooks a process fires
       reach the plugins in its thread; the untrusted plugins' sandbox stays in the worker's main thread.
@@ -385,14 +248,12 @@ parameters in [0008](0008-one-capabilities-declaration.md).
       workers gone for a day are deleted.
     - Three parts of the kernel run background work, beside the plugin loader, since core's own schedules use them
       too: `Scheduler` in `kernel/schedules/scheduler.ts`, `ProcessSupervisor` in `kernel/processes/supervisor.ts` and
-      `QueueConsumer` in `kernel/queue/consumer.ts`. They use the ports only.
-    - "Worker" stays out of their names, so they are not confused with the worker container role or worker threads.
-    - **Long-lived connections** (built, 11 November 2026, [0030](0030-long-lived-connections-for-plugin-processes.md)): a
-      trusted plugin's process may hold WebSockets and https streams through `ctx.connections`, under the `connections`
-      capability and the address rules of `pluginFetch`; the connection manager reconnects with the process's backoff,
-      and each connection's state shows beside its process.
-17. **Cron or interval schedules** (built, 22 October 2026): a schedule may give a cron expression instead of an
-    interval. The single-runner lock moved to a Redis lease, and schedules to the worker container role, with no
+      `QueueConsumer` in `kernel/queue/consumer.ts`. They use the ports only. "Worker" stays out of their names, so
+      they are not confused with the worker container role or worker threads.
+    - A process may hold long-lived connections (WebSockets, https streams) through `ctx.connections` (point 28); each
+      connection's state shows beside its process.
+17. **Cron or interval schedules** (built 22 October 2026): a schedule may give a cron expression instead of an
+    interval. The single-runner lock is a Redis lease, and schedules run on the worker container role, with no
     fallback to the admin container role: the deployment template always has a worker, `all` runs everything for
     development, and with no worker heartbeat the admin shows a clear error
     ([0002](0002-an-instance-anywhere-docker-runs.md)).
@@ -404,17 +265,19 @@ parameters in [0008](0008-one-capabilities-declaration.md).
       ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)) and applies from the next due time on.
     - On the nights the clocks change, a time that occurs twice runs once (the first time), and a time that doesn't
       exist runs at the first minute after the jump; several such times in one jump are one run.
-    - Cron expressions are read by the `croner` library, pinned to exactly 11.0.0. It has the MIT licence, no
-      dependencies of its own, and works out time zones through Node's `Intl`.
+    - Cron expressions are read by the `croner` library, pinned to exactly 11.0.0 in `shade/package.json`. It has the
+      MIT licence, no dependencies of its own, and works out time zones through Node's `Intl`. Croner 11 by itself runs
+      a time a clock change skips at the first valid time and runs an expression with more than one hour or minute on
+      both occurrences of a repeated time; SHADE's `nextRun` still runs every expression once on the night the clocks
+      go back and at the jump on the night they go forward.
     - `croner` only works out the next run time (`nextRun`). SHADE's own `Scheduler`, with its leases, decides who runs:
       a cron schedule's due times get the same once-marks, lease, skip while running and abort as an interval's.
-    - `croner` was added to `shade/package.json` with the cron schedules pull request, not before.
     - A schedule's capability line names its expression and time zone, so changing either asks again
       ([0008](0008-one-capabilities-declaration.md)).
-18. **`kv` with atomic counters for every plugin**, trusted plugins too: a plugin's keys stored in Postgres (as the
-    sandbox's are: durable, in backups, found and erased by privacy), with atomic increments, exported and erased with
-    the plugin's data. Redis only speeds up its counters and expiring keys, and holds nothing kv can't rebuild from
-    Postgres. Built on 22 October 2026 (`features/kv`):
+18. **`kv` with atomic counters for every plugin** (built 22 October 2026, `features/kv`), trusted plugins too: a
+    plugin's keys stored in Postgres (durable, in backups, found and erased by privacy), with atomic increments,
+    exported and erased with the plugin's data. Redis may only speed up its counters and expiring keys, and would hold
+    nothing kv can't rebuild from Postgres; it holds nothing of kv yet.
     - A trusted plugin calls `pluginKv(ctx)` (`get`, `set` with an optional `ttlMs`, `delete`, `list` by prefix with a
       cursor, `increment`, `forUser(id)`); an untrusted one `shade.kv`, answered by the same service. The plugin is
       the one core made the context for (`pluginOfContext`), never `ctx.plugin`.
@@ -430,29 +293,60 @@ parameters in [0008](0008-one-capabilities-declaration.md).
       `kv.purge` on the worker container role, every 15 minutes.
     - Uninstalling a trusted plugin backs its keys up with its data, then deletes them; removing an untrusted one
       deletes them (its export saves them first).
-    - Redis holds nothing of kv yet.
-19. **A job queue with retries** (`queue`; built for core's own work, 31 October 2026): work in flight in Redis,
-    written with its change through an outbox in Postgres (`queue_outbox`), so no job is lost with Redis. The kernel's
-    `QueueConsumer` runs the jobs on the worker container role (point 16), retried with backoff. A job past its retries
-    shows where it belongs (Dimitri, 31 October 2026: no list of its own): a form delivery (point 10, the first user) as
-    failed on the Form submissions screen, sent again from there, and counted on its plugin's health card (point 23).
-    A job may wait until a time, in Postgres, and carry a key: one waiting job per key, replaced by the next (decision
-    [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8). Email's retries and planned notifications (point 25) are jobs. Trusted
-    plugins declare their own kinds of job (manifest part `jobs`, parameters in the `queue` capability) and ask for one
-    with `enqueueJob`; each runs as the plugin, and one that gave up is in the error log and on its health card.
-20. **Outgoing signed webhooks** (`webhooks`, outgoing only; built 31 October 2026): a plugin sends events to other
-    systems, to the addresses an admin sets up on the Webhooks screen; each request is signed with the Standard
-    Webhooks spec (a secret per address) so the receiver can check it came from this instance, retried on the queue
-    (point 19), and logged in a delivery log in Postgres. Only public addresses, as the website plugin's build hook
-    already allows. The same events reach the trusted plugins that listen (decision
-    [0025](0025-events-between-plugins.md): the manifest part `on`, the `events` capability), each through a job of the
-    queue, after the sender's change commits, as the listener.
-21. **Private file storage per plugin** (`files`; built 31 October 2026, the shop's invoices first) in Postgres: files
-    only the plugin reads, never served by SHADE, at most 25 MB each, found through the plugin's personal data part,
-    purged by its retention kind, backed up and deleted with the plugin.
-22. **Cache headers on routes**: a plugin's public route declares how long its answer may be cached; core sets the
-    headers, and never for user or session routes (always `no-store`). Built on 23 October 2026, for trusted and
-    untrusted plugins alike:
+19. **A job queue with retries** (`queue`, `features/queue`; built 31 October 2026, form deliveries first): a job is
+    written in the transaction of the change that asks for it (`queue_outbox`), so no job is lost with Redis. The
+    worker's relay sends it to the queue (Redis) under its outbox id when the commit announces it on the `queue`
+    channel and every 5 seconds, and again after an hour when Redis lost it; the kernel's `QueueConsumer` runs it on
+    the worker container role (point 16), retried with backoff (`backoffMs × 2^(attempt − 1)`), and a job done leaves
+    the outbox. A part defines a queue with `defineQueue`.
+    - A job past its retries shows where it belongs, not in a dead-letter list of its own (Dimitri, 31 October 2026): a
+      form delivery (point 10) as failed on the Form submissions screen, sent again from there, and counted on its
+      plugin's health card (point 23); only the last failure goes to the error log.
+    - A job may wait in Postgres until a time (`runAt`) and carry a key: one waiting job per key, replaced by the next
+      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8). Email's retries and notifications
+      at a set time (point 25) are jobs.
+    - Trusted plugins declare their own kinds of job (manifest part `jobs`, parameters in the `queue` capability) and
+      ask for one with `enqueueJob`; each runs as the plugin, and one that gave up is in the error log and on its
+      health card. Untrusted plugins get no queue: it runs work on the worker that outlives the request, which the
+      sandbox's limits do not cover yet ([0008](0008-one-capabilities-declaration.md) point 12).
+20. **Outgoing signed webhooks** (`webhooks`, outgoing only, `features/webhooks`; built 31 October 2026, the shop's
+    order events first): a plugin sends events to other systems, to the addresses an admin sets up.
+    - Each request is signed with the Standard Webhooks spec (`webhook-id`, `webhook-timestamp`, `webhook-signature`:
+      HMAC-SHA256 with a secret per address, `whsec_…`, sealed with the vault and shown once), so the receiver can
+      check it came from this instance.
+    - Admins set up where events go on one Webhooks screen (`plugins.manage`): an address, its events from every
+      plugin that is on, and its delivery log with Send again. A plugin's `webhooks` capability lists the events it
+      sends, each with what it means (no hosts: the addresses are the admins').
+    - `sendWebhookEvent` sends one in the transaction of the change it is about, as a job of core's queue (point 19).
+      Six tries, about 1, 2, 4, 8 and 16 minutes apart, through `postWebhook` (https, public addresses only, no
+      redirects, the address checked again at each try); a plugin's failed events count on its health card.
+    - The delivery log is in Postgres and keeps 30 days by default (retention `webhook-deliveries`), found and erased
+      with a person it names.
+    - The shop sends `order.created`, `order.paid`, `order.cancelled` (also a payment that failed or expired) and
+      `order.refunded`, optional.
+    - The same events reach the trusted plugins that listen (point 27), each through a job of the queue, after the
+      sender's change commits, as the listener.
+    - Trusted plugins only.
+21. **Private file storage per plugin** (`files`, `features/files`; built 31 October 2026, the shop's invoices first),
+    in Postgres (`plugin_files`), not on the media drivers. The media drivers serve what they hold (the local
+    `/uploads` folder serves PDFs, and an S3 bucket behind media is publicly readable), so a private file there would
+    be one guessed address away from anyone. In Postgres a file is never served by SHADE, is saved in the transaction
+    of the change it belongs to (an invoice exactly when its order is paid), is in every backup, and needs no setting
+    of its own.
+    - A file is at most 25 MB, and a plugin's files together at most its `files` capability's `maxBytes` (at most
+      10 GB), checked under a lock per plugin. A plugin reaches only its own files, from the context SHADE gave its
+      code, and serves them through its own routes after its own check.
+    - Files are purged by the declared retention kind (by when they were written), found through the plugin's own
+      personal data part (a source named `files`), and backed up and deleted when the plugin is uninstalled.
+    - Large files (video) would need the drivers back, with a private bucket, when a plugin needs them.
+    - Trusted plugins only, until untrusted plugins have a personal data part
+      ([0008](0008-one-capabilities-declaration.md) point 12).
+    - The shop numbers its invoices in their own unbroken series per year, given when an order is paid, attaches the
+      PDF to the customer's email, makes a credit invoice naming it for each refund, and lets the team download both
+      from the order; the PDFs are made by a small writer of the shop's own (standard Helvetica, no dependency).
+22. **Cache headers on routes** (built 23 October 2026, for trusted and untrusted plugins alike): a plugin's public
+    route declares how long its answer may be cached; core sets the headers, and never for user or session routes
+    (always `no-store`).
     - A public `GET` route declares `cache: { maxAgeSeconds, staleWhileRevalidateSeconds? }`, whole seconds up to a day
       (`PluginRoute.cache`, and a sandbox package's route). The loader and the sandbox package's schema refuse it on any
       other route; it is part of the route's `http` line ([0008](0008-one-capabilities-declaration.md)).
@@ -463,32 +357,68 @@ parameters in [0008](0008-one-capabilities-declaration.md).
       asked is never kept.
     - The plugin's own `Cache-Control`, `Expires`, `Pragma`, `Surrogate-Control`, `X-Accel-Expires` and CDN cache
       headers are dropped, and its `Content-Security-Policy` and `X-Content-Type-Options` replaced: an SVG answer
-      (`image/svg+xml`) gets `default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; sandbox`, so a plugin's SVG never runs script on SHADE's origin, even opened on its
-      own; every other answer the API's own policy, which loads and runs nothing; all with `nosniff`
+      (`image/svg+xml`) gets `default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none';
+      sandbox`, so a plugin's SVG never runs script on SHADE's origin, even opened on its own; every other answer the
+      API's own policy, which loads and runs nothing; all with `nosniff`
       ([0019](0019-errors-alerts-and-security-testing.md)).
     - An untrusted plugin may answer `image/svg+xml` beside JSON and plain text (never HTML); the sandbox's own limits
       are unchanged.
-23. **Health per plugin with alerts**, measured by SHADE, not reported by the plugin:
-    - Core builds each plugin's health from what it observes: its processes' status and restarts, its schedules' last
-      results, the jobs in its dead-letter list, error rates on its routes and errors in the sandbox, and its failed
-      outgoing webhooks. This holds for trusted and untrusted plugins alike.
-    - A plugin may add a `health` check function, for what only it knows, such as an expired key at a provider. The
-      worker container role calls it every 5 minutes, with a 10-second limit. No answer in time counts as unhealthy,
-      and so does a check that throws.
-    - The Plugins page shows both, and admins are alerted through the alert rules of
-      [0019](0019-errors-alerts-and-security-testing.md).
+    - Purging the caches in front of frontends on publish is [0042](0042-purging-caches-on-publish.md) (to be built),
+      which adds to this point when it is built.
+23. **Health per plugin with alerts** (built 23 October 2026), measured by SHADE, not reported by the plugin:
+    - Core builds each plugin's health from what it observes: its processes on the current workers (failed or in
+      backoff is unhealthy), how its schedules' last runs ended (the scheduler keeps the last run of each in Redis for
+      eight days), the errors SHADE recorded for it in this hour and the hour before (10 or more is unhealthy; what
+      browsers report is left out), and its failed form deliveries, failed outgoing webhooks and jobs that gave up in
+      the past week. This holds for trusted and untrusted plugins alike.
+    - A plugin may add a `health` check function (manifest part `health`), for what only it knows, such as an expired
+      key at a provider. The worker container role calls it every 5 minutes as the plugin's own actor, with a
+      10-second limit. No answer in time counts as unhealthy, and so does a check that throws. An untrusted plugin says
+      `health: true` in its sandbox package and answers `GET /__shade/health`.
+    - The Plugins page shows both. A plugin unhealthy for 10 minutes raises the `plugin-health` alert of
+      [0019](0019-errors-alerts-and-security-testing.md), once per stretch; the plugin's own note is never quoted in it.
     - Health is not a capability ([0008](0008-one-capabilities-declaration.md)): watching a plugin gives it nothing.
-24. **Live updates** (`live`; built 31 October 2026, visitors first): server-sent events that tell the pages keeping a
-    route's answer that it changed, so they ask again, fanned out between containers through Redis, each stream checked
-    like the route it belongs to (the route runs before the stream opens). Team members' screens follow when one needs
-    them. Two-way connections (WebSockets, for trusted plugins) are [0031](0031-two-way-connections-with-visitors.md),
-    built 11 November 2026 beside these, under the same capability.
-25. **Notifications** (`notify`; built 31 October 2026, booking reminders first): one `notify` interface, at once or at
-    a set time, with channels as drivers; email (the email service's SMTP or Brevo) is the only one, others (chat,
-    SMS, push) are drivers written when a client needs them.
+24. **Live updates** (`live`, `features/live`; built 31 October 2026, the shop's Order status page first):
+    server-sent events that tell the pages keeping a route's answer that it changed, so they ask again.
+    - A public or user `GET` route that says what it answers names its answer's topic
+      (`live: request => 'order:<id>'`). A page that keeps the answer (a client island's repeating call with
+      `repeat.live`) asks the route's own address for `text/event-stream`, and the API runs the route as for any call
+      (its rate limit, auth and handler) before it opens the stream, so only whoever may read the answer listens.
+    - The plugin calls `sendLiveUpdate(ctx, topic)` after its change committed; an update says only "ask again" (a
+      `changed` event), never what changed, so the route's own check decides what the page sees. Updates go between
+      containers on the messages port (`live:<plugin>:<topic>`,
+      [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
+    - The browser reconnects by itself, and the page still asks every 30 seconds (`every`) in case it missed one; a
+      stream ends after five minutes, is pinged every 25 seconds, and one address keeps at most ten open per container.
+    - The `live` capability is the routes with `live`. It is for both kinds of plugin: an untrusted plugin's public
+      `GET` route may say `live: 'order:{id}'` (never cached) and it sends updates through the bridge (`live.send`),
+      rate limited per plugin ([0008](0008-one-capabilities-declaration.md) point 12).
+    - (to be built) Live updates on team members' screens, with their first user.
+    - Two-way connections with visitors (WebSockets, for trusted plugins) are
+      [0011](0011-visitors-routes-and-groups.md) point 21, under the same capability.
+25. **Notifications** (`notify`, `features/notify`; built 31 October 2026, the appointments plugin's booking reminders
+    first): one `notify` interface, at once or at a set time, with channels as drivers.
+    - `notify(ctx, message, { key, at })` tells a person something now, or keeps it in Postgres (`notifications`)
+      under the plugin's own key to send at `at`, as a job of the queue (`notify.send`,
+      [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8.3); the same key again moves it,
+      `cancelNotification` calls it off. Each is claimed before it is sent, so it is never sent twice, and only while
+      the plugin is on with the capability (otherwise `skipped`).
+    - Email is the only channel, through the email service (SMTP or Brevo); the `notify` capability covers it, so a
+      plugin needs no `email` capability for it. Others (chat, SMS, push) are drivers written when a client needs them.
+      A message to a blocked address is `skipped` with the error `suppressed` (point 29.6).
+    - Planned messages are found and erased with the person they are for, purged after 30 days once sent, called off
+      or skipped (retention `notifications`), and deleted with the plugin.
+    - Untrusted plugins notify the instance's admins only: `notify.admins { subject, text, at?, key? }` (one
+      notification per active admin, at most 50, under `<key>:<admin id>`) and `notify.cancel { key }`
+      ([0008](0008-one-capabilities-declaration.md) point 12).
+    - The appointments plugin plans a reminder with each booking (in its transaction), its *Reminder (hours before)*
+      setting deciding when (24 by default, 0 for none; none for an appointment sooner than that), with when, where and
+      the cancel link, and calls it off with a cancellation. It can't be turned off apart from the booking.
 26. **Thread tasks** (built 7 November 2026, the website's accessibility check first; manifest part `threadTasks`):
     work a trusted plugin runs in a worker thread with a time and a memory budget, so a slow or runaway run never
-    holds up the API's event loop.
+    holds up the API's event loop. They replaced core's own accessibility check in a worker thread (`ThreadChecks`,
+    `checkAccessibilityOnServer`), which the website plugin now runs as a thread task of its own
+    ([0013](0013-website-editing-is-an-official-plugin.md), [0016](0016-accessibility-blocks-only-wcag-failures.md)).
     - **What a plugin declares**: `threadTasks: { <name>: (input) => result }`, each a function of plain data that
       returns (or resolves to) plain data, under a short name. Not a capability: it gives the plugin nothing it
       couldn't do in the API's process already (a trusted plugin runs there), and it asks the admin nothing.
@@ -510,6 +440,168 @@ parameters in [0008](0008-one-capabilities-declaration.md).
       plugin's own trusted code. It gets no database pool, no service context, no Redis and an empty environment, so
       SHADE's secrets (`APP_SECRET`, `DATABASE_URL`) are not handed to it, and it can't act as anyone through
       SHADE's services; what it needs comes in its input.
+27. **Events between plugins** (built 4 November 2026, trusted plugins first; `features/webhooks/server/events.ts`). A
+    plugin hears another plugin's changes without either knowing the other's code: the shop's `order.*` events reach a
+    loyalty or bookkeeping plugin. A listener is always optional: while the sender is off or not installed it hears
+    nothing. A plugin that can't work without the sender says so with `requires`
+    ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)); an event is never required on its own.
+    - **27.1 A plugin's declared webhook events are its events for other plugins too.** The `webhooks` capability's
+      `events` (point 20) already names each event with what it means; a separate declaration would only repeat it. A
+      plugin with events but no addresses on the Webhooks screen still has listeners.
+    - **27.2 A plugin listens with `on`**, a manifest part: `on: { 'commerce.order.paid': (ctx, event) => … }`, each key
+      `<sender>.<event>`, never the plugin's own, each value `(ctx, event) => Promise<void>`. It needs the capability
+      `events`, whose lines are the events it hears ("hears commerce.order.paid"), so the consent says what it learns of
+      another plugin's changes; a new event asks again. It may be optional. Trusted plugins only.
+      (to be built) Untrusted plugins listen later, with the sandbox called at `POST /__shade/events/<event>` as for
+      their schedules ([0008](0008-one-capabilities-declaration.md) point 11), when an untrusted plugin needs it.
+    - **27.3 Delivery goes through the queue** (point 19, the queue `events.deliver`), one job per listener, written
+      with the webhook deliveries by `sendWebhookEvent` in the change's transaction and run after the commit: a
+      listener never sees a change that rolled back, never slows the change down, and is retried with backoff when it
+      throws (five retries, a minute doubling to an hour, 30 seconds a try). Each runs on the worker container role, as
+      the listener itself (`asPlugin`).
+    - **27.4 What a listener gets** is `{ name, plugin, data, at }` (`PluginEvent` in the SDK): the event's `data` as the
+      sender wrote it, the sender's name and the time. It reaches nothing of the sender's beyond that: no tables, no
+      settings, no context.
+    - **27.5 Failures.** A listener that is off, lost the capability or is gone hears nothing. A job past its retries is
+      in the error log as `plugin:<listener>`, scope `events`, which its health card counts (point 23).
+28. **Long-lived connections for processes** (built 11 November 2026, ahead of a first client; capability
+    `connections`). A trusted plugin's process may hold WebSockets and https streams without stepping outside SHADE's
+    rules for leaving the instance. Thread tasks (point 26) don't fit: they run at most a minute; a process (point 16)
+    lasts and is restarted.
+    - **28.1 A capability, `connections`**, for trusted plugins' processes only, required or optional
+      (`kernel/plugins/capabilities/types.ts`, defined in `features/plugin-manager/server/capability-definitions.ts`,
+      schema `ConnectionsParamsSchema`): `{ hosts: ['wss://stream.example.com', 'https://events.example.com',
+      'https://*.example.org'] }`. Each entry is a protocol and a host (a wildcard for subdomains), on the default port,
+      and is a line on the consent screen and the Plugins page, so a new one asks again. A `ws://` or `http://` entry,
+      an IP address and a local name are refused when the declaration is checked.
+    - **28.2 One way to open them**: `ctx.connections.open(url, options)` inside a process, never in a route, a
+      schedule, a thread task or the sandbox. `Connections` is a port on `ServiceContext` (`kernel/ports.ts`), set only
+      on the context a process's thread makes for the plugin (`withProcessConnections`,
+      `features/plugin-manager/server/connections.ts`); another plugin's hook running in the thread does not inherit
+      it. `open` is async and resolves as the first attempt starts: a refusal (FORBIDDEN in `connectionRefusal`'s
+      words, counted in `plugin_refusals` as `capability.connections`) throws there; everything after goes to the
+      handlers. Options: `headers`, `protocols`, and the handlers `open`, `message`, `closed` and `failed`. The
+      connection has `send` (WebSocket only; false when not open) and `close()`.
+      - The same address rules as `pluginFetch`: `kernel/connections.ts` calls `checkedAddress` and `nodeSend` of
+        `kernel/outbound.ts`. The plugin manager's verdict comes first (declared host and protocol, default port),
+        then every address the name resolves to must be public, and the connection goes to the address checked, TLS
+        checked against the name. A WebSocket upgrade or a stream answered with a redirect is refused.
+      - The WebSocket client is `ws`, imported in `apps/api` only (`apps/api/src/threads/websocket-client.ts`); the
+        kernel declares the port `WebSocketConnector` and the process thread passes the API's implementation to
+        `withProcessConnections`. The client hands `ws` a TLS socket to the checked address (`createConnection`: no
+        lookup of its own), with `followRedirects: false`, `maxPayload` 1 MB and no compression. Node's own
+        `WebSocket` connects by host name, so a second lookup would sit between the check and the connection.
+      - A stream is a `GET` read as it comes (`accept-encoding: identity`, status 200). Headers the plugin gives go to
+        the address's own origin only, and never `Host`, `Upgrade`, `Connection` or `Sec-WebSocket-*`. Without the
+        port (the SDK's `runProcessOnce`) only streams open.
+    - **28.3 Limits per connection**, set by SHADE: a message or chunk of at most 1 MB (an over-size frame is refused
+      from its header, before it is read); messages handed over one at a time and in order; a megabyte behind holds the
+      socket back (for a WebSocket the hold reaches the socket's `pause`), and 10 seconds behind closes it (`too-slow`)
+      with a `closed` event; 2 minutes without data close it (`idle`), and SHADE pings a WebSocket every 30 seconds, so
+      a quiet but healthy one stays open; at most 8 open per plugin. The count is shared by the threads of a plugin's
+      processes on one worker (a `SharedArrayBuffer` with a slot per thread and the total after them, raised by compare
+      and swap only while below 8; `nodeThreadFactory` frees an ended thread's slot, `freeConnectionSlot`), so it is 8
+      per plugin per worker: a per-instance process on several workers holds 8 on each. Credentials go only to the
+      origin they were given for. A handler that throws is logged under the plugin and the connection goes on.
+    - **28.4 Reconnecting is the supervisor's.** The connection manager in the thread (`ConnectionManager`) opens a
+      dropped connection again with the crashed process's backoff (1 second doubling to 5 minutes, jitter), asking the
+      capability and resolving the address again at every attempt; one that held for a minute starts from the
+      beginning. A refusal at an attempt (the capability or the host withdrawn, a redirect) ends it: `failed` with
+      `willReconnect: false`. Failed attempts never end the retrying by their number: a feed's outage ends when the
+      feed is back. The thread posts every change of state to the `ProcessSupervisor`, which writes it to
+      `plugin_process_status.connections` (migration 0041: kind, scheme and host only, state, attempts, last error
+      scrubbed), and the Plugins page lists each connection under its process. When the process's signal aborts, the
+      thread closes every connection (a close frame, the socket destroyed a second later) and refuses new ones, also
+      one whose `open` was still checking its address; a terminated thread takes its sockets with it. So a stop needs
+      no more than the process's own `stopTimeoutMs` ([0002](0002-an-instance-anywhere-docker-runs.md) point 15). The
+      metrics of [0019](0019-errors-alerts-and-security-testing.md) point 11 do not count connections: a thread's
+      registry is not the API's.
+    - **28.5 Not for untrusted plugins**: the sandbox has no processes; an untrusted plugin keeps request-and-answer
+      calls only.
+    - **28.6 Raw TCP, SMTP, FTP and database protocols stay out.** A client service on shade-services
+      ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) doesn't get them either: its outgoing calls pass the
+      host's egress, to declared public hosts on port 443 only (point 14.7 there). It can hold a long-lived connection
+      over 443 in a language of its own, and a trusted plugin reaches it with `callService` (its `services`
+      capability). A client system that needs another protocol or a private network (an ERP over a VPN, SOAP inside
+      the client's network) needs a decision of its own, on shade-services' egress, not this capability.
+29. **Bounces and complaints for SHADE's email** (built 11 November 2026, migration `0043_email_suppressions`; the code
+    is listed in `shade/features/email/README.md`). SHADE learns which addresses bounce or complain, stops mailing them,
+    and still sends what a person just asked for.
+    - **29.1 How SHADE learns of it, per driver.** The email driver interface (`EmailDriver`, `shade/kernel/ports.ts`)
+      gives `send` a result `{ messageId?, rejected? }` (or nothing, so test drivers stay as they are), with optional
+      `parseEvent`, `confirmEvent` and `recentEvents`, and the errors `EmailRejectedError` and `EmailRateLimitedError`.
+      - **Brevo: a webhook as a hint, confirmed with Brevo** (`shade/features/email/server/drivers/brevo.ts`,
+        `shade/features/email/server/events.ts`). The message id Brevo answers with is kept on the log entry. The
+        webhook is `POST /api/v1/user/email/events/<token>`, rate limit `email.events` (300 a minute per address). The
+        token is random, made when Brevo is saved, sealed as a provider secret, and its address is shown in that
+        answer only, to paste into Brevo; **New webhook address** replaces it. Brevo does not sign its webhooks (it
+        offers a secret in the address, basic auth, a bearer token or fixed headers), hence the token and the
+        confirmation. SHADE reads only the event (`hard_bounce`, `soft_bounce`, `spam`), the address (`email`) and the
+        message id (`message-id`), answers at once, and asks Brevo's API with the stored key whether it happened, as
+        payments ask Mollie. What Brevo does not confirm is dropped. The webhook also marks in the cache that an event
+        arrived (30 days), for the screen. The calls follow Brevo's rate limits:
+        - a hard bounce or a complaint becomes a queued job (`email.events`) that asks the blocked list
+          (`GET /v3/smtp/blockedContacts`, reasons `hardBounce` and `contactFlaggedAsSpam`) for the last six hours; that
+          endpoint's limit is the one sending has (3.6 million requests an hour on every plan);
+        - soft bounces are confirmed together by the hourly core schedule `email.events`, with one query of the events
+          endpoint (`GET /v3/smtp/statistics/events`, `event=softBounces`), never one call per webhook: that endpoint
+          allows 300 requests an hour on the general plans;
+        - the same hourly run reads the blocked list as a backstop for missed webhooks, both since its last run (kept
+          in the cache; two hours back when it is not known), so a soft bounce is counted once;
+        - a `429` queues the same confirmation again for Brevo's reset time (`x-sib-ratelimit-reset`), five times at
+          most.
+
+        So a busy instance makes about two calls an hour plus one per hard bounce or complaint.
+      - **SMTP: the server's own answer** (`shade/features/email/server/drivers/smtp.ts`). A 5xx reply to a recipient
+        while sending (nodemailer's `EENVELOPE` with a `responseCode` of 500–599) is a hard bounce: not retried, the
+        address blocked, the entry logged `bounced` at once. For every recipient it throws `EmailRejectedError`; for
+        some of them `rejected` names them and the others get the mail. A 4xx and connection errors stay retries.
+        Bounces that arrive later go to the sender's mailbox; SHADE does not read it. The docs say so, and an admin
+        blocks such an address by hand (29.5).
+    - **29.2 A suppression list per address**, table `email_suppressions`
+      (`shade/features/email/server/suppressions.ts`): the address (lower case, unique), the reason (`hard`, `soft`,
+      `complaint`, `manual`), where it came from (`brevo`, `smtp`, `admin`), first and last time, and a soft-bounce
+      count. No message text, and of the provider's diagnostic only a code of up to 20 letters, digits and `.-_`.
+      - Hard bounce, complaint, manual: blocked until an admin lifts it, or (hard only) a link mail to it is delivered
+        (29.3).
+      - Soft bounce: three within seven days block the address for seven days; then it is tried again.
+      - A complaint is the strongest reason and is never weakened; an admin's block next; then a hard bounce; a soft
+        bounce on an address blocked for another reason only moves `last_at`.
+    - **29.3 What stops and what still goes.**
+      - **Mail with a link always goes** (`link: true`: a password reset, an invitation, an email change, user-account
+        mail). The person asked for it just now; a mailbox fixed since should work. If it is delivered, a `hard` or
+        `soft` entry for that address is removed; a `complaint` stays, and only an admin lifts it.
+      - **Everything else skips a blocked address**: notify (planned and at once), a plugin's `sendEmail`, form
+        notifications, alerts and turn-off notices. A message to several recipients goes to the others; one with none
+        left is not sent. The skipped ones are logged as `suppressed`. The test email to a blocked address is refused
+        with a message that says so.
+      - A blocked address that someone relies on raises the alert rule `email-suppressed`
+        ([0019](0019-errors-alerts-and-security-testing.md) point 7: listed, emailed to the other admins, once an
+        hour). The business must hear that its own inbox is not getting form submissions; the submissions are still
+        on the Forms screen. The team and forms each register an address watcher (`registerAddressWatcher`), which
+        names "the team member Ann" or "the form Contact", never the address; forms are read with the entries' list
+        (working data), all pages.
+    - **29.4 The email log.** A column `provider_message_id`, with an index. The statuses `suppressed` (not sent, with
+      which addresses were skipped), `bounced` and `complained` (an entry that was `sent`, moved by a confirmed event);
+      the statuses are text, so they needed no column change. The status filter on the Email screen has them.
+    - **29.5 The admin.** The Email screen has a **Blocked addresses** card (`settings.update`): address, reason, since,
+      until, paged, with **Unblock** and **Block an address**. Both are audited (`email.suppressions.update`, with
+      `meta.change` `block` or `unblock`) with the entry's id, never the address. The Brevo card shows the webhook
+      address and whether an event arrived in the last 30 days.
+    - **29.6 What plugins see.** No new capability ([0008](0008-one-capabilities-declaration.md)). `sendEmail` resolves
+      to `{ sent: string[], suppressed: string[] }` (`SendEmailResult` in the SDK), so a plugin knows a mail did not
+      go; it never throws for a blocked address. `notify` marks a planned message to a blocked address `skipped` with
+      the error `suppressed`. Plugins get no bounce events and not the list itself; an untrusted plugin's
+      `email.toAdmins` resolves to counts only (`{ sent, suppressed }` as numbers).
+    - **29.7 Personal data** ([0018](0018-privacy-and-the-european-market.md)). The list is registered with
+      `registerPersonalData` (key `email-suppressions`): found and exported with the address, and erased with it.
+      Erasing it means mail may reach that address again; the Personal data screen's label for the kind says so. The
+      retention kind `email-suppressions` keeps an entry 365 days by default, at least 30, counted from the last event.
+      The webhook's body is never stored.
+    - **29.8 No `List-Unsubscribe` for now.** Everything SHADE sends is transactional: a reset, a form submission, a
+      booking reminder that goes with the booking (point 25). The bulk-mail rules for one-click unsubscribe (RFC 8058)
+      apply to marketing mail. The roadmap's newsletter (item 8) adds the headers and its own unsubscribe list when it is
+      built; it can add `unsubscribed` as a fifth reason here.
 
 ## Rejected alternatives
 - **Capabilities as plugins** (old 0012's "services as plugins"), or **a plugin depending on another plugin for
@@ -517,6 +609,8 @@ parameters in [0008](0008-one-capabilities-declaration.md).
   on it.
 - **A `services` list in the manifest beside the capabilities** (how foundation services were named): two lists for one
   question, "what does this plugin need". Needing email or payments is a capability.
+- **A `source` argument naming the plugin** for payments, calendars and email: the plugin is the one in the context
+  SHADE gave its code, so it can't name another.
 - **The form builder in core**: the intake is what every client needs safe; how a form looks and is laid out belongs to
   a plugin, rendered the same by every frontend from its data.
 - **Each plugin its own Mollie client and webhook**: commerce had one; it was removed for the payments capability.
@@ -536,6 +630,10 @@ parameters in [0008](0008-one-capabilities-declaration.md).
   decision; relaxing it later means a new forms action admins can put in a custom role, still outside plugins' grants.
 - **Redis as the store of dead letters or delivery logs**: they must survive and be exported
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
+- **A dead-letter list of its own** for jobs past their retries: a failed job shows where it belongs (a failed form
+  delivery on the Form submissions screen) and on its plugin's health card.
+- **Private files on the media drivers**: they serve what they hold, so a private file would be one guessed address
+  away from anyone.
 - **Processes for untrusted plugins**: long-running code needs the trust of the process.
 - **Thread tasks as named module files** (`new URL('./task.ts', import.meta.url)`): a server package is one bundled
   `plugin.mjs` (`shade-plugin build`), so no other file is there to start; the manifest's functions are, in the
@@ -543,31 +641,65 @@ parameters in [0008](0008-one-capabilities-declaration.md).
   website editor's checker inside core.
 - **Running schedules or processes on the admin container role when no worker runs**: nothing is live, so no fallback
   is needed; the template always has a worker, and the admin says clearly when none answers.
-- **Building capabilities ahead of their first user**.
+- **Building capabilities ahead of their first user** (point 28 was built ahead by choice).
+- **Plugins calling each other's functions** (point 27): it ties their versions together and lets one run the other's
+  code with its own rights.
+- **Listening to SHADE's own webhooks over the network** (point 27): it leaves the instance and comes back, and needs an
+  address and a secret for something that never left the server.
+- **Listeners inside the change's transaction** (point 27): a slow or failing listener would hold up or undo the
+  sender's change.
+- **Letting trusted plugins open sockets themselves** (point 28): it works, but bypasses the address rules, the consent
+  screen and every limit; reviewing each plugin's network code by hand doesn't scale.
+- **Raising `pluginFetch`'s timeout and size** (point 28): a stream is not a long call; it needs reconnecting,
+  backpressure and per-message limits that a single call has no place for.
+- **Opening connections in a thread task** (point 28): a thread task runs at most a minute and is terminated when it
+  returns; a connection needs a home that lasts and is restarted, which is what a process is. The connections reuse
+  the process threads' machinery, which thread tasks already share.
+- **Connections in routes** (point 28): a route answers a request in seconds; a connection held by a route would die
+  with the container role's request handling and multiply per container.
+- **Node's own `WebSocket`** (point 28): it connects by host name, so a second lookup would sit between the address
+  check and the connection. **Writing our own WebSocket protocol code**: `ws` was approved on 11 November 2026
+  instead.
+- **A bounce mailbox read over IMAP** (point 29): it needs a second set of credentials, a Return-Path SHADE controls
+  (many SMTP relays rewrite it), and parsing bounce reports that differ per host. Much code for SMTP users who mostly
+  send little; admins block such addresses by hand.
+- **Trusting the bounce webhook's body** (point 29): anyone who finds the address could block a customer's mail.
+  Confirming with the provider, as payments do, makes a forged event do nothing.
+- **Polling Brevo only, no webhook** (point 29): simpler and nothing public, but a reminder could still go out within
+  the hour. The schedule stays as the backstop.
+- **Confirming each soft bounce with its own call** (point 29): Brevo's events endpoint allows 300 requests an hour on
+  the general plans; one query an hour confirms them together.
+- **Keeping a hash of erased addresses** (point 29): it keeps suppressions after an erase, but it is pseudonymous
+  personal data, and [0018](0018-privacy-and-the-european-market.md) chose plain deletion.
+- **Throwing for a blocked address** (point 29): every caller wraps `sendEmail` in `try/catch` and goes on; a thrown
+  error would look like an outage. A result says what happened.
+- **Blocking link mail too** (point 29): a person locked out because their mailbox was full once is worse than one more
+  bounce.
 
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A job lost between a change and the queue (Redis down, a worker gone) | The job is written in the change's transaction (`queue_outbox`); the relay sends it again after an hour when it is not done; a claimed job not acked comes back after a minute | `queue.test.ts`: "writes a job only when its change commits", "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `consumer.test.ts`: "runs each job once, acks it and says it is done" |
-| A plugin given a form submission twice, or a failing one hammered | A delivery is claimed with a conditional update before each try, so a job given twice delivers once; retries wait 1, 2, 4 and 8 minutes, then stop | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try"; `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
-| A forged webhook marking an order paid | The webhook only names a payment; SHADE fetches it from the provider | `providers/mollie.test.ts`: "reads the payment id from a webhook, and nothing else"; `payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself" |
+| A job lost between a change and the queue (Redis down, a worker gone) | The job is written in the change's transaction (`queue_outbox`); the relay sends it again after an hour when it is not done; a claimed job not acked comes back after a minute | `shade/test/features/queue/server/queue.test.ts`: "writes a job only when its change commits", "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `shade/test/kernel/queue/consumer.test.ts`: "runs each job once, acks it and says it is done" |
+| A plugin given a form submission twice, or a failing one hammered | A delivery is claimed with a conditional update before each try, so a job given twice delivers once; retries wait 1, 2, 4 and 8 minutes, then stop | `shade/test/features/forms/server/deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try"; `consumer.test.ts`: "tries a failing job again after 1, 2, 4… times the backoff, then gives it up with its last error" |
+| A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
+| A forged webhook marking an order paid | The webhook only names a payment; SHADE fetches it from the provider | `shade/test/features/payments/server/providers/mollie.test.ts`: "reads the payment id from a webhook, and nothing else"; `shade/test/features/payments/server/payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself" |
 | A payment of a lower amount counting as paid | A differing amount or currency counts as failed | `payments.test.ts`: "counts a payment of the wrong amount as failed" |
-| A double charge on a retried checkout | One payment per idempotency key, also at the same moment | `payments.test.ts`: "starts a checkout once per idempotency key, with the webhook address", "gives two checkouts with the same key at the same moment one payment"; `providers/mollie.test.ts`: "creates a payment with an idempotency key and returns its checkout" |
+| A double charge on a retried checkout | One payment per idempotency key, also at the same moment | `payments.test.ts`: "starts a checkout once per idempotency key, with the webhook address", "gives two checkouts with the same key at the same moment one payment"; `mollie.test.ts`: "creates a payment with an idempotency key and returns its checkout" |
 | Refunding more than was paid, or twice | At most what is left; concurrent refunds recorded | `payments.test.ts`: "refunds at most what was paid", "records refunds made at the same moment, and refuses what is no longer left", "keeps a refund Mollie made even when recording it failed, and never refunds it twice" |
 | A payment handler running as nobody, or as the admin who switched the plugin on | `asPlugin` | `payments.test.ts`: "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
 | A lost status when a plugin's handler fails | It runs again on the next webhook | `payments.test.ts`: "retries a failed plugin handler on the next webhook" |
-| Payments or email switched off under a plugin that needs them | The provider registry refuses | `payments.test.ts`: "keeps the key while a plugin that takes payments is on …"; `email.test.ts`: "refuses to switch email off while user accounts or a plugin need it …"; `registry.test.ts`: "says what still needs a provider: …" |
+| Payments or email switched off under a plugin that needs them | The provider registry refuses | `payments.test.ts`: "keeps the key while a plugin that takes payments is on …"; `shade/test/features/email/server/email.test.ts`: "refuses to switch email off while user accounts or a plugin need it …"; `shade/test/features/providers/server/registry.test.ts`: "says what still needs a provider: …" |
 | A sign-in or reset link kept in the email log | Such emails are never kept | `email.test.ts`: "never keeps an email with a sign-in or reset link, not even to try again" |
 | An email lost while the provider is down | Kept and tried again, then given up | `email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
-| The last slot taken twice | `reserveSlot` locks the calendar row | `calendars.test.ts`: "never overbooks the last place, however many ask at once" |
-| A plugin reaching another plugin's calendar | Calendars are per plugin | `calendars.test.ts`: "keeps a plugin to its own calendar and bookings, and writes in its transaction" |
-| Bots or forged fields in a form | Published forms only, each field checked; honeypot and fill time | `forms.test.ts`: "refuses missing and wrong values, and unpublished forms; drops bots quietly" |
+| The last slot taken twice | `reserveSlot` locks the calendar row | `shade/test/features/calendars/server/calendars.test.ts`: "never overbooks the last place, however many ask at once" |
+| A plugin reaching another plugin's calendar | Calendars are per plugin, the plugin from its context | `calendars.test.ts`: "keeps a plugin to its own calendars and bookings, and writes in its transaction" |
+| Bots or forged fields in a form | Published forms only, each field checked; honeypot and fill time | `shade/test/features/forms/server/forms.test.ts`: "refuses missing and wrong values, and unpublished forms; drops bots quietly" |
 | A CSV export running formulas in a spreadsheet | Formula-like values defused | `forms.test.ts`: "lists, exports and deletes submissions for editors only" |
 | A plugin reading submissions it was never given | Only connected forms; connecting is an admin's, never a plugin's | `deliveries.test.ts`: "sends a plugin nothing of a form that is not connected to it", "connects only a plugin that can receive submissions, only by an admin, never a plugin itself" |
-| A team member who isn't an admin sending submissions to a plugin | `plugins.manage` for connecting and resending | `deliveries.test.ts`: "leaves connecting, disconnecting and sending again to admins, not to editors who may change forms"; e2e `forms.spec.ts`: "shows an editor which plugins receive a form, …" |
+| A team member who isn't an admin sending submissions to a plugin | `plugins.manage` for connecting and resending | `deliveries.test.ts`: "leaves connecting, disconnecting and sending again to admins, not to editors who may change forms"; e2e `shade/e2e/tests/forms.spec.ts`: "shows an editor which plugins receive a form, …" |
 | A plugin losing a submission, or receiving one twice | Stored first; a failed delivery resent once, claimed by a conditional update | `deliveries.test.ts`: "keeps the submission when the handler fails, …", "sends again only what failed: …", "delivers once when two people send a failed submission again at the same time", "delivers once when two resends of a failed submission race, …" |
 | A slow plugin holding up the visitor's answer | Delivery in the background, 10 seconds per handler | `deliveries.test.ts`: "answers the visitor before any plugin, and records a handler that never answers as failed after its timeout" |
-| A reinstalled plugin still receiving old forms | Uninstall forgets connections and failed deliveries | `deliveries.test.ts`: "forgets a plugin's connections when it is uninstalled: …" |
+| A reinstalled plugin still receiving old forms | Uninstall forgets connections and failed deliveries | `deliveries.test.ts`: "forgets a plugin’s connections when it is uninstalled: …" |
 | A submission handler with more than the plugin's grants | It runs as the plugin's own actor | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself, with its fields" |
 | An untrusted plugin reaching another's kv or hosts it was not given | Its own store, its own hosts over https, never an address inside the server's network | `apps/api/test/sandbox/host.test.ts`: "runs the plugin, with its own storage and the editor who called", "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https"; `apps/api/test/sandbox/bridge.test.ts`: "refuses a declared host whose DNS answer points inside, in IPv4 or IPv6, mapped forms included", "follows redirects itself, checking every hop: an internal or undeclared host, or http, is refused" |
 | A trusted plugin's outgoing calls going where it did not declare, or into the server's network | `pluginFetch`: its declared hosts or a setting's origin, https, public addresses only, redirects checked, 10 seconds and 5 MB | `shade/test/features/plugin-manager/server/network.test.ts`: "refuses an undeclared host, http and another port, counted for the plugin", "refuses internal IPv4 and IPv6 addresses, mapped, decimal and octal forms, and a DNS answer pointing inside", "gives up on an answer over 5 MB or after 10 seconds, without counting a refusal" |
@@ -575,67 +707,142 @@ parameters in [0008](0008-one-capabilities-declaration.md).
 | A plugin using kv it was not given, or past the quotas it was given | Every call checks the capability first (refusals counted for the plugin); a new key only under a lock per plugin, in the write's transaction | `kv.test.ts`: "checks the kv capability on every call, for both kinds of plugin", "keeps to its quota", "counts atomically under concurrent increments"; `host.test.ts`: "gives an untrusted plugin kv.increment only with the kv capability, atomically" |
 | A user's keys kept after they asked to be forgotten or deleted their account | kv's privacy entry: found and erased with the person, deleted with the account | `kv.test.ts`: "exports and erases a user's keys with the user account"; `shade/test/features/users/server/users.test.ts`: "lets users delete their own account, audited; a stale session needs the password" |
 | A schedule running twice at once on two replicas | One worker per due time and a Redis lease per run (the `Scheduler`) | `shade/test/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
-| A schedule run twice, or not at all, on a night the clocks change | `croner` 11.0.0 works out the next run time in the schedule's time zone through `Intl`; a time that occurs twice runs once, a time that doesn't exist runs at the jump | `shade/test/kernel/schedules/cron.test.ts`: "finds the next run in Europe/Amsterdam across both clock changes, once each"; `shade/test/kernel/schedules/scheduler.test.ts`: "runs once on the night the clocks go back, and at the jump on the night they go forward", "runs a cron schedule once per due time across workers, in its time zone" |
+| A schedule run twice, or not at all, on a night the clocks change | `croner` 11.0.0 works out the next run time in the schedule's time zone through `Intl`; a time that occurs twice runs once, a time that doesn't exist runs at the jump | `shade/test/kernel/schedules/cron.test.ts`: "finds the next run in Europe/Amsterdam across both clock changes, once each"; `scheduler.test.ts`: "runs once on the night the clocks go back, and at the jump on the night they go forward", "runs a cron schedule once per due time across workers, in its time zone" |
 | A cron expression read differently than its author meant (seconds, an alias, another dialect's extension) | Five fields only; anything else refused when the plugin loads | `cron.test.ts`: "refuses six fields, seconds and unknown names"; `shade/test/kernel/plugins/loader.test.ts`: "loads a cron schedule with its time zone, and refuses one it cannot read when the plugin loads (decision 0010 point 17)" |
-| A user's, a team member's or a token's answer kept by a cache on the way, and served to someone else | `cache` only on public `GET` routes, refused at load and in a sandbox package; `no-store` on every other answer, set by SHADE after the handler, whatever it sent | `apps/api/src/routes/plugin-routes.test.ts`: "sets the declared cache headers on public GET routes only, and no-store on user and session routes", "never caches an error, an answer other than 200, an answer that sets a cookie, or a route that is not GET", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `apps/api/src/routes/plugin-user-routes.test.ts`: "never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)"; `shade/test/kernel/plugins/loader.test.ts`: "takes a cache on public GET routes only, never on user, session or token routes, and at most a day (decision 0010 point 22)"; `shade/test/features/plugin-manager/shared/untrusted.test.ts`: "takes a cache on public GET routes only, as a trusted plugin's route, and at most a day" |
-| A plugin's SVG running script on SHADE's origin | SHADE's policy on every SVG answer (no script, `sandbox`) and `nosniff` on every answer, replacing the plugin's own | `plugin-routes.test.ts`: "serves a plugin's SVG with a CSP that runs no script"; e2e `plugins-untrusted.spec.ts`: "serves an untrusted plugin's SVG with its declared cache and a policy that runs no script" |
-| A plugin failing while it says it is healthy, or hanging so it says nothing | Health measured by core from what it observes; a `health` check that gives no answer in time counts as unhealthy | `shade/test/features/plugin-manager/server/health.test.ts`: "builds a plugin's health from its processes, schedules, dead letters, route and sandbox errors and failed webhooks, for trusted and untrusted plugins alike", "counts a health check that gives no answer within its time limit as unhealthy", "raises the plugin-health alert once a plugin has been unhealthy for 10 minutes, once per stretch"; `shade/test/kernel/schedules/scheduler.test.ts`: "says how each run ended, for the plugin's health, and not the due times it skipped" |
-| A process escaping its memory limit, or restarting forever | Worker thread limits of at least 64 MB, the worker's memory budget, maximum restarts, backoff | `shade/test/kernel/plugins/loader.test.ts`: "refuses a process with less than 64 MB, and gives one without memoryMb 64"; `apps/api/test/threads/thread-factory.test.ts`: "gives a process its heap limit, its plugin and process, and no environment", "says a process that runs out of memory ran out of memory, and keeps a thrown error's message"; `shade/test/kernel/processes/supervisor.test.ts`: "refuses to start a process beyond the worker's memory budget, with the reason as its status", "marks a process failed after its maximum restarts and starts it no more until an admin restarts it", "restarts a crashed process with exponential backoff and records backoff between starts"; `shade/kernel/processes/backoff.test.ts`: "waits 1, 2, 4 … seconds, capped at five minutes, with at most 20 % jitter" |
+| A user's, a team member's or a token's answer kept by a cache on the way, and served to someone else | `cache` only on public `GET` routes, refused at load and in a sandbox package; `no-store` on every other answer, set by SHADE after the handler, whatever it sent | `apps/api/test/http/plugin-answers.test.ts`: "sets the declared cache headers on public GET routes only, and no-store on user and session routes", "never caches an error, an answer other than 200, an answer that sets a cookie, or a route that is not GET", "gives an untrusted plugin's routes the same headers: its cache on public GET routes, the SVG policy, and none of its own"; `apps/api/test/http/controllers/plugins.user-routes.test.ts`: "never lets a user or token route be cached, even with a cache that got past the loader and headers of its own (decision 0010 point 22)"; `loader.test.ts`: "takes a cache on public GET routes only, never on user, session or token routes, and at most a day (decision 0010 point 22)"; `shade/test/features/plugin-manager/shared/untrusted.test.ts`: "takes a cache on public GET routes only, as a trusted plugin's route, and at most a day" |
+| A plugin's SVG running script on SHADE's origin | SHADE's policy on every SVG answer (no script, `sandbox`) and `nosniff` on every answer, replacing the plugin's own | `plugin-answers.test.ts`: "serves a plugin's SVG with a CSP that runs no script"; e2e `shade/e2e/tests/plugins-untrusted.spec.ts`: "serves an untrusted plugin's SVG with its declared cache and a policy that runs no script" |
+| A plugin failing while it says it is healthy, or hanging so it says nothing | Health measured by core from what it observes; a `health` check that gives no answer in time counts as unhealthy | `shade/test/features/plugin-manager/server/health.test.ts`: "builds a plugin's health from its processes, schedules, dead letters, route and sandbox errors and failed webhooks, for trusted and untrusted plugins alike", "counts a health check that gives no answer within its time limit as unhealthy", "raises the plugin-health alert once a plugin has been unhealthy for 10 minutes, once per stretch"; `scheduler.test.ts`: "says how each run ended, for the plugin's health, and not the due times it skipped" |
+| A process escaping its memory limit, or restarting forever | Worker thread limits of at least 64 MB, the worker's memory budget, maximum restarts, backoff | `loader.test.ts`: "refuses a process with less than 64 MB, and gives one without memoryMb 64"; `apps/api/test/threads/thread-factory.test.ts`: "gives a process its heap limit, its plugin and process, and no environment", "says a process that runs out of memory ran out of memory, and keeps a thrown error's message"; `shade/test/kernel/processes/supervisor.test.ts`: "refuses to start a process beyond the worker's memory budget, with the reason as its status", "marks a process failed after its maximum restarts and starts it no more until an admin restarts it", "restarts a crashed process with exponential backoff and records backoff between starts"; `shade/test/kernel/backoff.test.ts`: "waits 1, 2, 4 … seconds, capped at five minutes, with at most 20 % jitter" |
 | A process that hangs, or will not stop | A heartbeat every 5 s; three missed and the thread is terminated; a stop waits its stop timeout, then terminates | `supervisor.test.ts`: "terminates a process whose heartbeat stops for 15 seconds, and counts it as a crash", "stops gracefully: aborts the signal, waits the stop timeout, then terminates"; `thread-factory.test.ts`: "carries ready and heartbeats, posts stop to end it gracefully, and terminates one that ignores it" |
 | A singleton process running twice | A Redis lease, renewed while it runs; a lost renewal stops it at once | `supervisor.test.ts`: "runs a singleton process on one worker only", "starts it on another worker once the first one's lease expires", "lets a new worker wait while the old one still holds the lease (blue-green), and take over when it releases", "stops a singleton at once when its lease is lost" |
 | A process doing more than its plugin's grants, or running as an admin | Its thread makes the plugin's own actor, with exactly its `uses` | `apps/api/test/threads/process-thread.test.ts`: "runs a trusted plugin's process as the plugin's own actor until it is stopped, then ends with code 0" |
-| An untrusted plugin keeping work running | `processes` is not a part an untrusted plugin may have, and `process` is for trusted plugins only | `shade/test/kernel/plugins/loader.test.ts`: "refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)"; `shade/test/features/plugin-manager/server/capabilities.test.ts`: "installs readme-cards untrusted with its process capability skipped, and its routes working" |
+| An untrusted plugin keeping work running | `processes` is not a part an untrusted plugin may have, and `process` is for trusted plugins only | `loader.test.ts`: "refuses processes in an untrusted plugin, as a part and as a capability (decision 0010 point 16)"; `shade/test/features/plugin-manager/server/capabilities.test.ts`: "installs readme-cards untrusted with its process capability skipped, and its routes working" |
+| A process that keeps failing without anyone noticing | Its state, restarts and last error on the Plugins page, each crash in the error log, an admin's Restart | `apps/api/test/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope", "runs a plugin's processes as its switch, its capability and an admin's Restart say, following the plugins message"; e2e `shade/e2e/tests/plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one" |
 | An untrusted plugin running code in a thread of the API | `threadTasks` is refused for untrusted plugins when they load, is no part an untrusted plugin may have, and the thread only imports the entries of the trusted plugins the API loaded at start | `shade/test/kernel/plugins/thread-tasks.test.ts`: "are for trusted plugins only: a record of functions under short names"; `apps/api/test/threads/task-thread.test.ts`: "answers with why it failed: the task threw, the manifest has no such task, the plugin isn't one the API loaded" |
 | A plugin running another plugin's thread task, or naming itself another plugin | The plugin is the one core made the context for (`pluginOfContext`), never `ctx.plugin`, and only its own manifest's tasks are found | `thread-tasks.test.ts`: "throws for a call that can't be right: no plugin's context, a task the manifest lacks, a budget out of range" |
 | A thread task holding up the API, running forever or eating its memory | A worker thread per run, terminated past its time budget (at most 60 s) and stopped at its heap limit (at most 512 MB); at most two at once per process, a waiting run timing out within its own budget | `apps/api/test/threads/task-threads.test.ts`: "stops a thread past its budget, and says so", "says a run failed when the task failed, the thread threw, ended without an answer, ran out of memory, or the input can't cross", "runs at most maxThreads at once; …" |
 | A thread task reading SHADE's secrets from its environment, or acting through SHADE's services | The thread gets an empty environment, no database, no context and no Redis | `task-threads.test.ts`: "gives the thread its plugin, task, input and heap limit, and no environment, and gives back what it answers" |
-| A process that keeps failing without anyone noticing | Its state, restarts and last error on the Plugins page, each crash in the error log, an admin's Restart | `apps/api/test/bootstrap/processes.test.ts`: "records a crash in the error log as the plugin's, with the process as its scope", "runs a plugin's processes as its switch, its capability and an admin's Restart say, following the plugins message"; e2e `plugins-processes.spec.ts`: "shows an admin a plugin's processes with their state, restarts and last error, and restarts a failed one" |
 | A webhook sent to an internal address | Only public addresses, over https, no redirects (`postWebhook`); an address an admin enters is checked again at each try | `shade/test/features/webhooks/server/webhooks.test.ts`: "never sends into the server's own network" |
-| A forged or replayed webhook to a client's system | Each request signed with the address's own secret, over its id, timestamp and body (Standard Webhooks); the secret is sealed and shown once | `signing.test.ts`: "signs as the spec's example does", "gives each try its id, its own timestamp and the signature of both with the body"; `webhooks.test.ts`: "gives a new address its secret once, keeps it sealed, and audits changes", "sends a plugin's event with its change to the addresses that take it, signed, once delivered" |
-| An event stream leaking another user's events | Each stream opens only after its route ran for that caller (rate limit, auth, handler); an update carries no data, only "ask again", so what the page sees is the route's answer to that caller | `apps/api/src/routes/plugin-live.test.ts`: "streams a topic's updates to whoever may read the route, after the route ran, and only that topic's", "opens no stream for a call the route refuses, nor for one a user route doesn't let in" |
-| Open streams used to tie up the API | Each stream counts against its route's rate limit, ends after five minutes, and one address keeps at most ten open per container | `plugin-live.test.ts`: "answers as usual while the optional live capability is off, and keeps how many streams one address opens in check" |
-| A plugin's private file (an invoice) reached by someone who should not see it | Kept in Postgres, never served by SHADE; a plugin reaches only its own files, from the context SHADE gave its code, and serves them through its own routes after its own check | `shade/test/features/files/server/files.test.ts`: "keeps a plugin's files, replaces one by its key, lists them by prefix, and gives each plugin only its own", "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total"; `shade-plugin-commerce` `server/service.test.ts`: "makes an invoice when an order is paid…" (the download needs `commerce.orders.read`) |
+| A forged or replayed webhook to a client's system | Each request signed with the address's own secret, over its id, timestamp and body (Standard Webhooks); the secret is sealed and shown once | `shade/test/features/webhooks/server/signing.test.ts`: "signs as the spec's example does", "gives each try its id, its own timestamp and the signature of both with the body"; `webhooks.test.ts`: "gives a new address its secret once, keeps it sealed, and audits changes", "sends a plugin's event with its change to the addresses that take it, signed, once delivered" |
+| An event stream leaking another user's events | Each stream opens only after its route ran for that caller (rate limit, auth, handler); an update carries no data, only "ask again", so what the page sees is the route's answer to that caller | `apps/api/test/http/live.test.ts`: "streams a topic's updates to whoever may read the route, after the route ran, and only that topic's", "opens no stream for a call the route refuses, nor for one a user route doesn't let in" |
+| Open streams used to tie up the API | Each stream counts against its route's rate limit, ends after five minutes, and one address keeps at most ten open per container | `live.test.ts`: "answers as usual while the optional live capability is off, and keeps how many streams one address opens in check" |
+| A plugin's private file (an invoice) reached by someone who should not see it | Kept in Postgres, never served by SHADE; a plugin reaches only its own files, from the context SHADE gave its code, and serves them through its own routes after its own check | `shade/test/features/files/server/files.test.ts`: "keeps a plugin's files, replaces one by its key, lists them by prefix, and gives each plugin only its own", "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total"; `shade-plugin-commerce` `test/server/invoices.test.ts`: "makes an invoice when an order is paid, numbered without gaps, …" (the download needs `commerce.orders.read`) |
 | A plugin filling the database with files | At most 25 MB a file and the declared `maxBytes` together, checked under a lock per plugin so writes at the same moment can't pass it | `files.test.ts`: "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total" |
 | A reminder sent twice, or after it was called off or its plugin switched off | Each notification is claimed before it is sent, by its job or a test's run; calling it off takes its job back, and a call-off and a plugin that is off are checked when it is due | `shade/test/features/notify/server/notify.test.ts`: "sends at once, or keeps it for its time, moves it by its key, and sends it once when due", "calls one off by its key, plans nothing when its change rolls back, and skips one whose plugin is off when due" |
 | A plugin sending messages it may not, or another plugin's | Only from the plugin's own context with the `notify` capability; keys are the plugin's own | `notify.test.ts`: "refuses a plugin without the capability, core's own contexts, a planned one without a key, and odd messages" |
-| A job that ran out of tries lost when Redis restarts | Recorded in Postgres where it belongs (a failed form delivery), before the job leaves the queue | `deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
+| A listener seeing a change that rolled back (point 27) | Its job is written in the sender's transaction | `shade/test/features/webhooks/server/events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
+| A listener acting with the sender's rights (point 27) | It runs as its own actor (`asPlugin`) and gets only the event | `events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
+| A listener that is off still acting (point 27) | It is checked when its job runs: off or without the capability, nothing happens | `events.test.ts`: "is quiet while the listener is off, and in the error log as the listener's after its last try" |
+| An untrusted plugin listening, or a plugin hearing what its consent doesn't list (point 27) | `on` is refused for untrusted plugins and without the `events` capability, whose lines are the events | `events.test.ts`: "refuses a listener of its own events, one without the capability, and odd listeners" |
+| A plugin reaching an internal service (cloud metadata, the database) through a connection (point 28) | The same address checks and pinning as `pluginFetch`; no redirect on upgrade | `shade/test/kernel/connections.test.ts` (refusals, internal and mixed answers, a literal address); `apps/api/test/threads/websocket-client.test.ts` (the connection goes to the checked address) |
+| A plugin connecting somewhere the admin never agreed to (point 28) | Hosts and protocols declared and shown on the consent screen; undeclared refused | `shade/test/features/plugin-manager/server/connections.test.ts` |
+| A feed flooding the worker's memory (point 28) | 1 MB per message, backpressure, idle timeout, the process's heap limit | `websocket-client.test.ts` (too large, too slow, idle, the hold reaching the socket); `shade/test/kernel/connections.test.ts` (a stream) |
+| A plugin holding many connections (point 28) | At most 8 per plugin per worker | `websocket-client.test.ts` (local and shared counts) |
+| A token sent to the wrong host after a redirect (point 28) | No redirects on upgrade; credentials only to their origin | `websocket-client.test.ts` (an upgrade) and `shade/test/kernel/connections.test.ts` (a stream), each answered with a redirect |
+| A forged bounce webhook blocking someone's mail (point 29) | The body is only a hint; SHADE asks Brevo with its own key and drops what Brevo does not confirm | `shade/test/features/email/server/events.test.ts` |
+| The bounce webhook's address guessed or replayed in bulk (point 29) | A random token per instance, sealed; its own rate limit; a wrong token answers 404 | `shade/test/features/email/server/events.test.ts`; the access sweep (`apps/api/test/sweep/access-table.ts`); e2e `shade/e2e/tests/email-bounces.spec.ts` |
+| A plugin learning who bounced (point 29) | Plugins see only their own send result; no events, no list | `shade/test/features/email/server/suppressions.test.ts` (the result); nothing else is exported to plugins |
+| Personal data in the webhook's body or the provider's diagnostic kept (point 29) | Only kind, address and message id read; only a short code kept; the body never stored | `shade/test/features/email/server/events.test.ts`, `suppressions.test.ts` |
+| A blocked address kept forever (point 29) | Retention kind `email-suppressions`; found, exported and erased with the address | `suppressions.test.ts` |
+| A team member locked out by a stale block (point 29) | Link mail always goes and lifts `hard` and `soft`; admins can unblock | `suppressions.test.ts` |
+| The business silently missing form submissions (point 29) | Alert `email-suppressed` for team and form addresses; submissions stay on the Forms screen | `shade/test/features/errors/server/alerts.test.ts`, `suppressions.test.ts` |
+| A mail server's time-out misread as a hard bounce (point 29) | Only `EENVELOPE` with a 5xx `responseCode` counts; connection errors stay retries | `shade/test/features/email/server/drivers/smtp.test.ts` |
 
 ## Consequences
 - Plugins stay small and consistent: one payment integration, one email provider, one form inbox.
 - The providers' interfaces are contracts several plugins rely on; they are in the SDK's contract
-  ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
-- The manifest's `services` key went with the capabilities PR ([0004](0004-the-code-and-the-api.md) point 18): a
-  plugin declares the `email`, `payments` or `users` capability instead, and a manifest with `services` is refused at
-  load. The provider settings are checked in the provider registry (`features/providers`, was
-  `features/capabilities` and `features/services`), fed from the declaration.
-- `nodemailer` is a dependency of every instance; Brevo needs none. Today the client picks either driver on the Email
-  screen; making SMTP the preselected default there is to be built.
-- The plugin-specific notes of old 0006 and old 0012 are documented in shade-docs
-  (`content/3.developers/5.features/6.plugins/3.shop.md` and `2.appointments.md`), not in the plugins' repositories,
-  which hold a README only. Kept here so they are not lost: commerce's checkout locks stock in SKU order and its
-  CONFLICT names what is short; an oversold order is never refunded silently; a pending order is released when its
-  payment fails, is canceled or expires, and a schedule expires unpaid orders; stock never goes below what is reserved;
-  it offers the `commerce.products` data source, four shop blocks, and a cart kept in localStorage that checks out with
-  an Idempotency-Key. Appointments' booking block has a honeypot, a fill-time check and a rate limit.
-- The new capabilities each need their table or Redis use designed when built, with this record's threat rows turned
-  into tests.
-- `croner` 10.0.1 is a dependency of `shade`, pinned exactly, since the cron schedules pull request (22 October 2026).
+  ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). Each new capability and context member (`connections`,
+  `SendEmailResult`, `PluginEvent`) was a direct change of the contract with a release note, as allowed until 0.1.0.
+- A plugin declares the `email`, `payments` or `users` capability instead of a `services` key, and a manifest with
+  `services` is refused at load. The provider settings are checked in the provider registry (`features/providers`),
+  fed from the declaration.
+- `nodemailer` is a dependency of every instance; Brevo needs none. The client picks either driver on the Email screen,
+  SMTP preselected.
+- The plugin-specific notes of old 0006 and old 0012 are documented in shade-docs (`content/3.guide/6.plugins/3.shop.md`
+  and `2.appointments.md`), not in the plugins' repositories, which hold a README only. Kept here so they are not lost:
+  commerce's checkout locks stock in SKU order and its CONFLICT names what is short; an oversold order is never
+  refunded silently; a pending order is released when its payment fails, is cancelled or expires, and a schedule
+  releases expired reservations; stock never goes below what is reserved; it offers a products data source, four
+  starter components for the website editor (product grid, add to cart, cart and checkout, order status), and a cart
+  kept by the shop, the browser keeping only a reference, that checks out with an idempotency key. Appointments'
+  booking has a honeypot, a fill-time check and a rate limit.
+- `croner` 11.0.0 is a dependency of `shade`, pinned exactly.
 - Following the clock-change rule exactly, a schedule that runs every hour or more often pauses for the hour the clocks
   go back, since every time in it occurs twice.
 - A process's thread loads SHADE's server code before the plugin's own: about 30 MB of its heap (measured 23 October
   2026; 32 MB ran out of memory as the thread started). So a process's `memoryMb` is at least 64 and 64 when it gives
-  none (Dimitri, 23 October 2026; the design's 16 was too low to start); the most stays 256, and the worker's
-  `SHADE_PROCESSES_MEMORY_MB` budget stays 192 MB, three processes at the default. A declaration below 64 is refused
-  when the plugin loads and at build, saying so.
+  none (Dimitri, 23 October 2026); the most stays 256, and the worker's `SHADE_PROCESSES_MEMORY_MB` budget stays
+  192 MB, three processes at the default. A declaration below 64 is refused when the plugin loads and at build, saying
+  so.
 - A thread task's run imports the plugin's entry, and with it SHADE's server code, in a fresh thread: slower to start
   than core's accessibility thread was, which imported only `@shadestack/a11y` (a run of the website's check pays it
   on every publish and every draft check). `resourceLimits` caps the V8 heap only, as for processes (point 16); a
   native crash in a thread takes its container down, and the host's restart policy brings it back.
+- The queue's first plugin-facing user was events between plugins (point 27); plugins' own jobs (point 19) follow the
+  same path.
+- Device feeds, price streams and chat services can be integrated by a trusted plugin's process (point 28). `ws` is a
+  dependency of `apps/api`, shared with the visitors' sockets ([0011](0011-visitors-routes-and-groups.md) point 21).
+- An SMTP user gets fewer pointless retries but still reads late bounces in their own mailbox; a Brevo user pastes one
+  more address into Brevo. The docs' email page (shade-docs `content/3.guide/5.services/1.email.md`) explains bounces
+  for both drivers (point 29).
+- `EmailDriver.send` returns a result and `sendEmail` resolves to one: the plugins that call it needed no change
+  (point 29).
 
 ## Revisit when
-- A second provider of any capability is needed (Stripe, another mail API, another channel): write it as a driver.
-- The first plugin needs one of the capabilities to be built: build it with that plugin, and update this record.
+- A second provider of any capability is needed (Stripe, another mail API, another channel): write it as a driver;
+  another mail API brings its own `parseEvent` and `confirmEvent` (point 29).
+- The first plugin needs a side container (`sideContainer`, the one capability of
+  [0008](0008-one-capabilities-declaration.md) still to be built): build it with that plugin, and update this record.
 - Background work outgrows one worker container (several worker containers may run,
   [0002](0002-an-instance-anywhere-docker-runs.md)).
-- The forms plugin is built: move the builder and the built-in `forms` collection to it, and the deliveries onto the
-  queue.
+- The forms plugin is built: move the builder and the built-in `forms` collection to it.
+- Team members' screens need live updates (point 24), or an untrusted plugin needs to listen to events (point 27).
+- A client needs a protocol other than WebSocket or an HTTP stream (point 28).
+- An untrusted plugin needs a feed: then a bounded, pull-based form through the sandbox, not the `connections`
+  capability (point 28).
+- The newsletter is built: `List-Unsubscribe` headers and its own unsubscribe list, perhaps `unsubscribed` as a reason
+  (point 29.8).
+
+## History
+- 20 October 2026: written, consolidating old 0006, old 0012, old 0020, old 0025, the service parts of old 0026, old
+  0034, old 0047 and old 0055, with the capabilities Dimitri chose that day.
+- 21 October 2026: accepted; names revised to the glossary's; the bridge's `kv.*` (point 13), where the scheduler, the
+  process supervisor and the queue consumer live (point 16), cron through `croner` (point 17), the queue consumer
+  (point 19) and health measured by SHADE (point 23) settled.
+- 21 October 2026: paths and names updated for naming pull requests 2 to 4; the manifest's `services` key went with
+  the capabilities pull request ([0004](0004-the-code-and-the-api.md) point 18).
+- 22 October 2026: schedules run on the worker container role through the `Scheduler` on a Redis lease (point 14).
+- 22 October 2026: cron schedules built, with `croner` 10.0.1 (point 17).
+- 22 October 2026: kv built for both kinds of plugin (points 13 and 18).
+- 22 October 2026: the team and users rename; the visitor API became the user API, `/api/v1/user/*` (points 6, 9
+  and 10).
+- 23 October 2026: cache headers and the SVG policy built for every plugin route (point 22).
+- 23 October 2026: processes built; `memoryMb` at least 64 (point 16).
+- 23 October 2026: trusted plugins call out through `pluginFetch` ([0008](0008-one-capabilities-declaration.md)
+  point 3).
+- 23 October 2026: health per plugin built (point 23).
+- 24 October 2026: scheduling renamed calendars (point 8).
+- 31 October 2026: the queue built for core's work, form deliveries first, without a dead-letter list (points 10 and
+  19).
+- 31 October 2026: outgoing signed webhooks built, the shop's order events first (point 20).
+- 31 October 2026: live updates built for visitors, the shop's order status first (point 24).
+- 31 October 2026: private files built in Postgres, not on the media drivers, the shop's invoices first; email takes
+  attachments (points 7, 11 and 21).
+- 31 October 2026: notifications built, the booking reminders first (point 25).
+- 3 November 2026: payments, calendars and email take the plugin from its context instead of a `source`; calendars
+  need the `calendars` capability (points 6 to 8).
+- 4 November 2026: which capabilities untrusted plugins may have, stated per capability; `live` and `notify` open to
+  untrusted plugins (point 5; [0008](0008-one-capabilities-declaration.md) point 12).
+- 4 November 2026: jobs get a time and a key, plugins get jobs of their own, and email's retries and planned
+  notifications become jobs (points 7, 19 and 25; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+  point 8).
+- 4 November 2026: events between plugins accepted and built (point 27; was 0025).
+- 5 November 2026: `croner` pinned to 11.0.0, was 10.0.1 (point 17).
+- 7 November 2026: thread tasks, replacing core's own accessibility thread (point 26).
+- 11 November 2026: long-lived connections for processes accepted and built (point 28; was 0030).
+- 11 November 2026: two-way connections with visitors under the `live` capability (point 24;
+  [0011](0011-visitors-routes-and-groups.md) point 21).
+- 11 November 2026: bounces and complaints accepted and built; `sendEmail` resolves to a result (points 7 and 29; was
+  0043).
+- 12 November 2026: a WebSocket's held messages pause its socket (point 28.3).
+- 13 November 2026: 0025, 0030 and 0043 folded in (points 27 to 29); statuses and paths checked against the code.

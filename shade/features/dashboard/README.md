@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-What the dashboard's modules and layouts are (decision 0038): a list of modules, each with a size and settings, an
+What the dashboard's modules and layouts are (decision 0009 point 22): a list of modules, each with a size and settings, an
 instance default that admins set and a layout of each team member on top of it.
 
 ## Code

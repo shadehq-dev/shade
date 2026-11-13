@@ -23,7 +23,7 @@ export interface ProcessStatusView {
   startedAt: string | null
   /** Beside the status: "standby on <holder>" for a singleton another worker runs, "lease lost: …". */
   note: string | null
-  /** Its long-lived connections and their states (decision 0030 point 4). */
+  /** Its long-lived connections and their states (decision 0010 point 28.4). */
   connections: ConnectionStatus[]
   updatedAt: string
   /** Its worker wrote or touched the row in the last few minutes: false for a worker that is gone. */

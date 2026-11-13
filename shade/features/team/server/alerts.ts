@@ -37,7 +37,7 @@ setTeamPeople({
   accountIdOf: async (db, email) => (await db.select({ id: teamMembers.id }).from(teamMembers).where(eq(sql`lower(${teamMembers.email})`, email)))[0]?.id ?? null
 })
 
-// The team's own addresses (decision 0043 point 3): when one is blocked, the email-suppressed alert names the member.
+// The team's own addresses (decision 0010 point 29.3): when one is blocked, the email-suppressed alert names the member.
 registerAddressWatcher('team', async (db, addresses) => (await db.select({ email: teamMembers.email, name: teamMembers.name }).from(teamMembers)
   .where(inArray(sql`lower(${teamMembers.email})`, [...addresses])))
   .map(member => ({ address: member.email.toLowerCase(), label: `the team member ${member.name}` })))

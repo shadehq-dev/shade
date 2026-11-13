@@ -3,7 +3,7 @@ import { setUpEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * Bounces and complaints (decision 0043): an admin blocks an address by hand and unblocks it on the Email screen; a
+ * Bounces and complaints (decision 0010 point 29): an admin blocks an address by hand and unblocks it on the Email screen; a
  * mail to a blocked address is logged as blocked and not sent; choosing Brevo shows the webhook address once, and the
  * webhook refuses a wrong token.
  */

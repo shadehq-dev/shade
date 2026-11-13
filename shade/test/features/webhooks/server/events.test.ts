@@ -14,7 +14,7 @@ import { EVENT_RETRIES, type PluginEvent } from '../../../../features/webhooks/s
 import { sendWebhookEvent } from '../../../../features/webhooks/server/webhooks.ts'
 
 /*
- * Events between plugins (decision 0025): a plugin's declared webhook events reach the plugins that listen (`on`, the
+ * Events between plugins (decision 0010 point 27): a plugin's declared webhook events reach the plugins that listen (`on`, the
  * `events` capability) through the queue, after the sender's change commits, as each listener's own actor.
  */
 
@@ -41,7 +41,7 @@ const points = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('events between plugins (decision 0025)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('events between plugins (decision 0010 point 27)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

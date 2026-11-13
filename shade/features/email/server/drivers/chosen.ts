@@ -14,7 +14,7 @@ import type { EmailDriver } from './types.ts'
 
 export const PROVIDER = 'email'
 
-/** Where Brevo's webhook token is kept, sealed with the vault, beside the API key (decision 0043). */
+/** Where Brevo's webhook token is kept, sealed with the vault, beside the API key (decision 0010 point 29). */
 export const WEBHOOK_SECRET = 'brevoWebhookToken'
 
 /** The stored settings and which secrets exist. */

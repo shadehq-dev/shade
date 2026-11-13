@@ -318,7 +318,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(exported).toEqual({ plugin: 'weather', version: '1.0.0', data: { last: { temp: 12 }, lastCity: 'Utrecht' } })
   })
 
-  it('gives an untrusted plugin live updates of its routes, and notifications to the admins only (decision 0028)', async () => {
+  it('gives an untrusted plugin live updates of its routes, and notifications to the admins only (decision 0008 point 12)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     const limit = { limit: 60, windowMs: 60_000 }
     // A live topic only on a GET route, from the route's own :params, never cached.

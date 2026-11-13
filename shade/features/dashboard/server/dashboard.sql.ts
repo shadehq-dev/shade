@@ -5,7 +5,7 @@ import { teamMembers } from '../../team/server/index.ts'
 import type { DashboardModule } from '../shared/dashboard.ts'
 
 /**
- * Dashboard layouts (decision 0038): one per team member (`owner_id`), and at most one without an owner, the
+ * Dashboard layouts (decision 0009 point 22): one per team member (`owner_id`), and at most one without an owner, the
  * instance default.
  */
 export const dashboardLayouts = pgTable('dashboard_layouts', {

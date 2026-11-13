@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { judgeSmtp, permanentRefusal } from '../../../../../features/email/server/drivers/smtp.ts'
 
-/* A mail server's answer while sending (decision 0043 point 1): only a 5xx to a recipient is a hard bounce. */
+/* A mail server's answer while sending (decision 0010 point 29.1): only a 5xx to a recipient is a hard bounce. */
 describe('permanentRefusal', () => {
   it('reads a 5xx envelope refusal as a hard bounce, with the refused addresses and the code', () => {
     expect(permanentRefusal({ code: 'EENVELOPE', responseCode: 550, command: 'RCPT TO', rejected: ['Gone@Example.org'] })).toEqual({ addresses: ['gone@example.org'], code: '550' })

@@ -12,7 +12,7 @@ import { DashboardScope, SaveDashboardLayoutInput, type DashboardLayoutView, typ
 import { dashboardLayouts } from './dashboard.sql.ts'
 
 /*
- * Dashboard layouts (decision 0038). Every team member has a layout of their own on top of the instance default that
+ * Dashboard layouts (decision 0009 point 22). Every team member has a layout of their own on top of the instance default that
  * admins set; without either, the admin builds the built-in default from the modules it knows. Modules are named by
  * id only: one whose plugin is off, removed, or that the viewer may not see is left out when it renders, and kept.
  */
@@ -54,7 +54,7 @@ const noSettings = (index: number): ValidationIssue => ({ path: `modules.${index
 /**
  * Checks each module's settings: none on a core module; those of an installed plugin's widget against the widget's
  * fields (the values come back as checked). A module of a plugin that is not installed, or of a widget it no longer
- * has, is kept as it is, so it works again when the plugin does (decision 0038 point 4).
+ * has, is kept as it is, so it works again when the plugin does (decision 0009 point 22.4).
  */
 function checkSettings(modules: DashboardModule[]): { modules: DashboardModule[], issues: ValidationIssue[] } {
   const issues: ValidationIssue[] = []

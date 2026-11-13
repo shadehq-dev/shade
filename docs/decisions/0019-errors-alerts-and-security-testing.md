@@ -70,8 +70,8 @@ through the sandbox's egress, webhooks (queued, 5 retries from 1 minute) and bui
 (Mollie, 10 seconds, inside the checkout's request); email (Brevo, 15 seconds, or SMTP, 10 to connect and 20 on the
 socket; a failed first send is queued, 4 retries from 1 minute; form deliveries the same); S3 for media and backups (30
 seconds per attempt, 3 attempts); error forwarding (5 seconds, never waited for); the OTLP exporters (batched, never
-blocking); and process connections (reopened with backoff, [0030](0030-long-lived-connections-for-plugin-processes.md)
-point 4). The queue backs off a failed job and counts every retry. The per-feature fault boundary
+blocking); and process connections (reopened with backoff, [0010](0010-services-shade-gives-plugins.md)
+point 28.4). The queue backs off a failed job and counts every retry. The per-feature fault boundary
 ([0004](0004-the-code-and-the-api.md) point 20.6) answers "is this feature broken?", not "is Mollie down right now?",
 and should not pause the shop because Mollie was down for three minutes.
 
@@ -191,7 +191,7 @@ and should not pause the shop because Mollie was down for three minutes.
      start), or a restore rehearsal that failed in the last 20 minutes. Raised by the `backups.check` schedule every 10
      minutes ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 9.8);
    - `email-suppressed`: a team member's address, or one a form notifies, blocked after a bounce or a complaint, named
-     by who relies on it, never by the address ([0043](0043-email-bounces-and-complaints.md) point 3);
+     by who relies on it, never by the address ([0010](0010-services-shade-gives-plugins.md) point 29.3);
    - `limits`: one of the instance's usage limits reached 80% or 100%, once per limit and level a day
      ([0002](0002-an-instance-anywhere-docker-runs.md) point 17.7);
    - `outside-service`: SHADE has not called an outside service for 10 minutes in one stretch because its breaker is
@@ -701,7 +701,7 @@ than an outside tester would. An audit export is a copy of personal data that re
   metrics, the error-reporting port, and the forwarding plugin of point 8 (point 11; was 0033).
 - 11 November 2026: the `feature-health` rule ([0004](0004-the-code-and-the-api.md) point 20.6), the `backups` rule
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 9.8), the `email-suppressed` rule
-  ([0043](0043-email-bounces-and-complaints.md) point 3) and the `limits` rule
+  ([0010](0010-services-shade-gives-plugins.md) point 29.3) and the `limits` rule
   ([0002](0002-an-instance-anywhere-docker-runs.md) point 17.7) (point 7).
 - 11 November 2026: exporting the audit log accepted and built (point 12; was 0046).
 - 11 November 2026: circuit breakers for outside services accepted and built in two steps, the breakers and what waits

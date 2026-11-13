@@ -17,8 +17,8 @@ import { memoryRedis } from '../testing/redis.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
- * Two-way connections with visitors (decision 0031), end to end: a real server on a free port, the real app, real
- * WebSocket clients. Each test is a row of 0031's threat model, or a point of the decision.
+ * Two-way connections with visitors (decision 0011 point 21), end to end: a real server on a free port, the real app, real
+ * WebSocket clients. Each test is a row of 0011 point 21's threat model, or a point of the decision.
  */
 
 const SITE = 'https://www.example.test'
@@ -62,7 +62,7 @@ const chat = definePlugin({
   ]
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision 0031)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision 0011 point 21)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins

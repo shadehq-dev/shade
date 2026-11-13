@@ -100,7 +100,7 @@ Facts the guide used to give, kept here for developers.
   `shade/features/email/admin/pages/email.vue`, sidebar entry `/email` (icon `i-lucide-mail`), shown with
   `settings.update`.
 
-## Bounces and complaints (decision 0043)
+## Bounces and complaints (decision 0010 point 29)
 
 - `shade/kernel/ports.ts`: `EmailDriver.send` returns `SentEmail` (`messageId`, `rejected`) or nothing; the optional
   `parseEvent`, `confirmEvent` and `recentEvents`; `EmailEvent`, `EmailRejectedError` (a permanent refusal of every

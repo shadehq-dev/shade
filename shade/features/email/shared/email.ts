@@ -37,7 +37,7 @@ export interface EmailSettingsView {
    */
   secretUnreadable: boolean
   /**
-   * Brevo's webhook for bounces and complaints (decision 0043); null with SMTP. `address` is the address to paste into
+   * Brevo's webhook for bounces and complaints (decision 0010 point 29); null with SMTP. `address` is the address to paste into
    * Brevo, given only in the answer that made it (a new one replaces it); `set` says one exists, `eventLately` whether an
    * event arrived in the last 30 days.
    */
@@ -97,7 +97,7 @@ export type EmailMessage = z.infer<typeof EmailMessage>
 export const SendTestEmailInput = z.object({ to: z.email().max(254) })
 
 /** One sent (or failed) email in the log; no body, it may hold personal data. */
-/** An email log entry's status: `suppressed`, `bounced` and `complained` come with decision 0043, `limited` (over the day's limit, not sent) with 0002 point 17. */
+/** An email log entry's status: `suppressed`, `bounced` and `complained` come with decision 0010 point 29, `limited` (over the day's limit, not sent) with 0002 point 17. */
 export const EmailStatus = z.enum(['sent', 'failed', 'retrying', 'suppressed', 'bounced', 'complained', 'limited'])
 export type EmailStatus = z.infer<typeof EmailStatus>
 
@@ -121,7 +121,7 @@ export const EmailLogQuery = ListQuery.pick({ page: true, perPage: true }).exten
   status: EmailStatus.optional()
 })
 
-/** Why an address is blocked (decision 0043). */
+/** Why an address is blocked (decision 0010 point 29). */
 export const SuppressionReason = z.enum(['hard', 'soft', 'complaint', 'manual'])
 export type SuppressionReason = z.infer<typeof SuppressionReason>
 
@@ -140,7 +140,7 @@ export interface EmailSuppression {
 
 export const EmailSuppressionQuery = ListQuery.pick({ page: true, perPage: true })
 
-/** What `sendEmail` did (decision 0043): who it went to, and who was skipped because the address is blocked. */
+/** What `sendEmail` did (decision 0010 point 29): who it went to, and who was skipped because the address is blocked. */
 export interface SendEmailResult {
   sent: string[]
   suppressed: string[]

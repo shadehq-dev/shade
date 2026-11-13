@@ -51,14 +51,14 @@ export interface PluginSidebarGroup {
 }
 
 /**
- * How wide a dashboard module is on a 12-column grid (decision 0038): `small` 4 columns, `medium` 6, `wide` 12; on
+ * How wide a dashboard module is on a 12-column grid (decision 0009 point 22): `small` 4 columns, `medium` 6, `wide` 12; on
  * narrow screens every module takes the full width.
  */
 export const WIDGET_SIZES = ['small', 'medium', 'wide'] as const
 export type PluginWidgetSize = (typeof WIDGET_SIZES)[number]
 
 /**
- * A dashboard module (decision 0038; decision 0009's widget). Shown to editors who may perform `requires`, while the
+ * A dashboard module (decision 0009 point 22; decision 0009's widget). Shown to editors who may perform `requires`, while the
  * plugin is on, where their dashboard's layout places it.
  */
 export interface PluginWidget<N extends string = string> {

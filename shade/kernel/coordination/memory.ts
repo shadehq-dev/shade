@@ -78,7 +78,7 @@ export function checkDedupeKey(key: string | undefined): string | undefined {
   return key
 }
 
-/** The longest `data` a message carries (a socket message, decision 0031: 64 KB of JSON, with its envelope). */
+/** The longest `data` a message carries (a socket message, decision 0011 point 21: 64 KB of JSON, with its envelope). */
 export const MESSAGE_DATA_MAX = 66_000
 
 /**

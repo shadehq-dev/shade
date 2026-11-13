@@ -45,7 +45,7 @@ export type { PluginExportBody, PluginExportWrite } from '../features/instance-e
 export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities/index.ts'
 export type { PluginHealthCheck, PluginRouteCache, PluginThreadTask } from '../kernel/plugins/define.ts'
 export type { PluginProcess } from '../kernel/processes/supervisor.ts'
-// Long-lived connections out of a process (decision 0030): `ctx.connections.open(url, options)`, under the `connections` capability.
+// Long-lived connections out of a process (decision 0010 point 28): `ctx.connections.open(url, options)`, under the `connections` capability.
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState } from '../kernel/ports.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
@@ -232,14 +232,14 @@ export { cancelNotification, notify, type NotificationMessage } from '../feature
 // The plugin's jobs (decision 0003 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
 export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'
-// Events between plugins (decision 0025): what a listener in the manifest part `on` gets.
+// Events between plugins (decision 0010 point 27): what a listener in the manifest part `on` gets.
 export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events.ts'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks.ts'
 // Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` in the change's transaction (it goes once that
 // commits) or after it, for routes with `live`.
 export { sendLiveUpdate } from '../features/live/server/live.ts'
-// Two-way connections with visitors (decision 0031): the manifest's `sockets` and `sendSocketMessage(ctx, topic, type, data)`.
+// Two-way connections with visitors (decision 0011 point 21): the manifest's `sockets` and `sendSocketMessage(ctx, topic, type, data)`.
 export { sendSocketMessage, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/live/server/sockets.ts'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.

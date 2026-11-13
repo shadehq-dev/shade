@@ -194,7 +194,7 @@ What changed against the old records:
    - **What it gets**: its own `kv` storage (in Postgres), its own settings with secrets, and what its declaration
      allows: reading published content and the read models of plugins by their path, emailing the instance's admins
      (never other addresses, so no spam or phishing in the client's name), calling its hosts, live updates of its public
-     GET routes, notifications to the instance's admins ([0028](0028-more-capabilities-for-untrusted-plugins.md)), and
+     GET routes, notifications to the instance's admins ([0008](0008-one-capabilities-declaration.md) point 12), and
      admin pages described with fields.
    - **Contributions, as data**: what it hands other plugins (`contributes`, such as starter components for the
      website editor, [0013](0013-website-editing-is-an-official-plugin.md)) is plain JSON under a plugin's name and a
@@ -203,7 +203,7 @@ What changed against the old records:
      as a form under the plugin's sidebar group, for admins only, saved into the plugin's kv under the page's slug.
      No plugin code runs in the admin.
    - **What it does not get, for now**: writing content, drafts, team members or user accounts, form submissions, orders
-     or any personal data, schedules (to be built, [0023](0023-schedules-for-untrusted-plugins.md)), user routes, user
+     or any personal data, schedules (to be built, [0008](0008-one-capabilities-declaration.md) point 11), user routes, user
      roles, `uses`, `requires` and `shares`, admin parts in Vue, and the hook `onErrorReported`. A later decision may
      open one of these as a capability of its own (old 0034's "later" list named writing content and jobs); never what a
      trusted plugin can do. Its page hooks hear only public content, by id, for entries of collections with an address.

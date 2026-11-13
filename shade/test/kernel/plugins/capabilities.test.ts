@@ -90,7 +90,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     }
   })
 
-  it('refuses schedule, process, queue, files, webhooks, payments, users, rebuild and forms in a sandbox package, and allows live and notify (decision 0028)', () => {
+  it('refuses schedule, process, queue, files, webhooks, payments, users, rebuild and forms in a sandbox package, and allows live and notify (decision 0008 point 12)', () => {
     const data = { purpose: 'labels.cache', personal: 'none' }
     const params: Partial<Record<CapabilityName, Record<string, unknown>>> = {
       process: presence,

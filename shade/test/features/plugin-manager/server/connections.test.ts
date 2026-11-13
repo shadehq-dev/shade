@@ -20,13 +20,13 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * `ctx.connections` for trusted plugins' processes (decision 0030): only what the plugin's `connections` capability
+ * `ctx.connections` for trusted plugins' processes (decision 0010 point 28): only what the plugin's `connections` capability
  * names, each refusal counted for the plugin. The transports themselves are tested in `kernel/connections.test.ts`.
  */
 
 const PUBLIC = '203.0.113.10'
 
-describe('the connections rules for one address (decision 0030 point 2)', () => {
+describe('the connections rules for one address (decision 0010 point 28.2)', () => {
   const hosts = ['wss://feed.example.test', 'https://*.events.example.test']
   const verdict = (url: string) => connectionVerdict(new URL(url), hosts)
 
@@ -56,7 +56,7 @@ describe('the connections rules for one address (decision 0030 point 2)', () => 
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('ctx.connections (decision 0030)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('ctx.connections (decision 0010 point 28)', () => {
   let test: TestDatabase
   let server: Server
   let port = 0

@@ -100,7 +100,7 @@ export async function cancelNotification(ctx: ServiceContext, key: string): Prom
 
 /**
  * Calls off the plugin's planned notifications under `key`: the one with that key and those under `<key>:` (the
- * admins' copies an untrusted plugin plans, decision 0028). How many were waiting.
+ * admins' copies an untrusted plugin plans, decision 0008 point 12). How many were waiting.
  */
 export async function cancelNotificationsUnder(ctx: ServiceContext, key: string): Promise<number> {
   const plugin = await checked(ctx)
@@ -146,7 +146,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
     })
     // The email service: core's own send, as the plugin's message (the notify capability covers its channel).
     const result = await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
-    // A blocked address (decision 0043): not sent, and said so.
+    // A blocked address (decision 0010 point 29): not sent, and said so.
     if (result.suppressed.length) throw new Skipped('suppressed')
     // Over the instance's emails-per-day limit (decision 0002 point 17): not sent, and said so.
     if (result.limited) throw new Skipped('limited')

@@ -91,7 +91,7 @@ function pathOf(pattern: string, params: Record<string, string>): string {
   return pattern.split('/').map(part => (part.startsWith(':') ? encodeURIComponent(params[part.slice(1)] ?? '') : part)).join('/') || '/'
 }
 
-/** A sandbox route's live topic with its params filled in (decision 0028); null when a value doesn't make a topic. */
+/** A sandbox route's live topic with its params filled in (decision 0008 point 12); null when a value doesn't make a topic. */
 function liveTopicOf(template: string, params: Record<string, string>): string | null {
   const topic = template.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (_, name: string) => params[name] ?? '')
   return LIVE_TOPIC.test(topic) ? topic : null
@@ -173,8 +173,8 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     // The API sets Cache-Control from it (public GET routes only, checked by the package's schema and again by the
     // loader); the plugin's own headers never reach the visitor.
     ...(route.cache ? { cache: route.cache } : {}),
-    // A page asking for live updates listens for the topic instead of the answer (decision 0028).
-    // A live route answers an object (decision 0028): the sandbox's JSON, passed on as it is (an answer that is a whole
+    // A page asking for live updates listens for the topic instead of the answer (decision 0008 point 12).
+    // A live route answers an object (decision 0008 point 12): the sandbox's JSON, passed on as it is (an answer that is a whole
     // Response is never parsed), with no fields a page may bind to.
     ...(route.live ? { live: (request: PluginRequest) => liveTopicOf(route.live!, request.params), answer: z.object({}) } : {}),
     handler: async (ctx: ServiceContext, request: PluginRequest) => {
@@ -602,8 +602,8 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * - `content.read|entries|entry` (`content`): a plugin's read model as the read API serves it, by its path under
  *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
  * - `email.admins` (`email`): a notification to the instance's admins, never to other addresses.
- * - `live.send` (`live`, decision 0028): tells the pages reading its live routes that `topic` changed.
- * - `notify.admins` and `notify.cancel` (`notify`, decision 0028): a message to each of the instance's admins, now or at
+ * - `live.send` (`live`, decision 0008 point 12): tells the pages reading its live routes that `topic` changed.
+ * - `notify.admins` and `notify.cancel` (`notify`, decision 0008 point 12): a message to each of the instance's admins, now or at
  *   `at` under `key` (each admin's copy under `<key>:<admin id>`), and calling a planned one off. Never to other
  *   addresses.
  * Each call counts against the bridge's rate limit per plugin (`sandbox.calls`).
@@ -644,7 +644,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       const admins = await activeAdmins(ctx.db)
       if (!admins.length) return null
       const result = await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text })
-      // How many got it and how many were blocked (decision 0043), never the admins' addresses.
+      // How many got it and how many were blocked (decision 0010 point 29), never the admins' addresses.
       return { sent: result.sent.length, suppressed: result.suppressed.length, limited: result.limited }
     }
     case 'live.send': {

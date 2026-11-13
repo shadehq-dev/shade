@@ -23,7 +23,7 @@ import './limit-counts.ts'
 import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './drivers/chosen.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
-// Bounces and complaints (decision 0043): the webhook's confirmations and the hourly run.
+// Bounces and complaints (decision 0010 point 29): the webhook's confirmations and the hourly run.
 import './events.ts'
 import { editorLanguages, type EmailLanguage } from './editors.ts'
 import { emailLog } from './email.sql.ts'
@@ -110,7 +110,7 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
       if (plugins) throw conflict({ key: 'email.errors.neededByPlugin' }, 'Email is still needed by a plugin that sends email: switch it off first')
     }
     const changedSecrets = await writeProviderSettings(tx, ctx, PROVIDER, settings, { smtpPassword, brevoApiKey })
-    // Brevo reports bounces to a webhook (decision 0043): its address is made once, when Brevo is chosen.
+    // Brevo reports bounces to a webhook (decision 0010 point 29): its address is made once, when Brevo is chosen.
     const made = settings.driver === 'brevo' && !hadToken
       ? await newWebhookToken(tx, ctx)
       : null
@@ -186,7 +186,7 @@ export interface SendEmailOptions {
  *   working link.
  * - A refusal before sending (not set up, an invalid message) is logged as `failed` too, then thrown, so the Email
  *   screen shows mails that never left.
- * - Blocked addresses (decision 0043) are skipped, unless the mail has a link: the others still get it, and one with
+ * - Blocked addresses (decision 0010 point 29) are skipped, unless the mail has a link: the others still get it, and one with
  *   nobody left is not sent (`suppressed` in the log). It never throws for a blocked address: the result says who was
  *   skipped. A link mail that went out lifts a hard or soft bounce of its addresses; a complaint stays.
  * - A mail server's permanent refusal (an SMTP 5xx) is a hard bounce: those addresses are blocked and it is not tried again.
@@ -223,7 +223,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   }
   const { settings, secrets } = await stored(ctx.db)
   if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw await refused(conflict({ key: 'email.errors.notSetUp' }, 'Email is not set up'))
-  // Blocked addresses are skipped, but never for a link someone just asked for (decision 0043 point 3).
+  // Blocked addresses are skipped, but never for a link someone just asked for (decision 0010 point 29.3).
   const blocked = options.link ? new Set<string>() : await suppressedAmong(ctx.db, message.to)
   const suppressed = message.to.filter(address => blocked.has(address.toLowerCase()))
   if (suppressed.length) {
@@ -296,7 +296,7 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
     try {
       const { settings, secrets } = await stored(ctx.db)
       if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
-      // An address blocked while the email waited is skipped now too (decision 0043 point 3; link mail is never queued).
+      // An address blocked while the email waited is skipped now too (decision 0010 point 29.3; link mail is never queued).
       const blocked = await suppressedAmong(ctx.db, message.to)
       const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
       if (!to.length) {
@@ -308,7 +308,7 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
       if (sent.messageId) await ctx.db.update(emailLog).set({ providerMessageId: sent.messageId }).where(eq(emailLog.id, logId))
     } catch (error) {
       if (error instanceof EmailRejectedError) {
-        // Hard bounces (decision 0043): blocked, and not tried again.
+        // Hard bounces (decision 0010 point 29): blocked, and not tried again.
         for (const address of error.addresses) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp', code: error.code })
         await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'bounced', error: reasonOf(error), attempts: attempt + 1 }, { status: 'retrying' })
         return

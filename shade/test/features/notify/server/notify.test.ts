@@ -95,7 +95,7 @@ describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 poi
     expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:e5')))[0]).toMatchObject({ status: 'skipped', error: 'The plugin is off' })
   })
 
-  it('skips a planned message to a blocked address, with the error suppressed (decision 0043)', async () => {
+  it('skips a planned message to a blocked address, with the error suppressed (decision 0010 point 29)', async () => {
     const at = new Date(Date.now() + hour)
     await notify(salonCtx(), reminder('blocked@example.org'), { key: 'reminder:z9', at })
     await recordSuppression(test.db, { kind: 'complaint', address: 'blocked@example.org', source: 'brevo' })

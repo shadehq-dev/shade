@@ -16,7 +16,7 @@ import type { Connection, ConnectionCloseReason, ConnectionKind, ConnectionOptio
 import { scrub } from './scrub.ts'
 
 /*
- * Long-lived connections out of a trusted plugin's process (decision 0030): WebSockets (`wss://`) and streams (`https://`
+ * Long-lived connections out of a trusted plugin's process (decision 0010 point 28): WebSockets (`wss://`) and streams (`https://`
  * answers read as they come). They leave SHADE through the same gate as `pluginFetch` (`kernel/outbound.ts`): the caller's
  * `authorize` says whether an address may be called, every address the host resolves to must be public, and the
  * connection goes to the address that was checked, never to a second lookup's. The rules are applied again at every
@@ -580,7 +580,7 @@ class LiveConnection implements Connection {
       return this.#wrapOverrun(await webSocketTransport(connect, { url: this.#url, address, headers, protocols: this.#options.protocols ?? [], connectMs: timings.connectMs, signal: this.#stop.signal, seams: this.#manager.seams }, context))
     }
     // The attempt's own controller (its connect timeout) joined with the connection's stop, so no listener is added to
-    // the long-lived stop signal by hand for every attempt (retries never stop by count, decision 0030).
+    // the long-lived stop signal by hand for every attempt (retries never stop by count, decision 0010 point 28).
     const attempt = new AbortController()
     const signal = AbortSignal.any([this.#stop.signal, attempt.signal])
     let timedOut = false

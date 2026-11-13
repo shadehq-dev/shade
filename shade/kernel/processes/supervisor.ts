@@ -59,7 +59,7 @@ export interface ProcessThread {
   readonly exited: Promise<{ code: number, error?: string }>
   /** Called at the thread's 'ready' and at every heartbeat. */
   onHeartbeat(listener: () => void): void
-  /** Called when the states of the process's long-lived connections change (decision 0030): all of them, each time. */
+  /** Called when the states of the process's long-lived connections change (decision 0010 point 28): all of them, each time. */
   onConnections?(listener: (connections: ConnectionStatus[]) => void): void
   /** Posts 'stop' (the worker thread aborts its signal). */
   stop(): void
@@ -95,7 +95,7 @@ export interface ProcessStatusChange {
   startedAt: number | null
   /** A note beside the status, such as "standby on <holder>" for a singleton another worker runs. */
   note: string | null
-  /** The process's long-lived connections and their states (decision 0030 point 4); none while it is not running. */
+  /** The process's long-lived connections and their states (decision 0010 point 28.4); none while it is not running. */
   connections: ConnectionStatus[]
   at: number
 }

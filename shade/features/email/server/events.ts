@@ -11,7 +11,7 @@ import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './dri
 import { markLogEntry, noteEmailEvent, recordSuppression } from './suppressions.ts'
 
 /*
- * Bounces and complaints from Brevo (decision 0043 point 1). Its webhook is a hint only: Brevo signs nothing, so SHADE
+ * Bounces and complaints from Brevo (decision 0010 point 29.1). Its webhook is a hint only: Brevo signs nothing, so SHADE
  * reads the event, the address and the message id from the body, and asks Brevo with its own key whether it happened.
  * A hard bounce or a complaint is confirmed at once, as a queued job (a `429` waits for Brevo's reset time); soft
  * bounces are read together once an hour, and the same hourly run reads the blocked list as a backstop for missed
@@ -82,7 +82,7 @@ export const emailEventsQueue = defineQueue<{ event: EmailEvent, waits: number }
 })
 
 /**
- * The hourly run (decision 0043 point 1): soft bounces since the last run, in one query of Brevo's events, and the
+ * The hourly run (decision 0010 point 29.1): soft bounces since the last run, in one query of Brevo's events, and the
  * blocked list as a backstop for missed webhooks. Two calls an hour, far inside every plan's limits. With SMTP it does
  * nothing.
  */

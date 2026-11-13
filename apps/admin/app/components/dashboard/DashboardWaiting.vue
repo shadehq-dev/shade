@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Core's module "Waiting for you" (decision 0038, step D3): what waits in the inbox, as counts with a link each: unread
+ * Core's module "Waiting for you" (decision 0009 point 22, step D3): what waits in the inbox, as counts with a link each: unread
  * form submissions and what waits for review. Each only for an editor who may open it.
  */
 const { t } = useI18n()

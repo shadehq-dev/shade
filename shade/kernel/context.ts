@@ -77,7 +77,7 @@ export interface ServiceContext {
   threadTasks?: ThreadTasks
   /**
    * Long-lived connections (`wss://` WebSockets, `https://` streams) of the trusted plugin whose process this is
-   * (decision 0030). Set only on the context of a process; routes, schedules, thread tasks and the sandbox have none.
+   * (decision 0010 point 28). Set only on the context of a process; routes, schedules, thread tasks and the sandbox have none.
    */
   connections?: Connections
   /**

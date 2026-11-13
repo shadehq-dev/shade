@@ -340,7 +340,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/deliveries', webhooks.deliveries)
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
-  // Dashboard layouts (decision 0038): the signed-in team member's own, and the instance default.
+  // Dashboard layouts (decision 0009 point 22): the signed-in team member's own, and the instance default.
   api.get('/dashboard/layout', dashboard.show)
     .put('/dashboard/layout', dashboard.update)
     .delete('/dashboard/layout', dashboard.reset)

@@ -81,7 +81,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .on(['GET', 'POST'], '/auth/*', users.auth)
     // The form builder's forms (decision 0010): five submissions per visitor per ten minutes.
     .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), featureOn('forms'), rateLimit(LIMITS.formSubmit), forms.submit)
-    // Bounces and complaints from Brevo (decision 0043): the token in the address, its own limit, only a hint.
+    // Bounces and complaints from Brevo (decision 0010 point 29): the token in the address, its own limit, only a hint.
     .post('/email/events/:token', doc({ summary: 'Brevo\'s webhook for bounces and complaints; a hint SHADE confirms with Brevo', bodyType: 'application/json' }), rateLimit(LIMITS.emailEvents), email.webhook)
     // Browser errors from the site's own pages (decision 0019): the site's origin only, 16 KB, 30 per IP per ten minutes.
     .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.reportLimit, rateLimit(LIMITS.siteErrors), errors.report)
@@ -93,6 +93,6 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     // call Mollie endlessly.
     .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), featureOn('payments'), rateLimit(LIMITS.paymentsWebhook), payments.webhook)
     // The plugins' public and user routes (`auth: 'public'` and `'user'`); described from the plugins (http/openapi.ts).
-    // A WebSocket upgrade (http/sockets.ts, decision 0031) is checked as a call and answers whether to admit it.
+    // A WebSocket upgrade (http/sockets.ts, decision 0011 point 21) is checked as a call and answers whether to admit it.
     .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', (c: Context<AppEnv>) => isUpgrade(c.req.raw) ? socketUpgrade(c, PREFIX) : calls(c))
 }
