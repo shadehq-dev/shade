@@ -30,7 +30,7 @@ RUN pnpm --filter @shadestack/admin build \
  && (cd /out/app && npm install --omit=dev --no-audit --no-fund)
 
 FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS runtime
-# The PostgreSQL client tools the built-in backups run (`pg_dump`, decision 0035): the major version of the database
+# The PostgreSQL client tools the built-in backups run (`pg_dump`, decision 0003 point 9): the major version of the database
 # the deployment template runs (18). `pg_dump` refuses a server newer than itself, and Debian trixie carries 17, so the
 # client comes from PostgreSQL's own apt repository (apt.postgresql.org), whose signing key is checked against its
 # published fingerprint. Build with --build-arg POSTGRES_CLIENT_MAJOR=17 for a database of another major version.
@@ -73,7 +73,7 @@ VOLUME ["/app/data"]
 
 USER node
 EXPOSE 4000
-# Slim has no wget or curl: Node asks. /health is the readiness answer (decision 0034): 200 only when Postgres and Redis
+# Slim has no wget or curl: Node asks. /health is the readiness answer (decision 0002 point 15): 200 only when Postgres and Redis
 # answer, the image's migrations are applied and the container is not stopping; /health/live only says the process runs.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
   CMD ["node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

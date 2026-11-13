@@ -50,7 +50,7 @@ describe('requestRebuild', () => {
     expect(() => requestRebuild(context(editor), 'x')).toThrow(/called by a plugin's code/)
   })
 
-  it('needs rebuild.request in the uses of a service calling a plugin’s route with its token (decision 0024)', () => {
+  it('needs rebuild.request in the uses of a service calling a plugin’s route with its token (decision 0002 point 14)', () => {
     requests.length = 0
     expect(() => requestRebuild(context(serviceActor('price-model', ['content.read']), 'site-builder'), 'x')).toThrow(/Service "price-model" may not ask for a rebuild/)
     requestRebuild(context(serviceActor('price-model', ['rebuild.request']), 'site-builder'), 'prices')

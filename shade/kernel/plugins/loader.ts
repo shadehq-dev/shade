@@ -164,7 +164,7 @@ export function loadedThreadTask(plugin: string, task: string): PluginThreadTask
 
 /**
  * A thread task of a plugin's manifest: one of its `threadTasks`, or `searchText:<field check>`, its `searchText` for a
- * json field (decision 0036), which takes `{ value, language }`. The worker thread resolves a task the same way.
+ * json field (decision 0005 point 12), which takes `{ value, language }`. The worker thread resolves a task the same way.
  */
 export function threadTaskOf(plugin: Pick<ShadePlugin, 'threadTasks' | 'searchText'>, task: string): PluginThreadTask | undefined {
   const prefix = 'searchText:'

@@ -23,7 +23,7 @@ const openStreams = new Map<string, number>()
 const endings = new Set<() => void>()
 
 /**
- * Ends every open stream with a `reconnect` event (a stopping container, decision 0034 point 3): the page opens a new
+ * Ends every open stream with a `reconnect` event (a stopping container, decision 0002 point 15.3): the page opens a new
  * stream at once, on another container, instead of waiting for this one's 5 minutes to pass.
  */
 export function endLiveStreams(): void {

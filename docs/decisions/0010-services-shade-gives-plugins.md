@@ -138,7 +138,7 @@ route's `http` line and hold for both; health (point 23) is no capability and co
 for both: an untrusted plugin's public GET routes may be live and it sends updates through the bridge (`live.send`),
 and it notifies the instance's admins only (`notify.admins`, `notify.cancel`).
 
-*Amended* on 4 November 2026 by [0026](0026-later-work-on-one-queue.md) (later work on one queue): point 19's jobs get a
+*Amended* on 4 November 2026 by [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8 (later work on one queue): point 19's jobs get a
 time (`runAt`, waiting in Postgres until due) and a key (one waiting job per key), are kept finished for 7 days, and
 trusted plugins get their own (`jobs`, `enqueueJob`, the `queue` capability); email's retries and point 25's planned
 notifications are jobs, without pollers of their own.
@@ -437,7 +437,7 @@ parameters in [0008](0008-one-capabilities-declaration.md).
     shows where it belongs (Dimitri, 31 October 2026: no list of its own): a form delivery (point 10, the first user) as
     failed on the Form submissions screen, sent again from there, and counted on its plugin's health card (point 23).
     A job may wait until a time, in Postgres, and carry a key: one waiting job per key, replaced by the next (decision
-    [0026](0026-later-work-on-one-queue.md)). Email's retries and planned notifications (point 25) are jobs. Trusted
+    [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8). Email's retries and planned notifications (point 25) are jobs. Trusted
     plugins declare their own kinds of job (manifest part `jobs`, parameters in the `queue` capability) and ask for one
     with `enqueueJob`; each runs as the plugin, and one that gave up is in the error log and on its health card.
 20. **Outgoing signed webhooks** (`webhooks`, outgoing only; built 31 October 2026): a plugin sends events to other

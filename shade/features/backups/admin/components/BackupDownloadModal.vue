@@ -2,7 +2,7 @@
 import type { BackupDownloadFactors, DownloadableBackup } from '../../shared/backups'
 
 /**
- * Downloading one backup (decision 0040): what the file is (encrypted; the key is not in the admin), then signing in
+ * Downloading one backup (decision 0003 point 10): what the file is (encrypted; the key is not in the admin), then signing in
  * again with the password and a two-factor code or a passkey. The confirmation gives a ticket for five minutes, and a
  * form post with it makes the browser save the `.tar` as it streams. Without email set up, the dialog says so and
  * links to the Email screen (every admin is emailed about a download); an admin with neither second factor is sent to

@@ -7,7 +7,7 @@ import { maintenancePass } from '../../../src/http/middleware/maintenance.ts'
 import { memoryRedis } from '../../testing/redis.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
-/* Maintenance mode's gate (decision 0041 points 2, 3 and 7). */
+/* Maintenance mode's gate (decision 0002 points 16.2, 16.3 and 16.7). */
 describe('what maintenance mode lets through', () => {
   const pass = (method: string, path: string, token = false, forced = false) => maintenancePass({ method, path, token }, forced)
 

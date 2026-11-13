@@ -24,7 +24,7 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
  * - A job is acked only after `onSettled` recorded how it ended; one whose record failed comes back as its next try.
  * - It claims every `pollMs`, at once on `wake` (the outbox relay after it added jobs), and when a retry it put back
  *   comes due.
- * - Core's queues and plugins' jobs (decision 0026 point 4), each a queue of its own.
+ * - Core's queues and plugins' jobs (decision 0003 point 8.4), each a queue of its own.
  */
 
 /** A claimed job comes back to the queue after this long without an ack. Longer than any queue's `timeoutMs`. */
@@ -143,7 +143,7 @@ export class QueueConsumer {
     let full = false
     try {
       const free = state.queue.concurrency - state.running.size
-      // A queue of a feature that is off waits (decision 0032 point 5), and every queue in maintenance (decision 0041
+      // A queue of a feature that is off waits (decision 0032 point 5), and every queue in maintenance (decision 0002 point 16
       // point 8): its jobs stay where they are.
       const paused = isMaintenanceOn() || (!!state.queue.feature && !isFeatureOn(state.queue.feature))
       if (free > 0 && !paused) {

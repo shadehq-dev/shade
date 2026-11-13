@@ -299,15 +299,15 @@ async function saveCard(card: Card) {
 
         <!-- Saved on its own: which security alerts are on (decision 0019); admins only. -->
         <ErrorAlertSettings v-if="can('errors.read')" id="security-alerts" class="scroll-mt-4" />
-        <!-- Saved on its own: when backups run and how many are kept, and how they are doing (decision 0035); admins only. -->
+        <!-- Saved on its own: when backups run and how many are kept, and how they are doing (decision 0003 point 9); admins only. -->
         <BackupSettings v-if="can('errors.read')" id="backups" class="scroll-mt-4" />
-        <!-- The whole instance as one readable .tar, beside the backup (decision 0044); admins only. -->
+        <!-- The whole instance as one readable .tar, beside the backup (decision 0003 point 11); admins only. -->
         <InstanceExportCard v-if="can('instance.export')" id="export" class="scroll-mt-4" />
         <!-- Saved on its own: which optional features are on (decision 0032 point 5); admins only. -->
         <FeatureSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
-        <!-- Saved on its own: maintenance mode (decision 0041); admins only. -->
+        <!-- Saved on its own: maintenance mode (decision 0002 point 16); admins only. -->
         <MaintenanceSwitch v-if="can('maintenance.manage')" id="maintenance" class="scroll-mt-4" />
-        <!-- What this instance uses of the operator's limits (decision 0045); anyone who may read the settings. -->
+        <!-- What this instance uses of the operator's limits (decision 0002 point 17); anyone who may read the settings. -->
         <UsageCard v-if="can('settings.read')" id="usage" class="scroll-mt-4" />
       </DefineSite>
 

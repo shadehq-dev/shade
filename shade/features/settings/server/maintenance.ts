@@ -11,7 +11,7 @@ import { MaintenanceMessage, SetMaintenanceInput, type MaintenanceInfo } from '.
 import { maintenance } from './maintenance.sql.ts'
 
 /*
- * Maintenance mode's switch (decision 0041 point 1): one row owned by settings, audited (`maintenance.on`,
+ * Maintenance mode's switch (decision 0002 point 16.1): one row owned by settings, audited (`maintenance.on`,
  * `maintenance.off`) and announced on the `maintenance` channel. Every container follows it (apps/api's
  * bootstrap/follow.ts, every 5 seconds too); `kernel/maintenance.ts` holds what each container last read, and the API's
  * gate, the scheduler, the queue consumer, the processes and the rebuild trigger act on it. An admin switches it in the
@@ -88,7 +88,7 @@ export async function setMaintenanceMode(ctx: ServiceContext, input: SetMaintena
 }
 
 /**
- * The same switch for the console command (`node console/maintenance.mjs on|off`) and a restore (decision 0041 points 4
+ * The same switch for the console command (`node console/maintenance.mjs on|off`) and a restore (decision 0002 points 16.4
  * and 5): as the system, never a person or a plugin (FORBIDDEN otherwise). Returns whether anything changed.
  */
 export async function switchMaintenanceAsSystem(ctx: ServiceContext, on: boolean, message: string | null = null): Promise<boolean> {

@@ -8,7 +8,7 @@ import { servedFolderProblem } from './env-file.ts'
 import { securityContacts } from './http/security-txt.ts'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
-/** A usage limit (decision 0045): a whole number from 1, or empty for none. Said to the operator at start, in English. */
+/** A usage limit (decision 0002 point 17): a whole number from 1, or empty for none. Said to the operator at start, in English. */
 const LIMIT_INVALID = 'A limit is a whole number from 1, or empty for none'
 const limit = z.string().default('').transform((value, context) => {
   if (!value.trim()) return null
@@ -60,7 +60,7 @@ const Env = z.object({
    */
   SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all'),
   /**
-   * Maintenance mode from the environment (decision 0041 point 1), for when the database cannot be used (a restore, a
+   * Maintenance mode from the environment (decision 0002 point 16.1), for when the database cannot be used (a restore, a
    * broken database): the container skips start-up (no database, no Redis, no plugins), answers the health checks and
    * refuses everything else with 503 until it is started again without it. Wins over the switch in the admin.
    */
@@ -77,14 +77,14 @@ const Env = z.object({
   KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(280_000).default(125_000),
   /**
    * How long a stopping container (SIGTERM, SIGINT, a restart asked for) waits for requests in flight and background
-   * work before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0034). Keep the
+   * work before it gives up and exits with code 1, in milliseconds (bootstrap/shutdown.ts; decision 0002 point 15). Keep the
    * container's stop grace (`stop_grace_period` in deploy/compose.yml, 40 s) a little above it.
    */
   SHADE_STOP_GRACE_MS: z.coerce.number().int().min(1_000).max(600_000).default(30_000),
   /**
    * How long a container that never migrates (`public`, `worker`, and `admin` without `MIGRATE_ON_START`) waits for the
    * database to hold every migration its image carries before it stops with an error, in milliseconds
-   * (bootstrap/start.ts; decision 0034). While it waits, `/health` says not ready. 0 does not wait.
+   * (bootstrap/start.ts; decision 0002 point 15). While it waits, `/health` says not ready. 0 does not wait.
    */
   SHADE_MIGRATION_WAIT_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000),
 
@@ -244,7 +244,7 @@ const Env = z.object({
    */
   SHADE_PLUGIN_APPROVAL: bool.default(false),
   /**
-   * Usage limits per instance (decision 0045): the operator's, read only from the environment so no admin raises their
+   * Usage limits per instance (decision 0002 point 17): the operator's, read only from the environment so no admin raises their
    * own. Empty means no limit. Storage and the database in megabytes; the others counts; API requests are counted per
    * month and never refused.
    */
@@ -260,7 +260,7 @@ const Env = z.object({
   SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192),
 
   /*
-   * The host of the client's services (decision 0024): shade-services, beside this instance. Both or neither; without
+   * The host of the client's services (decision 0002 point 14): shade-services, beside this instance. Both or neither; without
    * them services can be approved on the Services screen, never run or called.
    */
   /** Where shade-services' API answers, on the instance's own network: `http://shade-services:8090`. */
@@ -269,7 +269,7 @@ const Env = z.object({
   SHADE_SERVICES_TOKEN: z.union([z.string().min(32, 'SHADE_SERVICES_TOKEN must be at least 32 characters'), z.literal('')]).default(''),
 
   /*
-   * Backups (decision 0035): off until the operator gives a target. The worker takes one on the cron, encrypts it with
+   * Backups (decision 0003 point 9): off until the operator gives a target. The worker takes one on the cron, encrypts it with
    * SHADE_BACKUP_KEY (not APP_SECRET) and sends it to the bucket: the database, and the local media volume.
    */
   /** Where backups go: `s3://<bucket>` or `s3://<bucket>/<prefix>`. Empty: no built-in backups. */
@@ -295,11 +295,11 @@ const Env = z.object({
   SHADE_BACKUP_PG_RESTORE: z.string().min(1).default('pg_restore'),
   /**
    * An empty database of its own, on the same Postgres server or another, where the worker restores the latest backup
-   * every week to check it (decision 0035 point 7), and empties it again. Never the instance's own database. The deployment
+   * every week to check it (decision 0003 point 9.7), and empties it again. Never the instance's own database. The deployment
    * template has a small Postgres for it and always sets this; without SHADE_BACKUP_URL it is ignored.
    */
   SHADE_BACKUP_REHEARSAL_DATABASE_URL: z.string().default(''),
-  /** Whether the admin container takes a backup before it applies a new image's migrations (decision 0035 point 5). */
+  /** Whether the admin container takes a backup before it applies a new image's migrations (decision 0003 point 9.5). */
   SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true)
 }).superRefine((value, context) => {
   if (!value.SHADE_SERVICES_URL !== !value.SHADE_SERVICES_TOKEN) {
@@ -386,7 +386,7 @@ export interface BackupConfig {
 }
 
 export interface Config extends Env {
-  /** The operator's usage limits (decision 0045), by name; a missing one has no limit. */
+  /** The operator's usage limits (decision 0002 point 17), by name; a missing one has no limit. */
   limits: Partial<Record<LimitName, number>>
   /** Whether this process serves the admin routes. */
   serveAdmin: boolean
@@ -424,9 +424,9 @@ export interface Config extends Env {
   storageBaseUrl: string
   /** `SHADE_SECURITY_CONTACT` as URIs, RG Digital's when it is empty (`/.well-known/security.txt`). */
   securityContacts: string[]
-  /** `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` (decision 0024), or null without a host. */
+  /** `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` (decision 0002 point 14), or null without a host. */
   serviceHost: { url: string, token: string } | null
-  /** The built-in backups (decision 0035), or null while SHADE_BACKUP_URL is not set. */
+  /** The built-in backups (decision 0003 point 9), or null while SHADE_BACKUP_URL is not set. */
   backups: BackupConfig | null
   /** The metrics endpoint (decision 0033 point 4), or null while SHADE_METRICS_PORT is not set. */
   metrics: { port: number, token: string } | null
@@ -517,7 +517,7 @@ export function readRedisUrl(env: NodeJS.ProcessEnv = process.env): string | nul
 }
 
 /**
- * SHADE_BACKUP_KEY alone, for the restore command (decision 0040 point 7): with --from only the key is needed, so it is
+ * SHADE_BACKUP_KEY alone, for the restore command (decision 0003 point 10.7): with --from only the key is needed, so it is
  * read here without SHADE_BACKUP_URL. The text, trimmed, or null when unset; its bytes are read where it opens a backup
  * (`parseBackupKey`), as the API's own check does.
  */

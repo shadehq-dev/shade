@@ -41,7 +41,7 @@ export const PARTS: Record<string, Part> = {
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'providers'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
   'usage': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
-  // Usage limits per instance (decision 0045): uses nothing but the kernel; the parts that count register with it.
+  // Usage limits per instance (decision 0002 point 17): uses nothing but the kernel; the parts that count register with it.
   'limits': { layer: 'foundation', role: 'usage limits per instance: the operator\'s limits, the counts and the check before a write' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
@@ -67,7 +67,7 @@ export const PARTS: Record<string, Part> = {
   'fields': { layer: 'content', role: 'field types' },
   // Entries store json values and run the checks plugins give for them (fieldChecks; the content model).
   'entries': { layer: 'content', uses: ['fields'], role: 'the collections engine' },
-  // Full-text search (decision 0036): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
+  // Full-text search (decision 0005 point 12): the index of entries, kept by jobs; the entries' lists ask it through a registry (it uses the entries, never the other way).
   'search': { layer: 'content', uses: ['entries', 'fields'], role: 'full-text search: the index of entries, its upkeep and the content API search' },
   'data': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'data sources' },
   'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },
@@ -82,12 +82,12 @@ export const PARTS: Record<string, Part> = {
   'plugin-manager': { layer: 'management', uses: ['payments', 'calendars', 'users'], role: 'installing and switching plugins' },
   // Dashboard layouts (decision 0038): each team member's own and the instance default; checks plugin widgets' settings.
   'dashboard': { layer: 'management', uses: ['plugin-manager'], role: 'dashboard layouts: the modules each team member and the instance show, with their sizes and settings' },
-  // The client's services (decision 0024): their declarations, an admin's approval and a token each.
+  // The client's services (decision 0002 point 14): their declarations, an admin's approval and a token each.
   'services': { layer: 'management', role: 'the client\'s services: their declarations, approval and tokens, the host, calls and their personal data' },
 
-  // Scheduled, encrypted backups (decision 0035); raises the `backups` alert, so it sits above the errors part.
+  // Scheduled, encrypted backups (decision 0003 point 9); raises the `backups` alert, so it sits above the errors part.
   'backups': { layer: 'management', role: 'backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health' },
-  // Exporting an instance (decision 0044): what plugins hold by default comes from the plugin manager.
+  // Exporting an instance (decision 0003 point 11): what plugins hold by default comes from the plugin manager.
   'instance-export': { layer: 'management', uses: ['plugin-manager'], role: 'exporting an instance: its content as one readable .tar, beside the encrypted backup' },
 
   'exports': { layer: 'entry', role: 'the package\'s entry points' },

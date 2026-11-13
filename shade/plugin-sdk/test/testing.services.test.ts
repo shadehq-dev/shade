@@ -5,7 +5,7 @@ import { callService } from '../server.ts'
 import { fakeServiceHost, testInstance, type TestInstance } from '../testing.ts'
 
 /*
- * The testing entry's `fakeServiceHost` (decision 0024, shade-services plan step H6): a plugin's tests call the
+ * The testing entry's `fakeServiceHost` (decision 0002 point 14, shade-services plan step H6): a plugin's tests call the
  * client's services through a stand-in host, with the answers they choose, and the plugin's `services` capability still
  * decides what it may call.
  */

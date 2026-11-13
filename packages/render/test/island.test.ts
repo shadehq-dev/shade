@@ -114,7 +114,7 @@ describe('client islands (decision 0017)', () => {
       await island.dispatch(0, 'click', { value: '', checked: false })
       expect(island.state()).toMatchObject({ offset: 7, how })
     }
-    // SHADE in maintenance mode (decision 0041): closed, not failed; another 503 is still failed.
+    // SHADE in maintenance mode (decision 0002 point 16): closed, not failed; another 503 is still failed.
     fail = 503
     await island.dispatch(0, 'click', { value: '', checked: false })
     expect(island.state()).toMatchObject({ how: 'failed' })
@@ -511,7 +511,7 @@ describe('client islands (decision 0017)', () => {
 })
 
 describe('sendToShade', () => {
-  it('says closed for SHADE in maintenance mode (decision 0041), failed for another 503, and the other outcomes as before', async () => {
+  it('says closed for SHADE in maintenance mode (decision 0002 point 16), failed for another 503, and the other outcomes as before', async () => {
     const answers: Response[] = [
       new Response(null, { status: 200 }),
       new Response('{}', { status: 422 }),

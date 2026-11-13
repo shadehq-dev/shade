@@ -40,7 +40,7 @@ import { log } from '@shadestack/core/services'
  * in. Untrusted plugins have none (decision 0007 point 7): they are not among the plugins loaded at start.
  */
 export async function wantedProcesses(runtime: Runtime): Promise<WantedProcess[]> {
-  // In maintenance none runs: they stop as at shutdown, leases given back, and start again when it ends (decision 0041 point 8).
+  // In maintenance none runs: they stop as at shutdown, leases given back, and start again when it ends (decision 0002 point 16.8).
   if (isMaintenanceOn()) return []
   const { plugins } = await runtime.plugins()
   const wanted: WantedProcess[] = []

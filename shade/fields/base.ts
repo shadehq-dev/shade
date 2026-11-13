@@ -28,7 +28,7 @@ export interface BaseField<Name extends string = string> {
    */
   translatable?: boolean
   /**
-   * Collections: this field's part in search (decision 0036). A weight, `A` (the highest) to `D`, or `false` for none.
+   * Collections: this field's part in search (decision 0005 point 12). A weight, `A` (the highest) to `D`, or `false` for none.
    * Without it a field counts as its kind says: the title `A`, text and slug `B`, textarea and rich text `C`, the rest
    * not at all. Only fields that hold text take a weight; `false` on a group or a repeater leaves everything inside it out.
    */

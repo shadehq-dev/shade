@@ -4,13 +4,13 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 What [Exporting an instance](https://docs.shadehq.dev/guide/users-and-security/exporting) in the docs is made of in the
-code, and its tests. Decision [0044](../../../docs/decisions/0044-instance-export-and-wordpress-import.md), Part 1
+code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postgres-holds-records-redis-holds-work-in-flight.md), Part 1
 (points 1 to 6); importing an export (point 7) and the WordPress importer (Part 2) are not built.
 
 ## Code
 
 - **Code:** `shade/features/instance-export/` (management layer; uses the plugin manager).
-  - `server/export.ts` — the services, as 0040's download and 0046's audit export: `instanceExportFactors`,
+  - `server/export.ts` — the services, as 0003 point 10's download and 0046's audit export: `instanceExportFactors`,
     `instanceExportPasskeyOptions`, `confirmInstanceExport` (the password and a second factor: a ticket for five
     minutes, bound to the admin and the session, used once; five tries in 15 minutes) and `startInstanceExport` (the
     ticket taken, a lease `instance.export` for one at a time, five a day, the snapshot opened, every file measured,
@@ -62,6 +62,6 @@ code, and its tests. Decision [0044](../../../docs/decisions/0044-instance-expor
 - **Media.** A media original's size is the library's; it is read once (whole: the files port has only `get`) and hashed
   while it streams, so `manifest.json` comes last. An original not in storage is listed in `missingMedia`; one whose
   size differs from the library's ends the stream with an error.
-- **Left out** (decision 0044 point 3): password hashes, sessions, passkeys, two-factor secrets, tokens, preview tokens,
+- **Left out** (decision 0003 point 11.3): password hashes, sessions, passkeys, two-factor secrets, tokens, preview tokens,
   webhook signing secrets, settings marked secret, the visitor IP hashes of submissions, the environment, Redis, the
   audit and error logs, entry history and media variants.

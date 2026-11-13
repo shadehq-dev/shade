@@ -1,5 +1,5 @@
 /*
- * Usage limits per instance (decision 0045): what an operator may cap, in the server's environment. Browser-safe: the
+ * Usage limits per instance (decision 0002 point 17): what an operator may cap, in the server's environment. Browser-safe: the
  * names and the Usage card's shape.
  */
 

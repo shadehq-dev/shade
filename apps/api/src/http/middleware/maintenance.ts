@@ -4,7 +4,7 @@ import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
 
 /*
- * Maintenance mode's gate (decision 0041 points 2, 3 and 7). While it is on, only these are served:
+ * Maintenance mode's gate (decision 0002 points 16.2, 16.3 and 16.7). While it is on, only these are served:
  * - always: `/health`, `/health/live`, `/.well-known/security.txt` and `/api/v1/openapi.json`;
  * - the content API's reads (`GET /api/v1/content/*`), so frontends that render per request stay up;
  * - the admin's own files and the uploads (reads), so the admin can show the "back soon" screen;

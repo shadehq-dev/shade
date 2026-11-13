@@ -14,7 +14,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
 import { ConfirmUserAddressInput } from '../shared/users.ts'
 import { hasRoom } from '../../limits/server/index.ts'
-// What counts toward the users limit (decision 0045).
+// What counts toward the users limit (decision 0002 point 17).
 import './limit-counts.ts'
 import { accountPage, confirmationLink, RESET_REDIRECT_PATH, resetLink, USER_AUTH_PATH, USER_FRESH_SECONDS, USER_SESSION_TTL_SECONDS, type UserAuthOptions } from './auth-common.ts'
 
@@ -153,7 +153,7 @@ export function userBetterAuth(options: UserAuthOptions) {
     databaseHooks: {
       user: {
         create: {
-          // The users limit (decision 0045): a sign-up past it is refused with the limit's key, so the site can say so.
+          // The users limit (decision 0002 point 17): a sign-up past it is refused with the limit's key, so the site can say so.
           // 409, as every limit: Better Auth answers a 403 here with its made-up success for an address already taken.
           // This first check refuses early; it cannot hold its lock until Better Auth inserts the user, so the exact
           // one is when the new account gets its password (`account.create.before`, below).
@@ -191,7 +191,7 @@ export function userBetterAuth(options: UserAuthOptions) {
   return auth
 }
 
-/** The refusal of a sign-up past the users limit (decision 0045). */
+/** The refusal of a sign-up past the users limit (decision 0002 point 17). */
 const usersLimitReached = () => new APIError('CONFLICT', { message: 'This site takes no new accounts just now.', key: 'limits.errors.users', code: 'LIMIT_USERS' })
 
 /**

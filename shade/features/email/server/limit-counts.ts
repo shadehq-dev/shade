@@ -7,7 +7,7 @@ import { emailLog } from './email.sql.ts'
 /** The statuses of an email that went out (or is on its way); refused, blocked and limited ones never left. */
 const SENT = ['sent', 'retrying', 'bounced', 'complained']
 
-/** What counts toward the emails-per-day limit (decision 0045): emails sent since midnight in the site's time zone. */
+/** What counts toward the emails-per-day limit (decision 0002 point 17): emails sent since midnight in the site's time zone. */
 registerUsageCount('emails-per-day', 'email', async (db, now) => {
   const [row] = await db.select({ value: count() }).from(emailLog).where(and(gte(emailLog.createdAt, await midnight(db, now)), inArray(emailLog.status, SENT)))
   return row?.value ?? 0

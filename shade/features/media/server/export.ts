@@ -4,7 +4,7 @@ import { toIso } from '../../../kernel/service-helpers.ts'
 import { media, mediaLocales } from './media.sql.ts'
 
 /*
- * The media library in an instance's export (decision 0044 point 2), a page at a time: each original's details, with
+ * The media library in an instance's export (decision 0003 point 11.2), a page at a time: each original's details, with
  * the key the caller reads the file by. An allow-list: the variants are left out (they can be made again, point 3),
  * and a column added later is out until someone adds it here. No permission check: the export checked
  * `instance.export` and reads in its snapshot.

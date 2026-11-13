@@ -5,7 +5,7 @@ import { body, param } from '../input.ts'
 import { forwardAuthHeaders } from '../middleware/auth.ts'
 
 /*
- * The client's services (routes/api.ts: /api/services; decision 0024): registering a declaration, approving it after
+ * The client's services (routes/api.ts: /api/services; decision 0002 point 14): registering a declaration, approving it after
  * signing in again (which gives the service its token, shown once when there is no host), and revoking it; with a host
  * (steps H5 and H6), its state there, starting it (with a new token each time) and stopping it, and its logs and
  * metrics. Admins only.

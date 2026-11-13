@@ -84,7 +84,7 @@ export const MAX_REPEAT_MS = 120_000
 
 /**
  * What `callRoute` puts in its status state, in order: `sending`, then one of the others. `closed`: SHADE is in
- * maintenance mode (decision 0041), so the page can say "back soon" instead of "something went wrong".
+ * maintenance mode (decision 0002 point 16), so the page can say "back soon" instead of "something went wrong".
  */
 export const CALL_ROUTE_STATUSES = ['sending', 'done', 'refused', 'busy', 'closed', 'failed'] as const
 export type CallRouteStatus = typeof CALL_ROUTE_STATUSES[number]

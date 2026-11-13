@@ -27,7 +27,7 @@
 #   runs). `public` and `worker` start once the admin, which migrates, is healthy; on a host that starts them
 #   differently they wait for the migrations themselves (SHADE_MIGRATION_WAIT_MS, 5 minutes). Every service gets a stop
 #   grace over SHADE_STOP_GRACE_MS. One compose resource restarts in a few seconds on update; rolling updates need
-#   more than one `public` container behind the proxy, or separate resources per role (decision 0034 point 5).
+#   more than one `public` container behind the proxy, or separate resources per role (decision 0002 point 15.5).
 #
 # The image is SHADE's one image (apps/api/Dockerfile, decision 0002): set SHADE_IMAGE to the version to run. Without
 # it, `docker compose build` builds it from this repository.
@@ -49,7 +49,7 @@ x-api: &api
   cpus: 1
   pids_limit: 256
   # A stopping container turns /health to 503, finishes its requests and background work within SHADE_STOP_GRACE_MS (30
-  # seconds by default; decision 0034), then exits. The grace is a little over that. Raise both together.
+  # seconds by default; decision 0002 point 15), then exits. The grace is a little over that. Raise both together.
   stop_grace_period: 40s
   depends_on:
     postgres:
@@ -91,7 +91,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # The scratch database of the weekly restore rehearsal (decision 0035 point 7): a small Postgres of its own, so SHADE's database
+  # The scratch database of the weekly restore rehearsal (decision 0003 point 9.7): a small Postgres of its own, so SHADE's database
   # user never needs CREATEDB and a rehearsal can never reach the instance's database. The worker restores the latest
   # backup into it, checks it and empties it again; nothing in it is served or kept. Its password is
   # REHEARSAL_POSTGRES_PASSWORD, or POSTGRES_PASSWORD when that is not set (letters and digits only, as there).
@@ -158,7 +158,7 @@ services:
       SHADE_SERVICES_TOKEN: ${SHADE_SERVICES_TOKEN:-}
       MIGRATE_ON_START: 'true'
       STORAGE_DRIVER: local
-      # Built-in backups (decision 0035): the admin takes the backup before it applies a new image's migrations (it migrates),
+      # Built-in backups (decision 0003 point 9): the admin takes the backup before it applies a new image's migrations (it migrates),
       # so it needs the target too. Off until SHADE_BACKUP_URL is set.
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
@@ -219,7 +219,7 @@ services:
       STORAGE_DRIVER: local
       # Its own copy of the server packages, unpacked at every start: never the admin's, which it would empty.
       PLUGIN_PACKAGES_DIR: /app/packages/plugin-packages
-      # Built-in backups (decision 0035), taken by this container: off until SHADE_BACKUP_URL is set. The database and the
+      # Built-in backups (decision 0003 point 9), taken by this container: off until SHADE_BACKUP_URL is set. The database and the
       # media on the data volume, encrypted with SHADE_BACKUP_KEY, to the bucket.
       SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
       SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
@@ -233,7 +233,7 @@ services:
       SHADE_BACKUP_KEEP_DAILY: ${SHADE_BACKUP_KEEP_DAILY:-7}
       SHADE_BACKUP_KEEP_WEEKLY: ${SHADE_BACKUP_KEEP_WEEKLY:-4}
       SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
-      # The weekly restore rehearsal (decision 0035 point 7) restores the latest backup here and empties it again.
+      # The weekly restore rehearsal (decision 0003 point 9.7) restores the latest backup here and empties it again.
       SHADE_BACKUP_REHEARSAL_DATABASE_URL: ${SHADE_BACKUP_REHEARSAL_DATABASE_URL:-postgres://rehearsal:${REHEARSAL_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}@postgres-rehearsal:5432/rehearsal}
     # The admin's data volume: the media its schedules clean up (left-behind files, retention).
     volumes:

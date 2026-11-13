@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readTarHeader, TAR_BLOCK, tarHeader, tarSize, writeTar, type TarEntry } from '../../kernel/tar.ts'
 
-/* SHADE's own tar writer (decisions 0040 and 0044): ustar, streamed, each body exactly its size. */
+/* SHADE's own tar writer (decision 0003 points 10 and 11): ustar, streamed, each body exactly its size. */
 
 async function collect(entries: TarEntry[]): Promise<Uint8Array> {
   const parts: Uint8Array[] = []

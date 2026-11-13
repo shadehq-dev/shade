@@ -5,7 +5,7 @@ import { SERVICE_CALL_MAX_BODY_BYTES, ServiceRequest, type ServicesParams } from
 import { approvedService, hostOf, hostRefusal } from './host.ts'
 
 /*
- * SHADE calling one of the client's services (decision 0024 point 5; shade-services plan step H5): through the host,
+ * SHADE calling one of the client's services (decision 0002 point 14.5; shade-services plan step H5): through the host,
  * never by a plain address (`pluginFetch` refuses private ones). For trusted plugins (`callService` in the plugin SDK)
  * and core alike:
  * - a plugin calls only the services its `services` capability names (`capabilities: { services: { names: ['…'] } }`,

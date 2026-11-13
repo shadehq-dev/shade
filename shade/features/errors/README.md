@@ -41,8 +41,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     in the hour, named, about no account (decision 0008) —, `new-error` — what browsers reported (site errors, and
     plugins' admin parts, decision 0019) only counted, server errors quoted scrubbed in 120 characters), `feature-health` (a feature paused, or a required one failing; raised by the features' health round through `raiseAlert`, registered in the plugin manager's `alerts.ts`), `plugin-health`
     — raised from outside the rules by the plugins' health checks (`raiseAlert(ctx, rule, finding)`, `errors.read`:
-    the same switch, throttle, audit and email; decision 0010 point 23) —, `backups` — raised by the backups' check on the worker when no good backup is younger than 26 hours (`raiseAlert`, decision 0035 point 8; `features/backups/server/status.ts`) —, `services` — `services.approve` and
-    `services.revoke` entries (decision 0024, registered by `features/services/server/alerts.ts`) —,
+    the same switch, throttle, audit and email; decision 0010 point 23) —, `backups` — raised by the backups' check on the worker when no good backup is younger than 26 hours (`raiseAlert`, decision 0003 point 9.8; `features/backups/server/status.ts`) —, `services` — `services.approve` and
+    `services.revoke` entries (decision 0002 point 14, registered by `features/services/server/alerts.ts`) —,
     `checkAlerts(ctx, now)` (`errors.read`; one transaction, each rule in its own savepoint, the `alerts-checked` mark
     in the same commit, emails only after it), `alertsSchedule(db)` (`errors.alerts`, every minute, checking on the API's
     pool rather than the job runner's transaction), `getAlertRules` (`errors.read`), `updateAlertRules`
@@ -95,7 +95,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     schedules; on the `admin` container role, `watchForWorker`, which records *Background work is not running: no
     worker container answers* (`api`, scope `background work`, `NoWorker`) once an hour across the admin containers
     while no worker heartbeat came in for two minutes (`reportMissingWorker`,
-    `shade/features/errors/server/background.ts`). The worker keeps beating in maintenance mode (decision 0041), and
+    `shade/features/errors/server/background.ts`). The worker keeps beating in maintenance mode (decision 0002 point 16), and
     `workerHeartbeatFresh` tells `restore --replace` that an instance still runs.
   - `apps/api/src/sandbox/host.ts` — `onCrash(plugin, code)` when a plugin's process stops by itself.
   - `apps/api/src/server.ts` — `unhandledRejection` → `onUnhandledRejection`.
@@ -142,7 +142,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 | Kept message, stack, path | 2,000, 10,000, 500 characters | `MAX_MESSAGE`, `MAX_STACK`, `MAX_PATH` |
 | Error groups kept | 30 days after last seen, at least 7 | retention kind `error-log` |
 | Unhandled rejection: wait for the log | 1 second, then exit code 1 | `UNHANDLED_REJECTION_WAIT_MS` |
-- The `limits` alert rule (decision 0045 point 7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/features/limits/server/limits.test.ts`.
+- The `limits` alert rule (decision 0002 point 17.7): `limitsToAlert` from `features/limits`, once per limit and level a day; its texts in `admin/locales`. Tested in `shade/test/features/limits/server/limits.test.ts`.
 
 ## Tests
 

@@ -17,7 +17,7 @@ import type { Runtime } from '../bootstrap/runtime.ts'
 
 const HOUR_MS = 3_600_000
 
-// Usage limits per instance (decision 0045 point 8): what each limit has used, and its maximum where the operator set one.
+// Usage limits per instance (decision 0002 point 17.8): what each limit has used, and its maximum where the operator set one.
 const LIMITS = ['storage', 'database', 'entries', 'team-members', 'users', 'emails-per-day', 'queued-jobs', 'api-requests'] as const
 const limitUsed = metrics.gauge({ name: 'shade_limit_used', help: 'What each usage limit has used: bytes for storage and the database, else a count.', labels: { limit: LIMITS } })
 const limitMaxGauge = metrics.gauge({ name: 'shade_limit_max', help: 'Each usage limit the operator set, in the same unit as shade_limit_used; absent for no limit.', labels: { limit: LIMITS } })

@@ -9,7 +9,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 ## How a job travels
 
 - **The outbox.** A job is written with the change that asks for it (`enqueue`, in its transaction, into
-  `queue_outbox`), so it exists exactly when the change commits. It waits there until its `runAt` (decision 0026);
+  `queue_outbox`), so it exists exactly when the change commits. It waits there until its `runAt` (decision 0003 point 8);
   Redis only ever holds what is due. A job with a `key` is the only one waiting with that key in its queue: the same
   key again replaces it, `cancelJob` takes it back.
 - **The relay** (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) marks each due job sent
@@ -24,11 +24,11 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   comes back as its next try. A claim that ran out (the worker died) counts as a try, and a job claimed again past its
   last try is given up without running.
 - **What stays.** Finished jobs are kept without their data for the retention kind `queue-jobs` (7 days by default).
-  Unfinished jobs count toward the instance's `queued-jobs` limit (decision 0045).
+  Unfinished jobs count toward the instance's `queued-jobs` limit (decision 0002 point 17).
 - **Redis restarts.** Valkey in the deploy template keeps no data on disk. The driver makes a queue's consumer group
   again when Redis answers `NOGROUP` (`apps/api/src/redis/queue.ts`); jobs in flight then are sent again by the relay
   after the hour. Handlers are idempotent: a job may run twice.
-- **Plugins' jobs** (decision 0026 point 4): the manifest part `jobs` with the `queue` capability; each kind is a queue
+- **Plugins' jobs** (decision 0003 point 8.4): the manifest part `jobs` with the `queue` capability; each kind is a queue
   `plugin:<plugin>:<job>`, run as the plugin's own actor. Uninstalling the plugin removes its jobs not finished
   (`registerPluginOwnedData`, key `jobs`); its finished ones stay for their retention.
 

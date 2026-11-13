@@ -16,7 +16,7 @@ roles), as [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) poi
 the actor of core's own work, holding only `SYSTEM_ACTIONS`; core's own email needs `email.send`.
 
 *Amended* on 4 November 2026 (the services pull request, shade-services plan step H2,
-[0024](0024-a-host-for-client-code.md)): point 12 gains the token kind **`service`**, made only when an admin approves
+[0002](0002-an-instance-anywhere-docker-runs.md) point 14): point 12 gains the token kind **`service`**, made only when an admin approves
 one of the client's services, never on the API tokens screen. It is accepted where a read or data token is (never on
 MCP) and acts as the service (`Role` `service`, `serviceActor`, `service:<name>` in the audit log) with exactly the
 actions its declaration uses, never one a plugin may not hold. It belongs to the admin who approved it, so it ends

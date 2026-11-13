@@ -13,7 +13,7 @@ import { hasTranslatable } from '../../../fields/index.ts'
 import { cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
-// What entries count toward the entries limit (decision 0045).
+// What entries count toward the entries limit (decision 0002 point 17).
 import './limit-counts.ts'
 import { orderSql, whereSql } from './filters.ts'
 import { searchCondition } from './search-registry.ts'
@@ -169,7 +169,7 @@ const rebuildReason = (model: Model, verb: string, title: string) => `${verb} ${
  * - Permission: read. Validated with `EntryListQuery`.
  * - `where`: each `{ path: { op: value } }` becomes a SQL condition on the matching column (`entries/filters.ts`);
  *   unknown paths, JSON columns and type mismatches → VALIDATION. `contains` → ILIKE. `in`/`nin` take arrays.
- * - `status`: `draft` / `published` / `any`. `search` is a full-text search (decision 0036; the entries' own text filter while the search feature is off).
+ * - `status`: `draft` / `published` / `any`. `search` is a full-text search (decision 0005 point 12; the entries' own text filter while the search feature is off).
  * - `sort`: field path with optional `-`; default the collection's `admin.defaultSort` or `-updatedAt`.
  * - `depth` > 0: relation ids replaced with `{ id, collection, data }` of the related working copies (no N+1).
  * - Singletons: VALIDATION — use `getSingleton`.
@@ -258,7 +258,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const data = await validateData(ctx, ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { storedData: async () => undefined })
 
   const entry = await ctx.db.transaction(async (tx) => {
-    // The instance's limits (decision 0045): one more entry, and the database for what the team creates.
+    // The instance's limits (decision 0002 point 17): one more entry, and the database for what the team creates.
     await assertRoom(tx, 'entries')
     await assertTeamRoom(tx, ctx.actor)
     await assertSaveChecks(ctx, tx, model, null, data)

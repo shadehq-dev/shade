@@ -135,7 +135,7 @@ export interface Runtime {
    * (bootstrap/worker.ts); every rate limit counts on the counters (`hitRateLimit`, http/middleware/protection.ts).
    */
   readonly redis: RedisPorts
-  /** What `/health` says besides its dependencies: starting, migrations, stopping (bootstrap/lifecycle.ts; decision 0034). */
+  /** What `/health` says besides its dependencies: starting, migrations, stopping (bootstrap/lifecycle.ts; decision 0002 point 15). */
   readonly lifecycle: Lifecycle
   /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
   readonly previews: PreviewTokens
@@ -143,7 +143,7 @@ export interface Runtime {
   readonly threadTasks?: ThreadTasks
   /** Copies stored errors to the operator's error endpoint (decision 0033 point 5): on every context. */
   readonly errorReporter: ErrorReporter
-  /** The host of the client's services (decision 0024): the adapter `host` on SHADE_SERVICES_URL, or none. */
+  /** The host of the client's services (decision 0002 point 14): the adapter `host` on SHADE_SERVICES_URL, or none. */
   readonly serviceHost?: ServiceHost
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner

@@ -7,7 +7,7 @@ import type { Config } from '../../config.ts'
 import type { Ctx } from '../env.ts'
 import { body, param } from '../input.ts'
 
-/** What this container knows of the instance's backups, for the admin's card (routes/api.ts: /api/backups; decision 0035). */
+/** What this container knows of the instance's backups, for the admin's card (routes/api.ts: /api/backups; decision 0003 point 9). */
 const environmentOf = (config: Config): BackupEnvironment => ({
   enabled: config.backups !== null,
   rehearsalEnabled: Boolean(config.backups?.rehearsalDatabaseUrl),
@@ -24,7 +24,7 @@ export const run = async (c: Ctx) => {
 }
 
 /*
- * Downloading a backup (decision 0040): admins only (`backups.download`), after signing in again; the `.tar` is streamed
+ * Downloading a backup (decision 0003 point 10): admins only (`backups.download`), after signing in again; the `.tar` is streamed
  * from the bucket, every part checked on the way. Without a backup target there is nothing to download (404).
  */
 const identity = async (c: Ctx) => ({ auth: await c.var.runtime.auth, headers: c.req.raw.headers })

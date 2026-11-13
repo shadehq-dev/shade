@@ -6,7 +6,7 @@ import type { Ctx } from '../env.ts'
 import { body } from '../input.ts'
 
 /*
- * Exporting an instance (decision 0044, routes/api.ts: /api/instance/export): admins only (`instance.export`), after
+ * Exporting an instance (decision 0003 point 11, routes/api.ts: /api/instance/export): admins only (`instance.export`), after
  * signing in again; session only. The `.tar` is streamed from one snapshot, every file checked against the first pass.
  */
 const identity = async (c: Ctx) => ({ auth: await c.var.runtime.auth, headers: c.req.raw.headers })

@@ -22,7 +22,7 @@ const ENV = {
   SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret'
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('the backup before a new image\'s migrations (decision 0035 point 5)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the backup before a new image\'s migrations (decision 0003 point 9.5)', () => {
   let test: TestDatabase
   const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.migrate' } as const
   const context = (): ServiceContext => ({ db: test.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks })

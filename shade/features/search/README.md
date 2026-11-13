@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made of in the code, and its tests (decision
-[0036](../../../docs/decisions/0036-full-text-search-in-postgres.md)).
+[0005 point 12](../../../docs/decisions/0005-collections-fields-languages-and-media.md)).
 
 ## Code
 

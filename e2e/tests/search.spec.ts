@@ -1,7 +1,7 @@
 import { expect, test } from '../test.ts'
 
 /*
- * Full-text search (decision 0036): the admin's lists search the index, with word endings and ranking, drafts included;
+ * Full-text search (decision 0005 point 12): the admin's lists search the index, with word endings and ranking, drafts included;
  * the content API's search finds published entries only. The index follows a change within seconds (a job on the queue).
  */
 test('searches a collection\'s list by word and finds a draft, and the site\'s search finds only what is published', async ({ page }) => {

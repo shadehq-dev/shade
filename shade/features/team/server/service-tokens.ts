@@ -4,7 +4,7 @@ import { generateToken, hashToken } from './crypto.ts'
 import { apiTokens } from './team.sql.ts'
 
 /*
- * The tokens of the client's services (decision 0024): made when an admin approves a service and deleted when it is
+ * The tokens of the client's services (decision 0002 point 14): made when an admin approves a service and deleted when it is
  * revoked, by `features/services`, which checks `services.manage` first. `resolveApiToken` (team.ts) reads them.
  */
 

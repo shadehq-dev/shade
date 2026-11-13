@@ -38,7 +38,7 @@ export {
 // User roles (decision 0011): what the manifest part `users` declares.
 export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers } from '../kernel/plugins/user-roles.ts'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
-// A plugin's own shape in an instance's export (decision 0044 point 4): the manifest's `export`.
+// A plugin's own shape in an instance's export (decision 0003 point 11.4): the manifest's `export`.
 export type { PluginExportBody, PluginExportWrite } from '../features/instance-export/server/manifest.ts'
 // The capabilities declaration (decision 0008), and the plugin platform's types ahead of the parts that use them
 // (decision 0010): processes, the health check, a route's cache and kv.
@@ -229,7 +229,7 @@ export { pluginKv } from '../features/kv/server/kv.ts'
 export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
 export { cancelNotification, notify, type NotificationMessage } from '../features/notify/server/notify.ts'
-// The plugin's jobs (decision 0026): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
+// The plugin's jobs (decision 0003 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
 export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'
 // Events between plugins (decision 0025): what a listener in the manifest part `on` gets.
@@ -245,14 +245,14 @@ export { sendSocketMessage, type PluginSocket, type SocketConnection, type Socke
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.ts'
-// The client's services (decision 0024): `callService(ctx, name, request)`, only to the services the plugin's `services`
+// The client's services (decision 0002 point 14): `callService(ctx, name, request)`, only to the services the plugin's `services`
 // capability names, through the host, never by address; the answer is a `Response`.
 export { callService } from '../features/services/server/calls.ts'
 export type { ServiceRequest } from '../features/services/shared/services.ts'
 export type { SaveCheck } from '../features/entries/server/save-checks.ts'
 // A json field's check (decision 0005): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks.ts'
-// The text of a json field in search (decision 0036): the manifest's `searchText`.
+// The text of a json field in search (decision 0005 point 12): the manifest's `searchText`.
 export type { SearchText } from '../features/search/server/search-text.ts'
 export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/shared/diff.ts'
 // Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.

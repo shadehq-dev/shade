@@ -21,7 +21,7 @@ export interface PersonalDataSource {
   /**
    * The person's records, as plain data for the export. `email` is lowercase; `accountIds` are the ids of the user
    * accounts with that address, read before anything is erased (a source that keeps data by account id elsewhere, as
-   * the client's services do, decision 0024).
+   * the client's services do, decision 0002 point 14).
    */
   find: (ctx: ServiceContext, email: string, accountIds: readonly string[]) => Promise<unknown[]>
   /** Deletes the person's records; returns how many. Absent when they must be kept (`keepReason`). */
@@ -29,7 +29,7 @@ export interface PersonalDataSource {
   /** Admin translation key: why the records are kept (e.g. bookkeeping law). */
   keepReason?: string
   /**
-   * The records are kept outside SHADE's database (the client's services, decision 0024): `erase` is called first,
+   * The records are kept outside SHADE's database (the client's services, decision 0002 point 14): `erase` is called first,
    * before anything in the database is erased, and never inside a transaction, so a slow or failing program never holds
    * one open. One that fails stops the whole erase before SHADE deletes anything; asked again, what was erased already
    * is found no more.

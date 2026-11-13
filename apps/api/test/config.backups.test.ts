@@ -22,7 +22,7 @@ function refusal(env: NodeJS.ProcessEnv): string[] {
   }
 }
 
-describe('the settings of backups (decision 0035)', () => {
+describe('the settings of backups (decision 0003 point 9)', () => {
   it('are off until SHADE_BACKUP_URL is set', () => {
     expect(loadConfig(BASE).backups).toBeNull()
   })
@@ -64,7 +64,7 @@ describe('the settings of backups (decision 0035)', () => {
   })
 })
 
-describe('the backup key for the restore command (decision 0040 point 7)', () => {
+describe('the backup key for the restore command (decision 0003 point 10.7)', () => {
   it('is read by config.ts alone: with --from only the key is needed, so a key without a bucket is not refused there', () => {
     expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: key })).toBe(key)
     expect(readBackupKey({ ...BASE, SHADE_BACKUP_KEY: ` ${key}\n` })).toBe(key)

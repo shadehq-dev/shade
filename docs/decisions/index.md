@@ -35,10 +35,10 @@ names keep the words they were written with.
 | Record | Title | Status |
 | --- | --- | --- |
 | [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Accepted |
-| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs | Accepted |
-| [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record; Redis holds only work in flight | Accepted |
+| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Accepted; built, except side containers, update waves, read replicas and several instances (when a client asks) |
+| [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Accepted; built, except importing an export and from WordPress |
 | [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, and the API app | Accepted |
-| [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media and data sources | Accepted |
+| [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media, data sources and search | Accepted; built, except the forms plugin and live data sources |
 | [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds | Accepted |
 | [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Accepted |
 | [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, and plugins act as themselves | Accepted |
@@ -57,9 +57,7 @@ names keep the words they were written with.
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Accepted |
 | [0023](0023-schedules-for-untrusted-plugins.md) | Schedules for untrusted plugins | Accepted (to be built) |
-| [0024](0024-a-host-for-client-code.md) | A host for client code | Accepted |
 | [0025](0025-events-between-plugins.md) | Events between plugins | Accepted |
-| [0026](0026-later-work-on-one-queue.md) | Later work on one queue | Accepted |
 | [0027](0027-a-system-actor.md) | A system actor | Accepted |
 | [0028](0028-more-capabilities-for-untrusted-plugins.md) | More capabilities for untrusted plugins | Accepted |
 | [0029](0029-error-messages-by-key.md) | Error messages by key | Accepted |
@@ -67,21 +65,12 @@ names keep the words they were written with.
 | [0031](0031-two-way-connections-with-visitors.md) | Two-way connections with visitors | Accepted; built (the islands' socket action and state wait for the website plugin) |
 | [0032](0032-features-as-locked-boxes.md) | Features as locked boxes | Accepted (built) |
 | [0033](0033-logs-traces-and-metrics.md) | Logs, traces and metrics | Accepted; points 1 to 5 built, and the forwarding plugin |
-| [0034](0034-readiness-and-graceful-shutdown.md) | Readiness and graceful shutdown | Accepted |
-| [0035](0035-backups-with-a-tested-restore.md) | Backups with a tested restore | Accepted; built, all three steps (backups, restore, rehearsal, back up now, handover, media keys) |
-| [0036](0036-full-text-search-in-postgres.md) | Full-text search in Postgres | Accepted; points 1 to 7 built |
-| [0037](0037-our-own-s3-client.md) | Our own S3 client | Accepted; built, with multipart upload |
 | [0038](0038-dashboard-modules.md) | Dashboard modules | Accepted |
 | [0039](0039-the-frontend-kit-in-its-own-repository.md) | The frontend kit in its own repository | Accepted |
-| [0040](0040-downloading-a-backup-from-the-admin.md) | Downloading a backup from the admin | Accepted; built |
-| [0041](0041-maintenance-mode.md) | Maintenance mode | Accepted; built |
 | [0042](0042-purging-caches-on-publish.md) | Purging frontends' HTTP caches on publish | Accepted |
 | [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Accepted; built |
-| [0044](0044-instance-export-and-wordpress-import.md) | Exporting an instance, and importing from WordPress | Accepted; Part 1's export built |
-| [0045](0045-usage-limits-per-instance.md) | Usage limits per instance | Accepted; built |
 | [0046](0046-exporting-the-audit-log.md) | Exporting the audit log | Accepted; built |
 | [0047](0047-circuit-breakers-for-outside-services.md) | Circuit breakers for outside services | Accepted; built |
-| [0048](0048-one-client-several-instances.md) | One client, several instances | Accepted; nothing to build until a client asks |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
@@ -107,6 +96,25 @@ date.
   the real test that proves it, or "to be built"), *Consequences*, *Revisit when* and, once amended, *History*.
 - Records follow the wording rule of [0001](0001-what-shade-is.md): no category word for SHADE, "self-hosted" in its
   own sentence, the full name at most once per page, plain words and short sentences.
+
+## Folded on 13 November 2026
+On 13 November 2026 the records after 0022 were folded into the records above, each as one new point with its own
+points as sub-points (0035 point 4 is now 0003 point 9.4). Their numbers are not used again. Git keeps their files
+(`git log --diff-filter=D -- docs/decisions/<file>` in the `shade` repository).
+
+| Was | Title | Now |
+| --- | --- | --- |
+| 0024 | A host for client code | [0002](0002-an-instance-anywhere-docker-runs.md) point 14 |
+| 0026 | Later work on one queue | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8 |
+| 0034 | Readiness and graceful shutdown | [0002](0002-an-instance-anywhere-docker-runs.md) point 15 |
+| 0035 | Backups with a tested restore | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 9 |
+| 0036 | Full-text search in Postgres | [0005](0005-collections-fields-languages-and-media.md) point 12 |
+| 0037 | Our own S3 client | [0005](0005-collections-fields-languages-and-media.md) point 13 |
+| 0040 | Downloading a backup from the admin | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10 |
+| 0041 | Maintenance mode | [0002](0002-an-instance-anywhere-docker-runs.md) point 16 |
+| 0044 | Exporting an instance, and importing from WordPress | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11 |
+| 0045 | Usage limits per instance | [0002](0002-an-instance-anywhere-docker-runs.md) point 17 |
+| 0048 | One client, several instances | [0002](0002-an-instance-anywhere-docker-runs.md) point 18 |
 
 ## Earlier records
 The 71 earlier records (old 0001 to old 0074; old 0066 to old 0068 were reserved and never written) were replaced on 20

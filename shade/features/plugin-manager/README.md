@@ -138,7 +138,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   as its own actor (decision 0008).
 - **Admin build:** `apps/admin/modules/shade-plugins.ts` mounts every plugin's admin pages and locales and passes
   sidebar entries, plugin names, collections and permissions to the SPA as public runtime config.
-- **An instance's export** (decision 0044 point 4): `server/export-data.ts`, `exportedPlugins`, `pluginSettingsWithoutSecrets`, `pluginTables` (rows by `ctid`, a page at a time) and `pluginOwnedRows`, which `exportPluginData` shares. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **An instance's export** (decision 0003 point 11.4): `server/export-data.ts`, `exportedPlugins`, `pluginSettingsWithoutSecrets`, `pluginTables` (rows by `ctid`, a page at a time) and `pluginOwnedRows`, which `exportPluginData` shares. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 - **API routes** (`apps/api/src/http/controllers/plugin-catalog.ts`, under `/api/plugins/catalog`):
 
   | Method and path | Does |

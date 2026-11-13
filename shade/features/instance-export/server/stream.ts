@@ -5,8 +5,8 @@ import type { ExportSink } from './layout.ts'
 import type { PluginExportBody } from './manifest.ts'
 
 /*
- * The export as one `.tar` (decision 0044 point 1), streamed with SHADE's own tar writer (kernel/tar.ts, shared with
- * 0040). A tar header holds a file's size before its bytes, and the export holds no file whole (point 2) and has no
+ * The export as one `.tar` (decision 0003 point 11.1), streamed with SHADE's own tar writer (kernel/tar.ts, shared with
+ * 0003 point 10). A tar header holds a file's size before its bytes, and the export holds no file whole (point 2) and has no
  * disk to spill to (the API's `/tmp` is a small tmpfs), so the files are written twice from one snapshot: `measure`
  * counts each file's bytes, rows and SHA-256 without keeping it, then `streamExport` writes them into the tar, each
  * checked against what was measured. A media original is the exception: its size is the library's, it is read once,

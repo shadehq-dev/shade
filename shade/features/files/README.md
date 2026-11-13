@@ -19,7 +19,7 @@ How it works, and its rules: [Private files](https://docs.shadehq.dev/developers
   to be tried again; `attachmentContent(bytes)`. The SMTP and Brevo drivers send them.
 - The plugin SDK's server entry exports `pluginFiles`, `PLUGIN_FILE_MAX_BYTES`, `attachmentContent` and the types
   `PluginFiles`, `PluginFile`, `PluginFileInfo` and `EmailAttachment`.
-- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts private files toward storage; `put` past it is refused, a replacement only for what it grows by. The plugin's `maxBytes` still holds too.
+- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts private files toward storage; `put` past it is refused, a replacement only for what it grows by. The plugin's `maxBytes` still holds too.
 
 ## The switch
 

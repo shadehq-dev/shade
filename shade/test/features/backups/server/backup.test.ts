@@ -18,7 +18,7 @@ import { trace } from '../../../../kernel/trace.ts'
 import { captureLog } from '../../../testing/log.ts'
 import { chunks, fakeTarget } from '../../../testing/backups.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('backups (decision 0035)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('backups (decision 0003 point 9)', () => {
   let test: TestDatabase
   const key = randomBytes(32)
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' }

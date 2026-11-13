@@ -16,7 +16,7 @@ import { encryptStream } from './crypto.ts'
 import { backupIdAt, backupsToKeep, backupTime } from './keep.ts'
 
 /*
- * One backup (decision 0035 points 1 to 4): the database as a `pg_dump` in custom format, the local media volume's
+ * One backup (decision 0003 points 9.1 to 9.4): the database as a `pg_dump` in custom format, the local media volume's
  * uploads as a tar when there is one, and a manifest, each encrypted as a stream and sent to the target as it is made,
  * so the worker's memory never holds a dump. The manifest goes last: a backup folder without one is unfinished, and
  * nothing restores from it. Then the backups past retention go, only after this good one exists.
@@ -201,7 +201,7 @@ export async function runBackup(ctx: ServiceContext, options: BackupOptions): Pr
 }
 
 /**
- * Deletes the backups past retention (decision 0035 point 4), and the unfinished folders (no manifest) a day old or
+ * Deletes the backups past retention (decision 0003 point 9.4), and the unfinished folders (no manifest) a day old or
  * older. A backup's manifest goes first, so one cut short by a failure is unfinished and the next run clears it.
  * Returns the ids deleted.
  */

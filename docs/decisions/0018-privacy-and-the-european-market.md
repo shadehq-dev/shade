@@ -21,7 +21,7 @@ account id (a plugin's kv keys for a user), point 4 kv's purge; a threat row nam
 
 *Amended* on 30 October 2026 (the site's header and footer as trees, Dimitri, 30 October 2026: restyle only): the consent banner stays core's and stays as it is; a site restyles it with its own variables ([0017](0017-frontends-and-the-rendering-core.md)), never by building it from elements. Its colours stay readable (Dimitri, 30 October 2026): once a site sets one of its variables, saving the styles or the theme is refused when the banner's text, its buttons' text or its main button's text would fall below 4.5:1 in any mode (`consentContrastIssues` in `@shadestack/styles`), so visitors can read what they agree to.
 
-*Amended* on 4 November 2026 (shade-services plan step H5, [0024](0024-a-host-for-client-code.md) point 8): the client's
+*Amended* on 4 November 2026 (shade-services plan step H5, [0002](0002-an-instance-anywhere-docker-runs.md) point 14.8): the client's
 services take part in point 3's find, export and erase. A service that declares `personalData` answers find and erase
 through its host; core's source `services` asks every approved one, by the person's address (`kept: person`) or by the
 ids of their user accounts (`kept: user`), and one that cannot answer fails the lookup or the erase rather than being

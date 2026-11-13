@@ -47,7 +47,7 @@ await sendEmail(ctx, { to: ['info@example.org'], subject: 'New message', text: '
 
 Wrap it in `try/catch` when the visitor's action must succeed regardless (as every current caller does). See
 [Writing a plugin](https://docs.shadehq.dev/developers/plugins/background-and-services#services).
-- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts today's mail (site time zone; sent, retrying, bounced, complained). Over the day's limit a mail is logged `limited` and not sent, `SendEmailResult.limited` is true and a planned notify ends `skipped`; mail with a link and core's sources in `LIMIT_EXEMPT` always go. The Email log filters on `limited`.
+- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts today's mail (site time zone; sent, retrying, bounced, complained). Over the day's limit a mail is logged `limited` and not sent, `SendEmailResult.limited` is true and a planned notify ends `skipped`; mail with a link and core's sources in `LIMIT_EXEMPT` always go. The Email log filters on `limited`.
 
 ## Tests
 
@@ -84,7 +84,7 @@ Facts the guide used to give, kept here for developers.
   language. User-account mails use the site's default language: Dutch if it starts with `nl`, otherwise English.
 - Timeouts: SMTP 10 s to connect, 10 s for the greeting, 20 s socket timeout; Brevo 15 s. Brevo is called at
   `https://api.brevo.com/v3/smtp/email`.
-- Retries (decision 0026): a failed delivery is logged `Retrying` with its error (cut to 500 characters) and the
+- Retries (decision 0003 point 8): a failed delivery is logged `Retrying` with its error (cut to 500 characters) and the
   message waits as a job of the `email.send` queue on the worker container role: five more tries, 1 minute apart and
   doubling, to an hour; after the sixth attempt `Failed`. The message (personal data) is only in the job, cleared once
   it is finished; an entry erased meanwhile is not sent. Column `email_log.attempts`. The test email is sent with

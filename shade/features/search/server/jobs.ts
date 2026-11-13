@@ -9,7 +9,7 @@ import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../queue/s
 import { indexEntry, needsRebuild, rebuildPage, siteLanguages } from './indexer.ts'
 
 /*
- * What keeps the index current (decision 0036 point 4). A save, publish, unpublish or delete of an entry queues one job,
+ * What keeps the index current (decision 0005 point 12.4). A save, publish, unpublish or delete of an entry queues one job,
  * `search.index`, per entry (a second one before it runs replaces it), which writes the entry's rows from its state
  * then; so the order of jobs never matters and a publish is never slowed. A collection whose fields, languages or
  * `searchText` changed, or that was never indexed, is built again by `search.rebuild`, found by a schedule.

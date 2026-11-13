@@ -26,12 +26,12 @@ export const update = async (c: Ctx) => c.json(await updateSettings(c.var.ctx, a
 export const features = async (c: Ctx) => c.json(await listFeatures(c.var.ctx))
 export const switchFeature = async (c: Ctx) => c.json(await setFeature(c.var.ctx, param(c, 'name'), await body(c, SetFeatureInput)))
 
-/** Maintenance mode (decision 0041): its state for any signed-in team member, the switch for `maintenance.manage` (audited). */
+/** Maintenance mode (decision 0002 point 16): its state for any signed-in team member, the switch for `maintenance.manage` (audited). */
 export const maintenance = async (c: Ctx) => c.json(await getMaintenance(c.var.ctx))
 export const switchMaintenance = async (c: Ctx) => c.json(await setMaintenanceMode(c.var.ctx, await body(c, SetMaintenanceInput)))
 
 /** Resumes a feature SHADE paused after repeated failures (decision 0032 point 6; `features.manage`, audited). */
 export const resumeFeature = async (c: Ctx) => c.json(await resumeFeatureService(c.var.ctx, param(c, 'name')))
 
-/** The Usage card (decision 0045): every limit, used and its maximum. Anyone who may read the settings. */
+/** The Usage card (decision 0002 point 17): every limit, used and its maximum. Anyone who may read the settings. */
 export const usage = async (c: Ctx) => c.json(await getUsage(c.var.ctx))

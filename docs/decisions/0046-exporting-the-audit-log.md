@@ -4,8 +4,8 @@
 (signing in again before a sensitive action), [0018](0018-privacy-and-the-european-market.md) (personal data, erasure
 and point 4's retention), [0019](0019-errors-alerts-and-security-testing.md) (security signals and the emails to every
 admin), [0033](0033-logs-traces-and-metrics.md) (logs and traces over OTLP) and follows the pattern of
-[0040](0040-downloading-a-backup-from-the-admin.md) (an admin download after signing in again, audited and emailed). It
-amends 0040 point 5 (the IP address in its audit entry) in the pull request that builds it.
+[0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10 (an admin download after signing in again, audited and emailed). It
+amends 0003 point 10.5 (the IP address in its audit entry) in the pull request that builds it.
 
 ## Context
 The audit log is the record of who did what on an instance. Today it can only be read, not taken out:
@@ -49,11 +49,11 @@ database query on the server.
      `action`, `targetType`, `targetId`, `summary`, `meta`. In CSV, `meta` is one column of JSON text.
 4. **CSV cells are made safe.** A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading
    `'`, so a spreadsheet shows it as text and runs no formula. NDJSON is left as stored.
-5. **Sign in again first**, as 0040 point 2: the password and a second factor (`confirmIdentity`), a ticket for five
+5. **Sign in again first**, as 0003 point 10.2: the password and a second factor (`confirmIdentity`), a ticket for five
    minutes, used once, for this one export with these filters.
 6. **The export is audited and seen.** Each export writes `audit.export` (format, filters, how many entries, the
-   file's SHA-256) and is emailed to every active admin, as 0040 point 5. The entry keeps the IP as a keyed hash
-   (`ipHash`), like a sign-in, never in clear; 0040's `backups.download` entry does the same (the amendment).
+   file's SHA-256) and is emailed to every active admin, as 0003 point 10.5. The entry keeps the IP as a keyed hash
+   (`ipHash`), like a sign-in, never in clear; 0003 point 10's `backups.download` entry does the same (the amendment).
 7. **A hash, not a signature.** The admin shows the file's SHA-256 when it is done, and the same value is in the audit
    entry and the email. An auditor can check the file they got is the one that was exported. A signature from the
    same server would prove no more than the entry does (see *Rejected alternatives*).
@@ -114,7 +114,7 @@ Dimitri accepted every proposed answer on 11 November 2026.
 
 1. Sign in again for an export, as for a backup? [Yes: the file holds every team member's actions and tried
    addresses.]
-2. Email every admin on each export, or only audit it? [Email too, as 0040: an export nobody expected is noticed the
+2. Email every admin on each export, or only audit it? [Email too, as 0003 point 10: an export nobody expected is noticed the
    same day.]
 3. The limits: 366 days per file, one at a time, ten a day? [Yes.]
 4. Keep names and `meta.email` in the file, with a warning, rather than offer a version without them? [Keep them; an
@@ -131,7 +131,7 @@ Dimitri accepted every proposed answer on 11 November 2026.
 
 ## As built (11 November 2026)
 
-Every point, in one pull request, with 0040's amendment. No migration: the limits are in Redis, the record in the audit
+Every point, in one pull request, with 0003 point 10's amendment. No migration: the limits are in Redis, the record in the audit
 log. Where the code is: `shade/features/audit/README.md`. Choices the record did not settle:
 
 1. **Where it lives.** The file (`writeAuditExport`, the CSV and NDJSON writers) is the audit part's
@@ -145,7 +145,7 @@ log. Where the code is: `shade/features/audit/README.md`. Choices the record did
    The ticket is bound to the admin, the session, the format and the filters; the export takes only the ticket, so the
    filters are the ones confirmed.
 3. **One snapshot, read twice.** The hash and the count must be in the audit entry and the email (points 6 to 8),
-   which 0040's pattern writes before the first byte. So the export opens a read-only transaction in `repeatable read`,
+   which 0003 point 10's pattern writes before the first byte. So the export opens a read-only transaction in `repeatable read`,
    reads the file once to count its entries and hash it (keeping nothing), writes the audit entry and the emails, then
    streams the same file from the same snapshot, its hash checked again at the end (a mismatch ends the stream with an
    error). The count in the entry is the whole file's, and the export's own entry is never in its file. The transaction
@@ -165,13 +165,13 @@ log. Where the code is: `shade/features/audit/README.md`. Choices the record did
    neither skipped nor repeated.
 8. **The audit entry**: `audit.export`, target type `audit_log`, no target id; meta `format`, `query` (the filters),
    `entries`, `bytes`, `sha256` and `ipHash`. The summary names the count, the format and the days.
-9. **Limits** as 0040's: a lease `audit.export` (renewed while it streams, given back when the stream ends, fails or
+9. **Limits** as 0003 point 10's: a lease `audit.export` (renewed while it streams, given back when the stream ends, fails or
    the browser stops reading), a counter of ten in 24 hours counted at the start, and tries at signing in again limited
    to 5 in 15 minutes per admin, every try counted.
 10. **The email** goes to every active admin in their own language, with the format, the days, the count and the
     SHA-256, and says the file holds personal data. The export is refused (CONFLICT) until email is set up, and the
     dialog says so.
-11. **0040's amendment**: its point 5 no longer says every audit entry keeps a hashed IP; `backups.download` keeps it
+11. **0003 point 10's amendment**: its point 5 no longer says every audit entry keeps a hashed IP; `backups.download` keeps it
     as `ipHash`, as it already did, like a sign-in.
 
 ## History

@@ -14,7 +14,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * The plugin's own shape in an instance's export (decision 0044 point 4): files it writes under its folder (orders
+     * The plugin's own shape in an instance's export (decision 0003 point 11.4): files it writes under its folder (orders
      * as CSV, say) instead of what SHADE writes for it otherwise (its settings without secrets, its tables as NDJSON
      * and what core keeps for it). Its collections are in the export either way. Trusted plugins only.
      *
@@ -31,5 +31,5 @@ registerManifestPart({
   validate: (plugin, problems) => {
     if (plugin.export !== undefined && typeof plugin.export !== 'function') problems.push('export must be a function (ctx, write)')
   }
-  // No `untrusted`: an untrusted plugin with this part is refused; its export is SHADE's default (decision 0044 point 4).
+  // No `untrusted`: an untrusted plugin with this part is refused; its export is SHADE's default (decision 0003 point 11.4).
 })

@@ -106,7 +106,7 @@ export interface ProcessRunOnce {
 }
 
 /**
- * Fills the search index of a collection from its entries now (decision 0036): in an instance a queued job does it
+ * Fills the search index of a collection from its entries now (decision 0005 point 12): in an instance a queued job does it
  * seconds after a change, which a test does not wait for. Call it after creating, saving or publishing entries and
  * before searching them (`search` on a collection list, the content API's search).
  */
@@ -239,7 +239,7 @@ export interface FakeServiceHost {
 }
 
 /**
- * A stand-in for the host of the client's services (decision 0024), for a plugin's tests of its `callService` calls:
+ * A stand-in for the host of the client's services (decision 0002 point 14), for a plugin's tests of its `callService` calls:
  * each service named is approved in the test database and running on the host, and answers what its function says (an
  * echo of the method and path by default). The plugin's `services` capability still decides what it may call.
  * `const fake = await fakeServiceHost(shop.db, { 'price-model': () => ({ body: '{"price":12}' }) })`, then

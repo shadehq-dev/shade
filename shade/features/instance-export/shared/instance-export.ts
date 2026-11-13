@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Exporting an instance (decision 0044, Part 1): one readable `.tar` of its content, beside the encrypted backup. What
+ * Exporting an instance (decision 0003 point 11, Part 1): one readable `.tar` of its content, beside the encrypted backup. What
  * the admin sends and gets back.
  */
 

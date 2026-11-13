@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   rmSync(uploads, { recursive: true, force: true })
 
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
-  // A stand-in for shade-services (decision 0024): the Services screen starts and stops services on it.
+  // A stand-in for shade-services (decision 0002 point 14): the Services screen starts and stops services on it.
   const hostToken = randomBytes(32).toString('hex')
   const host = await startFakeHost(hostToken, `http://localhost:${port}`)
   const api = spawn(process.execPath, [serverEntry], {
@@ -154,7 +154,7 @@ async function main(): Promise<void> {
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`,
       SHADE_SERVICES_URL: host.url,
       SHADE_SERVICES_TOKEN: hostToken,
-      // Two usage limits (decision 0045), far above what the run uses: usage.spec.ts shows them on the Usage card.
+      // Two usage limits (decision 0002 point 17), far above what the run uses: usage.spec.ts shows them on the Usage card.
       SHADE_LIMIT_TEAM_MEMBERS: '1000',
       SHADE_LIMIT_STORAGE_MB: '10240'
     }

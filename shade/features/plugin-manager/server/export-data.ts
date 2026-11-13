@@ -7,7 +7,7 @@ import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 
 /*
- * What an instance's export holds of each plugin by default (decision 0044 point 4): what `exportPluginData` gathers,
+ * What an instance's export holds of each plugin by default (decision 0003 point 11.4): what `exportPluginData` gathers,
  * read a page at a time where there can be many rows. Its settings without the ones it marks secret, every row of its
  * tables, and what core keeps for it (kv, private files, roles…). Its collections are with every other collection. No
  * permission check and no audit entry: the export checked `instance.export`, reads in its snapshot and is audited as a

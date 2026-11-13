@@ -10,7 +10,7 @@ import { hostRefusal } from './host.ts'
 import { services } from './services.sql.ts'
 
 /*
- * What the client's services keep about people (decisions 0018 and 0024 point 8; shade-services plan step H5). A
+ * What the client's services keep about people (decisions 0018 and 0002 point 14.8; shade-services plan step H5). A
  * service that declares `personalData` answers find and erase through the host (its fixed paths, shade-services'
  * README), so an admin's lookup, export and erase and a user's own download reach it like any other source:
  * - `kept: 'person'`: by the person's email address;

@@ -4,7 +4,7 @@ import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { userMemberships, users, userSessions } from './users.sql.ts'
 
 /*
- * Users in an instance's export (decision 0044 point 2), a page at a time. An allow-list: never a password hash,
+ * Users in an instance's export (decision 0003 point 11.2), a page at a time. An allow-list: never a password hash,
  * session, account link or verification (point 3), and a column added later is out until someone adds it here. No
  * permission check: the export checked `instance.export` and reads in its snapshot.
  */

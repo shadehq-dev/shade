@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { runMaintenance, type MaintenanceDeps } from '../../src/console/maintenance.ts'
 import { validation } from '@shadestack/core/services'
 
-/* `node console/maintenance.mjs on|off [--message <text>]` (decision 0041 point 4): the way back without the admin. */
+/* `node console/maintenance.mjs on|off [--message <text>]` (decision 0002 point 16.4): the way back without the admin. */
 describe('the maintenance command', () => {
   function deps(changed = true, error?: Error) {
     const calls: [boolean, string | null][] = []

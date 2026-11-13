@@ -7,7 +7,7 @@ import { column, resolveModel } from './model.ts'
 import { loadTranslations, type Translations } from './translations.ts'
 
 /*
- * What an instance's export reads of a collection (decision 0044 point 2): its fields as declared, and its entries a
+ * What an instance's export reads of a collection (decision 0003 point 11.2): its fields as declared, and its entries a
  * page at a time, as the current versions only. Each entry is its published data (or the working copy, when nothing is
  * published or the collection has no drafts), with the draft beside it only when the two differ; the other languages'
  * text is kept per language as stored (`<table>_locales`), never filled in from the default language. Relations and

@@ -8,5 +8,5 @@ import type { Ctx } from '../env.ts'
  */
 export const backgroundWork = async (c: Ctx) => c.json(await backgroundWorkStatus(c.var.ctx, { here: c.var.runtime.config.runsBackground }))
 
-/** When the last good backup and restore rehearsal were, for admins (GET /api/health/backups; decision 0035 point 8); `enabled` is false without SHADE_BACKUP_URL. */
+/** When the last good backup and restore rehearsal were, for admins (GET /api/health/backups; decision 0003 point 9.8); `enabled` is false without SHADE_BACKUP_URL. */
 export const backups = async (c: Ctx) => c.json(await getBackupStatus(c.var.ctx, c.var.runtime.config.backups !== null))

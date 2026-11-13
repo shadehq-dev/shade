@@ -58,7 +58,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       ...timing,
       ...guarded('feature-switch', 'could not re-read which features are off', () => refreshFeatureSwitch(runtime.db))
     }),
-    // Maintenance mode (decision 0041 point 1): every 5 seconds too, as the untrusted plugins' switch, so a lost message
+    // Maintenance mode (decision 0002 point 16.1): every 5 seconds too, as the untrusted plugins' switch, so a lost message
     // costs seconds, not a minute.
     follow({
       messages,

@@ -9,7 +9,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * The plugin's kinds of job (decision 0026): work done later, once, on the worker, as the plugin's own actor, asked
+     * The plugin's kinds of job (decision 0003 point 8): work done later, once, on the worker, as the plugin's own actor, asked
      * for with `enqueueJob`. Trusted plugins only. Each `{ name, run(ctx, data, job), giveUp? }` needs its parameters
      * under its name in the `queue` capability: `capabilities: { queue: { queues: { invoice: { retries: 3, backoffMs:
      * 60000, concurrency: 2 } }, data: { … } } }` (`timeoutMs` 1000–55000, default 30000).
@@ -18,7 +18,7 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-// The queue capability (decision 0026 point 4): the queue registers the capability it gives (review foundation 3).
+// The queue capability (decision 0003 point 8.4): the queue registers the capability it gives (review foundation 3).
 type QueueParams = z.infer<typeof QueueParamsSchema>
 registerCapability<QueueParams>({
   name: 'queue',

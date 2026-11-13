@@ -4,7 +4,7 @@ import type { HostedService, ServiceMetricSample } from '../../../kernel/ports.t
 export type { HostedService, ServiceMetricSample }
 
 /*
- * The client's services (decision 0024): programs in any language that run beside the instance, approved here before
+ * The client's services (decision 0002 point 14): programs in any language that run beside the instance, approved here before
  * anything runs. A service's declaration, `service.json`, mirrors shade-services' (`src/declaration.ts`): what one
  * program is and what it needs, in the words of the capabilities declaration (decision 0008): the hosts it calls
  * (`network`), the SHADE actions its token may perform (`uses`) and the personal data it keeps (`personalData`). Keep
@@ -23,7 +23,7 @@ const PublicHost = z.string().max(253)
   .regex(/^(?!-)[a-z0-9-]{1,63}(?:\.(?!-)[a-z0-9-]{1,63})+$/, 'Use a host name such as api.example.com')
   .refine(host => !/\.\d+$/.test(host) && !/\.(?:local|localhost|internal|lan|home\.arpa)$/.test(host), 'Use a public host name, not an address or a local name')
 
-/** A SHADE action the service's token may perform (decision 0024 point 5): `collections.posts.read`. */
+/** A SHADE action the service's token may perform (decision 0002 point 14.5): `collections.posts.read`. */
 const Action = z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/, 'Use an action\'s name, such as collections.posts.read').max(200)
 
 export const ServiceDeclaration = z.strictObject({
@@ -110,7 +110,7 @@ export interface ServiceSecondFactors {
 }
 
 /**
- * The host as the Services screen sees it (decision 0024; shade-services plan step H5): not set up (no
+ * The host as the Services screen sees it (decision 0002 point 14; shade-services plan step H5): not set up (no
  * `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN`), not reachable (with why), or the services it holds, by name.
  */
 export type ServiceHostState
@@ -119,7 +119,7 @@ export type ServiceHostState
     | { configured: true, reachable: true, services: Record<string, HostedService> }
 
 /**
- * The `services` capability (decision 0024 point 5; shade-services plan step H5): the services a trusted plugin may
+ * The `services` capability (decision 0002 point 14.5; shade-services plan step H5): the services a trusted plugin may
  * call with `callService`, by name. A new name is a new line, so an update that adds one asks again.
  */
 export const ServicesParamsSchema = z.strictObject({ names: z.array(ServiceName).min(1).max(20) })

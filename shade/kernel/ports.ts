@@ -338,7 +338,7 @@ export interface ShadeChannels {
   plugins: true
   /** Which optional core features are switched off (decision 0032 point 5, `kernel/features.ts`). */
   features: true
-  /** Maintenance mode (decision 0041, `kernel/maintenance.ts`). */
+  /** Maintenance mode (decision 0002 point 16, `kernel/maintenance.ts`). */
   maintenance: true
   /** An outside service's breaker was tried now (decision 0047 point 10, `kernel/breaker.ts`). */
   breakers: true
@@ -455,7 +455,7 @@ export interface CoordinationPorts {
 }
 
 /*
- * The client's services (decision 0024): the host that runs them beside the instance, `shade-services`, reached through
+ * The client's services (decision 0002 point 14): the host that runs them beside the instance, `shade-services`, reached through
  * this port. Its adapter lives in `apps/api/src/orchestrators/host.ts`, so core never names a host; tests use
  * `memoryServiceHost` (features/services). An instance without a host has no port: services can be approved there,
  * never run or called.
@@ -478,7 +478,7 @@ export interface HostedService {
   startedAt?: string
 }
 
-/** One call to a service (decision 0024 point 5): a path on it, never an address. */
+/** One call to a service (decision 0002 point 14.5): a path on it, never an address. */
 export interface ServiceHostCall {
   method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** A path on the service: `/predict?x=1`. */
@@ -531,7 +531,7 @@ export class ServiceHostError extends Error {
   }
 }
 
-/** The host of the client's services (decision 0024; shade-services' API). Every method throws `ServiceHostError`. */
+/** The host of the client's services (decision 0002 point 14; shade-services' API). Every method throws `ServiceHostError`. */
 export interface ServiceHost {
   list(): Promise<HostedService[]>
   /** Registers an approved declaration; a stopped or failed service takes it, a running one is a CONFLICT. */

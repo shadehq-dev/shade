@@ -62,7 +62,7 @@ What switching optional core features off, pausing and resuming them is made of 
 ## Maintenance mode
 
 What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the docs is made of in the code, and its tests
-(decision 0041).
+(decision 0002 point 16).
 
 ### Code
 
@@ -106,4 +106,4 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
 
 ## Usage limits
 
-- The Usage card (decision 0045 point 9) is `features/limits`' (`UsageCard`), shown in `admin/pages/settings.vue` at `#usage` for `settings.read`.
+- The Usage card (decision 0002 point 17.9) is `features/limits`' (`UsageCard`), shown in `admin/pages/settings.vue` at `#usage` for `settings.read`.

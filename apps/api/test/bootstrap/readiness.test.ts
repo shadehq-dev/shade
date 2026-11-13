@@ -50,7 +50,7 @@ describe('readinessOf', () => {
     expect(JSON.stringify(answer)).not.toMatch(/secret|ECONNREFUSED|postgres:/)
   })
 
-  it('stays ready in maintenance mode, saying so (decision 0041 point 9), and with SHADE_MAINTENANCE=true asks neither Postgres nor Redis', async () => {
+  it('stays ready in maintenance mode, saying so (decision 0002 point 16.9), and with SHADE_MAINTENANCE=true asks neither Postgres nor Redis', async () => {
     setMaintenance({ on: true, message: null, since: null, by: null })
     try {
       expect(await readiness().check()).toEqual({ ok: true, checks: { redis: 'up', database: 'up', started: 'up', migrations: 'up', running: 'up', maintenance: 'on' } })

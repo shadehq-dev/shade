@@ -10,7 +10,7 @@ export function maintenanceRefusalOf(error: unknown): { message: string | null }
 }
 
 /**
- * Maintenance mode in the admin (decision 0041): `state` for admins (the banner, Settings), `closed` once the API
+ * Maintenance mode in the admin (decision 0002 point 16): `state` for admins (the banner, Settings), `closed` once the API
  * refused this team member (the "back soon" screen, `/maintenance`, with the admin's message). Shared across the app.
  */
 export function useMaintenance() {

@@ -4,7 +4,7 @@ import { readTarHeader, TAR_BLOCK } from '@shadestack/core/plugins'
 import type { BackupTarget } from '@shadestack/core/services'
 
 /*
- * A downloaded backup (`.tar`, decision 0040) as a read-only backup target, so the restore command reads it as it reads
+ * A downloaded backup (`.tar`, decision 0003 point 10) as a read-only backup target, so the restore command reads it as it reads
  * the bucket (`restore --from <file>`): every part's hash and encrypted frame are checked by the same code. Only regular
  * files are indexed; nothing is written, and a file that is no tar is refused at its first header.
  */

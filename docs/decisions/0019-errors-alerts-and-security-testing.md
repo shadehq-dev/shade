@@ -186,7 +186,7 @@ What changed against the old records:
    - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing for 10
      minutes ([0032](0032-features-as-locked-boxes.md) point 6, built). Raised by the worker's round of feature health,
      with the same thresholds as a plugin's;
-   - `limits`: one of the instance's usage limits reached 80% or 100% ([0045](0045-usage-limits-per-instance.md) point 7), once per limit and
+   - `limits`: one of the instance's usage limits reached 80% or 100% ([0002](0002-an-instance-anywhere-docker-runs.md) point 17.7), once per limit and
      level a day;
    - `outside-service`: SHADE has not called an outside service for 10 minutes in one stretch because its circuit
      breaker is open, named by the feature or plugin that calls it and its host, once per stretch (added by

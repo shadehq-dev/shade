@@ -15,7 +15,7 @@ import { BackupDownloadInput, ConfirmBackupDownloadInput, type BackupDownloadFac
 import { listBackups, readManifest, type RestoreSource } from './restore.ts'
 
 /*
- * Downloading a backup from the admin (decision 0040). An admin (`backups.download`, the admin role only) signs in again
+ * Downloading a backup from the admin (decision 0003 point 10). An admin (`backups.download`, the admin role only) signs in again
  * with the password and a second factor, which gives a ticket for five minutes, for that one backup and that session,
  * used once. The download is one `.tar` streamed from the bucket: a README on restoring it, the manifest and every part
  * exactly as stored (still encrypted), each part's size and hash checked against the manifest on the way; a part that
@@ -100,7 +100,7 @@ export async function backupDownloadFactors(ctx: ServiceContext): Promise<Backup
   return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db) }
 }
 
-/** A download is refused until email is set up, so every admin is always told (decision 0040 point 5). */
+/** A download is refused until email is set up, so every admin is always told (decision 0003 point 10.5). */
 async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'backups.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when a backup is downloaded')
 }
@@ -113,7 +113,7 @@ export async function backupDownloadPasskeyOptions(ctx: ServiceContext, identity
 }
 
 /**
- * Signing in again before a download: the password and a two-factor code or a passkey (decision 0040 point 2).
+ * Signing in again before a download: the password and a two-factor code or a passkey (decision 0003 point 10.2).
  * - Permission: `backups.download`. CONFLICT until email is set up; FORBIDDEN without a second factor set up; NOT_FOUND for a backup that is not a
  *   good one in the bucket; RATE_LIMITED after 5 tries in 15 minutes; VALIDATION for a wrong password or factor.
  * - Returns a ticket for five minutes, bound to this admin, this session and this backup, used once.
@@ -162,7 +162,7 @@ export interface BackupDownload {
 }
 
 /**
- * Starts a download (decision 0040 points 3 to 6).
+ * Starts a download (decision 0003 points 10.3 to 10.6).
  * - Permission: `backups.download`; CONFLICT until email is set up; FORBIDDEN unless `ticket` was given to this admin, in this session, for this
  *   backup, less than five minutes ago (it is used up either way); CONFLICT while another download runs; RATE_LIMITED
  *   past five in 24 hours.
@@ -249,7 +249,7 @@ const WORDS = {
   }
 } as const
 
-/** Tells every active admin, in their own admin language (decision 0040 point 5). Never throws. */
+/** Tells every active admin, in their own admin language (decision 0003 point 10.5). Never throws. */
 async function emailAdmins(ctx: ServiceContext, manifest: BackupManifest): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return

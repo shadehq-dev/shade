@@ -12,6 +12,6 @@ export { applyTranslation } from './translations.ts'
 export type { Model } from './model.ts'
 export { entryIdsPage, readSearchSource, type EntrySearchSource, type SearchVersion } from './searching.ts'
 export { registerEntrySearch, type EntrySearchRequest, type EntrySearcher } from './search-registry.ts'
-// What an instance's export reads of each collection (decision 0044).
+// What an instance's export reads of each collection (decision 0003 point 11).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
 export { registerKeptVersions, type KeptVersions } from './kept-data.ts'

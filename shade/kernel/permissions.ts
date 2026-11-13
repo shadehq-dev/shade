@@ -18,7 +18,7 @@ const read = ['content.read', 'media.read'] as const satisfies readonly CoreActi
  *   `media.update` is further limited to alt text inside the media service.
  * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0008, `setPluginGrants`).
  * - system: `SYSTEM_ACTIONS`, core's own work that no person started (decision 0027).
- * - service: nothing. A service's actor holds only what its approved declaration lists in `uses` (decision 0024).
+ * - service: nothing. A service's actor holds only what its approved declaration lists in `uses` (decision 0002 point 14).
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   admin: CORE_ACTIONS,
@@ -99,7 +99,7 @@ export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload'
 
 /**
  * Namespaces a plugin can never be granted anything of: the team, users and roles, tokens, the audit and error logs, plugins,
- * services (decision 0024: the same holds for a service's `uses`), and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
+ * services (decision 0002 point 14: the same holds for a service's `uses`), and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
  * data, otherwise behind `private.read`) and where a form's notifications go.
  */
 export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'services.', 'collections.forms.']
@@ -287,7 +287,7 @@ function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action:
  * that are off (decision 0007): false. A read token's actor (`readOnly`) gets only the `….read` actions of its
  * owner's role, so an admin's read token is not an admin on plugin token routes. A build token (`build`) also gets
  * `build.report`, which nothing else ever gets — not a read token, not a signed-in user. A plugin actor (decision
- * 0008) gets exactly its plugin's `uses`, and never an action that stays with admins; a service's actor (decision 0024)
+ * 0008) gets exactly its plugin's `uses`, and never an action that stays with admins; a service's actor (decision 0002 point 14)
  * exactly its declaration's `uses`, under the same rule. An automation token (decision 0006 point 12) gets what its
  * owner's role allows **and** its own actions, never one that stays with people.
  */
@@ -304,7 +304,7 @@ export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRo
     if (actor.readOnly && !action.endsWith('.read')) return false
     return !!actor.plugin && registered.has(action) && !isForbiddenToPlugins(action) && (pluginGrants.get(actor.plugin)?.has(action) ?? false)
   }
-  // A service's token (decision 0024): exactly what its approved declaration uses, never what stays with admins.
+  // A service's token (decision 0002 point 14): exactly what its approved declaration uses, never what stays with admins.
   if (actor.role === 'service') return registered.has(action) && !isForbiddenToPlugins(action) && (actor.uses?.includes(action) ?? false)
   // An automation token (decision 0006 point 12): only its own actions, then still within its owner's role.
   if (actor.automation && (isForbiddenToAutomation(action) || !actor.automation.includes(action))) return false
@@ -336,7 +336,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
  * For services any signed-in user may call without an action of their own (their own account, the sidebar's plugin
  * list, the review queue): UNAUTHORIZED for anonymous callers, FORBIDDEN for a plugin's own actor (decision 0008),
  * which is nobody signed in and holds only what its `uses` lists, for core's own work and for a service's token
- * (decision 0024). Narrows `actor` to non-null.
+ * (decision 0002 point 14). Narrows `actor` to non-null.
  */
 export function assertSignedIn(actor: Actor | null | undefined): asserts actor is Actor {
   if (!actor) throw unauthorized()

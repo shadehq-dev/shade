@@ -73,7 +73,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     }
   })
 
-  it('claims nothing in maintenance mode: every queue\'s jobs stay in place until it ends (decision 0041 point 8)', async () => {
+  it('claims nothing in maintenance mode: every queue\'s jobs stay in place until it ends (decision 0002 point 16.8)', async () => {
     const { clock, ports, handled, queue, consumer } = setup()
     await ports.queue.add('test.jobs', { n: 1 })
     setMaintenance({ on: true, message: null, since: null, by: null })

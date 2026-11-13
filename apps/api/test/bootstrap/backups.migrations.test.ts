@@ -7,7 +7,7 @@ import { readJournal } from '../../src/bootstrap/migrations.ts'
 
 const MIGRATIONS = resolve(import.meta.dirname, '../../../../shade/kernel/db/migrations')
 
-describe.skipIf(!TEST_DATABASE_URL)('the migrations a backup records (decision 0035)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the migrations a backup records (decision 0003 point 9)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

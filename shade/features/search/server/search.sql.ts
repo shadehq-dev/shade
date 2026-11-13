@@ -13,7 +13,7 @@ export interface SearchPart {
 }
 
 /**
- * The search index (decision 0036 point 1): one row per entry per language per kind, `published` (what the content API
+ * The search index (decision 0005 point 12.1): one row per entry per language per kind, `published` (what the content API
  * searches: public fields only) or `working` (the latest version, drafts included, for the admin's lists). Derived data:
  * emptied and built again from the entries at any time (`rebuildCollection`). `entry_id` is text: a singleton's id is 1.
  */

@@ -104,7 +104,7 @@ describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 poi
     expect((await test.db.select().from(tables.notifications).where(eq(tables.notifications.key, 'reminder:z9')))[0]).toMatchObject({ status: 'skipped', error: 'suppressed' })
   })
 
-  it('waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0026)', async () => {
+  it('waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0003 point 8)', async () => {
     const jobs = async () => (await test.db.select().from(tables.queueOutbox)).filter(row => !row.finishedAt).map(row => ({ queue: row.queue, key: row.key, runAt: row.runAt }))
     const at = new Date(Date.now() + 24 * hour)
     await notify(salonCtx(), reminder(), { key: 'reminder:f6', at })

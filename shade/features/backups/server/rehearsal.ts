@@ -11,7 +11,7 @@ import { backupRuns } from './backup-runs.sql.ts'
 import { emptyDatabase, isDatabaseEmpty, listBackups, restoreBackup, verifyRestored, type RestoreSource, type RestoredChecks, type RestoreSinks } from './restore.ts'
 
 /*
- * The restore rehearsal (decision 0035 point 7): the latest good backup restored into a scratch database the operator
+ * The restore rehearsal (decision 0003 point 9.7): the latest good backup restored into a scratch database the operator
  * provides, and checked: the manifest's hashes (every part is read through before anything is restored), the migrations it
  * lists, each table's rows and a sample of private files read back with the hash they were stored with. Then the scratch
  * database is emptied again. Nothing in it is served, and nothing ever touches the live database but the record of the run.

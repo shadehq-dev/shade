@@ -5,7 +5,7 @@ import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createRebuildTrigger } from '../../../../features/publishing/server/rebuild-trigger.ts'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildBurst } from '../../../../features/publishing/server/rebuild.ts'
 
-/* Rebuilds are held in maintenance mode and asked for once when it ends (decision 0041 point 2). */
+/* Rebuilds are held in maintenance mode and asked for once when it ends (decision 0002 point 16.2). */
 describe.skipIf(!TEST_DATABASE_URL)('the rebuild trigger in maintenance mode', () => {
   let test: TestDatabase
   beforeAll(async () => {

@@ -38,7 +38,7 @@ does not fit them.
    connection's state next to its process.
 5. **Not for untrusted plugins**: the sandbox has no processes; an untrusted plugin keeps request-and-answer calls only.
 6. **Raw TCP, SMTP, FTP and database protocols stay out.** A client service on shade-services
-   ([0024](0024-a-host-for-client-code.md)) doesn't get them either: its outgoing calls pass the host's egress, to
+   ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) doesn't get them either: its outgoing calls pass the host's egress, to
    declared public hosts on port 443 only (point 7 there). It can hold a long-lived connection over 443 in a language
    of its own, and a trusted plugin reaches it with `callService` (its `services` capability). A client system that
    needs another protocol or a private network (an ERP over a VPN, SOAP inside the client's network) needs a decision
@@ -125,7 +125,7 @@ All six points, in one step. The record's words hold; what it left open, as deci
 - **Shutdown.** When the process's signal aborts the thread closes every connection (a close frame, the socket destroyed
   a second later) and refuses new ones, also one whose `open` was still checking its address; the thread's `finally`
   closes them too, and a terminated thread takes its sockets
-  with it. A stop therefore needs no more than the process's own `stopTimeoutMs` (decision 0034).
+  with it. A stop therefore needs no more than the process's own `stopTimeoutMs` (decision 0002 point 15).
 - **Not built.** Nothing of the record is left. The metrics of decision 0033 do not count connections: a thread's
   registry is not the API's.
 - **SDK (decision 0009).** The types `Connections`, `Connection`, `ConnectionOptions`, `ConnectionHandlers`,

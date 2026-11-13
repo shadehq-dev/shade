@@ -44,7 +44,7 @@ export async function data(c: Ctx) {
   return c.json({ items: await resolveDataSource(c.var.ctx, name, parameters, { locale, page }), fields: await dataSourceShape(c.var.ctx, name) })
 }
 
-/** `?q=&lang=&collections=&limit=&cursor=`: full-text search over published entries, best match first (decision 0036). */
+/** `?q=&lang=&collections=&limit=&cursor=`: full-text search over published entries, best match first (decision 0005 point 12). */
 export const search = async (c: Ctx) => c.json(await searchPublished(c.var.ctx, query(c, SearchQuery)))
 
 /** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */

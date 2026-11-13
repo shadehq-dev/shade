@@ -15,7 +15,7 @@ export type TeamRole = z.infer<typeof TeamRole>
  * 0008): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
  * core's own work that no person started (decision 0027): its schedules, the queue's deliveries, reading the site's
  * addresses, holding exactly `SYSTEM_ACTIONS`; or `service` for one of the client's services calling the API with its own
- * token (decision 0024), holding exactly the actions its approved declaration `uses`. No team member ever has the
+ * token (decision 0002 point 14), holding exactly the actions its approved declaration `uses`. No team member ever has the
  * `plugin`, `system` or `service` role, and none of them gets a custom role.
  */
 export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'service'])
@@ -75,7 +75,7 @@ export const Actor = z.object({
   grants: TokenGrants.optional(),
   /** Set for a plugin actor (`role: 'plugin'`, decision 0008): the plugin whose declared `uses` it holds. */
   plugin: z.string().optional(),
-  /** Set for a service's actor (`role: 'service'`, decision 0024): the service whose token it is. */
+  /** Set for a service's actor (`role: 'service'`, decision 0002 point 14): the service whose token it is. */
   service: z.string().optional(),
   /** Set for a service's actor: the actions its approved declaration `uses`, and nothing else (`can`). */
   uses: z.array(z.string()).optional(),
@@ -115,7 +115,7 @@ export function systemActor(name: string): Actor {
 }
 
 /**
- * The actor of one of the client's services, calling the API with its own token (decision 0024): `service:<name>` in
+ * The actor of one of the client's services, calling the API with its own token (decision 0002 point 14): `service:<name>` in
  * the audit log. It holds exactly the actions its approved declaration lists in `uses`, never one that stays with
  * admins (`can`). No team member stands behind it, so it is `SYSTEM_ACTOR_ID`, never a row.
  */

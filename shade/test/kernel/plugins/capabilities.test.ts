@@ -125,7 +125,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
   })
 
   it('skips an optional capability this SHADE does not offer yet, and refuses a required one', () => {
-    // A plugin's own jobs are offered (decision 0026): to trusted plugins only.
+    // A plugin's own jobs are offered (decision 0003 point 8): to trusted plugins only.
     const queue = { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data: { purpose: 'labels.mail', personal: 'none' } }
     expect(validateCapabilities({ queue: optional(queue) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['queue'] })
     // Processes are offered (decision 0010 point 16): to trusted plugins only.

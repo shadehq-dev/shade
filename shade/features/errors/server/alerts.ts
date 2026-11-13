@@ -124,7 +124,7 @@ export function registeredAlertRules(): string[] {
 
 // The rules about the error log, refusals and rate limits; the team's, users' and plugins' register with their parts.
 
-// A usage limit at 80% or 100% (decision 0045 point 7): once per limit and level a day, said in plain words.
+// A usage limit at 80% or 100% (decision 0002 point 17.7): once per limit and level a day, said in plain words.
 const LIMIT_WORDS: Record<LimitName, string> = {
   'storage': 'Storage', 'database': 'The database', 'entries': 'Entries', 'team-members': 'Team members', 'users': 'Users',
   'emails-per-day': 'Emails today', 'queued-jobs': 'Queued jobs', 'api-requests': 'API requests this month'

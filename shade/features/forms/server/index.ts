@@ -5,5 +5,5 @@ export { forgetFormPlugin } from './deliveries.ts'
 export { failedDeliveriesOf } from './deliveries.ts'
 // The Form starter and its checks (editor plan C5c): published forms in each language, and what they take.
 export { findPublishedForms, listPublishedForms, readPublishedForm } from './forms.ts'
-// What an instance's export reads of the forms (decision 0044): their submissions, as NDJSON and as each form's CSV.
+// What an instance's export reads of the forms (decision 0003 point 11): their submissions, as NDJSON and as each form's CSV.
 export { exportedSubmissions, formSubmissionsCsv, formsWithSubmissions, type ExportedSubmission } from './export.ts'

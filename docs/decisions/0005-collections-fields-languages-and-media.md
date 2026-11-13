@@ -1,9 +1,12 @@
-# 0005 — Collections, field kinds, languages, media and data sources
+# 0005 — Collections, field kinds, languages, media, data sources and search
 
-**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates SHADE's
-data model: old records 0003 (collections as tables), old 0052 (field kinds and the blocks field, which the tree field
-replaced), old 0015 (multi-language), old 0022 (S3 storage) and old 0013 (data sources), with the parts of old 0058
-(point 7 and its amendment of old 0052), old 0043 (point 7), old 0044 (point 9) and old 0051 that are about data.
+**Status: Accepted** (21 October 2026). Built, except the forms plugin that takes core's `forms` collection (Context),
+the website plugin's text view of a page's translations (point 7), live data sources (point 10), and in search an
+admin button to build the index again, the job written in the entry's transaction, a manifest part `search` and the
+website plugin's `searchText` (point 12). Consolidates SHADE's data model: old records 0003 (collections as tables),
+old 0052 (field kinds), old 0015 (multi-language), old 0022 (S3 storage), old 0013 (data sources), and the parts of
+old 0058, 0043, 0044 and 0051 that are about data. On 13 November 2026 it took in 0036 (point 12) and 0037 (point 13),
+which were records of their own.
 
 ## Context
 Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
@@ -17,8 +20,8 @@ client, so languages were part of the model before launch.
 What changed against the old records:
 - Pages, navigation, footer and posts are no longer core's built-in collections: they are the website plugin's
   ([0013](0013-website-editing-is-an-official-plugin.md)). Core's one built-in collection is `forms`
-  (`shade/features/entries/shared/builtin/forms.ts`) today. It moves to the forms plugin, which owns the form builder;
-  core keeps only the forms intake ([0010](0010-services-shade-gives-plugins.md); to be built).
+  (`shade/features/entries/shared/builtin/forms.ts`) today. (to be built) It moves to the forms plugin, which owns the
+  form builder; core keeps only the forms intake ([0010](0010-services-shade-gives-plugins.md)).
 - Pages are not lists of blocks: the blocks field, the block registry and data blocks are gone. A page's content is
   a node tree of HTML elements and components ([0014](0014-pages-are-a-typed-node-tree.md)) in a json field the website
   plugin checks (point 6a); this record keeps what the field is.
@@ -27,9 +30,23 @@ What changed against the old records:
 - The part that plans tables is named by its own name, entries, so no general word for SHADE's insides creeps in.
 - Postgres stays the only database of record; Redis holds only work in flight
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). Nothing in this record lives in Redis.
-- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`): team members
-  (was editors, as people), the content API (was the read API, `/api/v1/content`), `Published*` shapes (was `Public*`),
-  the team part (`features/team`, was the users part), the forms intake (was the form feature).
+- **Names** (21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`): team members (was editors,
+  as people), the content API (was the read API, `/api/v1/content`), `Published*` shapes (was `Public*`), the team part
+  (`features/team`, was the users part), the forms intake (was the form feature).
+
+Search (point 12) was a filter: a case-insensitive `ILIKE` on the title and the other top-level text fields, in the
+default language only. Fields in groups and repeaters, rich text, json fields and other languages were not searched;
+there was no stemming ("fiets" didn't find "fietsen"), no ranking and no highlighting, and every search read the whole
+table. SHADE's own site searches with Pagefind ([0017](0017-frontends-and-the-rendering-core.md) point 10), which
+suits a static site but doesn't help a frontend that renders on the server, an app, the admin or MCP, and can't search
+collections that have no page.
+
+The S3 driver (point 13) used four operations of `@aws-sdk/client-s3`. For them every instance installed 26 packages
+(`@aws-sdk/*`, `@smithy/*`, `@aws-crypto/*`), about 8 MB, also where media stays on the local volume. Each runs with the
+API's full rights, is checked by the dependency audit ([0019](0019-errors-alerts-and-security-testing.md)) and has to
+be updated, and SHADE's repositories are public ([0020](0020-releases-licence-and-names.md)), so every package is
+something to defend in the open. The signing the SDK did is AWS Signature Version 4: a published algorithm with
+published test vectors, the same on every S3-compatible service.
 
 ## Decision
 1. **Collections are defined in code.** `defineCollection`, versioned in git, reviewed in pull requests.
@@ -38,7 +55,8 @@ What changed against the old records:
    - Every table, column and constraint name must fit Postgres's 63-byte limit: the generator refuses longer names, and
      shortens an index name that is too long with a stable hash at its end (`shade/features/entries/shared/plan.ts`), so
      the name never drifts between migrations (old 0012). The golden schema test,
-     `apps/api/src/console/collections.test.ts`, checks the generated file matches core's built-in collections.
+     `apps/api/test/console/generate-collections.test.ts`, checks the generated file matches core's built-in
+     collections.
    - Core's generated file (`shade/features/entries/server/collections.generated.sql.ts`) holds core's built-in
      collections only. A plugin's collections are its own: `shade-plugin collections` generates their tables with the
      same generator, the plugin declares them (`db.collectionTables`), and its own migrations create them. The loader
@@ -57,8 +75,8 @@ What changed against the old records:
    | group, link | prefixed columns |
    | rich text, json | JSON (`jsonb`), validated before saving |
 
-   JSON only where the value is a document: rich text, node trees and a plugin's documents (json fields, point 6a). Everything else is real columns, indexes, foreign
-   keys and join tables, as in an application written for the data.
+   JSON only where the value is a document: rich text, node trees and a plugin's documents (json fields, point 6a).
+   Everything else is real columns, indexes, foreign keys and join tables, as in an application written for the data.
 3. **Drafts and history.** The main table is the working copy. `<collection>_versions`, with the same typed columns,
    holds immutable snapshots; `published_version_id` points at the live one.
    - A draft may be incomplete; publishing needs complete content.
@@ -78,23 +96,22 @@ What changed against the old records:
    - Field kinds are a fixed, typed table, `FIELD_TYPES` (`shade/fields/shared.ts`): text, textarea, email, emails,
      url, slug, number, toggle, date, select, richtext, link, image, file, relation, group, repeater, json.
      Plugins cannot add field kinds; that would be a decision of its own. What they can do is check a json field's
-     value (point 6a).
+     value (point 6a). A field's weight in search is its `search` option (point 12.3).
 6. **No tree field.** Core had one (`shade/fields/tree`, 28 October to 7 November 2026) that ran `validateTree` and
    the manifest parts `treeComponents`, `treeEmbeds`, `treeRoles` and `treeInteractions`. A node tree is now a json
    field's value (point 6a) that the plugin keeping the site checks: the website plugin's `website:tree`, with its
    components, embeds, roles, interactions and media types ([0014](0014-pages-are-a-typed-node-tree.md) points 8 and
    9). Core still finds the links and media inside it, and checks that they exist.
-6a. **The json field** (`shade/fields/json`; Dimitri, 7 November 2026, the first step of moving the website editor's
-   engine out of core) holds a JSON value that a plugin decides: `{ kind: 'json', name, check: '<plugin>:<name>' }`
-   names a check the plugin registers in its manifest's `fieldChecks`, `{ check(value, context, stored), empty() }`.
-   Core knows nothing of the value's shape; it is the way a plugin keeps a document of its own in a collection (the
-   website plugin's node trees).
+6a. **The json field** (`shade/fields/json`) holds a JSON value that a plugin decides:
+   `{ kind: 'json', name, check: '<plugin>:<name>' }` names a check the plugin registers in its manifest's
+   `fieldChecks`, `{ check(value, context, stored), empty() }`. Core knows nothing of the value's shape; it is the way
+   a plugin keeps a document of its own in a collection (the website plugin's node trees).
    - When an entry is created, saved, restored or published, the collection service runs the check of every json
      field it holds, in groups and repeaters too; a value that is missing is the check's `empty()`. The check gets
      where it runs (the plugin's context, the database, the collection, the entry and its other values as written,
      the field's path, the mode and whether it is a save or a publish; a publish runs it in the precheck and again in
-     the publish's transaction, so it does nothing slow) and can read the field's stored value;
-     the value it gives back is stored, and any issue refuses the save, under the field's path.
+     the publish's transaction, so it does nothing slow) and can read the field's stored value; the value it gives back
+     is stored, and any issue refuses the save, under the field's path.
    - Deny by default: a field whose check no installed plugin registers, or whose plugin is switched off, can't be
      saved or published. A plugin's own collection that names a check of that plugin it doesn't have fails the load.
    - Its media and links to entries are found anywhere in it, as in a tree (`findMediaReferences`, `findEntryLinks`);
@@ -104,27 +121,28 @@ What changed against the old records:
      nullable `jsonb`; `valueType: { name, from }` types it in the generated tables, and made with
      `jsonValueType<V>(name, from)` types the entry's data too (`EntryData`).
    - An item template's collection (point 9, [0013](0013-website-editing-is-an-official-plugin.md)) and the visual
-     editor need a top-level json field checked by one of the collection's plugin's own checks. The admin shows how much it
-     holds and which plugin checks it, read only: the plugin edits it in a screen of its own.
-   - What changed in it between two versions is the check's plugin's to say (7 November 2026, step 6 of moving the
-     website editor's engine out of core): a check may have `changes(before, after, { locale })`, which gives plain data
-     the version history, reviews and AI changes show as it is (`ValueChanges`: at most 200 changes, each added,
-     removed, moved or changed, with what it is, a few of its words and what changed in it, and a note; every text by
-     the plugin's admin text key, [0029](0029-error-messages-by-key.md), or as it is). Core compares versions on the
-     server (`compareEntryVersions`), since a plugin's code runs there; a field whose check has none, or whose plugin is
-     off, is changed as a whole. Core never recognises a value by its shape.
+     editor need a top-level json field checked by one of the collection's plugin's own checks. The admin shows how
+     much it holds and which plugin checks it, read only: the plugin edits it in a screen of its own.
+   - What changed in it between two versions is the check's plugin's to say: a check may have
+     `changes(before, after, { locale })`, which gives plain data the version history, reviews and AI changes show as
+     it is (`ValueChanges`: at most 200 changes, each added, removed, moved or changed, with what it is, a few of its
+     words and what changed in it, and a note; every text by the plugin's admin text key,
+     [0029](0029-error-messages-by-key.md), or as it is). Core compares versions on the server
+     (`compareEntryVersions`), since a plugin's code runs there; a field whose check has none, or whose plugin is off,
+     is changed as a whole. Core never recognises a value by its shape.
+   - Its text is searched only through its plugin's `searchText` (point 12.3).
 7. **Every collection is multi-language.**
    - **Languages are a site setting**: `languages: { default, others: [{ code, visible }] }`. A code is a language with
      an optional region (`nl`, `en`, `de`, `nl-BE`) and is also the address prefix. The default language is chosen when
      the site is set up and cannot change once content exists (settings refuse it then; the content check is the
-     references registry's `hasContent`, point 9).
+     usage registry's `hasContent`, point 9).
    - **Every entry exists in every language.** Publishing publishes all languages together.
    - **One structure, text per language.** Structure (repeater items, relations, images) is shared and edited in
      the default language; text is stored per language. Each field kind has a default: text, textarea, rich text and
      slug are translatable; numbers, dates, toggles, selects, relations, images, files and links are not. A field may
      say `translatable: true` or `false`. Groups and repeaters are structure: their members decide. A json field
-     holding a node tree holds both in one value: its texts, and every translatable attribute or property, are `{ [language]: string }`
-     ([0014](0014-pages-are-a-typed-node-tree.md)).
+     holding a node tree holds both in one value: its texts, and every translatable attribute or property, are
+     `{ [language]: string }` ([0014](0014-pages-are-a-typed-node-tree.md)).
    - **Storage.** The default language stays in the existing columns, so sorting, filtering, unique constraints and
      foreign keys work as before, and a one-language site stores nothing extra. Every table with translatable columns
      (main, versions, repeater items) has a `<table>_locales` table: `id`, `parent_id` (cascading), `locale`, and one
@@ -137,8 +155,8 @@ What changed against the old records:
      per missing text, it does not block.
    - **The editor's language tools.** The entry editor has a language switch (`?language=<code>`) that selects the
      language being written: untranslated text shows the default language with a warning, and a save sends only that
-     language's text, the rest locked. A text view listing every text on a page with the default language alongside and
-     missing translations marked (old 0015) is to be built in the website plugin's editor.
+     language's text, the rest locked. (to be built) A text view listing every text on a page with the default
+     language alongside and missing translations marked (old 0015), in the website plugin's editor.
    - **Preparing a language**: added in settings as "not visible yet", translated, then made visible. A new language
      appears on every entry at once, with fallback text until translated. Removing a language keeps its text, so adding
      it again brings it back. Entries in a hidden language are not public; preview links can show them.
@@ -147,48 +165,40 @@ What changed against the old records:
      the other entry is left out of that language); `hreflang` alternates with `x-default`, `<html lang>`, and a sitemap
      per language, and a language switcher, one of the website plugin's starter components over `page.languages`. The
      website plugin renders these ([0013](0013-website-editing-is-an-official-plugin.md)).
-   - Media alt text is per language, falling back to the default. Data sources, item pages, plugin emails and the AI
-     tools follow the language asked for.
+   - Media alt text is per language, falling back to the default. Data sources, item pages, plugin emails, search
+     (point 12.2) and the AI tools follow the language asked for.
 8. **Media.**
    - Uploads are typed by their content, not by what they claim; image metadata is stripped and variants made; PDFs are
      documents (no variants, no alt text needed); WOFF2 web fonts are kept for plugins that use them. Files are replaced
      and cropped in place (same id, alt text and focal point). A used item cannot be deleted; an unused one goes with
      every stored file, and files the storage would not delete are remembered and deleted later.
-   - Amended 7 November 2026: video (MP4, WebM), audio (MP3) and captions (WebVTT) are media too, for the website's
-     `video`, `audio`, `source` and `track`. Each is recognised by its signature, never by what it claims: MP4 an
-     `ftyp` box at offset 4 with a video brand (not audio-only `M4A ` or QuickTime), WebM an EBML header whose DocType
-     is `webm`, MP3 an ID3 tag or a Layer III frame header, WebVTT UTF-8 text starting with `WEBVTT` (after an optional
-     byte order mark) (`shade/features/media/server/sniff.ts`). They are kept as uploaded: no re-encoding, no variants,
-     and their metadata stays (stripping it would need a new dependency); the upload screen tells editors so. Video and
-     audio may be 100 MB a file (`MAX_PLAYABLE_UPLOAD_BYTES`); images, PDFs, fonts and captions keep 20 MB, and a
-     request keeps 200 MB, so one video fits. A file is replaced only by one of its own kind (a video by a video).
-     `/uploads` serves them with `nosniff`: video and audio without a content policy (opened on their own they play in
-     the browser's player, which `default-src 'none'` would block), captions as `text/vtt` with `default-src 'none'`
-     (text that never runs as a page) and CORS, which a captions track loaded from another origin needs.
+   - Video (MP4, WebM), audio (MP3) and captions (WebVTT) are media too, for the website's `video`, `audio`, `source`
+     and `track`. Each is recognised by its signature, never by what it claims: MP4 an `ftyp` box at offset 4 with a
+     video brand (not audio-only `M4A ` or QuickTime), WebM an EBML header whose DocType is `webm`, MP3 an ID3 tag or a
+     Layer III frame header, WebVTT UTF-8 text starting with `WEBVTT` (after an optional byte order mark)
+     (`shade/features/media/server/sniff.ts`). They are kept as uploaded: no re-encoding, no variants, and their
+     metadata stays (stripping it would need a new dependency); the upload screen tells editors so. Video and audio may
+     be 100 MB a file (`MAX_PLAYABLE_UPLOAD_BYTES`); images, PDFs, fonts and captions keep 20 MB, and a request keeps
+     200 MB, so one video fits. A file is replaced only by one of its own kind (a video by a video). `/uploads` serves
+     them with `nosniff`: video and audio without a content policy (opened on their own they play in the browser's
+     player, which `default-src 'none'` would block), captions as `text/vtt` with `default-src 'none'` (text that never
+     runs as a page) and CORS, which a captions track loaded from another origin needs.
    - Media is stored on the local volume or in an S3-compatible bucket (AWS, Scaleway, Hetzner, Cloudflare R2, MinIO,
      RustFS), behind `FilesDriver`, the `files` port's drivers (`shade/features/media/server/files/`, on the service
-     context as `ctx.files`). Nothing outside the driver knows which client it is. The local volume serves one container
-     only: once an instance runs more than one container, S3 is required for files
-     ([0002](0002-an-instance-anywhere-docker-runs.md), scaling).
-   - S3 goes through SHADE's own client (`files/s3.ts`, amended by [0037](0037-our-own-s3-client.md)): four calls (PUT,
-     GET, DELETE and HEAD of an object) with `fetch`, signed with Signature Version 4 by `files/s3-signing.ts`.
-   - No checksum headers beyond the content hash (`x-amz-content-sha256`), which every S3-compatible service accepts.
-   - Errors name the action, the key, the HTTP status and S3's error code, never the credentials. Each attempt times out
-     after 30 seconds; at most three, again only after a network error, a 5xx or a 429. Unsafe keys are refused.
+     context as `ctx.files`). Nothing outside the driver knows which one it is. S3 goes through SHADE's own client
+     (point 13). The local volume serves one container only: once an instance runs more than one container, S3 is
+     required for files ([0002](0002-an-instance-anywhere-docker-runs.md), scaling).
    - A provider that needs something special (a region name, path-style addressing) is configured through
      `STORAGE_S3_*`, not code.
-   - Tests answer the client's requests with an in-memory S3 that checks each signature. A real-server test runs when `SHADE_TEST_S3_ENDPOINT`
-     (with `SHADE_TEST_S3_ACCESS_KEY_ID` and `SHADE_TEST_S3_SECRET_ACCESS_KEY`) is set and makes its own bucket; it was
-     run against RustFS (`rustfs/rustfs`, Apache 2.0), since MinIO no longer publishes a public image. CI runs only the
-     unit tests: no extra image pull per run.
-   - Private file storage per plugin (the capability `files`) will use the same drivers
-     ([0010](0010-services-shade-gives-plugins.md); to be built).
-9. **"Who uses this?" is answered by the parts that know** (`shade/features/usage`, was `references`). The registry holds questions,
-   not data: `findMediaUsers(db, mediaId)` and `hasContent(db)`. A part that can answer registers when it loads
-   (`registerMediaUsers`, `registerContentCheck`, by name; registering a name again replaces it); the asking part reads
-   every answer without knowing who gave it.
+   - A plugin's private files (the capability `files`) are not media and don't use these drivers: they are kept in
+     Postgres and never served ([0010](0010-services-shade-gives-plugins.md) point 21).
+9. **"Who uses this?" is answered by the parts that know** (`shade/features/usage`, was `references`). The registry
+   holds questions, not data: `findMediaUsers(db, mediaId)` and `hasContent(db)`. A part that can answer registers when
+   it loads (`registerMediaUsers`, `registerContentCheck`, by name; registering a name again replaces it); the asking
+   part reads every answer without knowing who gave it.
    - Entries answers for every collection, plugins' included, so plugins register nothing for their collections. A
-     plugin that keeps media ids elsewhere (the website plugin's web fonts) answers through the `mediaUsers` manifest part.
+     plugin that keeps media ids elsewhere (the website plugin's web fonts) answers through the `mediaUsers` manifest
+     part.
    - A data token's collections are those with collection actions (`collections.<slug>.read` in the permission
      registry): the team part asks the permission registry, not entries. Data tokens never reach
      collections whose entries have an address of their own (`linkable`), as they never reached pages.
@@ -198,7 +208,7 @@ What changed against the old records:
     - **an item shape**: the fields that come out;
     - **a resolver**: server code returning published content and public fields only.
 
-    Built:
+    How it works:
     - Every public, non-singleton collection is a source, `collection:<slug>`. Its settings are an order (newest,
       oldest, then each sortable public field A–Z or Z–A), a number of items (1–100, default 12), and a filter for
       each public choice, yes/no, date and single relation field (top level or one group deep, `seo.noindex`), named
@@ -215,24 +225,150 @@ What changed against the old records:
       renders no items; other errors fail the build.
     - A loop is an Each node over a source written in the tree, or over a component's `source` property, the one
       source a component takes ([0014](0014-pages-are-a-typed-node-tree.md)); the website plugin's List and Cards
-      starter components are such components. When a tree is saved, the website plugin's check looks every source it names up in
-      the registry (`findDataSource`) and checks its settings (`dataSourceParameterIssues`): the source exists and is
-      on, and takes those settings. So a build never meets a loop it cannot resolve. Bindings read an item's fields
-      with its `id` and its own page's `path` (the website plugin's `sourceItemType`).
+      starter components are such components. When a tree is saved, the website plugin's check looks every source it
+      names up in the registry (`findDataSource`) and checks its settings (`dataSourceParameterIssues`): the source
+      exists and is on, and takes those settings. So a build never meets a loop it cannot resolve. Bindings read an
+      item's fields with its `id` and its own page's `path` (the website plugin's `sourceItemType`).
     - The site resolves every loop on a page the same way for the static build, `/preview` and the editor's canvas:
       `pageSources` (`@shadestack/render`) finds the sources a tree reads, the site fetches their items with the read
       client's `shade.data(...)`, and the rendering core resolves the page with them
       ([0017](0017-frontends-and-the-rendering-core.md)).
     - Item templates and item pages are the website plugin's ([0013](0013-website-editing-is-an-official-plugin.md));
       core keeps item paths through its paths registry.
-
-    To be built: live sources, whose resolver runs per request (fetched through a rate-limited visitor route or
-    rendered as a server island, [0017](0017-frontends-and-the-rendering-core.md)), with a mode per source (at build,
-    live or both) and the collections it reads, so publishing its data rebuilds what shows it. No custom queries and no
-    code from team members, ever: the AI sets parameters and bindings like any validated setting.
+    - (to be built) Live sources, whose resolver runs per request (fetched through a rate-limited visitor route or
+      rendered as a server island, [0017](0017-frontends-and-the-rendering-core.md)), with a mode per source (at build,
+      live or both) and the collections it reads, so publishing its data rebuilds what shows it.
+    - No custom queries and no code from team members, ever: the AI sets parameters and bindings like any validated
+      setting.
 11. **All of it lives in Postgres** ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)): collections,
-    versions, translations, media rows and references. A client who needs data that lives elsewhere gets a data source
-    over it, not a second database.
+    versions, translations, media rows, references and the search index. A client who needs data that lives elsewhere
+    gets a data source over it, not a second database.
+12. **Full-text search in Postgres.** One search, with stemming, ranking and every language, for sites in any
+    framework, the admin and MCP, without another service. It is a part of its own, `features/search` (content layer;
+    needs entries, errors, fields, privacy, queue and settings), and an optional feature an admin can switch
+    ([0032](0032-features-as-locked-boxes.md) point 5). The entries never use it: their lists ask through a registry
+    (`registerEntrySearch`, `features/entries/server/search-registry.ts`) that the search fills at import, and while
+    the feature is off a list falls back to its own `ILIKE` filter (`searchSql`), so `search` still answers. The entries
+    give what the index reads through `readSearchSource` (the working copy and the published version in every site
+    language, with the default language's text where a translation is missing) and `entryIdsPage`. Collections only;
+    (to be built) a manifest part `search` for plugins' own records, when a plugin needs it.
+    - 12.1. **A search index in Postgres**: `search_documents` (migration 0040, `search.sql.ts`), one row per entry,
+      language and kind (`published` for the content API, `working` for the admin) with the title, the slug, the text by
+      field (`parts`, best weight first: what highlights are made from), a weighted `tsvector` with a GIN index, the
+      fingerprint the row was built under and the entry's time. `entry_id` is text (a singleton's id is 1). A collection
+      without drafts has the same rows for both kinds; one without a public API has no `published` rows. It is derived
+      data: it can be emptied and built again from the entries at any time.
+    - 12.2. **The right text search configuration per language.** The first part of a site language's code picks a
+      Postgres configuration (`nl` → `dutch`, `en` → `english`, `de` → `german`, `fr` → `french`, and the others
+      Postgres ships; `language.ts`); a language without one, or a database that lacks it (looked up in `pg_ts_config`),
+      uses `simple` (no stemming). The document's language and the query's pick the same one. Every site language is
+      indexed for every collection. Accents: the migration creates `unaccent` where the database allows it, and
+      `search_normalize(text)` is `unaccent` or, without the extension, the text itself; index and query both pass text
+      through it, so search works everywhere, accent-sensitive where the extension is missing. A highlight of an
+      accent-free match is given back in the field's own text when the two are as long.
+    - 12.3. **Which fields count.** Each field has a search weight (`search: 'A' | 'B' | 'C' | 'D' | false`,
+      `BaseField.search`; `validateCollections` allows a weight only on text kinds). By default (`text.ts`) the title is
+      `A`, text and slug `B`, textarea and rich text (as plain text) `C`, the rest off (`email`, `url`, numbers, dates,
+      references), through groups and repeaters (a repeater's items are one part per field path); `false` on a group or
+      repeater leaves its inside out. A part is cut at 50,000 characters and a document at 400,000. The `published` rows
+      take only the public fields (`publicApi.fields`, top-level names, as the public list does), the title and slug
+      columns too: a hidden field is never indexed for the content API. **json fields** are opaque to core: they are
+      searched (`C`, or their own `search`) only through the manifest part `searchText`
+      (`features/search/server/manifest.ts`: `{ <field check name>: (value, { language }) => string }`, trusted plugins
+      only, each name one of the plugin's own `fieldChecks`; type `SearchText`, in the SDK contract). It runs as the
+      thread task `searchText:<name>` ([0010](0010-services-shade-gives-plugins.md) point 26), 5 seconds and 128 MB per
+      field and language, since it is a plugin's code over stored data; a failure leaves the field out and writes a
+      warning. Without one the field is not searched. (to be built) A `searchText` for the website plugin, the text of a
+      page's tree, in that plugin's repository.
+    - 12.4. **Kept current by events.** Listeners of the core events `entry.saved`, `entry.published`,
+      `entry.unpublished` and `entry.deleted` queue one job per entry, `search.index` (key `index:<collection>:<id>`,
+      so a second change before it runs replaces it), on the worker
+      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8). The job writes the entry's rows from
+      its state at that time, or removes them, so order and repeats do no harm. The listeners have no `feature`, so
+      while search is off the jobs queue and wait and the index is current when it is on again. The job is written
+      after the entry's transaction commits: a crash between the two loses that one job, and the entry stays out of
+      date until it changes again or its collection is built again. (to be built) The job written inside the entry's
+      transaction, so no change can miss it. A schedule, `search.reconcile` (every minute, on the worker), queues
+      `search.rebuild` for a collection that has entries and no rows, or rows built under another fingerprint (its
+      fields, a `searchText`, public fields, titles or the site's languages changed; `INDEX_VERSION` for the way text is
+      made). A rebuild is one chain of jobs per collection, 20 entries a page (`jobUnfinished` keeps it to one chain);
+      the last page removes rows of the old fingerprint. This also filled the index of instances that had entries before
+      the migration. Searches may lag a change by seconds. (to be built) A button in the admin to build the index again.
+    - 12.5. **A search route for sites**: `GET /api/v1/content/search?q=&lang=&collections=&limit=&cursor=`
+      (`apps/api/src/routes/content.ts`, in the OpenAPI document), with a read token, over the `published` rows of
+      collections with a public API. `featureOn('search')`, the rate limit `content.search` (120 a minute per token,
+      which a collection list with `search` counts against too), `SearchQuery` (`q` 1 to 200 characters, `lang` a
+      visible language, `collections` slugs, `limit` 1 to 50, `cursor`) and a 3-second statement timeout (UNAVAILABLE
+      when it fires). Queries are parsed with `websearch_to_tsquery` (quotes, `or` and `-word`; any input is safe). The
+      last word matches as a prefix, as you type (`abo` finds About): it is cut out as letters and digits, bound as a
+      parameter with `to_tsquery(word:*)` and normalised like the index; not when it follows a `-` or sits in a quote
+      still open, and a stem is matched by its prefix (`ru` finds running, `runn` does not). The cursor is the offset of
+      the next page as text; a search reaches the first 500 results. Collections without a public API, ones the token
+      may not read and unknown slugs are left out alike. `createShadeClient` has `search(query, options)`, and
+      `@shadestack/client` exports it and its types.
+    - 12.6. **Ranking and highlighting.** `ts_rank_cd` over the weighted vector, then the entry's time (newer first),
+      then the id. Each result carries the collection, the entry's id, slug, title and highlights, made for the
+      returned page only: up to two fields per hit, the matched text around the match (`ts_headline`, one fragment of
+      at most 30 words), as plain text with the matched ranges (`{ field, text, ranges }`, `[start, end)`), never HTML,
+      so a frontend marks them itself. Control characters are the marks, and the index never holds any.
+    - 12.7. **Search in the admin and over MCP.** `listEntries` asks the index for the `working` rows (drafts
+      included) of the default language, the 500 best matches, best first when the list has no sort of its own, after
+      its own `collections.<slug>.read` check; MCP's list tools go through `listEntries`. SHADE has no per-entry
+      permission, so the collection's read check is the check. `listPublicEntries` (the content API's collection list,
+      its `search` parameter) asks for the `published` rows of the language asked for.
+    - 12.8. **Pagefind stays** for static sites built with `@shadestack/astro`
+      ([0017](0017-frontends-and-the-rendering-core.md) point 10): it needs no server at all. The API's search is for
+      everything else.
+
+    The index is registered with the privacy registry as `search-index`, finding and erasing nothing of its own: the
+    entry is where a person's text is found and erased, and the index follows it.
+13. **SHADE's own S3 client.** S3 goes through code of SHADE's own, not the AWS SDK: `@aws-sdk/client-s3` is gone from
+    `shade/package.json` and the lockfile.
+    - 13.1. **SHADE signs its own S3 requests.** `shade/features/media/server/files/s3.ts` (`createS3Files`, on
+      `createS3Requester`) keeps `FilesDriver` and its options (`bucket`, `region`, `endpoint`, `forcePathStyle`, the
+      keys, `publicBaseUrl`, `prefix`, and an injected `fetch` for tests) and makes the calls itself with `fetch`.
+      `files/s3-signing.ts` (`signS3Request`, `uriEncode`) implements AWS Signature Version 4 for S3 with
+      `node:crypto`: the canonical request, the string to sign, the derived signing key and the `Authorization` header,
+      with `x-amz-content-sha256` set to the SHA-256 of the body. The file says which specification it follows.
+    - 13.2. **Behaviour.** PUT, GET, DELETE and HEAD of an object. Path-style or virtual-hosted addresses as
+      configured, AWS by its region; `Cache-Control` and the SVG's `Content-Disposition: attachment` on upload; a
+      missing key is `null` from `get`, `false` from `exists` and fine for `delete`. Each attempt times out after 30
+      seconds, an upload after 30 seconds plus a second per MB, at most 5 minutes (`putTimeoutMs`, so a 100 MB video
+      fits on a slow line); at most three attempts, again only after a network error, a 5xx or a 429, with a short
+      backoff. A request's three attempts go through its owner's breaker for the bucket's host as one call
+      ([0047](0047-circuit-breakers-for-outside-services.md)). No checksum headers beyond the content hash, which every
+      S3-compatible service accepts. Unsafe keys are refused (`checkKey`: absolute paths, backslashes, empty, `.` and
+      `..` segments).
+    - 13.3. **Errors** name the action, the key, the HTTP status and S3's error code, read from the error body's
+      `<Code>` element with a pattern (no XML parser); HEAD answers carry no body, so their errors have the status only.
+      Never the credentials, the signature or the request's headers.
+    - 13.4. **Only static keys**, from `STORAGE_S3_*`. The AWS SDK's credential chain (instance roles, SSO, profile
+      files) is not rebuilt; SHADE never used it.
+    - 13.5. **Tests.** The signer matches AWS's published Signature Version 4 example for S3 (GET Object with a range)
+      to the byte. The driver's tests answer with an in-memory S3 that checks each request's signature with the
+      signer's own maths, the retries and the addresses. A real-server test runs when `SHADE_TEST_S3_ENDPOINT` (with
+      `SHADE_TEST_S3_ACCESS_KEY_ID` and `SHADE_TEST_S3_SECRET_ACCESS_KEY`) is set and makes its own bucket with a signed
+      `PUT`; it is meant for RustFS (`rustfs/rustfs`, Apache 2.0), since MinIO no longer publishes a public image. CI
+      runs only the unit tests: no extra image pull per run. `pnpm s3:check` (`scripts/s3-check.ts`) puts, reads,
+      checks and deletes one object under `shade-s3-check/`, streams 11 MiB as three parts, and tries a refused
+      signature, with the `STORAGE_S3_*` settings; it is run by hand against AWS S3, Cloudflare R2 and RustFS with
+      Dimitri's keys after changes to the client. (to be built) That run has not been done yet, and no instance stores
+      its media in S3 yet.
+    - 13.6. **Multipart upload, listing and streamed reads** for backups
+      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 9), in `files/s3-objects.ts`
+      (`createS3Objects`, `S3Objects`) on the same signed requests:
+      - `put(key, stream, { contentType?, signal? })` takes any `AsyncIterable<Uint8Array>`. A stream that fits one
+        part (`partSize`, 16 MiB by default, at least S3's 5 MiB) is one PUT; a longer one is a multipart upload:
+        initiate (`POST ?uploads`), one `PUT ?partNumber&uploadId` per part, complete (`POST ?uploadId` with the parts
+        and their ETags; an `<Error>` in a 200 answer counts as failed). Parts go one after the other, so memory holds
+        at most two; at most 10,000 parts, 160 GB with the default. So a streamed dump goes to S3 without a temporary
+        file or a 5 GB cap.
+      - A part is sent again from its buffer on a retry. A part that fails for good, a stream that throws or an aborted
+        `signal` (a lost lease, a stopping worker) aborts the upload (`DELETE ?uploadId`), so no parts are left to be
+        paid for; the error thrown is the original one.
+      - `list(prefix)` pages through ListObjectsV2 (continuation tokens; keys, sizes and times read with patterns, XML
+        entities decoded), for backup retention. `getStream(key)` reads an object as a stream. A request may set its
+        own time limit: a part of an upload gets 5 minutes and a stream being read 6 hours.
 
 ## Rejected alternatives
 - **One `entries` table with a JSON blob per row.** Simple, but unstructured: no typed columns, indexes, foreign keys or
@@ -242,14 +378,31 @@ What changed against the old records:
 - **Adding translations after launch.** Every collection's tables change; after launch that means migrating every
   client.
 - **Pages choosing their own languages.** Languages are the site's; every entry exists in every language.
-- **Our own S3 signer** (about 80 lines with `node:crypto`) and **`aws4fetch`** (signing only). The official SDK is
-  maintained by AWS, recommended for R2, and known to whoever takes an instance over; its few MB in the image are the
-  price.
 - **Custom queries or code from team members in data sources.** Parameters, filters and bindings only, all validated.
-- **Media and settings importing entries** to ask what refers to them: against the layers. The references registry
+- **Media and settings importing entries** to ask what refers to them: against the layers. The usage registry
   answers instead.
 - **A second database for a plugin's or a client's data.** Loses transactions, foreign keys, privacy and retention
   queries and the single backup ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
+- **Keeping `ILIKE` for search** (point 12): no stemming, no ranking, no other languages, and a full table read per
+  search.
+- **A generated `tsvector` column on each collection's table** (point 12): the other languages are in the `_locales`
+  tables, json fields need a plugin's code, and every collection's migration would carry it. One index table is simpler.
+- **Trigram search (`pg_trgm`) now** (point 12): finds typos and parts of words, which suits "find as you type" in the
+  admin; deferred, since it needs the extension (not every hosted Postgres allows it) and ranks words poorly. Possible
+  later beside the full-text index.
+- **An outside search service (Meilisearch, Typesense, Elasticsearch, OpenSearch)** (point 12): better typo tolerance
+  and facets, but a second store to run, back up and keep in step
+  ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 1). Deferred: a client that needs one gets it
+  as a side container ([0002](0002-an-instance-anywhere-docker-runs.md) point 9) fed from the same events.
+- **Pagefind for every frontend** (point 12): it indexes built HTML; an app, a server-rendered site or the admin has
+  none.
+- **Keeping the AWS SDK for S3** (point 13): it works, AWS maintains it, Cloudflare recommends it for R2, and a
+  developer taking an instance over knows it. But 26 packages run with the API's rights on every instance for a few
+  requests whose signing is a published algorithm.
+- **`aws4fetch`** (signing only, point 13): it would remove most of the packages, but is still a dependency outside our
+  control for about a hundred lines that are easy to test against published examples.
+- **The MinIO client (`minio`)** (point 13): built for any S3-compatible service, but a large dependency of its own.
+- **Bun's built-in S3 client** (point 13): SHADE runs on Node.
 
 ## Threat model
 | Threat | Defence | Proven by |
@@ -263,13 +416,22 @@ What changed against the old records:
 | A switched-off plugin's source still answering | Sources of a plugin that is off disappear | `sources.test.ts`: "takes plugin sources, which disappear while their plugin is off" |
 | A loop over a source that doesn't exist, or with parameters it refuses | The website plugin's check looks an Each's source, and a component's `source` property, up in the registry (`findDataSource`, `dataSourceParameterIssues`) | `sources.test.ts`: "finds a source by name for a check, and says what its settings refuse"; `plugins/website/test/server/bindings.test.ts`: "checks the loops of a tree over its data sources: Each nodes and component instances" |
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
-| S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/test/features/media/server/files/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/test/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
 | A page or script uploaded as a video, audio or captions, or a huge file | Signatures checked, never the claimed type; captions served as `text/vtt` with `nosniff` and `default-src 'none'`; 100 MB for video and audio, 20 MB for the rest | `shade/test/features/media/server/sniff.test.ts`: "knows WebVTT: UTF-8 text starting with WEBVTT, after an optional byte order mark"; `media.test.ts`: "keeps video, audio and captions as uploaded, by their signature, with a larger limit for video and audio"; `apps/api/test/http/middleware/uploads.test.ts`: "serves a video for the browser's player, and captions as text/vtt that never runs as a page" |
 | Deleting media that is still used | Usage from the usage registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
-| Changing the default language under existing content | Settings refuse it once there is content | `shade/features/settings/server/languages.test.ts`: "fixes the default language once there is content" |
+| Changing the default language under existing content | Settings refuse it once there is content | `shade/test/features/settings/server/settings.languages.test.ts`: "fixes the default language once there is content" |
 | A translation changing structure, or two entries with one slug in a language | Other languages write translatable text only; translated slugs unique per language | `shade/test/features/entries/server/translations.test.ts`: "only changes translatable text and refuses anything else", "keeps translated slugs unique per language" |
 | A json field's value that no plugin checked: its plugin removed or switched off, or a check that gives no answer | Refused with the field's path, never stored unchecked | `shade/test/features/entries/server/field-checks.test.ts`: "refuses a field whose check no plugin registers", "refuses a field whose check is a plugin's that is switched off" |
+| A draft or a hidden field found through the site's search or its highlights (point 12) | The content API's search reads only `published` rows, built from public fields of collections with a public API; highlights come from those fields only | `shade/test/features/search/server/search.test.ts`: "shows drafts only to the admin, and only the published version to the site", "never indexes a field the public API hides, for the site" |
+| A token or team member finding entries of a collection they may not read (point 12) | The route leaves out collections the token may not read; admin lists check `collections.<slug>.read` first (no per-entry permission exists) | `search.test.ts`: "searches only the collections the caller may read and a collection that has a public API" |
+| A query that costs the database a lot (point 12) | 200 characters, `websearch_to_tsquery`, a rate limit, a 3-second statement timeout, 50 a page and 500 results | `search.test.ts`: "knows websearch syntax: quotes, or and -word, and never fails on odd input", "refuses input past its limits and pages with a cursor"; `e2e/tests/search.spec.ts` |
+| Highlights carrying script into a page (point 12) | Plain text with ranges, never HTML | `shade/test/features/search/server/text.test.ts`: "turns marked text into plain text with ranges, never HTML" |
+| An erased person's text staying in the index (point 12) | The index follows the entry: deleting or erasing an entry removes its rows; the index is registered with the privacy registry as derived data | `search.test.ts`: "queues one job per entry after a change, and takes the entry out when it is deleted"; `shade/features/search/server/kept-data.ts` |
+| A plugin's `searchText` running long or crashing (point 12) | A thread task with a time and memory budget; a failure leaves the field out and is logged | `shade/test/kernel/plugins/search-text-task.test.ts`: "fails the run, not the caller, when the function throws; and refuses a name the plugin does not have" |
+| A signing mistake that lets a request through for the wrong key or bucket (point 13) | The signature covers the method, path, query, host and content hash; the in-memory S3 checks each request's signature | `shade/test/features/media/server/files/s3.test.ts`: "signs as AWS's published example for S3 does (GET Object with a range)", "puts, reads, checks and deletes objects, path-style under its prefix" |
+| The secret key appearing in an error or log, or keys escaping the prefix (point 13) | Errors are built only from action, key, status and S3's code; the secret only derives the signing key; `checkKey` refuses unsafe keys | `s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
+| A slow or failing S3 service holding requests (point 13) | A time limit per attempt, at most three attempts, never after a refusal; the breaker stops calls once it opens | `s3.test.ts`: "tries again after a busy or failing answer, at most three times, and never after a refusal", "gives an upload time that grows with its size, so a 100 MB video fits on a slow line (codebase review F7)", "counts a request's three attempts as one failure for its breaker, and stops once it opens (decision 0047)" |
+| An upload that fails halfway leaving parts to be paid for (point 13) | A failed part, a broken stream or an aborted signal aborts the multipart upload | `s3.test.ts`: "tries a failing part again, and aborts the upload when a part or the stream fails for good", "stops when its signal aborts, and aborts the upload" |
 
 What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014](0014-pages-are-a-typed-node-tree.md).
 
@@ -278,22 +440,35 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - Schema changes are migrations; renames are confirmed, destructive changes visible in review. Releases only add tables
   and columns ([0002](0002-an-instance-anywhere-docker-runs.md)).
 - Every collection has `_locales` tables where it has translatable fields; a one-language site stores nothing extra.
-- The image carries no AWS SDK ([0037](0037-our-own-s3-client.md)): S3 is a few hundred lines of SHADE's own.
 - Plugins mostly contribute data sources and a few specialised components; team members compose the rest (old 0013).
   With components as data ([0014](0014-pages-are-a-typed-node-tree.md)) this holds more than ever.
 - `findMediaReferences` (media ids anywhere in stored JSON, `shade/fields/references.ts`) is exported from
   `exports/core.ts` and the SDK, not re-exported by the media service (old 0051).
-- What was a compile error between parts is a missing registration: `references.test.ts` checks that loading SHADE
-  (`exports/core.ts`) registers the entries part's answers, and tests that call media or settings directly load entries,
-  as the API does. Lower parts ask, higher parts register: the pattern of address sources (`paths`), save and publish
-  checks and the manifest's feature parts.
+- What was a compile error between parts is a missing registration: `shade/test/features/usage/server/usage.test.ts`
+  checks that loading SHADE (`exports/core.ts`) registers the entries part's answers, and tests that call media or
+  settings directly load entries, as the API does. Lower parts ask, higher parts register: the pattern of address
+  sources (`paths`), save and publish checks, the entries' search registry and the manifest's feature parts.
 - A plugin brings its collections' tables in its own migrations; core's migrations hold none of a plugin's.
+- Search (point 12) brought a part, a table, two queue jobs and a schedule, a content API route, a field option, a
+  manifest part beside `fieldChecks` (`searchText`, in the SDK contract,
+  [0009](0009-the-sdk-contract-and-where-plugins-appear.md)) and a client function. The index roughly doubles the stored
+  size of the text it covers; Postgres handles that well into the hundreds of thousands of entries an instance holds.
+- The image carries no AWS SDK (point 13): 26 fewer packages and about 8 MB less on every instance, and fewer entries in
+  the dependency audit. SHADE maintains its own signing and request code and its tests; a change to Signature Version 4
+  or to how a provider reads it is ours to follow, though both have been stable for years. A developer taking over an
+  instance reads SHADE's code for S3 instead of the SDK they may know.
 
 ## Revisit when
 - Admin-defined content types are wanted: generate the same tables and migrations from the admin.
 - A client needs data that must live outside Postgres: a data source over it, not a second database.
 - A plugin needs a field kind that isn't there: a decision of its own.
 - Live data sources are built with the frontends' server islands.
+- A client needs typo tolerance or facets that Postgres does poorly (point 12): then trigrams, or an outside search
+  service as a side container.
+- An instance's search index grows past a few million rows (point 12).
+- SHADE needs much more of S3 (presigned uploads from the browser, lifecycle rules, object versioning; listing is met in
+  a small way by point 13.6): then the SDK may be worth its weight again.
+- A provider S3 is stored with refuses SHADE's requests in a way the SDK handles (point 13).
 
 ## History
 - 21 October 2026: paths and names follow naming pull requests 2 and 3.
@@ -309,3 +484,12 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - 7 November 2026 (step 2 of that move): the tree field is gone (points 5 and 6): a node tree is a json field the
   website plugin checks; the check gets the entry's other values; `jsonValueType` types a json field's value; item
   templates and the visual editor need a json field their plugin checks (point 6a).
+- 7 November 2026 (step 6 of that move): a json field's check says what changed between two versions (point 6a).
+- 11 November 2026: full-text search in Postgres accepted and built, its points 1 to 7; Pagefind stays (point 12; was
+  0005 point 12). It replaced the `ILIKE` filter in the admin's lists and the content API.
+- 11 November 2026: SHADE's own S3 client accepted and built, and the AWS SDK removed (point 13; was 0037). This
+  reversed the rejection of "our own S3 signer" from old 0022.
+- 11 November 2026: S3 requests go through a circuit breaker per bucket host (point 13.2).
+- 11 November 2026: multipart upload, listing and streamed reads in the S3 client, with backups (point 13.6).
+- 13 November 2026: an upload's time limit grows with its size (point 13.2; codebase review F7).
+- 13 November 2026: 0036 and 0037 folded in (points 12 and 13); statuses and paths checked against the code.

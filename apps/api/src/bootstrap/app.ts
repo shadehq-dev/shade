@@ -51,12 +51,12 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     c.set('runtime', runtime)
     await next()
   })
-  // The server listens before start-up is done, so `/health` can say not ready (decision 0034 point 2): nothing else is served yet.
+  // The server listens before start-up is done, so `/health` can say not ready (decision 0002 point 15.2): nothing else is served yet.
   app.use(async (c, next) => {
     if (!runtime.lifecycle.starting || c.req.path === '/health' || c.req.path === '/health/live') return next()
     return c.json({ error: { code: 'UNAVAILABLE', message: 'SHADE is starting up. Try again in a moment.', key: 'api.errors.starting' } }, 503, { 'Retry-After': '5' })
   })
-  // Maintenance mode (decision 0041 point 7): one gate before every route but the always-open ones.
+  // Maintenance mode (decision 0002 point 16.7): one gate before every route but the always-open ones.
   app.use(maintenanceGate())
   app.onError(onError)
   app.notFound(c => c.json({ error: { code: 'NOT_FOUND', message: 'Not found', key: 'common.errors.notFound' } }, 404))

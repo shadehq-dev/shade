@@ -1,6 +1,6 @@
 // The alert rule its approvals and revocations raise (decision 0019), registered as the API loads this part.
 import './alerts.ts'
-// What the services keep about people, found and erased through the host (decisions 0018, 0024; step H5).
+// What the services keep about people, found and erased through the host (decisions 0018, 0002 point 14; step H5).
 import './kept-data.ts'
 import { asc, eq } from 'drizzle-orm'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
@@ -18,7 +18,7 @@ import { hostRefusal, lockServices, notOnHost, registerOnHost } from './host.ts'
 import { services } from './services.sql.ts'
 
 /*
- * The client's services (decision 0024; shade-services plan step H2): an admin registers a service's declaration
+ * The client's services (decision 0002 point 14; shade-services plan step H2): an admin registers a service's declaration
  * (`service.json`), approves it after signing in again, and may revoke it. Approving gives the service a token of its
  * own (`api_tokens`, kind `service`), which acts as the service with exactly the actions its declaration uses
  * (`serviceActor`, `can`), never one a plugin may not hold (`isForbiddenToPlugins`). Revoking deletes the token. With
@@ -83,7 +83,7 @@ export async function listServices(ctx: ServiceContext): Promise<ServiceView[]> 
 
 /**
  * What is wrong with the actions a declaration uses: one a plugin may never hold (what stays with admins), or one SHADE
- * doesn't know. A service's token holds exactly what remains (decision 0024 point 5).
+ * doesn't know. A service's token holds exactly what remains (decision 0002 point 14.5).
  */
 function usesProblems(uses: readonly string[]): ValidationIssue[] {
   const known = new Set(listActions())
@@ -178,7 +178,7 @@ async function approveFailed(ctx: ServiceContext, name: string, reason: string):
 }
 
 /**
- * Approves a pending service (decision 0024 point 4): the admin types its name and signs in again with the password
+ * Approves a pending service (decision 0002 point 14.4): the admin types its name and signs in again with the password
  * and a two-factor code or a passkey, never the password alone (as approving a plugin, decision 0007 point 6).
  * Permission: `services.manage`, a signed-in team member.
  * - VALIDATION when `confirm` isn't the service's name.
@@ -252,7 +252,7 @@ export async function approveService(ctx: ServiceContext, identity: ServiceIdent
 }
 
 /**
- * Revokes an approved service (decision 0024): its token is deleted at once, so its next call is refused; the row
+ * Revokes an approved service (decision 0002 point 14): its token is deleted at once, so its next call is refused; the row
  * stays, revoked, and a new declaration may be registered for it. Then, with a host, it is taken off the host (stopped,
  * its container and network removed). Permission: `services.manage`. NOT_FOUND; CONFLICT unless it is approved, or
  * revoked and still on the host (revoking again takes it off). Audit `services.revoke`, which raises the `services`

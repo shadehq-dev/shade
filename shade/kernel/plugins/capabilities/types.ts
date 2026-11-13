@@ -53,7 +53,7 @@ export interface ProcessParams {
   maxRestarts?: number
 }
 
-/** A queue's parameters (the `queue` capability, decision 0010 point 19, decision 0026). */
+/** A queue's parameters (the `queue` capability, decision 0010 point 19, decision 0003 point 8). */
 export interface QueueParams {
   /** At most 20. */
   retries: number
@@ -122,7 +122,7 @@ export interface PluginCapabilities {
   /** Information only: asks nothing again. */
   adminPlaces?: CapabilityEntry
   sideContainer?: CapabilityEntry & { containers: Record<string, SideContainerParams> }
-  /** The client's services it calls through the host (`callService`, decision 0024), by name. Trusted plugins only. */
+  /** The client's services it calls through the host (`callService`, decision 0002 point 14), by name. Trusted plugins only. */
   services?: CapabilityEntry & { names: string[] }
   /** Untrusted plugins only: admin pages described with fields. */
   adminPages?: CapabilityEntry

@@ -57,7 +57,7 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
   }
   if (isShadeError(error)) {
     if (error.code === 'UNAVAILABLE' && isMaintenanceRefusal(error)) {
-      // Maintenance mode (decision 0041): chosen by an admin, so nothing to report; clients come back in two minutes.
+      // Maintenance mode (decision 0002 point 16): chosen by an admin, so nothing to report; clients come back in two minutes.
       c.header('Retry-After', String(MAINTENANCE_RETRY_AFTER_S))
     } else if (error.code === 'UNAVAILABLE') {
       // Reported at most once per interval: during the flood that causes them, a write per refused request would only
@@ -75,7 +75,7 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     // A plugin acting as itself is no account (decision 0008): anyone on the internet can make a public route try what
     // its uses leave out, so it is counted for its own alert, never for the accounts' one.
     if (action && plugin && runtime) void countPluginRefusal(runtime.db, plugin, action)
-    // A service's token is no account either (decision 0024): it holds only what its declaration uses.
+    // A service's token is no account either (decision 0002 point 14): it holds only what its declaration uses.
     else if (action && actor && actor.role !== 'plugin' && actor.role !== 'service' && runtime) void countPermissionRefusal(runtime.db, actor, action)
     const body: ApiErrorBody = {
       error: {

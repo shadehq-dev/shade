@@ -11,7 +11,7 @@ import { exportedUsers } from '../../users/server/index.ts'
 import type { PluginExportBody } from './manifest.ts'
 
 /*
- * What goes where in an instance's export (decision 0044 points 2 to 4). `writeExport` writes every file through a
+ * What goes where in an instance's export (decision 0003 points 11.2 to 11.4). `writeExport` writes every file through a
  * sink, in a fixed order, reading only through `ctx.db` (the export's snapshot): run twice, it writes the same files,
  * which is how the export is measured first and streamed after. Each kind's fields are an allow-list kept by the part
  * that owns it (`exportedTeamMembers`, `exportedUsers`, `exportedMedia`, `exportEntriesPage`, `exportedSubmissions`);

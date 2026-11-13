@@ -107,7 +107,7 @@ Built in one pull request, all points but the islands' part of point 6; the docs
   Redis it fails with UNAVAILABLE before the change; a publish that fails after the commit goes to the error log
   (`scope: 'socket'`) and the change stays.
 - **Point 5.** A connection closes with 1001 after 30 minutes and when its container stops (`endSockets`, with the live
-  streams, within the grace of 0034); every 15 seconds it checks that the plugin, the live feature and the `live`
+  streams, within the grace of 0002 point 15); every 15 seconds it checks that the plugin, the live feature and the `live`
   capability are on (4404) and that the user still has a session and the ability (4403). So a sign-out or a lost ability
   closes it within 15 seconds, not at once. A connection that does not answer a ping (every 25 seconds) is cut, and one
   with over 1 MB unsent is closed with 1013. Metrics (0033): `shade_socket_connections_open`,

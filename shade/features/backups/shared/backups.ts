@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * What a backup is (decision 0035): the manifest stored beside its parts, how long backups are kept and the status
+ * What a backup is (decision 0003 point 9): the manifest stored beside its parts, how long backups are kept and the status
  * the admin shows. Browser-safe: no Node imports.
  */
 
@@ -10,7 +10,7 @@ export const BACKUP_FORMAT = 1
 /** A backup's folder name: `backup-<UTC time>`, with a note after it for one taken before migrations (`-from-0038`: the last migration it held). */
 export const BACKUP_ID = /^backup-\d{8}T\d{6}Z(-[a-z0-9-]{1,40})?$/
 
-/** Why a backup was taken: the schedule, a new image's migrations (0035 point 5) or an admin's own asking. */
+/** Why a backup was taken: the schedule, a new image's migrations (0003 point 9.5) or an admin's own asking. */
 export const BackupReason = z.enum(['schedule', 'migration', 'manual'])
 export type BackupReason = z.infer<typeof BackupReason>
 
@@ -55,7 +55,7 @@ export interface BackupKeep {
 }
 export const DEFAULT_BACKUP_KEEP: BackupKeep = { daily: 7, weekly: 4, monthly: 6 }
 
-/** A backup older than this without a good one after it is a problem (decision 0035 point 8). */
+/** A backup older than this without a good one after it is a problem (decision 0003 point 9.8). */
 export const BACKUP_STALE_HOURS = 26
 
 /** The admin's view: when the last good backup and rehearsal were, and how the last of each ended. */
@@ -75,7 +75,7 @@ export interface BackupStatus {
   lastGoodRehearsalAt: string | null
 }
 
-/** The settings an admin can change (decision 0035 points 1 and 4); the environment's values are the defaults. */
+/** The settings an admin can change (decision 0003 points 9.1 and 9.4); the environment's values are the defaults. */
 export const BackupSettings = z.object({
   /** A five-field cron expression, in the site's time zone. */
   cron: z.string().trim().min(1).max(100),
@@ -114,14 +114,14 @@ export interface BackupOverview {
   runs: BackupRunRow[]
 }
 
-/** The admin's own second factors and whether email is set up, for the download dialog (decision 0040). */
+/** The admin's own second factors and whether email is set up, for the download dialog (decision 0003 point 10). */
 export interface BackupDownloadFactors {
   twoFactor: boolean
   passkey: boolean
   email: boolean
 }
 
-/** A good backup still in the bucket, which an admin may download (decision 0040). */
+/** A good backup still in the bucket, which an admin may download (decision 0003 point 10). */
 export interface DownloadableBackup {
   id: string
   createdAt: string

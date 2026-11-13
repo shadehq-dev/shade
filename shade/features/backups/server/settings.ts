@@ -12,7 +12,7 @@ import { isBackupBusy } from './manual.ts'
 import { getBackupStatus } from './status.ts'
 
 /*
- * What an admin may set about backups (decision 0035 points 1 and 4: "settable"): when they run and how many are kept.
+ * What an admin may set about backups (decision 0003 points 9.1 and 9.4: "settable"): when they run and how many are kept.
  * The environment's values (`SHADE_BACKUP_CRON`, `SHADE_BACKUP_KEEP_*`) are where it starts; what an admin saves is read
  * by the worker at every run. The target, its keys and `SHADE_BACKUP_KEY` stay in the environment: they are secrets.
  */

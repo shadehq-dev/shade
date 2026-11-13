@@ -29,7 +29,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * The client's services (decision 0024; shade-services plan step H2): an admin registers a declaration, approves it
+ * The client's services (decision 0002 point 14; shade-services plan step H2): an admin registers a declaration, approves it
  * after signing in again with the password and two-factor, and the service gets a token of its own that does exactly
  * what its declaration uses, audited as `service:<name>`; revoking takes the token away. Real team sign-in (Better
  * Auth) and real two-factor codes, as the plugin approvals' test.
@@ -49,7 +49,7 @@ const declaration = (changes: Record<string, unknown> = {}) => ({
   ...changes
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0024)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the client\'s services (decision 0002 point 14)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let ports: ReturnType<typeof memoryCoordination>

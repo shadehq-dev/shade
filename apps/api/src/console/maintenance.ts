@@ -1,5 +1,5 @@
 /**
- * Switches maintenance mode on or off from the command line (decision 0041 point 4): the way back when the admin cannot
+ * Switches maintenance mode on or off from the command line (decision 0002 point 16.4): the way back when the admin cannot
  * be reached.
  *
  * Usage (from the repository root or apps/api; in the production container: `node console/maintenance.mjs`):

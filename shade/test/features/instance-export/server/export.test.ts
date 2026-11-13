@@ -38,7 +38,7 @@ import { measure, streamExport } from '../../../../features/instance-export/serv
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 
 /*
- * Exporting an instance (decision 0044, Part 1): admins only, after signing in again with the password and a second
+ * Exporting an instance (decision 0003 point 11, Part 1): admins only, after signing in again with the password and a second
  * factor; a ticket for one session, five minutes, used once; the instance read in one snapshot, measured, then streamed
  * as a `.tar` whose every file matches `manifest.json`; never a secret; audited with the IP only hashed; one at a time
  * and five a day. Real team sign-in and codes.
@@ -72,7 +72,7 @@ const read = async (body: AsyncIterable<Uint8Array>) => {
   return Buffer.concat(parts)
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0044)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 11)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let ports: ReturnType<typeof memoryCoordination>

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 /**
- * The queue's jobs (decision 0010 point 19, decision 0026; plugin platform design §4.6): a job written in the
+ * The queue's jobs (decision 0010 point 19, decision 0003 point 8; plugin platform design §4.6): a job written in the
  * transaction of the change that asks for it, so a job exists exactly when its change committed. It waits here until
  * its `run_at`; then the worker's relay adds it to the queue (Redis) and marks it sent. One sent but not done after an
  * hour is added again: Redis lost it. The queue's jobs in flight are in Redis, never only here. A job done (or given
@@ -13,13 +13,13 @@ export const queueOutbox = pgTable('queue_outbox', {
   queue: text('queue').notNull(),
   payload: jsonb('payload').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  /** Not before then (decision 0026): it waits here until then, Redis holds only what is due. */
+  /** Not before then (decision 0003 point 8): it waits here until then, Redis holds only what is due. */
   runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
   /** The id of the request that asked for it (decision 0033 point 1): the job runs, logs and fails under it. Null when none did. */
   causedBy: text('caused_by'),
   /** The `traceparent` of the span that asked for it (decision 0033 point 3): the job's span links to it. Null when no exporter was set. */
   traceParent: text('trace_parent'),
-  /** One waiting job per key in its queue (decision 0026): the same key again replaces it (a moved reminder). */
+  /** One waiting job per key in its queue (decision 0003 point 8): the same key again replaces it (a moved reminder). */
   key: text('key'),
   /** When the relay last added it to the queue; null until it did. */
   sentAt: timestamp('sent_at', { withTimezone: true }),
