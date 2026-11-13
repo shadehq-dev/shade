@@ -334,7 +334,8 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      exports `deferServerIslands(result)` and `serverIslandRoute()` (for `app/shade-island/route.ts` in the frontend's
      own code), the Nuxt module adds the route itself (on Nitro's `#imports`), SvelteKit exports both for a
      `+server.ts`; each `ShadeTree` starts the loader. Changing the secret refuses every earlier page's islands until
-     the next build.
+     the next build. A seal carries when it was made and opens for a year (`SERVER_ISLAND_MAX_AGE`; Dimitri, 13 November 2026): a token copied
+     from a page stops working, and a static page is built again within that time or its islands stay for nobody.
    - **Interactions** ([0015](0015-styles-and-interactions.md)): a published page carries its `interactions` (the
      `PageInteractions` its last publish made). `resolvePage` writes `data-shade-interaction="<tree id>:<node id>"` on
      the nodes they use, and in edit mode on every element; its result lists them. Every framework's `ShadeTree` takes

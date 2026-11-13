@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '@shadestack/tree'
 import { DEFER_ATTRIBUTE, deferredIslands, SERVER_ISLAND_TOKEN_LIMIT } from '../src/defer.ts'
 import { pageHtml } from '../src/page.ts'
@@ -18,6 +18,10 @@ const members = (): TreeNode[] => [{
 } as TreeNode]
 
 const deferred = (nodes: TreeNode[]) => resolvePage({ tree: tree(...nodes), locale: 'en', serverIslands: 'defer' })
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('sealServerIslands and openServerIsland (decision 0017)', () => {
   it('seals each deferred island\'s payload into its placeholder, readable by nobody, and opens it with the secret', async () => {
@@ -53,6 +57,19 @@ describe('sealServerIslands and openServerIsland (decision 0017)', () => {
       'A'.repeat(SERVER_ISLAND_TOKEN_LIMIT + 1)
     ]) expect(await openServerIsland(bad, SECRET), bad.slice(0, 40)).toBeNull()
     expect(await openServerIsland(token!, OTHER)).toBeNull()
+  })
+
+  it('refuses a token older than its build may be (a year by default, or the time given), or sealed in the future', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z') })
+    const payload = serverIslandPayload(deferred(members()), 'si')!
+    const token = await sealServerIsland(payload, SECRET)
+    vi.setSystemTime(new Date('2027-10-31T12:00:00Z'))
+    expect(await openServerIsland(token, SECRET)).toEqual(payload)
+    expect(await openServerIsland(token, SECRET, 7 * 86_400_000)).toBeNull()
+    vi.setSystemTime(new Date('2027-11-01T12:00:01Z'))
+    expect(await openServerIsland(token, SECRET)).toBeNull()
+    vi.setSystemTime(new Date('2026-10-31T12:00:00Z'))
+    expect(await openServerIsland(token, SECRET)).toBeNull()
   })
 
   it('needs a secret of at least 32 characters, and says so when sealing', async () => {
