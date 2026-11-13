@@ -1,7 +1,7 @@
 import { pageInteractionNodes, readPageInteractions } from '@shadestack/interactions'
-import { pageSources, resolvePage, sourceItemValue, sourceKey, type PageMedia, type PublishedPage, type PublishedPart, type RenderInput, type RenderResult } from '@shadestack/render'
+import { pageSources, resolvePage, sourceItemValue, sourceKey, type PageMedia, type PublishedPage, type PublishedPart, type RenderInput, type RenderIssue, type RenderResult } from '@shadestack/render'
 import type { DataItem, PublishedSiteData } from '@shadestack/core/schema'
-import type { ShadeClient } from '@shadestack/core/sdk'
+import { ShadeApiError, type ShadeClient } from '@shadestack/core/sdk'
 import type { SiteReads } from './pages.ts'
 
 export { createSiteClient, findPage, shadeFromEnv, slugOfSegments, type SiteClient, type SiteClientOptions, type SiteData, type SiteReads } from './pages.ts'
@@ -116,6 +116,12 @@ export interface PageRenderOptions {
    * route); otherwise they render for nobody.
    */
   deferIslands?: boolean
+  /**
+   * Whether a data source that could not be read (SHADE failing, away or refusing the token) fails the render: on
+   * by default, so a build never ships empty lists. Off (a preview, a server that keeps going), the source gives none
+   * and the result says so (an issue `data`). A source that is gone (404) gives none either way.
+   */
+  strict?: boolean
 }
 
 /**
@@ -180,7 +186,8 @@ export function pageAddress(page: Pick<PublishedPage, 'locale' | 'alternates'> &
 
 /**
  * `page` resolved in its language: the site and the items of the data sources its tree (and the components it uses)
- * loops over are fetched first, since rendering is synchronous; a source that fails or is gone gives none. Each source
+ * loops over are fetched first, since rendering is synchronous; a source that could not be read fails the render
+ * (`strict`), and one that is gone gives none. Each source
  * is asked with the page's address too (`pageAddress`), so a menu marks the current page on every page of a static
  * build.
  */
@@ -188,17 +195,22 @@ export async function renderPublishedPage(page: PublishedPage, context: PageRend
   const tree = options.tree ?? page.tree
   const address = pageAddress(page)
   const sources = new Map<string, DataItem[]>()
+  const unread: RenderIssue[] = []
   const [site] = await Promise.all([
     (context.site ?? (locale => context.client.site(locale)))(page.locale),
     Promise.all(pageSources(tree, pageComponents(page)).map(async (source) => {
       try {
         sources.set(sourceKey(source), (await context.client.data(source.source, source.parameters ?? {}, page.locale, address)).items)
-      } catch {
+      } catch (error) {
+        const gone = error instanceof ShadeApiError && error.isNotFound
+        if (!gone && options.strict !== false) throw error
         sources.set(sourceKey(source), [])
+        if (!gone) unread.push({ code: 'data', place: 'source', reason: `${source.source} could not be read (${error instanceof ShadeApiError ? error.status : 'no answer'})` })
       }
     }))
   ])
-  return { site, result: resolvePage(renderInputFor(page, { site, sources }, options)) }
+  const result = resolvePage(renderInputFor(page, { site, sources }, options))
+  return { site, result: { ...result, issues: [...unread, ...result.issues] } }
 }
 
 /**
@@ -223,7 +235,7 @@ export async function defaultLayout(client: Pick<SiteReads, 'layout'>, locale: s
  * A header or footer resolved as the page around it is, under its own tree id (`part-<id>`) with its local styles,
  * or null for none, with its interactions (for `mergeInteractions`).
  */
-export async function renderPublishedPart(part: PublishedPart | null | undefined, layout: Layout, context: PageRenderContext, options: Pick<PageRenderOptions, 'deferIslands'> = {}): Promise<{ result: RenderResult, interactions: unknown } | null> {
+export async function renderPublishedPart(part: PublishedPart | null | undefined, layout: Layout, context: PageRenderContext, options: Pick<PageRenderOptions, 'deferIslands' | 'strict'> = {}): Promise<{ result: RenderResult, interactions: unknown } | null> {
   if (!part) return null
   const { result } = await renderPublishedPage({ ...layout, tree: part.tree, part: part.id, localStyles: part.localStyles, interactions: part.interactions } as PublishedPage, context, options)
   return { result, interactions: part.interactions }

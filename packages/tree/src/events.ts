@@ -114,7 +114,7 @@ export const ACCOUNT_FIELDS: Readonly<Partial<Record<AccountStep, readonly strin
 /**
  * What the account action puts in its status, in order: `sending`, then one of the others.
  * - `session`: `signedIn`, `signedOut`, `unavailable` (accounts are off), or, opened from an email's link,
- *   `confirmLink`, `resetLink` or `linkExpired` (a link of an older kind);
+ *   `confirmLink` or `resetLink`;
  * - `signIn`: `signedIn`, `wrong`, `notConfirmed`; `signUp`: `checkEmail`, `exists`, `tooShort`;
  *   `forgotPassword`: `linkSent`; `resetPassword`: `passwordChanged`, `linkExpired`; `confirm`: `confirmed`, `wrong`,
  *   `linkExpired`; `signOut`: `signedOut`; `deleteAccount`: `deleted`, `wrong`; `downloadData`: `downloaded`;

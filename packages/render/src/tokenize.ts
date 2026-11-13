@@ -1,3 +1,5 @@
+import { LEGACY_REFERENCES, NAMED_REFERENCES } from './entities.ts'
+
 /*
  * A small HTML tokenizer for the embed sanitiser (sanitize.ts) and the conformance suite's normaliser. It reads HTML
  * the way the HTML standard's tokenizer does where that matters for safety: tag and attribute names end where a
@@ -18,16 +20,6 @@ export type Token
 const RAW_TEXT = new Set(['script', 'style', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript', 'textarea', 'title'])
 const WHITESPACE = /[\t\n\f\r ]/
 
-/** Named character references a browser decodes, the ones embeds use; any other stays as written (and is escaped again). */
-const NAMED: Readonly<Record<string, string>> = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ', copy: '©', reg: '®', trade: '™', hellip: '…',
-  mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', euro: '€',
-  pound: '£', yen: '¥', cent: '¢', deg: '°', plusmn: '±', times: '×', divide: '÷', middot: '·', bull: '•', sect: '§',
-  para: '¶', shy: '­', colon: ':', tab: '\t', newline: '\n', lpar: '(', rpar: ')', sol: '/', bsol: '\\',
-  semi: ';', comma: ',', period: '.', excl: '!', quest: '?', num: '#', percnt: '%', equals: '=', lowbar: '_',
-  grave: '`', Hat: '^', lbrace: '{', rbrace: '}', lsqb: '[', rsqb: ']', verbar: '|', ast: '*', plus: '+', dollar: '$'
-}
-
 /** A code point a numeric reference names, as browsers decode it (0, out of range or a surrogate: U+FFFD). */
 function codePoint(digits: string, radix: number): string {
   const significant = digits.replace(/^0+/, '')
@@ -35,15 +27,26 @@ function codePoint(digits: string, radix: number): string {
   return code > 0 && code <= 0x10FFFF && !(code >= 0xD800 && code <= 0xDFFF) ? String.fromCodePoint(code) : '�'
 }
 
-const REFERENCE = /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([A-Za-z][A-Za-z0-9]*);)/g
+const REFERENCE = /&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([A-Za-z][A-Za-z0-9]*)(;?))/g
 
-/** Character references decoded once, as a browser decodes text and attribute values. */
-export function decodeEntities(text: string): string {
+/**
+ * Character references decoded once, as a browser decodes text, or with `attribute` an attribute value: a name in
+ * `NAMED_REFERENCES` with its `;`, or the longest legacy name it starts with without one (`&copy2026`: ©2026), except
+ * in an attribute value where a letter, digit or `=` follows (`?a=1&copy=2` stays).
+ */
+export function decodeEntities(text: string, attribute = false): string {
   if (!text.includes('&')) return text
-  return text.replace(REFERENCE, (whole, hex: string | undefined, decimal: string | undefined, name: string | undefined) => {
+  return text.replace(REFERENCE, (whole: string, hex: string | undefined, decimal: string | undefined, name: string | undefined, semicolon: string, at: number) => {
     if (hex) return codePoint(hex, 16)
     if (decimal) return codePoint(decimal, 10)
-    return name && Object.hasOwn(NAMED, name) ? NAMED[name]! : whole
+    if (!name) return whole
+    if (semicolon && Object.hasOwn(NAMED_REFERENCES, name)) return NAMED_REFERENCES[name]!
+    let legacy = name.length
+    while (legacy > 1 && !LEGACY_REFERENCES.has(name.slice(0, legacy))) legacy--
+    if (legacy < 2) return whole
+    const next = legacy < name.length ? name[legacy] : semicolon || text[at + whole.length]
+    if (attribute && next !== undefined && /[A-Za-z0-9=]/.test(next)) return whole
+    return NAMED_REFERENCES[name.slice(0, legacy)]! + name.slice(legacy) + semicolon
   })
 }
 
@@ -132,7 +135,7 @@ export function tokenize(html: string): Token[] {
         }
       }
       // The first of an attribute given twice counts, as in browsers.
-      if (!attributes.some(([existing]) => existing === attribute)) attributes.push([attribute, decodeEntities(value)])
+      if (!attributes.some(([existing]) => existing === attribute)) attributes.push([attribute, decodeEntities(value, true)])
     }
     at = cursor + 1
     if (closing) {

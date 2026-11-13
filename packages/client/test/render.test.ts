@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PublishedSiteData } from '@shadestack/core/schema'
 import type { PublishedPage } from '@shadestack/render'
+import { ShadeApiError } from '@shadestack/core/sdk'
 import { mergeInteractions, nodesWithInteractions, pageAddress, pageLanguages, renderInputFor, renderPublishedPage } from '../src/render.ts'
 
 const FADE = { tree: 'page-1', id: 'fade', trigger: { on: 'load' }, targets: ['h'], steps: [{ targets: ['h'], keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }], duration: 300, delay: 0, at: 0, easing: 'ease', iterations: 1, direction: 'normal' }], reducedMotion: 'opacity' }
@@ -54,6 +55,19 @@ describe('rendering a published page (review rendering 1)', () => {
     // A header for a site's own page (a layout without a path): its address in its language.
     expect(pageAddress({ locale: 'en', alternates: { nl: '/account', en: '/en/account' } })).toBe('/en/account')
     expect(pageAddress({ locale: 'en', alternates: {} })).toBeUndefined()
+  })
+
+  it('fails on a data source that could not be read, or with strict off says so; a source that is gone gives none', async () => {
+    const menu = { version: 2, nodes: [{ id: 'm', type: 'each', source: { kind: 'literal', value: { source: 'events.upcoming' } }, item: 'item', children: [] }] }
+    const failing = (error: Error) => ({ site: async () => site, data: async () => Promise.reject(error) }) as never
+    const unavailable = new ShadeApiError(503, 'Service Unavailable')
+    await expect(renderPublishedPage({ ...page, tree: menu } as never, { client: failing(unavailable) })).rejects.toBe(unavailable)
+    await expect(renderPublishedPage({ ...page, tree: menu } as never, { client: failing(new TypeError('fetch failed')) })).rejects.toThrow('fetch failed')
+    const { result } = await renderPublishedPage({ ...page, tree: menu } as never, { client: failing(unavailable) }, { strict: false })
+    expect(result.issues.filter(issue => issue.code === 'data')).toEqual([{ code: 'data', place: 'source', reason: 'events.upcoming could not be read (503)' }])
+    // Gone (404): none, and nothing to say, strict or not.
+    const gone = await renderPublishedPage({ ...page, tree: menu } as never, { client: failing(new ShadeApiError(404, 'Not Found')) })
+    expect(gone.result.issues.filter(issue => issue.code === 'data')).toEqual([])
   })
 
   it('names each language in itself, the default first, and marks the one the page is in (editor plan C5c)', () => {

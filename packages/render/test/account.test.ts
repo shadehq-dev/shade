@@ -60,9 +60,15 @@ describe('the account action in the browser', () => {
     expect(await accountStep(API, 'confirm', { password: 'my-password' })).toEqual({ status: 'confirmed', user: { name: 'Ann', email: 'ann@example.org' } })
     expect(asked[0]).toMatchObject({ url: `${API}/api/v1/user/account/confirm`, method: 'POST', body: { token: 'abc123', password: 'my-password' } })
     expect(accountLink()).toBeNull()
-    // An older link's `?token=` no longer works: taken off, and said so.
-    expect(openPage('https://site.example/account?token=old&x=1')).toEqual([])
-    expect(await accountStep(API, 'session', {})).toEqual({ status: 'linkExpired' })
+  })
+
+  it('leaves the query alone: a `?token=` or `?error=` is the page\'s own, not an email link (a preview)', async () => {
+    const replaced = openPage('https://site.example/preview?token=abc&error=x')
+    const asked = stubFetch({ '/auth/get-session': [200, { user: { name: 'Ann', email: 'ann@example.org' } }] })
+    expect(await accountStep(API, 'session', {})).toEqual({ status: 'signedIn', user: { name: 'Ann', email: 'ann@example.org' } })
+    expect(asked.map(call => call.url)).toEqual([`${API}/api/v1/user/auth/get-session`])
+    expect(replaced).toEqual([])
+    expect(accountLink()).toBeNull()
   })
 
   it('turns each refusal into a status a page can show', async () => {

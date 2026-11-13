@@ -11,7 +11,17 @@ export interface ShadeClientOptions {
   token: string
   /** Custom fetch (tests, retries). Defaults to the global fetch. */
   fetch?: typeof fetch
+  /**
+   * How long one request may take, answer included, in milliseconds (10 seconds by default): a SHADE that stops
+   * answering then fails the read with a `TimeoutError` instead of holding the page's render.
+   */
+  timeoutMs?: number
+  /** Aborts every request still running (an `AbortError`, or the signal's reason), `all()`'s pages too. */
+  signal?: AbortSignal
 }
+
+/** How long one request may take by default. */
+const DEFAULT_TIMEOUT_MS = 10_000
 
 /** Error thrown for every non-2xx response. `code` is set when SHADE returned an `ApiErrorBody`. */
 export class ShadeApiError extends Error {
@@ -110,11 +120,13 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     const url = new URL(`${baseUrl}/api/v1/content${path}`)
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value)
 
+    const timeout = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
     const response = await fetchImpl(url, {
       headers: {
         authorization: `Bearer ${options.token}`,
         accept: 'application/json'
-      }
+      },
+      signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
     })
 
     if (!response.ok) {

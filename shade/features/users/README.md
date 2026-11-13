@@ -83,8 +83,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
 - **Site**: the account pages are pages of the site built from the website plugin's account starters (layout plan
   step 2). Their interactive parts use the tree's `account` action; `packages/render/src/account.ts` is its client
   (`accountStep`: SHADE's own routes on a fixed list with the visitor's cookie; `accountLink`: `#confirm=` and
-  `#reset=` read once from `location.hash` and cleared with `history.replaceState`, together with an old link's
-  `?token=` or `?error=`, posting to `/account/confirm` and to Better Auth's `reset-password` with the token in the
+  `#reset=` read once from `location.hash` and cleared with `history.replaceState`, the query left alone, posting to `/account/confirm` and to Better Auth's `reset-password` with the token in the
   body); `packages/astro/src/tree/ShadeServerIsland.astro`
   and `visitor.ts` (`visitorProjection`, `userSessionUrl`: a part per visitor's server island); `site/astro.config.mjs` (`SHADE_USER_URL`);
   `site/Caddyfile`.
