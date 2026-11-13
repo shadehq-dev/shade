@@ -59,6 +59,22 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
     (`controllers/roles.ts`);
   - admin: `admin/pages/roles.vue`, the custom role in `TeamMemberFormModal.vue` and in the Team list. `useCan`
     registers the signed-in team member's own role from `/api/auth/me`.
+- **Plugin roles** (decision 0006): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
+  `teamRoleProblems`, checked by the loader; `teamRoleLines`, the `teamRoles` consent entry) are custom roles of the
+  plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `custom_roles.plugin`, `required`,
+  `manages` and `declared` (migration `0047_team_plugin_roles`):
+  - `server/roles.ts`: `syncPluginRoles` (at start, by the admin container role: adds new roles, takes `required` and
+    `manages` as declared, adds newly declared defaults and keeps the admin's choices, drops roles no longer declared),
+    `removePluginRoles` (a package removed, `removePluginPackage`: the roles go, their members are deactivated and
+    marked `team_members.needs_role`, which `updateTeamMember` clears only with a role chosen in the request that
+    reactivates them; the Team list shows *Needs a role* and *Give a role and reactivate*),
+    `updateCustomRole` (only the plugin's actions, never without a required one), `deleteCustomRole` (CONFLICT while
+    the plugin is installed), `listGivableRoles` (`GET /api/team/roles`);
+  - `server/scope.ts`: `teamScopeOf`, `assertManages`, `assertGives`. An admin manages everyone; an editor whose
+    plugin role has `manages` lists, creates (invited, no password), changes (role within the list, active) and
+    deletes only members whose role is in it, and invites them (`sendInvitation`). Audited with `plugin` in the meta;
+  - admin: `useRoleName` ("Shop: Shop manager"), the locked required actions in `ActionPicker.vue`, the Team screen
+    for a managing editor (`useManagesTeam`, the nav entry's and page's `orManagesTeam`).
 - **First admin**: `apps/api/src/console/create-admin.ts`. Run `pnpm create-admin` in the repository root or `apps/api`
   (loads `../../.env`), or `node console/create-admin.mjs` in the production container. It first names the database
   it writes to (host, port and name, no credentials), then asks on the terminal for whatever `--email` and `--name`
@@ -77,6 +93,14 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   deleting a role in use are refused.
 - `e2e/tests/roles.spec.ts`: the Roles screen makes "Blog editor" with the posts' actions; an editor with it signs
   in, sees Posts but not Pages, and the API refuses pages (403) and accepts a post (201).
+- `shade/test/features/team/server/roles.test.ts`, "plugin roles" (Postgres): the roles kept from the manifest, an
+  admin's edits within the plugin (required kept, foreign actions refused), no delete while installed, an update
+  adding without undoing the admin's choices, removal deactivating members, turning off changing nothing.
+- `shade/test/features/team/server/team.plugin-roles.test.ts` (Postgres): a managing role lists, invites, moves and
+  removes only its members; core roles, admins' roles, other plugins' roles, passwords and other members are refused.
+- `shade/test/kernel/plugins/loader.test.ts` and `capabilities.test.ts`: the manifest's checks and consent lines.
+- `e2e/tests/plugin-roles.spec.ts`: the slot-probe fixture's roles on the Roles screen (required locked, only its
+  actions) and a lead who sees and invites only the members it manages.
 - `shade/test/features/team/server/team.test.ts` (Postgres): sign-in and sessions; deactivation ends sessions; the
   last active admin and self-lockout rules; two simultaneous demotions leave one admin; createTeamMember rules
   (duplicate email, ai with password, short password, empty name, FORBIDDEN for editors, UNAUTHORIZED anonymous,

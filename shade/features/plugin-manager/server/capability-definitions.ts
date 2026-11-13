@@ -12,7 +12,7 @@ import {
 /*
  * The definitions of the capabilities without a provider of their own (plugin platform design §6), registered by the
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
- * admin (`allowedSources`, `sharedCollections`, `adminPlaces`) and the sandbox's (`adminPages`). The others
+ * admin (`allowedSources`, `sharedCollections`, `teamRoles`, `adminPlaces`) and the sandbox's (`adminPages`). The others
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `files` (files), `webhooks` (webhooks),
  * `live` (live), `notify` (notify) and `queue` (queue).
@@ -127,7 +127,7 @@ registerCapability<SideContainerParams>({
 })
 
 // The entries carried from the manifest's parts (decision 0008 point 1, second table): lines only, never optional.
-for (const name of ['allowedSources', 'sharedCollections'] as const) {
+for (const name of ['allowedSources', 'sharedCollections', 'teamRoles'] as const) {
   registerCapability<NoParams>({ name, allowedFor: 'trusted', params: NoCapabilityParams, lines: linesWith(name), canBeOptional: false, available: always })
 }
 

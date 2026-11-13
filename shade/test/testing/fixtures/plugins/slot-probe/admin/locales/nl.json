@@ -40,6 +40,11 @@
       "overlayWide": "Alleen op brede schermen, in een overlay die de code opent."
     },
     "brokenPanel": "Altijd kapot paneel",
-    "brokenSettings": "Kapotte instellingen"
+    "brokenSettings": "Kapotte instellingen",
+    "roles": {
+      "lead": "Probeleider",
+      "leadDescription": "Leidt het probeteam",
+      "helper": "Probehelper"
+    }
   }
 }

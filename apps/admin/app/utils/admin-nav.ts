@@ -22,6 +22,11 @@ export interface AdminNavEntry {
   to: string
   /** Hidden unless the signed-in editor may perform this action. */
   requires?: string
+  /**
+   * Shown too to an editor whose role manages others (plugin roles: a plugin role with `manages`), without `requires`:
+   * the Team screen, which shows them only the members they manage.
+   */
+  orManagesTeam?: true
   /** The API path of a count of new items, shown next to the entry: `{ count }`. */
   badge?: string
   /** A keyboard shortcut to the screen, `g` then a letter: `g-m`. */

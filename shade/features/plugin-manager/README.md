@@ -39,7 +39,9 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   Server packages (decision 0007): `shade/features/plugin-manager/server/packages.ts`
   (`inspectPluginPackage`, `installPluginPackage`, `removePluginPackage`, `listPluginPackages`, `requestRestart`,
   `latestRestartRequest`, `pluginPackagesForStart`, `importedModules`, `unlistedCapabilities`), tables `plugin_packages`
-  and `instance_restarts` (`packages.sql.ts`), the format and `SHARED_MODULES` in `shared/packages.ts`. Whether a
+  and `instance_restarts` (`packages.sql.ts`), the format and `SHARED_MODULES` in `shared/packages.ts`. Removing a
+  package takes its team roles away and deactivates their members (`removePluginRoles`, the team's front door; tested in
+  `shade/test/features/plugin-manager/server/packages.test.ts`). Whether a
   plugin is trusted (decision 0007), its [trust](https://docs.shadehq.dev/developers/trust): `trustOf`, `trustClaimProblems` and
   `TRUST_CLAIM_KEYS` in `shade/kernel/plugins/trust.ts`, the canonical JSON, signature check, package hash and key
   fingerprint in `shade/kernel/plugins/signing.ts`, the instance's trust and each plugin's badge in

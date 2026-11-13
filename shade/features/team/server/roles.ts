@@ -1,13 +1,19 @@
-import { asc, count, eq } from 'drizzle-orm'
+import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
+import { systemActor } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, listActions, setCustomRoles } from '../../../kernel/permissions.ts'
+import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { installedPlugins } from '../../../kernel/plugins/loader.ts'
+import { declaredTeamRoles, teamRoleKey } from '../../../kernel/plugins/team-roles.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole } from '../shared/roles.ts'
 import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { authSessions } from './team.sql.ts'
+import { teamScopeOf } from './scope.ts'
 
 /*
  * Custom roles (decision 0006): named sets of actions for editors, kept in `custom_roles`. The permission check reads
@@ -16,7 +22,7 @@ import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.
  */
 
 /** Loads the roles in this process, and tells the other containers to (after the change committed). */
-async function rolesChanged(ctx: ServiceContext): Promise<void> {
+export async function customRolesChanged(ctx: Pick<ServiceContext, 'db' | 'messages'>): Promise<void> {
   await loadCustomRoles(ctx.db)
   announce(ctx, 'roles', 'changed')
 }
@@ -24,7 +30,7 @@ async function rolesChanged(ctx: ServiceContext): Promise<void> {
 /** Loads every custom role into the permission check. */
 export async function loadCustomRoles(db: DbOrTx): Promise<void> {
   const rows = await db.select().from(customRoles)
-  setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, actions: row.actions })))
+  setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, actions: row.actions, plugin: row.plugin, manages: row.manages })))
 }
 
 /** The actions a custom role may hold now: every registered action except the admins' own. */
@@ -32,12 +38,27 @@ function assignable(): string[] {
   return listActions().filter(isAssignable)
 }
 
-function checkActions(actions: readonly string[]): string[] {
-  const allowed = new Set(assignable())
-  const refused = [...new Set(actions)].filter(action => !allowed.has(action))
-  if (refused.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: `Not allowed in a custom role: ${refused.join(', ')}` }])
-  return [...new Set(actions)].sort()
+function checkActions(actions: readonly string[], role?: Pick<CustomRoleRow, 'plugin' | 'required'>): string[] {
+  const chosen = sorted(actions)
+  // A plugin's role holds only the plugin's own actions, and always its required ones (plugin roles).
+  const plugin = role?.plugin ?? null
+  const allowed = new Set(plugin ? pluginActions(plugin) : assignable())
+  const refused = chosen.filter(action => !allowed.has(action))
+  if (refused.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: plugin ? `Not one of the ${plugin} plugin's actions: ${refused.join(', ')}` : `Not allowed in a custom role: ${refused.join(', ')}` }])
+  const missing = (role?.required ?? []).filter(action => !chosen.includes(action))
+  if (missing.length) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'actions', message: `The ${plugin ?? ''} plugin's role always holds these: ${missing.join(', ')}`, key: 'team.errors.requiredActions', params: { actions: missing.join(', ') } }])
+  return chosen
 }
+
+type CustomRoleRow = typeof customRoles.$inferSelect
+
+/** The actions a plugin's role may hold: the plugin's own, as registered now. */
+function pluginActions(plugin: string): string[] {
+  return listActions().filter(action => action.startsWith(`${plugin}.`) && isAssignable(action))
+}
+
+const sorted = (list: readonly string[]): string[] => [...new Set(list)].sort()
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item, index) => item === b[index])
 
 /** The actions an admin can choose from on the Roles screen. Permission: `team.manage`. */
 export async function listAssignableActions(ctx: ServiceContext): Promise<string[]> {
@@ -51,7 +72,11 @@ export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]
   const rows = await ctx.db.select().from(customRoles).orderBy(asc(customRoles.name))
   const counts = await ctx.db.select({ key: teamMembers.customRole, users: count() }).from(teamMembers).groupBy(teamMembers.customRole)
   const usersOf = new Map(counts.map(row => [row.key, row.users]))
-  return rows.map(row => ({ key: row.key, name: row.name, description: row.description, actions: row.actions, users: usersOf.get(row.key) ?? 0, updatedAt: row.updatedAt.toISOString() }))
+  return rows.map(row => toCustomRole(row, usersOf.get(row.key) ?? 0))
+}
+
+function toCustomRole(row: CustomRoleRow, users: number): CustomRole {
+  return { key: row.key, name: row.name, description: row.description, actions: row.actions, plugin: row.plugin, required: row.required, manages: row.manages, users, updatedAt: row.updatedAt.toISOString() }
 }
 
 /**
@@ -69,44 +94,149 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
     await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { actions } })
     return row!
   })
-  await rolesChanged(ctx)
-  return { key, name, description, actions, users: 0, updatedAt: created.updatedAt.toISOString() }
+  await customRolesChanged(ctx)
+  return toCustomRole(created, 0)
 }
 
 /**
  * Changes a custom role's name, description and actions; its users get them on their next request. Permission:
- * `team.manage`. NOT_FOUND; VALIDATION as for creating. Audit `roles.update` with the actions added and removed.
+ * `team.manage`. NOT_FOUND; VALIDATION as for creating, and for a plugin's role an action that is not the plugin's
+ * own or a required action left out (its `manages` stays as the plugin declared it). Audit `roles.update` with the
+ * actions added and removed.
  */
 export async function updateCustomRole(ctx: ServiceContext, key: string, input: z.input<typeof UpdateCustomRoleInput>): Promise<CustomRole> {
   assertCan(ctx.actor, 'team.manage')
   const { name, description, actions: chosen } = parseInput(UpdateCustomRoleInput, input)
-  const actions = checkActions(chosen)
   await ctx.db.transaction(async (tx) => {
     const [before] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
     if (!before) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
+    const actions = checkActions(chosen, before)
     await tx.update(customRoles).set({ name, description, actions, updatedAt: new Date() }).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, {
       action: 'roles.update',
       targetType: 'role',
       targetId: key,
       summary: `Changed the role ${name}`,
-      meta: { added: actions.filter(action => !before.actions.includes(action)), removed: before.actions.filter(action => !actions.includes(action)) }
+      meta: { added: actions.filter(action => !before.actions.includes(action)), removed: before.actions.filter(action => !actions.includes(action)), ...(before.plugin ? { plugin: before.plugin } : {}) }
     })
   })
-  await rolesChanged(ctx)
+  await customRolesChanged(ctx)
   return (await listCustomRoles(ctx)).find(role => role.key === key)!
 }
 
-/** Deletes a custom role. Permission: `team.manage`. NOT_FOUND; CONFLICT while users have it. Audit `roles.delete`. */
+/**
+ * Deletes a custom role. Permission: `team.manage`. NOT_FOUND; CONFLICT while users have it, and for a plugin's role
+ * while the plugin is installed. Audit `roles.delete`.
+ */
 export async function deleteCustomRole(ctx: ServiceContext, key: string): Promise<void> {
   assertCan(ctx.actor, 'team.manage')
   await ctx.db.transaction(async (tx) => {
     const [role] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
     if (!role) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
+    if (role.plugin && installedPlugins().some(plugin => plugin.name === role.plugin)) {
+      throw conflict({ key: 'team.errors.pluginRoleInstalled', params: { plugin: role.plugin } }, `This role belongs to the ${role.plugin} plugin: it goes when the plugin is removed`)
+    }
     const [used] = await tx.select({ users: count() }).from(teamMembers).where(eq(teamMembers.customRole, key))
     if (used!.users > 0) throw conflict({ key: 'team.errors.roleInUse', params: { count: used!.users } }, `${used!.users} team member(s) have this role: give them another role first`)
     await tx.delete(customRoles).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
   })
-  await rolesChanged(ctx)
+  await customRolesChanged(ctx)
+}
+
+/** The actor of the plugin roles' upkeep at start, in the audit log: `system: plugin roles`. */
+const upkeep = { actor: systemActor('plugin roles'), via: 'cli' as const }
+
+/**
+ * Keeps the roles the loaded plugins declare (`permissions.roles`, plugin roles) as their custom roles, at start, once
+ * the plugins registered their actions:
+ * - a new role is added with its label as name, its required and default actions, and what it manages;
+ * - a role kept from before takes the plugin's required actions and `manages` as declared now, and the default
+ *   actions it newly declares; what an admin chose stays (an action the plugin no longer has goes);
+ * - a role the plugin no longer declares goes, as on removal (`removePluginRoles`).
+ * Only the plugins given: a plugin that did not load keeps its roles. Audit `roles.create`, `roles.update` and
+ * `roles.delete` by `system: plugin roles` when something changed.
+ */
+export async function syncPluginRoles(db: Database, plugins: readonly Pick<ShadePlugin, 'name' | 'permissions'>[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    // One container at a time.
+    await advisoryLock(tx, 'plugin-roles')
+    for (const plugin of plugins) {
+      const own = new Set<string>(plugin.permissions?.actions ?? [])
+      const rows = await tx.select().from(customRoles).where(eq(customRoles.plugin, plugin.name)).for('update')
+      const keys = new Set<string>()
+      for (const [name, role] of declaredTeamRoles(plugin.permissions)) {
+        const key = teamRoleKey(plugin.name, name)
+        keys.add(key)
+        const required = sorted(role.required ?? [])
+        const defaults = sorted(role.actions ?? [])
+        const manages = sorted((role.manages ?? []).map(other => teamRoleKey(plugin.name, other)))
+        const before = rows.find(row => row.key === key)
+        if (!before) {
+          const actions = sorted([...required, ...defaults])
+          await tx.insert(customRoles).values({ key, name: role.label, description: role.description ?? '', actions, plugin: plugin.name, required, manages, declared: defaults })
+          await recordAudit(tx, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} plugin's role ${name}`, meta: { plugin: plugin.name, actions, required, manages } })
+          continue
+        }
+        // Newly declared defaults join; an admin's choices stay, within the plugin's actions.
+        const added = defaults.filter(action => !before.declared.includes(action))
+        const actions = sorted([...before.actions.filter(action => own.has(action)), ...required, ...added])
+        if (sameList(actions, before.actions) && sameList(required, before.required) && sameList(manages, before.manages) && sameList(defaults, before.declared)) continue
+        await tx.update(customRoles).set({ actions, required, manages, declared: defaults, updatedAt: new Date() }).where(eq(customRoles.key, key))
+        await recordAudit(tx, upkeep, {
+          action: 'roles.update',
+          targetType: 'role',
+          targetId: key,
+          summary: `Updated the ${plugin.name} plugin's role ${before.name}`,
+          meta: { plugin: plugin.name, added: actions.filter(action => !before.actions.includes(action)), removed: before.actions.filter(action => !actions.includes(action)), required, manages }
+        })
+      }
+      for (const row of rows) if (!keys.has(row.key)) await dropPluginRole(tx, upkeep, row)
+    }
+  })
+}
+
+/**
+ * Removes a plugin's roles, when the plugin is removed (in the caller's transaction; call `customRolesChanged` after it
+ * committed). Their members are deactivated, lose the role and are marked `needsRole`: they are kept, with their audit
+ * history, and can't sign in until an admin gives them another role in the request that reactivates them. Audit `roles.delete` per role and `team.manage`
+ * per member, with the plugin's name.
+ */
+export async function removePluginRoles(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'via'>, plugin: string): Promise<{ roles: number, deactivated: number }> {
+  const rows = await tx.select().from(customRoles).where(eq(customRoles.plugin, plugin)).for('update')
+  let deactivated = 0
+  for (const row of rows) deactivated += await dropPluginRole(tx, ctx, row)
+  return { roles: rows.length, deactivated }
+}
+
+/** Deletes one plugin role, deactivating its members first; how many members it had. */
+async function dropPluginRole(tx: DbOrTx, ctx: Pick<ServiceContext, 'actor' | 'via'>, role: CustomRoleRow): Promise<number> {
+  const members = await tx.select({ id: teamMembers.id, email: teamMembers.email, active: teamMembers.active }).from(teamMembers).where(eq(teamMembers.customRole, role.key)).for('update')
+  if (members.length) {
+    const ids = members.map(member => member.id)
+    await tx.update(teamMembers).set({ active: false, customRole: null, needsRole: true }).where(and(inArray(teamMembers.id, ids), eq(teamMembers.customRole, role.key)))
+    await tx.delete(authSessions).where(inArray(authSessions.userId, ids))
+    for (const member of members) {
+      await recordAudit(tx, ctx, {
+        action: 'team.manage',
+        targetType: 'team-member',
+        targetId: member.id,
+        summary: `Deactivated ${member.email}: the ${role.plugin ?? ''} plugin's role ${role.name} is gone`,
+        meta: { plugin: role.plugin, changes: { active: { from: member.active, to: false }, customRole: { from: role.key, to: null } } }
+      })
+    }
+  }
+  await tx.delete(customRoles).where(eq(customRoles.key, role.key))
+  await recordAudit(tx, ctx, { action: 'roles.delete', targetType: 'role', targetId: role.key, summary: `Removed the ${role.plugin ?? ''} plugin's role ${role.name}`, meta: { plugin: role.plugin, members: members.length } })
+  return members.length
+}
+
+/**
+ * The custom roles the caller may give on the Team screen: every one for an admin (`team.manage`); for a plugin role
+ * that manages others (plugin roles), only the roles it manages; without their counts of members. FORBIDDEN otherwise.
+ */
+export async function listGivableRoles(ctx: ServiceContext): Promise<CustomRole[]> {
+  const scope = teamScopeOf(ctx.actor)
+  const rows = await ctx.db.select().from(customRoles).where(scope.all ? undefined : inArray(customRoles.key, [...scope.manages])).orderBy(asc(customRoles.name))
+  return rows.map(row => toCustomRole(row, 0))
 }

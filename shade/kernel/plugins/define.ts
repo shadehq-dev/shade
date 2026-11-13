@@ -7,6 +7,7 @@ import type { ServiceContext } from '../context.ts'
 import type { HookHandlers } from '../hooks.ts'
 import type { PluginProcess } from '../processes/supervisor.ts'
 import type { PluginCapabilities } from './capabilities/index.ts'
+import type { PluginTeamRole } from './team-roles.ts'
 
 /** Actions of plugin `N`: registered names (via `ActionRegistry` augmentation) in its namespace. */
 export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>
@@ -304,6 +305,13 @@ export interface ShadePlugin<N extends string = string> {
     actions: readonly PluginAction<N>[]
     /** Default grants for editors and AI accounts (admin gets all; a plugin's actor only what `uses` lists). */
     grants?: Partial<Record<GrantableRole, readonly PluginAction<N>[]>>
+    /**
+     * The plugin's team roles, by short name (`shop-manager`): custom roles of the plugin, given to editors on the Team
+     * screen. Each names only the plugin's own actions (`required`, always held; `actions`, held by default) and its
+     * own roles (`manages`: a holder may invite, create, remove and move members of these roles). Anything else is
+     * refused at load.
+     */
+    roles?: Readonly<Record<string, PluginTeamRole<PluginAction<N>>>>
   }
 
   /**

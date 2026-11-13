@@ -330,6 +330,13 @@
       "when": 1794515739971,
       "tag": "0046_notify_sending_state",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1794542432380,
+      "tag": "0047_team_plugin_roles",
+      "breakpoints": true
     }
   ]
 }

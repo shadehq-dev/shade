@@ -11,12 +11,17 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import { probeCollections } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { createTeamAuth, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
-import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, loadCustomRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
-import { createTeamMember, getCurrentTeamMember, resolveSession, signIn, updateTeamMember } from '../../../../features/team/server/team.ts'
+import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, loadCustomRoles, removePluginRoles, syncPluginRoles, updateCustomRole } from '../../../../features/team/server/roles.ts'
+import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
+// Through the entry that loads every feature's manifest part first, as the API does.
+import { loadPlugins } from '../../../../exports/plugins.ts'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { createTeamMember, getCurrentTeamMember, listTeamMembers, resolveSession, signIn, updateTeamMember } from '../../../../features/team/server/team.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 const PASSWORD = 'a-long-enough-password'
+const unusedDb = {} as never
 
 describe('what a custom role may hold', () => {
   it('keeps users, tokens, the audit log, settings and plugins with admins', () => {
@@ -133,5 +138,165 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     const assignable = await listAssignableActions(admin())
     expect(assignable).toContain('collections.entry-probe-posts.publish')
     expect(assignable).not.toContain('team.manage')
+  })
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('plugin roles', () => {
+  let test: TestDatabase
+
+  const ACTIONS = ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.orders.manage', 'my-shop.stock.manage']
+  const ROLES = {
+    manager: { label: 'myShop.roles.manager', description: 'Runs the shop', required: ['my-shop.orders.read', 'my-shop.orders.refund'], actions: ['my-shop.orders.manage'], manages: ['manager', 'clerk'] },
+    clerk: { label: 'myShop.roles.clerk', required: ['my-shop.stock.manage'] }
+  }
+  /** A plugin with team roles; tests change one part of a role at a time. */
+  const shop = (roles: Record<string, unknown> = ROLES, name = 'my-shop', actions = ACTIONS): ShadePlugin => ({
+    name,
+    version: '1.0.0',
+    description: 'Test shop',
+    permissions: { actions: actions as never[], grants: { editor: [actions[0]] as never[] }, roles: roles as never }
+  })
+
+  beforeEach(async () => {
+    test = await createTestDatabase()
+  })
+  afterEach(async () => {
+    await loadPlugins([], { db: unusedDb, migrate: false })
+    setPluginSwitch([], [])
+    resetPermissions()
+    await test.drop()
+  })
+
+  const context = (actor: ServiceContext['actor']): ServiceContext => ({
+    db: test.db,
+    log,
+    trace,
+    actor,
+    via: 'admin',
+    get files(): never {
+      throw new Error('unused')
+    },
+    get rebuild(): never {
+      throw new Error('unused')
+    },
+    hooks: noopHooks
+  })
+  const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
+  /** Loads the plugins, as the API does at start, then keeps their roles. */
+  async function start(...plugins: ShadePlugin[]) {
+    const loaded = await loadPlugins(plugins, { db: unusedDb, migrate: false })
+    await syncPluginRoles(test.db, loaded.plugins)
+    await loadCustomRoles(test.db)
+  }
+  const roleOf = async (key: string) => (await listCustomRoles(admin())).find(role => role.key === key)
+
+  it('keeps a plugin\'s roles under <plugin>.<role>, with the required and default actions, and what they manage', async () => {
+    await start(shop())
+    expect(await listCustomRoles(admin())).toEqual([
+      expect.objectContaining({ key: 'my-shop.clerk', name: 'myShop.roles.clerk', plugin: 'my-shop', required: ['my-shop.stock.manage'], actions: ['my-shop.stock.manage'], manages: [] }),
+      expect.objectContaining({ key: 'my-shop.manager', name: 'myShop.roles.manager', description: 'Runs the shop', plugin: 'my-shop', required: ['my-shop.orders.read', 'my-shop.orders.refund'], actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'], manages: ['my-shop.clerk', 'my-shop.manager'] })
+    ])
+    const manager = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Mia', customRole: 'my-shop.manager' }
+    expect(can(manager, 'my-shop.orders.refund' as Action)).toBe(true)
+    expect(can(manager, 'my-shop.stock.manage' as Action)).toBe(false)
+    // An admin's own roles keep none of a plugin's parts.
+    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', actions: ['my-shop.orders.read'] })
+    expect(await roleOf('office')).toMatchObject({ plugin: null, required: [], manages: [] })
+  })
+
+  it('lets an admin rename a plugin role and change its other actions, never its required ones or anything outside the plugin', async () => {
+    await start(shop())
+    const changed = await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', description: 'Runs it', actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] })
+    expect(changed).toMatchObject({ name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'], manages: ['my-shop.clerk', 'my-shop.manager'] })
+    // A required action can't be taken off, even by a request the screen never makes.
+    await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'actions', message: expect.stringContaining('my-shop.orders.refund') }] })
+    // Core's actions, the team's and another plugin's never join a plugin role.
+    for (const action of ['media.read', 'content.read', 'team.manage', 'other-shop.orders.read']) {
+      await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund', action] }), action).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
+    expect(await roleOf('my-shop.manager')).toMatchObject({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] })
+    // Only a plugin makes its roles: an admin can't make one in its name.
+    await expect(createCustomRole(admin(), { key: 'my-shop.boss', name: 'Boss', description: '', actions: [] })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('refuses deleting a plugin role while the plugin is installed', async () => {
+    await start(shop())
+    await expect(deleteCustomRole(admin(), 'my-shop.clerk')).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await roleOf('my-shop.clerk')).toBeDefined()
+  })
+
+  it('on an update adds what the plugin newly declares, and never puts back what an admin took off', async () => {
+    await start(shop())
+    // The admin takes the default action off and adds another.
+    await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] })
+    // The update makes the default action required, declares one more default and manages one role less.
+    const updated = shop({ ...ROLES, manager: { ...ROLES.manager, required: [...ROLES.manager.required, 'my-shop.orders.manage'], actions: ['my-shop.stock.manage'], manages: ['clerk'] } })
+    await start(updated)
+    expect(await roleOf('my-shop.manager')).toMatchObject({
+      name: 'Shop boss',
+      required: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'],
+      actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'],
+      manages: ['my-shop.clerk']
+    })
+    // The admin takes the new default off: loading again doesn't put it back.
+    await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'] })
+    await start(updated)
+    expect(await roleOf('my-shop.manager')).toMatchObject({ actions: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'] })
+  })
+
+  it('removing the plugin takes its roles away and deactivates their members, who keep their history', async () => {
+    await start(shop())
+    const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
+    const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
+    await loadPlugins([], { db: unusedDb, migrate: false })
+    expect(await test.db.transaction(tx => removePluginRoles(tx, admin(), 'my-shop'))).toEqual({ roles: 2, deactivated: 1 })
+    expect(await listCustomRoles(admin())).toEqual([])
+    const rows = await test.db.select().from(tables.teamMembers)
+    expect(rows.find(row => row.id === mia.id)).toMatchObject({ active: false, customRole: null, role: 'editor', needsRole: true })
+    expect(rows.find(row => row.id === eva.id)).toMatchObject({ active: true, needsRole: false })
+    const audit = await test.db.select().from(tables.auditLog)
+    expect(audit.filter(entry => entry.action === 'roles.delete').map(entry => entry.targetId).sort()).toEqual(['my-shop.clerk', 'my-shop.manager'])
+    expect(audit.find(entry => entry.action === 'team.manage' && entry.targetId === mia.id && entry.summary.startsWith('Deactivated'))?.meta).toMatchObject({ plugin: 'my-shop', changes: { active: { from: true, to: false } } })
+  })
+
+  it('reactivates a member whose plugin role went only with a role chosen in the same request', async () => {
+    await start(shop())
+    const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
+    const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
+    await loadPlugins([], { db: unusedDb, migrate: false })
+    await test.db.transaction(tx => removePluginRoles(tx, admin(), 'my-shop'))
+    expect((await listTeamMembers(admin(), { role: 'editor' })).items.find(item => item.id === mia.id)).toMatchObject({ active: false, needsRole: true })
+    // Without a role she would fall back to the editor defaults: refused, also with the role alone.
+    await expect(updateTeamMember(admin(), mia.id, { active: true })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'customRole', key: 'team.errors.needsRole' }] })
+    await expect(updateTeamMember(admin(), mia.id, { active: true, role: 'editor' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // The editor defaults chosen on purpose, or another role, are fine; and she is no longer marked.
+    expect(await updateTeamMember(admin(), mia.id, { active: true, customRole: null })).toMatchObject({ active: true, customRole: null, needsRole: false })
+    // Someone deactivated by hand is reactivated as before.
+    await updateTeamMember(admin(), eva.id, { active: false })
+    expect(await updateTeamMember(admin(), eva.id, { active: true })).toMatchObject({ active: true, needsRole: false })
+  })
+
+  it('turning the plugin off changes nothing: the roles and their members stay', async () => {
+    await start(shop())
+    const mia = await createTeamMember(admin(), { email: 'mia@example.test', name: 'Mia', role: 'editor', customRole: 'my-shop.manager' })
+    setPluginSwitch(['my-shop'], [])
+    await start(shop())
+    expect((await roleOf('my-shop.manager'))?.users).toBe(1)
+    expect((await test.db.select().from(tables.teamMembers)).find(row => row.id === mia.id)).toMatchObject({ active: true, customRole: 'my-shop.manager' })
+  })
+
+  it('leaves the roles of a plugin that did not load alone', async () => {
+    // A package left out at start keeps its roles until it is removed.
+    await start(shop({ boss: { label: 'Boss' } }, 'other-shop', ['other-shop.orders.read']))
+    await start(shop())
+    expect(await roleOf('other-shop.boss')).toMatchObject({ plugin: 'other-shop' })
+  })
+
+  it('drops a role an update no longer declares, deactivating its members', async () => {
+    await start(shop())
+    const carl = await createTeamMember(admin(), { email: 'carl@example.test', name: 'Carl', role: 'editor', customRole: 'my-shop.clerk' })
+    await start(shop({ manager: { ...ROLES.manager, manages: ['manager'] } }))
+    expect(await roleOf('my-shop.clerk')).toBeUndefined()
+    expect((await test.db.select().from(tables.teamMembers)).find(row => row.id === carl.id)).toMatchObject({ active: false, customRole: null })
   })
 })

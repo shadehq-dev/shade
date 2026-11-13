@@ -8,8 +8,13 @@ definePageMeta({ can: 'team.manage' })
  * Custom roles (decision 0006): named sets of actions for editors, e.g. "Blog editor: only posts". An editor with
  * one has exactly its actions instead of the editor defaults. Admins only (`team.manage`). What stays with admins
  * (users, tokens, the audit log, settings, plugins) is never offered.
+ *
+ * Plugin roles: a plugin's own roles show as "<Plugin>: <Role>". Their required actions are locked, only the plugin's
+ * own actions are offered, and whose members their holders manage is shown, fixed by the plugin.
  */
-const { t } = useI18n()
+const { t, te } = useI18n()
+const roleName = useRoleName()
+const text = (value: string) => (te(value) ? t(value) : value)
 const toast = useToast()
 const confirm = useConfirm()
 
@@ -21,6 +26,8 @@ const { data: assignable } = await useFetch<string[]>('/api/roles/actions', { de
 const editing = ref<CustomRole | null>(null)
 const open = ref(false)
 const state = reactive({ key: '', name: '', description: '', actions: [] as string[] })
+/** A plugin role's name and description as the dialog first showed them: unchanged, they are saved as the plugin's keys. */
+const shown = reactive({ name: '', description: '' })
 const keyTouched = ref(false)
 
 function startNew() {
@@ -32,9 +39,18 @@ function startNew() {
 
 function startEdit(role: CustomRole) {
   editing.value = role
-  Object.assign(state, { key: role.key, name: role.name, description: role.description, actions: [...role.actions] })
+  Object.assign(shown, { name: text(role.name), description: text(role.description) })
+  Object.assign(state, { key: role.key, name: shown.name, description: shown.description, actions: [...role.actions] })
   open.value = true
 }
+
+/** What the dialog offers: a plugin role only its plugin's actions, an admin's role every action admins may give. */
+const offered = computed(() => {
+  const plugin = editing.value?.plugin
+  return plugin ? assignable.value.filter(action => action.startsWith(`${plugin}.`)) : assignable.value
+})
+/** The names of the roles a plugin role's holders manage. */
+const managedNames = (role: CustomRole) => role.manages.map(key => roles.value.find(other => other.key === key)).filter(other => !!other).map(other => roleName(other!)).join(', ')
 
 // A new role's key follows its name until edited: "Blog editor" → blog-editor.
 watch(() => state.name, (name) => {
@@ -43,21 +59,27 @@ watch(() => state.name, (name) => {
 })
 
 const { busy: saving, run: save } = useApiAction(async () => {
-  const body = { name: state.name, description: state.description, actions: state.actions }
+  // A plugin role's label and description stay the plugin's (translated) until the admin changes them.
+  const plugin = editing.value?.plugin
+  const body = {
+    name: plugin && state.name === shown.name ? editing.value!.name : state.name,
+    description: plugin && state.description === shown.description ? editing.value!.description : state.description,
+    actions: state.actions
+  }
   if (editing.value) await $fetch(`/api/roles/${editing.value.key}`, { method: 'PUT', body })
   else await $fetch('/api/roles', { method: 'POST', body: { ...body, key: state.key } })
-  toast.add({ title: t('team.customRoles.saved', { name: state.name }), color: 'success' })
+  toast.add({ title: t('team.customRoles.saved', { name: text(state.name) }), color: 'success' })
   open.value = false
   await refresh()
 }, { failed: 'team.customRoles.saveFailed' })
 
 async function remove(role: CustomRole) {
-  const ok = await confirm({ title: t('team.customRoles.deleteTitle', { name: role.name }), description: t('team.customRoles.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })
+  const ok = await confirm({ title: t('team.customRoles.deleteTitle', { name: roleName(role) }), description: t('team.customRoles.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })
   if (!ok) return
   try {
     await $fetch(`/api/roles/${role.key}`, { method: 'DELETE' })
     await refresh()
-    toast.add({ title: t('team.customRoles.deleted', { name: role.name }), color: 'success' })
+    toast.add({ title: t('team.customRoles.deleted', { name: roleName(role) }), color: 'success' })
   } catch (error) {
     toast.add({ title: t('team.customRoles.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
   }
@@ -85,10 +107,13 @@ async function remove(role: CustomRole) {
           <div class="flex items-start gap-4">
             <div class="min-w-0 flex-1">
               <h2 class="font-semibold text-highlighted">
-                {{ role.name }}
+                {{ roleName(role) }}
               </h2>
               <p v-if="role.description" class="mt-1 text-sm text-muted">
-                {{ role.description }}
+                {{ text(role.description) }}
+              </p>
+              <p v-if="role.manages.length" class="mt-1 text-sm text-muted" data-testid="role-manages">
+                {{ t('team.customRoles.manages', { roles: managedNames(role) }) }}
               </p>
               <p class="mt-1 text-xs text-dimmed">
                 {{ t('team.customRoles.summary', { actions: role.actions.length, users: role.users }) }}
@@ -107,15 +132,15 @@ async function remove(role: CustomRole) {
               variant="ghost"
               size="sm"
               icon="i-lucide-trash"
-              :aria-label="`${t('common.actions.delete')}: ${role.name}`"
-              :title="`${t('common.actions.delete')}: ${role.name}`"
+              :aria-label="`${t('common.actions.delete')}: ${roleName(role)}`"
+              :title="`${t('common.actions.delete')}: ${roleName(role)}`"
               @click="remove(role)"
             />
           </div>
         </UCard>
       </AdminPage>
 
-      <UModal v-model:open="open" :title="editing ? t('team.customRoles.editTitle', { name: editing.name }) : t('team.customRoles.new')" :ui="{ content: 'max-w-2xl' }">
+      <UModal v-model:open="open" :title="editing ? t('team.customRoles.editTitle', { name: roleName(editing) }) : t('team.customRoles.new')" :ui="{ content: 'max-w-2xl' }">
         <template #body>
           <div class="flex flex-col gap-4 text-sm">
             <UFormField :label="t('team.customRoles.name')" name="name" required>
@@ -136,9 +161,12 @@ async function remove(role: CustomRole) {
               <p class="font-medium text-highlighted">
                 {{ t('team.customRoles.actions') }}
               </p>
-              <ActionPicker v-model="state.actions" :actions="assignable" />
+              <ActionPicker v-model="state.actions" :actions="offered" :locked="editing?.required" />
+              <p v-if="editing?.manages.length" class="text-sm text-muted">
+                {{ t('team.customRoles.managesFixed', { roles: managedNames(editing) }) }}
+              </p>
               <p class="text-xs text-dimmed">
-                {{ t('team.customRoles.adminOnly') }}
+                {{ editing?.plugin ? t('team.customRoles.pluginOnly') : t('team.customRoles.adminOnly') }}
               </p>
             </div>
           </div>

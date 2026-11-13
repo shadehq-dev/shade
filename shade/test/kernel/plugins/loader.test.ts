@@ -89,6 +89,28 @@ describe('validatePlugin', () => {
     }))).toThrow(/not one of the plugin's own actions/)
   })
 
+  it('rejects a team role naming a core action, another plugin\'s action or another plugin\'s role (plugin roles)', () => {
+    const withRoles = (roles: unknown) => testPlugin('my-shop', { permissions: { actions: ['my-shop.items.read', 'my-shop.items.manage'] as never[], roles: roles as never } })
+    expect(() => validatePlugin(withRoles({
+      manager: { label: 'Manager', required: ['my-shop.items.read'], actions: ['my-shop.items.manage'], manages: ['manager', 'clerk'] },
+      clerk: { label: 'Clerk', required: ['my-shop.items.read'] }
+    }))).not.toThrow()
+    // Core's actions, the team's above all, never reach a plugin's role.
+    for (const action of ['media.delete', 'team.manage', 'settings.update']) {
+      expect(() => validatePlugin(withRoles({ clerk: { label: 'Clerk', required: [action] } })), action).toThrow(`"${action}" in required is not one of the plugin's own actions`)
+      expect(() => validatePlugin(withRoles({ clerk: { label: 'Clerk', actions: [action] } })), action).toThrow(`"${action}" in actions is not one of the plugin's own actions`)
+    }
+    expect(() => validatePlugin(withRoles({ clerk: { label: 'Clerk', actions: ['other-shop.items.read'] } }))).toThrow('"other-shop.items.read" in actions is not one of the plugin\'s own actions')
+    // `manages` names only the plugin's own roles: never a core role, a custom role or another plugin's.
+    for (const other of ['admin', 'editor', 'blog-editor', 'other-shop.clerk', 'other-shop:clerk']) {
+      expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', manages: [other] } })), other).toThrow(`"${other}" in manages is not one of the plugin's own roles`)
+    }
+    expect(() => validatePlugin(withRoles({ Boss: { label: 'Boss' } }))).toThrow('must be a short key')
+    expect(() => validatePlugin(withRoles({ boss: { required: [] } }))).toThrow('needs a label')
+    expect(() => validatePlugin(withRoles({ boss: { label: 'Boss', grants: ['team.manage'] } }))).toThrow('"grants" is not a part of a role')
+    expect(() => validatePlugin(withRoles(['boss']))).toThrow('permissions.roles must be an object')
+  })
+
   it('rejects safe-for-ai MCP tools whose action is not granted to ai or is forbidden', () => {
     expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_manage', 'my-shop.items.manage', false)] } })))
       .toThrow(/not granted to ai/)

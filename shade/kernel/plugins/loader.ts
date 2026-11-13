@@ -8,6 +8,7 @@ import type { ServiceContext } from '../context.ts'
 import type { Database } from '../db/index.ts'
 import { runMigrations } from '../db/migrate.ts'
 import { createHookRunner, type HookRunner } from '../hooks.ts'
+import { teamRoleProblems } from './team-roles.ts'
 import { clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
 import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeLiveProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names.ts'
@@ -360,6 +361,8 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
       if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
     }
   }
+  // Its team roles name only its own actions and its own roles (plugin roles).
+  problems.push(...teamRoleProblems(name, plugin.permissions?.roles, actions))
   if (plugin.uses !== undefined) {
     if (!Array.isArray(plugin.uses)) problems.push('uses must be a list of actions')
     else {

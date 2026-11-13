@@ -18,7 +18,10 @@ const pagePlugin = computed(() => typeof route.meta.plugin === 'string' ? route.
 interface SidebarLink extends NavigationMenuItem {
   /** Hidden unless the signed-in user may perform this action. */
   requires?: Action
+  /** Shown too to an editor whose role manages others (plugin roles). */
+  orManagesTeam?: true
 }
+const managesTeam = useManagesTeam()
 
 /*
  * Two places (navigation rework N1): work, the main sidebar with what editors use every day (the inbox, the content,
@@ -32,6 +35,7 @@ const coreLink = (entry: AdminNavEntry): SidebarLink => ({
   icon: entry.icon,
   to: entry.to,
   requires: entry.requires as Action | undefined,
+  ...(entry.orManagesTeam ? { orManagesTeam: true as const } : {}),
   ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
 })
 const entriesOf = (area: AdminNavEntry['area'], group: AdminNavEntry['group']) => coreNav.value.filter(entry => entry.area === area && entry.group === group)
@@ -67,8 +71,8 @@ useEventListener(window, 'focus', () => void loadPluginPlaces())
 
 function visible(items: SidebarLink[]): NavigationMenuItem[] {
   return items
-    .filter(item => !item.requires || can(item.requires))
-    .map(({ requires: _requires, ...item }) => ({
+    .filter(item => !item.requires || can(item.requires) || (item.orManagesTeam && managesTeam.value))
+    .map(({ requires: _requires, orManagesTeam: _manages, ...item }) => ({
       ...item,
       onSelect: () => {
         open.value = false

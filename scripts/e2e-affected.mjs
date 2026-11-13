@@ -59,7 +59,7 @@ export const CONTROLLER_FEATURES = {
   'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'privacy': ['privacy'],
-  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles'], 'schedules': ['scheduled-publishing'],
+  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles'], 'schedules': ['scheduled-publishing'],
   'services': ['services'], 'settings': ['settings'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 

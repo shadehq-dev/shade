@@ -106,7 +106,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted').active, name).toEqual([name])
     }
     // So are the entries carried from the trusted plugins' manifest parts.
-    for (const name of ['personalData', 'allowedSources', 'sharedCollections', 'adminPlaces'] as const) {
+    for (const name of ['personalData', 'allowedSources', 'sharedCollections', 'adminPlaces', 'teamRoles'] as const) {
       expect(validateCapabilities({ [name]: required() }, 'untrusted').refused, name).toHaveLength(1)
     }
   })
@@ -192,6 +192,23 @@ describe('schedule lines (decision 0010 point 17)', () => {
     // A new expression or time zone is a new line: the update asks again.
     const moved = manifest([{ name: 'tidy', intervalMs: 60_000, run }, { name: 'nightly', cron: '0 4 * * *', timeZone: 'Europe/Amsterdam', run }, { name: 'weekdays', cron: '30 8 * * mon-fri', run }])
     expect(asksForMore(resolveCapabilities(first), resolveCapabilities(moved))).toEqual(['schedule: nightly (cron 0 4 * * * in Europe/Amsterdam)'])
+  })
+})
+
+describe('team role lines (plugin roles)', () => {
+  it('lists each role with what it holds and manages, so an update that changes one asks again', () => {
+    const manifest = (roles: Record<string, unknown>) => plugin({
+      name: 'readme-cards',
+      permissions: { actions: ['readme-cards.cards.read', 'readme-cards.cards.manage'] as never[], roles: roles as never },
+      capabilities: { teamRoles: {} }
+    })
+    const first = manifest({ curator: { label: 'Curator', required: ['readme-cards.cards.read'], actions: ['readme-cards.cards.manage'], manages: ['curator'] } })
+    expect(derivedCapabilities(first).teamRoles).toEqual(required({}, ['role curator', 'role curator always holds readme-cards.cards.read', 'role curator holds readme-cards.cards.manage', 'role curator manages curator']))
+    expect(resolveCapabilities(first).teamRoles?.lines).toEqual(derivedCapabilities(first).teamRoles?.lines)
+    // A required action, a default action or a managed role that is new asks again; one taken away doesn't.
+    const more = manifest({ curator: { label: 'Curator', required: ['readme-cards.cards.read', 'readme-cards.cards.manage'], manages: ['curator', 'helper'] }, helper: { label: 'Helper' } })
+    expect(asksForMore(resolveCapabilities(first), resolveCapabilities(more))).toEqual(['teamRoles: role curator always holds readme-cards.cards.manage', 'teamRoles: role curator manages helper', 'teamRoles: role helper'])
+    expect(asksForMore(resolveCapabilities(more), resolveCapabilities(manifest({ curator: { label: 'Curator' } })))).toEqual([])
   })
 })
 

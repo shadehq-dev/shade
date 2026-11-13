@@ -1,6 +1,7 @@
 import { routeAuthKind, routeUserAbility, type ShadePlugin } from '../define.ts'
 import { manifestParts } from '../manifest-parts.ts'
 import { isPlainObject, sharedUserRolesOf } from '../user-roles.ts'
+import { teamRoleLines } from '../team-roles.ts'
 import { capabilityNames } from './registry.ts'
 import type { CapabilityName, ResolvedCapabilities } from './types.ts'
 
@@ -82,6 +83,7 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
   add('allowedSources', (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.allowedSources?.[side] ?? {})
     .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))))
   add('sharedCollections', [...(plugin.shares?.collections ?? [])])
+  add('teamRoles', teamRoleLines(plugin.permissions))
   for (const part of manifestParts()) {
     for (const [name, lines] of Object.entries(part.capabilityLines?.(plugin) ?? {}) as [CapabilityName, string[] | undefined][]) {
       if (lines) add(name, lines, true)

@@ -8,6 +8,7 @@ import {
   sendUserMail,
   createVault,
   loadCustomRoles,
+  syncPluginRoles,
   refreshFeatureSwitch,
   limitPasswordHashing,
   noopHooks,
@@ -259,6 +260,8 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         await runtime.reportError({ source: 'api', scope: 'loading the plugins', error }, { hooks: false })
         throw error
       }).then(async (loaded) => {
+        // The plugins' roles, kept as their custom roles, by the admin container role (decision 0006).
+        if (config.serveAdmin) await syncPluginRoles(db, loaded.plugins)
         // Custom roles (decision 0006), once the plugins registered their actions.
         await loadCustomRoles(db)
         // Which optional core features are off (decision 0004 point 20.5), before anything is served.

@@ -248,9 +248,9 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(files['admin-dist/admin/FormPage.mjs']).toContain('"FieldForm"')
     expect(files['admin-dist/admin/SettingsSection.mjs']).toContain('"FieldForm"')
     // Admin parts ask nothing: they act in the admin with the editor's own rights, listed for information only
-    // (adminPlaces); its session routes are in http.
-    expect(Object.keys(capabilities ?? {})).toEqual(['http', 'adminPlaces'])
-    expect(asksForMore({ http: capabilities!.http }, capabilities!)).toEqual([])
+    // (adminPlaces); its session routes are in http, its team roles in teamRoles (plugin roles).
+    expect(Object.keys(capabilities ?? {})).toEqual(['http', 'teamRoles', 'adminPlaces'])
+    expect(asksForMore({ http: capabilities!.http, teamRoles: capabilities!.teamRoles }, capabilities!)).toEqual([])
     // Its stylesheet applies inside its own markup only, its responsive classes as in any Tailwind project (decision
     // 0009): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
     const css = files['admin-dist/style.css']!

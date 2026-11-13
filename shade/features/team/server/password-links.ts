@@ -3,7 +3,7 @@ import { and, eq, gt, like } from 'drizzle-orm'
 import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
-import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
+import { assertInPerson } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured, sendEmail } from '../../email/server/index.ts'
@@ -13,6 +13,7 @@ import { verifyPassword } from './crypto.ts'
 import { setPasswordOf } from './passwords.ts'
 import { authAccounts, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { assertManages, scopeMeta, teamScopeOf } from './scope.ts'
 import { log } from '../../../kernel/log.ts'
 
 /*
@@ -88,14 +89,16 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
 }
 
 /**
- * Emails an invitation: a link to choose a password, valid for seven days. Permission `team.manage`. Not for AI
- * users or inactive users (VALIDATION); CONFLICT when email is not set up, and when the mail did not go (a link mail
- * is never kept to try again). Audited once it went.
+ * Emails an invitation: a link to choose a password, valid for seven days. Permission `team.manage`, or a plugin
+ * role that manages the member's role (plugin roles; FORBIDDEN for anyone else). Not for AI users or inactive users
+ * (VALIDATION); CONFLICT when email is not set up, and when the mail did not go (a link mail is never kept to try
+ * again). Audited once it went.
  */
 export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{ ok: true }> {
-  assertCan(ctx.actor, 'team.manage')
+  const scope = teamScopeOf(ctx.actor)
   const userId = normalizeUuid(id)
   const [user] = userId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId)) : []
+  assertManages(scope, user)
   if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   if (user.role === 'ai' || !user.active) throw validation({ key: 'team.errors.inviteInactive' }, 'Only active editors and admins can be invited')
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
@@ -103,7 +106,7 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   const { words, siteName } = await wordsFor(ctx, user.locale)
   const result = await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [user.email], subject: words.inviteSubject(siteName), text: words.invite(user.name, siteName, url).join('\n') }, { source: 'invitation', link: true })
   if (!result.sent.length) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
-  await recordAudit(ctx.db, ctx, { action: 'team.manage', targetType: 'team-member', targetId: user.id, summary: `Invited ${user.email}` })
+  await recordAudit(ctx.db, ctx, { action: 'team.manage', targetType: 'team-member', targetId: user.id, summary: `Invited ${user.email}`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   return { ok: true }
 }
 

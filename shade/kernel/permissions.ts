@@ -249,21 +249,36 @@ export function listActions(): string[] {
  */
 const customGrants = new Map<string, Set<string>>()
 const customNames = new Map<string, string>()
+/** Plugin roles: the plugin that declares each, and the roles whose members its holders may manage. */
+const customPlugins = new Map<string, { plugin: string, manages: string[] }>()
+
+/** A custom role as the permission check keeps it; `plugin` and `manages` for a plugin's role only. */
+export interface KeptCustomRole {
+  key: string
+  name: string
+  actions: string[]
+  plugin?: string
+  manages?: string[]
+}
 
 /** Replaces the custom roles. Actions that are not registered (a removed plugin) are simply never granted. */
-export function setCustomRoles(roles: readonly { key: string, name?: string, actions: readonly string[] }[]): void {
+export function setCustomRoles(roles: readonly { key: string, name?: string, actions: readonly string[], plugin?: string | null, manages?: readonly string[] }[]): void {
   customGrants.clear()
   customNames.clear()
+  customPlugins.clear()
   for (const role of roles) {
     customGrants.set(role.key, new Set(role.actions))
     customNames.set(role.key, role.name ?? role.key)
+    if (role.plugin) customPlugins.set(role.key, { plugin: role.plugin, manages: [...role.manages ?? []] })
   }
 }
 
 /** A custom role as last set (`setCustomRoles`), or null when unknown. */
-export function customRoleOf(key: string): { key: string, name: string, actions: string[] } | null {
+export function customRoleOf(key: string): KeptCustomRole | null {
   const actions = customGrants.get(key)
-  return actions ? { key, name: customNames.get(key) ?? key, actions: [...actions] } : null
+  if (!actions) return null
+  const plugin = customPlugins.get(key)
+  return { key, name: customNames.get(key) ?? key, actions: [...actions], ...(plugin ? { plugin: plugin.plugin, manages: [...plugin.manages] } : {}) }
 }
 
 const GRANT_WRITE_VERBS = new Set(['read', 'create', 'update', 'delete', 'publish'])
@@ -362,6 +377,7 @@ export function resetPermissions(): void {
   for (const [role, actions] of Object.entries(ROLE_PERMISSIONS)) grants.set(role as Role, new Set(actions))
   customGrants.clear()
   customNames.clear()
+  customPlugins.clear()
   pluginGrants.clear()
 }
 
