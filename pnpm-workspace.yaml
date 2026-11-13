@@ -42,13 +42,14 @@ overrides:
   # fails the admin's build instead of leaving it out. Remove once Nuxt UI asks for 1.x itself.
   '@nuxt/ui>@nuxt/fonts': 1.2.0
 
-onlyBuiltDependencies:
-  - esbuild
-  - '@parcel/watcher'
-  - '@tailwindcss/oxide'
-  - vue-demi
-
-ignoredBuiltDependencies:
-  - better-sqlite3
-  - unrs-resolver
-  - sharp
+# Which dependencies may run their install scripts (pnpm 11 and later; pnpm 12 stops on any it is not told about).
+# workerd's binary comes as an optional dependency of its own: its script was never run.
+allowBuilds:
+  esbuild: true
+  '@parcel/watcher': true
+  '@tailwindcss/oxide': true
+  vue-demi: true
+  better-sqlite3: false
+  unrs-resolver: false
+  sharp: false
+  workerd: false
