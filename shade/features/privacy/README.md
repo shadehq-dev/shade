@@ -10,18 +10,20 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
 - Service: `shade/features/privacy/server/privacy.ts`: `registerPersonalData` (front door `server/index.ts`),
   `findPersonalData`, `exportOwnPersonalData`, `erasePersonalData`. Schemas in `shared/privacy.ts` (`PersonQuery`).
 - Sources: every part registers what it keeps in its own `server/kept-data.ts`, loaded by its service (cleanup step
-  5), so privacy reads no other part's table: email (`email-log`), forms (`form-submissions`), users
-  (`editor-account`, `audit-log`), visitors (`visitor-groups`, `visitor-account`), the plugin manager (`plugin-backups`); plugins
+  5), so privacy reads no other part's table: email (`email-log`; `email-suppressions` in `suppressions.ts`), errors
+  (`error-log`, `security-records`), forms (`form-submissions`), notify (`notifications`), team (`editor-account`,
+  `audit-log`), users (`user-roles`, `user-account`), the plugin manager (`plugin-backups`), webhooks
+  (`webhook-deliveries`) and search (`search-index`, derived data that lists and erases nothing of its own); plugins
   through their manifest's `personalData`; the client's services (`services`, `shade/features/services/server/kept-data.ts`,
   through the host).
 - Data kept by account id: `registerAccountData({ key, label, find(db, ids), erase(db, ids) })`, found and erased by
-  the accounts with the address (`registerAccountDirectory`, the visitors part's: `idsOf(db, email)`, `existing(db,
-  ids)`), before the sources by address, so the accounts can still be found. Deleting an account calls
+  the accounts with the address (`registerAccountDirectory`, the users part's, in `shade/features/users/server/account-table.ts`:
+  `idsOf(db, email)`, `existing(db, ids)`), before the sources by address, so the accounts can still be found. Deleting an account calls
   `eraseAccountData(db, ids)` first (`deleteUser`, and Better Auth's `user.deleteUser.beforeDelete` when a user
   deletes their own, before Better Auth deletes anything): an erase that fails stops the delete with the account
   whole. `erasePersonalData` erases the source that deletes the accounts (`accounts: true`, users' `user-account`)
   after every other one, so a plugin's rows that refer to an account are erased by its own source, not by the
-  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`). The one source today is kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`; [kv](https://docs.shadehq.dev/developers/kv)).
+  cascade; one that fails partway records `privacy.erase` with what went and the source that failed (`failed`). The sources today are kv's `plugin-kv` (`shade/features/kv/server/manifest.ts`; [kv](https://docs.shadehq.dev/developers/kv)) and the services' `services-accounts` (`services/server/kept-data.ts`).
 - Plugins: the manifest's `personalData` field (`shade/kernel/plugins/define.ts`):
   `[{ key, label, find(ctx, email, accountIds), erase?(ctx, email, accountIds) | keepReason }]`. The loader prefixes
   keys with the plugin name. `email` is lowercase; compare with `lower(column)`. `accountIds` are the ids of the

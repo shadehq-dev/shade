@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { setMaintenance } from '../../../../kernel/maintenance.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createRebuildTrigger } from '../../../../features/publishing/server/rebuild-trigger.ts'
@@ -42,5 +43,76 @@ describe.skipIf(!TEST_DATABASE_URL)('the rebuild trigger in maintenance mode', (
     setMaintenance()
     await trigger.flush()
     expect(bursts).toHaveLength(1)
+  })
+
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+  it('rebuilds a burst once, with its reasons once each, the first person who asked and never the system as requester', async () => {
+    const bursts: RebuildBurst[] = []
+    setPluginSwitch(['site-builder'], ['site-builder'])
+    registerRebuildTarget('site-builder', async (_ctx, burst) => void bursts.push(burst))
+    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 30, onError: () => {} })
+    trigger.request('Published a page', SYSTEM_ACTOR_ID)
+    trigger.request('Published a page', 'editor-1')
+    trigger.request('Published a post', 'editor-2')
+    await wait(80)
+    await trigger.flush()
+    expect(bursts).toEqual([{ reasons: ['Published a page', 'Published a post'], requestedById: 'editor-1' }])
+  })
+
+  it('does not wait past maxWaitMs while requests keep coming', async () => {
+    const bursts: RebuildBurst[] = []
+    setPluginSwitch(['site-builder'], ['site-builder'])
+    registerRebuildTarget('site-builder', async (_ctx, burst) => void bursts.push(burst))
+    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 60, maxWaitMs: 100, onError: () => {} })
+    // 180 ms of requests, each inside the debounce: only the cap can fire it before they stop.
+    for (let at = 0; at < 6; at++) {
+      trigger.request(`edit ${at}`, null)
+      await wait(30)
+    }
+    expect(bursts.length).toBeGreaterThanOrEqual(1)
+    await trigger.flush()
+  })
+
+  it('runs one rebuild at a time: a burst that ends meanwhile waits for it', async () => {
+    const events: string[] = []
+    let release!: () => void
+    const held = new Promise<void>(resolve => (release = resolve))
+    setPluginSwitch(['site-builder'], ['site-builder'])
+    registerRebuildTarget('site-builder', async (_ctx, burst) => {
+      events.push(`start ${burst.reasons[0]}`)
+      if (burst.reasons[0] === 'first') await held
+      events.push(`end ${burst.reasons[0]}`)
+    })
+    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, onError: () => {} })
+    trigger.request('first', null)
+    await wait(60)
+    trigger.request('second', null)
+    await wait(60)
+    expect(events).toEqual(['start first'])
+    release()
+    await trigger.flush()
+    expect(events).toEqual(['start first', 'end first', 'start second', 'end second'])
+  })
+
+  it('drops a target\'s own requests, and a target that throws does not stop the others', async () => {
+    const seen: string[] = []
+    const errors: unknown[] = []
+    setPluginSwitch(['broken', 'asker', 'last'], ['broken', 'asker', 'last'])
+    registerRebuildTarget('broken', async () => {
+      throw new Error('hook down')
+    })
+    registerRebuildTarget('asker', async (ctx, burst) => {
+      seen.push(`asker ${burst.reasons.join(',')}`)
+      ctx.rebuild.request('again', null)
+    })
+    registerRebuildTarget('last', async (_ctx, burst) => void seen.push(`last ${burst.reasons.join(',')}`))
+    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, onError: error => void errors.push(error) })
+    trigger.request('Published a page', null)
+    await trigger.flush()
+    await wait(60)
+    await trigger.flush()
+    expect(seen).toEqual(['asker Published a page', 'last Published a page'])
+    expect(errors).toHaveLength(1)
   })
 })

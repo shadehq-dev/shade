@@ -48,7 +48,9 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
   - Tables in `forms.sql.ts`: `form_plugin_connections` (`form_id` → `forms` on delete cascade, `plugin`,
     `connected_at`) and `form_submission_deliveries` (`submission_id` → `form_submissions` on delete cascade,
     `plugin`, `status` `queued`/`sending`/`delivered`/`failed`, `attempts` (tries so far), `at`); migration
-    `0004_forms_plugin_connections`.
+    `0004_forms_plugin_connections`. The foreign key to entries' `forms` table is allowed: the entries part lists `forms` as
+    `referenceable`, so the database keeps the reference whole ([0004](../../../docs/decisions/0004-the-code-and-the-api.md)
+    point 20.2).
   - `shared/forms.ts`: `PluginFormSubmission` (what the handler gets: `id`, `formId`, `formTitle`, `fields`
     with `id`, `label`, `value`, `pageId`, `consent`, `createdAt`; exported by the plugin SDK),
     `FormPlugins`, `FormPluginInput`.

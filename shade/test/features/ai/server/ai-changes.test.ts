@@ -73,7 +73,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
     await expect(revertAiChange(admin(), '00000000-0000-4000-8000-000000000000', { collection: PAGES })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('lists AI changes to entries of other collections too, and reverts them (decision 23)', async () => {
+  it('lists AI changes to entries of other collections too, and reverts them (decision 0012 point 14)', async () => {
     const post = await createEntry(asAi(), POSTS, { data: { title: 'Nieuw bericht', slug: 'nieuw-bericht' } })
     const person = await saveEntry(admin(), POSTS, post.id, { data: { ...post.data, title: 'Nieuw bericht (nagekeken)' }, baseVersionId: post.meta.latestVersionId })
     const aiEdit = await saveEntry(asAi(), POSTS, post.id, { data: { ...person.data, title: 'Door de AI herschreven' }, baseVersionId: person.meta.latestVersionId })

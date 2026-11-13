@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
+import { addressTitles, entryPaths, hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublishedAddress } from '../../../../features/paths/server/addresses.ts'
 
 const languages = { default: 'nl', visible: ['en'] }
 const at = (collection: string, id: string, locale: string, slug: string): PublishedAddress => ({
@@ -22,5 +22,20 @@ describe('public addresses (decision 0004, cleanup step 4)', () => {
     expect(addresses.map(address => `${address.path} ${address.id}`)).toEqual(['/agenda p2', '/en/nieuws/open-day i2', '/nieuws p1'])
     expect(hasAddresses('test-posts')).toBe(true)
     expect(hasAddresses('test-forms')).toBe(false)
+  })
+
+  it('finds the paths of linked entries in one language: their own paths, else its list; entries without an address are left out', async () => {
+    registerAddressSource({ name: 'links-own', covers: collection => collection === 'links-a', list: async () => [], paths: async (_ctx, _languages, entries, locale) => new Map(entries.map(entry => [entry.id, `/${locale}/own/${entry.id}`])) })
+    registerAddressSource({ name: 'links-listed', covers: collection => collection === 'links-b', list: async () => [at('links-b', 'b1', 'nl', 'een'), at('links-b', 'b1', 'en', 'one')] })
+    const ask = (links: { collection: string, id: string }[], locale: string) => entryPaths({} as ServiceContext, languages, links, locale)
+    const found = await ask([{ collection: 'links-a', id: 'a1' }, { collection: 'links-b', id: 'b1' }, { collection: 'links-b', id: 'b2' }, { collection: 'links-none', id: 'n1' }, { collection: 'links-a', id: 'a1' }], 'en')
+    expect([...found]).toEqual([['a1', '/en/own/a1'], ['b1', '/en/one']])
+    expect([...await ask([{ collection: 'links-b', id: 'b1' }], 'nl')]).toEqual([['b1', '/een']])
+  })
+
+  it('gives titles by id in the default language only, and none for entries without an address', async () => {
+    registerAddressSource({ name: 'titles', covers: collection => collection === 'titles-a', list: async () => [at('titles-a', 't1', 'nl', 'titel'), at('titles-a', 't1', 'en', 'title')] })
+    expect([...await addressTitles({} as ServiceContext, languages, ['t1', 'missing'])]).toEqual([['t1', 't1']])
+    expect((await addressTitles({} as ServiceContext, languages, [])).size).toBe(0)
   })
 })

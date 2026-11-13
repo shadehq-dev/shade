@@ -14,7 +14,7 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   `document` (`event.detail.granted`) before loading anything.
 - Core: `shade/features/consent/` with `shared/consent.ts` (schemas, `siteText`; its front door is `shared/index.ts`),
   `server/consent.ts` (`publicConsentCategories(locale)`, front door `server/index.ts`, used by `getPublicSite` as `site.consent`),
-  `site/ConsentBanner.astro` and `site/consent-store.ts` (the stored choice). The layout
+  `packages/astro/src/site/ConsentBanner.astro` and `consent-store.ts` (the stored choice; not in this folder). The layout
   (`site/src/layouts/Base.astro`) renders the banner.
 
 ## Tests

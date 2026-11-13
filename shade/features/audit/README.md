@@ -56,8 +56,9 @@ put
 
 Postgres integration tests, and one Playwright test:
 
+- `shade/test/features/audit/server/audit.test.ts` — the day filters (UTC, both ends included), the list of recorded actions, a malformed action refused, `audit.read` needed.
 - the website plugin's (`shade-plugin-website`) `test/server/redirects.test.ts` (it was core's `pages.test.ts`) — rename redirects under their own action and
-  target; the day filters, the list of recorded actions, a malformed action refused; the publish note.
+  target; the publish note.
 - `shade-plugin-commerce` `test/server/service.test.ts` — an expired order recorded by the schedule.
 - `e2e/tests/audit.spec.ts` — the screen's person, action and day filters.
 - `shade/test/features/audit/server/export.test.ts` — the CSV cell rule and quoting, the fields' order, the export's

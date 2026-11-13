@@ -191,7 +191,6 @@ export function orderSql(model: Model, table: PgTable, systemTable: PgTable, sor
   return [direction(target.column), direction(tieBreaker)]
 }
 
-/** `search` on the title field (ILIKE, wildcards escaped); undefined when there is nothing to search. */
 /** Field kinds whose text the list search looks in, besides the title. */
 const SEARCHED_KINDS = new Set(['text', 'textarea', 'slug', 'email', 'url'])
 
