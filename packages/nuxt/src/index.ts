@@ -1,12 +1,13 @@
 import { deferServerIslands as defer, findPage as findPageAt, shadeFromEnv as fromEnv, type IslandEnv, type PublishedPage, type SiteClient } from '@shadestack/client/render'
-import type { RenderResult } from '@shadestack/render'
+import { cacheHeaders, type RenderResult } from '@shadestack/render'
 
 /**
  * `@shadestack/nuxt`: SHADE for a Nuxt site (decision 0017).
  * - `@shadestack/nuxt/module`: registers `<ShadeTree>` and the rendering core's stylesheet.
  * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0017), with
  *   its client islands hydrated by Vue; `useHead(shadeHead(headData(…)))` for its head.
- * - `shadeFromEnv()` and `findPage()` for a catch-all page (`pages/[...slug].vue`), on the server.
+ * - `shadeFromEnv()` and `findPage()` for a catch-all page (`pages/[...slug].vue`), on the server; `shadeNoStore(event,
+ *   result)` in the server route for a page that is the visitor's own.
  * - `deferServerIslands(result)` in the server route of a static page: its server islands filled per visitor from the
  *   island route the module adds.
  * - Everything of `@shadestack/client`, and of `@shadestack/client/render` the site client (`createSiteClient`),
@@ -24,6 +25,22 @@ export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, 
 /** The site client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only. */
 export function shadeFromEnv(env: Record<string, string | undefined> = process.env): SiteClient {
   return fromEnv(env)
+}
+
+/** What `shadeNoStore` uses of h3's event: the response it sets the header on. */
+export interface ShadeResponseEvent {
+  node: { res: { setHeader: (name: string, value: string) => unknown } }
+}
+
+/**
+ * Keeps the server route's answer for a page that is the visitor's own (`result.personal`: a server island rendered
+ * for them) out of every shared cache: `result: shadeNoStore(event, result)` sends the JSON with
+ * `Cache-Control: private, no-store` (`cacheHeaders(result)`), as `ShadeTree` does for the HTML Nuxt renders on the
+ * server. Gives the result back.
+ */
+export function shadeNoStore<Result extends Pick<RenderResult, 'personal'>>(event: ShadeResponseEvent, result: Result): Result {
+  for (const [name, value] of Object.entries(cacheHeaders(result))) event.node.res.setHeader(name, value)
+  return result
 }
 
 /**

@@ -6,7 +6,7 @@ import { headData, resolvePage, type RenderResult, type ResolvedCode, type Resol
 import { DEFERRED_FIXTURES, FIXTURES, fixtureResult, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
 import { serverIslandRoute } from '@shadestack/client/render'
 import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred.ts'
-import { deferServerIslands } from '../src/index.ts'
+import { deferServerIslands, shadeNoStore } from '../src/index.ts'
 import { el, literal, show, tree } from '@shadestack/tree/build'
 import { shadeCustomElements } from '../src/module.ts'
 import { SHADE_BASE, shadeHead, ShadeTree } from '../src/tree.ts'
@@ -98,6 +98,18 @@ describe('ShadeTree for Vue and Nuxt: what it is given', () => {
     expect(setHeader).toHaveBeenCalledWith('cache-control', 'private, no-store')
     setHeader.mockClear()
     await renderPage(resolvePage({ tree: tree(island as never), locale: 'en' }), { event })
+    expect(setHeader).not.toHaveBeenCalled()
+  })
+
+  it('sends the server route\'s JSON of a page that is the visitor\'s own with no-store (shadeNoStore)', () => {
+    const island = { id: 'si', type: 'island', render: 'server', children: [el('p', 'p', [show('t', 'visitor.name')])] }
+    const setHeader = vi.fn()
+    const event = { node: { res: { setHeader } } }
+    const result = resolvePage({ tree: tree(island as never), locale: 'en', visitor: { name: 'Ada' } })
+    expect(shadeNoStore(event, result)).toBe(result)
+    expect(setHeader).toHaveBeenCalledWith('cache-control', 'private, no-store')
+    setHeader.mockClear()
+    shadeNoStore(event, resolvePage({ tree: tree(island as never), locale: 'en' }))
     expect(setHeader).not.toHaveBeenCalled()
   })
 })

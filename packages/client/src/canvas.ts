@@ -71,10 +71,13 @@ export function applyEditorMessage(draft: CanvasDraft | null, message: EditorToC
 /** The most a render request may hold. */
 const MAX_BODY = 2_000_000
 
-/** The headers of the edit route's page and of its render answers: never cached or indexed, framed only by the admin. */
+/**
+ * The headers of the edit route's page and of its render answers: never cached or indexed, framed only by the admin,
+ * and its address (with the preview token) never sent on as a referrer.
+ */
 export function canvasHeaders(adminOrigin: string): Record<string, string> {
   const origin = new URL(adminOrigin).origin
-  return { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'content-security-policy': `frame-ancestors ${origin}` }
+  return { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'content-security-policy': `frame-ancestors ${origin}` }
 }
 
 /**
@@ -107,7 +110,7 @@ export async function readCanvasRequest(request: Request): Promise<CanvasRenderB
 export type CanvasRender = { html: string } | { error: 'expired' | 'failed' }
 
 export interface CanvasOptions {
-  /** Origin of the SHADE admin: the only origin allowed to talk to this page. */
+  /** Origin of the SHADE admin (an address of it does: only its origin counts), the only origin allowed to talk to this page. */
   adminOrigin: string
   /**
    * Renders the draft on the frontend's server in edit mode: POST `{ token, tree }` to the render route and give its
@@ -144,6 +147,8 @@ function nodeOf(target: EventTarget | null): string | null {
 export function connectCanvas(options: CanvasOptions): Canvas {
   if (typeof window === 'undefined' || window.parent === window) return { redraw: () => {}, stop: () => {} }
   const container = options.container ?? 'main'
+  // An address with a path or a trailing slash, as canvasHeaders takes it: a message's origin is only ever the origin.
+  const adminOrigin = new URL(options.adminOrigin).origin
   let token = new URL(location.href).searchParams.get('token')
   let draft: CanvasDraft | null = null
   let selected: { id: string, instance?: string | undefined, label?: string | undefined } | null = null
@@ -177,7 +182,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
 
   const send = (message: BridgePayload<CanvasToEditorMessage>): void => {
     if (stopped) return
-    window.parent.postMessage({ ...message, source: 'shade', v: CANVAS_PROTOCOL_VERSION }, options.adminOrigin)
+    window.parent.postMessage({ ...message, source: 'shade', v: CANVAS_PROTOCOL_VERSION }, adminOrigin)
   }
 
   /** A node's element: on the page (no instance) or inside the instances named. */
@@ -284,7 +289,7 @@ export function connectCanvas(options: CanvasOptions): Canvas {
 
   const onMessage = (event: MessageEvent): void => {
     if (stopped) return
-    if (event.origin !== options.adminOrigin || event.source !== window.parent) return
+    if (event.origin !== adminOrigin || event.source !== window.parent) return
     const parsed = EditorToCanvasMessage.safeParse(event.data)
     if (!parsed.success) return
     const message = parsed.data

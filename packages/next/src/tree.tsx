@@ -14,11 +14,16 @@ import { renderNodes, type CodeComponents } from './nodes.tsx'
  * components (decision 0021): pass the frontend's components by name as `code`, the names the page gave `resolvePage`
  * as `codeComponents`. A page's interactions (`interactions`, as the content API gives them) run in the browser.
  * A site under a base path passes its `basePath` from `next.config` (default: none), so the loader asks
- * `<basePath>/shade-island`.
+ * `<basePath>/shade-island`. A page that is the visitor's own (`personal`) that `shadeNoStore` never saw is told once
+ * on the server: a shared cache might keep it.
  */
-export function ShadeTree({ result, code, interactions, basePath = '' }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'issues'>>, code?: CodeComponents, interactions?: unknown, basePath?: string }): ReactNode {
+export function ShadeTree({ result, code, interactions, basePath = '' }: { result: Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal' | 'issues'>>, code?: CodeComponents, interactions?: unknown, basePath?: string }): ReactNode {
   // What the render left out and why, for whoever runs the site (on the server, once per issue).
   reportRenderIssues(result)
+  if (result.personal && !keptFromCaches.has(result) && !toldNoStore && typeof window === 'undefined') {
+    toldNoStore = true
+    console.warn('[shade] A page rendered for a visitor (result.personal) without `await shadeNoStore(result)`: a shared cache may keep it for others. Call it in the page before rendering.')
+  }
   const deferred = deferredIslands(result.nodes)
   return createElement(
     Fragment,
@@ -47,6 +52,10 @@ export function ShadeJsonLd({ head }: { head: Pick<HeadData, 'jsonLd'> }): React
   return createElement(Fragment, null, ...(head.jsonLd ?? []).filter(isScriptJson).map((json, index) => createElement('script', { key: index, type: 'application/ld+json', dangerouslySetInnerHTML: { __html: json } })))
 }
 
+/** The results `shadeNoStore` kept out of shared caches, and whether `ShadeTree` told of one it didn't (once). */
+const keptFromCaches = new WeakSet<object>()
+let toldNoStore = false
+
 /**
  * Keeps a page that is the visitor's own (`result.personal`: a server island rendered for them) out of every shared
  * cache: call it in the page before rendering. It makes the route dynamic (`connection()`), which Next answers with
@@ -54,6 +63,7 @@ export function ShadeJsonLd({ head }: { head: Pick<HeadData, 'jsonLd'> }): React
  */
 export async function shadeNoStore(result: Pick<RenderResult, 'personal'>): Promise<void> {
   if (!result.personal) return
+  keptFromCaches.add(result)
   // Loaded only when needed, so this module stays importable wherever `ShadeTree` is.
   const { connection } = await import('next/server')
   await connection()

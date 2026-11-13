@@ -1,11 +1,12 @@
 import { deferServerIslands as defer, findPage as findPageAt, serverIslandRoute as islandRoute, shadeFromEnv as fromEnv, type IslandEnv, type PublishedPage, type SiteClient } from '@shadestack/client/render'
-import type { RenderResult } from '@shadestack/render'
+import { cacheHeaders, type RenderResult } from '@shadestack/render'
+import { keep } from './no-store.ts'
 
 /**
  * `@shadestack/sveltekit`: SHADE for a SvelteKit site (decision 0017).
  * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0017), with
  *   its client islands hydrated by Svelte; `ShadeHead` writes its `headData` in `<svelte:head>`;
- *   `setHeaders(cacheHeaders(result))` in the `load` function for a page that is the visitor's own.
+ *   `shadeNoStore(result, setHeaders)` in the `load` function for a page that is the visitor's own.
  * - `shadeFromEnv(env)` (pass `$env/dynamic/private`) and `findPage()` for a catch-all route (`[...slug]`).
  * - `deferServerIslands(result, env)` in a prerendered page's `load` and `serverIslandRoute(env)` in
  *   `src/routes/shade-island/+server.ts`: the page's server islands filled per visitor from the site's own route.
@@ -55,4 +56,18 @@ export function deferServerIslands(result: RenderResult, env: IslandEnv): Promis
 export function serverIslandRoute(env: IslandEnv): (event: { request: Request }) => Promise<Response> {
   const answer = islandRoute(env)
   return event => answer(event.request)
+}
+
+/**
+ * Keeps a page that is the visitor's own (`result.personal`: a server island rendered for them) out of every shared
+ * cache: `shadeNoStore(result, setHeaders)` in the `load` function sends it, and its `__data.json`, with
+ * `Cache-Control: private, no-store` (`cacheHeaders(result)`). Gives the result back; `ShadeTree` tells once, on the
+ * server, of a personal result this never saw.
+ */
+export function shadeNoStore<Result extends Pick<RenderResult, 'personal'>>(result: Result, setHeaders: (headers: Record<string, string>) => void): Result {
+  const headers = cacheHeaders(result)
+  if (!Object.keys(headers).length) return result
+  setHeaders(headers)
+  keep(result)
+  return result
 }

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, EditorToCanvasMessage } from '@shadestack/tree/canvas'
 import { NodeId, SCHEMA_VERSION, type TreeNode } from '@shadestack/tree'
-import { applyEditorMessage, canvasHeaders, readCanvasRequest, type CanvasDraft } from '../src/canvas.ts'
+import { applyEditorMessage, canvasHeaders, connectCanvas, readCanvasRequest, type CanvasDraft } from '../src/canvas.ts'
 
 const envelope = { source: 'shade', v: CANVAS_PROTOCOL_VERSION } as const
 const heading = (id: string, words: string): TreeNode => ({ id, type: 'element', tag: 'h2', children: [{ id: `${id}-t`, type: 'text', value: { kind: 'literal', value: { en: words } } }] } as TreeNode)
@@ -107,11 +107,55 @@ describe('the edit route\'s render request (decision 0021)', () => {
     expect(await status(request(JSON.stringify({ token: 't', tree, more: 1 })))).toBe(400)
   })
 
-  it('is never cached or indexed, and only the admin may frame the edit route', () => {
+  it('is never cached, indexed or told where it came from, and only the admin may frame the edit route', () => {
     expect(canvasHeaders('https://admin.example/some/path')).toEqual({
       'cache-control': 'no-store',
       'x-robots-tag': 'noindex, nofollow',
+      'referrer-policy': 'no-referrer',
       'content-security-policy': 'frame-ancestors https://admin.example'
     })
+  })
+})
+
+describe('connectCanvas', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** The edit route's page in the editor's iframe, as much of the browser as starting the canvas and a render asks. */
+  function framedPage() {
+    const parent = { postMessage: vi.fn() }
+    const element = () => ({ className: '', style: {}, firstElementChild: { style: {} }, setAttribute: () => {}, append: () => {}, remove: () => {} })
+    const page = Object.assign(new EventTarget(), { parent, scrollX: 0, scrollY: 0 })
+    vi.stubGlobal('window', page)
+    vi.stubGlobal('location', { href: 'https://site.example/edit?token=t' })
+    vi.stubGlobal('CSSStyleSheet', class {
+      replaceSync() {}
+    })
+    vi.stubGlobal('document', Object.assign(new EventTarget(), {
+      adoptedStyleSheets: [],
+      createElement: element,
+      body: { append: () => {} },
+      documentElement: new EventTarget(),
+      querySelector: () => null,
+      querySelectorAll: () => []
+    }))
+    /** A message from `origin`, sent by the editor's window. */
+    const message = (origin: string, data: unknown) => page.dispatchEvent(Object.assign(new Event('message'), { origin, source: parent, data }))
+    return { parent, message }
+  }
+
+  it('talks to the admin given as an address with a trailing slash or a path, and to no other origin', async () => {
+    const page = framedPage()
+    const render = vi.fn(async () => ({ html: '' }))
+    const canvas = connectCanvas({ adminOrigin: 'https://admin.example/editor/', render })
+    expect(page.parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'ready' }), 'https://admin.example')
+    page.message('https://other.example', { ...envelope, type: 'tree', tree, revision: 1 })
+    await Promise.resolve()
+    expect(render).not.toHaveBeenCalled()
+    page.message('https://admin.example', { ...envelope, type: 'tree', tree, revision: 1 })
+    await Promise.resolve()
+    expect(render).toHaveBeenCalledWith({ token: 't', tree })
+    canvas.stop()
   })
 })

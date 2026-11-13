@@ -218,6 +218,16 @@ describe('evaluate: every function', () => {
     expect(fails('formatDate(entry.published, \'yyyy\')')).toMatch(/^arguments@/)
   })
 
+  it('formats a day and a date-time apart on a site in UTC, in either order', () => {
+    // A day is read in UTC and a date-time in the site's zone: in UTC both share a zone, not a format.
+    for (const order of [['published', 'starts'], ['starts', 'published']]) {
+      const utc = createRuntime({ locale: 'en-GB', translations: {} })
+      const formatted = Object.fromEntries(order.map(field => [field, run(`formatDate(entry.${field}, 'datetime')`, utc)]))
+      expect(formatted.published).toBe('18 Oct 2026')
+      expect(formatted.starts).toMatch(/^18 Oct 2026.*14:30$/)
+    }
+  })
+
   it('formats numbers and money per locale', () => {
     expect(run('formatNumber(1234.5)')).toBe('1.234,5')
     expect(run('formatNumber(1234.5)', en)).toBe('1,234.5')

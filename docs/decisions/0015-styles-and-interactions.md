@@ -346,7 +346,8 @@ What changed from the old records:
       carries as `interactions` (a preview's from the draft); a header's or footer's likewise.
     - **Rendering.** The renderers mark the nodes (`resolvePage`'s `interactionNodes`), write the JSON and start the
       runtime (`bootPageInteractions`) after their islands hydrate: Astro from the page's JSON script, Next, Nuxt and
-      SvelteKit with the interactions as data. They restart it when an island replaces marked elements, and play what an
+      SvelteKit with the interactions as data. When an island replaces marked elements, the runtime binds what it put
+      there and lets the old go (`rebind`), the rest of the page going on as it is, and they play what an
       island's `playInteraction` asks for (with its tree and the element whose action ran); a page without interactions
       loads no runtime. Their conformance suite checks the markers ("interaction markers",
       [0017](0017-frontends-and-the-rendering-core.md)).
