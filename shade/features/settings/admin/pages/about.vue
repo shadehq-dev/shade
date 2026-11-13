@@ -10,7 +10,7 @@ const { t } = useI18n()
 
 useSeoMeta({ title: () => t('settings.about.title') })
 
-const { data: about } = await useFetch<AboutShade>('/api/about')
+const { data: about, error, refresh } = await useFetch<AboutShade>('/api/about')
 
 const filter = ref('')
 const packages = computed<ThirdPartyLicence[]>(() => {
@@ -31,7 +31,10 @@ const packages = computed<ThirdPartyLicence[]>(() => {
     </template>
 
     <template #body>
-      <AdminPage v-if="about" data-testid="about">
+      <AdminPage v-if="error">
+        <ListError :error="error" @retry="refresh()" />
+      </AdminPage>
+      <AdminPage v-else-if="about" data-testid="about">
         <section class="flex flex-col gap-2">
           <h2 class="text-lg font-semibold text-highlighted">
             {{ t('settings.about.version', { version: about.version }) }}

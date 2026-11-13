@@ -160,6 +160,14 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     const [session] = await sessionsOf(ann.id)
     expect(session!.expiresAt.getTime()).toBeGreaterThan(Date.now() + SESSION_TTL_SECONDS * 1000 - 60_000)
 
+    // A background poll (the admin's badges, every minute) reads the session but never extends it (Dimitri, 13
+    // November 2026): an idle open tab ends at the idle limit.
+    await setExpiry(2 * DAY)
+    const polled = await resolveSession(anonymous(), auth, cookie, { refresh: false })
+    expect(polled.value).not.toBeNull()
+    expect(polled.headers.getSetCookie()).toHaveLength(0)
+    expect((await sessionsOf(ann.id))[0]!.expiresAt.getTime()).toBeLessThan(Date.now() + 3 * DAY)
+
     await setExpiry(-1000)
     expect(await actorOf(cookie)).toBeNull()
 

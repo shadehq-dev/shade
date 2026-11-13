@@ -83,3 +83,17 @@ test('core modules: what waits, and the review queue added from the list (D3)', 
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByTestId('dashboard-reviews')).toHaveCount(0)
 })
+
+test('a layout that could not be loaded says so, and Customize waits until it has loaded', async ({ page }) => {
+  await page.request.delete('/api/dashboard/layout?scope=own')
+  let fail = true
+  await page.route('**/api/dashboard/layout', route => (fail && route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
+  await page.goto('/')
+  await expect(page.getByRole('alert').filter({ hasText: 'This could not be loaded.' })).toBeVisible()
+  await expect(page.getByTestId('dashboard-modules')).toHaveCount(0)
+  await expect(page.getByTestId('dashboard-customize')).toBeDisabled()
+  fail = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByTestId('dashboard-modules')).toBeVisible()
+  await expect(page.getByTestId('dashboard-customize')).toBeEnabled()
+})

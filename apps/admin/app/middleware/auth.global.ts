@@ -19,11 +19,22 @@ declare module '#app' {
  * - answers "not found" for a plugin's admin page while the plugin is off (its sidebar entry is gone too), and for a
  *   core feature's page while the feature is switched off (decision 0004 point 20.5);
  * - answers "not allowed" for a page whose `meta.can` action the user does not have (the API refuses it anyway);
+ * - after a session ended mid-use (`useSession().ended`), asks the API once more and sends the person to `/login`;
  * - shows the "back soon" screen (`/maintenance`) to a team member the API refused in maintenance mode (decision 0002 point 16).
  */
 export default defineNuxtRouteMiddleware(async (to) => {
   const session = useSession()
   if (session.user.value === undefined) await session.fetch()
+
+  // Signing out goes to /login first, while the session still is (useSession().logout).
+  if (session.signingOut.value && to.path === '/login') return
+
+  // The API said the session is gone while a screen was open (plugins/api-notices.client.ts): ask once more now that
+  // the person moves on, so a sign-in elsewhere in the meantime counts.
+  if (session.ended.value) {
+    await session.fetch({ force: true }).catch(() => null)
+    session.ended.value = !session.loggedIn.value && !useMaintenance().closed.value
+  }
 
   const closed = useMaintenance().closed.value
   if (closed && to.path !== '/maintenance') return navigateTo('/maintenance')

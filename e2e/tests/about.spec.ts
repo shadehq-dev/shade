@@ -27,3 +27,14 @@ test('shows the build\'s NOTICE, version and third-party licences, from the user
   await expect(list.getByRole('listitem')).toContainText('MIT')
   await expectAccessible(page)
 })
+
+test('an About page that could not be loaded says so, and loads again on retry', async ({ page }) => {
+  let fail = true
+  await page.route('**/api/about', route => (fail ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
+  await page.goto('/about')
+  await expect(page.getByRole('alert').filter({ hasText: 'This could not be loaded.' })).toBeVisible()
+  await expect(page.getByTestId('about')).toHaveCount(0)
+  fail = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByTestId('about')).toBeVisible()
+})

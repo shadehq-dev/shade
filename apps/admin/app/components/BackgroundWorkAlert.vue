@@ -11,7 +11,7 @@ const status = ref<BackgroundWorkStatus | null>(null)
 
 async function load() {
   // A check that fails (signed out, the API away) shows nothing: this alert is only about the worker.
-  status.value = await $fetch<BackgroundWorkStatus>('/api/health/worker').catch(() => null)
+  status.value = await $fetch<BackgroundWorkStatus>('/api/health/worker', { headers: BACKGROUND_REQUEST }).catch(() => null)
 }
 
 let timer: ReturnType<typeof setInterval> | undefined

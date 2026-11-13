@@ -362,6 +362,12 @@
         "reset": "Try again"
       }
     },
+    "session": {
+      "endedTitle": "Your session has ended",
+      "endedDescription": "Your changes are still on this screen. Sign in again in a new tab, then come back and save.",
+      "signInAgain": "Sign in again",
+      "signOutFailed": "Signing out did not finish. You are still signed in."
+    },
     "maintenance": {
       "title": "Maintenance mode is on",
       "since": "Since {when}, by {who}.",

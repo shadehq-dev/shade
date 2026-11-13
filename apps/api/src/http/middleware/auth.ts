@@ -71,7 +71,8 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
     return contextFromToken(c, 'automation', 'api')
   }
   const ctx = baseContext(c.var.runtime, 'admin')
-  const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers)
+  // The admin's background polls read the session without extending it (`x-shade-background: 1`): an idle tab ends.
+  const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers, { refresh: c.req.header('x-shade-background') !== '1' })
   ctx.actor = session.value
   forwardAuthHeaders(c, session.headers)
   // In maintenance only admins work, and everyone may sign in and out (decision 0002 point 16.3).

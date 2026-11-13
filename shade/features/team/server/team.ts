@@ -316,10 +316,11 @@ export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Head
 /**
  * The actor of the session cookie in `headers`, or `null` (never throws for a bad cookie): no or unknown session,
  * expired, or the user is inactive or an ai user. Better Auth extends a used session at most once a day (sliding
- * expiry); the returned headers then carry the renewed cookie. No audit entry (this runs on every request).
+ * expiry); the returned headers then carry the renewed cookie. With `refresh: false` (the admin's background polls) it is
+ * never extended, so an idle open tab ends at the idle limit. No audit entry (this runs on every request).
  */
-export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, headers: Headers): Promise<AuthResult<Actor | null>> {
-  const result = await auth.api.getSession({ headers, returnHeaders: true })
+export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, headers: Headers, options: { refresh?: boolean } = {}): Promise<AuthResult<Actor | null>> {
+  const result = await auth.api.getSession({ headers, returnHeaders: true, ...(options.refresh === false ? { query: { disableRefresh: true } } : {}) })
   const user = result.response?.user as unknown as Pick<TeamMemberRow, 'id' | 'role' | 'name' | 'active' | 'customRole'> | undefined
   const actor = user && user.active && user.role !== 'ai' ? actorOf(user) : null
   return { value: actor, headers: result.headers }

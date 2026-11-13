@@ -1,3 +1,4 @@
+import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 import type { CurrentTeamMember, LoginInput, LoginResponse, TwoFactorCodeInput } from '../../shared/auth.ts'
 
 /**
@@ -8,6 +9,10 @@ export function useSession() {
   const user = useState<CurrentTeamMember | null | undefined>('session:user', () => undefined)
 
   const loggedIn = computed(() => !!user.value)
+  /** The API said the session is gone while a screen was open (plugins/api-notices.client.ts): the screen stays, under a notice. */
+  const ended = useState<boolean>('session:ended', () => false)
+  /** Signing out is under way: `/login` is reachable although the session still is (auth.global.ts). */
+  const signingOut = useState<boolean>('session:signing-out', () => false)
 
   /**
    * Loads the current user from `GET /api/auth/me` into `user`.
@@ -68,15 +73,33 @@ export function useSession() {
     await enter()
   }
 
-  /** `POST /api/auth/logout`, clears `user`, navigates to `/login`. */
+  /**
+   * Signs out: first goes to `/login`, so the unsaved-changes question comes before anything ends (a "Keep editing"
+   * answer leaves the session as it was). Then `POST /api/auth/logout`; when that fails the person is told, taken
+   * back, and stays signed in. Then the admin loads again, so nothing of this session stays in the tab (cached data,
+   * the packages' pages, the plugin switch).
+   */
   async function logout(): Promise<void> {
+    const back = useRoute().fullPath
+    signingOut.value = true
     try {
-      await $fetch('/api/auth/logout', { method: 'POST' })
+      const left = await navigateTo('/login')
+      if (isNavigationFailure(left, NavigationFailureType.aborted | NavigationFailureType.cancelled)) return
+      try {
+        await $fetch('/api/auth/logout', { method: 'POST' })
+      } catch (error) {
+        const { $i18n } = useNuxtApp()
+        useToast().add({ title: $i18n.t('app.session.signOutFailed'), description: apiErrorMessage(error), color: 'error' })
+        await navigateTo(back)
+        return
+      }
     } finally {
-      user.value = null
-      await navigateTo('/login')
+      signingOut.value = false
     }
+    user.value = null
+    ended.value = false
+    reloadNuxtApp({ path: '/login', persistState: false })
   }
 
-  return { user, loggedIn, fetch, login, verifyTwoFactor, enterAfterPasskey, logout }
+  return { user, loggedIn, ended, signingOut, fetch, login, verifyTwoFactor, enterAfterPasskey, logout }
 }

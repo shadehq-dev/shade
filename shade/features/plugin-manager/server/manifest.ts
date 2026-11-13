@@ -109,7 +109,12 @@ registerManifestPart({
     for (const page of admin.pages ?? []) {
       const problem = adminPathProblem(`admin page "${page.path}"`, page.path, 'page', name)
       if (problem) problems.push(problem)
+      // A route's name is the router's key: one without the plugin's name could replace a route of the admin's own.
+      if (page.name !== undefined && page.name !== name && !page.name.startsWith(`${name}-`)) {
+        problems.push(`admin page "${page.path}": its name "${page.name}" must be "${name}" or start with "${name}-", so it never replaces a route of the admin`)
+      }
     }
+    problems.push(...repeatProblems('page name', (admin.pages ?? []).flatMap(page => (page.name === undefined ? [] : [page.name]))))
     for (const entry of sidebarEntriesOf(admin)) {
       for (const problem of [adminPathProblem(`sidebar entry "${entry.label}"`, entry.to, 'link', name), entry.badge ? adminPathProblem(`the badge of sidebar entry "${entry.label}"`, entry.badge, 'badge', name) : null]) {
         if (problem) problems.push(problem)
