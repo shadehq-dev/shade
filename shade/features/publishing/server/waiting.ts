@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, sql, type SQLWrapper } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { releaseItems, releases } from './releases.sql.ts'
 import { reviewRequests } from './reviews.sql.ts'
@@ -16,21 +16,26 @@ export function versionsAwaitingPublish(db: DbOrTx, collection: string, entryId:
   return awaiting(db, collection, entryId)
 }
 
-/** The same for every entry of a collection, for the versions' retention (`kept-data.ts`). */
-export function versionsAwaitingPublishIn(db: DbOrTx, collection: string): Promise<string[]> {
-  return awaiting(db, collection, undefined)
+/**
+ * The same for every entry of a collection, as a query for the versions' retention (`kept-data.ts`): it runs inside the
+ * purge's DELETE, so a version a release, schedule or review takes while the purge runs is seen there.
+ */
+export function versionsAwaitingPublishIn(db: DbOrTx, collection: string): SQLWrapper {
+  return awaitingQuery(db, collection, undefined)
 }
 
 async function awaiting(db: DbOrTx, collection: string, entryId: string | undefined): Promise<string[]> {
+  return (await awaitingQuery(db, collection, entryId)).map(row => row.versionId).sort()
+}
+
+/** The ids, lowercase, each once (a union). */
+function awaitingQuery(db: DbOrTx, collection: string, entryId: string | undefined) {
   const s = scheduledPublications
-  const [released, scheduled, reviewed] = await Promise.all([
-    db.select({ versionId: releaseItems.versionId }).from(releaseItems)
-      .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
-      .where(and(eq(releaseItems.collection, collection), entryId === undefined ? undefined : eq(releaseItems.entryId, entryId), eq(releaseItems.action, 'publish'), isNotNull(releaseItems.versionId), eq(releases.status, 'open'))),
-    db.select({ versionId: s.versionId }).from(s)
-      .where(and(eq(s.targetType, 'entry'), eq(s.collection, collection), entryId === undefined ? undefined : eq(s.targetId, entryId), eq(s.action, 'publish'), inArray(s.status, ['pending', 'running']), isNotNull(s.versionId))),
-    db.select({ versionId: reviewRequests.versionId }).from(reviewRequests)
-      .where(and(eq(reviewRequests.collection, collection), entryId === undefined ? undefined : eq(reviewRequests.entryId, entryId), eq(reviewRequests.status, 'pending')))
-  ])
-  return [...new Set([...released, ...scheduled, ...reviewed].map(row => row.versionId!.toLowerCase()))].sort()
+  return db.select({ versionId: sql<string>`lower(${releaseItems.versionId})` }).from(releaseItems)
+    .innerJoin(releases, eq(releases.id, releaseItems.releaseId))
+    .where(and(eq(releaseItems.collection, collection), entryId === undefined ? undefined : eq(releaseItems.entryId, entryId), eq(releaseItems.action, 'publish'), isNotNull(releaseItems.versionId), eq(releases.status, 'open')))
+    .union(db.select({ versionId: sql<string>`lower(${s.versionId})` }).from(s)
+      .where(and(eq(s.targetType, 'entry'), eq(s.collection, collection), entryId === undefined ? undefined : eq(s.targetId, entryId), eq(s.action, 'publish'), inArray(s.status, ['pending', 'running']), isNotNull(s.versionId))))
+    .union(db.select({ versionId: sql<string>`lower(${reviewRequests.versionId}::text)` }).from(reviewRequests)
+      .where(and(eq(reviewRequests.collection, collection), entryId === undefined ? undefined : eq(reviewRequests.entryId, entryId), eq(reviewRequests.status, 'pending'))))
 }

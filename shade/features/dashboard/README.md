@@ -17,7 +17,8 @@ instance default that admins set and a layout of each team member on top of it.
   `resetDashboardLayout`. Only a team member in person: FORBIDDEN for tokens, plugins, services and the system. The
   default (`scope: 'default'`) needs `settings.update`. Core modules (`core:*`) take no settings; an installed plugin's
   widget settings are checked against its fields (`settingsSchema`, plugin manager's front door); modules of plugins
-  that are not installed are kept as they are. Audited as `dashboard.update` and `dashboard.reset`, target type
+  that are not installed are kept as they are. A save locks `dashboard:<owner or default>` first, so two first saves
+  at once take turns and the second replaces the first. Audited as `dashboard.update` and `dashboard.reset`, target type
   `dashboard`, target id the member's id or `default`.
 - API: `GET`, `PUT` and `DELETE /api/dashboard/layout` (`?scope=own|default` on delete),
   `apps/api/src/http/controllers/dashboard.ts`.

@@ -172,6 +172,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listProcessStatus: checks(),
   listPublicEntries: checks(FORMS),
   listReleases: checks(),
+  lockOpen: internal('locks an open release inside the transaction of a service that checked first (createSchedule, the release services)'),
   listReviewRequests: checks({ collection: FORMS, id: ID }),
   listSchedules: checks({ type: 'entry', collection: FORMS, id: ID }),
   listServices: checks(),

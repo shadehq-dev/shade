@@ -90,8 +90,8 @@ export function registerOnHost(host: ServiceHost, declaration: unknown): Promise
  * - The token: issued under the `services` lock (owned by the approving admin, with exactly the declaration's uses)
  *   and sent with the start, outside any transaction. Once the host took it, a second transaction makes it the
  *   service's and deletes the old one, audited `services.start` with its prefix. When the host refuses, the new token is
- *   deleted and the old one stays. When the service was revoked meanwhile, the new token is deleted too, the host is
- *   asked to stop it, and the answer is CONFLICT.
+ *   deleted and the old one stays. When the service was revoked meanwhile (approved again too), the new token is
+ *   deleted, the host is asked to stop it, and the answer is CONFLICT.
  */
 export async function startService(ctx: ServiceContext, name: string): Promise<HostedService> {
   assertCan(ctx.actor, 'services.manage')
@@ -121,7 +121,8 @@ export async function startService(ctx: ServiceContext, name: string): Promise<H
   const stillApproved = await ctx.db.transaction(async (tx) => {
     await lockServices(tx)
     const [current] = await tx.select().from(services).where(eq(services.name, name))
-    if (current?.status !== 'approved') {
+    // The approval the token was issued from: one revoked and given again meanwhile has a token of its own, which stays.
+    if (current?.status !== 'approved' || current.approvedAt?.getTime() !== issued.row.approvedAt?.getTime()) {
       await deleteServiceToken(tx, issued.token.id)
       return false
     }

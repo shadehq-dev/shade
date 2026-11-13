@@ -3,6 +3,7 @@ import { and, eq, ne, sql } from 'drizzle-orm'
 import type { FieldDescriptor } from '../../../fields/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock } from '../../../kernel/db/locks.ts'
 import { entryIdsPage, readSearchSource, resolveModel, titleOf, type Model, type SearchVersion } from '../../entries/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import { configName, configSql, normalizeSql } from './language.ts'
@@ -88,6 +89,8 @@ export async function removeEntry(db: DbOrTx, collection: string, id: string): P
  * Writes an entry's rows from its current state: the working copy in every language, and the published version in
  * every language when the collection has a public API and the entry is published. Rows of an entry that is gone,
  * unpublished or of a language the site no longer has are removed. A collection that is no longer loaded is left alone.
+ * Two jobs of one entry (a change queued while one runs, a rebuild) take turns (`search.entry:…`), each reading the
+ * entry after the other wrote: the later one never writes back what an unpublish took out.
  */
 export async function indexEntry(ctx: ServiceContext, collection: string, id: string): Promise<void> {
   let model: Model
@@ -96,20 +99,21 @@ export async function indexEntry(ctx: ServiceContext, collection: string, id: st
   } catch {
     return
   }
-  const languages = await siteLanguages(ctx.db)
-  const source = await readSearchSource(ctx.db, collection, id, languages)
-  if (!source) {
-    await removeEntry(ctx.db, collection, id)
-    return
-  }
-  const fingerprint = fingerprintOf(model, languages)
-  const rows: Row[] = []
-  for (const language of languages) {
-    rows.push(await rowFor(ctx, model, id, 'working', source.working, language, fingerprint))
-    if (source.published && publicFieldsOf(model) !== undefined) rows.push(await rowFor(ctx, model, id, 'published', source.published, language, fingerprint))
-  }
-  const kinds = [...new Set(rows.map(row => row.kind))]
   await ctx.db.transaction(async (tx) => {
+    await advisoryLock(tx, `search.entry:${collection}:${id}`)
+    const languages = await siteLanguages(tx)
+    const source = await readSearchSource(tx, collection, id, languages)
+    if (!source) {
+      await removeEntry(tx, collection, id)
+      return
+    }
+    const fingerprint = fingerprintOf(model, languages)
+    const rows: Row[] = []
+    for (const language of languages) {
+      rows.push(await rowFor(ctx, model, id, 'working', source.working, language, fingerprint))
+      if (source.published && publicFieldsOf(model) !== undefined) rows.push(await rowFor(ctx, model, id, 'published', source.published, language, fingerprint))
+    }
+    const kinds = [...new Set(rows.map(row => row.kind))]
     await tx.delete(searchDocuments).where(and(
       eq(searchDocuments.collection, collection),
       eq(searchDocuments.entryId, id),

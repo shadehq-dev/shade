@@ -2,6 +2,7 @@ import { eq, isNull } from 'drizzle-orm'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
+import { advisoryLock } from '../../../kernel/db/locks.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
 import { forbidden, fromZodError, INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
@@ -98,6 +99,8 @@ export async function saveDashboardLayout(ctx: ServiceContext, input: SaveDashbo
 
   const ownerId = parsed.scope === 'own' ? memberId : null
   await ctx.db.transaction(async (tx) => {
+    // A first save has no row to lock: two at once (two tabs, two admins) take turns here, and the second replaces it.
+    await advisoryLock(tx, `dashboard:${ownerId ?? 'default'}`)
     const [existing] = await tx.select({ id: dashboardLayouts.id }).from(dashboardLayouts).where(ownedBy(ownerId)).for('update')
     if (existing) await tx.update(dashboardLayouts).set({ modules }).where(eq(dashboardLayouts.id, existing.id))
     else await tx.insert(dashboardLayouts).values({ ownerId, modules })

@@ -124,7 +124,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 Facts the guide used to give, kept here for developers.
 
 - Permissions: the `ai` limit (alt text only) is enforced in `updateMedia`, which refuses with FORBIDDEN rather than
-  ignoring a focal point or name; `media.upload` and `media.delete` are on the MCP block list (`MCP_FORBIDDEN_ACTIONS`
+  ignoring a focal point or name, and with CONFLICT `media.errors.liveAltText` on an image published content uses
+  (checked with the item locked, so a publish under way is waited for); `media.upload` and `media.delete` are on the MCP block list (`MCP_FORBIDDEN_ACTIONS`
   in `shade/features/ai/server/mcp/tools.ts`); the read-scope API token used by site builds reads media
   (`getPublicMedia` needs `media.read`). The admin's media screen is route `/media`, shown with `media.read`; the
   upload area needs `media.upload`; the detail panel sends only changed fields; the picker is `MediaPicker.vue`, used

@@ -32,7 +32,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     `pluginErrorCount(db, plugin, now)` (a plugin's errors from SHADE's own capture points in this hour and the hour
     before, for its health, decision 0010 point 23; the API records a plugin route's error with its plugin),
     `listErrors(ctx, query)` (`errors.read`) and
-    `setErrorResolved(ctx, id, { resolved })` (`errors.manage`, audited `errors.resolve` / `errors.reopen`).
+    `setErrorResolved(ctx, id, { resolved, seenAt })` (`errors.manage`, audited `errors.resolve` / `errors.reopen`; a
+    resolve with `seenAt`, the `lastSeenAt` the admin saw, leaves a group that happened again since then open, which
+    the Errors screen says).
   - `server/alerts.ts` — the rules (`failed-sign-ins`, `rate-limited`, `new-token`, `plugins`, `admins` — users
     created as admins, role and custom role changes, admins made active again, `roles.create` and `roles.update` —,
     `user-roles` — `users.roles` entries that gave a role whose members give roles (`meta.canGive`, decision
@@ -151,7 +153,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   addresses, tokens, query strings, credentials in URLs, basic credentials and payment keys (and keeps a frame's line,
   and words like `Basic configuration` or `test_fixtures`); `cleanPath`; `describeError`.
 - `shade/test/features/errors/server/errors.test.ts` (Postgres) — grouping, counts per hour and day, the latest sample, the
-  hook's `new` and `repeat`; resolve, reopen on recurrence (`reopened`), audited; nothing personal stored (an email
+  hook's `new` and `repeat`; resolve, reopen on recurrence (`reopened`), audited, and no resolve of a group that happened again after it was seen; nothing personal stored (an email
   in a message and a query string, an IP, a token); `recordError` never throws; the site overflow group, a known site
   group still counted past the limit, and input validation; editors, anonymous callers, read tokens and an editor
   with every assignable action refused `errors.manage`, neither action assignable; refusals counted per actor per

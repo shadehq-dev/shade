@@ -29,7 +29,7 @@ registers, the part that asks reads through its front door).
   - `followPublicPaths(ctx)` compares the addresses now with the stored ones, stores the new ones and runs the hook
     `onAddressesMoved` (`server/hooks.ts`: `{ moves, live }`) after the change is stored. One at a time under the
     advisory lock `paths.moves`, reading the addresses inside it, so two publishes finishing together tell each move once.
-  - It runs after `entry.published` for a collection with addresses. `entry.deleted` removes the entry's rows. Entries
+  - It runs after `entry.published` for a collection with addresses. `entry.deleted` removes the entry's rows, under the same lock. Entries
     that went offline keep their last path, so republishing under a new slug is a move.
   - `isSitePath(db, path)`: whether a path is one of the site's addresses (true for every path until the first publish
     fills the list; analytics uses it). `hasPublicAddress(db, id)`: whether the entry was public at its last publish

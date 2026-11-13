@@ -33,6 +33,7 @@
     "resolve": "Oplossen",
     "reopen": "Heropenen",
     "resolved": "Opgelost. De fout gaat weer open als hij opnieuw gebeurt.",
+    "stillOpen": "Hij gebeurde zojuist opnieuw, dus hij blijft open",
     "reopened": "Weer geopend",
     "changeFailed": "Kon de fout niet wijzigen",
     "empty": "Geen fouten",

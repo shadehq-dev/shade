@@ -434,16 +434,10 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
 export async function updateMedia(ctx: ServiceContext, id: string, input: z.input<typeof UpdateMediaInput>): Promise<Media> {
   assertCan(ctx.actor, 'media.update')
   const changes = parseInput(UpdateMediaInput, input)
-  if (ctx.actor.role === 'ai' && (changes.focal !== undefined || changes.filename !== undefined)) {
+  const byAi = ctx.actor.role === 'ai'
+  if (byAi && (changes.focal !== undefined || changes.filename !== undefined)) {
     throw forbidden({ key: 'media.errors.aiAccountsAltOnly' }, 'AI accounts may only change alt text')
   }
-  // Alt text has no drafts: on an image that published content uses, a change would reach the site with the next
-  // rebuild, without a person publishing it. AI users may describe images that are not live yet; a person does the
-  // rest (shade-docs: content/3.guide/7.ai/1.assistants.md: the live site never changes until a human publishes).
-  if (ctx.actor.role === 'ai' && (await usageOf(ctx.db, (await findRow(ctx.db, id)).id)).some(use => use.in.includes('published'))) {
-    throw conflict({ key: 'media.errors.liveAltText' }, 'This image is on the live site, so a person sets its alt text in the media library. AI accounts may describe images that are not published yet.')
-  }
-
   if (changes.translations) {
     const others = new Set((await readLanguages(ctx.db)).others.map(other => other.code))
     const unknown = Object.keys(changes.translations).filter(code => !others.has(code))
@@ -455,6 +449,13 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
   let changedLive = false
   const row = await ctx.db.transaction(async (tx) => {
     const before = await findRow(tx, id, true)
+    // Alt text has no drafts: on an image that published content uses, a change would reach the site with the next
+    // rebuild, without a person publishing it. AI users may describe images that are not live yet; a person does the
+    // rest (shade-docs: content/3.guide/7.ai/1.assistants.md: the live site never changes until a human publishes).
+    // Checked with the item locked: a publish that uses it holds it (`FOR KEY SHARE`), so this waits and then sees it live.
+    if (byAi && (await usageOf(tx, before.id)).some(use => use.in.includes('published'))) {
+      throw conflict({ key: 'media.errors.liveAltText' }, 'This image is on the live site, so a person sets its alt text in the media library. AI accounts may describe images that are not published yet.')
+    }
     const set: Partial<MediaRow> = {}
     if (changes.alt !== undefined && changes.alt !== before.alt) set.alt = changes.alt
     if (changes.focal !== undefined && JSON.stringify(changes.focal) !== JSON.stringify(before.focal ?? null)) set.focal = changes.focal

@@ -114,7 +114,7 @@ function assertOpen(row: Row): void {
  * The release, locked for this transaction and still open: a change to it waits for a publish that holds it, and
  * then finds it published (CONFLICT), so nothing is added to, taken from or deleted with a release that went live.
  */
-async function lockOpen(tx: DbOrTx, id: string): Promise<Row> {
+export async function lockOpen(tx: DbOrTx, id: string): Promise<Row> {
   const [locked] = await tx.select().from(releasesTable).where(eq(releasesTable.id, id)).for('update')
   if (!locked) throw notFound({ key: 'publishing.errors.releaseNotFound' }, 'Release not found')
   assertOpen(locked)
@@ -363,7 +363,8 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
       await recordAudit(tx, ctx, { action: 'releases.publish', targetType: 'release', targetId: id, summary: `Published the release "${release.name}" (${items.length} item(s))${note ? `: ${note}` : ''}`, meta: { items: items.length, ...(note ? { note } : {}) } })
     })
   } catch (error) {
-    if (failures.length) await ctx.db.update(releasesTable).set({ error: failures.map(failure => failure.message).join('\n').slice(0, 2000) }).where(eq(releasesTable.id, id))
+    // Only on a release still open: one another publish put live meanwhile keeps no error of this one.
+    if (failures.length) await ctx.db.update(releasesTable).set({ error: failures.map(failure => failure.message).join('\n').slice(0, 2000) }).where(and(eq(releasesTable.id, id), eq(releasesTable.status, 'open')))
     throw error
   }
   await flush()

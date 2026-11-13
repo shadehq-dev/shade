@@ -63,7 +63,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     a target is `{ type: 'entry', collection, id }` (pages too: cleanup step 4) or
     `{ type: 'release', id }`;
   - table: `server/schedules.sql.ts` (`scheduled_publications`, one pending per item and action; `version_id`: the version a publish puts live, kept when scheduling);
-  - service: `server/schedules.ts`. `createSchedule`, `listSchedules`, `cancelSchedule`
+  - service: `server/schedules.ts`. `createSchedule` (a release's schedule is written with the release locked and
+    open, `lockOpen`: one deleted or published meanwhile gets none), `listSchedules`, `cancelSchedule`
     (audit `publishing.schedule` / `publishing.unschedule`), and `runDueSchedules`, which claims each due
     schedule (`pending` → `running`, `claimed_at`; one left `running` for `RUNNING_GIVES_UP_MS`, 10 minutes, is due again), runs it as the scheduling
     editor via `cli` and records done, failed or canceled only while it is still in its claim;
@@ -113,7 +114,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     `publishEntry`, `unpublishPage`, `unpublishEntry`) on one transaction: a context whose `db` is the transaction
     (their own transactions become savepoints), and whose `rebuild` and `hooks` collect what to replay after the
     commit. Failures are collected per item (issue path = the item's id) and roll everything back; the reasons are
-    kept in `releases.error`. Before that transaction it runs each publish item's prechecks (`precheckPublish`, the
+    kept in `releases.error` while the release is still open (never on one another publish put live meanwhile). Before that transaction it runs each publish item's prechecks (`precheckPublish`, the
     plugins' `publishPrechecks`: the website's accessibility check), so nothing is locked while they run, and hands
     them to `publishEntryPrechecked`; items changed meanwhile refuse the release with CONFLICT. Its schedule is marked
     done in the same transaction, also one the scheduler had claimed, so a run after a crash finds nothing to do.

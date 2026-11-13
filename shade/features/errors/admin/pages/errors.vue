@@ -38,9 +38,11 @@ const undoToast = useUndoToast()
 async function setResolved(group: ErrorGroup, resolved: boolean) {
   changing.value = group.id
   try {
-    const updated = await $fetch<ErrorGroup>(`/api/errors/${group.id}/resolved`, { method: 'PUT', body: { resolved } })
+    // What the admin saw: a group that happened again since then stays open.
+    const updated = await $fetch<ErrorGroup>(`/api/errors/${group.id}/resolved`, { method: 'PUT', body: resolved ? { resolved, seenAt: group.lastSeenAt } : { resolved } })
     if (selected.value?.id === group.id) selected.value = updated
-    if (resolved) undoToast(t('errors.resolved'), () => setResolved(group, false))
+    if (resolved && !updated.resolvedAt) toast.add({ title: t('errors.stillOpen'), color: 'warning' })
+    else if (resolved) undoToast(t('errors.resolved'), () => setResolved(group, false))
     else toast.add({ title: t('errors.reopened'), color: 'success' })
     await refresh()
   } catch (failure) {

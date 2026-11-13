@@ -30,7 +30,8 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     check or one of a plugin that is off refuses the save. The website plugin's `website:tree` holds what core
     checked in tree fields until 7 November 2026 (components, embeds, roles, interactions, media types).
   - Links (`outside.ts`, `setEntryLinks`): publishing registers which collections can be linked (those with
-    addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable, and
+    addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable (the entries found held
+    `FOR KEY SHARE` until the save commits, so a delete under way is waited for and then found gone), and
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
   - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort → SQL, and the plain text filter a list uses while the search feature is off), `search-registry.ts` (a list's `search` asks the search part's index, decision 0005 point 12; the search registers itself here) and `searching.ts` (what the index reads: `readSearchSource`, `entryIdsPage`),
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
@@ -330,13 +331,14 @@ Facts the guide used to give, kept here for developers.
 - The site reads published versions only: the website plugin's `getPublicPage` and `listPublicPages` (`server/read.ts`), and `readPublished` in the collection
   service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
   thinned by retention kind `versions`, never one a release, schedule or review waits to publish (publishing registers
-  them, `registerKeptVersions`).
+  them, `registerKeptVersions`, as a query the purge's own DELETE runs, so one kept while it runs is seen).
 - After a change commits, the parts above hear of it through core events (`entry.saved`, `entry.published`,
   `entry.unpublished`, `entry.deleted`). A listener that fails is logged in the error log (source `hook`) and the others
   still run: the caller gets the committed change, never an error to retry.
 - A language save in a collection without drafts asks for a rebuild, as a save does: the translation is public at once.
 - Publishing checks each translated slug as well as the default one: no two published entries share an address in a
-  language. The content API finds an entry by a translated slug among published versions only, else by its default slug,
+  language. Live slugs have no unique index, so each is locked first (`entries.slug:<collection>:<language>:<slug>`):
+  two publishes of one slug take turns and the second is refused. The content API finds an entry by a translated slug among published versions only, else by its default slug,
   and gives related entries (`depth`) in the language asked for.
 - AI users hold `collections.website-pages.update` (what restoring checks) but cannot reach the restore route: they
   cannot sign in to the admin and their MCP tokens only work on `/api/mcp`, where no tool restores. Saving an entry's

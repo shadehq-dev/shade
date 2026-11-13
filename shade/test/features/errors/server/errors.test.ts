@@ -90,6 +90,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     expect((await listErrors(context(admin), { status: 'open' })).items).toHaveLength(1)
   })
 
+  it('leaves a group open when it happened again after the admin looked at it (concurrency pass)', async () => {
+    const now = new Date('2026-10-18T10:30:00Z')
+    const seen = (await recordError(context(), { source: 'api', error: sameError() }, now))!
+    // The admin resolves what they saw; a new occurrence came in meanwhile.
+    await recordError(context(), { source: 'api', error: sameError() }, new Date(now.getTime() + 1))
+    expect(await setErrorResolved(context(admin), seen.id, { resolved: true, seenAt: seen.lastSeenAt }, now)).toMatchObject({ resolvedAt: null, count: 2 })
+    expect(await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'errors.resolve'))).toEqual([])
+    // What they saw was the latest: resolved.
+    const latest = (await listErrors(context(admin), {}, now)).items[0]!
+    expect((await setErrorResolved(context(admin), seen.id, { resolved: true, seenAt: latest.lastSeenAt }, now)).resolvedAt).not.toBeNull()
+  })
+
   it('stores nothing personal: no body, no address, no query string', async () => {
     // What a failed request might carry: a body and a header with an email address, an IP, a token in the URL.
     const error = new Error('Insert failed for {"email":"ann@example.org","note":"call me"} from 203.0.113.9')

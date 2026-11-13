@@ -43,7 +43,8 @@ What [Services](https://docs.shadehq.dev/guide/plugins/services) in the docs is 
   (`lockServices`; owned by the approving admin, CONFLICT `services.errors.tokenStopped` when they are gone or
   inactive), sends it with `ctx.serviceHost.start(name, token)` outside any transaction, then in a second transaction makes
   it the service's (`tokenId`), deletes the old one and audits `services.start` with its prefix; a refused start
-  deletes the new token, and a service revoked meanwhile keeps none and is stopped. `serviceLogs` and
+  deletes the new token, and a service revoked meanwhile (or revoked and approved again: `approvedAt` differs) keeps
+  none of this start's, is stopped, and the answer is CONFLICT `services.errors.notApproved`. `serviceLogs` and
   `serviceMetrics` (`services.read`, any service SHADE knows, through `ctx.serviceHost.logs` and `.metrics`, the host's
   errors by `hostRefusal`), `hostRefusal` (the host's error as SHADE's, by key: UNREACHABLE →
   UNAVAILABLE `services.errors.hostUnreachable`, NOT_FOUND → CONFLICT `notOnHost`, CONFLICT and VALIDATION →

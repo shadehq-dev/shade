@@ -287,6 +287,22 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await expectCode(deleteMedia(as(ai), media.id), 'FORBIDDEN')
   })
 
+  it('refuses an AI\'s alt text on an image a person put live while it was being checked (concurrency pass)', async () => {
+    const ai = await createTeamMember(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
+    const media = await uploadMedia(admin(), { filename: 'hero.jpg', data: await photo(40, 40) })
+    await updateMedia(admin(), media.id, { alt: 'Our office' })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'About', slug: 'about', seo: { image: { mediaId: media.id } } } })
+    // The AI's change passed its first checks; the page goes live before its transaction starts.
+    const publishedMeanwhile = Object.create(test.db, {
+      transaction: { value: async (run: (tx: unknown) => Promise<unknown>, config?: unknown) => {
+        await publishEntry(admin(), PAGES, page.id, {})
+        return test.db.transaction(run as never, config as never)
+      } }
+    }) as typeof test.db
+    await expectCode(updateMedia(Object.create(as(ai), { db: { value: publishedMeanwhile } }) as ServiceContext, media.id, { alt: 'A desk' }), 'CONFLICT')
+    expect((await getMedia(admin(), media.id)).alt).toBe('Our office')
+  })
+
   it('keeps alt text per language', async () => {
     await updateSettings(admin(), { languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] } })
     const media = await uploadMedia(admin(), { filename: 'team.jpg', data: await photo(20, 20) })

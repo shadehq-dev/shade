@@ -11,6 +11,7 @@ import { createCustomRole } from '../../../../features/team/server/roles.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { addToRelease, createRelease, deleteRelease, getRelease, listReleases, publishRelease, releaseOfItem, removeFromRelease, updateRelease } from '../../../../features/publishing/server/releases.ts'
 import { createSchedule, listSchedules, runDueSchedules } from '../../../../features/publishing/server/schedules.ts'
+import { contextBeforeQuery } from '../../../testing/interleave.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -189,6 +190,29 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     await expect(deleteRelease(meanwhile(eva, publishedMeanwhile(release.id)), release.id)).rejects.toMatchObject({ code: 'CONFLICT' })
     // The record of what went live together stays.
     expect(await getRelease(eva, release.id)).toMatchObject({ status: 'published', items: [{ entryId: page.id }] })
+  })
+
+  it('schedules no release published or deleted while it was being scheduled (concurrency pass)', async () => {
+    const page = await createPage(eva, { title: 'Later', slug: 'later' })
+    const release = await createRelease(eva, { name: 'Launch' })
+    await addToRelease(eva, release.id, { collection: PAGES, id: page.id })
+    const at = localParts(new Date(Date.now() + 10 * 60_000), 'Europe/Amsterdam')
+    const target = { type: 'release', id: release.id } as const
+    await expect(createSchedule(meanwhile(eva, publishedMeanwhile(release.id)), { target, action: 'publish', ...at })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await test.db.update(tables.releases).set({ status: 'open', publishedAt: null }).where(eq(tables.releases.id, release.id))
+    await expect(createSchedule(meanwhile(eva, () => deleteRelease(eva, release.id)), { target, action: 'publish', ...at })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(await test.db.select().from(tables.scheduledPublications)).toEqual([])
+  })
+
+  it('keeps a failed publish\'s error off a release another publish put live meanwhile (concurrency pass)', async () => {
+    const gone = await createPage(eva, { title: 'Gone soon', slug: 'gone-soon' })
+    const release = await createRelease(eva, { name: 'Launch' })
+    await addToRelease(eva, release.id, { collection: PAGES, id: gone.id })
+    await deletePage(eva, gone.id)
+    // The publish fails on the deleted page; before its error is written, another publish of the release committed.
+    const racing = contextBeforeQuery(eva, 'update', tables.releases, publishedMeanwhile(release.id))
+    await expect(publishRelease(racing, release.id)).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await getRelease(eva, release.id)).toMatchObject({ status: 'published', error: null })
   })
 
   it('keeps an item in one open release when two adds race (codebase review F5)', async () => {

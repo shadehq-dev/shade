@@ -19,6 +19,7 @@ import { getRetention, previewPurge, purgeExpired, registerRetention, updateRete
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { entryProbePostsVersions } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
 import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { contextBeforeQuery } from '../../../testing/interleave.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -149,6 +150,27 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
       expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 1 })
       const left = (await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()
       expect(left).toEqual([scheduled, reviewed, released, latest].sort())
+    } finally {
+      resetEntryProbe()
+    }
+  })
+
+  it('keeps an old version a release took while the purge ran (concurrency pass)', async () => {
+    await loadEntryProbe(test.db)
+    try {
+      const entry = await createEntry(ctx(), POSTS, { data: { title: 'Plan', slug: 'plan-race', date: '2026-01-01' } })
+      const kept = entry.meta.latestVersionId!
+      await test.db.update(entryProbePostsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
+      // Before the purge deletes, the version goes into a release and the entry is saved again: it is no longer the latest.
+      let latest = ''
+      const meanwhile = async () => {
+        const [release] = await test.db.insert(tables.releases).values({ name: 'Launch' }).returning()
+        await test.db.insert(tables.releaseItems).values({ releaseId: release!.id, collection: POSTS, entryId: entry.id, action: 'publish', versionId: kept })
+        latest = (await saveEntry(ctx(), POSTS, entry.id, { data: { ...entry.data, title: 'Plan 2' }, baseVersionId: kept })).meta.latestVersionId!
+      }
+      const purging = contextBeforeQuery(ctx('admin', 'retention.purge'), 'delete', entryProbePostsVersions, meanwhile)
+      await purgeExpired(purging, NOW)
+      expect((await listEntryVersions(ctx(), POSTS, entry.id, {})).items.map(version => version.id).sort()).toEqual([kept, latest].sort())
     } finally {
       resetEntryProbe()
     }

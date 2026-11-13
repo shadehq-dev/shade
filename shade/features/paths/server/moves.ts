@@ -56,9 +56,14 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMov
   return moves
 }
 
-// Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0013).
+// Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0013). Under the
+// same lock as `followPublicPaths`: one that read the addresses before the delete stores them first, and this then
+// removes the entry's.
 onCoreEvent('entry.deleted', 'paths.moves', async (ctx, { id }) => {
-  await ctx.db.delete(publicPaths).where(like(publicPaths.key, `${id}:%`))
+  await ctx.db.transaction(async (tx) => {
+    await advisoryLock(tx, 'paths.moves')
+    await tx.delete(publicPaths).where(like(publicPaths.key, `${id}:%`))
+  })
 })
 
 // An entry with an address that was published may have moved (decision 0013), whichever route published it.

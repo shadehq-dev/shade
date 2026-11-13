@@ -33,6 +33,7 @@
     "resolve": "Resolve",
     "reopen": "Reopen",
     "resolved": "Resolved. It opens again if it happens again.",
+    "stillOpen": "It happened again just now, so it stays open",
     "reopened": "Opened again",
     "changeFailed": "Could not change the error",
     "empty": "No errors",
