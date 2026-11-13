@@ -115,6 +115,22 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     expect(await readPluginSettings(otherVault, 'billing')).toEqual({ apiKey: null, mode: 'test', days: 14, remind: false, notify: [] })
   })
 
+  it('refuses settings saved from a form loaded before someone else saved them (the concurrency pass)', async () => {
+    // Two admins open the settings: never saved yet.
+    const [opened] = await listPlugins(admin())
+    const base = opened!.settings!.updatedAt
+    expect(base).toBeNull()
+    const saved = await updatePluginSettings(admin(), 'billing', { values: { ...opened!.settings!.values, days: 30 }, baseUpdatedAt: base })
+    expect(saved.settings!.updatedAt).toEqual(expect.any(String))
+    // The second form still has 14 days: its save of the mode would put them back. Refused, and the 30 days stay.
+    await expect(updatePluginSettings(admin(), 'billing', { values: { ...opened!.settings!.values, mode: 'live' }, baseUpdatedAt: base }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    expect(await readPluginSettings(admin(), 'billing')).toMatchObject({ mode: 'test', days: 30 })
+    // From the settings as they are now, it saves.
+    await updatePluginSettings(admin(), 'billing', { values: { ...saved.settings!.values, mode: 'live' }, baseUpdatedAt: saved.settings!.updatedAt })
+    expect(await readPluginSettings(admin(), 'billing')).toMatchObject({ mode: 'live', days: 30 })
+  })
+
   it('switches plugins on and off in the order their requirements allow', async () => {
     await updatePluginSettings(admin(), 'billing', { values: { apiKey: 'key' } })
     await expect(setPluginEnabled(admin(), 'shop', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })

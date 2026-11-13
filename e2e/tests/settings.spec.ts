@@ -69,3 +69,26 @@ test('saves each card on its own, keeping what is typed in the others (UI review
   await expect(page.getByTestId('settings-save-seo')).toBeDisabled()
   expect((await (await page.request.get('/api/settings')).json()).defaultSeo.description).toBe(description)
 })
+
+test('refuses languages saved on a screen loaded before someone else saved them, and reloads them (the concurrency pass)', async ({ page }) => {
+  const before = (await (await page.request.get('/api/settings')).json()).languages
+  await page.goto('/settings')
+  await expect(page.getByTestId('settings-save-languages')).toBeVisible()
+  // Meanwhile another admin adds German.
+  expect((await page.request.patch('/api/settings', { data: { languages: { ...before, others: [...before.others, { code: 'de', visible: false }] } } })).ok()).toBe(true)
+  try {
+    await page.getByRole('button', { name: 'Add language' }).click()
+    await page.getByLabel('Language code').last().fill('fr')
+    await page.getByTestId('settings-save-languages').click()
+    // Nothing is saved: German stays, and the card says why and offers to reload.
+    const changed = page.getByTestId('settings-changed-languages')
+    await expect(changed).toContainText('Someone else changed this meanwhile')
+    await expect(page.getByTestId('settings-save-languages')).toBeDisabled()
+    expect((await (await page.request.get('/api/languages')).json()).others).toEqual([...before.others, { code: 'de', visible: false }])
+    await changed.getByRole('button', { name: 'Reload' }).click()
+    await expect(changed).toBeHidden()
+    await expect(page.getByLabel('Language code').last()).toHaveValue('de')
+  } finally {
+    await page.request.patch('/api/settings', { data: { languages: before } })
+  }
+})

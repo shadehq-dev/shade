@@ -425,6 +425,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   purgeProcessStatus: internal(CORE_WORK),
   publicLanguage: internal(SETTLED),
   readLanguages: internal(SETTLED),
+  holdDefaultLanguage: internal('holds the default language inside the transaction of a service that checked first (creating an entry), so it cannot change meanwhile'),
   needCapability: internal('the sandbox bridge checks each call of an untrusted plugin against its capabilities (decision 0008); refuses, never shows'),
   readPluginSettings: internal('core\'s own read of a plugin\'s settings (its webhook secret); plugins use getPluginSettings'),
   readSiteSettings: internal(SETTLED),

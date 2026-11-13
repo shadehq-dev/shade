@@ -45,7 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
   const expectCode = (promise: Promise<unknown>, code: string) => expect(promise).rejects.toMatchObject({ code })
 
   it('keeps settings with defaults, audits and rebuilds only on change', async () => {
-    expect(await getSettings(context())).toEqual(DEFAULT_SETTINGS)
+    expect(await getSettings(context())).toEqual({ ...DEFAULT_SETTINGS, updatedAt: null })
     const updated = await updateSettings(context(), { siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme' } })
     expect(updated).toMatchObject({ siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme', description: '' } })
     await updateSettings(context(), { siteName: 'Acme' })

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { holdLock } from '../../../testing/locks.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { installedPlugins, definePlugin, isUntrustedPlugin, loadPlugins, setPluginSwitch, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
@@ -146,6 +147,21 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(audit.map(entry => entry.action)).toContain('plugins.uploads')
   })
 
+  it('refuses an untrusted install in flight when untrusted plugins stop being allowed meanwhile (the concurrency pass)', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    // An admin unchecks it, waiting for the plugins' lock; an install checks the setting (still allowed) and waits behind.
+    const lock = await holdLock(test.db, 'plugins')
+    const unchecking = updateUntrustedPluginSettings(as(), { allowUntrusted: false })
+    await lock.waiting(1)
+    const installing = installSandboxPackage(as(), { file: file(), confirm: 'weather' })
+    await lock.waiting(2)
+    await lock.release()
+    await unchecking
+    // The uncheck stored first: the install, checking again under the lock, is refused.
+    await expect(installing).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'pluginManager.errors.untrustedNotAllowed' })
+    expect(await test.db.select().from(tables.untrustedPlugins)).toEqual([])
+  })
+
   it('installs after the typed consent, switched off, in the catalog', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await expect(installSandboxPackage(as(), { file: file(), confirm: 'wether' })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -201,6 +217,16 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(await sandboxCall({ db: test.db, hooks: noopHooks } as never, 'weather', 'kv.get', { key: 'admin:stations' })).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.filter(entry => entry.action === 'plugins.page').at(-1)).toMatchObject({ targetId: 'weather', meta: { page: 'stations' } })
+
+    // Saved on a page loaded before that save (the concurrency pass): refused, and what was saved stays.
+    await expect(saveUntrustedPluginPage(as(), 'weather', 'stations', { values: { station: 'Eelde', refreshMinutes: 15 }, baseUpdatedAt: null }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    const loaded = await getUntrustedPluginPage(as(), 'weather', 'stations')
+    expect(loaded).toMatchObject({ values: { station: 'De Bilt' }, updatedAt: saved.updatedAt })
+    await saveUntrustedPluginPage(as(), 'weather', 'stations', { values: { station: 'Eelde', refreshMinutes: 15 }, baseUpdatedAt: loaded.updatedAt })
+    await expect(saveUntrustedPluginPage(as(), 'weather', 'stations', { values: { station: 'Vlissingen', refreshMinutes: 15 }, baseUpdatedAt: loaded.updatedAt }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    expect((await getUntrustedPluginPage(as(), 'weather', 'stations')).values).toEqual({ station: 'Eelde', refreshMinutes: 15 })
 
     await expect(getUntrustedPluginPage(as(), 'weather', 'nope')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(getUntrustedPluginPage(as('editor'), 'weather', 'stations')).rejects.toMatchObject({ code: 'FORBIDDEN' })

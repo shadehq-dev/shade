@@ -466,6 +466,9 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
 export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   await ctx.db.transaction(async (tx) => {
+    // Not while an install is in flight (its lock first, as an install takes it): the install read what was agreed to
+    // for the version this removes, and would ask consent only for what is new against it.
+    await advisoryLock(tx, 'plugin-packages')
     // One switch at a time (switchPlugin's lock): a plugin that builds on it (decision 0009) is not switched on meanwhile.
     await advisoryLock(tx, 'plugins')
     const dependents = enabledDependents(name, new Map((await tx.select().from(pluginsTable)).map(row => [row.name, row])))

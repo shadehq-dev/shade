@@ -9,7 +9,7 @@ import { INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit, purgeAuditLog } from '../../audit/server/index.ts'
 import * as z from 'zod'
-import { readCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
+import { readCoreSettings, updateCoreSettings } from '../../providers/server/index.ts'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention.ts'
 import { purgeIdempotencyKeys } from '../../../kernel/protection/protection.ts'
 import { log } from '../../../kernel/log.ts'
@@ -144,10 +144,12 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
   if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues)
 
   await ctx.db.transaction(async (tx) => {
-    const stored = await storedDays(tx)
-    const changed = Object.entries(days).filter(([key, value]) => daysOf(targets.get(key)!, stored) !== value)
+    // Read under the lock: a period changed at the same moment is kept (the concurrency pass).
+    const changedIn = (stored: Record<string, number>) => Object.entries(days).filter(([key, value]) => daysOf(targets.get(key)!, stored) !== value)
+    const { before } = await updateCoreSettings(tx, ctx, SETTINGS_ROW, StoredDays, { days: {} }, current => (changedIn(current.days).length ? { days: { ...current.days, ...days } } : null))
+    const stored = before.days
+    const changed = changedIn(stored)
     if (!changed.length) return
-    await writeCoreSettings(tx, ctx, SETTINGS_ROW, { days: { ...stored, ...days } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'provider',

@@ -8,9 +8,11 @@ import type { PluginInfo } from '../../shared/plugins'
  * settings page in the settings area (navigation rework N1).
  * Secret settings (API keys) are never shown: the field says whether one is saved; typing replaces it, "Remove"
  * clears it, leaving it empty keeps it. Labels and help may be translation keys from the plugin's admin texts.
+ * The save sends when the settings were last saved, as loaded: a save on a form someone else saved since is refused,
+ * and the form says so and offers to reload (`reload`; the page loads the plugin again, which makes a new form).
  */
 const props = defineProps<{ plugin: PluginInfo }>()
-const emit = defineEmits<{ saved: [] }>()
+const emit = defineEmits<{ saved: [], reload: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
@@ -41,18 +43,25 @@ const values = ref<Record<string, unknown>>(structuredClone(toRaw(settings.value
 const secrets = ref<Record<string, string | null | undefined>>({})
 const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
+/** Someone else saved these settings since the form was loaded: saving waits for a reload. */
+const changedMeanwhile = ref(false)
 
 provideFieldContext(issues, values)
 
 async function save() {
+  if (changedMeanwhile.value) return
   saving.value = true
   issues.value = []
   try {
     const typed = Object.fromEntries(Object.entries(secrets.value).filter(([, value]) => value !== undefined && value !== ''))
-    await $fetch(`/api/plugins/catalog/${props.plugin.name}/settings`, { method: 'PUT', body: { values: { ...values.value, ...typed } } })
+    await $fetch(`/api/plugins/catalog/${props.plugin.name}/settings`, { method: 'PUT', body: { values: { ...values.value, ...typed }, baseUpdatedAt: settings.value.updatedAt } })
     toast.add({ title: t('pluginManager.settings.saved'), color: 'success' })
     emit('saved')
   } catch (error) {
+    if (isChangedMeanwhile(error)) {
+      changedMeanwhile.value = true
+      return
+    }
     const api = apiErrorOf(error)
     if (api?.issues?.length) issues.value = [...api.issues]
     toast.add({ title: t('pluginManager.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -109,8 +118,14 @@ async function save() {
           />
         </template>
       </section>
+      <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="plugin-settings-changed" @reload="emit('reload')" />
       <div class="flex justify-end gap-2">
-        <UButton type="submit" :loading="saving" :label="t('common.actions.save')" />
+        <UButton
+          type="submit"
+          :loading="saving"
+          :disabled="changedMeanwhile"
+          :label="t('common.actions.save')"
+        />
       </div>
     </form>
   </UPageCard>

@@ -12,7 +12,9 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
   `WebhookEndpointCreated` (with the `secret`, once), `WebhookDelivery`, `WebhookDeliveryPage`.
 - `shade/features/webhooks/server/webhooks.ts` (foundation, decision 0010 point 20):
   - `listWebhookEvents`, `listWebhookEndpoints`, `createWebhookEndpoint` (a new `whsec_…` secret sealed with the
-    vault, given back once), `updateWebhookEndpoint`, `deleteWebhookEndpoint`, `listWebhookDeliveries` and
+    vault, given back once), `updateWebhookEndpoint` (locks the row; `baseUpdatedAt`, the `updatedAt` the form
+    loaded, refuses a change over a newer one with CONFLICT `common.errors.changedMeanwhile`; NOT_FOUND once it is
+    removed), `deleteWebhookEndpoint`, `listWebhookDeliveries` and
     `resendWebhookDelivery` (only a `failed` one: back to `queued` with a new job; CONFLICT otherwise), all
     `plugins.manage`, audited `webhooks.create`, `webhooks.update`, `webhooks.delete` and `webhooks.resend`. An
     event no plugin that is on declares is VALIDATION.

@@ -21,6 +21,12 @@ export type Slug = z.infer<typeof Slug>
 export const Timestamp = z.iso.datetime({ offset: true })
 export type Timestamp = z.infer<typeof Timestamp>
 
+/**
+ * The `updatedAt` a form was loaded with, sent back with its save so a change someone else saved meanwhile is not
+ * overwritten (`assertUnchangedSince`): null when nothing was stored yet. Left out, the save is not checked.
+ */
+export const BaseUpdatedAt = Timestamp.nullable().optional()
+
 /** Standard list query. Values arrive as query-string strings, so numbers are coerced. */
 export const ListQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),

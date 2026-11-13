@@ -30,9 +30,12 @@ const editing = ref<WebhookEndpoint | null>(null)
 const state = reactive({ url: '', events: [] as string[], description: '', enabled: true })
 /** A new address's secret, shown once. */
 const created = ref<WebhookEndpointCreated | null>(null)
+/** Someone else changed the address since the form was opened (the concurrency pass): saving waits for a reload. */
+const changedMeanwhile = ref(false)
 
 function openForm(endpoint: WebhookEndpoint | null) {
   editing.value = endpoint
+  changedMeanwhile.value = false
   Object.assign(state, endpoint
     ? { url: endpoint.url, events: [...endpoint.events], description: endpoint.description ?? '', enabled: endpoint.enabled }
     : { url: '', events: [], description: '', enabled: true })
@@ -47,7 +50,14 @@ function toggleEvent(key: string, on: boolean) {
 const { busy: saving, run: save } = useApiAction(async () => {
   const body = { url: state.url.trim(), events: state.events, description: state.description.trim() || undefined, enabled: state.enabled }
   if (editing.value) {
-    await $fetch(`/api/webhooks/${editing.value.id}`, { method: 'PUT', body })
+    try {
+      // With when the address was loaded: a change someone else made since is not overwritten.
+      await $fetch(`/api/webhooks/${editing.value.id}`, { method: 'PUT', body: { ...body, baseUpdatedAt: editing.value.updatedAt } })
+    } catch (error) {
+      if (!isChangedMeanwhile(error)) throw error
+      changedMeanwhile.value = true
+      return
+    }
     toast.add({ title: t('webhooks.saved'), color: 'success' })
     formOpen.value = false
   } else {
@@ -55,6 +65,15 @@ const { busy: saving, run: save } = useApiAction(async () => {
   }
   await refresh()
 }, { failed: 'webhooks.saveFailed' })
+
+/** Loads the address as it is now into the form; what was changed here goes. */
+async function reloadForm() {
+  const id = editing.value?.id
+  await refresh()
+  const current = endpoints.value.find(endpoint => endpoint.id === id)
+  if (current) openForm(current)
+  else formOpen.value = false
+}
 
 async function copySecret() {
   try {
@@ -310,6 +329,7 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
               />
             </fieldset>
             <USwitch v-if="editing" v-model="state.enabled" :label="t('webhooks.fields.enabled')" />
+            <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="webhooks-changed" @reload="reloadForm" />
             <div class="flex justify-end gap-2">
               <UButton
                 color="neutral"
@@ -321,7 +341,7 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
                 type="submit"
                 :label="editing ? t('webhooks.save') : t('webhooks.create')"
                 :loading="saving"
-                :disabled="!state.url || !state.events.length"
+                :disabled="!state.url || !state.events.length || changedMeanwhile"
               />
             </div>
           </form>

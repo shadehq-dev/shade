@@ -303,6 +303,8 @@ export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: 
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUntrusted } = parseInput(UntrustedPluginSettings, input)
   await ctx.db.transaction(async (tx) => {
+    // The installs' lock: an install in flight checks the setting again under it, so none lands after it is unchecked.
+    await advisoryLock(tx, 'plugins')
     await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: untrustedPluginSettings.id, set: { allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
@@ -427,6 +429,8 @@ export async function installSandboxPackage(ctx: ServiceContext, input: z.input<
     // can't be stored at the same time.
     await advisoryLock(tx, 'plugin-packages')
     await advisoryLock(tx, 'plugins')
+    // Checked again under the lock: untrusted plugins may have stopped being allowed since the check above.
+    if (!signedBy && !await untrustedAllowed(tx)) throw forbidden({ key: 'pluginManager.errors.untrustedNotAllowed' }, 'Untrusted plugins are not allowed on this instance')
     await assertNoServerPackageNamed(tx, plugin.name)
     const [installed] = await tx.select().from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature, installed ? await optionalOn(tx, plugin.name) : new Set())
@@ -549,7 +553,7 @@ async function kvCall(ctx: BridgeContext, plugin: string, method: string, params
         return await kv.get(key)
       case 'kv.set': {
         const ttlMs = params.ttlMs === undefined || params.ttlMs === null ? undefined : params.ttlMs as number
-        await kv.set(key, params.value as KvValue, ttlMs === undefined ? {} : { ttlMs })
+        await kv.set(key, params.value as KvValue, { ...(ttlMs === undefined ? {} : { ttlMs }), ...('ifUnchanged' in params ? { ifUnchanged: params.ifUnchanged as KvValue } : {}) })
         return null
       }
       case 'kv.delete':
@@ -597,7 +601,7 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * what is public.
  * - `kv.get|set|delete|list|increment` (`kv`): its own kv, through the same service as a trusted plugin's (`pluginKv`,
  *   as the plugin itself): the quotas it declared (by default 10,000 keys of at most 256 KB), keys of its own only,
- *   `ttlMs` on `kv.set`, atomic counters.
+ *   `ttlMs` and `ifUnchanged` on `kv.set`, atomic counters.
  * - `settings.get`: its own settings, secrets included.
  * - `content.read|entries|entry` (`content`): a plugin's read model as the read API serves it, by its path under
  *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.

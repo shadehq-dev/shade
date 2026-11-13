@@ -47,9 +47,10 @@ useSeoMeta({ title: () => t('pluginManager.settings.title', { name: title.value 
         <template v-else>
           <PluginSettingsForm
             v-if="plugin.settings"
-            :key="plugin.name"
+            :key="`${plugin.name}:${plugin.settings.updatedAt}`"
             :plugin="plugin"
             @saved="refresh()"
+            @reload="refresh()"
           />
           <UPageCard
             v-for="section in sections"

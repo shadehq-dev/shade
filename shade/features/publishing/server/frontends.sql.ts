@@ -10,5 +10,10 @@ export const frontends = pgTable('frontends', {
   lastRebuildAt: timestamp('last_rebuild_at', { withTimezone: true }),
   lastRebuildOk: boolean('last_rebuild_ok'),
   lastRebuildError: text('last_rebuild_error'),
-  createdAt: createdAt()
+  createdAt: createdAt(),
+  /**
+   * When an admin last changed it (name, address, build hook), which a change sends back to be checked against. Set by
+   * `updateFrontend` only: a rebuild's outcome is not a change to it.
+   */
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })

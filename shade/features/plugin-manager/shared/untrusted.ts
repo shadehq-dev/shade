@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { BaseUpdatedAt } from '../../../kernel/common.ts'
 import { MAX_ROUTE_CACHE_SECONDS, routeCacheProblems } from '../../../kernel/plugins/define.ts'
 import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent } from './capabilities.ts'
 
@@ -230,9 +231,12 @@ export interface UntrustedPluginPage extends UntrustedPluginPageLink {
   description: { en: string, nl?: string } | null
   fields: SandboxSettingField[]
   values: Record<string, unknown>
+  /** When the values were last written, null before the first save: the page sends it back with its save. */
+  updatedAt: string | null
 }
 
-export const SaveUntrustedPluginPageInput = z.object({ values: z.record(z.string(), z.unknown()) })
+/** An admin page's values, with the `updatedAt` the page loaded: a save on a page someone else saved since is refused. */
+export const SaveUntrustedPluginPageInput = z.object({ values: z.record(z.string(), z.unknown()), baseUpdatedAt: BaseUpdatedAt })
 export type SaveUntrustedPluginPageInput = z.infer<typeof SaveUntrustedPluginPageInput>
 
 export const UntrustedPluginSettings = z.object({ allowUntrusted: z.boolean() })

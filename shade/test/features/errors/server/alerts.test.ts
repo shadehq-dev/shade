@@ -7,6 +7,7 @@ import '../../../../features/plugin-manager/server/alerts.ts'
 import '../../../../features/services/server/alerts.ts'
 import { eq, sql } from 'drizzle-orm'
 import { captureLog } from '../../../testing/log.ts'
+import { holdLock } from '../../../testing/locks.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pluginActor, type Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -206,6 +207,18 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     expect(await checkAlerts(context(), at(1))).toEqual(['plugins'])
     expect(sent).toEqual([])
     expect(await listAlerts(context())).toMatchObject([{ rule: 'plugins', emailedAt: null }])
+  })
+
+  it('keeps both of two rule switches saved at the same moment (the concurrency pass)', async () => {
+    const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
+    // Both read the rules before either writes: lined up at the alerts' lock, then let go together.
+    const lock = await holdLock(test.db, 'provider:alerts')
+    const saves = [updateAlertRules(context(admin), { rules: { 'new-error': false } }), updateAlertRules(context(admin), { rules: { plugins: false } })]
+    await lock.waiting(2)
+    await lock.release()
+    await Promise.all(saves)
+    const off = (await getAlertRules(context(admin))).rules.filter(rule => !rule.on).map(rule => rule.rule).sort()
+    expect(off).toEqual(['new-error', 'plugins'])
   })
 
   it('refuses everyone but admins', async () => {

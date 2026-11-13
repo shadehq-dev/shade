@@ -16,9 +16,12 @@ const editing = ref<Frontend | 'new' | null>(null)
 const form = reactive({ name: '', address: '', buildHookUrl: '' })
 /** Whether saving was tried: an address that isn't one yet is pointed out only then, not while typing. */
 const tried = ref(false)
+/** Someone else changed the frontend since the form was opened (the concurrency pass): saving waits for a reload. */
+const changedMeanwhile = ref(false)
 function open(frontend: Frontend | 'new') {
   editing.value = frontend
   tried.value = false
+  changedMeanwhile.value = false
   Object.assign(form, frontend === 'new'
     ? { name: '', address: '', buildHookUrl: '' }
     : { name: frontend.name, address: frontend.origin, buildHookUrl: frontend.buildHookUrl ?? '' })
@@ -40,18 +43,32 @@ const webhookError = computed(() => {
 
 async function save() {
   tried.value = true
-  if (webhookError.value) return
+  if (webhookError.value || changedMeanwhile.value) return
   const body = { name: form.name, address: form.address, buildHookUrl: form.buildHookUrl.trim() || null }
   const target = editing.value
   try {
     if (target === 'new') await $fetch('/api/frontends', { method: 'POST', body })
-    else if (target) await $fetch(`/api/frontends/${target.id}`, { method: 'PUT', body })
+    // With when it was loaded: a change someone else made since is not overwritten.
+    else if (target) await $fetch(`/api/frontends/${target.id}`, { method: 'PUT', body: { ...body, baseUpdatedAt: target.updatedAt } })
     editing.value = null
     await refresh()
     toast.add({ title: t('publishing.frontends.saved'), color: 'success' })
   } catch (error) {
+    if (isChangedMeanwhile(error)) {
+      changedMeanwhile.value = true
+      return
+    }
     toast.add({ title: t('publishing.frontends.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   }
+}
+
+/** Loads the frontend as it is now into the form; what was changed here goes. */
+async function reloadForm() {
+  const id = editing.value !== 'new' ? editing.value?.id : undefined
+  await refresh()
+  const current = frontends.value.find(frontend => frontend.id === id)
+  if (current) open(current)
+  else editing.value = null
 }
 
 async function remove(frontend: Frontend) {
@@ -126,8 +143,9 @@ async function remove(frontend: Frontend) {
       >
         <UInput v-model="form.buildHookUrl" class="w-full" />
       </UFormField>
+      <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="frontends-changed" @reload="reloadForm" />
       <div class="flex gap-2">
-        <UButton type="submit" :label="t('common.actions.save')" />
+        <UButton type="submit" :label="t('common.actions.save')" :disabled="changedMeanwhile" />
         <UButton
           color="neutral"
           variant="ghost"

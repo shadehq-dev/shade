@@ -89,6 +89,19 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
     await expect(updateCalendar(ctx(), first.id, { week: [[{ from: '11:00', to: '09:00' }], [], [], [], [], [], []] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
+  it('refuses hours saved from a screen loaded before someone else saved them (the concurrency pass)', async () => {
+    const opened = await calendar()
+    const settings = { ...opened.settings, week: opened.settings.week }
+    // One admin closes Christmas; the other, whose screen was loaded before, changes Monday's hours.
+    const saved = await updateCalendar(ctx(), opened.id, { ...settings, closed: [...settings.closed, { date: '2026-12-25', note: 'Kerst' }], baseUpdatedAt: opened.updatedAt }, now)
+    await expect(updateCalendar(ctx(), opened.id, { ...settings, week: [[{ from: '10:00', to: '12:00' }], ...settings.week.slice(1)], baseUpdatedAt: opened.updatedAt }, now))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    // Christmas stays closed; from the hours as they are now, Monday changes.
+    const monday = await updateCalendar(ctx(), opened.id, { ...saved.settings, week: [[{ from: '10:00', to: '12:00' }], ...saved.settings.week.slice(1)], baseUpdatedAt: saved.updatedAt }, now)
+    expect(monday.settings.closed.map(day => day.date)).toEqual(['2026-10-13', '2026-12-25'])
+    expect(monday.settings.week[0]).toEqual([{ from: '10:00', to: '12:00' }])
+  })
+
   it('offers slots by the week, minus closed days, short notice and days too far ahead', async () => {
     const { id } = await calendar()
     const slots = await availableSlots(ctx(), id, { from: '2026-10-12', to: '2026-11-30' }, now)

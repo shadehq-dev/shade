@@ -22,6 +22,7 @@ import { writeAdminKvValue } from '../../../../features/kv/server/admin-values.t
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { recordSpans } from '../../../testing/trace.ts'
+import { holdLock } from '../../../testing/locks.ts'
 
 /*
  * kv for every plugin (decision 0010 point 18; decision 0003 point 4; plugin platform design §4.9, §8): one service for
@@ -159,6 +160,39 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     const counts = await Promise.all(Array.from({ length: 30 }, () => sandboxCall(bridge(), 'tally', 'kv.increment', { key: 'hits' })))
     expect([...counts as number[]].sort((a, b) => a - b)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1))
     expect(await sandboxCall(bridge(), 'tally', 'kv.get', { key: 'hits' })).toBe(30)
+  })
+
+  it('sets a value only if it is still the one read, so two read-change-writes at once never lose one (the concurrency pass)', async () => {
+    await load(counter())
+    const kv = own()
+    await kv.set('tags', ['a'])
+    // Ten changes at once, each reading the list and writing it back with one more tag; a refused one reads again.
+    const add = async (tag: string) => {
+      for (;;) {
+        const before = await kv.get<string[]>('tags')
+        try {
+          return await kv.set('tags', [...before!, tag], { ifUnchanged: before })
+        } catch (error) {
+          if ((error as { code?: string }).code !== 'CONFLICT') throw error
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: 10 }, (_, i) => add(`t${i}`)))
+    expect((await kv.get<string[]>('tags'))!.toSorted()).toEqual(['a', ...Array.from({ length: 10 }, (_, i) => `t${i}`)].toSorted())
+
+    // null: only while the key is not there (or expired); a counter compares as its count.
+    await kv.set('first', 1, { ifUnchanged: null })
+    await expect(kv.set('first', 2, { ifUnchanged: null })).rejects.toMatchObject({ code: 'CONFLICT', key: 'kv.errors.changed' })
+    await expect(kv.set('missing', 2, { ifUnchanged: 1 })).rejects.toMatchObject({ code: 'CONFLICT', key: 'kv.errors.changed' })
+    await kv.increment('hits', 3)
+    await kv.set('hits', 'reset', { ifUnchanged: 3 })
+    expect(await kv.get('hits')).toBe('reset')
+    // The sandbox's kv.set takes it too.
+    await untrusted('lists')
+    await sandboxCall(bridge(), 'lists', 'kv.set', { key: 'x', value: [1], ifUnchanged: null })
+    await expect(sandboxCall(bridge(), 'lists', 'kv.set', { key: 'x', value: [2], ifUnchanged: [3] })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await sandboxCall(bridge(), 'lists', 'kv.set', { key: 'x', value: [1, 2], ifUnchanged: [1] })
+    expect(await sandboxCall(bridge(), 'lists', 'kv.get', { key: 'x' })).toEqual([1, 2])
   })
 
   it('keeps to its quota', async () => {
@@ -337,6 +371,21 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     const [saved] = await test.db.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, backup.id))
     expect((saved!.data as { tables: Record<string, { key: string, value: unknown, counter: number | null }[]> }).tables.plugin_kv!.map(row => [row.key, row.counter ?? row.value])).toEqual([['hits', 4], ['kept', { a: 1 }]])
     expect((await test.db.select().from(tables.pluginKvData)).map(row => `${row.plugin} ${row.key}`)).toEqual(['other kept'])
+  })
+
+  it('backs up what an uninstall deletes, also a key written while it waited for the plugin switch (the concurrency pass)', async () => {
+    await load(counter())
+    await own('counter').set('kept', 1)
+    // The uninstall waits at the plugins' lock; meanwhile the plugin (on and off again in that window) writes a key.
+    const lock = await holdLock(test.db, 'plugins')
+    const uninstalling = uninstallPlugin(as(), 'counter', { confirm: 'counter' })
+    await lock.waiting(1)
+    await test.db.insert(tables.pluginKvData).values({ plugin: 'counter', key: 'late', value: 2 })
+    await lock.release()
+    const backup = await uninstalling
+    expect(backup.rows).toBe(2)
+    const [saved] = await test.db.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, backup.id))
+    expect((saved!.data as { tables: Record<string, { key: string }[]> }).tables.plugin_kv!.map(row => row.key).sort()).toEqual(['kept', 'late'])
   })
 
   it('moves untrusted plugins\' kv into plugin_kv with its plugin and key (migration 0010)', async () => {

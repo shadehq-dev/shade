@@ -18,7 +18,7 @@ import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 import './limit-counts.ts'
 import { orderSql, whereSql } from './filters.ts'
 import { searchCondition } from './search-registry.ts'
-import { readLanguages } from '../../settings/server/index.ts'
+import { holdDefaultLanguage, readLanguages } from '../../settings/server/index.ts'
 import { altTextIssues } from './alt-text.ts'
 import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
@@ -261,6 +261,8 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const data = await validateData(ctx, ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { storedData: async () => undefined })
 
   const entry = await ctx.db.transaction(async (tx) => {
+    // Its text is in the default language: that doesn't change until this entry is stored (or not).
+    await holdDefaultLanguage(tx)
     // The instance's limits (decision 0002 point 17): one more entry, and the database for what the team creates.
     await assertRoom(tx, 'entries')
     await assertTeamRoom(tx, ctx.actor)

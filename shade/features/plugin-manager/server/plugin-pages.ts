@@ -45,17 +45,18 @@ export async function getUntrustedPluginPage(ctx: ServiceContext, plugin: string
   assertCan(ctx.actor, 'plugins.manage')
   const page = await pageOf(ctx, plugin, slug)
   const stored = await readAdminKvValue(ctx.db, plugin, adminPageKey(slug))
-  return { ...linkOf(plugin, page), description: page.description ?? null, fields: page.fields, values: (stored as Record<string, unknown> | undefined) ?? {} }
+  return { ...linkOf(plugin, page), description: page.description ?? null, fields: page.fields, values: (stored?.value as Record<string, unknown> | undefined) ?? {}, updatedAt: stored?.updatedAt.toISOString() ?? null }
 }
 
 /**
  * Saves an admin page: its values, checked against its fields, into the plugin's kv.
- * - Permission: `plugins.manage`. NOT_FOUND; VALIDATION with an issue per field.
+ * - Permission: `plugins.manage`. NOT_FOUND; VALIDATION with an issue per field; CONFLICT
+ *   (`common.errors.changedMeanwhile`) when `baseUpdatedAt` is sent and the values were written since.
  * - Audit `plugins.page`.
  */
 export async function saveUntrustedPluginPage(ctx: ServiceContext, plugin: string, slug: string, input: z.input<typeof SaveUntrustedPluginPageInput>): Promise<UntrustedPluginPage> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { values } = parseInput(SaveUntrustedPluginPageInput, input)
+  const { values, baseUpdatedAt } = parseInput(SaveUntrustedPluginPageInput, input)
   const page = await pageOf(ctx, plugin, slug)
   const known = Object.fromEntries(page.fields.map(field => [field.name, values[field.name]]))
   const parsed = schemaOf(page).safeParse(known)
@@ -63,7 +64,7 @@ export async function saveUntrustedPluginPage(ctx: ServiceContext, plugin: strin
   const value = parsed.data as Record<string, unknown>
   await ctx.db.transaction(async (tx) => {
     // An admin's save, not the plugin's: kept as a plain value of its own, whatever the key held, never expiring.
-    await writeAdminKvValue(tx, plugin, adminPageKey(slug), value)
+    await writeAdminKvValue(tx, plugin, adminPageKey(slug), value, baseUpdatedAt)
     await recordAudit(tx, ctx, { action: 'plugins.page', targetType: 'plugin', targetId: plugin, summary: `Saved "${page.title.en}" of the ${plugin} plugin`, meta: { page: slug } })
   })
   return getUntrustedPluginPage(ctx, plugin, slug)

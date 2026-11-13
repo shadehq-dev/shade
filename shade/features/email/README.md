@@ -126,7 +126,9 @@ Facts the guide used to give, kept here for developers.
   unless `link: true` and logged `suppressed`, and a retry skips an address blocked while it waited (`suppressed` when
   nobody is left); `EmailRejectedError` (only a 5xx to `RCPT TO` naming its recipients; a 5xx to `MAIL FROM` or
   `DATA` is a failed send, tried again) blocks and logs `bounced`, never retried; the
-  provider's message id on the entry; `renewEmailWebhook`, and the webhook token (`brevoWebhookToken`, sealed) made when
+  provider's message id on the entry; `renewEmailWebhook` (locks the email row before it reads, so a settings save
+  made meanwhile is kept), and the webhook token (looked for under the providers' lock, so two saves choosing Brevo at
+  once make one) (`brevoWebhookToken`, sealed) made when
   Brevo is saved, its address only in that answer.
 - API: `GET/POST /api/email/suppressions`, `DELETE /api/email/suppressions/:id`, `POST /api/email/webhook/renew`
   (`apps/api/src/http/controllers/email.ts`), and `POST /api/v1/user/email/events/:token` (`routes/user.ts`, rate

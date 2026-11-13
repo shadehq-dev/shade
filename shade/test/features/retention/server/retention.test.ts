@@ -9,6 +9,7 @@ import '../../../../features/entries/server/kept-data.ts'
 import '../../../../features/publishing/server/kept-data.ts'
 import { randomUUID } from 'node:crypto'
 import { captureLog } from '../../../testing/log.ts'
+import { holdLock } from '../../../testing/locks.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -82,6 +83,18 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 30, defaultDays: 90 })
     const [entry] = (await listAudit(ctx(), { action: 'settings.update' })).items
     expect(entry).toMatchObject({ targetId: 'retention', meta: { changed: { 'email-log': { from: 90, to: 30 } } } })
+  })
+
+  it('keeps both of two periods changed at the same moment (the concurrency pass)', async () => {
+    // Both read the stored periods before either writes: lined up at the retention row's lock, then let go together.
+    const lock = await holdLock(test.db, 'provider:retention')
+    const saves = [updateRetention(ctx(), { days: { 'email-log': 30 } }), updateRetention(ctx(), { days: { 'form-submissions': 60 } })]
+    await lock.waiting(2)
+    await lock.release()
+    await Promise.all(saves)
+    const { kinds } = await getRetention(ctx())
+    expect(kinds.find(kind => kind.key === 'email-log')!.days).toBe(30)
+    expect(kinds.find(kind => kind.key === 'form-submissions')!.days).toBe(60)
   })
 
   it('deletes what is older than its period, keeps the rest, and audits the count', async () => {

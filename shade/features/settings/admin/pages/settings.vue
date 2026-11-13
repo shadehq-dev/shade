@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_SETTINGS, SiteSettings } from '../../shared/settings'
+import { DEFAULT_SETTINGS, SiteSettings, type SiteSettingsView } from '../../shared/settings'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
 definePageMeta({ can: 'settings.read' })
@@ -14,7 +14,12 @@ const readonly = computed(() => !can('settings.update'))
 const toast = useToast()
 const form = useTemplateRef('form')
 
-const { data: saved, refresh } = await useFetch<SiteSettings>('/api/settings', { default: () => structuredClone(DEFAULT_SETTINGS) })
+const { data: loaded, refresh } = await useFetch<SiteSettingsView>('/api/settings', { default: () => ({ ...structuredClone(DEFAULT_SETTINGS), updatedAt: null }) })
+// The settings as saved; when they were (`updatedAt`) goes back with each save, so one made on a stale form is refused.
+const saved = computed<SiteSettings>(() => {
+  const { updatedAt: _, ...settings } = loaded.value
+  return settings
+})
 // The draft, and the question before leaving with changes that are not saved (frontend plan step 5). Keys compare as
 // `changes()` compares them, and an empty one (an empty translation) counts as absent.
 const { state, markSaved } = useSettingsForm(saved, {
@@ -34,6 +39,8 @@ const CARDS: Record<Card, (keyof SiteSettings)[]> = {
 }
 /** The card saving now, if any: its button shows it, and the others wait. */
 const savingCard = ref<Card | null>(null)
+/** The card whose save was refused because someone else saved the settings meanwhile (the concurrency pass). */
+const changedCard = ref<Card | null>(null)
 
 /** Every time zone the browser knows, the stored one first if it is not among them. */
 const timeZones = computed(() => {
@@ -92,10 +99,10 @@ const [DefineCardSave, ReuseCardSave] = createReusableTemplate<{ card: Card }>()
 async function saveCard(card: Card) {
   // A copy: what is typed while the save runs is not what was sent.
   const patch = JSON.parse(JSON.stringify(changes(card))) as Partial<SiteSettings>
-  if (savingCard.value || !Object.keys(patch).length) return
+  if (savingCard.value || changedCard.value === card || !Object.keys(patch).length) return
   savingCard.value = card
   try {
-    await $fetch('/api/settings', { method: 'PATCH', body: patch })
+    await $fetch('/api/settings', { method: 'PATCH', body: { ...patch, baseUpdatedAt: loaded.value.updatedAt } })
     // What the server stored for these (a trimmed name, say) replaces what was typed.
     markSaved(patch)
     // Reloading replaces the whole draft: put back what the other cards hold.
@@ -110,12 +117,27 @@ async function saveCard(card: Card) {
     if (patch.timeZone) await useSession().fetch({ force: true })
     toast.add({ title: t('settings.settings.saved'), description: t('settings.siteWillRebuild'), color: 'success' })
   } catch (error) {
+    if (isChangedMeanwhile(error)) {
+      changedCard.value = card
+      return
+    }
     const fieldErrors = apiFormErrors(error)
     if (fieldErrors.length) form.value?.setErrors(fieldErrors)
     else toast.add({ title: t('settings.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     savingCard.value = null
   }
+}
+
+/** Loads the settings as saved now, after someone else's save: this card's changes go, what the others hold stays. */
+async function reloadCard(card: Card) {
+  const others = Object.fromEntries((Object.keys(state.value) as (keyof SiteSettings)[])
+    .filter(key => !CARDS[card].includes(key))
+    .map(key => [key, JSON.parse(JSON.stringify(state.value[key] ?? null))]))
+  await refresh()
+  await nextTick()
+  Object.assign(state.value, others, Object.fromEntries(CARDS[card].map(key => [key, JSON.parse(JSON.stringify(saved.value[key] ?? null))])))
+  changedCard.value = null
 }
 </script>
 
@@ -131,11 +153,12 @@ async function saveCard(card: Card) {
 
     <template #body>
       <DefineCardSave v-slot="{ card }">
+        <ChangedMeanwhileAlert v-if="changedCard === card" :test-id="`settings-changed-${card}`" @reload="reloadCard(card)" />
         <div v-if="!readonly" class="flex justify-end">
           <UButton
             :label="t('common.actions.save')"
             :loading="savingCard === card"
-            :disabled="!cardDirty(card) || !!savingCard"
+            :disabled="!cardDirty(card) || !!savingCard || changedCard === card"
             :data-testid="`settings-save-${card}`"
             @click="saveCard(card)"
           />

@@ -14,7 +14,11 @@ code it describes.
 - **Services**: `server/settings.ts`. `getSettings` (`settings.read`), `getPublicSettings` (the name, URL and languages
   for every team member with `content.read`), `updateSettings` (`settings.update`: a partial update, `defaultSeo` with
   any of its fields, merged onto the current values and checked as a whole, audited as `settings.update` with the changed paths, a rebuild requested after
-  commit; a changed Site URL or time zone is announced on the `site` channel), `readSiteSettings` (server code and the
+  commit; `languages` and `translations`, each sent whole, are checked against the `baseUpdatedAt` the screen sends,
+  the `updatedAt` `getSettings` gives, with CONFLICT `common.errors.changedMeanwhile`, which the Settings screen's
+  cards show with `ChangedMeanwhileAlert` and a reload; a change of the default language takes the `settings.language`
+  lock before it looks for content, which entry creation holds shared (`holdDefaultLanguage`), so a first entry being
+  stored is waited for and then counted; a changed Site URL or time zone is announced on the `site` channel), `readSiteSettings` (server code and the
   content API).
 - **Reading field by field** (`readSettings`): a missing field takes its default, and so does one that no longer fits
   (a time zone the runtime no longer knows), logged once; the others are kept. A save writes such a field back as it

@@ -11,7 +11,7 @@ import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts
 import { pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
-import { readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
+import { lockProviderSettings, readProviderSecrets, readProviderSettings, writeProviderSettings, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { EmailLogQuery, EmailMessage, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView, type SendEmailResult } from '../shared/email.ts'
 import { EmailRejectedError } from '../../../kernel/ports.ts'
@@ -58,9 +58,10 @@ export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettin
 /** The webhook's address for a token: on the user API, which Brevo reaches (`ctx.userUrl`). */
 const webhookAddress = (ctx: ServiceContext, token: string) => `${(ctx.userUrl ?? '').replace(/\/+$/, '')}/api/v1/user/email/events/${token}`
 
-/** A new random token, sealed; the address is in this answer only. */
+/** A new random token, sealed; the address is in this answer only. The settings are read under their lock, and kept. */
 async function newWebhookToken(tx: DbOrTx, ctx: ServiceContext): Promise<string> {
   const token = randomBytes(24).toString('base64url')
+  await lockProviderSettings(tx, PROVIDER)
   await writeProviderSettings(tx, ctx, PROVIDER, (await readProviderSettings(tx, PROVIDER)).settings ?? {}, { [WEBHOOK_SECRET]: token })
   return token
 }
@@ -72,6 +73,8 @@ async function newWebhookToken(tx: DbOrTx, ctx: ServiceContext): Promise<string>
 export async function renewEmailWebhook(ctx: ServiceContext): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const token = await ctx.db.transaction(async (tx) => {
+    // Locked before it reads: a settings change saved meanwhile is kept (the concurrency pass).
+    await lockProviderSettings(tx, PROVIDER)
     const { settings } = await stored(tx)
     if (settings?.driver !== 'brevo') throw conflict({ key: 'email.errors.webhookBrevoOnly' }, 'Only Brevo reports bounces to a webhook')
     const made = await newWebhookToken(tx, ctx)
@@ -93,9 +96,10 @@ registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured })
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const { smtpPassword, brevoApiKey, ...settings } = parseInput(UpdateEmailSettingsInput, input)
-  const hadToken = !!(await readProviderSecrets(ctx, PROVIDER, [WEBHOOK_SECRET]))[WEBHOOK_SECRET]
   const token = await ctx.db.transaction(async (tx) => {
     await withProviderLock(tx)
+    // Read under the lock: of two saves choosing Brevo at once, only the first makes the address (the concurrency pass).
+    const hadToken = !!(await readProviderSecrets({ db: tx, vault: ctx.vault }, PROVIDER, [WEBHOOK_SECRET]))[WEBHOOK_SECRET]
     const before = await stored(tx)
     const after = {
       smtpPassword: smtpPassword === undefined ? before.secrets.smtpPassword : !!smtpPassword,

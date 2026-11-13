@@ -28,6 +28,7 @@
       "forbidden": "Forbidden",
       "unauthorized": "Unauthorized",
       "conflict": "Conflict",
+      "changedMeanwhile": "Someone else changed this meanwhile. Reload to see their changes.",
       "rateLimited": "Too many requests. Try again later.",
       "serviceUnavailable": "Service unavailable",
       "outsideServiceOpen": "SHADE stopped calling {host} after repeated failures. It tries again in a few minutes.",
@@ -45,6 +46,11 @@
       "systemNotUser": "Core's own work is not a signed-in user",
       "automationNotOwnAccount": "An automation token never acts on its owner's own account",
       "cursorText": "A cursor is the text a list gave"
+    },
+    "changedMeanwhile": {
+      "title": "Someone else changed this meanwhile",
+      "description": "Your changes are not saved, so theirs are not lost. Reload to see it as it is now; what you changed here goes.",
+      "reload": "Reload"
     },
     "time": {
       "justNow": "just now"

@@ -64,3 +64,29 @@ test('adds a webhook address for a plugin\'s event, shows its secret once, and l
   const audit = await (await page.request.get('/api/audit?action=webhooks.create')).json() as { items: unknown[] }
   expect(audit.items.length).toBeGreaterThan(0)
 })
+
+test('refuses a change from a form opened before someone else changed the address, and reloads it (the concurrency pass)', async ({ page }) => {
+  const url = `https://hooks-${Date.now()}.invalid/in`
+  const { endpoint } = await (await page.request.post('/api/webhooks', { data: { url, events: ['lead-probe.lead.received'], description: 'Boekhouding' } })).json() as { endpoint: { id: string, updatedAt: string } }
+  try {
+    await page.goto('/webhooks')
+    await page.getByRole('button', { name: `Change: ${url}` }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Description')).toHaveValue('Boekhouding')
+    // Meanwhile another admin switches the address off.
+    expect((await page.request.put(`/api/webhooks/${endpoint.id}`, { data: { url, events: ['lead-probe.lead.received'], description: 'Boekhouding', enabled: false, baseUpdatedAt: endpoint.updatedAt } })).ok()).toBe(true)
+
+    // This form still has it on: its save would switch it back on. Refused, said, and reloaded.
+    await dialog.getByLabel('Description').fill('Administratie')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    const changed = dialog.getByTestId('webhooks-changed')
+    await expect(changed).toContainText('Someone else changed this meanwhile')
+    expect((await (await page.request.get('/api/webhooks')).json() as { id: string, enabled: boolean }[]).find(item => item.id === endpoint.id)!.enabled).toBe(false)
+    await changed.getByRole('button', { name: 'Reload' }).click()
+    await expect(changed).toHaveCount(0)
+    await expect(dialog.getByLabel('Description')).toHaveValue('Boekhouding')
+    await expect(dialog.getByRole('switch', { name: 'Send events to this address' })).not.toBeChecked()
+  } finally {
+    await page.request.delete(`/api/webhooks/${endpoint.id}`)
+  }
+})

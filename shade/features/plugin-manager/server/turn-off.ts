@@ -122,12 +122,18 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
   const choices = parseInput(TurnOffPluginInput, input)
   const impact = await getPluginImpact(ctx, name)
   if (!impact.enabled) return impact
-  const blocking = impact.guards.filter(guard => guard.level === 'block')
-  if (blocking.length) throw conflict(blocking.map(guard => guard.message).join(' '))
+  const refuseBlocked = (guards: PluginGuard[]) => {
+    const blocking = guards.filter(guard => guard.level === 'block')
+    if (blocking.length) throw conflict(blocking.map(guard => guard.message).join(' '))
+  }
+  refuseBlocked(impact.guards)
 
   // The item pages' paths, while they still exist: the switch's hook carries them to the plugin that redirects.
   const paths = choices.redirectItemsTo ? await itemPagePaths(ctx, pluginNamed(name)) : []
-  await switchPlugin(ctx, name, false, { exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length }, undefined, { redirectItemsTo: choices.redirectItemsTo ?? null, itemPaths: paths })
+  // The guards again, in the switch's transaction under its lock: business that came in since the check above (a
+  // booking made meanwhile) still blocks. Best effort: a plugin's own writes don't wait for the switch.
+  const guardAgain = async (tx: DbOrTx) => refuseBlocked(await guardsOf(Object.create(ctx, { db: { value: tx } }) as ServiceContext, pluginNamed(name)))
+  await switchPlugin(ctx, name, false, { exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length }, guardAgain, { redirectItemsTo: choices.redirectItemsTo ?? null, itemPaths: paths })
   await notifyAdmins(ctx, name, { redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
   return getPluginImpact(ctx, name)
 }
@@ -232,7 +238,6 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   if (plugin.sandbox) throw conflict({ key: 'pluginManager.errors.untrustedRemove', params: { plugin: name } }, `"${name}" is an untrusted plugin: remove it instead`)
   if (confirm !== name) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
-  const backup = await collectPluginData(ctx, plugin)
   return inTransaction(ctx, async (txCtx) => {
     const tx = txCtx.db
     await advisoryLock(tx, 'plugins')
@@ -242,6 +247,8 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     // Plugins that build on it (decision 0009) would lose what they use: they go first.
     const dependents = enabledDependents(name, new Map(rows.map(candidate => [candidate.name, candidate])))
     if (dependents.length) throw conflict({ key: 'pluginManager.errors.neededBy', params: { plugins: dependents.map(other => `"${other}"`).join(', '), plugin: name } }, `${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
+    // Read under the lock, in the transaction that deletes: nothing written before the switch was held is left out.
+    const backup = await collectPluginData(txCtx, plugin)
     const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: teamMemberIdOf(ctx) }).returning()
     // The plugin's own clean-up (decision 0007), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(txCtx)

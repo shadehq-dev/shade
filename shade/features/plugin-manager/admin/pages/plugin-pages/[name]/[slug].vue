@@ -21,28 +21,43 @@ useSeoMeta({ title: () => text(page.value?.title) })
 
 const fields = computed(() => (page.value?.fields ?? []) as unknown as FieldDescriptor[])
 // The draft, and the question before leaving with changes that are not saved (frontend plan step 5).
-const { state: values, markSaved } = useSettingsForm<Record<string, unknown>>(() => page.value?.values ?? {})
+const { state: values, markSaved, reset } = useSettingsForm<Record<string, unknown>>(() => page.value?.values ?? {})
 const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
+/** Someone else saved this page since it was loaded (the concurrency pass): saving waits for a reload. */
+const changedMeanwhile = ref(false)
 provideFieldContext(issues, values)
 
 async function save() {
+  if (changedMeanwhile.value) return
   saving.value = true
   issues.value = []
   try {
     // A copy: what is typed while the save runs is not what was sent.
     const sent = JSON.parse(JSON.stringify(values.value)) as Record<string, unknown>
-    const stored = await $fetch<UntrustedPluginPage>(path.value, { method: 'PUT', body: { values: sent } })
+    const stored = await $fetch<UntrustedPluginPage>(path.value, { method: 'PUT', body: { values: sent, baseUpdatedAt: page.value?.updatedAt } })
     markSaved(sent)
     page.value = stored
     toast.add({ title: t('pluginManager.untrusted.page.saved'), color: 'success' })
   } catch (error) {
+    if (isChangedMeanwhile(error)) {
+      changedMeanwhile.value = true
+      return
+    }
     const api = apiErrorOf(error)
     if (api?.issues?.length) issues.value = [...api.issues]
     toast.add({ title: t('pluginManager.untrusted.page.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
+}
+
+/** Loads what was saved meanwhile; what was typed here goes. */
+async function reload() {
+  await refresh()
+  await nextTick()
+  reset()
+  changedMeanwhile.value = false
 }
 </script>
 
@@ -78,11 +93,13 @@ async function save() {
           :model-value="values[field.name]"
           @update:model-value="values = { ...values, [field.name]: $event }"
         />
+        <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="plugin-page-changed" @reload="reload" />
         <UButton
           type="submit"
           class="self-start"
           :label="t('pluginManager.untrusted.page.save')"
           :loading="saving"
+          :disabled="changedMeanwhile"
         />
       </form>
     </template>

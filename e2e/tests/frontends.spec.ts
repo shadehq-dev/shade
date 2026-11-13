@@ -43,3 +43,28 @@ test('lists another frontend whose visitors may use the visitor routes', async (
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(card.getByText(origin)).toHaveCount(0)
 })
+
+test('refuses a change from a form opened before someone else changed the frontend, and reloads it (the concurrency pass)', async ({ page }) => {
+  const stamp = Date.now()
+  const origin = `https://stale-${stamp}.example.test`
+  const created = await (await page.request.post('/api/frontends', { data: { name: `Stale ${stamp}`, address: origin } })).json() as { id: string, updatedAt: string }
+  try {
+    await page.goto('/settings')
+    const card = page.getByTestId('frontends')
+    await card.getByRole('button', { name: `Change Stale ${stamp}` }).click()
+    await expect(card.getByRole('textbox', { name: 'Name' })).toHaveValue(`Stale ${stamp}`)
+    // Meanwhile another admin renames it.
+    expect((await page.request.put(`/api/frontends/${created.id}`, { data: { name: `Renamed ${stamp}`, address: origin, baseUpdatedAt: created.updatedAt } })).ok()).toBe(true)
+
+    await card.getByLabel('Build hook').fill('https://deploy.example.test/hook')
+    await card.getByRole('button', { name: 'Save' }).click()
+    const changed = card.getByTestId('frontends-changed')
+    await expect(changed).toContainText('Someone else changed this meanwhile')
+    await changed.getByRole('button', { name: 'Reload' }).click()
+    await expect(changed).toHaveCount(0)
+    await expect(card.getByRole('textbox', { name: 'Name' })).toHaveValue(`Renamed ${stamp}`)
+    await expect(card.getByLabel('Build hook')).toHaveValue('')
+  } finally {
+    await page.request.delete(`/api/frontends/${created.id}`)
+  }
+})

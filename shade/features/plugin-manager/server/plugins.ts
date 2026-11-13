@@ -5,7 +5,7 @@ import type * as z from 'zod'
 import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, forbidden, fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import { capabilityRefusal, settingsOfCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
@@ -110,7 +110,8 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
           fields: plugin.settings.fields,
           // What applies, as the plugin reads it: a setting never saved shows its default, not an empty field.
           values: Object.fromEntries(Object.entries(withDefaults(plugin, row?.settings ?? {})).filter(([name]) => !secrets.has(name))),
-          secrets: Object.fromEntries([...secrets].map(name => [name, !!row?.secrets[name]]))
+          secrets: Object.fromEntries([...secrets].map(name => [name, !!row?.secrets[name]])),
+          updatedAt: row ? row.updatedAt.toISOString() : null
         }
       : null,
     trust: pluginTrustView(plugin, trust, approvers),
@@ -258,11 +259,13 @@ async function holdsData(db: DbOrTx, plugin: ShadePlugin): Promise<boolean> {
  *   complete: VALIDATION when a required setting would become empty.
  * - Secrets (`settings.secrets`): a string replaces the stored value (sealed with `ctx.vault`), `null` clears it,
  *   leaving it out keeps it. Audit `plugins.settings` names the changed settings, never their values.
+ * - CONFLICT (`common.errors.changedMeanwhile`) when `baseUpdatedAt` is sent and the row was saved since: the form
+ *   sends every value, and would put back what someone else changed meanwhile.
  * - Then the hook `onPluginSettings` tells the plugins that are on which settings changed.
  */
 export async function updatePluginSettings(ctx: ServiceContext, name: string, input: z.input<typeof UpdatePluginSettingsInput>): Promise<PluginInfo> {
   assertCan(ctx.actor, 'plugins.manage')
-  const { values } = parseInput(UpdatePluginSettingsInput, input)
+  const { values, baseUpdatedAt } = parseInput(UpdatePluginSettingsInput, input)
   const plugin = pluginNamed(name)
   if (!plugin.settings) throw conflict({ key: 'pluginManager.errors.noSettings', params: { plugin: name } }, `"${name}" has no settings`)
   const secrets = secretNames(plugin)
@@ -281,6 +284,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
   const saved = await ctx.db.transaction(async (tx) => {
     await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(pluginsTable).where(eq(pluginsTable.name, name))
+    assertUnchangedSince(baseUpdatedAt, row?.updatedAt ?? null)
     const sealed = new Map(Object.entries(row?.secrets ?? {}))
     const changedSecrets: string[] = []
     for (const [key, value] of Object.entries(checkedSecrets.data)) {

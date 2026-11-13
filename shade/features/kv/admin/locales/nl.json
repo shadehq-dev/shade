@@ -8,6 +8,7 @@
       "noAccount": "Geen gebruikersaccount heeft deze id",
       "userAlready": "Deze kv is al van een gebruiker",
       "pluginsOwn": "kv is van een plugin zelf: gebruik de context die SHADE de code van de plugin gaf",
+      "changed": "De waarde van \"{key}\" is gewijzigd sinds hij werd gelezen: lees hem opnieuw en doe de wijziging nog eens",
       "ttl": "ttlMs is een geheel aantal milliseconden, van 1000 (een seconde) tot 366 dagen"
     }
   }
