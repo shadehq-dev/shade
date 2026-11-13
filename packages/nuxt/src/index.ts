@@ -10,6 +10,8 @@ import { cacheHeaders, type RenderResult } from '@shadestack/render'
  *   result)` in the server route for a page that is the visitor's own.
  * - `deferServerIslands(result)` in the server route of a static page: its server islands filled per visitor from the
  *   island route the module adds.
+ * - The preview route: `readPreview` and `shadePreviewHeaders(event)` in the server route that reads the draft; the
+ *   module gives the page its policy and adds the rebuild route for SHADE's build hook (`POST /shade-rebuild`).
  * - Everything of `@shadestack/client`, and of `@shadestack/client/render` the site client (`createSiteClient`),
  *   `slugOfSegments`, `hasMainHeading` and the theme as CSS: with the website plugin, put `themeToCss(site.theme)`
  *   in the app's head; without it the site has no theme from SHADE and styles itself.
@@ -18,6 +20,10 @@ export * from '@shadestack/client'
 export { createSiteClient, fontFacesCss, hasMainHeading, slugOfSegments, themeToCss } from '@shadestack/client/render'
 export type { PublishedLayout, PublishedPage, PublishedTheme, SiteClient, SiteData } from '@shadestack/client/render'
 export { ShadeClientIsland, shadeHead, ShadeTree } from './tree.ts'
+export { shadePreviewHeaders } from './preview.ts'
+export type { PreviewResponseEvent } from './preview.ts'
+export { PREVIEW_MESSAGES, readPreview } from '@shadestack/client/preview'
+export type { PreviewRead } from '@shadestack/client/preview'
 export type { CodeComponents, ShadeHeadInput } from './tree.ts'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'

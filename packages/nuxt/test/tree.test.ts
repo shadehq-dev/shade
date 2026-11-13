@@ -15,6 +15,7 @@ vi.mock('@nuxt/kit', () => ({
   addComponent: vi.fn(),
   addPlugin: vi.fn(),
   addServerHandler: vi.fn(),
+  addServerPlugin: vi.fn(),
   createResolver: () => ({ resolve: (path: string) => path }),
   defineNuxtModule: (definition: unknown) => definition
 }))

@@ -19,7 +19,8 @@
     ".": {
       "svelte": "./src/index.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./preview": "./src/preview.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

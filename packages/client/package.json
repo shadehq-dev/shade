@@ -17,6 +17,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./canvas": "./src/canvas.ts",
+    "./content-security": "./src/content-security.ts",
+    "./preview": "./src/preview.ts",
+    "./rebuild": "./src/rebuild.ts",
     "./render": "./src/render.ts",
     "./user": "./src/user.ts"
   },
