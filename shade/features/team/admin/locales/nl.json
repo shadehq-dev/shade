@@ -220,6 +220,7 @@
       "addPasskey": "Passkey toevoegen",
       "passkeyAdded": "Passkey toegevoegd",
       "passkeyAddFailed": "Passkey toevoegen is niet gelukt",
+      "passkeyAddFailedHelp": "Je browser of beveiligingssleutel hield het tegen, of het duurde te lang. Probeer het opnieuw.",
       "removePasskey": "Passkey verwijderen",
       "removePasskeyTitle": "\"{name}\" verwijderen?",
       "removePasskeyDescription": "Je kunt er daarna niet meer mee inloggen.",

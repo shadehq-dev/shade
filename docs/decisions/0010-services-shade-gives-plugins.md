@@ -99,7 +99,9 @@ them services), and a plugin calls one small interface.
      whole purchase is tested end to end.
    - A plugin's `payments.onStatus` runs for every status it has not handled yet (`handled_status`), as the plugin
      itself (`asPlugin`, [0008](0008-one-capabilities-declaration.md)), also for statuses that came in while it
-     was off. Throwing answers 500, so the provider retries.
+     was off. Throwing answers 500, so the provider retries. A refund the provider reports that SHADE did not record
+     (made in the provider's dashboard) clears `handled_status`, so the plugin hears the payment again with its new
+     `refundedCents` (13 November 2026); a handler is idempotent for a status it heard before.
    - `refundPayment` refunds at most what is left, records refunds made at the same moment, and never refunds twice.
    - A Payments screen with the key and the payments taken (`settings.update`). The key stays while a plugin that takes
      payments is on.

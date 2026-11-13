@@ -30,6 +30,28 @@ describe('useSettingsForm', () => {
     expect(dirty.value).toBe(false)
   })
 
+  it('takes over what the server stored for what was sent, so a normalised save leaves nothing unsaved', async () => {
+    const { useSettingsForm } = await import('../../../app/composables/useSettingsForm.ts')
+    const saved = ref({ name: 'Old', city: 'Utrecht' })
+    const { state, dirty, markSaved } = useSettingsForm(saved)
+    state.value.name = ' New '
+    const sent = { name: state.value.name }
+    // Typed in `city` while the save runs.
+    state.value.city = 'Delft'
+    markSaved(sent)
+    saved.value = { name: 'New', city: 'Utrecht' }
+    await nextTick()
+    expect(state.value).toEqual({ name: 'New', city: 'Delft' })
+    // A later load compares with that load again, not with what was sent.
+    state.value.city = 'Utrecht'
+    state.value.name = ' New '
+    saved.value = { name: 'New', city: 'Utrecht' }
+    await nextTick()
+    expect(state.value.name).toBe(' New ')
+    state.value.name = 'New'
+    expect(dirty.value).toBe(false)
+  })
+
   it('puts what was saved back with reset, and compares later loads with it', async () => {
     const { useSettingsForm } = await import('../../../app/composables/useSettingsForm.ts')
     const saved = ref({ name: 'Old' })

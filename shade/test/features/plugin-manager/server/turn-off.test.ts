@@ -6,7 +6,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/plugins.ts'
+import { refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -18,7 +18,18 @@ import { trace } from '../../../../kernel/trace.ts'
  */
 
 const heard: { by: string, payload: unknown }[] = []
-const listening = (name: string) => definePlugin({ name, version: '1.0.0', description: 'Test only', hooks: { onPluginSwitch: async (_ctx, payload) => void heard.push({ by: name, payload }) } })
+/** What `onPluginSettings` told. */
+const settingsHeard: { by: string, payload: unknown }[] = []
+const listening = (name: string) => definePlugin({
+  name,
+  version: '1.0.0',
+  description: 'Test only',
+  settings: { fields: [{ kind: 'number', name: 'hours', label: 'Hours', min: 0, max: 168, defaultValue: 24 }, { kind: 'text', name: 'note', label: 'Note', maxLength: 50 }] },
+  hooks: {
+    onPluginSwitch: async (_ctx, payload) => void heard.push({ by: name, payload }),
+    onPluginSettings: async (_ctx, payload) => void settingsHeard.push({ by: name, payload })
+  }
+})
 const shop = listening('shop')
 const listener = listening('listener')
 
@@ -61,5 +72,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
     await turnOffPlugin(admin(), 'shop', { redirectItemsTo: '/winkel' })
     // No item pages without a plugin that gives them addresses; the target still goes along.
     expect(heard).toEqual([{ by: 'listener', payload: { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: [] } }])
+  })
+
+  it('tells the plugins that are on which settings of a plugin changed, after the save, and nothing for a save that changes none', async () => {
+    await setPluginEnabled(admin(), 'shop', { enabled: true })
+    await setPluginEnabled(admin(), 'listener', { enabled: true })
+    settingsHeard.length = 0
+    await updatePluginSettings(admin(), 'shop', { values: { hours: 2 } })
+    expect(settingsHeard).toEqual([{ by: 'shop', payload: { plugin: 'shop', changed: ['hours'] } }, { by: 'listener', payload: { plugin: 'shop', changed: ['hours'] } }])
+    settingsHeard.length = 0
+    await updatePluginSettings(admin(), 'shop', { values: { hours: 2 } })
+    expect(settingsHeard).toEqual([])
   })
 })

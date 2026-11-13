@@ -22,6 +22,8 @@ test('changes your own name, and your email once the new address confirms it', a
   await page.getByRole('button', { name: 'Save name' }).click()
   await expect(page.getByText('Name saved').first()).toBeVisible()
   expect((await (await page.request.get('/api/auth/me')).json()).name).toBe('Self Renamed')
+  // The user menu shows the new name without a reload.
+  await expect(page.getByRole('button', { name: 'Self Renamed' })).toBeVisible()
 
   // A wrong password is refused next to the field; the right one sends the link.
   await page.getByLabel('New email address').fill(`self-new-${stamp}@shade.test`)

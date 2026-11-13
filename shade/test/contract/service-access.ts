@@ -328,6 +328,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   enqueueJob: open(`${PLUGIN_CONTEXT}; it checks the plugin's queue capability first, and writes only the plugin's own declared jobs (decision 0003 point 8)`),
   cancelPluginJob: open(`${PLUGIN_CONTEXT}; it checks the plugin's queue capability first, and reaches only the plugin's own jobs (decision 0003 point 8)`),
   getPaymentById: open(`${PLUGIN_CONTEXT}; it checks the plugin's payments capability first, and reaches only its own payments (decision 0010 point 6)`),
+  getPaymentsByIds: open(`${PLUGIN_CONTEXT}; it checks the plugin's payments capability first, and reaches only its own payments (decision 0010 point 6)`),
   sendDueNotifications: checks(),
   readPreviewToken: open(PLUGIN_CONTEXT),
   recordError: open('the error log\'s capture points (decision 0019): records, never shows'),

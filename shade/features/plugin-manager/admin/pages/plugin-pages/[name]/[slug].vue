@@ -21,7 +21,7 @@ useSeoMeta({ title: () => text(page.value?.title) })
 
 const fields = computed(() => (page.value?.fields ?? []) as unknown as FieldDescriptor[])
 // The draft, and the question before leaving with changes that are not saved (frontend plan step 5).
-const { state: values } = useSettingsForm<Record<string, unknown>>(() => page.value?.values ?? {})
+const { state: values, markSaved } = useSettingsForm<Record<string, unknown>>(() => page.value?.values ?? {})
 const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 provideFieldContext(issues, values)
@@ -30,7 +30,11 @@ async function save() {
   saving.value = true
   issues.value = []
   try {
-    page.value = await $fetch<UntrustedPluginPage>(path.value, { method: 'PUT', body: { values: values.value } })
+    // A copy: what is typed while the save runs is not what was sent.
+    const sent = JSON.parse(JSON.stringify(values.value)) as Record<string, unknown>
+    const stored = await $fetch<UntrustedPluginPage>(path.value, { method: 'PUT', body: { values: sent } })
+    markSaved(sent)
+    page.value = stored
     toast.add({ title: t('pluginManager.untrusted.page.saved'), color: 'success' })
   } catch (error) {
     const api = apiErrorOf(error)

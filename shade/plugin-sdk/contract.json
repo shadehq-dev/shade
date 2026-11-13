@@ -225,6 +225,7 @@
       "getEntryVersion": { "since": "0.1.0", "kind": "value" },
       "getMedia": { "since": "0.1.0", "kind": "value" },
       "getPaymentById": { "since": "0.1.0", "kind": "value" },
+      "getPaymentsByIds": { "since": "0.1.0", "kind": "value" },
       "getPluginSettings": { "since": "0.1.0", "kind": "value" },
       "getPublicEntry": { "since": "0.1.0", "kind": "value" },
       "getPublicMediaById": { "since": "0.1.0", "kind": "value" },
@@ -412,6 +413,7 @@
       "indexSearch": { "since": "0.1.0", "kind": "value" },
       "runProcessOnce": { "since": "0.1.0", "kind": "value" },
       "sendDueNotifications": { "since": "0.1.0", "kind": "value" },
+      "runQueuedJobs": { "since": "0.1.0", "kind": "value" },
       "setCustomRoles": { "since": "0.1.0", "kind": "value" },
       "setPluginEnabled": { "since": "0.1.0", "kind": "value" },
       "setPluginSwitch": { "since": "0.1.0", "kind": "value" },
@@ -679,7 +681,12 @@
         "Usage limits per instance (decision 0002 point 17, 11 November 2026): an operator may cap storage, the database, entries, team members, users, emails a day, queued jobs and API requests in the server's environment. `SendEmailResult` gains `limited`: true when the instance is over its emails-per-day limit and the mail was logged as `limited` and not sent (mail with a link always goes); it never throws for that. A planned `notify` over the limit ends as `skipped` with the error `limited`, and an untrusted plugin's `email.toAdmins` says `limited` too. Queueing a job (`enqueueJob`) past the queued-jobs limit, uploading past the storage limit and creating entries past the entries limit are refused with CONFLICT and the key `limits.errors.<limit>`; nothing is ever deleted.",
         "A published entry always has its published version, kept by the database (state machines audit, 12 November 2026): `publishedVersionCheck(table, status, publishedVersionId)` in the server entry, which `shade-plugin collections` now writes on every collection table with drafts. Regenerate a plugin's collections and run `pnpm db:generate` to add it.",
         "Plugin roles (13 November 2026): `permissions.roles` declares a plugin's team roles by short name (`PluginTeamRole`: `label`, `description`, `required`, `actions`, `manages`), kept as custom roles under `<plugin>.<role>` and given to editors on the Team screen. They name only the plugin's own actions and roles; anything else is refused at load. A holder of a role with `manages` manages those members on the Team screen. Declare `capabilities: { teamRoles: {} }`: the consent lists each role, and an update that adds to one asks again. No SDK service yet: `inviteTeamMember` may come later.",
-        "A collection's `indexes` take `where` (state machines audit, 12 November 2026): `{ fields: ['kind'], unique: true, where: { default: true } }` is a partial unique index over the rows whose top-level scalar fields hold those values (`<table>_kind_when_default_unique`), so the database holds a rule such as one default per kind. Regenerate with `shade-plugin collections` and run `pnpm db:generate`."
+        "A collection's `indexes` take `where` (state machines audit, 12 November 2026): `{ fields: ['kind'], unique: true, where: { default: true } }` is a partial unique index over the rows whose top-level scalar fields hold those values (`<table>_kind_when_default_unique`), so the database holds a rule such as one default per kind. Regenerate with `shade-plugin collections` and run `pnpm db:generate`.",
+        "A settings form says what it sent (codebase review, 13 November 2026): `useSettingsForm` also gives `markSaved(sent)`. Call it with a copy of what a save sent, after the save succeeds and before the settings are loaded again; that load then takes over what the server stored for those parts (a trimmed or defaulted value), so the form is not left with unsaved changes.",
+        "Several payments at once (codebase review, 13 November 2026): `getPaymentsByIds(ctx, ids)` in the server entry gives the calling plugin's own payments among `ids` in one query, for a list of orders; another plugin's and unknown ids are left out.",
+        "Jobs in a plugin's tests (codebase review, 13 November 2026): the testing entry's `runQueuedJobs(ctx, attempt?, now?)` runs every queued job that is due, one try each, as the worker does (core's and the loaded plugins'), and gives the queues it ran. A plugin that queues work with `enqueueJob` runs it in its tests with this.",
+        "Refunds made at the payment provider (codebase review, 13 November 2026): `payments.onStatus` also runs when the provider reports a refund SHADE did not make (one made in Mollie's dashboard), with the same status and the new `refundedCents`; a handler failing there gets it again on the next webhook or switch-on. Handlers compare `refundedCents` with what they recorded, so a repeat never counts twice.",
+        "A plugin's settings saved (codebase review, 13 November 2026): the hook `onPluginSettings` (`{ plugin, changed }`, the names of the settings that changed, a secret's too, never a value) runs after the Plugins page saves a plugin's settings, for every plugin that is on. The testing entry's `testInstance` also gives `hooks`, the loaded plugins' hooks, for a test whose change should run them (`ctx('admin', { extra: { hooks } })`); `ctx` alone still runs none."
       ]
     }
   }

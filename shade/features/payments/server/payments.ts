@@ -239,7 +239,8 @@ const canMovePayment = (from: PaymentStatus, to: PaymentStatus): boolean => PAYM
  * A provider's webhook. The request only names a payment: its state is fetched from the provider. Unknown
  * payments are ignored (nothing is revealed). VALIDATION for a request that names no payment.
  * - A paid amount or currency that differs from what was asked counts as failed.
- * - Refunds Mollie reports that are not recorded yet (the update after a refund was lost) are taken over.
+ * - Refunds Mollie reports that are not recorded yet (one made in Mollie's dashboard, or the update after a refund
+ *   was lost) are taken over, and the plugin hears the payment again with its new `refundedCents`.
  * - The plugin's `onStatus` runs for every status it has not handled yet; when it throws, so does this (the
  *   provider retries the webhook later and the plugin gets another go). Nobody signed in started it: the handler acts
  *   as the plugin itself, with only what its `uses` lists (decision 0008).
@@ -260,7 +261,14 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
     const status = canMovePayment(row.status as PaymentStatus, reported) ? reported : row.status as PaymentStatus
     const refunded = Math.max(row.refundedCents, Math.min(remote.refundedCents ?? 0, row.amountCents))
     const [changed] = await tx.update(paymentsTable)
-      .set({ status, refundedCents: refunded, ...(status === 'paid' && !row.paidAt ? { paidAt: new Date() } : {}) })
+      .set({
+        status,
+        refundedCents: refunded,
+        ...(status === 'paid' && !row.paidAt ? { paidAt: new Date() } : {}),
+        // A refund made at the provider (its dashboard) that SHADE did not know: the plugin is told the payment again,
+        // as a status not handled yet, so a failing handler gets it again too (the next webhook, or the switch-on).
+        ...(refunded > row.refundedCents ? { handledStatus: null } : {})
+      })
       .where(eq(paymentsTable.id, row.id))
       .returning()
     if (mismatch) log.warn(`${row.id}: paid ${remote.amountCents} ${remote.currency}, expected ${row.amountCents} ${row.currency}; marked failed`)
@@ -339,6 +347,15 @@ export async function getPaymentById(ctx: ServiceContext, id: string): Promise<P
   const [row] = key ? await ctx.db.select().from(paymentsTable).where(and(eq(paymentsTable.id, key), eq(paymentsTable.source, source))) : []
   if (!row) throw notFound({ key: 'payments.errors.notFound' }, 'Payment not found')
   return toPayment(row)
+}
+
+/** Several of the calling plugin's payments in one query (a list of orders), in no set order. Another plugin's, an unknown id and one that is no uuid are left out. */
+export async function getPaymentsByIds(ctx: ServiceContext, ids: readonly string[]): Promise<Payment[]> {
+  const source = await callingPlugin(ctx)
+  const keys = [...new Set(ids.map(id => normalizeUuid(id)).filter((key): key is string => !!key))]
+  if (!keys.length) return []
+  const rows = await ctx.db.select().from(paymentsTable).where(and(inArray(paymentsTable.id, keys), eq(paymentsTable.source, source)))
+  return rows.map(toPayment)
 }
 
 /**

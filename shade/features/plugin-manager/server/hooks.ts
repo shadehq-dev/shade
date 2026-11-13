@@ -10,6 +10,12 @@ declare module '../../../kernel/hooks' {
      * counted; the website plugin's redirects follow them, and remove them when it is switched on again.
      */
     onPluginSwitch: { plugin: string, enabled: boolean, redirectItemsTo: string | null, itemPaths: string[] }
+    /**
+     * A plugin's settings were saved on the Plugins page, after the save: the names of the settings that changed (a
+     * secret's name too, never a value). Every plugin that is on hears it; a plugin follows its own (the appointments
+     * plugin moves its planned reminders when their hours change).
+     */
+    onPluginSettings: { plugin: string, changed: string[] }
   }
 }
 
