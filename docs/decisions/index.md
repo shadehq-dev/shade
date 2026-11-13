@@ -56,8 +56,6 @@ names keep the words they were written with.
 | [0020](0020-releases-licence-and-names.md) | Releases, docs, licence and names | Accepted |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Accepted |
-| [0039](0039-the-frontend-kit-in-its-own-repository.md) | The frontend kit in its own repository | Accepted |
-| [0042](0042-purging-caches-on-publish.md) | Purging frontends' HTTP caches on publish | Accepted |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
@@ -107,8 +105,10 @@ points as sub-points (0035 point 4 is now 0003 point 9.4). Their numbers are not
 | 0036 | Full-text search in Postgres | [0005](0005-collections-fields-languages-and-media.md) point 12 |
 | 0037 | Our own S3 client | [0005](0005-collections-fields-languages-and-media.md) point 13 |
 | 0038 | Dashboard modules | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 22 |
+| 0039 | The frontend kit in its own repository | [0020](0020-releases-licence-and-names.md) point 5 |
 | 0040 | Downloading a backup from the admin | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10 |
 | 0041 | Maintenance mode | [0002](0002-an-instance-anywhere-docker-runs.md) point 16 |
+| 0042 | Purging frontends' HTTP caches on publish | [0017](0017-frontends-and-the-rendering-core.md) point 11 |
 | 0043 | Bounces and complaints for SHADE's email | [0010](0010-services-shade-gives-plugins.md) point 29 |
 | 0044 | Exporting an instance, and importing from WordPress | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11 |
 | 0045 | Usage limits per instance | [0002](0002-an-instance-anywhere-docker-runs.md) point 17 |

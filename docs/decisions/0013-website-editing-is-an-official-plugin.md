@@ -1,10 +1,11 @@
 # 0013 — Website editing is an official plugin
 
-**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old
-records 0059 (website editing as a plugin, with its "since then" note on read-model prefixes), old 0047 (points 1–2, the
-Preview address and the reasoning on preview and deploys), old 0021 (posts and item pages), old 0008 (the layout), old
-0042 section 1 (the own-site switch), old 0043 point 3, old 0012's redirect notes, old 0018's built part (custom CSS,
-since removed), old 0049's amendment and old 0044 point 9 as it bears on `website`.
+**Status: Accepted** (21 October 2026). Built, except publishing the plugin's package to npm, which waits for the
+release job, and its server entry for the WordPress importer (both point 20). Consolidates the old records 0059
+(website editing as a plugin, with its "since then" note on read-model prefixes), old 0047 (points 1–2, the Preview
+address and the reasoning on preview and deploys), old 0021 (posts and item pages), old 0008 (the layout), old 0042
+section 1 (the own-site switch), old 0043 point 3, old 0012's redirect notes, old 0018's built part (custom CSS, since
+removed), old 0049's amendment and old 0044 point 9 as it bears on `website`.
 
 ## Context
 SHADE runs underneath client systems ([0001](0001-what-shade-is.md)). It started as a website editor, and the website
@@ -16,9 +17,10 @@ blocks, layout, theme, redirects, preview and forms in core and only moved SHADE
 The cleanup that followed gave core front doors for references and paths ([0004](0004-the-code-and-the-api.md)), let
 plugins add manifest parts and act as themselves ([0008](0008-one-capabilities-declaration.md),
 [0009](0009-the-sdk-contract-and-where-plugins-appear.md)), keep collections with tables of their own and promise their
-names, and made core store node trees ([0014](0014-pages-are-a-typed-node-tree.md)). What old 0047 found threaded
-through became a handful of named dependencies, and website editing moved into a plugin (old 0059, built and accepted on
-20 October 2026). Nothing was live: no instance stored pages, so the tables moved without a migration per instance.
+names, and let core keep node trees in fields a plugin checks ([0014](0014-pages-are-a-typed-node-tree.md)). What
+old 0047 found threaded through became a handful of named dependencies, and website editing moved into a plugin (old
+0059, built and accepted on 20 October 2026). Nothing was live: no instance stored pages, so the tables moved
+without a migration per instance.
 
 The block editor was then replaced by a visual editor over the real frontend (the website editor plan, track C, C1 to
 C9): pages are trees of HTML elements and components, not lists of blocks.
@@ -49,9 +51,9 @@ What changed from the old records:
   `editor` role and the visual editor); user accounts (was visitor accounts); the plugin's builds (were its deploys).
 - **Forms** (Dimitri, 21 October 2026): core keeps only the forms intake; a forms plugin owns the form builder; this
   plugin only places a form on a page ([0010](0010-services-shade-gives-plugins.md)).
-- The editor's own decisions (C1, C5, C6) were reserved as old numbers old 0066–old 0068. Under the new numbering each
-  got the next free number when it was decided: C1 is [0021](0021-editing-over-the-real-frontend.md), C6 is
-  [0022](0022-what-each-editor-role-may-change.md); C5 was recorded in the records it changed.
+- The editor's own decisions (C1, C5, C6) were reserved as old 0066 to old 0068. C1 is
+  [0021](0021-editing-over-the-real-frontend.md), C6 is [0022](0022-what-each-editor-role-may-change.md); C5 was
+  recorded in the records it changed.
 
 ## Decision
 1. **Website editing is the official plugin `website`**, in its own repository `shadehq-dev/shade-plugin-website`, in
@@ -62,8 +64,8 @@ What changed from the old records:
    - pages (`website-pages`): title, slug, SEO, the content as a json field the plugin checks (`website:tree`)
      ([0014](0014-pages-are-a-typed-node-tree.md)), the header and footer it shows (`layout`), and item template
      settings (`templateFor`, `itemPath`); built in the visual editor;
-   - headers and footers (`website-parts`): title, kind, whether it is the default, and the content as a json field the plugin checks (`website:tree`)
-     (point 3);
+   - headers and footers (`website-parts`): title, kind, whether it is the default, and the content as a json field
+     the plugin checks (`website:tree`) (point 3);
    - navigation (`website-navigation`) and footer (`website-footer`), singletons: the content the header and footer
      show;
    - posts (`website-posts`): title, slug, date, summary, image, text and SEO (title, description, hidden from search
@@ -107,8 +109,8 @@ What changed from the old records:
      `_server-islands` (`RESERVED_SLUGS` in `plugins/website/server/pages.ts`; old 0016). The account is pages of the
      site, built from the account starters (point 13).
    - A template's tree binds to the item it is shown for: its `entry` is the item, typed as its collection's data source
-     types an item (its fields, `id` and `path`: the plugin's `treeTypes(fields, itemSource)`), checked when it is saved and
-     published. A loop inside it binds to its own items.
+     types an item (its fields, `id` and `path`: the plugin's `treeTypes(fields, itemSource)`), checked when it is
+     saved and published. A loop inside it binds to its own items.
    - The read model builds an item page from the template with the item's values (`PublishedPage.entry`), and lists
      item pages with the pages, so the site's routes, sitemap and search need nothing new. Its SEO comes from the item:
      its SEO group if it has one, else its title, first long text (as the description) and first image.
@@ -243,8 +245,8 @@ What changed from the old records:
       requirement (Dimitri, 7 November 2026): it bundles the builders it uses, and without the website plugin installed
       its components are simply not registered while its own features (bookings, the shop) still work; a site without
       the website plugin shows the plugin's data, read as JSON, in a component its developer builds.
-    - **Raw HTML embeds** are a permission of their own, `website.embeds.manage` (held to by the pages' and parts' content check);
-      anyone else saves a page or component with its embeds unchanged.
+    - **Raw HTML embeds** are a permission of their own, `website.embeds.manage` (held to by the pages' and parts'
+      content check); anyone else saves a page or component with its embeds unchanged.
 14. **What core keeps**, for any collection and any plugin:
     - the json field, whose check the plugin keeping the site brings ([0014](0014-pages-are-a-typed-node-tree.md)
       point 8); the forms intake
@@ -316,11 +318,14 @@ What changed from the old records:
     `layout`, `theme`, `redirects` or `deploys`, and any import of one. `scripts/plugin-names.mjs` knows `website`;
     because it is an everyday word (Open Graph's `og:type`, "the website" in a sentence), it is flagged only as the
     plugin names itself: its namespaces (`website-…`, `website_…`, `website.…`) and its folder (`plugins/website`).
-17. **The SDK keeps its promise** ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). The names that went with
-    the website (`createRedirect`, `getPublicPage`, `listPublicPages`, `listPublicRedirects` in
-    `@shadestack/plugin-sdk/testing`) stay, deprecated, and read the route of whichever plugin that is on serves it. The
-    plugins' page hooks (`onPageSave`, `onPublish`, …) went with the pages part (a release note says so); an untrusted
-    plugin's page hooks hear the entries of collections with an address (`linkable`).
+17. **The SDK says what went** ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). The testing entry's names
+    that went with the website (`createRedirect`, `getPublicPage`, `listPublicPages`, `listPublicRedirects`) were
+    removed before 0.1.0, with a release note in `plugin-sdk/contract.json`: a plugin's tests read the website's read
+    models with `readPluginModel(ctx, '/website/pages')` (`/website/pages/by-slug`, `/website/redirects`) and add a
+    redirect through the website plugin's own service or route. Core's page hooks (`onPageSave`, `onPublish`, …) went
+    with the pages part (a release note says so): a plugin listens to `onEntrySave`, `onEntryPublish`,
+    `onEntryUnpublish` and `onEntryDelete` for the pages' collection; an untrusted plugin's page hooks hear the entries
+    of collections with an address (`linkable`).
 18. **Tests.** Core's suite runs without the plugin, on the `entry-probe` fixture's collections (a collection with a
     tree, a slug, a singleton and item pages, and an address source). `shade-site`'s browser tests and the plugins'
     site tests install the plugin first (`siteE2eConfig(…, { plugins })`, `pluginSiteE2eConfig(…, { plugins })`),
@@ -331,7 +336,6 @@ What changed from the old records:
     was no copy and no way back besides the backup taken before an update. This is the one-time exception to "releases
     only add" that [0002](0002-an-instance-anywhere-docker-runs.md) records. Once instances are live, moving tables
     between owners needs its own answer.
-
 20. **The plugin's package is a published API** (Dimitri, 7 November 2026): `@shadestack/plugin-website`, with its
     own version line, as the framework adapters have ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)
     point 7): `versioning: 'own'` in its `package.json`, a `## <version>` section per release in its `CHANGELOG.md`
@@ -344,9 +348,15 @@ What changed from the old records:
       `VISITOR_EXPRESSION_TYPE`). In the plugin SDK (its `build` entry and shared field types) until 7 November 2026.
     - `@shadestack/plugin-website/sdk/testing`: `checkComponent`, a starter checked as this plugin checks it when an
       admin adds it, for tests only.
+    - (to be built) `@shadestack/plugin-website/server`: a server entry with `addRedirect`, through which the
+      WordPress importer makes a 301 redirect for each old permalink that changes, without touching the plugin's
+      table. It is built with the importer ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point
+      11.10).
+    - (to be built) Publishing it to npm waits for the release job, like SHADE's own packages
+      ([0020](0020-releases-licence-and-names.md)); until then the package is private.
+
     Generic helpers stay in the engine's packages. The theme's default (`DEFAULT_THEME`) is the plugin's own
-    (`shared/theme.ts`; `@shadestack/styles` carries no theme). Publishing it waits for the release job, like SHADE's
-    own packages ([0020](0020-releases-licence-and-names.md)).
+    (`shared/theme.ts`; `@shadestack/styles` carries no theme).
 
 ## Rejected alternatives
 - **Website parts in core** (old 0047 points 1–2, and old 0043 point 3's first draft that stopped at the coupling).
@@ -385,36 +395,37 @@ and rebuilds hold for code that goes through the SDK (`createPreviewToken`, `rea
 Against such code the defence is who may make a plugin trusted (a trusted key or the approval flow) and the review
 before that.
 
-The website plugin's tests are cited by their path in its repository (`plugins/website/…`).
+Core's tests are cited by their path in the `shade` repository, the website plugin's by their path in the workspace
+(`plugins/website/…`).
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A read model writing, or reading drafts it shouldn't, with an admin's token | Read models run as the plugin's reader: its own actor, reading only, with its `uses` and the site's published content, whoever called; in a read-only transaction, so its own SQL on `ctx.db` doesn't write; core runs `select 1` right after `SET TRANSACTION READ ONLY`, so the read model's first statement can't set it back | `read-api.test.ts`: "runs a read model as the plugin's reader, whoever's token calls it", "runs a read model and a site part in a read-only transaction, so not even its own SQL writes", "keeps the transaction read-only when the read model's first statement asks for read-write" |
-| A read model's answer redirecting a site's build, or passing headers of its own | Only an allowed type and a 2xx or 4xx status are sent, with the API's own headers | `plugin-read.test.ts`: "answers JSON and its own allowed answers…", "never sends on a redirect, another status or a type off the allow-list" |
-| A plugin taking over core's read routes or site keys, or another plugin's | Each plugin's routes are under its own prefix; a plugin named like a core segment serves none; core's site keys and a second claimant of a site key are refused at validation and at load | `read-api.test.ts`: "refuses core's read routes and site keys, and paths it can't serve", "refuses a second plugin on the same site key" |
-| A switched-off plugin still serving the site | Read models, site parts and address sources count only while their plugin is on | `read-api.test.ts`: "needs content.read, and serves nothing while the plugin is off"; `moves.test.ts`: "counts a plugin's sources only while the plugin is on" |
-| One plugin reading another's preview links through the SDK | A preview token names the plugin that made it and is read back only by it, in code SHADE called as it | `preview.test.ts`: "gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin" |
-| A public route rebuilding the site on every call | `requestRebuild` needs `rebuild.request` in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered (also for a request on `ctx.rebuild` itself, past the SDK) | `shade/test/features/publishing/server/rebuild.test.ts`: "needs rebuild.request in the uses of the plugin’s own actor, and refuses a read token and no actor"; `frontends.test.ts`: "calls the frontends' webhooks, then each plugin's rebuild target that is on, once per burst (decision 0013)" |
-| A rebuild target making the site rebuild forever | What a rebuild target asks for itself (`requestRebuild`, `ctx.rebuild.request`) is dropped | `frontends.test.ts`: "never takes a rebuild asked for from inside a rebuild target, so a target can't make rebuilds loop" |
+| A read model writing, or reading drafts it shouldn't, with an admin's token | Read models run as the plugin's reader: its own actor, reading only, with its `uses` and the site's published content, whoever called; in a read-only transaction, so its own SQL on `ctx.db` doesn't write; core runs `select 1` right after `SET TRANSACTION READ ONLY`, so the read model's first statement can't set it back | `shade/test/features/publishing/server/read-api.test.ts`: "runs a read model as the plugin's reader, whoever's token calls it", "runs a read model and a site part in a read-only transaction, so not even its own SQL writes", "keeps the transaction read-only when the read model's first statement asks for read-write" |
+| A read model's answer redirecting a site's build, or passing headers of its own | Only an allowed type and a 2xx or 4xx status are sent, with the API's own headers | `apps/api/test/http/controllers/content.plugin-read.test.ts`: "answers JSON and its own allowed answers…", "never sends on a redirect, another status or a type off the allow-list" |
+| A plugin taking over core's read routes or site keys, or another plugin's | Each plugin's routes are under its own prefix; a plugin named like a core segment serves none; core's site keys and a second claimant of a site key are refused at validation and at load | `shade/test/features/publishing/server/read-api.test.ts`: "refuses core's read routes and site keys, and paths it can't serve", "refuses a second plugin on the same site key" |
+| A switched-off plugin still serving the site | Read models, site parts and address sources count only while their plugin is on | `shade/test/features/publishing/server/read-api.test.ts`: "needs content.read, and serves nothing while the plugin is off"; `shade/test/features/paths/server/moves.test.ts`: "counts a plugin's sources only while the plugin is on" |
+| One plugin reading another's preview links through the SDK | A preview token names the plugin that made it and is read back only by it, in code SHADE called as it | `shade/test/features/preview/server/preview.test.ts`: "gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin" |
+| A public route rebuilding the site on every call | `requestRebuild` needs `rebuild.request` in `uses` for the plugin's own actor; a read token asks for nothing; bursts are gathered (also for a request on `ctx.rebuild` itself, past the SDK) | `shade/test/features/publishing/server/rebuild.test.ts`: "needs rebuild.request in the uses of the plugin’s own actor, and refuses a read token and no actor"; `shade/test/features/publishing/server/frontends.test.ts`: "calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0013)" |
+| A rebuild target making the site rebuild forever | What a rebuild target asks for itself (`requestRebuild`, `ctx.rebuild.request`) is dropped | `shade/test/features/publishing/server/frontends.test.ts`: "never takes a rebuild asked for from inside a rebuild target, so a target can't make rebuilds loop" |
 | The build hook reaching into the server's network | Only public addresses, or the site runner's `/rebuild`; a refused one is logged as a failed build | `plugins/website/test/server/builds.test.ts`: "calls an internal address only for the site runner's /rebuild" |
 | A forged build report | Only the site's build token reports (`build.report`); a read token or a session is refused | `plugins/website/test/server/builds.test.ts`: "records the build report on the builds sent before the build started"; `plugins/website/e2e/website.spec.ts`: "takes build reports from the site's build token only" |
-| A page published with an accessibility error, or past the check | The publish check runs on every publish route, as the plugin's code, in a worker with a budget; errors, a timeout, a failed worker or an `internal` stop refuse with VALIDATION and go to the error log | `plugins/website/test/server/accessibility.test.ts`: "refuses a page with an accessibility error, with its issues", "refuses a run past its budget, or one that failed, and writes it to the error log", "refuses with VALIDATION and writes the error log when core's own route publishes, not only the plugin's code"; `save-checks.test.ts`: "runs a publish check as its plugin's code too, with the caller's actor, from core's context"; core's `accessibility.test.ts`: "stops a thread past its budget, and says so", "says a thread failed when it throws, exits without an answer, or answers with no report" |
+| A page published with an accessibility error, or past the check | The publish check runs on every publish route, as the plugin's code, in a worker with a budget; errors, a timeout, a failed worker or an `internal` stop refuse with VALIDATION and go to the error log | `plugins/website/test/server/accessibility.test.ts`: "refuses a page with an accessibility error, with its issues", "refuses a run past its budget, or one that failed, and writes it to the error log", "refuses with VALIDATION and writes the error log when core's own route publishes, not only the plugin's code"; `shade/test/features/entries/server/save-checks.test.ts`: "runs a publish check as its plugin's code too, with the caller's actor, from core's context"; `apps/api/test/threads/task-threads.test.ts`: "stops a thread past its budget, and says so", "says a run failed when the task failed, the thread threw, ended without an answer, ran out of memory, or the input can't cross" |
 | A header or footer slipping an accessibility error onto every page | It is checked alone when published, and with every page that shows it | `plugins/website/test/server/parts.test.ts`: "are checked for accessibility when published, alone and on the pages that show them" |
-| Slow checks holding up every publish, or the server | The check runs before the styles compile (the styles' row is locked only for its upsert); at most two workers at once, each with memory limits | `plugins/website/test/server/accessibility.test.ts`: "holds nothing other publishes need while a page's check runs…"; core's `accessibility.test.ts`: "runs at most maxThreads checks at once…", "gives each thread limits on its memory" |
-| A check waiting for a worker holding a pooled connection and the page's row lock (or a release's) for up to 30 seconds, so publishes queue and run out of connections | The worker run is a publish precheck, before the publish's transaction (and a release's), on the version being published; in the transaction only the version (core: CONFLICT when saved meanwhile) and the check's input (the plugin: CONFLICT when components, the styles it reads or languages changed) are compared; the scheduled-publish schedule publishes each due one on the API's pool | `publish-prechecks.test.ts`: "runs before the publish's transaction, on the version being published, …", "lets the entry save while its precheck runs, then refuses with CONFLICT; …", "prechecks each item of a release before the release's transaction, …", "runs a due schedule's precheck after the schedules before it committed, never inside the schedules job's transaction"; `plugins/website/test/server/accessibility.test.ts`: "checks a page before its publish locks anything: …", "uses a precheck's result only for what it checked, …" |
+| Slow checks holding up every publish, or the server | The check runs before the styles compile (the styles' row is locked only for its upsert); at most two workers at once, each with memory limits | `plugins/website/test/server/accessibility.test.ts`: "holds nothing other publishes need while a page's check runs…"; `apps/api/test/threads/task-threads.test.ts`: "runs at most maxThreads at once; …", "gives the thread its plugin, task, input and heap limit, …" |
+| A check waiting for a worker holding a pooled connection and the page's row lock (or a release's) for up to 30 seconds, so publishes queue and run out of connections | The worker run is a publish precheck, before the publish's transaction (and a release's), on the version being published; in the transaction only the version (core: CONFLICT when saved meanwhile) and the check's input (the plugin: CONFLICT when components, the styles it reads or languages changed) are compared; the scheduled-publish schedule publishes each due one on the API's pool | `shade/test/features/entries/server/publish-checks.test.ts`: "runs before the publish's transaction, on the version being published, …", "lets the entry save while its precheck runs, then refuses with CONFLICT; …", "prechecks each item of a release before the release's transaction, …", "runs a due schedule's precheck after the schedules before it committed, never inside the schedules job's transaction"; `plugins/website/test/server/accessibility.test.ts`: "checks a page before its publish locks anything: …", "uses a precheck's result only for what it checked, …" |
 | A release (or any publish) refused for ever because another page's local styles changed while its check ran | The check's input, and so what is compared, holds only the styles the page reads: the sheet's global parts and the local styles of its own tree and its components' | `plugins/website/test/server/accessibility.test.ts`: "compares only the styles a page reads: …"; `plugins/website/e2e/website.spec.ts`: "publishes a release of two pages when the first one dropped a styled node" |
 | A page whose component changed under it | A change that removes what pages use, and removing a used component, are refused, naming where; publishing checks the page against the library as it is now | `plugins/website/test/server/components.test.ts`: "refuses a change that removes what pages use, naming them; and its removal while it is used", "takes instances on pages, checked against it, and gives a page the components it uses with their own styles" |
 | Styles that inject CSS | Saving validates against the allow-list; publishing compiles and refuses a stored sheet that doesn't (written past the gate) | `plugins/website/test/server/styles.test.ts`: "stores what validation gives back…", "compiles the styles when a page is published, and refuses styles that don't compile" |
 | A node's local styles reattached to a new node with its id | Saving a page removes its gone nodes' local styles in the save's transaction; saving the sheet stores none of nodes that are gone; deleting a page removes its own | `plugins/website/test/server/styles.test.ts`: "removes a node's local styles when a saved page no longer has it…", "stores no local styles of nodes a page doesn't have…", "removes a page's local styles with the page" |
 | A draft (an AI's included) taking styling off the live site | A node is gone only when neither the working copy nor the published version has it; publishing removes what it dropped | `plugins/website/test/server/styles.test.ts`: "keeps the local styles of a node the live page still has when a draft removes it, until it is gone from both" |
-| A later draft taking styling off a version waiting to go live (in a release, a scheduled publish or a review) | A waiting version counts as shown too (`versionsAwaitingPublish`), on saving a page, saving the sheet and publishing; each reads it again with the entry's row locked (`FOR SHARE` against the save's `FOR UPDATE`) and refuses with CONFLICT when a save came in between | `plugins/website/test/server/styles.test.ts`: "keeps the local styles of a node a version waiting to be published has (a review, a release, a schedule), until nothing holds it"; `waiting.test.ts`: "names the versions an open release, a pending schedule and a pending review hold, and none once they are done", "leaves out unpublishing: …", "never keeps a version a save is replacing: …" |
-| A save check's write surviving a refused save | Save checks run in the save's transaction | `save-checks.test.ts`: "undoes what a check wrote when the save is refused" |
+| A later draft taking styling off a version waiting to go live (in a release, a scheduled publish or a review) | A waiting version counts as shown too (`versionsAwaitingPublish`), on saving a page, saving the sheet and publishing; each reads it again with the entry's row locked (`FOR SHARE` against the save's `FOR UPDATE`) and refuses with CONFLICT when a save came in between | `plugins/website/test/server/styles.test.ts`: "keeps the local styles of a node a version waiting to be published has (a review, a release, a schedule), until nothing holds it"; `shade/test/features/publishing/server/waiting.test.ts`: "names the versions an open release, a pending schedule and a pending review hold, and none once they are done", "leaves out unpublishing: …", "never keeps a version a save is replacing: …" |
+| A save check's write surviving a refused save | Save checks run in the save's transaction | `shade/test/features/entries/server/save-checks.test.ts`: "undoes what a check wrote when the save is refused" |
 | A page hiding the preview, search or the islands' path | Slugs and item addresses may not start with the site's own segments (`RESERVED_SLUGS`) | `plugins/website/test/server/read.test.ts`: "keeps page and item addresses apart from the languages, the site and each other"; `plugins/website/e2e/website.spec.ts`: "edits pages as entries of its collection, with the site's own paths kept free" |
-| The admin framing another origin | `frame-src` holds only http(s) origins the plugins that are on name, asked as each plugin | `admin-parts.test.ts`: "takes the origins that the plugins that are on name, asked as each plugin, and only http(s) origins" |
-| The AI publishing or deleting through a plugin's tools, or editing the layout | MCP never reaches a collection's publish or delete, a plugin's included; the page tools draft only; the layout is read only | `tools.test.ts`: "never lets MCP publish or delete entries of any collection, a plugin's too"; `plugins/website/test/server/mcp.test.ts`: "creates an unpublished page, from elements and text only", "never publishes, and reaches neither the layout's writes nor another role's actions" |
-| A data token reaching pages | Data tokens refuse collections whose entries have an address (`linkable`) | `data.test.ts`: "needs collections for a data token, and only for a data token" |
+| The admin framing another origin | `frame-src` holds only http(s) origins the plugins that are on name, asked as each plugin | `shade/test/features/plugin-manager/server/admin-parts.test.ts`: "takes the origins that the plugins that are on name, asked as each plugin, and only http(s) origins" |
+| The AI publishing or deleting through a plugin's tools, or editing the layout | MCP never reaches a collection's publish or delete, a plugin's included; the page tools draft only; the layout is read only | `shade/test/features/ai/server/mcp/tools.test.ts`: "never lets MCP publish or delete entries of any collection, a plugin's too"; `plugins/website/test/server/mcp.test.ts`: "creates an unpublished page, from elements and text only", "never publishes, and reaches neither the layout's writes nor another role's actions" |
+| A data token reaching pages | Data tokens refuse collections whose entries have an address (`linkable`) | `apps/api/test/routes/data.test.ts`: "needs collections for a data token, and only for a data token" |
 | Redirect chains and loops | Every redirect points at a final target; a loop is refused | `plugins/website/test/server/redirects.test.ts`: "never makes chains or loops" |
-| Core growing a website part again, or naming the plugin | The architecture test and the plugin names rule | `architecture.test.ts`: "has none of the website's parts and imports none"; `plugin-names.test.ts` |
+| Core growing a website part again, or naming the plugin | The architecture test and the plugin names rule | `test/scripts/architecture/architecture.test.ts`: "has none of the website’s parts and imports none"; `test/scripts/plugin-names.test.ts` |
 | The editor's saves carrying what the collection's owner didn't give, a binding reading what the page can't, or a role lifting a lock in the browser only | The plugin's content check (`website:tree`), which core runs at every save and publish, takes components, embeds and interactions only from the plugin's own library, permission and interactions, and checks bindings against its own `treeTypes` ([0014](0014-pages-are-a-typed-node-tree.md)); the publish check again; locks and roles enforced against the stored version | `plugins/website/test/server/trees.test.ts`: "refuses scripts, components the library doesn't have, and bindings to what isn't there", "holds builders and content editors to their role and the locks, against what is stored, on headers and footers too"; `plugins/website/test/server/bindings.test.ts`: "types what a tree's bindings read: the entry's own fields, the site and each source's items"; `plugins/website/test/server/data.test.ts`: "saves and publishes a page bound to its fields and the posts, and gives the site its own values" |
 
 Not covered here: a due schedule publishes in its own transaction and is marked done after it: a process that stops
@@ -445,8 +456,11 @@ can't be written the plugin is off without them, and the hook's error goes to th
   not more singletons.
 
 ## History
+- 20 October 2026: written, consolidating the old records named above; the move into a plugin built.
+- 21 October 2026: accepted; names revised (the content API, manifest parts, rebuild and build, team members, user
+  accounts) and forms left to a forms plugin.
 - 24 October 2026: the plugin's deploys became its builds (naming pull request 9); the accessibility check's thread
-  entry is `dist/accessibility-thread.mjs` (naming pull request 11).
+  entry became `dist/accessibility-thread.mjs` (naming pull request 11).
 - 28 October 2026: pages are trees of HTML elements, not blocks (editor plan C3; a migration emptied the pages' blocks,
   no site being live), and the Custom CSS field went; item templates bind to their item (after C4); the component
   library (C5a); starter components and embeds (C5b); Search, Form and the language switcher as starters (C5c).
@@ -455,23 +469,28 @@ can't be written the plugin is off without them, and the hook's error goes to th
   plugins.
 - 30 October 2026: headers and footers are trees in `website-parts`, with the menu and footer kept as content.
 - 31 October 2026: the account starters; `account` is no longer a reserved slug.
+- 31 October 2026: the plugin SDK testing entry's deprecated website names removed before 0.1.0 (point 17).
 - 7 November 2026: core keeps the json field and its plugins' checks (`fieldChecks`, point 14), the first step of
   moving the website editor's engine out of core.
 - 7 November 2026 (step 2 of that move): the pages' and parts' content is a json field the plugin checks itself
   (`website:tree`, points 12 to 15); core's tree field and the manifest parts `treeComponents`, `treeEmbeds`,
   `treeRoles` and `treeInteractions` are gone.
 - 7 November 2026 (step 3 of that move): the accessibility check runs in the plugin, as its thread task
-  `accessibility` ([0010](0010-services-shade-gives-plugins.md) point 26, point 15); core's `checkAccessibilityOnServer`
-  and its thread entry `dist/accessibility-thread.mjs` are gone, and core no longer depends on `@shadestack/a11y`.
-  The check no longer runs `validateTree` again at publish: the content's own check (`website:tree`) just did.
+  `accessibility` ([0010](0010-services-shade-gives-plugins.md) point 26, point 15), in the API's thread entry for
+  thread tasks (`dist/task-thread.mjs`); core's `checkAccessibilityOnServer` and `dist/accessibility-thread.mjs` are
+  gone, and core no longer depends on `@shadestack/a11y`. The check no longer runs `validateTree` again at publish:
+  the content's own check (`website:tree`) just did.
 - 7 November 2026 (step 5 of that move): the theme is the plugin's alone (point 5: its schema and default in the
   plugin, its CSS in `@shadestack/styles`), and the page shapes are `@shadestack/render`'s (point 10); core's read
   client knows no plugin (its `read<T>(path)` reads any plugin's read model), and `@shadestack/client/render`'s
   `createSiteClient` reads the website's.
+- 7 November 2026 (step 6 of that move): a page's changes between versions are the plugin's to describe (its field
+  check's `changes`, node by node); core's version history, reviews and AI changes show them without reading the tree.
 - 7 November 2026 (step 7 of that move): the plugin's package is `@shadestack/plugin-website`, versioned on its own,
   with the editor's SDK for other plugins (point 20: the builders, starter helpers, binding types and `checkComponent`,
   out of the plugin SDK); plugins that give starters take it as an optional peer (point 13); the navigation, the footer
   and the theme's default are the plugin's, and core keeps no site structure and depends on no engine package (point
   14).
-- 7 November 2026 (step 6 of that move): a page's changes between versions are the plugin's to describe (its field
-  check's `changes`, node by node); core's version history, reviews and AI changes show them without reading the tree.
+- 11 November 2026: importing from WordPress accepted, to be built: the package gains a server entry for its redirects
+  (point 20; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11).
+- 13 November 2026: statuses and paths checked against the code.

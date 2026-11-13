@@ -1,10 +1,10 @@
 # 0007 — Plugins are trusted or untrusted
 
-**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates how plugins reach an instance and
-how far they are trusted: old records old 0044 (installed plugins), old 0034 and old 0040 (the sandbox, signatures,
-blocks and admin pages), old 0011 (switching on and off, settings, the guided turn-off, uninstall), old 0031 points 1
-and 2 (the SDK and the native and sandboxed kinds, EmDash as prior art), with old 0050's "What this is not", old 0053
-point 8, old 0055 point 2, old 0056 point 9, old 0057 point 6 and old 0017's amendment (clients get plugins).
+**Status: Accepted** (21 October 2026). Built. Consolidates how plugins reach an instance and how far they are
+trusted: old records 0044 (installed plugins), 0034 and 0040 (the sandbox, signatures, blocks and admin pages), 0011
+(switching on and off, settings, the guided turn-off, uninstall), 0031 points 1 and 2 (the SDK and the native and
+sandboxed kinds, EmDash as prior art), with old 0050's "What this is not", old 0053 point 8, old 0055 point 2, old 0056
+point 9, old 0057 point 6 and old 0017's amendment (clients get plugins).
 
 ## Context
 A client's system is SHADE, the official plugins it needs and a plugin of its own ([0001](0001-what-shade-is.md)).
@@ -89,8 +89,8 @@ What changed against the old records:
    into a plugin's folder; core only offers the manifest parts any plugin fills. A plugin brings its collections'
    tables, its texts, its styles and its tests (unit and Postgres tests with `@shadestack/plugin-sdk/testing`, browser
    tests that install the package on a test instance). Core's tests use fixture plugins
-   (`shade/kernel/plugins/fixtures`: `content-probe`, `dev-probe`, `entry-probe`, `lead-probe`, `loader-test`,
-   `package-probe`, `process-probe`, `slot-probe`, `test-consent`, `user-probe`), never a real one.
+   (`shade/test/testing/fixtures/plugins`: `content-probe`, `dev-probe`, `entry-probe`, `lead-probe`, `loader-test`,
+   `package-probe`, `process-probe`, `slot-probe`, `task-probe`, `test-consent`, `user-probe`), never a real one.
    `scripts/plugin-names.mjs` keeps it true: an ESLint rule for code and a check of every other file, with the official
    plugins' names and those in the workspace's `plugins/` folder; `website`, an everyday word, is flagged only as the
    plugin names itself (`website-…`, `website_…`, `website.…`, `plugins/website`). Outside a plugin's own folder, a
@@ -202,11 +202,13 @@ What changed against the old records:
    - **Admin pages described with fields**: a slug, a title in Dutch and English, an icon and fields, rendered by SHADE
      as a form under the plugin's sidebar group, for admins only, saved into the plugin's kv under the page's slug.
      No plugin code runs in the admin.
-   - **What it does not get, for now**: writing content, drafts, team members or user accounts, form submissions, orders
-     or any personal data, schedules (to be built, [0008](0008-one-capabilities-declaration.md) point 11), user routes, user
-     roles, `uses`, `requires` and `shares`, admin parts in Vue, and the hook `onErrorReported`. A later decision may
-     open one of these as a capability of its own (old 0034's "later" list named writing content and jobs); never what a
-     trusted plugin can do. Its page hooks hear only public content, by id, for entries of collections with an address.
+   - **What it does not get**: writing content, drafts, team members or user accounts, form submissions, orders or any
+     personal data, user routes, user roles, `uses`, `requires` and `shares`, admin parts in Vue, and the hook
+     `onErrorReported`. Private files, outgoing webhooks and the job queue stay with trusted plugins
+     ([0008](0008-one-capabilities-declaration.md) point 12). Schedules are decided and still to be built
+     ([0008](0008-one-capabilities-declaration.md) point 11). A later decision may open another of these as a
+     capability of its own (old 0034's "later" list named writing content and jobs); never what a trusted plugin can do.
+     Its page hooks hear only public content, by id, for entries of collections with an address.
    - **Its routes**: public ones under `/api/v1/user/<name>/…`, each with a rate limit; session ones under
      `/api/plugins/<name>/…`, which get the team member's id and role.
    - **Limits**: 10 seconds per call into the plugin, 1 MB per bridge call, a rate limit per plugin on the bridge. Each
@@ -222,9 +224,9 @@ What changed against the old records:
    - **Upload and consent**: off by default. The Plugins screen's switch for untrusted plugins ("Allow untrusted
      plugins"), for admins, with a warning; without it, uploads are refused. Upload, consent (the declaration in plain
      words, Dutch and English), confirm by typing the name; installed switched off, then switched on. An update asking
-     for more asks again. Removing deletes the plugin, its settings and what core keeps for it (its kv, planned
-     notifications, queued jobs…, as an uninstall does) after a typed confirmation, with an export of its kv offered
-     first. Every step is audited.
+     for more asks again. Removing deletes the plugin, its settings and what core keeps for it (its kv and its planned
+     notifications to the admins, through the same list an uninstall uses, point 8) after a typed confirmation, with an
+     export of its kv offered first. Every step is audited.
    - A sandbox package may carry a signature too, made the same way. One signed by a trusted key installs while uploads
      are off, and the consent says who signed it; it still runs in the sandbox, untrusted, and consent is still asked: a
      signature says who made it, not what it may do. A key the instance doesn't trust counts as unsigned, and the
@@ -267,15 +269,21 @@ What changed against the old records:
      upcoming bookings), plugins that require it, and the data kept, with counts; (2) its guards, which can block
      (bookings in the next 24 hours) or warn, a failing guard counting as blocking; (3) temporary redirects (302) for
      its item pages while it is off, removed when it is on again; (4) an optional export of its data; (5) no typed
-     name: its data is kept, so only uninstalling asks for it (UI review, 10 November 2026); (6) carrying it out: everything of it stops, redirects go live, the site rebuilds, an
-     audit entry records the choices, other admins are emailed in their own language when email is set up; (7)
-     afterwards "Off, data kept", with turn on again, export or uninstall. A plain switch off takes the same path.
-   - **Uninstall** is the only destructive step, and needs `plugins.manage`. A backup comes first: a JSON copy of its
-     settings without secrets, its tables and its collections' entries, in `plugin_backups` in the same database (not a
-     full database backup), which admins can download or delete and are asked to delete when no longer needed, since it
-     may hold personal data. The backup reads the collections without the plugin's own permissions, which are refused
-     while it is off. Then its tables are truncated and its entries deleted (versions and translations follow); the
-     tables stay, empty. Its name is typed again.
+     name: its data is kept, so only uninstalling asks for it; (6) carrying it out: everything of it stops, redirects
+     go live, the site rebuilds, an audit entry records the choices, other admins are emailed in their own language
+     when email is set up; (7) afterwards "Off, data kept", with turn on again, export or uninstall. A plain switch off
+     takes the same path.
+   - **Uninstall** is the only destructive step, and needs `plugins.manage`. It is refused while the plugin is on, or
+     while a plugin that requires it is on. A backup comes first: a JSON copy of its settings without
+     secrets, its tables, its collections' entries and what core keeps for it, in `plugin_backups` in the same database
+     (not a full database backup), which admins can download or delete and are asked to delete when no longer needed,
+     since it may hold personal data. The backup reads the collections without the plugin's own permissions, which are
+     refused while it is off. Then `onUninstall` runs, its tables are truncated and its entries deleted (versions and
+     translations follow); the tables stay, empty. What core keeps for it is forgotten in the same transaction, each
+     feature saying how (`registerPluginOwnedData`, `shade/kernel/plugins/owned-data.ts`): its kv, private files,
+     calendars and bookings, planned notifications, queued jobs not finished, who has its user roles and the forms
+     connected to it. Its payments (bookkeeping records with their own legal period) and its webhook deliveries (the
+     delivery log, purged by its retention) are kept, as the audit log is. Its name is typed again.
    - Privacy requests (find, export, erase a user's or visitor's data) reach plugins that are off too
      ([0018](0018-privacy-and-the-european-market.md)).
 9. **The SDK is a contract, not a sandbox.** `@shadestack/plugin-sdk` is the one entry a plugin imports; behind it core
@@ -334,8 +342,8 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 | A changed package keeping its approval | The approval is for one hash; another hash is untrusted until approved again; a new version waits while the approved one runs | `shade/test/kernel/plugins/trust.test.ts`: "trusts an approved package only for its hash: one changed byte is untrusted again"; `shade/test/features/plugin-manager/server/approvals.test.ts`: "leaves a package changed after its approval out at the next start: one changed byte is another hash (decision 0007)", "keeps the approved version running until a new version is approved" |
 | Approval with a stolen session, or unseen | Signing in again with the password and two-factor or a passkey, never the password alone; an admin with neither is refused; failures audited and limited; an alert to every admin | `shade/test/features/plugin-manager/server/approvals.test.ts`: "approves only after signing in again within five minutes: the password with two-factor or a passkey, never the password alone", "refuses an admin with neither two-factor nor a passkey, and tells them to set one up", "limits signing in again to five attempts per team member in a quarter hour, each failure audited", "records the hash, the approver and the time, audits plugins.approve and raises the plugins alert"; e2e `plugins-approvals.spec.ts`: "approves a server package nobody signed after signing in again with a passkey, and revokes it (decision 0007)" |
 | A replayed sign-in: a ticket used twice, from another session, by another admin or for another package | The ticket is single use, five minutes, bound to the team member, the session and the hash | `shade/test/features/plugin-manager/server/approvals.test.ts`: "uses a ticket once, for one session and one package hash" |
-| Someone other than an admin approving, or a plugin approving itself | `plugins.manage` and a signed-in team member on every step; `plugins.*` is never a plugin's | `shade/test/features/plugin-manager/server/approvals.test.ts`: "never lets a plugin's own actor approve, install or revoke (plugins.* is never grantable)"; the access sweep (`apps/api/src/routes/testing/access-sweep.ts`, run by `access.test.ts`): "answers every route as the table says, for every actor" |
-| Approvals used where the operator never switched them on | `SHADE_PLUGIN_APPROVAL` is off by default and read only from the environment; off, no route exists and approved packages don't run | `apps/api/test/config.test.ts`: "reads SHADE_PLUGIN_APPROVAL as off by default"; `access.test.ts`: "ignores approvals and mounts no approval routes while SHADE_PLUGIN_APPROVAL is off"; `shade/test/features/plugin-manager/server/approvals.test.ts`: "answers NOT_FOUND to every approval call while approvals are off", "ignores approvals while SHADE_PLUGIN_APPROVAL is off: an approved package is left out at start, saying so"; `trust.test.ts`: "ignores approvals while SHADE_PLUGIN_APPROVAL is off" |
+| Someone other than an admin approving, or a plugin approving itself | `plugins.manage` and a signed-in team member on every step; `plugins.*` is never a plugin's | `shade/test/features/plugin-manager/server/approvals.test.ts`: "never lets a plugin's own actor approve, install or revoke (plugins.* is never grantable)"; the access sweep (`apps/api/test/sweep/access-sweep.ts`, run by `apps/api/test/sweep/access.test.ts`): "answers every route as the table says, for every actor" |
+| Approvals used where the operator never switched them on | `SHADE_PLUGIN_APPROVAL` is off by default and read only from the environment; off, no route exists and approved packages don't run | `apps/api/test/config.test.ts`: "reads SHADE_PLUGIN_APPROVAL as off by default"; `apps/api/test/sweep/access.test.ts`: "ignores approvals and mounts no approval routes while SHADE_PLUGIN_APPROVAL is off"; `shade/test/features/plugin-manager/server/approvals.test.ts`: "answers NOT_FOUND to every approval call while approvals are off", "ignores approvals while SHADE_PLUGIN_APPROVAL is off: an approved package is left out at start, saying so"; `trust.test.ts`: "ignores approvals while SHADE_PLUGIN_APPROVAL is off" |
 | A revoked approval still running | Revoking switches the plugin off everywhere, keeps it off and leaves it out at the next start | `shade/test/features/plugin-manager/server/approvals.test.ts`: "leaves a revoked package out at the next start, with the reason" |
 | A sandbox package or a package claiming trust getting approved | Only server packages are approved; a claim is refused as at install | `shade/test/features/plugin-manager/server/approvals.test.ts`: "never approves a sandbox package or one that claims trust: they stay what they are" |
 | A plugin reading the instance's environment (database URL, `APP_SECRET`) | `shade-plugin build` refuses code that reads environment variables; secrets are sealed settings | `package.test.ts`: "refuses a plugin whose own code reads environment variables: its secrets are encrypted settings" |
@@ -383,6 +391,9 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
   ([0008](0008-one-capabilities-declaration.md)), never trust without a signature or an approval.
 
 ## History
+- 20 October 2026: written, consolidating the old records named above; trusted and untrusted named by what they are
+  given.
+- 21 October 2026: accepted; the names revised (Context).
 - 21 October 2026: approving needs two-factor or a passkey (point 6); paths and names follow naming pull requests 2 to
   4; `capabilities` joins the reasons a package is left out; trust is worked out by SHADE and shown (`trustOf`, the
   trust badge, the instance's trust on the Plugins screen).
@@ -392,4 +403,10 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 - 23 October 2026: the approval flow built (`SHADE_PLUGIN_APPROVAL`); outgoing calls of both kinds under one set of
   rules (`pluginFetch` and the egress, `shade/kernel/outbound.ts`).
 - 29 October 2026: blocks removed (editor plan C9): sandbox packages declare none.
+- 4 November 2026: untrusted plugins get live updates of their public `GET` routes and notifications to the admins
+  (point 7; [0008](0008-one-capabilities-declaration.md) point 12).
 - 8 November 2026: point 5 recommends a backup signing key, trusted from the start beside the main one.
+- 10 November 2026: turning a plugin off no longer asks for its typed name (point 8).
+- 13 November 2026: statuses and paths checked against the code: what untrusted plugins do not get points to 0008
+  points 11 and 12; uninstall and removal name what core keeps for a plugin (point 8); the fixtures' and the access
+  sweep's paths.
