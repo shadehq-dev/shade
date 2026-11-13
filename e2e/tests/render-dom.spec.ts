@@ -56,7 +56,18 @@ function compiled(styles: StyleSheet): string {
   return result.css
 }
 
-async function open(page: Page, input: RenderInput, css = ''): Promise<void> {
+/** The page's script: SHADE's widgets and the islands' runtime. */
+const MODULE_SCRIPT = `<script type="module">
+      import { defineIslands, defineWidgets } from '@shadestack/render/dom'
+      window.navigated = []
+      window.islandErrors = []
+      defineWidgets()
+      defineIslands({ navigate: url => window.navigated.push(url), onError: error => window.islandErrors.push(error) })
+      window.ready = true
+    </script>`
+
+/** Opens `input` rendered as a page; `scripts: false` leaves out the widgets' and islands' script (blocked or failed). */
+async function open(page: Page, input: RenderInput, css = '', { scripts = true } = {}): Promise<void> {
   const result = resolvePage(input)
   expect(result.issues).toEqual([])
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Render test</title>
@@ -64,14 +75,7 @@ async function open(page: Page, input: RenderInput, css = ''): Promise<void> {
     <style>${css}</style>
     <script type="importmap">${JSON.stringify({ imports: IMPORTS })}</script></head>
     <body><main>${pageWithIslands(result.nodes)}</main>
-    <script type="module">
-      import { defineIslands, defineWidgets } from '@shadestack/render/dom'
-      window.navigated = []
-      window.islandErrors = []
-      defineWidgets()
-      defineIslands({ navigate: url => window.navigated.push(url), onError: error => window.islandErrors.push(error) })
-      window.ready = true
-    </script></body></html>`
+    ${scripts ? MODULE_SCRIPT : '<script>window.ready = true</script>'}</body></html>`
   await page.route(`${ORIGIN}/**`, async (route) => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname)
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: html })
@@ -88,10 +92,24 @@ async function open(page: Page, input: RenderInput, css = ''): Promise<void> {
 const widgets = FIXTURES.find(fixture => fixture.name === 'widgets')!.input
 
 test.describe('SHADE\'s widgets in the browser (decision 0017)', () => {
+  test('without the widget script every tab panel and menu link can be reached', async ({ page }) => {
+    await open(page, widgets, '', { scripts: false })
+    await expect(page.getByRole('tabpanel', { name: 'Summer' })).toBeVisible()
+    await expect(page.getByRole('tabpanel', { name: 'Winter' })).toBeVisible()
+    // Buttons that need the script don't show; the menu's links are a plain list.
+    await expect(page.getByRole('tablist')).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Account' })).toBeHidden()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Orders' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Help' })).toBeVisible()
+    await expectAccessible(page)
+  })
+
   test('tabs move with the arrow keys, Home and End, showing their panel', async ({ page }) => {
     await open(page, widgets)
     const summer = page.getByRole('tab', { name: 'Summer' })
     const winter = page.getByRole('tab', { name: 'Winter' })
+    await expect(page.getByRole('tablist', { name: 'Seasons' })).toBeVisible()
     await expect(page.getByRole('tabpanel', { name: 'Summer' })).toBeVisible()
     await expect(page.getByText('Snow')).toBeHidden()
     await summer.focus()
@@ -109,6 +127,21 @@ test.describe('SHADE\'s widgets in the browser (decision 0017)', () => {
     await expect(summer).toBeFocused()
     await winter.click()
     await expect(page.getByText('Snow')).toBeVisible()
+  })
+
+  test('in a right-to-left page ArrowLeft moves to the next tab and ArrowRight to the previous one', async ({ page }) => {
+    type Node = RenderInput['tree']['nodes'][number]
+    const tab = (id: string, label: string): Node => ({ id, type: 'component', component: 'shade:tab', props: { label: lit({ en: label }) }, slots: { content: [text(`${id}-text`, label)] } }) as Node
+    const tabs = { id: 'tabs', type: 'component', component: 'shade:tabs', props: { label: lit({ en: 'Seasons' }) }, slots: { tabs: [tab('t1', 'Spring'), tab('t2', 'Summer'), tab('t3', 'Autumn')] } } as Node
+    await open(page, { ...widgets, tree: tree(tabs) }, 'main { direction: rtl; }')
+    const spring = page.getByRole('tab', { name: 'Spring' })
+    const summer = page.getByRole('tab', { name: 'Summer' })
+    await spring.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(summer).toBeFocused()
+    await expect(page.getByRole('tabpanel', { name: 'Summer' })).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(spring).toBeFocused()
   })
 
   test('a dialog opens modal, keeps focus inside, closes on Escape and gives focus back', async ({ page }) => {

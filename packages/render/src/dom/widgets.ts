@@ -41,7 +41,11 @@ function widgetElements() {
     }
   }
 
-  /** `shade-tabs`: a click or the arrow keys, Home and End select a tab and show its panel (automatic activation). */
+  /**
+   * `shade-tabs`: shows the tab list (hidden until now, so without script every panel shows) and only the selected
+   * tab's panel; a click or the arrow keys, Home and End select a tab and show its panel (automatic activation). On a
+   * right-to-left page ArrowLeft moves to the next tab.
+   */
   class ShadeTabs extends HTMLElement {
     #stop = new AbortController()
 
@@ -49,7 +53,7 @@ function widgetElements() {
       this.#stop = new AbortController()
       const signal = this.#stop.signal
       const list = this.querySelector(':scope > [role="tablist"]')
-      if (!list) return
+      if (!(list instanceof HTMLElement)) return
       const tabs = () => [...list.querySelectorAll(':scope > [role="tab"]')].filter(focusable)
       const select = (tab: HTMLElement, focus: boolean) => {
         for (const other of tabs()) {
@@ -61,6 +65,10 @@ function widgetElements() {
         }
         if (focus) tab.focus()
       }
+      const present = tabs()
+      const selected = present.find(tab => tab.getAttribute('aria-selected') === 'true') ?? present[0]
+      if (selected) select(selected, false)
+      list.hidden = false
       list.addEventListener('click', (event) => {
         const tab = event.target instanceof Element ? event.target.closest('[role="tab"]') : null
         if (focusable(tab) && list.contains(tab)) select(tab, false)
@@ -69,7 +77,8 @@ function widgetElements() {
         const all = tabs()
         const at = all.indexOf(document.activeElement as HTMLElement)
         if (at === -1 || !(event instanceof KeyboardEvent)) return
-        const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[event.key]
+        const step = getComputedStyle(list).direction === 'rtl' ? -1 : 1
+        const next = { ArrowRight: at + step, ArrowLeft: at - step, Home: 0, End: all.length - 1 }[event.key]
         if (next === undefined) return
         event.preventDefault()
         select(all[(next + all.length) % all.length]!, true)
@@ -81,7 +90,10 @@ function widgetElements() {
     }
   }
 
-  /** `shade-menu`: the menu button pattern, for a menu of links. */
+  /**
+   * `shade-menu`: the menu button pattern, for a menu of links. The links are a plain list until this upgrades them: it
+   * gives the list and its links their roles, closes it and shows the button.
+   */
   class ShadeMenu extends HTMLElement {
     #stop = new AbortController()
 
@@ -89,9 +101,23 @@ function widgetElements() {
       this.#stop = new AbortController()
       const signal = this.#stop.signal
       const button = this.querySelector(':scope > .shade-menu__button')
-      const menu = this.querySelector(':scope > [role="menu"]')
+      const menu = this.querySelector(':scope > .shade-menu__list')
       if (!focusable(button) || !(menu instanceof HTMLElement)) return
-      const items = () => [...menu.querySelectorAll('[role="menuitem"]')].filter(focusable)
+      // The links with their roles, given each time, so a link an island adds later gets them too.
+      const items = () => {
+        for (const item of menu.children) item.setAttribute('role', 'none')
+        const links = [...menu.querySelectorAll(':scope > li > a')].filter(focusable)
+        for (const link of links) {
+          link.setAttribute('role', 'menuitem')
+          link.tabIndex = -1
+        }
+        return links
+      }
+      menu.setAttribute('role', 'menu')
+      items()
+      menu.hidden = true
+      button.setAttribute('aria-expanded', 'false')
+      button.hidden = false
       const open = (focus: 'first' | 'last') => {
         menu.hidden = false
         button.setAttribute('aria-expanded', 'true')

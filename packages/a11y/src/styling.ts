@@ -51,7 +51,11 @@ import { literal, textIn } from './text.ts'
  * between two stops counts; a radial gradient's last colour, which fills the box beyond its ending shape, counts too.
  * When that would come to more than `MAX_BACKGROUNDS` colours, the background is unresolved before any is
  * composited. Text over a **background image** is checked against the colour below the image (what shows while it
- * loads, or when it doesn't), which must pass like any other, and a warning says to check the image itself by hand. A colour the checker can't resolve is a warning (decision 0016): its
+ * loads, or when it doesn't), which must pass like any other, and a warning says to check the image itself by hand.
+ * An **opacity** below 1 paints the element and what is inside it as one layer that shows at that opacity over what
+ * is behind the element (`Fade`), so opacities around one another multiply; text faded out completely isn't checked.
+ * A **filter**, backdrop filter or blend mode on the text or around it can't be computed: a warning to check it by
+ * hand. A colour the checker can't resolve is a warning (decision 0016): its
  * contrast is checked by hand, and it never passes silently.
  * Large text (24px, or 18.66px bold; WCAG's definition) needs 3:1, other text 4.5:1. A font size the checker can't
  * turn into pixels (a viewport unit) counts as normal text, the stricter case, and a fluid size counts as its smallest.
@@ -390,12 +394,26 @@ function paintOver(top: readonly Rgba[], below: readonly Rgba[]): Rgba[] | null 
   return [...seen.values()]
 }
 
-/** What one element is in one mode: its text colour, the opaque colours behind it, its font size and weight. */
+/**
+ * An element with an opacity below 1 around a text: what is inside it is painted as one layer, then shown at `alpha`
+ * over `below`, the colours behind that element (null: they can't be resolved).
+ */
+interface Fade {
+  alpha: number
+  below: readonly Rgba[] | null
+}
+
+/** What one element is in one mode: its text colour, the colours behind it, its font size and weight. */
 interface InMode {
   /** Null: it can't be resolved. */
   color: Rgba | null
-  /** The opaque colours that may be behind its text (one, or a gradient's), or null when they can't be resolved. */
+  /**
+   * The colours that may be behind its text (one, or a gradient's), or null when they can't be resolved: opaque, or
+   * inside a fade the layer's own, see-through where the layer shows what is below it.
+   */
   background: readonly Rgba[] | null
+  /** The fades around it, outermost first: none when nothing around it has an opacity below 1. */
+  fades: readonly Fade[]
   /** Whether a background image stands behind it, over `background` (its colour below the image). */
   image: boolean
   /** Null: a size that can't be turned into pixels. */
@@ -409,6 +427,8 @@ interface Computed {
   hidden: boolean
   invisible: boolean
   exempt: boolean
+  /** A filter, backdrop filter or blend mode on it or around it: its colours can't be computed. */
+  effects: boolean
 }
 
 interface Variant {
@@ -432,13 +452,51 @@ const DISABLES = new Set(['button', 'input', 'select', 'textarea', 'fieldset', '
 
 const sameColor = (a: Rgba | null, b: Rgba | null): boolean => a === b || (!!a && !!b && a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a)
 const sameColors = (a: readonly Rgba[] | null, b: readonly Rgba[] | null): boolean => a === b || (!!a && !!b && a.length === b.length && a.every((color, at) => sameColor(color, b[at]!)))
+const sameFades = (a: readonly Fade[], b: readonly Fade[]): boolean => a === b || (a.length === b.length && a.every((fade, at) => fade.alpha === b[at]!.alpha && sameColors(fade.below, b[at]!.below)))
 
 /** Whether two computed results are the same in everything a text inherits. */
-const sameComputed = (a: Computed, b: Computed): boolean => a.hidden === b.hidden && a.invisible === b.invisible && a.exempt === b.exempt
+const sameComputed = (a: Computed, b: Computed): boolean => a.hidden === b.hidden && a.invisible === b.invisible && a.exempt === b.exempt && a.effects === b.effects
   && a.modes.every((mode, at) => {
     const other = b.modes[at]!
-    return sameColor(mode.color, other.color) && sameColors(mode.background, other.background) && mode.image === other.image && mode.size === other.size && mode.bold === other.bold
+    return sameColor(mode.color, other.color) && sameColors(mode.background, other.background) && sameFades(mode.fades, other.fades) && mode.image === other.image && mode.size === other.size && mode.bold === other.bold
   })
+
+const TRANSPARENT: Rgba = { r: 0, g: 0, b: 0, a: 0 }
+/** The properties that change how an element's colours show in ways the checker doesn't compute. */
+const EFFECTS = ['filter', 'backdrop-filter', 'mix-blend-mode']
+
+/** An element's opacity in `mode` (1 when none is set), or null when it can't be resolved. */
+function opacityIn(styles: StyleSheet, value: StyleValue | undefined, mode: Mode): number | null {
+  if (!value || isKeyword(value, 'initial', 'unset')) return 1
+  const amount = resolved(styles, value, mode)
+  return amount?.kind === 'number' ? Math.min(1, Math.max(0, amount.value)) : null
+}
+
+/**
+ * The colour pairs a text shows: its colour and the background next to it, as they reach the screen through every fade
+ * around it (each layer composited at its opacity over what is below it), deduped; null when they can't be resolved
+ * or would be more than `MAX_BACKGROUNDS`, none when a fade hides the text completely.
+ */
+function shownPairs(style: InMode): { text: Rgba, background: Rgba }[] | null {
+  const { color, background } = style
+  if (!color || !background) return null
+  let pairs = background.map(below => ({ text: color.a < 1 ? composite(color, below) : color, background: below }))
+  for (let at = style.fades.length - 1; at >= 0; at--) {
+    const { alpha, below } = style.fades[at]!
+    if (!below) return null
+    if (alpha === 0) return []
+    const seen = new Map<string, { text: Rgba, background: Rgba }>()
+    for (const pair of pairs) {
+      for (const under of below) {
+        const shown = { text: composite({ ...pair.text, a: pair.text.a * alpha }, under), background: composite({ ...pair.background, a: pair.background.a * alpha }, under) }
+        seen.set(`${colorKey(shown.text)}|${colorKey(shown.background)}`, shown)
+        if (seen.size > MAX_BACKGROUNDS) return null
+      }
+    }
+    pairs = [...seen.values()]
+  }
+  return pairs
+}
 
 /** The last document order inside a list of rendered nodes (every branch), or -1. */
 function lastOrder(nodes: readonly RenderedNode[], ends: WeakMap<RenderedElement, number>): number {
@@ -487,6 +545,7 @@ class Inheritance {
         return {
           color: resolveColor(styles, colors.text, mode),
           background: base ? [base.a < 1 ? composite(base, WHITE) : base] : null,
+          fades: [],
           image: false,
           size: ROOT_PX,
           bold: false
@@ -494,7 +553,8 @@ class Inheritance {
       }),
       hidden: false,
       invisible: false,
-      exempt: false
+      exempt: false,
+      effects: false
     }
   }
 
@@ -522,13 +582,24 @@ class Inheritance {
     const image = own.get('background-image')
     const background = own.get('background-color')
     const visibility = own.get('visibility')
+    const opacity = own.get('opacity')
     const ua = Object.hasOwn(UA_SIZES, element.tag) ? UA_SIZES[element.tag]! : null
     const computed: Computed = {
       modes: modes.map((mode, at): InMode => {
         const above = parent.modes[at]!
         const ink = !color || isKeyword(color, ...INHERITING) ? above.color : isKeyword(color, 'initial') ? { r: 0, g: 0, b: 0, a: 1 } : colorIn(styles, color, mode, above.color)
-        // The background: its colour (`currentcolor`: the text's own), then its image or gradient over it.
+        // An opacity below 1 paints the element and what is inside it as one layer, starting see-through, which then
+        // shows at that opacity over what is behind the element.
         let behind = above.background
+        let fades = above.fades
+        const alpha = opacityIn(styles, opacity, mode)
+        if (alpha === null) {
+          behind = null
+        } else if (alpha < 1) {
+          fades = [...fades, { alpha, below: behind }]
+          behind = behind && [TRANSPARENT]
+        }
+        // The background: its colour (`currentcolor`: the text's own), then its image or gradient over it.
         let covered = above.image
         if (background && !isKeyword(background, ...GLOBAL)) {
           const fill = colorIn(styles, background, mode, ink)
@@ -556,11 +627,15 @@ class Inheritance {
         const bold = weightValue && !isKeyword(weightValue, 'inherit', 'unset')
           ? weightValue.kind === 'number' ? weightValue.value >= 700 : isKeyword(weightValue, 'bold', 'bolder')
           : UA_BOLD.has(element.tag) || above.bold
-        return { color: ink, background: behind, image: covered, size: sizeValue, bold }
+        return { color: ink, background: behind, fades, image: covered, size: sizeValue, bold }
       }),
       hidden: parent.hidden || isKeyword(own.get('display'), 'none'),
       invisible: visibility && !isKeyword(visibility, 'inherit', 'unset') ? isKeyword(visibility, 'hidden', 'collapse') : parent.invisible,
-      exempt: parent.exempt || element.tag === 'option' || (DISABLES.has(element.tag) && isSet(element, 'disabled'))
+      exempt: parent.exempt || element.tag === 'option' || (DISABLES.has(element.tag) && isSet(element, 'disabled')),
+      effects: parent.effects || EFFECTS.some((property) => {
+        const value = own.get(property)
+        return !!value && !isKeyword(value, 'none', 'normal', ...GLOBAL)
+      })
     }
     // The same as without the variant: the base result itself, so what is inside it can tell it changed nothing.
     const base = variant === NONE ? null : this.of(element, condition, NONE)
@@ -611,6 +686,8 @@ interface Verdict {
   worst: Map<Mode, Worst>
   image: boolean
   unresolved: boolean
+  /** Under a filter, backdrop filter or blend mode. */
+  effects: boolean
 }
 
 function checkContrast(context: RuleContext, index: StyleIndex, inheritance: Inheritance, focusable: (element: RenderedElement) => Variant | null): void {
@@ -649,7 +726,7 @@ function checkContrast(context: RuleContext, index: StyleIndex, inheritance: Inh
     if (verdicts.has(element)) return verdicts.get(element)!
     let verdict: Verdict | null = null
     if (!inheritance.of(element, 0, NONE).exempt) {
-      verdict = { worst: new Map(), image: false, unresolved: false }
+      verdict = { worst: new Map(), image: false, unresolved: false, effects: false }
       const variants: Variant[] = [NONE, ...hovered(element) ? [HOVER] : [], ...checked(element) ? [CHECKED] : [], ...focuses(element)]
       index.conditions.forEach((condition, conditionAt) => {
         // A container query that can't hold here is the base, already read; at the page's top only the base is.
@@ -659,17 +736,23 @@ function checkContrast(context: RuleContext, index: StyleIndex, inheritance: Inh
           const computed = inheritance.of(element, conditionAt, variant)
           // A variant that changes nothing here was read with the base.
           if ((variant !== NONE && computed === base) || computed.hidden || computed.invisible) continue
+          if (computed.effects) {
+            verdict!.effects = true
+            continue
+          }
           modes.forEach((mode, modeAt) => {
             const style = computed.modes[modeAt]!
-            if (!style.color || !style.background) {
+            const pairs = shownPairs(style)
+            if (!pairs) {
               verdict!.unresolved = true
               return
             }
+            if (!pairs.length) return
             if (style.image) verdict!.image = true
             const large = style.size !== null && isLargeText(style.size, style.bold)
             const required = large ? WCAG_MINIMUMS.AA.largeText : WCAG_MINIMUMS.AA.text
             let ratio = Infinity
-            for (const background of style.background) ratio = Math.min(ratio, contrastRatio(style.color, background))
+            for (const pair of pairs) ratio = Math.min(ratio, contrastRatio(pair.text, pair.background))
             if (ratio >= required) return
             const known = verdict!.worst.get(mode)
             if (!known || ratio / required < known.ratio / known.required) verdict!.worst.set(mode, { ratio, required, condition, variant, large, image: style.image })
@@ -705,7 +788,10 @@ function checkContrast(context: RuleContext, index: StyleIndex, inheritance: Inh
       })
     }
     if (verdict.unresolved) {
-      reporter.add('contrast-unresolved', holder, `${what} has a colour or background the checker can't resolve in every mode (a variable that comes to no colour, or too many see-through gradients over one another), so its contrast can't be computed: give it colours the styles resolve`)
+      reporter.add('contrast-unresolved', holder, `${what} has a colour or background the checker can't resolve in every mode (a variable that comes to no colour, an opacity that comes to no number, or too many see-through gradients over one another), so its contrast can't be computed: give it colours the styles resolve`)
+    }
+    if (verdict.effects) {
+      reporter.add('contrast-unresolved', holder, `${what} is under a filter, backdrop filter or blend mode, which change how its colours show, so its contrast can't be computed: check it by hand in every mode`)
     }
     if (verdict.image && !verdict.worst.size) {
       reporter.add('contrast-unknown', holder, `${what} stands on a background image: its colour below the image passes, but check the text over the image by hand in every mode, or give the text a background colour of its own`)

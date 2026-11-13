@@ -1,4 +1,4 @@
-import { hex, keyword, px, ref, type Declarations, type StyleClass, type StyleSheet } from '@shadestack/styles'
+import { hex, keyword, num, px, ref, type Declarations, type StyleClass, type StyleSheet } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
 import { describe, expect, it } from 'vitest'
 import { checkPage, each, el, entry, iff, inMain, issuesOf, rulesOf, slot, txt, use } from './testing/helpers.ts'
@@ -288,6 +288,65 @@ describe('backgrounds the old check could be gamed with', () => {
     expect(issuesOf(checkPage({ page: inMain(p('Outside', ['faint'])), styles }), 'contrast')).toEqual([])
     const inside = checkPage({ page: inMain(el('div', {}, [p('Inside', ['faint'], 'inside')], { classes: ['grid'] })), styles })
     expect(issuesOf(inside, 'contrast')).toMatchObject([{ nodeId: 'inside', container: 'narrow' }, { mode: 'dark' }])
+  })
+})
+
+describe('opacity, filters and blend modes', () => {
+  const plain = style('plain', [{ declarations: { 'background-color': hex('#ffffff'), 'color': hex('#000000') } }])
+  const faded = (opacity: number) => style('faded', [{ declarations: { opacity: num(opacity) } }])
+
+  it('fades the text and its background by the opacity of the element and every element around it', () => {
+    // Black on white with opacity .3 on a parent shows about 2.3:1.
+    const report = checkPage({ page: inMain(el('div', {}, [el('div', {}, [p('Muted', [], 'muted')], { classes: ['faded'] })], { classes: ['plain'] })), styles: site([plain, faded(0.3)]) })
+    const issues = issuesOf(report, 'contrast')
+    expect(issues).toMatchObject([{ severity: 'error', nodeId: 'muted' }, { nodeId: 'muted' }])
+    expect(issues[0]!.ratio).toBeGreaterThan(2)
+    expect(issues[0]!.ratio).toBeLessThan(2.5)
+    // Two elements of .6 around it multiply to .36.
+    const nested = site([plain, style('half', [{ declarations: { opacity: num(0.6) } }])])
+    const twice = checkPage({ page: inMain(el('div', {}, [el('div', {}, [el('div', {}, [p('Muted', [], 'muted')], { classes: ['half'] })], { classes: ['half'] })], { classes: ['plain'] })), styles: nested })
+    expect(failing(twice)).toEqual(['muted'])
+    // A light opacity keeps black on white readable.
+    expect(failing(checkPage({ page: inMain(el('div', {}, [el('div', {}, [p('Fine')], { classes: ['faded'] })], { classes: ['plain'] })), styles: site([plain, faded(0.9)]) }))).toEqual([])
+  })
+
+  it('fades an element\'s own background with its text, as one layer over what is behind it', () => {
+    // White on black at .3 over white: both come out light.
+    const dim = style('dim', [{ declarations: { 'background-color': hex('#000000'), 'color': hex('#ffffff'), 'opacity': num(0.3) } }])
+    expect(failing(checkPage({ page: inMain(el('div', {}, [p('Dim', [], 'dim')], { classes: ['dim'] })), styles: site([dim]) }))).toEqual(['dim'])
+    // Black on a white card at .5 over black: the text stays black on mid grey (about 5.3:1), which passes; fading the
+    // text and the card one by one would wrongly give about 2.6:1.
+    const night = style('night', [{ declarations: { 'background-color': hex('#000000') } }])
+    const card = style('card', [{ declarations: { 'background-color': hex('#ffffff'), 'color': hex('#000000'), 'opacity': num(0.5) } }])
+    const report = checkPage({ page: inMain(el('div', {}, [el('div', {}, [p('Card')], { classes: ['card'] })], { classes: ['night'] })), styles: site([night, card]) })
+    expect(issuesOf(report, 'contrast')).toEqual([])
+    expect(issuesOf(report, 'contrast-unresolved')).toEqual([])
+  })
+
+  it('checks an opacity set on hover, and skips text faded out completely', () => {
+    const hover = style('hover', [{ declarations: { 'background-color': hex('#ffffff'), 'color': hex('#000000') } }, { state: 'hover', declarations: { opacity: num(0.3) } }])
+    const report = checkPage({ page: inMain(el('a', { href: '/' }, [txt('Link', 'link')], { classes: ['hover'] })), styles: site([hover]) })
+    expect(issuesOf(report, 'contrast')).toMatchObject([{ nodeId: 'link', state: 'hover' }, { nodeId: 'link', state: 'hover' }])
+    expect(failing(checkPage({ page: inMain(el('div', {}, [el('div', {}, [p('Gone')], { classes: ['faded'] })], { classes: ['plain'] })), styles: site([plain, faded(0)]) }))).toEqual([])
+  })
+
+  it('sends text under a filter or a blend mode to a check by hand', () => {
+    const bright = style('bright', [{ declarations: { filter: { kind: 'filter', functions: [{ name: 'brightness', amount: 3 }] } } }])
+    const blend = style('blend', [{ declarations: { 'mix-blend-mode': keyword('multiply') } }])
+    const backdrop = style('backdrop', [{ declarations: { 'backdrop-filter': { kind: 'filter', functions: [{ name: 'invert', amount: 1 }] } } }])
+    const none = style('none', [{ declarations: { 'filter': keyword('none'), 'mix-blend-mode': keyword('normal') } }])
+    const report = checkPage({
+      page: inMain(el('div', {}, [
+        el('div', {}, [p('Bright', [], 'bright')], { classes: ['bright'] }),
+        p('Blend', ['blend'], 'blend'),
+        el('div', {}, [el('div', {}, [p('Backdrop', [], 'backdrop')])], { classes: ['backdrop'] }),
+        p('Plain', ['none'], 'none')
+      ], { classes: ['plain'] })),
+      styles: site([plain, bright, blend, backdrop, none])
+    })
+    expect(issuesOf(report, 'contrast')).toEqual([])
+    expect(issuesOf(report, 'contrast-unresolved').map(issue => [issue.severity, issue.nodeId])).toEqual([['warning', 'bright'], ['warning', 'blend'], ['warning', 'backdrop']])
+    expect(issuesOf(report, 'contrast-unresolved')[0]!.message).toContain('filter')
   })
 })
 
