@@ -1,14 +1,15 @@
 import { hasPageInteractions } from '@shadestack/interactions/present'
 import type { HeadData, RenderResult } from '@shadestack/render'
-import { connectIsland, createIsland, deferredIslands, isScriptJson, reportRenderIssues, isWritableTag, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
+import { connectIsland, createIsland, deferredIslands, isIconSvg, isScriptJson, reportRenderIssues, isWritableTag, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedCode, type ResolvedNode } from '@shadestack/render/island'
 import { defineComponent, h, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type Component, type PropType, type VNodeChild } from 'vue'
 
 /*
  * A page of the new website editor (decision 0017) in Vue and Nuxt, as render functions: the resolved tree of
  * `resolvePage` (`@shadestack/render`) as Vue elements, its client islands as components holding their state in a ref,
  * hydrated by Vue with the rest of the page. Text goes in as children, which Vue escapes; attributes as they were
- * checked; never `innerHTML`. An element whose tag can't be written, or an attribute whose name can't, is left out
- * (`isWritableTag`, `writableAttributes`), as in every renderer. Server islands render inline, with the visitor the
+ * checked; `innerHTML` only for an icon's SVG that passes `isIconSvg` (the icon set's own). An element whose tag can't
+ * be written, an attribute whose name can't, or an icon that isn't the set's, is left out (`isWritableTag`,
+ * `writableAttributes`, `isIconSvg`), as in every renderer. Server islands render inline, with the visitor the
  * page passed to `resolvePage` (deferred on a static page: `deferServerIslands`); a page rendered for a user
  * (`personal`) is sent with `Cache-Control: private, no-store`.
  */
@@ -48,7 +49,8 @@ function renderNode(node: ResolvedNode, key: string | number, code?: CodeCompone
       // Keyed by the island: another island in the same place (the next page) is a new component.
       return h(ShadeClientIsland, { node, key: `island:${node.key}` })
     case 'icon':
-      // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is.
+      // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is once `isIconSvg` says it is one.
+      if (!isIconSvg(node.svg)) return null
       return h('shade-icon', { ...writableAttributes(node.attributes), key, innerHTML: node.svg })
     case 'code': {
       // One the frontend lacks renders nothing; in edit mode it stands in its wrapper with its markers.

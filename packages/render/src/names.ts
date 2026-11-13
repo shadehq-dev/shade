@@ -11,8 +11,33 @@ import type { AttributeValues } from './resolved.ts'
 const TAG_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const ATTRIBUTE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
-/** Whether a resolved element's tag may be written: lowercase letters and digits, words joined by `-`. */
-export const isWritableTag = (tag: unknown): tag is string => typeof tag === 'string' && tag.length <= 64 && TAG_NAME.test(tag)
+/** Tags that run or load something, which no tree holds (the tree's allow-list and the embed sanitiser refuse them). */
+const NEVER_TAGS: ReadonlySet<string> = new Set(['script', 'style', 'iframe', 'object', 'embed'])
+
+/**
+ * Whether a resolved element's tag may be written: lowercase letters and digits, words joined by `-`, and none that
+ * runs or loads something (`script`, `style`, `iframe`, `object`, `embed`).
+ */
+export const isWritableTag = (tag: unknown): tag is string => typeof tag === 'string' && tag.length <= 64 && TAG_NAME.test(tag) && !NEVER_TAGS.has(tag)
+
+/** The `<svg>` start tag `iconSvg` writes (`icons.ts`): its size, and its accessible name or none. */
+const ICON_START = /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 \d{1,4} \d{1,4}" width="1em" height="1em" class="shade-icon" (?:role="img" aria-label="[^"<>]*"|aria-hidden="true")>/
+/**
+ * What the icon set's SVG holds inside it: its shapes, start and end tags, with drawing attributes whose values are
+ * numbers, path data, colour keywords or hex colours. No link, event, style or other element can stand in it.
+ */
+const ICON_BODY = /^(?:<(?:g|path|circle|rect|ellipse|line|polyline|polygon)(?: (?:fill|stroke|stroke-linecap|stroke-linejoin|stroke-width|d|cx|cy|r|width|height|x|y|rx|ry|x1|y1|x2|y2|points|clip-rule|fill-rule|opacity)="[A-Za-z0-9 .,#%+-]*")*\s*\/?>|<\/(?:g|path|circle|rect|ellipse|line|polyline|polygon)>)*$/
+
+/**
+ * Whether an icon node's SVG is one `iconSvg` writes, so a renderer may write it as markup: its start tag, only the
+ * icon set's shapes, one `</svg>` at the end. Every renderer checks it and leaves out an icon that fails (a cache, a
+ * framework's page data, a bug), as the DOM patcher rebuilds an icon from SVG's own elements.
+ */
+export function isIconSvg(svg: unknown): svg is string {
+  if (typeof svg !== 'string' || svg.length > 20_000 || !svg.endsWith('</svg>')) return false
+  const start = ICON_START.exec(svg)
+  return start !== null && ICON_BODY.test(svg.slice(start[0].length, -'</svg>'.length))
+}
 
 /** Whether an attribute may be written: a checked name, never an event handler (`on…`). */
 export const isWritableAttribute = (name: string): boolean => name.length <= 64 && ATTRIBUTE_NAME.test(name) && !/^on/i.test(name)

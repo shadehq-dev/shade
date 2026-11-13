@@ -22,10 +22,24 @@ describe('the SVG allow-list', () => {
     expect(svgAttributeAllowed('rect', 'onclick')).toBe(false)
   })
 
+  it('reads elements by own key: a name from the prototype is no element', () => {
+    for (const element of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(svgAttributeAllowed(element, 'x')).toBe(false)
+    }
+  })
+
   it('never lets an animation change a link, a style or an event', () => {
     for (const name of [...SVG_LINK_ATTRIBUTES, 'style', 'onload', 'xml:space']) expect(svgAnimatableAttribute(name)).toBe(false)
     expect(svgAnimatableAttribute('fill')).toBe(true)
     expect(svgAnimatableAttribute('cx')).toBe(true)
     expect(svgAnimatableAttribute('href')).toBe(false)
+  })
+
+  it('never lets an animation change the controls of an animation or the type and media of a style element', () => {
+    for (const name of ['attributeName', 'attributeType', 'from', 'to', 'by', 'values', 'keyTimes', 'keySplines', 'calcMode', 'begin', 'end', 'dur', 'repeatCount', 'repeatDur', 'restart', 'additive', 'accumulate', 'min', 'max', 'keyPoints', 'type', 'media']) {
+      expect(svgAnimatableAttribute(name)).toBe(false)
+    }
+    // What a drawing's own elements take still animates (`rotate` of text, `path` of textPath, `fill` as paint).
+    for (const name of ['rotate', 'path', 'fill', 'offset', 'stdDeviation']) expect(svgAnimatableAttribute(name)).toBe(true)
   })
 })

@@ -152,6 +152,10 @@ describe('compileTemplate', () => {
     for (const name of ['style', 'srcdoc', 'formaction', 'srcset', 'imagesrcset', 'http-equiv', 'onload', 'ONCLICK', 'xlink:href', 'formAction']) {
       expect(() => compileTemplate(expression, 'vue', { kind: 'attribute', name }), name).toThrow(/can't be bound/)
     }
+    // What the tree never lets a binding set either: names that clobber the DOM, a link's target and relation, a role.
+    for (const name of ['id', 'name', 'target', 'rel', 'role']) {
+      expect(() => compileTemplate(expression, 'vue', { kind: 'attribute', name }), name).toThrow(/can't be bound/)
+    }
     for (const schemes of [['javascript'], ['data'], ['https', 'vbscript'], ['HTTPS'], ['https\'])+alert(1)//']]) {
       expect(() => compileTemplate(expression, 'vue', { kind: 'attribute', name: 'href', schemes }), schemes.join()).toThrow(ExpressionError)
     }

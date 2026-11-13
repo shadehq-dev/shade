@@ -8,7 +8,8 @@ import { childLists, type NodeTree, type NodeType, type TreeNode } from './nodes
  * website plugin's actions); this file only knows the three roles:
  * - `design`: everything, locks included: a designer sets and lifts them, so locks never stop one;
  * - `build`: what a content editor may, and places, moves and removes component instances (every component of the
- *   library), fills their slots with instances and picks their variants;
+ *   library), fills their slots with instances and picks their variants; an instance it adds has literal properties
+ *   and no locks;
  * - `content`: texts, media and properties: the literal values of a text, an element's attributes, an instance's
  *   properties and an embed's HTML (who may change that is the embed permission's). Bindings, tags, classes, logic and
  *   locks stay as they are.
@@ -144,6 +145,7 @@ export function editProblems(before: NodeTree, after: NodeTree, role: EditorRole
       if (role === 'content') problems.push(problem('add', id))
       else if (change.node.type !== 'component') problems.push(problem('addElement', id))
       else if (!insideOf(change.to, added) && !mayAddTo(stored(change.to.parentId), role)) problems.push(problem('addLocked', id))
+      else problems.push(...addedProblems(change.node))
     } else if (change.kind === 'removed') {
       if (insideOf(change.from, removed) && !change.node.locks?.structure) continue
       if (!mayMoveOrRemove(change.node, oldParents.get(id) ?? null, role)) problems.push(problem(role === 'content' ? 'remove' : change.node.type !== 'component' ? 'removeElement' : 'removeLocked', id))
@@ -160,6 +162,21 @@ export function editProblems(before: NodeTree, after: NodeTree, role: EditorRole
         const code = fieldProblem(change.previous, change.node, field, role)
         if (code) problems.push(problem(code, id, field))
       }
+    }
+  }
+  return problems
+}
+
+/**
+ * Why a builder may not add the instance `node` as it is: it sets locks, or binds one of its properties. What fills
+ * its slots is added too, and checked as its own change.
+ */
+function addedProblems(node: TreeNode): RightsProblem[] {
+  const problems: RightsProblem[] = []
+  if (node.locks !== undefined) problems.push(problem('locks', node.id))
+  if (node.type === 'component') {
+    for (const [name, value] of Object.entries(node.props ?? {})) {
+      if (!isLiteral(value)) problems.push(problem('binding', node.id, `props.${name}`))
     }
   }
   return problems

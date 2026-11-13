@@ -1,6 +1,6 @@
 import { emptyStyleSheet, type BreakpointBase, type StyleSheet, type Variable, type VariableCollection } from './model.ts'
 import { LIMITS } from './limits.ts'
-import { MODE_ATTRIBUTE } from './serialize.ts'
+import { isSafeImageUrl, MODE_ATTRIBUTE } from './serialize.ts'
 import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type StyleValue } from './values.ts'
 
 /*
@@ -178,16 +178,15 @@ export function themeStyleSheet(theme: ThemeInput, base: BreakpointBase = 'mobil
  * - Spacing: `--space-N` for each N in `THEME_SPACE_STEPS`: `N × spacingUnit` px, in `rem`.
  * - `--radius` and `--container`: px values, e.g. `8px`, `1200px`.
  *
- * The values are already checked by the website plugin's `ThemeTokens` schema (hex and font patterns), which is what
- * keeps this CSS injection-safe; a theme from anywhere else must be checked the same way first.
+ * The values are checked by the website plugin's `ThemeTokens` schema (hex and font patterns), and again here, as a
+ * last check on what is written whatever gave the theme: a colour that isn't a hex colour, or a font stack with more
+ * than names, spaces, quotes, dashes and commas, is left out.
  */
 export function themeToCssVariables(theme: ThemeInput): Record<`--${string}`, string> {
   const remText = (px: number) => `${round(px / 16)}rem`
-  const out: Record<`--${string}`, string> = {
-    ...colorCssVariables(theme.colors),
-    '--font-heading': theme.fonts.heading,
-    '--font-body': theme.fonts.body,
-    '--font-mono': theme.fonts.mono
+  const out: Record<`--${string}`, string> = colorCssVariables(theme.colors)
+  for (const font of ['heading', 'body', 'mono'] as const) {
+    if (FONT_STACK.test(theme.fonts[font])) out[`--font-${font}`] = theme.fonts[font]
   }
   for (const [step, exponent] of Object.entries(THEME_TEXT_STEPS)) {
     const { size, min } = textStepSize(theme.typeScale, exponent)
@@ -200,9 +199,14 @@ export function themeToCssVariables(theme: ThemeInput): Record<`--${string}`, st
   return out
 }
 
-/** The colour variables of one set of colours. */
+/** A hex colour, as the theme's schema takes one. */
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}){1,2}$/
+/** A font stack, as the theme's schema takes one: names, spaces, quotes, dashes and commas (no `;`, brace or `<`). */
+const FONT_STACK = /^[\w\s,'"-]{1,200}$/
+
+/** The colour variables of one set of colours (each a hex colour, or left out). */
 function colorCssVariables(colors: ThemeColorsInput): Record<`--${string}`, string> {
-  return Object.fromEntries(COLOR_TOKENS.map(([name, token]) => [`--color-${name}`, colors[token]]))
+  return Object.fromEntries(COLOR_TOKENS.filter(([, token]) => HEX_COLOR.test(colors[token])).map(([name, token]) => [`--color-${name}`, colors[token]]))
 }
 
 const declarationsOf = (variables: Record<string, string>) => Object.entries(variables).map(([name, value]) => `${name}:${value}`).join(';')
@@ -231,12 +235,15 @@ export interface FontFace {
 
 /**
  * `@font-face` rules for the theme's web fonts. A variable font covers weights 100–900. `font-display: swap` shows
- * text at once in a fallback font. URLs with a quote, parenthesis or backslash are left out (they would end the rule).
+ * text at once in a fallback font. A face is left out unless its family is a plain name, its URL a safe address
+ * (`isSafeImageUrl`: a path on the site or an http(s) address, no quote, parenthesis, backslash, `<` or space) and its
+ * weight and style on their lists.
  */
 export function fontFacesCss(faces: readonly FontFace[]): string {
   const weights = { variable: '100 900', normal: '400', bold: '700' } as const
   return faces
-    .filter(face => /^[\w -]+$/.test(face.family) && !/["'()\\\s]/.test(face.url))
+    .filter(face => /^[\w -]+$/.test(face.family) && isSafeImageUrl(face.url) && Object.hasOwn(weights, face.weight)
+      && (face.style === 'normal' || face.style === 'italic'))
     .map(face => `@font-face{font-family:"${face.family}";src:url("${face.url}") format("woff2");font-weight:${weights[face.weight]};font-style:${face.style};font-display:swap}`)
     .join('')
 }

@@ -127,8 +127,8 @@ export const SVG_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   feSpotLight: ['x', 'y', 'z', 'pointsAtX', 'pointsAtY', 'pointsAtZ', 'specularExponent', 'limitingConeAngle'],
   feTile: primitive,
   feTurbulence: [...primitive, 'baseFrequency', 'numOctaves', 'seed', 'stitchTiles', 'type'],
-  // Animation (SMIL): only of the attributes allowed here, never of a link or an event (the reader checks
-  // `attributeName`).
+  // Animation (SMIL): only of the attributes a drawing's elements take, never of a link, an event or another
+  // animation's controls (the reader checks `attributeName`, and refuses an animation inside an animation or a `style`).
   animate: animation,
   animateMotion: [...animation, 'path', 'keyPoints', 'rotate', 'origin'],
   animateTransform: [...animation, 'type'],
@@ -140,12 +140,19 @@ export const SVG_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
 export function svgAttributeAllowed(element: string, name: string): boolean {
   if (SVG_GLOBAL_ATTRIBUTES.has(name) || SVG_PRESENTATION_ATTRIBUTES.has(name) || SVG_XML_ATTRIBUTES.has(name)) return true
   if (/^data-[a-z0-9][a-z0-9._-]*$/.test(name)) return true
-  return SVG_ELEMENTS[element]?.includes(name) ?? false
+  return Object.hasOwn(SVG_ELEMENTS, element) && SVG_ELEMENTS[element]!.includes(name)
 }
 
-/** Every attribute name some element may have: what an animation may change (less the links and `style`). */
+/**
+ * What an animation may never change, though some element takes it: an animation's own controls (`attributeName`,
+ * `begin`, `values`…) and a `style` element's `type` and `media`. `type` goes for every element, `feColorMatrix`'s too:
+ * the name alone doesn't say which element an animation points at.
+ */
+const NOT_ANIMATABLE: ReadonlySet<string> = new Set([...animation, 'keyPoints', 'origin', 'type', 'media'])
+
+/** Every attribute name a drawing's elements may have: what an animation may change (less the links and `style`). */
 export function svgAnimatableAttribute(name: string): boolean {
   if (SVG_LINK_ATTRIBUTES.has(name) || name === 'style' || name.includes(':') || /^on/i.test(name)) return false
-  return SVG_PRESENTATION_ATTRIBUTES.has(name) || name === 'transform' || name === 'class'
-    || Object.values(SVG_ELEMENTS).some(attributes => attributes.includes(name))
+  if (SVG_PRESENTATION_ATTRIBUTES.has(name) || name === 'transform' || name === 'class') return true
+  return !NOT_ANIMATABLE.has(name) && Object.values(SVG_ELEMENTS).some(attributes => attributes.includes(name))
 }

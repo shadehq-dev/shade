@@ -194,6 +194,10 @@ const HOSTILE: [string, string | Uint8Array, SvgRefusal][] = [
   ['set of HREF in capitals', svg('<set attributeName="HREF" to="#x"/>'), 'animation'],
   ['animate of style', svg('<animate attributeName="style" to="fill:red"/>'), 'animation'],
   ['animate of an attribute off the list', svg('<animate attributeName="srcdoc" to="x"/>'), 'animation'],
+  ['set of the attributeName of an animation', svg('<set attributeName="fill" to="red"><set attributeName="attributeName" to="href"/></set>'), 'animation'],
+  ['set of the media of a style element', svg('<style><set attributeName="media" to="print"/></style>'), 'animation'],
+  ['an animation inside an animation', svg('<animate attributeName="x" to="1"><set attributeName="y" to="2"/></animate>'), 'animation'],
+  ['an animation inside a style element', svg('<style><set attributeName="fill" to="red"/></style>'), 'animation'],
   // javascript: and data: addresses, however written.
   ['a javascript: link', svg('<use href="javascript:alert(1)"/>'), 'scriptUrl'],
   ['a javascript: link written with references', svg('<use href="&#106;&#x61;vascript:alert(1)"/>'), 'scriptUrl'],

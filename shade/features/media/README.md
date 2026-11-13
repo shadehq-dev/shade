@@ -74,8 +74,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - `shade/test/features/media/server/svg.test.ts`: the SVG corpus: Figma, Illustrator (current and legacy), Sketch and a
   hand-written logo pass with their sizes; over a hundred hostile files are refused for their reason (scripts in any
   case or prefix, event attributes, foreignObject, embedded documents, outside links, `url()` and `@import`,
-  `javascript:` and `data:` however written, animations of links and events, DOCTYPE, XXE and billion laughs,
-  processing instructions, UTF-16 and other encodings, malformed XML, CDATA and entity tricks, other namespaces,
+  `javascript:` and `data:` however written, animations of links, events and other animations' controls, nested
+  animations, DOCTYPE, XXE and billion laughs, processing instructions, UTF-16 and other encodings, malformed XML, CDATA and entity tricks, other namespaces,
   CSS escapes, sizes); every reason has an English and a Dutch text; sharp never reads an SVG.
 - `apps/api/test/http/middleware/uploads.test.ts`: `/uploads` serves an SVG with `SVG_CSP` and `nosniff`, keeps the
   other kinds' headers and serves no other files.

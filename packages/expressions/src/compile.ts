@@ -155,10 +155,14 @@ export const URL_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * Attributes no expression sets, whatever is in them: CSS (`style`), a document (`srcdoc`), a form's target
- * (`formaction`), several URLs at once (`srcset`, `imagesrcset`: the renderers write them from the media library) and
- * a page refresh (`http-equiv`). `on…` attributes are refused besides.
+ * (`formaction`), several URLs at once (`srcset`, `imagesrcset`: the renderers write them from the media library), a
+ * page refresh (`http-equiv`), and what the tree never lets a binding set either: names that clobber the DOM (`id`,
+ * `name`), where a link opens and what it is to the page (`target`, `rel`) and a role. `on…` attributes are refused
+ * besides.
  */
-export const UNBINDABLE_ATTRIBUTES: ReadonlySet<string> = new Set(['style', 'srcdoc', 'formaction', 'srcset', 'imagesrcset', 'http-equiv'])
+export const UNBINDABLE_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'style', 'srcdoc', 'formaction', 'srcset', 'imagesrcset', 'http-equiv', 'id', 'name', 'target', 'rel', 'role'
+])
 
 /**
  * The expression where it stands in a template of `target`, escaped by the framework: text as `{…}` (JSX, Astro,

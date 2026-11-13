@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, type PropType } from 'vue'
 import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type RenderResult, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
-import { DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
+import { DEFERRED_FIXTURES, FIXTURES, fixtureResult, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
 import { serverIslandRoute } from '@shadestack/client/render'
 import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred.ts'
 import { deferServerIslands } from '../src/index.ts'
@@ -53,7 +53,7 @@ describe('ShadeTree for Vue and Nuxt: the conformance suite, deferred server isl
 describe('ShadeTree for Vue and Nuxt: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, async () => {
-      const { html, warnings } = await renderPage(resolvePage(fixture.input))
+      const { html, warnings } = await renderPage(fixtureResult(fixture))
       expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
       expect(warnings).toEqual([])
     })

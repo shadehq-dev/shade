@@ -1,6 +1,7 @@
 import type { PlainValue } from '@shadestack/expressions'
 import type { TreeNode } from '@shadestack/tree'
-import type { LibraryComponent, RenderInput } from '../resolve.ts'
+import { iconSvg } from '../icons.ts'
+import { resolvePage, type LibraryComponent, type RenderInput, type RenderResult } from '../resolve.ts'
 import { bound, el, ex, lit, text, tree } from '../test-helpers.ts'
 import contract from './renderer-contract.json' with { type: 'json' }
 
@@ -21,8 +22,19 @@ export interface Fixture {
   /** What it checks, in a sentence. */
   checks: string
   input: RenderInput
+  /** What the renderer is given instead of `resolvePage`'s result, when the fixture holds to what a renderer re-checks. */
+  tamper?: (result: RenderResult) => RenderResult
   html: string
 }
+
+/** What a renderer is given for `fixture`: its input resolved, then tampered with if the fixture says so. */
+export const fixtureResult = (fixture: Fixture): RenderResult => {
+  const result = resolvePage(fixture.input)
+  return fixture.tamper ? fixture.tamper(result) : result
+}
+
+/** The icon set's SVG for `mail`, as a real icon node holds it. */
+const MAIL = iconSvg('mail')!
 
 const PHOTO = '11111111-1111-4111-8111-111111111111'
 const BIKES = '22222222-2222-4222-8222-222222222222'
@@ -313,6 +325,23 @@ export const FIXTURES: readonly Fixture[] = [
       })
     ]),
     html: '<div class="shade-accordion"><details class="shade-disclosure" name="shade:page:1" open><summary class="shade-disclosure__summary">Opening hours</summary><div class="shade-disclosure__content"><p>9 to 5</p></div></details><details class="shade-disclosure" name="shade:page:1"><summary class="shade-disclosure__summary">Prices</summary><div class="shade-disclosure__content"><p>Ask us</p></div></details></div><shade-tabs class="shade-tabs"><div role="tablist" class="shade-tabs__list" aria-label="Seasons"><button type="button" role="tab" id="shade:page:2-tab-1" class="shade-tabs__tab" aria-controls="shade:page:2-panel-1" aria-selected="true" tabindex="0">Summer</button><button type="button" role="tab" id="shade:page:2-tab-2" class="shade-tabs__tab" aria-controls="shade:page:2-panel-2" aria-selected="false" tabindex="-1">Winter</button></div><div role="tabpanel" id="shade:page:2-panel-1" class="shade-tabs__panel" aria-labelledby="shade:page:2-tab-1" tabindex="0">Sun</div><div role="tabpanel" id="shade:page:2-panel-2" class="shade-tabs__panel" aria-labelledby="shade:page:2-tab-2" tabindex="0" hidden>Snow</div></shade-tabs><shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:3">Terms</button><dialog id="shade:page:3" class="shade-dialog__dialog" aria-labelledby="shade:page:3-title"><div class="shade-dialog__header"><h3 id="shade:page:3-title" class="shade-dialog__title">Our terms</h3><button type="button" class="shade-dialog__close">Close</button></div><div class="shade-dialog__body"><p>Be kind.</p></div></dialog></shade-dialog><shade-menu class="shade-menu"><button type="button" id="shade:page:4-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:page:4-menu">Account</button><ul role="menu" id="shade:page:4-menu" class="shade-menu__list" aria-labelledby="shade:page:4-button" hidden><li role="none"><a role="menuitem" class="shade-menu__item" href="/account/orders" tabindex="-1">Orders</a></li><li role="none"><a role="menuitem" class="shade-menu__item" href="https://help.example" tabindex="-1" target="_blank" rel="noopener noreferrer">Help</a></li></ul></shade-menu>'
+  },
+  {
+    name: 'a result tampered with',
+    checks: 'What reaches a renderer from somewhere other than resolvePage (a cache, a framework\'s page data, a bug): an icon that isn\'t the icon set\'s SVG and an element whose tag runs or loads something are left out; the real icon stays.',
+    input: page([el('p', 'p', {}, [text('t', 'Hi')])]),
+    tamper: result => ({
+      ...result,
+      nodes: [
+        ...result.nodes,
+        { kind: 'icon', name: 'mail', svg: '<img src=x onerror=alert(1)>', attributes: {} },
+        { kind: 'icon', name: 'mail', svg: `${MAIL}<script>alert(1)</script>`, attributes: {} },
+        { kind: 'element', tag: 'script', attributes: {}, children: [{ kind: 'text', text: 'alert(1)' }] },
+        { kind: 'element', tag: 'iframe', attributes: { src: 'https://evil.example' }, children: [] },
+        { kind: 'icon', name: 'mail', svg: MAIL, attributes: {} }
+      ]
+    }),
+    html: `<p>Hi</p><shade-icon>${MAIL}</shade-icon>`
   },
   // What the accessibility checker assumes a renderer renders (decision 0016, its B4 contract; review rendering 10): each
   // renderer is held to it here. Not the layout's `main`, which wraps a page in the site's layout, not in a renderer.
