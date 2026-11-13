@@ -63,7 +63,7 @@ describe('sealServerIslands and openServerIsland (decision 0017)', () => {
     vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00Z') })
     const payload = serverIslandPayload(deferred(members()), 'si')!
     const token = await sealServerIsland(payload, SECRET)
-    vi.setSystemTime(new Date('2027-10-31T12:00:00Z'))
+    vi.setSystemTime(new Date('2027-11-01T11:59:59Z'))
     expect(await openServerIsland(token, SECRET)).toEqual(payload)
     expect(await openServerIsland(token, SECRET, 7 * 86_400_000)).toBeNull()
     vi.setSystemTime(new Date('2027-11-01T12:00:01Z'))
