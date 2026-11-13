@@ -5,7 +5,7 @@ import type { ListQuery, Paginated } from '../../../kernel/common.ts'
 import { and, count, eq, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { normalizeUuid, pageOf } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping.ts'
@@ -286,7 +286,8 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
 
 /**
  * Saves the working copy and a new snapshot.
- * - Permission: update. Locks the main row (FOR UPDATE); CONFLICT when `latest_version_id ≠ baseVersionId`.
+ * - Permission: update. Locks the main row (FOR UPDATE); CONFLICT when `latest_version_id ≠ baseVersionId`, and
+ *   without drafts CONFLICT `common.errors.changedMeanwhile` when `updated_at ≠ baseUpdatedAt` (when given; CP1).
  * - Validates with `buildEntrySchema(collection, 'draft')` (`'publish'` without drafts); unchanged data → returns
  *   the entry without a snapshot (autosave must not flood history).
  * - Singletons: `id` is `"1"`; the row is created on first save.
@@ -300,12 +301,34 @@ export async function saveEntry(ctx: ServiceContext, slug: string, id: string, i
 
 async function save(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof SaveEntryInput>, hooks: boolean): Promise<Entry> {
   const key = keyOf(model, id)
-  const { data: raw, baseVersionId, note, locale: requested } = parseInput(SaveEntryInput, input)
+  const { data: raw, baseVersionId, baseUpdatedAt, note, locale: requested } = parseInput(SaveEntryInput, input)
+  const base = { versionId: baseVersionId, updatedAt: baseUpdatedAt }
   const locale = await languageOf(ctx.db, requested)
-  if (locale) return saveLanguage(ctx, model, key, locale, raw, baseVersionId, note ?? null, hooks)
+  if (locale) return saveLanguage(ctx, model, key, locale, raw, base, note ?? null, hooks)
   const stored = async () => (await readEntry(ctx.db, model, key))?.data
   const data = await validateData(ctx, ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { entryId: String(key), storedData: stored })
-  return saveData(ctx, model, key, data, baseVersionId, note ?? null, 'update', {}, hooks)
+  return saveData(ctx, model, key, data, base, note ?? null, 'update', {}, hooks)
+}
+
+/** What the editor started from: the latest version with drafts, the last save's time without (concurrency pass CP1). */
+interface Base {
+  versionId: string | null
+  updatedAt?: string | null
+}
+
+/**
+ * CONFLICT when someone else saved the entry since the editor read it (`row` locked; none for a singleton's first save):
+ * with drafts `changedElsewhere` on the version, without them the house `changedMeanwhile` on `updated_at`.
+ */
+function assertBase(model: Model, row: Row | undefined, base: Base): void {
+  if (!model.drafts) {
+    // A singleton not stored yet has nothing to compare: the editor's `updatedAt` was made up for its defaults.
+    if (row) assertUnchangedSince(base.updatedAt, row.updatedAt as Date)
+    return
+  }
+  if (((row?.latestVersionId as string | null | undefined) ?? null) !== (base.versionId?.toLowerCase() ?? null)) {
+    throw conflict({ key: 'entries.errors.changedElsewhere', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
+  }
 }
 
 /**
@@ -313,17 +336,14 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
  * only). Same guard as a save; the entry's structure and default-language text stay as they are; a new snapshot holds
  * every language. Unchanged → no snapshot.
  */
-async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, baseVersionId: string | null, note: string | null, hooks: boolean): Promise<Entry> {
+async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, base: Base, note: string | null, hooks: boolean): Promise<Entry> {
   const parsed = translationSchema(model.fields, 'draft').safeParse(raw)
   if (!parsed.success) throw validation(INVALID_INPUT, 'Invalid input', underData(parsed.error))
   let changed = false
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
     if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-    const latest = (row.latestVersionId as string | null | undefined) ?? null
-    if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
-      throw conflict({ key: 'entries.errors.changedElsewhere', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
-    }
+    assertBase(model, row, base)
     const [data] = await loadData(tx, model.main, model.fields, [row])
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
     const translation = cleanTranslation(model.fields, data!, parsed.data as Data)
@@ -362,7 +382,7 @@ async function saveData(
   model: Model,
   key: Key,
   data: Data,
-  baseVersionId: string | null,
+  base: Base,
   note: string | null,
   verb: 'update' | 'restore',
   auditMeta: Record<string, unknown>,
@@ -374,10 +394,7 @@ async function saveData(
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
     if (!row && !model.singleton) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-    const latest = (row?.latestVersionId as string | null | undefined) ?? null
-    if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
-      throw conflict({ key: 'entries.errors.changedElsewhere', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
-    }
+    assertBase(model, row, base)
     if (row) {
       // Nothing to save when the data, and on a restore every language's text, are as they are now.
       const [current] = await loadData(tx, model.main, model.fields, [row])
@@ -626,7 +643,7 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
   const data = await validateData(ctx, ctx.db, model, version.data, 'draft', { entryId: String(key), storedData: stored })
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
-  return saveData(ctx, model, key, data, input.baseVersionId, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)
+  return saveData(ctx, model, key, data, { versionId: input.baseVersionId }, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)
 }
 
 // ─── for facades ─────────────────────────────────────────────────────────────────────────────────

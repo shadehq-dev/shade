@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
+import { BaseUpdatedAt, Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 import type { PublishedMedia } from '../../media/shared/index.ts'
 
 /*
@@ -96,6 +96,11 @@ export const SaveEntryInput = z.object({
   data: z.record(z.string(), z.unknown()),
   /** The version the editor started from; CONFLICT when someone else saved in between. */
   baseVersionId: Id.nullable(),
+  /**
+   * Collections without drafts (no versions): the entry's `meta.updatedAt` the editor started from; CONFLICT when
+   * someone else saved in between (concurrency pass CP1). Unused with drafts.
+   */
+  baseUpdatedAt: BaseUpdatedAt,
   note: z.string().trim().max(200).optional(),
   /**
    * Save the text of another language: `data` holds its translatable fields only (repeater items with their

@@ -128,6 +128,7 @@
       "conflict": {
         "title": "Someone else saved this entry",
         "description": "Your changes are not saved. Reload their version (your changes are lost), overwrite theirs with yours (theirs stays in the history), or copy yours first.",
+        "descriptionLive": "Your changes are not saved. Reload their version (your changes are lost), overwrite theirs with yours (theirs is then gone: this collection keeps no history), or copy yours first.",
         "reload": "Reload their version",
         "overwrite": "Overwrite with mine",
         "copy": "Copy my content",

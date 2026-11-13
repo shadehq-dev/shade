@@ -107,3 +107,30 @@ test('sets an editor password, keeps editors off the Team screen, and deactivate
   expect((await editorPage.request.get('/api/auth/me')).status()).toBe(401)
   await editor.close()
 })
+
+test('says when someone else changed the team member meanwhile, and saves only what changed (concurrency pass CP1)', async ({ page }) => {
+  const stamp = Date.now()
+  const email = `botsing-${stamp}@shade.test`
+  const created = await (await page.request.post('/api/team', { data: { email, name: `Botsing ${stamp}`, role: 'editor', password: `pw-${crypto.randomUUID()}` } })).json() as { id: string }
+  await page.goto('/team?role=editor')
+  await page.getByRole('row').filter({ hasText: email }).getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  const modal = page.getByRole('dialog', { name: 'Edit team member' })
+  await expect(modal.getByLabel('Name')).toHaveValue(`Botsing ${stamp}`)
+
+  // Another admin renames them while the form is open.
+  expect((await page.request.patch(`/api/team/${created.id}`, { data: { name: `Hun naam ${stamp}` } })).ok()).toBe(true)
+  await modal.getByLabel('Email').fill(`nieuw-${email}`)
+  await modal.getByRole('button', { name: 'Save' }).click()
+  await expect(modal.getByTestId('team-member-conflict')).toContainText('Someone else changed this meanwhile')
+  await expect(modal.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+  // Reloaded: the form shows their name; changing only the email keeps it.
+  await modal.getByRole('button', { name: 'Reload' }).click()
+  await expect(modal.getByLabel('Name')).toHaveValue(`Hun naam ${stamp}`)
+  await expect(modal.getByTestId('team-member-conflict')).toHaveCount(0)
+  await modal.getByLabel('Email').fill(`nieuw-${email}`)
+  await modal.getByRole('button', { name: 'Save' }).click()
+  await expect(modal).toBeHidden()
+  await expect(page.getByRole('row').filter({ hasText: `nieuw-${email}` })).toContainText(`Hun naam ${stamp}`)
+})

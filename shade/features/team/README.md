@@ -378,6 +378,21 @@ Facts the guide used to give, kept here for developers.
   `/account`; the email-change confirmation page is `/confirm-email` (works without a session).
 - Concurrent demotions of admins are serialised with row locks, so two admins demoting each other at the same moment
   still leave one active admin.
+- Saves against what was read (concurrency pass CP1): `PUT /api/roles/:key` and `PATCH /api/team/:id` take an optional
+  `baseUpdatedAt`, the `updatedAt` the form read; when the row changed since, the house CONFLICT
+  `common.errors.changedMeanwhile` (`assertUnchangedSince`), which the Roles dialog and the team member form show with
+  the shared `ChangedMeanwhileAlert` and its Reload. The member form
+  sends only the fields it changed. Each save sets `updatedAt` past the version it read, even within its millisecond;
+  a sign-in (`last_login_at`) leaves `updatedAt` as it is. Tests: `roles.test.ts`, `team.test.ts`, and
+  `e2e/tests/roles.spec.ts` and `team.spec.ts`.
+- Rows held while they are relied on (CP1): a password link is stored only with the member's row held (FOR SHARE) and
+  still at the address it goes to, active and not AI; otherwise a reset sends nothing and an invitation answers
+  CONFLICT `invitationNotSent`. `confirmEmailChange` locks the member before it forgets their links, so a link being
+  issued to the old address is waited for and then forgotten. Setting a password (by link, or an admin's) checks the
+  member again with their row held; a new token holds its owner; a custom role given to a member is held until the save
+  commits (a delete at the same moment then finds it in use, or the save answers `roleMissing`); two creates of one
+  role key answer `roleTaken`. Tests in `password-links.test.ts`, `team.test.ts` and `roles.test.ts`, with
+  `test/testing/meanwhile.ts` (another request's change, run just before a service's first write).
 - Inviting: row menu *Send invitation* → `POST /api/team/:id/invite` (`sendInvitation`, in `password-links.ts`);
   without email configured CONFLICT. `POST /api/team` with `invite: true` invites right after creating; with a password
   or for an AI account VALIDATION; without email CONFLICT before anything is created. Audited `team.manage` "Invited

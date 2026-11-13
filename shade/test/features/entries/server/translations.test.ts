@@ -87,6 +87,22 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     expect(rebuilds).toHaveLength(1)
   })
 
+  it('refuses a save of an entry without drafts from a form read before someone else saved it, in every language (concurrency pass CP1)', async () => {
+    const note = await createEntry(admin(), NOTES, { data: { title: 'Open dag', rank: 1 } })
+    // B saves the title; A, whose form was open from before, saves the rank with the old title in it.
+    const theirs = await saveEntry(admin(), NOTES, note.id, { data: { title: 'Open dagen', rank: 1 }, baseVersionId: null, baseUpdatedAt: note.meta.updatedAt })
+    expect(theirs.meta.updatedAt).not.toBe(note.meta.updatedAt)
+    await expect(saveEntry(admin(), NOTES, note.id, { data: { title: 'Open dag', rank: 2 }, baseVersionId: null, baseUpdatedAt: note.meta.updatedAt }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    await expect(saveEntry(admin(), NOTES, note.id, { data: { title: 'Open day' }, baseVersionId: null, baseUpdatedAt: note.meta.updatedAt, locale: 'en' }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    expect((await getEntry(admin(), NOTES, note.id)).data).toMatchObject({ title: 'Open dagen', rank: 1 })
+    // From the note as it is now, both go through.
+    const mine = await saveEntry(admin(), NOTES, note.id, { data: { title: 'Open dagen', rank: 2 }, baseVersionId: null, baseUpdatedAt: theirs.meta.updatedAt })
+    expect(mine.data).toMatchObject({ rank: 2 })
+    expect((await saveEntry(admin(), NOTES, note.id, { data: { title: 'Open days' }, baseVersionId: null, baseUpdatedAt: mine.meta.updatedAt, locale: 'en' })).data).toMatchObject({ title: 'Open days' })
+  })
+
   it('gives related entries in the language asked for (codebase review F4)', async () => {
     const page = await createPage('Over ons', 'over-ons')
     const en = await saveEntry(admin(), PAGES, page.id, { data: { title: 'About us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' })

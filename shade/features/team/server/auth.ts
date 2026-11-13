@@ -4,7 +4,7 @@ import { betterAuth, type Auth, type BetterAuthOptions, type BetterAuthPlugin } 
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { twoFactor } from 'better-auth/plugins'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { recordAudit } from '../../audit/server/index.ts'
 import { createVault } from '../../../kernel/vault.ts'
 import { hashPassword, verifyPassword } from './crypto.ts'
@@ -90,7 +90,8 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
   // pattern), but the address itself is not kept (the same vault as the runtime's).
   const vault = createVault(options.secret, 'shade:plugin-settings')
   const signedIn = async (userId: string, ip: string | null | undefined, method: string) => {
-    await db.update(teamMembers).set({ lastLoginAt: new Date() }).where(eq(teamMembers.id, userId))
+    // A sign-in is not a change to the member: `updatedAt` stays, so a form open on them still saves (concurrency pass CP1).
+    await db.update(teamMembers).set({ lastLoginAt: new Date(), updatedAt: sql`${teamMembers.updatedAt}` }).where(eq(teamMembers.id, userId))
     await audit(userId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
   }
 

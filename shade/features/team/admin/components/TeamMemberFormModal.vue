@@ -10,9 +10,11 @@ import type { CustomRole } from '../../shared/roles'
  * `managed`: an editor whose plugin role manages others (plugin roles) invites editors into the roles it manages and
  * moves them between those; a password, the email and the name stay with admins once a member exists.
  * `reactivate`: a member whose plugin role went (`needsRole`) comes back with the role chosen here, in one request.
+ * An edit sends only the fields changed here, against the member as the form read them: when someone else changed them
+ * meanwhile, the form says so and offers to reload (`stale`: the page reads the member again and passes them back).
  */
 const props = defineProps<{ user?: TeamMember | null, defaultRole?: TeamRole, self?: boolean, managed?: boolean, reactivate?: boolean }>()
-const emit = defineEmits<{ saved: [user: TeamMember] }>()
+const emit = defineEmits<{ saved: [user: TeamMember], stale: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const editing = computed(() => !!props.user)
@@ -31,6 +33,8 @@ const canInvite = computed(() => !editing.value && state.role !== 'ai' && !state
 const form = useTemplateRef('form')
 const saving = ref(false)
 const errorMessage = ref<string>()
+/** Someone else changed the member while the form was open: nothing more is sent until they are read again. */
+const conflict = ref(false)
 
 const { t } = useI18n()
 const toast = useToast()
@@ -44,10 +48,21 @@ const roles = computed<{ label: string, value: TeamRole, description: string }[]
   { label: t('team.roles.ai'), value: 'ai', description: t('team.form.roleDescriptions.ai') }
 ])
 
+/** The form as the member is now (or empty for a new one). */
+function fill() {
+  errorMessage.value = undefined
+  conflict.value = false
+  Object.assign(state, { email: props.user?.email, name: props.user?.name, role: props.managed ? 'editor' : props.user?.role ?? props.defaultRole ?? 'editor', password: undefined, invite: true, customRole: props.user?.customRole?.key ?? DEFAULTS })
+}
+
+// The member read again after a conflict: the form starts over from them.
+watch(() => props.user, () => {
+  if (open.value && conflict.value) fill()
+})
+
 watch(open, async (isOpen) => {
   if (!isOpen) return
-  errorMessage.value = undefined
-  Object.assign(state, { email: props.user?.email, name: props.user?.name, role: props.managed ? 'editor' : props.user?.role ?? props.defaultRole ?? 'editor', password: undefined, invite: true, customRole: props.user?.customRole?.key ?? DEFAULTS })
+  fill()
   // The roles the caller may give: every custom role for an admin, those it manages for a plugin role (plugin roles).
   customRoles.value = await $fetch<CustomRole[]>('/api/team/roles').catch(() => [])
   if (props.managed && state.customRole === DEFAULTS) state.customRole = customRoles.value[0]?.key ?? DEFAULTS
@@ -79,6 +94,19 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
         delete body.role
       }
     }
+    // An edit sends only what changed here (a stale role never goes back), against the member as read (concurrency pass CP1).
+    if (props.user) {
+      const before = props.user
+      if (body.email === before.email) delete body.email
+      if (body.name === before.name) delete body.name
+      // Reactivating sends the role chosen, changed or not: it is what brings them back.
+      if (!props.reactivate) {
+        const roleSame = body.role === before.role
+        if (roleSame) delete body.role
+        if (roleSame && 'customRole' in body && body.customRole === (before.customRole?.key ?? null)) delete body.customRole
+      }
+      body.baseUpdatedAt = before.updatedAt
+    }
     const user = props.user
       ? await $fetch<TeamMember>(`/api/team/${props.user.id}`, { method: 'PATCH', body })
       : await $fetch<TeamMember & { invitationSent?: false }>('/api/team', { method: 'POST', body })
@@ -88,7 +116,8 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
     open.value = false
   } catch (error) {
     const fieldErrors = apiFormErrors(error)
-    if (fieldErrors.length) form.value?.setErrors(fieldErrors)
+    if (isChangedMeanwhile(error)) conflict.value = true
+    else if (fieldErrors.length) form.value?.setErrors(fieldErrors)
     else errorMessage.value = apiErrorMessage(error)
   } finally {
     saving.value = false
@@ -178,6 +207,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
           :description="t('team.form.inviteHelp')"
         />
 
+        <ChangedMeanwhileAlert v-if="conflict" test-id="team-member-conflict" @reload="emit('stale')" />
         <UAlert
           v-if="errorMessage"
           color="error"
@@ -192,7 +222,12 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
             :label="t('common.actions.cancel')"
             @click="open = false"
           />
-          <UButton type="submit" :label="editing ? t('common.actions.save') : t('common.actions.create')" :loading="saving" />
+          <UButton
+            type="submit"
+            :label="editing ? t('common.actions.save') : t('common.actions.create')"
+            :loading="saving"
+            :disabled="conflict"
+          />
         </div>
       </UForm>
     </template>

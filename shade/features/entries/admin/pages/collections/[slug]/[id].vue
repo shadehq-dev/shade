@@ -166,7 +166,7 @@ async function overwriteWithMine() {
     toast.add({ title: t('entries.edit.saveFailed'), description: apiErrorMessage(error), color: 'error' })
     return
   }
-  if (entry.value) entry.value = { ...entry.value, meta: { ...entry.value.meta, latestVersionId: theirs.meta.latestVersionId } }
+  if (entry.value) entry.value = { ...entry.value, meta: { ...entry.value.meta, latestVersionId: theirs.meta.latestVersionId, updatedAt: theirs.meta.updatedAt } }
   if (await save() && conflictAfter.value === 'publish') await publish()
 }
 async function copyMine() {
@@ -178,7 +178,8 @@ async function copyMine() {
 async function handleSaveError(error: unknown, action: 'save' | 'publish'): Promise<void> {
   const failed = action === 'save' ? t('entries.edit.saveFailed') : t('entries.edit.publishFailed')
   const api = apiErrorOf(error)
-  if (api?.code === 'CONFLICT' && api.key === 'entries.errors.changedElsewhere') {
+  // With drafts the version changed (`changedElsewhere`); without them the entry's last save (`changedMeanwhile`).
+  if ((api?.code === 'CONFLICT' && api.key === 'entries.errors.changedElsewhere') || isChangedMeanwhile(error)) {
     conflictAfter.value = action
     conflictOpen.value = true
     return
@@ -224,13 +225,14 @@ async function send(): Promise<boolean> {
       await navigateTo(`/collections/${slug}/${created.id}`, { replace: true })
       return true
     }
-    const baseVersionId = entry.value?.meta.latestVersionId ?? null
+    // What this form started from: the latest version, or without drafts (no versions) the last save's time.
+    const base = { baseVersionId: entry.value?.meta.latestVersionId ?? null, ...(drafts.value || !entry.value ? {} : { baseUpdatedAt: entry.value.meta.updatedAt }) }
     const sent = data.value
     const saved = await $fetch<Entry>(entryPath.value, {
       method: 'PUT',
       body: language.value
-        ? { data: toTranslation(collection.value!.fields, sent, loaded.value, missing.value), baseVersionId, locale: language.value }
-        : { data: sent, baseVersionId }
+        ? { data: toTranslation(collection.value!.fields, sent, loaded.value, missing.value), ...base, locale: language.value }
+        : { data: sent, ...base }
     })
     // Changes typed while saving stay in the form, unsaved (EntryForm emits a new object for every change).
     const typed = data.value
@@ -573,7 +575,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
         :before-restore="confirmBeforeRestore"
         @restored="onRestored"
       />
-      <UModal v-model:open="conflictOpen" :title="t('entries.edit.conflict.title')" :description="t('entries.edit.conflict.description')">
+      <UModal v-model:open="conflictOpen" :title="t('entries.edit.conflict.title')" :description="drafts ? t('entries.edit.conflict.description') : t('entries.edit.conflict.descriptionLive')">
         <template #footer>
           <div class="flex w-full flex-wrap justify-end gap-2">
             <UButton

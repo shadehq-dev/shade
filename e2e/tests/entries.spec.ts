@@ -224,6 +224,25 @@ test('offers to overwrite when someone else saved the entry meanwhile', async ({
   await other.close()
 })
 
+test('says when someone else saved an entry of a collection without drafts meanwhile (concurrency pass CP1)', async ({ page, context }) => {
+  const stamp = Date.now()
+  const note = await (await page.request.post('/api/collections/entry-probe-notes', { data: { data: { title: `Botsing ${stamp}` } } })).json() as { id: string }
+  await page.goto(`/collections/entry-probe-notes/${note.id}`)
+  const other = await context.newPage()
+  await other.goto(`/collections/entry-probe-notes/${note.id}`)
+  await other.getByRole('textbox', { name: /^Title/ }).fill(`Hun titel ${stamp}`)
+  await other.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(other.getByText('Saved').first()).toBeVisible()
+
+  await page.getByRole('textbox', { name: /^Title/ }).fill(`Mijn titel ${stamp}`)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Someone else saved this entry' })
+  await expect(dialog.getByText('this collection keeps no history')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Reload their version' }).click()
+  await expect(page.getByRole('textbox', { name: /^Title/ })).toHaveValue(`Hun titel ${stamp}`)
+  await other.close()
+})
+
 test('filters a collection by a range of dates', async ({ page }) => {
   const stamp = Date.now()
   for (const [title, date] of [[`Oud ${stamp}`, '2024-03-01'], [`Nieuw ${stamp}`, '2026-03-01']] as const) {

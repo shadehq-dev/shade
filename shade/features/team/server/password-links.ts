@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { and, eq, gt, like } from 'drizzle-orm'
+import { and, eq, gt, like, ne } from 'drizzle-orm'
 import { systemContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -33,10 +33,30 @@ const INVITE_MS = 7 * 24 * 60 * 60 * 1000
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex')
 
-async function issueLink(ctx: ServiceContext, userId: string, validForMs: number): Promise<string> {
+/**
+ * Stores a password link for `user`, only while the member still has the address it goes to and can sign in: with
+ * their row held (FOR SHARE), so an email change waits for it and then forgets it (`forgetPasswordLinks`), or goes first
+ * and no link is made (concurrency pass CP1). Null when no link was made.
+ */
+async function issueLink(ctx: ServiceContext, user: { id: string, email: string }, validForMs: number): Promise<string | null> {
   const token = randomBytes(32).toString('base64url')
-  await ctx.db.insert(authVerifications).values({ identifier: `${PREFIX}${hashOf(token)}`, value: userId, expiresAt: new Date(Date.now() + validForMs) })
-  return `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/reset-password?token=${token}`
+  const issued = await ctx.db.transaction(async (tx) => {
+    const [still] = await tx.select({ id: teamMembers.id }).from(teamMembers)
+      .where(and(eq(teamMembers.id, user.id), eq(teamMembers.email, user.email), eq(teamMembers.active, true), ne(teamMembers.role, 'ai')))
+      .for('share')
+    if (!still) return false
+    await tx.insert(authVerifications).values({ identifier: `${PREFIX}${hashOf(token)}`, value: user.id, expiresAt: new Date(Date.now() + validForMs) })
+    return true
+  })
+  return issued ? `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/reset-password?token=${token}` : null
+}
+
+/** The member's row, held (FOR SHARE) until the transaction ends, while they are active and not an AI account. */
+async function holdActiveMember(tx: DbOrTx, userId: string): Promise<boolean> {
+  const [held] = await tx.select({ id: teamMembers.id }).from(teamMembers)
+    .where(and(eq(teamMembers.id, userId), eq(teamMembers.active, true), ne(teamMembers.role, 'ai')))
+    .for('share')
+  return !!held
 }
 
 const WORDS = {
@@ -77,7 +97,9 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
   const { email } = parseInput(ForgotPasswordInput, input)
   const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.email, email))
   if (!user || !user.active || user.role === 'ai' || !await isEmailConfigured(ctx.db)) return { ok: true }
-  const url = await issueLink(ctx, user.id, RESET_MS)
+  const url = await issueLink(ctx, user, RESET_MS)
+  // The address changed meanwhile, or they can no longer sign in: nothing goes, as for an unknown address.
+  if (!url) return { ok: true }
   const { words, siteName } = await wordsFor(ctx, user.locale)
   try {
     await sendEmail(systemContext(ctx, 'password-reset', ctx.via), { to: [user.email], subject: words.resetSubject(siteName), text: words.reset(user.name, siteName, url).join('\n') }, { source: 'password-reset', link: true })
@@ -91,8 +113,8 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
 /**
  * Emails an invitation: a link to choose a password, valid for seven days. Permission `team.manage`, or a plugin
  * role that manages the member's role (plugin roles; FORBIDDEN for anyone else). Not for AI users or inactive users
- * (VALIDATION); CONFLICT when email is not set up, and when the mail did not go (a link mail is never kept to try
- * again). Audited once it went.
+ * (VALIDATION); CONFLICT when email is not set up, when the member's address or state changed while the link was
+ * made, and when the mail did not go (a link mail is never kept to try again). Audited once it went.
  */
 export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{ ok: true }> {
   const scope = teamScopeOf(ctx.actor)
@@ -102,7 +124,9 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   if (!user) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
   if (user.role === 'ai' || !user.active) throw validation({ key: 'team.errors.inviteInactive' }, 'Only active editors and admins can be invited')
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'team.errors.setUpEmail' }, 'Set up email first')
-  const url = await issueLink(ctx, user.id, INVITE_MS)
+  const url = await issueLink(ctx, user, INVITE_MS)
+  // Changed meanwhile (another address, or no longer active): sent again, it goes to who they are now.
+  if (!url) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
   const { words, siteName } = await wordsFor(ctx, user.locale)
   const result = await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [user.email], subject: words.inviteSubject(siteName), text: words.invite(user.name, siteName, url).join('\n') }, { source: 'invitation', link: true })
   if (!result.sent.length) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
@@ -132,6 +156,8 @@ export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPas
   const [user] = await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, link.value))
   if (!user || !user.active || user.role === 'ai') throw invalid()
   await ctx.db.transaction(async (tx) => {
+    // Checked again with their row held: made an AI account or deactivated meanwhile, they get no password (CP1).
+    if (!await holdActiveMember(tx, user.id)) throw invalid()
     // One use: this link and any other of theirs go.
     const removed = await tx.delete(authVerifications).where(and(like(authVerifications.identifier, `${PREFIX}%`), eq(authVerifications.value, user.id))).returning({ id: authVerifications.id })
     if (!removed.some(row => row.id === link.id)) throw invalid()
@@ -193,6 +219,8 @@ export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmai
   if (!user || !user.active || user.role === 'ai') throw invalid()
   try {
     await ctx.db.transaction(async (tx) => {
+      // Their row first: a password link being issued to the old address is waited for, and then forgotten below (CP1).
+      await tx.select({ id: teamMembers.id }).from(teamMembers).where(eq(teamMembers.id, user.id)).for('update')
       const removed = await tx.delete(authVerifications)
         .where(and(like(authVerifications.identifier, `${EMAIL_PREFIX}%`), like(authVerifications.value, `%"userId":"${user.id}"%`)))
         .returning({ id: authVerifications.id })

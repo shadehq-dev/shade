@@ -181,7 +181,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   what its card holds).
 - The website plugin's `e2e/editor-arranging.spec.ts` (Playwright): a save reaches "Page saved as a new draft" and the draft
   is stored; `e2e/editor-canvas.spec.ts`: publish refused with the problem element shown, then published.
-- Not covered by an e2e test: the conflict dialogs, Restore in the panel, unpublish.
+- `e2e/tests/entries.spec.ts` also: the conflict dialog, with drafts (overwrite with mine) and without (reload theirs).
+- Not covered by an e2e test: Restore in the panel, unpublish.
 - `packages/tree/test/diff.test.ts`: adding or removing a node moves no other; into another parent is a move.
 - `collections.test.ts` also: restoring the newest version adds nothing.
 - `pages.test.ts` also: the publish note in the audit log.
@@ -322,7 +323,12 @@ Facts the guide used to give, kept here for developers.
   the first version); the service locks the row and compares it with `latest_version_id`; if they differ: 409 CONFLICT
   "This page was changed by someone else. Reload to see their changes." The MCP collection tools take `baseVersionId`
   from the AI; the MCP page tools use the draft they loaded just before saving. Unchanged saves (data equal to the
-  working copy) add no version and return the latest.
+  working copy) add no version and return the latest. Collections without drafts have no versions: a save sends
+  `baseUpdatedAt` (the entry's `meta.updatedAt` as the editor read it) and the locked row's `updated_at` is compared
+  with it (`assertUnchangedSince`: CONFLICT `common.errors.changedMeanwhile`, which the editor shows in the same
+  dialog; concurrency pass CP1; `translations.test.ts`). Without it nothing is compared. The
+  MCP tools never write to such a collection: `ai.write` requires drafts (`validateCollections`), and `aiCollection`
+  refuses a write without drafts again.
 - Publishing: re-validates the snapshot in publish mode, else VALIDATION "This version cannot be published yet"; the
   API can publish any version of the item (`versionId` on publish), the admin always the latest. Restore is validated
   in draft mode against today's fields and components (missing references → VALIDATION). `note` on save, create and

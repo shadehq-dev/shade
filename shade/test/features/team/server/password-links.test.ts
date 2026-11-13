@@ -1,3 +1,4 @@
+import { and, eq, like } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -13,6 +14,7 @@ import { changePassword, createTeamMember, getCurrentTeamMember, resetTwoFactor,
 import type { TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { meanwhile } from '../../../testing/meanwhile.ts'
 
 const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
@@ -100,6 +102,64 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     const before = linkSent()
     await changePassword(asAnn, undefined as unknown as TeamAuth, { userId: bea.id, newPassword: 'een-gezet-wachtwoord' }, new Headers())
     await refused(before)
+  })
+
+  /** The password links stored for a member. */
+  const linksOf = (userId: string) => test.db.select().from(tables.authVerifications)
+    .where(and(like(tables.authVerifications.identifier, 'shade-password:%'), eq(tables.authVerifications.value, userId)))
+
+  it('sends no link to an address that changed between the request and the link (concurrency pass CP1)', async () => {
+    await emailOn()
+    const ann = await createTeamMember(system(), { email: 'ann@example.org', name: 'Ann', role: 'admin', password: 'een-lang-wachtwoord' })
+    const asAnn = () => ctx({ id: ann.id, role: 'admin', name: 'Ann' })
+
+    // "Forgot your password" for the old address, while an admin changes it: nothing goes to the old mailbox.
+    const bea = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
+    expect(await requestPasswordReset(meanwhile(ctx(), () => updateTeamMember(asAnn(), bea.id, { email: 'bea.new@example.org' })), { email: 'bea@example.org' })).toEqual({ ok: true })
+    expect(sent).toEqual([])
+    expect(await linksOf(bea.id)).toEqual([])
+
+    // An invitation while the address is corrected: refused, so the admin sends it again to the new one.
+    const cas = await createTeamMember(system(), { email: 'cas@exampel.org', name: 'Cas', role: 'editor' })
+    await expect(sendInvitation(meanwhile(asAnn(), () => updateTeamMember(asAnn(), cas.id, { email: 'cas@example.org' })), cas.id)).rejects.toMatchObject({ code: 'CONFLICT', key: 'team.errors.invitationNotSent' })
+    expect(sent).toEqual([])
+    expect(await linksOf(cas.id)).toEqual([])
+  })
+
+  it('makes an email change wait for a link being issued to the old address, then forgets that link (concurrency pass CP1)', async () => {
+    await emailOn()
+    const bea = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
+    await requestEmailChange(ctx({ id: bea.id, role: 'editor', name: 'Bea' }), { email: 'bea.new@example.org', currentPassword: 'een-oud-wachtwoord' })
+    const change = /\/confirm-email\?token=([\w-]+)/.exec(sent[0]!.text)?.[1] ?? ''
+    let confirmed = false
+    let confirming: Promise<void> | null = null
+    await test.db.transaction(async (tx) => {
+      // A link being issued: the member's row held while its address is checked, and the link stored.
+      await tx.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, bea.id)).for('share')
+      await tx.insert(tables.authVerifications).values({ identifier: 'shade-password:issued-meanwhile', value: bea.id, expiresAt: new Date(Date.now() + 60_000) })
+      confirming = confirmEmailChange(ctx(), { token: change }).then(() => void (confirmed = true))
+      await new Promise(resolve => setTimeout(resolve, 150))
+      expect(confirmed).toBe(false)
+    })
+    await confirming
+    expect(confirmed).toBe(true)
+    expect(await linksOf(bea.id)).toEqual([])
+  })
+
+  it('sets no password once the member became an AI account meanwhile, by link or by an admin (concurrency pass CP1)', async () => {
+    await emailOn()
+    const ann = await createTeamMember(system(), { email: 'ann@example.org', name: 'Ann', role: 'admin', password: 'een-lang-wachtwoord' })
+    const asAnn = () => ctx({ id: ann.id, role: 'admin', name: 'Ann' })
+    const bea = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
+    await requestPasswordReset(ctx(), { email: 'bea@example.org' })
+    const token = tokenIn(sent[0]!.text)
+    await expect(resetPasswordWithLink(meanwhile(ctx(), () => updateTeamMember(asAnn(), bea.id, { role: 'ai' })), { token, newPassword: 'een-nieuw-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await passwordOf(bea.id)).toBe('')
+
+    const cas = await createTeamMember(system(), { email: 'cas@example.org', name: 'Cas', role: 'editor', password: 'een-oud-wachtwoord' })
+    await expect(changePassword(meanwhile(asAnn(), () => updateTeamMember(asAnn(), cas.id, { role: 'ai' })), undefined as unknown as TeamAuth, { userId: cas.id, newPassword: 'een-gezet-wachtwoord' }, new Headers()))
+      .rejects.toMatchObject({ code: 'VALIDATION', key: 'team.errors.aiNoPassword' })
+    expect(await passwordOf(cas.id)).toBe('')
   })
 
   it('never tells whether an account exists, and sends nothing to unknown, inactive or AI accounts', async () => {
