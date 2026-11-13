@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nodeThreadFactory, processResourceLimits } from '../../src/threads/thread-factory.ts'
 
 /*
@@ -42,8 +42,7 @@ describe('nodeThreadFactory', () => {
       parentPort.on('message', (command) => { if (command.type === 'stop') { clearInterval(beat); process.exit(0) } })`)(spec)
     let beats = 0
     polite.onHeartbeat(() => beats++)
-    await new Promise(resolve => setTimeout(resolve, 200))
-    expect(beats).toBeGreaterThan(2)
+    await vi.waitFor(() => expect(beats).toBeGreaterThan(2))
     polite.stop()
     expect(await polite.exited).toEqual({ code: 0 })
     // Stopping or terminating an ended thread does nothing.
@@ -54,9 +53,7 @@ describe('nodeThreadFactory', () => {
     const busy = factory(`import { parentPort } from 'node:worker_threads'
       parentPort.postMessage({ type: 'ready' })
       for (;;) {}`)(spec)
-    let ready = false
-    busy.onHeartbeat(() => (ready = true))
-    while (!ready) await new Promise(resolve => setTimeout(resolve, 10))
+    await new Promise<void>(resolve => busy.onHeartbeat(resolve))
     busy.stop()
     await busy.terminate()
     expect((await busy.exited).code).toBe(1)

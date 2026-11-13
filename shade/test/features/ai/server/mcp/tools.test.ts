@@ -347,7 +347,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     })
 
     it('marks a tool destructive when its spec says so, and only then', async () => {
-      const remove = defineTool({ name: 'remove_thing', description: 'test', action: 'collections.pages.update', readOnly: false, destructive: true, input: z.object({}), handler: async () => null })
+      const remove = defineTool({ name: 'remove_thing', description: 'test', action: 'collections.forms.update', readOnly: false, destructive: true, input: z.object({}), handler: async () => null })
       options = { tools: [...MCP_TOOLS, remove as McpToolSpec] }
       const tools = (await rpc('tools/list')).result!.tools as { name: string, annotations: Record<string, boolean> }[]
       expect(tools.find(tool => tool.name === 'remove_thing')!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })

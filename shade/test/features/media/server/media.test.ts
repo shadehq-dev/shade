@@ -4,9 +4,9 @@ import path from 'node:path'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -452,7 +452,8 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
       // A save's reference check, inside its transaction: the item it found is held until the save commits.
       expect((await mediaBriefsOf(tx, [media.id])).has(media.id)).toBe(true)
       deleting = deleteMedia(admin(), media.id).then(() => void (deleted = true))
-      await new Promise(resolve => setTimeout(resolve, 150))
+      // Until the delete waits for the item's row (without the hold it would never wait, and this times out).
+      await vi.waitFor(async () => expect((await test.db.execute<{ waiting: number }>(sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`))[0]!.waiting).toBeGreaterThan(0), { timeout: 10_000, interval: 20 })
       expect(deleted).toBe(false)
     })
     await deleting
