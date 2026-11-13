@@ -15,7 +15,9 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 - The text: `server/text.ts` (which fields count and with what weight; pure), `server/language.ts` (the language's
   configuration), `server/search-text.ts` and `server/manifest.ts` (a plugin's `searchText` for json fields, run as the
   thread task `searchText:<name>`).
-- Upkeep: `server/indexer.ts` (`indexEntry` writes an entry's rows from its state, `rebuildPage` builds a collection a
+- Upkeep: `server/indexer.ts` (`indexEntry` writes an entry's rows from its state, reading and writing in one
+  transaction under the advisory lock `search.entry:<collection>:<id>`, so two jobs of one entry take turns and the later
+  one never writes back what an unpublish took out; `rebuildPage` builds a collection a
   page at a time, `fingerprintOf` is what rows were built under) and `server/jobs.ts` (the queues `search.index` and
   `search.rebuild`, the listeners of the core events `entry.saved`, `entry.published`, `entry.unpublished` and
   `entry.deleted`, and the schedule `search.reconcile`, which queues the build of a collection that needs one).

@@ -6,6 +6,8 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { entryProbePages } from '../../../testing/fixtures/plugins/entry-probe/server/collections.generated.sql.ts'
+import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import {
   compareEntryVersions,
   createEntry,
@@ -291,6 +293,39 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await deleteEntry(admin(), PAGES, target.id)
     await expectCode(getEntry(admin(), PAGES, target.id), 'NOT_FOUND')
     expect(hooks).toContain('onEntryDelete')
+  })
+
+  it('refuses a link to a page whose delete is under way, rather than linking to a deleted page (concurrency pass)', async () => {
+    const target = await createPage('Target', 'target')
+    // The delete found no referrers and is held just before it deletes; the menu's save links to the page meanwhile.
+    const held = hold()
+    const deleting = deleteEntry(contextBeforeQuery(admin(), 'delete', entryProbePages, held.wait), PAGES, target.id)
+    await held.reached
+    const saving = saveEntry(admin(), MENU, '1', { data: { button: { kind: 'entry', collection: PAGES, id: target.id, newTab: false } }, baseVersionId: null })
+    await waitingOrSettled(test.db, saving)
+    held.release()
+    await deleting
+    const error = await expectCode(saving, 'VALIDATION')
+    expect(error.issues).toMatchObject([{ path: 'data.button', message: 'The linked page no longer exists' }])
+    expect((await getSingleton(admin(), MENU)).data.button).toBeNull()
+  })
+
+  it('lets only one of two publishes at once put an address live (concurrency pass)', async () => {
+    // Ann's page was at "lente" and is renamed in its draft; Bob's page takes "lente" in its own.
+    const ann = await createPage('Ann', 'lente')
+    await save(ann, { slug: 'lente-oud' })
+    const bob = await createPage('Bob', 'lente')
+    // Ann publishes her first version (at "lente") and is held just before it goes live; Bob publishes meanwhile.
+    const held = hold()
+    const first = publishEntry(contextBeforeQuery(admin(), 'update', entryProbePages, held.wait), PAGES, ann.id, { versionId: ann.meta.latestVersionId! })
+    await held.reached
+    const second = publishEntry(admin(), PAGES, bob.id, {})
+    await waitingOrSettled(test.db, second)
+    held.release()
+    await first
+    const error = await expectCode(second, 'VALIDATION')
+    expect(error.issues).toMatchObject([{ path: 'data.slug', message: expect.stringContaining('"lente"') }])
+    expect((await getEntry(admin(), PAGES, bob.id)).meta.status).toBe('draft')
   })
 
   it('checks references exist on save and alt text on publish', async () => {

@@ -60,7 +60,11 @@ export const ErrorListQuery = ListQuery.extend({
 })
 export type ErrorListQuery = z.infer<typeof ErrorListQuery>
 
-export const ResolveErrorInput = z.object({ resolved: z.boolean() })
+export const ResolveErrorInput = z.object({
+  resolved: z.boolean(),
+  /** The group's `lastSeenAt` as the admin saw it: a resolve leaves a group that happened again since then open. */
+  seenAt: z.iso.datetime({ offset: true }).optional()
+})
 export type ResolveErrorInput = z.infer<typeof ResolveErrorInput>
 
 /** What a site's browser reports (`POST /api/v1/user/errors`): small, and never a body, a cookie or an address. */

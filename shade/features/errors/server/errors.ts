@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, like, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Actor } from '../../../kernel/actor.ts'
 import type { Paginated } from '../../../kernel/common.ts'
@@ -333,16 +333,23 @@ export async function listErrors(ctx: ServiceContext, query: z.input<typeof Erro
 
 /**
  * Resolves an error group, or opens it again. Permission `errors.manage` (admins only, never a custom role or a read
- * token). NOT_FOUND for an unknown id. Audit `errors.resolve` or `errors.reopen`.
+ * token). NOT_FOUND for an unknown id. Audit `errors.resolve` or `errors.reopen`. A resolve with `seenAt` (the
+ * `lastSeenAt` the admin saw) leaves a group that happened again since then open, and answers it as it is, unaudited:
+ * the new occurrence is not hidden.
  */
 export async function setErrorResolved(ctx: ServiceContext, id: string, input: z.input<typeof ResolveErrorInput>, now = new Date()): Promise<ErrorGroup> {
   assertCan(ctx.actor, 'errors.manage')
-  const { resolved } = parseInput(ResolveErrorInput, input)
+  const { resolved, seenAt } = parseInput(ResolveErrorInput, input)
   const key = normalizeUuid(id)
   const row = await ctx.db.transaction(async (tx) => {
+    const seen = resolved && seenAt ? lte(errorLog.lastSeenAt, new Date(seenAt)) : undefined
     const [updated] = key
-      ? await tx.update(errorLog).set({ resolvedAt: resolved ? now : null }).where(eq(errorLog.id, key)).returning()
+      ? await tx.update(errorLog).set({ resolvedAt: resolved ? now : null }).where(and(eq(errorLog.id, key), seen)).returning()
       : []
+    if (!updated && key && seen) {
+      const [current] = await tx.select().from(errorLog).where(eq(errorLog.id, key))
+      if (current) return current
+    }
     if (!updated) throw notFound({ key: 'errors.errors.notFound' }, 'Error not found')
     await recordAudit(tx, ctx, {
       action: resolved ? 'errors.resolve' : 'errors.reopen',

@@ -12,7 +12,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { getEntry, lockLatestVersion, publishEntry, unpublishEntry } from '../../entries/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
 import { zonedInstant } from '../../../kernel/time.ts'
-import { getRelease, publishRelease } from './releases.ts'
+import { getRelease, lockOpen, publishRelease } from './releases.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { CreateScheduleInput, ScheduleQuery, type Schedule, type ScheduleAction, type ScheduleStatus, type ScheduleTarget } from '../shared/schedules.ts'
 import { actorOf, teamMemberNames, teamMembersOf } from '../../team/server/index.ts'
@@ -114,6 +114,8 @@ export async function createSchedule(ctx: ServiceContext, input: z.input<typeof 
   const row = await ctx.db.transaction(async (tx) => {
     // Kept only while it is still the latest, the entry's row held until the schedule is in (`lockLatestVersion`).
     if (versionId && target.type === 'entry' && await lockLatestVersion(tx, target.collection, target.id) !== versionId) throw conflict({ key: 'publishing.errors.savedAgain' }, 'This was saved again just now: try again')
+    // A release still open, held until the schedule is in: a delete waits and then cancels it, a publish meanwhile is refused.
+    if (target.type === 'release') await lockOpen(tx, target.id)
     await tx.update(scheduledPublications)
       .set({ status: 'canceled', error: 'Replaced by a new schedule', ranAt: new Date() })
       .where(and(where(target), eq(scheduledPublications.action, action), eq(scheduledPublications.status, 'pending')))

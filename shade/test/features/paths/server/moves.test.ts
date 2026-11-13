@@ -10,6 +10,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
 import { hasAddresses, hasPublicAddress, isSitePath } from '../../../../features/paths/server/index.ts'
+import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -98,6 +99,21 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     expect(runs.flat().map(move => move.to).sort()).toEqual(['/een', '/twee'])
     expect(heard.flatMap(told => told.moves)).toHaveLength(2)
     expect(await test.db.$count(tables.publicPaths)).toBe(2)
+  })
+
+  it('forgets a deleted entry\'s address also while a publish follows the addresses (concurrency pass)', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg' } })
+    await publishEntry(admin(), PAGES, page.id, {})
+    expect(await hasPublicAddress(test.db, page.id)).toBe(true)
+    // A follow read the addresses (the page still among them) and is held before it stores them; the page is deleted.
+    const held = hold()
+    const following = followPublicPaths(contextBeforeQuery(admin(), 'insert', tables.publicPaths, held.wait))
+    await held.reached
+    const deleting = deleteEntry(admin(), PAGES, page.id)
+    await waitingOrSettled(test.db, deleting)
+    held.release()
+    await Promise.all([following, deleting])
+    expect(await hasPublicAddress(test.db, page.id)).toBe(false)
   })
 
   it('tells the plugins where published entries moved, and remembers where they are', async () => {

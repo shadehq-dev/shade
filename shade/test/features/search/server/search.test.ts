@@ -12,6 +12,7 @@ import { fingerprintOf, indexEntry, queueRebuilds, searchPublished } from '../..
 import { queryOf } from '../../../../features/search/server/query.ts'
 import { rebuildPage } from '../../../../features/search/server/indexer.ts'
 import { resolveModel } from '../../../../features/entries/server/index.ts'
+import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing.ts).
@@ -156,6 +157,23 @@ describe.skipIf(!TEST_DATABASE_URL)('search (decision 0005 point 12)', () => {
     await indexEntry(admin(), POSTS, entry.id)
     expect((await searchPublished(reader(), { q: 'geheim' })).items).toEqual([])
     expect(await titles('nieuw')).toEqual(['Concept'])
+  })
+
+  it('never puts unpublished text back when two jobs index one entry at once (concurrency pass)', async () => {
+    const entry = await post('Concept', { excerpt: 'geheim plan' })
+    await publish(entry.id)
+    // The first job read the published entry and is held before it writes; the entry is unpublished, and the job that
+    // change queued runs meanwhile.
+    const held = hold()
+    const first = indexEntry(contextBeforeQuery(admin(), 'delete', tables.searchDocuments, held.wait), POSTS, entry.id)
+    await held.reached
+    await unpublishEntry(admin(), POSTS, entry.id)
+    const second = indexEntry(admin(), POSTS, entry.id)
+    await waitingOrSettled(test.db, second)
+    held.release()
+    await Promise.all([first, second])
+    expect((await searchPublished(reader(), { q: 'geheim' })).items).toEqual([])
+    expect((await documents()).map(row => row.kind)).toEqual(['working'])
   })
 
   it('never indexes a field the public API hides, for the site', async () => {

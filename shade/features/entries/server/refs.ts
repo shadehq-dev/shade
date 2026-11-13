@@ -55,11 +55,15 @@ function collect(field: FieldDescriptor, value: unknown, path: string): Referenc
 
 const unique = <T>(values: T[]) => [...new Set(values)]
 
-/** Ids of `ids` that exist in `table`. */
+/**
+ * Ids of `ids` that exist in `table`. In a save's transaction the entries found are held (`FOR KEY SHARE`, as media's
+ * `mediaBriefsOf`) until it commits: a delete under way is waited for and then found gone, and a later delete waits
+ * and then sees the new link.
+ */
 async function existing(db: DbOrTx, table: PgTable, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set()
   const id = column(table, 'id')
-  const rows = await db.select({ id }).from(table).where(inArray(id, ids)) as { id: string }[]
+  const rows = await db.select({ id }).from(table).where(inArray(id, ids)).for('key share') as { id: string }[]
   return new Set(rows.map(row => row.id))
 }
 

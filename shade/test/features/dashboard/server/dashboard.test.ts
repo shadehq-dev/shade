@@ -8,6 +8,7 @@ import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../../../../features/dashboard/server/dashboard.ts'
 import type { DashboardModule } from '../../../../features/dashboard/shared/dashboard.ts'
 import { loadEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -84,6 +85,19 @@ describe.skipIf(!TEST_DATABASE_URL)('dashboard layouts', () => {
     await saveDashboardLayout(editor(), { modules: [module('core:greeting')], scope: 'own' })
     await saveDashboardLayout(editor(), { modules: [module('core:inbox')], scope: 'own' })
     expect((await getDashboardLayout(editor())).modules).toEqual([module('core:inbox')])
+    expect(await test.db.select().from(tables.dashboardLayouts)).toHaveLength(1)
+  })
+
+  it('saves two first layouts at once one after the other, never a database error (concurrency pass)', async () => {
+    // The first save inserted its row and is held before its audit entry; the second, from another tab, starts then.
+    const held = hold()
+    const first = saveDashboardLayout(contextBeforeQuery(editor(), 'insert', tables.auditLog, held.wait), { modules: [module('core:greeting')], scope: 'own' })
+    await held.reached
+    const second = saveDashboardLayout(editor(), { modules: [module('core:inbox')], scope: 'own' })
+    await waitingOrSettled(test.db, second)
+    held.release()
+    await first
+    expect((await second).modules).toEqual([module('core:inbox')])
     expect(await test.db.select().from(tables.dashboardLayouts)).toHaveLength(1)
   })
 

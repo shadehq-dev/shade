@@ -193,6 +193,32 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decisio
     expect(memory.services.get('model')).toMatchObject({ status: 'stopped' })
   })
 
+  it('keeps the token of an approval given while it started, never one of the approval revoked meanwhile (concurrency pass)', async () => {
+    await approved()
+    // While the host starts it, Ann revokes it, registers a narrower declaration and approves that one, with its token.
+    let approval: Awaited<ReturnType<typeof issueServiceToken>> | undefined
+    let first = ''
+    const start = memory.serviceHost.start
+    memory.serviceHost.start = async (name, token) => {
+      const started = await start(name, token)
+      if (!approval) {
+        first = token
+        await revokeService(asAnn(), name)
+        await registerService(asAnn(), { declaration: declaration({ capabilities: { uses: [] } }) })
+        approval = await issueServiceToken(test.db, { ownerId: ann.id, service: name, actions: [] })
+        await test.db.update(services).set({ status: 'approved', approvedBy: ann.id, approvedAt: new Date(), tokenId: approval.id }).where(eq(services.name, name))
+      }
+      return started
+    }
+    await expect(startService(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'services.errors.notApproved' })
+    // The token of the first approval (with content.read) is gone; the second approval's stays the service's.
+    expect(await resolveApiToken(system(), first, 'read')).toBeNull()
+    expect(memory.services.get('model')?.status).not.toBe('running')
+    expect(await resolveApiToken(system(), approval!.raw, 'read')).toEqual(serviceActor('model', []))
+    expect((await test.db.select().from(services))[0]).toMatchObject({ status: 'approved', tokenId: approval!.id })
+    expect((await listAudit(system(), { action: 'services.start' })).items).toEqual([])
+  })
+
   it('reads a service\'s logs and metrics on the host, for admins (step H6)', async () => {
     await approved()
     await startService(asAnn(), 'model')
