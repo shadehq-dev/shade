@@ -32,7 +32,7 @@
     "@shadestack/client": "^0.1.0",
     "@shadestack/interactions": "^0.1.0",
     "@shadestack/render": "^0.1.0",
-    "@sveltejs/kit": "^2.0.0",
+    "@sveltejs/kit": "^2.26.0 || ^3.0.0",
     "svelte": "^5.0.0"
   },
   "devDependencies": {
@@ -40,6 +40,7 @@
     "@shadestack/interactions": "workspace:*",
     "@shadestack/render": "workspace:*",
     "@shadestack/tree": "workspace:*",
+    "@sveltejs/kit": "3.1.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "svelte": "^5.57.3"
   }

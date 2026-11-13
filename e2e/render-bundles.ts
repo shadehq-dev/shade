@@ -53,9 +53,10 @@ function sveltePlugin(generate: 'client' | 'server'): Plugin {
         return { contents: compile(source, { filename: path, generate, dev: generate === 'client' }).js.code, loader: 'js' as const, resolveDir: dirname(path) }
       }
       build.onLoad({ filter: /.*/, namespace: 'harness' }, async ({ path }) => load(path, SVELTE_HARNESS))
-      // SvelteKit's own `$app/paths`, there without SvelteKit: the base path the page set.
+      // SvelteKit's own `$app/paths`, there without SvelteKit: `resolve` under the base path the page set (SvelteKit 3
+      // has no `base` any more).
       build.onResolve({ filter: /^\$app\/paths$/ }, ({ path }) => ({ path, namespace: 'app-paths' }))
-      build.onLoad({ filter: /.*/, namespace: 'app-paths' }, async () => ({ contents: `export const base = ${BASE}`, loader: 'js', resolveDir: PACKAGES }))
+      build.onLoad({ filter: /.*/, namespace: 'app-paths' }, async () => ({ contents: `export const resolve = pathname => ${BASE} + pathname`, loader: 'js', resolveDir: PACKAGES }))
       build.onLoad({ filter: /\.svelte$/ }, async ({ path }) => load(path, readFileSync(path, 'utf8')))
     }
   }
