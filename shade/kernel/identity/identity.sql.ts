@@ -22,6 +22,20 @@ export const customRoles = pgTable('custom_roles', {
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
   actions: jsonb('actions').$type<string[]>().notNull().default([]),
+  /**
+   * Plugin roles: the plugin that declares the role in its manifest (`permissions.roles`), whose key is then
+   * `<plugin>.<role>`; null for a role an admin made. Its actions are only the plugin's own.
+   */
+  plugin: text('plugin'),
+  /** A plugin role's actions it always holds (its manifest's `required`): an admin can't remove them. */
+  required: jsonb('required').$type<string[]>().notNull().default([]),
+  /** A plugin role's roles (full keys) whose members a holder may manage on the Team screen, as the manifest says. */
+  manages: jsonb('manages').$type<string[]>().notNull().default([]),
+  /**
+   * A plugin role's default actions as last declared (its manifest's `actions`): an update adds the ones it newly
+   * declares, and never puts back one an admin took off.
+   */
+  declared: jsonb('declared').$type<string[]>().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })
@@ -35,6 +49,11 @@ export const teamMembers = pgTable('team_members', {
   /** Editors only: a custom role whose actions replace the editor defaults (decision 0006). */
   customRole: text('custom_role').references(() => customRoles.key, { onDelete: 'restrict', onUpdate: 'cascade' }),
   active: boolean('active').notNull().default(true),
+  /**
+   * Plugin roles: deactivated because their plugin's role went with the plugin. They stay unable to sign in until an
+   * admin gives them a role (the editor defaults chosen on purpose count) in the request that reactivates them.
+   */
+  needsRole: boolean('needs_role').notNull().default(false),
   /** Better Auth: verified email address. Editors are created by admins, so this starts false and is informational. */
   emailVerified: boolean('email_verified').notNull().default(false),
   /** Better Auth: avatar URL (unused by the admin so far). */

@@ -6,10 +6,13 @@
 const props = defineProps<{
   /** The actions that may be chosen. */
   actions: readonly string[]
+  /** Actions that stay chosen and can't be taken off: a plugin role's required ones (plugin roles). */
+  locked?: readonly string[]
 }>()
 const selected = defineModel<string[]>({ required: true })
 
 const nameOf = useActionLabel()
+const { t } = useI18n()
 
 interface Group {
   key: string
@@ -28,13 +31,16 @@ const groups = computed<Group[]>(() => {
   return [...map.values()]
 })
 
-const has = (action: string) => selected.value.includes(action)
+const isLocked = (action: string) => props.locked?.includes(action) ?? false
+const has = (action: string) => isLocked(action) || selected.value.includes(action)
 function toggle(action: string, on: boolean) {
+  if (isLocked(action)) return
   selected.value = on ? [...new Set([...selected.value, action])] : selected.value.filter(item => item !== action)
 }
 const allIn = (group: Group) => group.actions.every(item => has(item.action))
+const allLocked = (group: Group) => group.actions.every(item => isLocked(item.action))
 function toggleGroup(group: Group, on: boolean) {
-  const own = new Set(group.actions.map(item => item.action))
+  const own = new Set(group.actions.map(item => item.action).filter(action => !isLocked(action)))
   selected.value = on ? [...new Set([...selected.value, ...own])] : selected.value.filter(item => !own.has(item))
 }
 </script>
@@ -46,6 +52,7 @@ function toggleGroup(group: Group, on: boolean) {
         <UCheckbox
           :model-value="allIn(group)"
           :label="group.label"
+          :disabled="allLocked(group)"
           :ui="{ label: 'font-medium' }"
           @update:model-value="toggleGroup(group, !!$event)"
         />
@@ -56,6 +63,9 @@ function toggleGroup(group: Group, on: boolean) {
           :key="item.action"
           :model-value="has(item.action)"
           :label="item.label"
+          :disabled="isLocked(item.action)"
+          :description="isLocked(item.action) ? t('team.customRoles.requiredAction') : undefined"
+          :data-locked="isLocked(item.action) || undefined"
           :aria-label="`${group.label}: ${item.label}`"
           @update:model-value="toggle(item.action, !!$event)"
         />

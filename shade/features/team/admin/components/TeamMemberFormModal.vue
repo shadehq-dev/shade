@@ -7,8 +7,11 @@ import type { CustomRole } from '../../shared/roles'
  * Creates a user (starting with `defaultRole`), or edits name, email and role of `user` when given. A new user without
  * a password can get the invitation at once (decision 16; on by default, shown when email is set up). On one's own
  * row (`self`) the role is locked: nobody changes their own role. Editors can get a custom role (decision 0006).
+ * `managed`: an editor whose plugin role manages others (plugin roles) invites editors into the roles it manages and
+ * moves them between those; a password, the email and the name stay with admins once a member exists.
+ * `reactivate`: a member whose plugin role went (`needsRole`) comes back with the role chosen here, in one request.
  */
-const props = defineProps<{ user?: TeamMember | null, defaultRole?: TeamRole, self?: boolean }>()
+const props = defineProps<{ user?: TeamMember | null, defaultRole?: TeamRole, self?: boolean, managed?: boolean, reactivate?: boolean }>()
 const emit = defineEmits<{ saved: [user: TeamMember] }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -24,7 +27,7 @@ const emailReady = ref(false)
 watch(() => state.password, (value) => {
   if (value === '') state.password = undefined
 })
-const canInvite = computed(() => !editing.value && state.role !== 'ai' && !state.password && emailReady.value)
+const canInvite = computed(() => !editing.value && state.role !== 'ai' && !state.password && emailReady.value && !props.managed)
 const form = useTemplateRef('form')
 const saving = ref(false)
 const errorMessage = ref<string>()
@@ -32,7 +35,8 @@ const errorMessage = ref<string>()
 const { t } = useI18n()
 const toast = useToast()
 
-const customRoleItems = computed(() => [{ label: t('team.form.editorDefaults'), value: DEFAULTS }, ...customRoles.value.map(role => ({ label: role.name, value: role.key }))])
+const roleName = useRoleName()
+const customRoleItems = computed(() => [...(props.managed ? [] : [{ label: t('team.form.editorDefaults'), value: DEFAULTS }]), ...customRoles.value.map(role => ({ label: roleName(role), value: role.key }))])
 
 const roles = computed<{ label: string, value: TeamRole, description: string }[]>(() => [
   { label: t('team.roles.admin'), value: 'admin', description: t('team.form.roleDescriptions.admin') },
@@ -43,9 +47,11 @@ const roles = computed<{ label: string, value: TeamRole, description: string }[]
 watch(open, async (isOpen) => {
   if (!isOpen) return
   errorMessage.value = undefined
-  Object.assign(state, { email: props.user?.email, name: props.user?.name, role: props.user?.role ?? props.defaultRole ?? 'editor', password: undefined, invite: true, customRole: props.user?.customRole?.key ?? DEFAULTS })
-  customRoles.value = await $fetch<CustomRole[]>('/api/roles').catch(() => [])
-  if (!editing.value && !emailReady.value) {
+  Object.assign(state, { email: props.user?.email, name: props.user?.name, role: props.managed ? 'editor' : props.user?.role ?? props.defaultRole ?? 'editor', password: undefined, invite: true, customRole: props.user?.customRole?.key ?? DEFAULTS })
+  // The roles the caller may give: every custom role for an admin, those it manages for a plugin role (plugin roles).
+  customRoles.value = await $fetch<CustomRole[]>('/api/team/roles').catch(() => [])
+  if (props.managed && state.customRole === DEFAULTS) state.customRole = customRoles.value[0]?.key ?? DEFAULTS
+  if (!editing.value && !emailReady.value && !props.managed) {
     emailReady.value = await $fetch<{ configured: boolean }>('/api/email/settings').then(view => view.configured, () => false)
   }
 })
@@ -60,8 +66,19 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
     // Editors only: the chosen custom role, or none (the editor defaults).
     if (body.role === 'editor' && !props.self) body.customRole = state.customRole && state.customRole !== DEFAULTS ? state.customRole : null
     else delete body.customRole
-    if (!editing.value) body.invite = canInvite.value && !!state.invite
+    if (!editing.value) body.invite = props.managed || (canInvite.value && !!state.invite)
     else delete body.invite
+    // The role chosen here, with the editor defaults as a choice of their own, reactivates them.
+    if (props.reactivate) body.active = true
+    // A plugin role changes a member's role only; it invites, never sets a password.
+    if (props.managed) {
+      delete body.password
+      if (editing.value) {
+        delete body.email
+        delete body.name
+        delete body.role
+      }
+    }
     const user = props.user
       ? await $fetch<TeamMember>(`/api/team/${props.user.id}`, { method: 'PATCH', body })
       : await $fetch<TeamMember & { invitationSent?: false }>('/api/team', { method: 'POST', body })
@@ -80,7 +97,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="editing ? t('team.form.editTitle') : t('team.form.createTitle')">
+  <UModal v-model:open="open" :title="reactivate ? t('team.form.reactivateTitle') : editing ? t('team.form.editTitle') : t('team.form.createTitle')">
     <template #body>
       <UForm
         ref="form"
@@ -91,7 +108,12 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
         @submit="onSubmit"
       >
         <UFormField :label="t('team.fields.name')" name="name" required>
-          <UInput v-model="state.name" class="w-full" autofocus />
+          <UInput
+            v-model="state.name"
+            class="w-full"
+            autofocus
+            :disabled="managed && editing"
+          />
         </UFormField>
         <UFormField :label="t('team.fields.email')" name="email" required>
           <UInput
@@ -99,9 +121,11 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
             type="email"
             autocomplete="off"
             class="w-full"
+            :disabled="managed && editing"
           />
         </UFormField>
         <UFormField
+          v-if="!managed"
           :label="t('team.fields.role')"
           name="role"
           required
@@ -128,7 +152,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
           />
         </UFormField>
         <UFormField
-          v-if="!editing && state.role !== 'ai'"
+          v-if="!editing && state.role !== 'ai' && !managed"
           :label="t('team.fields.password')"
           name="password"
           :help="t('team.form.passwordHelp')"
@@ -141,6 +165,12 @@ async function onSubmit(event: FormSubmitEvent<CreateTeamMemberInput | UpdateTea
           />
         </UFormField>
 
+        <p v-if="reactivate" class="text-sm text-muted">
+          {{ t('team.form.reactivateHelp') }}
+        </p>
+        <p v-if="managed && !editing" class="text-sm text-muted">
+          {{ t('team.form.managedInvite') }}
+        </p>
         <UCheckbox
           v-if="canInvite"
           v-model="state.invite"

@@ -22,6 +22,7 @@ import { memoryServiceHost } from '../features/services/server/memory-host.ts'
 import { ServiceDeclaration } from '../features/services/shared/services.ts'
 import type { ServiceHost, ServiceHostCall } from '../kernel/ports.ts'
 import { rebuildPage } from '../exports/core.ts'
+import { loadCustomRoles, syncPluginRoles } from '../features/team/server/roles.ts'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing.ts'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
@@ -192,6 +193,9 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   const names = plugins.map(plugin => plugin.name)
   try {
     await loadPlugins(plugins, { db: test.db, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
+    // Their team roles (plugin roles), as the API keeps them at start: a context's actor may hold one.
+    await syncPluginRoles(test.db, plugins)
+    await loadCustomRoles(test.db)
     setPluginSwitch(names, names)
     await test.db.insert(settingsTable).values({
       id: 1,

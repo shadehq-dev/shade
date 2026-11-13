@@ -78,7 +78,8 @@
         "reactivate": "Reactivate",
         "resetTwoFactor": "Reset two-factor",
         "delete": "Delete",
-        "invite": "Send invitation"
+        "invite": "Send invitation",
+        "giveRole": "Give a role and reactivate"
       },
       "columns": {
         "status": "Status",
@@ -86,7 +87,8 @@
       },
       "status": {
         "active": "Active",
-        "inactive": "Inactive"
+        "inactive": "Inactive",
+        "needsRole": "Needs a role"
       },
       "never": "Never",
       "resetTwoFactorTitle": "Reset two-factor for {name}?",
@@ -96,7 +98,8 @@
       "deleteDescription": "The account is deleted for good: they can no longer sign in, and their API tokens stop working. What they made stays; the audit log keeps their name with what they did.",
       "deleted": "{name} deleted",
       "invited": "Invitation sent to {email}",
-      "inviteFailed": "Could not send the invitation"
+      "inviteFailed": "Could not send the invitation",
+      "managedIntro": "The team members of the roles you manage. Invite new ones; they choose their own password."
     },
     "form": {
       "createTitle": "New team member",
@@ -113,7 +116,10 @@
       "customRole": "Custom role",
       "customRoleHelp": "Its actions replace the editor defaults. Manage roles on the Roles page.",
       "editorDefaults": "Editor defaults",
-      "inviteNotSent": "{email} was added, but the invitation could not be sent. Send it again from the team list."
+      "inviteNotSent": "{email} was added, but the invitation could not be sent. Send it again from the team list.",
+      "managedInvite": "They get an invitation by email to choose their password.",
+      "reactivateTitle": "Give a role and reactivate",
+      "reactivateHelp": "Their plugin role went with its plugin. Choose a role, or the editor defaults, to let them sign in again."
     },
     "passwordModal": {
       "title": "Set password for {name}",
@@ -266,7 +272,11 @@
       "deleteTitle": "Delete {name}?",
       "deleteDescription": "Only a role nobody has can be deleted.",
       "deleteFailed": "Could not delete the role",
-      "deleted": "{name} deleted"
+      "deleted": "{name} deleted",
+      "requiredAction": "Always held: the plugin needs it",
+      "manages": "Its team members manage: {roles}",
+      "managesFixed": "Team members with this role invite, remove and move the team members of these roles on the Team screen: {roles}. The plugin sets this.",
+      "pluginOnly": "A plugin’s role holds only that plugin’s own actions."
     },
     "errors": {
       "roleTaken": "A role \"{key}\" already exists",
@@ -304,7 +314,10 @@
       "chooseAction": "Choose at least one action",
       "actionsOnlyAutomation": "Only automation tokens have actions",
       "passkeyNeedsPassword": "Confirm your password before adding a passkey",
-      "invitationNotSent": "The invitation could not be sent: try again in a moment"
+      "invitationNotSent": "The invitation could not be sent: try again in a moment",
+      "requiredActions": "The plugin’s role always holds these: {actions}",
+      "pluginRoleInstalled": "This role belongs to the {plugin} plugin: it goes when the plugin is removed",
+      "needsRole": "Give this team member a role to reactivate them: their plugin role is gone"
     }
   }
 }

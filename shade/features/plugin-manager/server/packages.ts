@@ -25,7 +25,7 @@ import { enabledDependents, refreshPluginSwitch } from './plugins.ts'
 import { signatureOf, type TrustedPluginKey } from './signatures.ts'
 import { pluginApprovals } from './approvals.sql.ts'
 import { instanceRestarts, pluginPackages } from './packages.sql.ts'
-import { teamMemberNames } from '../../team/server/index.ts'
+import { customRolesChanged, removePluginRoles, teamMemberNames } from '../../team/server/index.ts'
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
@@ -459,8 +459,9 @@ export async function storePackage(tx: DbOrTx, ctx: ServiceContext, input: { pkg
 
 /**
  * Removes a server package: it is switched off now and stops running after the next restart. Its tables, data
- * and settings stay, like a plugin that is switched off; installed again, it starts off. Permission:
- * `plugins.manage`. NOT_FOUND. CONFLICT while a plugin that is on requires it (decision 0009). Audit `plugins.remove`.
+ * and settings stay, like a plugin that is switched off; installed again, it starts off. Its team roles go now, and
+ * their members are deactivated (plugin roles). Permission: `plugins.manage`. NOT_FOUND. CONFLICT while a plugin that is
+ * on requires it (decision 0009). Audit `plugins.remove`, with how many roles went and members were deactivated.
  */
 export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -474,8 +475,11 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
     await tx.update(pluginsTable).set({ enabled: false }).where(eq(pluginsTable.name, name))
     // What was agreed to goes with the package: installed again, it is asked again.
     await tx.delete(pluginCapabilities).where(eq(pluginCapabilities.plugin, name))
-    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version } })
+    // Its team roles go, and their members are deactivated, kept with their history (plugin roles).
+    const roles = await removePluginRoles(tx, ctx, name)
+    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version, ...roles } })
   })
+  await customRolesChanged(ctx)
   await refreshPluginSwitch(ctx.db)
   // Switched off in every container at once (decision 0003 point 3).
   announce(ctx, 'plugins', 'removed')

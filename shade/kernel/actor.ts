@@ -47,6 +47,12 @@ export type Via = z.infer<typeof Via>
 export const RoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
 
 /**
+ * The key a team member's custom role is given under: an admin's role (`RoleKey`), or a plugin's role as
+ * `<plugin>.<role>` (`commerce.shop-manager`), which only the plugin declares.
+ */
+export const CustomRoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?$/, 'Use lowercase letters, digits and dashes').min(2).max(81)
+
+/**
  * What a data token may do per collection (decision 0006): `read`, or `write` (also create, update, delete and
  * publish). Keys are collection slugs.
  */
@@ -66,7 +72,7 @@ export const Actor = z.object({
   role: Role,
   name: z.string(),
   /** An editor's custom role key (decision 0006): `can` then checks that role's actions instead of the editor's. */
-  customRole: RoleKey.nullish(),
+  customRole: CustomRoleKey.nullish(),
   /** Set for a read API token: only `….read` actions are allowed, whatever the owner's role (`can`). */
   readOnly: z.literal(true).optional(),
   /** Set for a build API token (with `readOnly`): it may also report builds (`build.report`), nothing else. */

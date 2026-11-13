@@ -1,9 +1,9 @@
 import * as z from 'zod'
-import { Actor, Role, RoleKey, TokenGrants, TeamRole, Via } from '../../../kernel/actor.ts'
+import { Actor, CustomRoleKey, Role, RoleKey, TokenGrants, TeamRole, Via } from '../../../kernel/actor.ts'
 import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 // Who performs a call is the kernel's (kernel/actor.ts); re-exported here, where users and tokens are made.
-export { Actor, Role, RoleKey, TokenGrants, TeamRole, Via }
+export { Actor, CustomRoleKey, Role, RoleKey, TokenGrants, TeamRole, Via }
 
 const Email = z.email().max(254).transform(value => value.trim().toLowerCase())
 /** Minimum 12 characters; no composition rules (NIST 800-63B). */
@@ -55,8 +55,20 @@ export const TeamMember = z.object({
    * Editors only: their custom role (decision 0006), whose actions replace the editor defaults. `actions` lets the
    * admin check permissions for the signed-in user (`useCan`).
    */
-  customRole: z.object({ key: RoleKey, name: z.string(), actions: z.array(z.string()) }).nullable(),
+  customRole: z.object({
+    key: CustomRoleKey,
+    name: z.string(),
+    actions: z.array(z.string()),
+    /** A plugin's role: the plugin that declares it. */
+    plugin: z.string().optional(),
+    /** A plugin's role: the roles whose members its holder may manage on the Team screen. */
+    manages: z.array(CustomRoleKey).optional()
+  }).nullable(),
   active: z.boolean(),
+  /**
+   * Plugin roles: deactivated because their plugin's role went; reactivating them needs a role in the same request.
+   */
+  needsRole: z.boolean(),
   /** Signs in with a code from an authenticator app after the password. */
   twoFactorEnabled: z.boolean(),
   lastLoginAt: Timestamp.nullable(),
@@ -83,7 +95,7 @@ export const CreateTeamMemberInput = z.object({
   /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI users. */
   invite: z.boolean().optional(),
   /** Editors only: a custom role (decision 0006). */
-  customRole: RoleKey.nullable().optional()
+  customRole: CustomRoleKey.nullable().optional()
 })
 export type CreateTeamMemberInput = z.infer<typeof CreateTeamMemberInput>
 
@@ -92,7 +104,7 @@ export const UpdateTeamMemberInput = z.object({
   name: TeamMemberName.optional(),
   role: TeamRole.optional(),
   /** Editors only: a custom role, or `null` for the editor defaults (decision 0006). */
-  customRole: RoleKey.nullable().optional(),
+  customRole: CustomRoleKey.nullable().optional(),
   active: z.boolean().optional()
 })
 export type UpdateTeamMemberInput = z.infer<typeof UpdateTeamMemberInput>

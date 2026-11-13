@@ -7,12 +7,12 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
 import type { Paginated } from '../../../kernel/common.ts'
-import { and, asc, count, desc, eq, gt, ilike, isNull, lt, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
 import { generateToken, hashPassword, hashToken } from './crypto.ts'
-import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
+import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, isForbiddenToAutomation, listActions } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -26,6 +26,7 @@ import { apiTokens, authAccounts, authSessions, authTwoFactors, authVerification
 import { currentSessionId } from './confirm-identity.ts'
 import { endPasskeyAddition, PASSKEY_ADDITION_MS, passkeyAdditionOf } from './passkey-addition.ts'
 import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
+import { assertGives, assertManages, scopeMeta, teamScopeOf } from './scope.ts'
 
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000
@@ -50,6 +51,7 @@ const publicTeamMemberColumns = {
   role: teamMembers.role,
   customRole: teamMembers.customRole,
   active: teamMembers.active,
+  needsRole: teamMembers.needsRole,
   twoFactorEnabled: teamMembers.twoFactorEnabled,
   lastLoginAt: teamMembers.lastLoginAt,
   locale: teamMembers.locale,
@@ -80,6 +82,7 @@ function toTeamMember(row: Pick<TeamMemberRow, keyof typeof publicTeamMemberColu
     // The role's name and actions from the roles the API loaded (decision 0006).
     customRole: row.customRole && row.role === 'editor' ? customRoleOf(row.customRole) ?? { key: row.customRole, name: row.customRole, actions: [] } : null,
     active: row.active,
+    needsRole: row.needsRole,
     twoFactorEnabled: row.twoFactorEnabled,
     lastLoginAt: toIsoOrNull(row.lastLoginAt),
     locale: AdminLocale.safeParse(row.locale).data ?? null,
@@ -440,18 +443,20 @@ export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProf
 
 /**
  * Lists users.
- * - Permission: `team.read`.
+ * - Permission: `team.read`; or a plugin role that manages others (plugin roles), which lists only the editors whose
+ *   role it manages.
  * - `search` matches name or email (ILIKE, wildcards escaped); `role` keeps one role. Order: name asc. Paginated.
  * - Never selects `password_hash`.
  */
 export async function listTeamMembers(ctx: ServiceContext, query: z.input<typeof TeamListQuery>): Promise<Paginated<TeamMember>> {
-  assertCan(ctx.actor, 'team.read')
+  const scope = teamScopeOf(ctx.actor, 'team.read')
   const parsed = parseInput(TeamListQuery, query)
   const where = and(
     parsed.search
       ? or(ilike(teamMembers.name, likePattern(parsed.search)), ilike(teamMembers.email, likePattern(parsed.search)))
       : undefined,
-    parsed.role ? eq(teamMembers.role, parsed.role) : undefined
+    parsed.role ? eq(teamMembers.role, parsed.role) : undefined,
+    scope.all ? undefined : and(eq(teamMembers.role, 'editor'), inArray(teamMembers.customRole, [...scope.manages]))
   )
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
@@ -473,10 +478,14 @@ export async function listTeamMembers(ctx: ServiceContext, query: z.input<typeof
  *   password who is not an AI user (VALIDATION); CONFLICT before anything is created when email is not set up. The
  *   member is created either way: an invitation that could not be sent answers `invitationSent: false` (review F2), to
  *   be sent again from the team list, never an error for a member that exists.
+ * - A plugin role that manages others (plugin roles) creates only editors with a role it manages, without a password
+ *   (they choose it through the invitation); FORBIDDEN otherwise. Audited with the plugin's name.
  */
 export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMemberInput): Promise<TeamMember & { invitationSent?: false }> {
-  assertCan(ctx.actor, 'team.manage')
+  const scope = teamScopeOf(ctx.actor)
   const { email, name, role, password, invite, customRole } = parseInput(CreateTeamMemberInput, input)
+  assertGives(scope, role, customRole)
+  if (!scope.all && password !== undefined) throw permissionRefused('team.manage', 'Only an admin sets another team member\'s password: invite them instead')
   if (customRole) await checkCustomRole(ctx.db, role, customRole)
   if (role === 'ai' && password !== undefined) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'AI accounts cannot have a password', key: 'team.errors.aiNoPassword' }])
@@ -492,7 +501,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
     user = await ctx.db.transaction(async (tx) => {
       // The instance's limits (decision 0002 point 17): one more active team member, and the database.
       await assertRoom(tx, 'team-members')
-      await assertTeamRoom(tx, ctx.actor)
+      await assertTeamRoom(tx, ctx.actor!)
       const [created] = await tx.insert(teamMembers).values({ email, name, role, customRole: customRole ?? null }).returning(publicTeamMemberColumns)
       if (passwordHash) {
         await tx.insert(authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
@@ -502,7 +511,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
         targetType: 'team-member',
         targetId: created!.id,
         summary: `Created user ${email} (${customRole ?? role})`,
-        meta: { email, role, ...(customRole ? { customRole } : {}), hasPassword: passwordHash !== null }
+        meta: { email, role, ...(customRole ? { customRole } : {}), hasPassword: passwordHash !== null, ...scopeMeta(scope) }
       })
       return toTeamMember(created!)
     })
@@ -531,13 +540,22 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
  * - Deactivating deletes the user's sessions; becoming `ai` also deletes sessions and removes the password;
  *   leaving `ai` revokes their `mcp` tokens.
  * - Audits `team.manage` with before/after of changed fields in meta. No change → no write, no audit.
+ * - A member deactivated because their plugin's role went (`needsRole`) is reactivated only with a role chosen in the
+ *   same request: `customRole` (null, the editor defaults, chosen on purpose) or another role than editor; VALIDATION
+ *   otherwise. Choosing a role clears the mark.
+ * - A plugin role that manages others (plugin roles) changes only a member whose role it manages: their role, to
+ *   another it manages, and whether they are active; FORBIDDEN for anyone else, any other role and any other field.
+ *   Audited with the plugin's name.
  */
 export async function updateTeamMember(ctx: ServiceContext, id: string, input: UpdateTeamMemberInput): Promise<TeamMember> {
-  assertCan(ctx.actor, 'team.manage')
-  const actor = ctx.actor
+  const scope = teamScopeOf(ctx.actor)
+  const actor = ctx.actor!
   const changes = parseInput(UpdateTeamMemberInput, input)
   const userId = normalizeUuid(id)
-  if (!userId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  if (!userId) {
+    assertManages(scope, undefined)
+    throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  }
 
   try {
     return await ctx.db.transaction(async (tx) => {
@@ -549,7 +567,13 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
             .for('update')
         : []
       const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+      assertManages(scope, before)
       if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+      if (!scope.all) {
+        // Only the role, within the list, and whether they are active.
+        if ((changes.email !== undefined && changes.email !== before.email) || (changes.name !== undefined && changes.name !== before.name)) assertManages(scope, undefined)
+        if (changes.role !== undefined || changes.customRole !== undefined) assertGives(scope, changes.role, changes.customRole === undefined ? before.customRole : changes.customRole)
+      }
 
       const role = changes.role ?? before.role
       const after = {
@@ -561,12 +585,19 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         active: changes.active ?? before.active
       }
       if (after.customRole && after.customRole !== before.customRole) await checkCustomRole(tx, role, after.customRole)
+      // Plugin roles: never back to the editor defaults by fallback.
+      const roleChosen = changes.customRole !== undefined || (changes.role !== undefined && changes.role !== 'editor')
+      if (before.needsRole && after.active && !before.active && !roleChosen) {
+        throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Give this team member a role to reactivate them: their plugin role is gone', key: 'team.errors.needsRole' }])
+      }
+      const needsRole = before.needsRole && !roleChosen
       // Made active again: one more active team member (decision 0002 point 17).
       if (after.active && !before.active) await assertRoom(tx, 'team-members')
       const diff: Record<string, { from: unknown, to: unknown }> = {}
       for (const key of ['email', 'name', 'role', 'customRole', 'active'] as const) {
         if (after[key] !== before[key]) diff[key] = { from: before[key], to: after[key] }
       }
+      if (needsRole !== before.needsRole) diff.needsRole = { from: before.needsRole, to: needsRole }
       if (Object.keys(diff).length === 0) return toTeamMember(before)
 
       const deactivated = before.active && !after.active
@@ -589,7 +620,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
       }
 
       const [updated] = await tx.update(teamMembers)
-        .set(after)
+        .set({ ...after, needsRole })
         .where(eq(teamMembers.id, userId))
         .returning(publicTeamMemberColumns)
       await recordAudit(tx, ctx, {
@@ -597,7 +628,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         targetType: 'team-member',
         targetId: userId,
         summary: `Updated user ${updated!.email}`,
-        meta: { changes: diff }
+        meta: { changes: diff, ...scopeMeta(scope) }
       })
       return toTeamMember(updated!)
     })
@@ -616,24 +647,30 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
  *   they made stays: content, media and audit entries keep their work but point at no one (on delete set null);
  *   audit entries keep the name they had then, as the record of who did what.
  * - Audits `team.manage` without their name or address (the account is gone; its personal data should be too).
+ * - A plugin role that manages others (plugin roles) deletes only a member whose role it manages (FORBIDDEN
+ *   otherwise, an unknown member too). Audited with the plugin's name.
  */
 export async function deleteTeamMember(ctx: ServiceContext, id: string): Promise<void> {
-  assertCan(ctx.actor, 'team.manage')
+  const scope = teamScopeOf(ctx.actor)
   const userId = normalizeUuid(id)
-  if (!userId) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
-  if (ctx.actor.id === userId) throw conflict({ key: 'team.errors.ownAccountDelete' }, 'You cannot delete your own account')
+  if (!userId) {
+    assertManages(scope, undefined)
+    throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  }
+  if (ctx.actor!.id === userId) throw conflict({ key: 'team.errors.ownAccountDelete' }, 'You cannot delete your own account')
   await ctx.db.transaction(async (tx) => {
     const activeAdmins = await tx.select({ id: teamMembers.id }).from(teamMembers)
       .where(and(eq(teamMembers.role, 'admin'), eq(teamMembers.active, true)))
       .orderBy(asc(teamMembers.id))
       .for('update')
-    const [before] = await tx.select({ role: teamMembers.role, active: teamMembers.active }).from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+    const [before] = await tx.select({ role: teamMembers.role, active: teamMembers.active, customRole: teamMembers.customRole }).from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
+    assertManages(scope, before)
     if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== userId)) {
       throw conflict({ key: 'team.errors.lastAdmin' }, 'At least one active admin is required')
     }
     await tx.delete(teamMembers).where(eq(teamMembers.id, userId))
-    await recordAudit(tx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: userId, summary: `Deleted a user account (${before.role})` })
+    await recordAudit(tx, ctx, { action: 'team.manage', targetType: 'team-member', targetId: userId, summary: `Deleted a user account (${before.role})`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   })
 }
 

@@ -3,10 +3,16 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { TeamRole, TeamMember } from '../../shared/auth'
 import type { Paginated } from '../../../../kernel/common'
 
-definePageMeta({ can: 'team.read' })
+definePageMeta({ can: 'team.read', orManagesTeam: true })
 const { t } = useI18n()
-/** Adding, changing and removing users needs `team.manage`; `team.read` only lists them. */
-const manage = useCan()('team.manage')
+/**
+ * Adding, changing and removing users needs `team.manage`; `team.read` only lists them. An editor whose plugin role
+ * manages others (plugin roles) sees and manages only those members: editors, invited, never given a password here.
+ */
+const admin = useCan()('team.manage')
+const managed = !useCan()('team.read') && useManagesTeam().value
+const manage = admin || managed
+const roleName = useRoleName()
 useSeoMeta({ title: () => t('team.list.title') })
 
 const UBadge = resolveComponent('UBadge')
@@ -27,7 +33,8 @@ const tabs = computed<{ label: string, value: TeamRole, icon: string, descriptio
 const route = useRoute()
 const router = useRouter()
 const role = computed<TeamRole>({
-  get: () => tabs.value.find(tab => tab.value === route.query.role)?.value ?? 'admin',
+  // The members a plugin role manages are editors: no tabs for them.
+  get: () => (managed ? 'editor' : tabs.value.find(tab => tab.value === route.query.role)?.value ?? 'admin'),
   set: value => void router.replace({ query: { ...route.query, role: value } })
 })
 const activeTab = computed(() => tabs.value.find(tab => tab.value === role.value)!)
@@ -49,11 +56,14 @@ const toast = useToast()
 const confirm = useConfirm()
 
 const formOpen = ref(false)
+/** The form gives a role and reactivates: for a member whose plugin role went (`needsRole`, plugin roles). */
+const reactivating = ref(false)
 const passwordOpen = ref(false)
 const selected = ref<TeamMember | null>(null)
 
 function openCreate() {
   selected.value = null
+  reactivating.value = false
   formOpen.value = true
 }
 
@@ -115,12 +125,28 @@ async function remove(user: TeamMember) {
 
 function rowActions(user: TeamMember): DropdownMenuItem[] {
   const isMe = user.id === me.value?.id
+  // Passwords and two-factor stay with admins.
+  if (managed) {
+    return [
+      { label: t('common.actions.edit'), icon: 'i-lucide-pencil', disabled: isMe, onSelect: () => {
+        selected.value = user
+        formOpen.value = true
+      } },
+      ...(user.active && !isMe ? [{ label: t('team.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(user) }] : []),
+      { type: 'separator' },
+      user.active
+        ? { label: t('team.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
+        : { label: t('team.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) },
+      { label: t('team.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(user) }
+    ]
+  }
   return [
     {
       label: t('common.actions.edit'),
       icon: 'i-lucide-pencil',
       onSelect: () => {
         selected.value = user
+        reactivating.value = false
         formOpen.value = true
       }
     },
@@ -143,7 +169,14 @@ function rowActions(user: TeamMember): DropdownMenuItem[] {
     { type: 'separator' },
     user.active
       ? { label: t('team.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
-      : { label: t('team.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) },
+      : user.needsRole
+        // Their plugin role went: they come back only with a role chosen now.
+        ? { label: t('team.list.actions.giveRole'), icon: 'i-lucide-user-check', onSelect: () => {
+            selected.value = user
+            reactivating.value = true
+            formOpen.value = true
+          } }
+        : { label: t('team.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) },
     { label: t('team.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(user) }
   ]
 }
@@ -156,7 +189,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
       h('p', { class: 'flex items-center gap-2 font-medium text-highlighted' }, [
         row.original.name,
         // An editor's custom role (decision 0006).
-        row.original.customRole ? h(UBadge, { variant: 'subtle', color: 'info', size: 'sm' }, () => row.original.customRole!.name) : null
+        row.original.customRole ? h(UBadge, { variant: 'subtle', color: 'info', size: 'sm' }, () => roleName(row.original.customRole!)) : null
       ]),
       h('p', { class: 'text-muted' }, row.original.email)
     ])
@@ -164,7 +197,9 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
   {
     accessorKey: 'active',
     header: t('team.list.columns.status'),
-    cell: ({ row }) => h(UBadge, { variant: 'outline', color: row.original.active ? 'success' : 'neutral' }, () => row.original.active ? t('team.list.status.active') : t('team.list.status.inactive'))
+    cell: ({ row }) => row.original.needsRole
+      ? h(UBadge, { variant: 'outline', color: 'warning' }, () => t('team.list.status.needsRole'))
+      : h(UBadge, { variant: 'outline', color: row.original.active ? 'success' : 'neutral' }, () => row.original.active ? t('team.list.status.active') : t('team.list.status.inactive'))
   },
   {
     accessorKey: 'lastLoginAt',
@@ -202,6 +237,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
 
     <template #body>
       <UTabs
+        v-if="!managed"
         v-model="role"
         :items="tabs"
         :content="false"
@@ -210,7 +246,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
       />
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm text-muted">
-          {{ activeTab.description }}
+          {{ managed ? t('team.list.managedIntro') : activeTab.description }}
         </p>
         <UInput
           v-model="search"
@@ -259,6 +295,8 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
         :user="selected"
         :default-role="role"
         :self="!!selected && selected.id === me?.id"
+        :managed="managed"
+        :reactivate="reactivating"
         @saved="() => refresh()"
       />
       <TeamMemberPasswordModal

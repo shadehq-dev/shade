@@ -78,7 +78,8 @@
         "reactivate": "Weer activeren",
         "resetTwoFactor": "Tweestapsverificatie resetten",
         "delete": "Verwijderen",
-        "invite": "Uitnodiging sturen"
+        "invite": "Uitnodiging sturen",
+        "giveRole": "Rol geven en heractiveren"
       },
       "columns": {
         "status": "Status",
@@ -86,7 +87,8 @@
       },
       "status": {
         "active": "Actief",
-        "inactive": "Inactief"
+        "inactive": "Inactief",
+        "needsRole": "Heeft een rol nodig"
       },
       "never": "Nooit",
       "resetTwoFactorTitle": "Tweestapsverificatie van {name} resetten?",
@@ -96,7 +98,8 @@
       "deleteDescription": "Het account wordt definitief verwijderd: inloggen kan niet meer en hun API-tokens werken niet meer. Wat ze gemaakt hebben blijft; het auditlog houdt hun naam bij wat ze deden.",
       "deleted": "{name} verwijderd",
       "invited": "Uitnodiging gestuurd naar {email}",
-      "inviteFailed": "De uitnodiging kon niet worden verstuurd"
+      "inviteFailed": "De uitnodiging kon niet worden verstuurd",
+      "managedIntro": "De teamleden van de rollen die je beheert. Nodig nieuwe uit; ze kiezen zelf hun wachtwoord."
     },
     "form": {
       "createTitle": "Nieuw teamlid",
@@ -113,7 +116,10 @@
       "customRole": "Eigen rol",
       "customRoleHelp": "De acties ervan vervangen de standaardrechten van een redacteur. Beheer rollen op de pagina Rollen.",
       "editorDefaults": "Standaard redacteur",
-      "inviteNotSent": "{email} is toegevoegd, maar de uitnodiging kon niet worden verstuurd. Stuur hem opnieuw vanuit de teamlijst."
+      "inviteNotSent": "{email} is toegevoegd, maar de uitnodiging kon niet worden verstuurd. Stuur hem opnieuw vanuit de teamlijst.",
+      "managedInvite": "Ze krijgen een uitnodiging per e-mail om hun wachtwoord te kiezen.",
+      "reactivateTitle": "Rol geven en heractiveren",
+      "reactivateHelp": "Hun pluginrol is met de plugin verdwenen. Kies een rol, of de standaardrechten van redacteuren, zodat ze weer kunnen inloggen."
     },
     "passwordModal": {
       "title": "Wachtwoord instellen voor {name}",
@@ -266,7 +272,11 @@
       "deleteTitle": "{name} verwijderen?",
       "deleteDescription": "Alleen een rol die niemand heeft kan weg.",
       "deleteFailed": "Kon de rol niet verwijderen",
-      "deleted": "{name} verwijderd"
+      "deleted": "{name} verwijderd",
+      "requiredAction": "Altijd: de plugin heeft dit nodig",
+      "manages": "Teamleden met deze rol beheren: {roles}",
+      "managesFixed": "Teamleden met deze rol nodigen de teamleden van deze rollen uit, verwijderen ze en geven ze een andere van deze rollen op het scherm Team: {roles}. De plugin bepaalt dit.",
+      "pluginOnly": "Een rol van een plugin heeft alleen de eigen acties van die plugin."
     },
     "errors": {
       "roleTaken": "Er bestaat al een rol \"{key}\"",
@@ -304,7 +314,10 @@
       "chooseAction": "Kies minstens één actie",
       "actionsOnlyAutomation": "Alleen automatiseringstokens hebben acties",
       "passkeyNeedsPassword": "Bevestig je wachtwoord voordat je een passkey toevoegt",
-      "invitationNotSent": "De uitnodiging kon niet worden verstuurd: probeer het zo nog eens"
+      "invitationNotSent": "De uitnodiging kon niet worden verstuurd: probeer het zo nog eens",
+      "requiredActions": "De rol van de plugin heeft deze altijd: {actions}",
+      "pluginRoleInstalled": "Deze rol hoort bij de plugin {plugin}: hij verdwijnt als de plugin wordt verwijderd",
+      "needsRole": "Geef dit teamlid een rol om het te heractiveren: de pluginrol is verdwenen"
     }
   }
 }

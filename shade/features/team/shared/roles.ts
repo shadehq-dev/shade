@@ -14,6 +14,15 @@ export interface CustomRole {
   name: string
   description: string
   actions: string[]
+  /**
+   * Plugin roles: the plugin that declares the role in its manifest (its key is then `<plugin>.<role>`), null for an
+   * admin's own. Its actions are only the plugin's own, and it can't be deleted while the plugin is installed.
+   */
+  plugin: string | null
+  /** A plugin role's actions it always holds: they can't be taken off. Empty for an admin's own role. */
+  required: string[]
+  /** A plugin role's roles whose members a holder may manage on the Team screen, fixed by the plugin. */
+  manages: string[]
   /** How many users have it. */
   users: number
   updatedAt: string

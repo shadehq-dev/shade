@@ -81,6 +81,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The team and API tokens.
   personal.get('/team', team.index)
+    .get('/team/roles', team.givableRoles)
     .post('/team', team.store)
     .patch('/team/:id', team.update)
     .delete('/team/:id', team.destroy)

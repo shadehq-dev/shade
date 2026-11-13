@@ -1,12 +1,16 @@
 import { assertCan, assertPluginAdmin, definePlugin, validation } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 
-/** Its one permission: admins have it, editors don't (no grants), so the parts that need it show to admins only. */
-export const ACTIONS = ['slot-probe.read'] as const
+/**
+ * Its permissions: admins have them, editors don't (no grants), so the parts that need `read` show to admins only.
+ * `write` is checked nowhere: an action its roles may hold beyond their required one.
+ */
+export const ACTIONS = ['slot-probe.read', 'slot-probe.write'] as const
 
 declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {
     'slot-probe.read': true
+    'slot-probe.write': true
   }
 }
 
@@ -18,8 +22,9 @@ const EchoInput = z.object({ name: z.string().trim().min(1, 'Fill in a name').ma
  * one for admins only, one that throws while it sets up); a panel beside the forms' editor, for admins only, that
  * reads the entry and changes it through the API, and one that throws while it renders; a settings section, for
  * admins only, whose check goes through a route only admins may call (`assertPluginAdmin`), and one that throws once
- * mounted. The browser tests install it as a package, switched off (e2e/server.ts); its spec switches it on and off
- * again. No instance ever has it.
+ * mounted. Two team roles on the Roles screen (plugin roles): a lead, who holds `read` always and `write` by default and
+ * manages the leads and helpers, and a helper. The browser tests install it as a package, switched off (e2e/server.ts);
+ * its spec switches it on and off again; its roles stay while it is off. No instance ever has it.
  */
 export default definePlugin({
   name: 'slot-probe',
@@ -27,8 +32,14 @@ export default definePlugin({
   shade: '*',
   description: 'Test only: a plugin in every place of the admin.',
   // What it may do (decision 0008): what its parts need, declared.
-  capabilities: { http: {}, adminPlaces: {} },
-  permissions: { actions: ACTIONS },
+  capabilities: { http: {}, adminPlaces: {}, teamRoles: {} },
+  permissions: {
+    actions: ACTIONS,
+    roles: {
+      lead: { label: 'slotProbe.roles.lead', description: 'slotProbe.roles.leadDescription', required: ['slot-probe.read'], actions: ['slot-probe.write'], manages: ['lead', 'helper'] },
+      helper: { label: 'slotProbe.roles.helper' }
+    }
+  },
   settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting', maxLength: 80 }] },
   server: {
     routes: [

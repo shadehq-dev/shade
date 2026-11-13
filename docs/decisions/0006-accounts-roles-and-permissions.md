@@ -352,6 +352,34 @@ What changed against the old records:
       custom role's.
     - 14.4. A plugin's own work keeps `pluginActor` ([0008](0008-one-capabilities-declaration.md)); nothing here widens
       a plugin.
+15. **Plugin roles** (13 November 2026). A plugin may declare team roles of its own, as many as it needs, in its
+    manifest's `permissions.roles` ([0009](0009-the-sdk-contract-and-where-plugins-appear.md): a part of the manifest and
+    the SDK's `PluginTeamRole`). They are custom roles of that plugin (point 11), kept in `custom_roles` with the
+    plugin's name, under `<plugin>.<role>`, and given to an editor like any custom role. So "not too many admins" is
+    solved without widening any role.
+    - 15.1. **Only the plugin's own.** Each role has a label and description, `required` (the plugin's actions it
+      always holds), `actions` (the plugin's actions it holds by default) and, optionally, `manages` (the plugin's
+      roles whose members a holder may manage). A core action, another plugin's action or another plugin's role is
+      refused when the plugin loads. Untrusted plugins have no `permissions`, so no roles.
+    - 15.2. **On the Roles screen**, as "<Plugin>: <Role>". An admin may rename a role and add or remove the plugin's
+      other actions; the required ones are locked, nothing outside the plugin is offered, and the role service refuses
+      both, a forged request included. `manages` is shown and fixed by the plugin. A plugin's role can't be deleted
+      while the plugin is installed.
+    - 15.3. **Managing the plugin's members.** A holder of a role with `manages` may, on the Team screen, list, invite
+      and create (with an invitation, never a password), move between the listed roles, deactivate and delete the team
+      members whose role is listed, and nobody else; never give another role or make an admin, never change the roles,
+      never reach another core screen. Core's team services check it (`teamScopeOf`, `features/team/server/scope.ts`):
+      a non-admin manages a member only when the member's current role and the role given are both in `manages` of the
+      role the caller holds. The same invitation, expiry and rate limits as an admin's; each change audited as
+      `team.manage` with the plugin's name. It is no grant the plugin's code can use: there is no SDK service for it
+      yet (an `inviteTeamMember`, limited to the roles the caller's role manages, may come later).
+    - 15.4. **Updates, turning off and removal.** The roles are a consent entry (`teamRoles`,
+      [0008](0008-one-capabilities-declaration.md)): an update that adds a role, a required or default action or a
+      managed role asks again. At start, an update's newly declared actions are added; what an admin chose is never
+      undone, and `required` and `manages` follow the manifest. Turned off, nothing changes. Removed, the plugin's roles
+      go and their members are deactivated: kept, with their audit history, unable to sign in until an admin gives them
+      another role. They are marked (`team_members.needs_role`), and reactivating one needs a role in the same request
+      (the editor defaults count when chosen on purpose), never the fallback.
 
 ### The numbers
 
@@ -513,6 +541,9 @@ used).
 | Locking every admin out | The last active admin is never removed, under row locks | `team.test.ts`: "never removes the last active admin and blocks self-lockout", "keeps one admin when two are demoted at the same moment", "never deletes the last active admin" |
 | A flood of user sign-ins keeping the team out, or exhausting memory | Two lines, the team first, at most 50 waiting and 10 seconds each, then 503 | `shade/test/features/team/server/crypto.limit.test.ts`: "keeps at most 50 waiting in each line, refuses the next as UNAVAILABLE, and lets editors go first", "refuses a hash that waited 10 seconds as UNAVAILABLE and takes it out of the line" |
 | A custom role reaching what stays with admins, an admin or AI account given one, or a role in use deleted | The Roles service refuses them; `can()` refuses admins' actions to a custom role whatever its stored row lists | `shade/test/kernel/permissions.test.ts`: "never grant an action that stays with admins, whatever the stored role lists", "cannot be given email.send, which only the system and admins hold"; `shade/test/features/team/server/roles.test.ts`: "keeps users, tokens, the audit log, settings and plugins with admins", "lets a role read the settings, but not the records with personal data behind them", "refuses admins' actions, unknown actions and keys, roles for non-editors, and deleting a role in use" |
+| A plugin's role holding a core action, another plugin's action or another plugin's role (point 15) | The loader refuses the manifest; the Roles service refuses the action, a forged request too, and never takes a required one off | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `roles.test.ts`: "lets an admin rename a plugin role and change its other actions, never its required ones or anything outside the plugin"; `e2e/tests/plugin-roles.spec.ts`: "the Roles screen shows a plugin's role with its required actions locked and only the plugin's actions" |
+| A plugin role's holder managing anyone outside its `manages`, giving a core role, an admin's role or another plugin's, or making an admin (point 15) | Core's team services check the member's role and the role given against the caller's role's `manages` | `shade/test/features/team/server/team.plugin-roles.test.ts`: "refuses giving a role outside the list: core's roles, an admin's role, another plugin's, none", "refuses touching a member outside the list, whatever the request", "lists only the members of the roles it manages"; `e2e/tests/plugin-roles.spec.ts`: "a lead sees only the members of the roles it manages on the Team screen, and invites one" |
+| An update undoing an admin's choices, or a removed plugin's members keeping access (point 15) | Updates only add; removal deactivates the members | `roles.test.ts`: "on an update adds what the plugin newly declares, and never puts back what an admin took off", "removing the plugin takes its roles away and deactivates their members, who keep their history" |
 | A role taken away still working | Roles take effect on the next request | `roles.test.ts`: "changes take effect at once, and the role can be taken away"; `e2e/tests/roles.spec.ts`: "a custom role gives an editor exactly the chosen actions" |
 | An account given the `plugin` role to escape custom roles, or a person passing as a plugin | `TeamRole` refuses `plugin`; `TeamMemberName` refuses `plugin:` names | `permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0006)"; `team.test.ts`: "never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)" |
 | A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `team.test.ts`: "creates, limits by kind, expires and revokes API tokens" |
@@ -604,3 +635,4 @@ check it.
   changes or an admin sets the password; privacy's find and erase take a session only (points 2 and 12; codebase
   review F2).
 - 13 November 2026: 0027 folded in (point 14); statuses and paths checked against the code.
+- 13 November 2026: plugin roles (point 15), approved by Dimitri; built with migration `0047_team_plugin_roles`.

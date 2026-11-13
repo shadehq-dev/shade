@@ -37,6 +37,8 @@ export {
 } from '../kernel/plugins/define.ts'
 // User roles (decision 0011): what the manifest part `users` declares.
 export type { PluginUserProfile, PluginUserRoleDefinition, PluginUserRoles, PluginUsers } from '../kernel/plugins/user-roles.ts'
+// Plugin roles: the team roles `permissions.roles` declares.
+export type { PluginTeamRole } from '../kernel/plugins/team-roles.ts'
 export type { PluginMcpTool } from '../features/ai/server/mcp/manifest.ts'
 // A plugin's own shape in an instance's export (decision 0003 point 11.4): the manifest's `export`.
 export type { PluginExportBody, PluginExportWrite } from '../features/instance-export/server/manifest.ts'

@@ -119,6 +119,8 @@ export interface PluginCapabilities {
   /** The manifest part `allowedSources`. */
   allowedSources?: CapabilityEntry
   sharedCollections?: CapabilityEntry
+  /** The team roles of `permissions.roles` (plugin roles): what each holds and manages. */
+  teamRoles?: CapabilityEntry
   /** Information only: asks nothing again. */
   adminPlaces?: CapabilityEntry
   sideContainer?: CapabilityEntry & { containers: Record<string, SideContainerParams> }
@@ -134,7 +136,7 @@ export type CapabilityName = keyof PluginCapabilities
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'queue', 'process', 'network', 'connections', 'files', 'webhooks', 'events', 'live', 'notify', 'email', 'payments',
-  'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'adminPlaces',
+  'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'sideContainer', 'services', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 

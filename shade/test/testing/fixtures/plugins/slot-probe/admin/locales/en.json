@@ -40,6 +40,11 @@
       "overlayWide": "Wide screens only, in an overlay opened from code."
     },
     "brokenPanel": "Always broken panel",
-    "brokenSettings": "Broken settings"
+    "brokenSettings": "Broken settings",
+    "roles": {
+      "lead": "Probe lead",
+      "leadDescription": "Leads the probe team",
+      "helper": "Probe helper"
+    }
   }
 }

@@ -8,6 +8,8 @@ declare module '#app' {
     feature?: string
     /** The action a page needs (`team.read`): without it the page answers "not allowed" instead of loading. */
     can?: import('@shadestack/core/schema').Action
+    /** Reachable without `can` for an editor whose role manages others (plugin roles): the Team screen. */
+    orManagesTeam?: true
   }
 }
 
@@ -53,7 +55,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const added = await usePluginPackages().load().catch(() => false)
   if (added && !to.matched.length) return navigateTo(to.fullPath, { replace: true })
 
-  if (to.meta.can && !useCan()(to.meta.can)) {
+  if (to.meta.can && !useCan()(to.meta.can) && !(to.meta.orManagesTeam && useManagesTeam().value)) {
     return abortNavigation(createError({ statusCode: 403, statusMessage: useNuxtApp().$i18n.t('app.error.forbidden') }))
   }
 

@@ -1,4 +1,4 @@
-import { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, log, startAuditExport, createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
+import { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, log, startAuditExport, createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listGivableRoles, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
 import { AuditExportInput, AuditQuery, ConfirmAuditExportInput, CreateApiTokenInput, CreateTeamMemberInput, UpdateTeamMemberInput, TeamListQuery } from '@shadestack/core/schema'
 import { attachmentHeaders, streamOf } from '../download.ts'
 import { forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
@@ -7,6 +7,8 @@ import { body, param, query } from '../input.ts'
 
 /** The team, API tokens and the audit log (routes/api.ts: /api/team, /api/tokens, /api/audit). */
 export const index = async (c: Ctx) => c.json(await listTeamMembers(c.var.ctx, query(c, TeamListQuery)))
+/** The custom roles the caller may give on the Team screen (plugin roles: a plugin role's holder only those it manages). */
+export const givableRoles = async (c: Ctx) => c.json(await listGivableRoles(c.var.ctx))
 export const store = async (c: Ctx) => c.json(await createTeamMember(c.var.ctx, await body(c, CreateTeamMemberInput)), 201)
 export const update = async (c: Ctx) => c.json(await updateTeamMember(c.var.ctx, param(c, 'id'), await body(c, UpdateTeamMemberInput)))
 
