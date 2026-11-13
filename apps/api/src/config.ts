@@ -277,7 +277,7 @@ const Env = z.object({
   /** The key backups are encrypted with: 32 random bytes in base64 (`openssl rand -base64 32`). Keep it with APP_SECRET, never in the bucket. */
   SHADE_BACKUP_KEY: z.string().default(''),
   SHADE_BACKUP_S3_REGION: z.string().default('auto'),
-  /** The bucket's address for a service other than AWS (Scaleway, Hetzner, R2, MinIO). */
+  /** The bucket's address for a service other than AWS (Scaleway, Hetzner, R2, RustFS). */
   SHADE_BACKUP_S3_ENDPOINT: z.string().default(''),
   SHADE_BACKUP_S3_ACCESS_KEY_ID: z.string().default(''),
   SHADE_BACKUP_S3_SECRET_ACCESS_KEY: z.string().default(''),
