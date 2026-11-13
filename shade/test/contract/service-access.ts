@@ -172,6 +172,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listProcessStatus: checks(),
   listPublicEntries: checks(FORMS),
   listReleases: checks(),
+  lockKey: open('takes the calling plugin\'s own advisory lock in the transaction it is given, reading and changing nothing; it refuses a context SHADE did not make for a plugin and never reaches SHADE\'s own keys (concurrency pass CP5)'),
   lockOpen: internal('locks an open release inside the transaction of a service that checked first (createSchedule, the release services)'),
   listReviewRequests: checks({ collection: FORMS, id: ID }),
   listSchedules: checks({ type: 'entry', collection: FORMS, id: ID }),
