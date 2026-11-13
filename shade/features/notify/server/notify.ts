@@ -135,7 +135,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
     ))).returning()
   if (!row) {
     const [current] = await ctx.db.select({ status: notifications.status }).from(notifications).where(eq(notifications.id, id))
-    if (current?.status === 'sending') throw new Error(`Notification ${id} is still being sent`)
+    if (current?.status === 'sending') throw new StillSending(`Notification ${id} is still being sent`)
     return null
   }
   const claimed = and(eq(notifications.id, id), eq(notifications.status, 'sending'), eq(notifications.sentAt, row.sentAt!))
@@ -187,9 +187,13 @@ export const notifyQueue = defineQueue<{ id: string }>({
 
 class Skipped extends Error {}
 
+/** Another try is sending the notification now: a job tries again later, a run of the due ones leaves it to that try. */
+class StillSending extends Error {}
+
 /**
  * Sends the notifications that are due by `now`, at most `BATCH`, at once (tests, and plugins' tests through the SDK's
- * testing entry; the worker sends them through their jobs): each goes once (`deliver`), and its job is taken back.
+ * testing entry; the worker sends them through their jobs): each goes once (`deliver`), and its job is taken back. One
+ * that another run is sending at the same moment is left to it.
  * Needs `settings.update` (the system). Returns the counts.
  */
 export async function sendDueNotifications(ctx: ServiceContext, now = new Date()): Promise<{ sent: number, skipped: number, failed: number }> {
@@ -198,7 +202,10 @@ export async function sendDueNotifications(ctx: ServiceContext, now = new Date()
     .where(and(eq(notifications.status, 'scheduled'), lte(notifications.sendAt, now))).orderBy(notifications.sendAt).limit(BATCH)
   const result = { sent: 0, skipped: 0, failed: 0 }
   for (const row of due) {
-    const outcome = await deliver(ctx, row.id, now)
+    const outcome = await deliver(ctx, row.id, now).catch((error: unknown) => {
+      if (error instanceof StillSending) return null
+      throw error
+    })
     if (!outcome) continue
     result[outcome]++
     await cancelJob(ctx.db, notifyQueue, jobKey(row.plugin, row.key))
