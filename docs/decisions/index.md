@@ -20,8 +20,8 @@ Read these first:
 - [0004](0004-the-code-and-the-api.md): how the code is laid out, and the API.
 - [0007](0007-trusted-and-untrusted-plugins.md): how plugins arrive and how far they are trusted.
 
-Many records describe direction that is not built yet. They say so plainly with "to be built", in the decision and
-in the threat model.
+Some points describe direction that is not built yet. They say so plainly with "(to be built)" or "(when a client
+asks)", in the decision and in the threat model; "Not built yet" below lists them.
 
 The words the records use were settled with Dimitri on 21 October 2026: the team and users, trusted and untrusted
 plugins, capabilities, manifest parts, schedules, processes, the content API, rebuilds and builds, the kernel and its
@@ -31,31 +31,86 @@ layers. The glossary lists each with its Dutch admin word and what it replaces (
 names keep the words they were written with.
 
 ## The records
+Each record is accepted. Its Status line says what of it is built; in the body, a point that is not built starts
+with "(to be built)" or "(when a client asks)".
 
-| Record | Title | Status |
+### What SHADE is
+
+| Record | Title | Built |
 | --- | --- | --- |
-| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Accepted |
-| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Accepted; built, except side containers, update waves, read replicas and several instances (when a client asks) |
-| [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Accepted; built, except importing an export and from WordPress |
-| [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Accepted; built, except counting a feature's listener and route errors, and the admin served apart |
-| [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media, data sources and search | Accepted; built, except the forms plugin and live data sources |
-| [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds, and the system actor | Accepted; built |
-| [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Accepted |
-| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Accepted; built, except side containers and untrusted plugins' schedules |
-| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Accepted; built, except a panel on a required plugin's collection and deprecation warnings |
-| [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Accepted; built, except the forms plugin, live updates for the team and untrusted listeners |
-| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, plugin routes and sockets | Accepted; built, except user profiles, default roles and the islands' sockets |
-| [0012](0012-drafts-schedules-reviews-and-releases.md) | Drafts, scheduled publish, reviews and releases | Accepted |
-| [0013](0013-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Accepted |
-| [0014](0014-pages-are-a-typed-node-tree.md) | Pages are a typed node tree; expressions are data, never code | Accepted |
-| [0015](0015-styles-and-interactions.md) | Styles and interactions are typed data, compiled once | Accepted |
-| [0016](0016-accessibility-blocks-only-wcag-failures.md) | Accessibility is checked on the tree; only WCAG failures block publishing | Accepted |
-| [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core | Accepted |
-| [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Accepted |
-| [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Accepted; built, except scans of a staging instance, release gates, some log and metrics settings |
-| [0020](0020-releases-licence-and-names.md) | Releases, docs, licence and names | Accepted |
-| [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
-| [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Accepted |
+| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Built, except side containers |
+
+### Instances and their data
+
+| Record | Title | Built |
+| --- | --- | --- |
+| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Built, except side containers, update waves, read replicas, parts of graceful shutdown; several instances when a client asks |
+| [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Built, except importing an export or from WordPress |
+
+### The code and the API
+
+| Record | Title | Built |
+| --- | --- | --- |
+| [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Built, except counting a feature's errors and serving the admin apart |
+
+### Content and publishing
+
+| Record | Title | Built |
+| --- | --- | --- |
+| [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media, data sources and search | Built, except the forms plugin, live data sources and parts of search |
+| [0012](0012-drafts-schedules-reviews-and-releases.md) | Drafts, scheduled publish, reviews and releases | Built |
+
+### The team, users, privacy and security
+
+| Record | Title | Built |
+| --- | --- | --- |
+| [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds; the system actor | Built |
+| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, plugin routes and sockets | Built, except user profiles, default roles and the islands' sockets |
+| [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built |
+| [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance, the release gates and some log settings |
+
+### Plugins
+
+| Record | Title | Built |
+| --- | --- | --- |
+| [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Built |
+| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except side containers and untrusted plugins' schedules |
+| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except comparing the contract with the last release, and one dashboard module |
+| [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
+
+### Frontends and the website editor
+
+| Record | Title | Built |
+| --- | --- | --- |
+| [0013](0013-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Built, except publishing to npm and the WordPress importer's entry |
+| [0014](0014-pages-are-a-typed-node-tree.md) | Pages are a typed node tree; expressions are data, never code | Built |
+| [0015](0015-styles-and-interactions.md) | Styles and interactions are typed data, compiled once | Built, except copying a page |
+| [0016](0016-accessibility-blocks-only-wcag-failures.md) | Accessibility is checked on the tree; only WCAG failures block publishing | Built, except warnings for content that starts hidden |
+| [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, and their caches | Built, except purging caches on publish and forms from the forms plugin |
+| [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Built, except canvas helpers for frameworks other than Astro |
+| [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Built |
+
+### Releases and the project
+
+| Record | Title | Built |
+| --- | --- | --- |
+| [0020](0020-releases-licence-and-names.md) | Releases, docs, licence, names and the frontend kit's repository | Built, except the release job and the frontend kit's repository |
+
+### Not built yet
+Decided, and waiting for what each names:
+- **Before the first release or with it**: the release job ([0020](0020-releases-licence-and-names.md) point 1), publishing the
+  website plugin's package ([0013](0013-website-editing-is-an-official-plugin.md) point 20) and the scans and release gates of security testing
+  ([0019](0019-errors-alerts-and-security-testing.md) points 9 and 10).
+- **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).
+- **With its first user**: side containers ([0002](0002-an-instance-anywhere-docker-runs.md) point 9, [0008](0008-one-capabilities-declaration.md) point 1),
+  schedules for untrusted plugins ([0008](0008-one-capabilities-declaration.md) point 11), the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9),
+  purging caches on publish ([0017](0017-frontends-and-the-rendering-core.md) point 11), a plugin's user profile table and default roles
+  ([0011](0011-visitors-routes-and-groups.md) points 6 and 11), the islands' sockets ([0011](0011-visitors-routes-and-groups.md) point 21.6).
+- **When a client asks**: importing an export and importing from WordPress ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 11.7 to
+  11.11), one client on several instances ([0002](0002-an-instance-anywhere-docker-runs.md) point 18), read replicas
+  ([0002](0002-an-instance-anywhere-docker-runs.md) point 13).
+
+Each record's Status line lists the smaller parts still open.
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
@@ -64,8 +119,7 @@ date.
 - **A proposed record may be edited** until it is accepted.
 - **Until 0.1.0 is released, an accepted record may be amended in place** when Dimitri settles a change: the body is
   edited to state the decision as it now stands, and a dated line in the *History* list at its end says what changed,
-  without the detail the body now holds. Some records still carry the older form, dated *Amended* notes under the Status
-  line. Nothing is live before then, so one current text beats a chain of records (the same reason SDK names change
+  without the detail the body now holds. Nothing is live before then, so one current text beats a chain of records (the same reason SDK names change
   directly, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
 - **After that, an accepted record is not rewritten.** It changes only through a new record. The only edits allowed to
   it are metadata:
@@ -76,9 +130,12 @@ date.
   - **a short *Amended by* or *Replaced by* note** listing which points changed, with links;
   - **a short *Since then* note**, with its date, listing paths, names and routes that moved, without editing the
     body.
-- A new record takes the next free number. Each record follows the same shape: the title, the Status line and what
-  it consolidates or builds on, then *Context*, *Decision*, *Rejected alternatives*, *Threat model* (each row naming
-  the real test that proves it, or "to be built"), *Consequences*, *Revisit when* and, once amended, *History*.
+- A new record takes the next free number from 0049; 0023 to 0048 were folded on 13 November 2026 and are not used
+  again. Each record follows the same shape: the title; the Status line with its date, what of it is built and what it
+  consolidates or took in; then *Context*, *Decision* (numbered points; a point folded from another record has its
+  points as sub-points, cited as "0003 point 9.4"), *Rejected alternatives*, *Threat model* (each row naming the real
+  test that proves it, or "To be built"), *Consequences*, *Revisit when* and *History* (one dated line per change). A
+  few records keep a section of their own, such as "What this is not".
 - Records follow the wording rule of [0001](0001-what-shade-is.md): no category word for SHADE, "self-hosted" in its
   own sentence, the full name at most once per page, plain words and short sentences.
 
