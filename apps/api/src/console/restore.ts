@@ -256,7 +256,7 @@ Keep the two apart from this folder: a copy of the folder together with the key 
 ## How to restore it
 
 1. Run SHADE's image of version ${manifest.shadeVersion} or newer, and an empty Postgres database (version ${manifest.postgresVersion.split('.')[0]} or newer).
-2. Put this folder's \`${manifest.id}/\` in an S3-compatible bucket under a prefix of your own, such as \`s3://my-bucket/shade-backups/\`, so the files lie at \`shade-backups/${manifest.id}/\`. Any S3-compatible service will do, MinIO on your own machine included.
+2. Put this folder's \`${manifest.id}/\` in an S3-compatible bucket under a prefix of your own, such as \`s3://my-bucket/shade-backups/\`, so the files lie at \`shade-backups/${manifest.id}/\`. Any S3-compatible service will do, RustFS on your own machine included.
 3. Give the API's container: \`DATABASE_URL\` of the empty database, \`APP_SECRET\` of the old instance, \`SHADE_BACKUP_URL=s3://my-bucket/shade-backups\`, \`SHADE_BACKUP_KEY\`, and the bucket's keys (\`SHADE_BACKUP_S3_ACCESS_KEY_ID\`, \`SHADE_BACKUP_S3_SECRET_ACCESS_KEY\`, and \`SHADE_BACKUP_S3_ENDPOINT\` for a service that is not AWS).
 4. With the API stopped, run in its container:
 
