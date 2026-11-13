@@ -118,7 +118,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/settings/features/:name', settings.switchFeature)
     .post('/settings/features/:name/resume', settings.resumeFeature)
     .get('/languages', settings.languages)
-  // Maintenance mode (decision 0041): the banner and Settings read it; only an admin switches it, never with a token.
+  // Maintenance mode (decision 0002 point 16): the banner and Settings read it; only an admin switches it, never with a token.
   personal.get('/maintenance', settings.maintenance)
     .put('/maintenance', settings.switchMaintenance)
 
@@ -257,7 +257,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/outside-services', outsideServices.index)
     .post('/outside-services/retry', outsideServices.retry)
 
-  // The client's services (decision 0024): declarations, approving one after signing in again, and revoking; with a
+  // The client's services (decision 0002 point 14): declarations, approving one after signing in again, and revoking; with a
   // host, starting and stopping them there, and their logs and metrics.
   personal.group({ prefix: '/services' }, group => group
     .get('', services.index)
@@ -365,19 +365,19 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .patch('/errors/alert-rules', errors.updateRules)
   // Whether a worker container answers (decision 0002 point 3): every admin screen asks.
   api.get('/health/worker', health.backgroundWork)
-  // When the last good backup and restore rehearsal were (decision 0035 point 8): admins.
+  // When the last good backup and restore rehearsal were (decision 0003 point 9.8): admins.
   api.get('/health/backups', health.backups)
-  // The Backups card on Settings: status, the runs, and the cron and retention an admin sets (decision 0035).
+  // The Backups card on Settings: status, the runs, and the cron and retention an admin sets (decision 0003 point 9).
   api.get('/backups', backups.show)
     .patch('/backups', backups.update)
     .post('/backups/run', backups.run)
-  // Downloading a backup (decision 0040): admins, signed in again; session only, never a token.
+  // Downloading a backup (decision 0003 point 10): admins, signed in again; session only, never a token.
   personal.get('/backups/downloads', backups.downloads)
     .get('/backups/download/factors', backups.downloadFactors)
     .post('/backups/download/options', backups.downloadPasskeyOptions)
     .post('/backups/:id/download/confirm', backups.confirmDownload)
     .post('/backups/:id/download', backups.download)
-  // Exporting the instance (decision 0044): admins, signed in again; session only, never a token.
+  // Exporting the instance (decision 0003 point 11): admins, signed in again; session only, never a token.
   personal.get('/instance/export/factors', instanceExport.factors)
     .post('/instance/export/options', instanceExport.passkeyOptions)
     .post('/instance/export/confirm', instanceExport.confirm)

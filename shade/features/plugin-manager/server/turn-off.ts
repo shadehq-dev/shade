@@ -222,7 +222,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
  * - Its form connections go, with its deliveries that did not get through (decision 0010): installed again, it receives
  *   no submissions until an admin connects it to a form again.
  * - So do the memberships of its user roles (decision 0011), its kv (decision 0010 point 18) and its private files
- *   (point 21), backed up with its data, and its queued jobs that had not finished (decision 0026 point 4).
+ *   (point 21), backed up with its data, and its queued jobs that had not finished (decision 0003 point 8.4).
  * - Audit `plugins.uninstall` with the backup id and how many form connections and failed deliveries went.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {

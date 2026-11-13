@@ -3,7 +3,7 @@ import { setUpEmail, tearDownEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * Exporting the instance from the Settings screen (decision 0044). The test admin has no second factor, so signing in
+ * Exporting the instance from the Settings screen (decision 0003 point 11). The test admin has no second factor, so signing in
  * again and the file are given in the browser: the card, the dialog's warning that the file is not encrypted and holds
  * personal data, a wrong code, and the form post that saves the `.tar`. What the server itself refuses is checked
  * against the instance at the end; the file, its manifest and its audit entry are tested in

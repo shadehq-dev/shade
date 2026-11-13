@@ -1,6 +1,6 @@
 import { actorOf } from './actor.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
-// What counts toward the team members limit (decision 0045).
+// What counts toward the team members limit (decision 0002 point 17).
 import './limit-counts.ts'
 import { serviceActor } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -331,7 +331,7 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
  * - Returns `null` when the token is unknown, expired, its user is inactive, or its kind ≠ `requiredKind`. A build
  *   token also passes where a read token is required: it reads like one, and may report builds besides.
  * - `mcp` tokens only resolve when the owning user has role `ai` (defence in depth; `createApiToken` enforces it too).
- * - A `service` token (decision 0024) passes where a read or data token is required, never on MCP, and acts as its
+ * - A `service` token (decision 0002 point 14) passes where a read or data token is required, never on MCP, and acts as its
  *   service (`serviceActor`, named by the token), with exactly its actions; its owner, the admin who approved it,
  *   must still be active.
  * - An `automation` token (decision 0006 point 12) passes only where one is required (the admin API, by bearer) and
@@ -378,7 +378,7 @@ export async function resolveApiToken(
   if (row.kind === 'build') return { ...actorOf(row.user), readOnly: true, build: true }
   // A data token only reaches its collections (decision 0006).
   if (row.kind === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
-  // A service's token acts as the service, with what its declaration uses (decision 0024).
+  // A service's token acts as the service, with what its declaration uses (decision 0002 point 14).
   if (row.kind === 'service') return serviceActor(row.name, row.actions ?? [])
   // An automation token acts as its owner, with only its actions (decision 0006 point 12).
   if (row.kind === 'automation') return { ...actorOf(row.user), automation: row.actions ?? [] }
@@ -489,7 +489,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   let user: TeamMember
   try {
     user = await ctx.db.transaction(async (tx) => {
-      // The instance's limits (decision 0045): one more active team member, and the database.
+      // The instance's limits (decision 0002 point 17): one more active team member, and the database.
       await assertRoom(tx, 'team-members')
       await assertTeamRoom(tx, ctx.actor)
       const [created] = await tx.insert(teamMembers).values({ email, name, role, customRole: customRole ?? null }).returning(publicTeamMemberColumns)
@@ -560,7 +560,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
         active: changes.active ?? before.active
       }
       if (after.customRole && after.customRole !== before.customRole) await checkCustomRole(tx, role, after.customRole)
-      // Made active again: one more active team member (decision 0045).
+      // Made active again: one more active team member (decision 0002 point 17).
       if (after.active && !before.active) await assertRoom(tx, 'team-members')
       const diff: Record<string, { from: unknown, to: unknown }> = {}
       for (const key of ['email', 'name', 'role', 'customRole', 'active'] as const) {
@@ -788,7 +788,7 @@ export async function listAutomationActions(ctx: ServiceContext): Promise<string
 /**
  * Revokes (deletes) an API token.
  * - Permission: `tokens.manage`. NOT_FOUND for unknown id.
- * - FORBIDDEN for a service's token: revoking the service on the Services screen revokes it (decision 0024).
+ * - FORBIDDEN for a service's token: revoking the service on the Services screen revokes it (decision 0002 point 14).
  * - Audits `tokens.manage` "Revoked token <name>".
  */
 export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<void> {

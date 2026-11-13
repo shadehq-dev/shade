@@ -1,97 +1,27 @@
-# 0003 — Postgres holds every record; Redis holds only work in flight
+# 0003 — Postgres holds every record, Redis only work in flight: the queue, backups and exports
 
-**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the two stores every instance has
-and what goes in each: old record old 0043 (point 7, Postgres the only database), and the places where processes share
-state today: old 0011 (the plugin switch re-read every 5 seconds, the advisory lock on switching), old 0036 (custom
-roles re-read), old 0049 (the Site URL read at most every 10 seconds), old 0034 (the sandbox reload across processes),
-old 0026 and old 0035 (jobs on the single-runner lock), old 0054 (the alerts job on the API's pool), old 0053 and old
-0069 (rate limits).
-
-*Amended* in place on 21 October 2026, settled with Dimitri: point 3 (who takes a schedule's lease, and what `croner`
-does).
-
-*Amended* on 21 October 2026: paths and names updated for naming pull requests 2 and 3 ([0004](0004-the-code-and-the-api.md) point 18).
-
-*Amended* on 22 October 2026 (the Redis pull request, plugin platform design §7.1 item 4): point 2's address and point
-3's ports and lint rule are built. `REDIS_URL` is required and start-up refuses a Redis that does not answer; the five
-ports are on every request's context (on Redis, and in memory for tests, one contract for both), not yet used by
-anything; `pnpm lint` keeps `ioredis` in `apps/api/src/redis/`; the development and test compose files and the
-deployment template have Redis with `noeviction` and no persistence. The *Threat model* says what proves each.
-
-*Amended* on 22 October 2026, settled with Dimitri: the Redis server SHADE ships is **Valkey** (BSD-licensed, the Linux
-Foundation's fork of Redis 7.2, speaking the same protocol), because Redis 8 changed its licence to AGPLv3, RSALv2 or
-SSPL, and SHADE promises clients no licence questions (point 2; *Rejected alternatives*). "Redis" stays the name of the
-role in code, settings and docs (`REDIS_URL`, the `redis` service); any server that speaks the Redis protocol works.
-
-*Amended* on 22 October 2026 (the worker container role pull request, plugin platform design §7.1 item 6): point 3's
-leases are used. Core's and plugins' schedules run on the worker container role through the kernel's `Scheduler`: each
-due time is taken once across workers (`once`, SET NX PX, a key of its own beside the leases), and the run holds the
-schedule's lease, renewed while it goes on and checked before its transaction commits; a lost lease aborts the run and
-rolls it back. The advisory locks of schedules are gone (point 6). The worker's heartbeat is a cache key with a time to
-live. The *Threat model* says what proves each.
-
-*Amended* on 22 October 2026 (messages replace polling, plugin platform design §7.1 item 5): point 3's messages are
-built and point 6's 5- and 10-second polling is gone. The plugin switch, custom roles, the untrusted plugins, the Site
-URL with the frontends and frame origins, and restart requests are announced on their channels after the change
-commits, and every container re-reads them from Postgres at once, every 60 seconds in case a message is lost, and at
-once when Redis comes back (the untrusted plugins' switch every 5 seconds, [0007](0007-trusted-and-untrusted-plugins.md)).
-The *Context* says what was polled before; the *Threat model* names the tests.
-
-*Amended* on 22 October 2026 (the cron schedules pull request, plugin platform design §7.1 item 7): point 3's leases
-hold cron schedules too, and `croner` works out their due times (built); the `site` message also carries a change of
-the site's time zone, which plugins' cron schedules without one of their own run in.
-
-*Amended* on 22 October 2026 (the kv pull request, plugin platform design §7.1 item 8): point 4 is built. Every
-plugin's kv is in Postgres (`plugin_kv`), untrusted plugins' moved there from `uploaded_plugin_data`; Redis holds
-nothing of kv yet, since nothing needs counters or expiry faster than Postgres gives them. The threat model's row on
-records kept only in Redis names kv's tests.
-
-*Amended* on 23 October 2026 (the rate-limit counters pull request, plugin platform design §7.1 item 13): point 3's
-counters are used, and point 6's Postgres rate limits are gone. Every rate limit counts on the counters port: sign-in
-and the team's auth steps, the user API's (`user.auth.*`, `user.account.*`, `user.data`), forms, error reports, the
-payment webhook, MCP, plugins' declared and default route limits, the approval step's re-authentication, and the
-sandbox bridge's call limit, which counted in each process's memory before and now holds across containers. The
-windows, limits, keys (per address by `rateLimitSubject`, per account, per user, per token), answers (429 with
-`Retry-After` and `RateLimit-*`) and the audit of refusals are unchanged; `rate_limits` is dropped (migration
-`0014_protection_rate_limits_to_redis`) and its purge with it. While Redis does not answer, every limited request is
-refused with 503 (point 3's *Counters*; *Rejected alternatives*). The *Threat model* names the tests.
-
-*Amended* on 31 October 2026 (the queue pull request, plugin platform design §7.1 item 15): point 3's queue is used, for
-core's own work first (form deliveries to plugins, [0010](0010-services-shade-gives-plugins.md) point 19). A job is
-written with its change in Postgres (`queue_outbox`) and sent to the queue's stream in Redis by the worker's relay,
-again after an hour when Redis lost it; a job out of tries is recorded in Postgres where it belongs, not in a list of
-its own. The threat-model row on work lost with Redis names its tests.
+**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Built, except point
+11.7 (importing an export) and point 11's Part 2 (importing from WordPress, points 11.8 to 11.11). Consolidates the two
+stores every instance has and what goes in each: old 0043 (point 7, Postgres the only database), and the places where
+processes shared state: old 0011 and old 0036 (the plugin switch and custom roles re-read), old 0049 (the Site URL),
+old 0034 (the sandbox reload), old 0026 and old 0035 (jobs on the single-runner lock), old 0054 (the alerts job), old
+0053 and old 0069 (rate limits). On 13 November 2026 it took in 0026 (point 8), 0035 (point 9), 0040 (point 10) and
+0044 (point 11), which were records of their own.
 
 ## Context
 Postgres has been SHADE's only database. Old 0043 point 7 closed the roadmap item "other databases": splitting plugin
 data into other databases would lose the transactions, foreign keys, privacy and retention queries and the single backup
 that span core and plugins. It left one idea open: a SQLite file per sandboxed plugin as its own storage.
 
-Several processes of one instance shared state, all through Postgres, when this record was written (the polling below was
-replaced by messages on 22 October 2026, point 3):
-- **The plugin switch**: each process re-reads which plugins are on every 5 seconds (`PLUGIN_SWITCH_REFRESH_MS` in
-  `apps/api/src/bootstrap/runtime.ts`); the process that switched re-reads at once (old 0011). Custom roles are re-read
-  on the same tick (old 0036), and so is the version of the untrusted plugins, so a change reloads the sandbox in every
-  process within seconds (old 0034).
-- **The Site URL** is read at most every 10 seconds (`Runtime.siteOrigin()`), and the admin's frame origins on the same
-  rhythm (old 0049).
-- **Restart requests** after a plugin install: each process checks every 5 seconds whether an admin asked for a restart
-  (`apps/api/src/server.ts`).
-- **Schedules** (core's and plugins', called jobs until 21 October 2026) run on the `admin` container role. With several
-  replicas, one runs a schedule at a time: each run holds `pg_try_advisory_xact_lock` on the schedule's name
-  (`shade/kernel/plugins/loader.ts`). The retention purge (old 0026), the scheduled-publish schedule (old 0035) and
-  the security alerts schedule (old 0054) use it. The alerts schedule does its checking on the API's pool, not in the
-  schedule runner's transaction, so it commits before it emails. Plugin switching is serialised with an advisory lock
-  (`shade:plugins`), so a plugin and its requirement cannot be switched off together.
-- **Rate limits** are fixed-window counters in Postgres (`rate_limits`, `shade/kernel/protection/protection.sql.ts`),
-  each attempt counted in one statement (an upsert), so a burst at once never passes the limit (old 0069 point 4).
-  Sign-in limits count IPv4 addresses as they are, IPv6 by /64, IPv4-mapped addresses as IPv4, and per account
-  (old 0069). Visitor routes are counted per IP before the session is read (old 0053 point 3).
-
-Polling is slow to react and does work when nothing changed. The capabilities planned for plugins (processes, a queue
-with retries, live updates; [0010](0010-services-shade-gives-plugins.md)) need leases, queues and messages between
-containers that Postgres does poorly. Dimitri chose (20 October 2026) to require Redis on every instance, "in case any
-plugin wants to use them".
+When this record was written, the processes of one instance shared state through Postgres alone, by polling: the plugin
+switch, custom roles and the untrusted plugins' version every 5 seconds, the Site URL and the admin's frame origins at
+most every 10, restart requests every 5. Schedules ran on the `admin` container role, one at a time across replicas on
+`pg_try_advisory_xact_lock` per schedule name; the retention purge, the scheduled-publish schedule and the security
+alerts schedule used it. Rate limits were fixed-window counters in a Postgres table (`rate_limits`), each attempt
+counted in one upsert. Polling is slow to react and does work when nothing changed, and the capabilities planned for
+plugins (processes, a queue with retries, live updates; [0010](0010-services-shade-gives-plugins.md)) need leases, queues
+and messages between containers that Postgres does poorly. Dimitri chose (20 October 2026) to require Redis on every
+instance, "in case any plugin wants to use them".
 
 What changed against the old records:
 - Redis joins Postgres in every instance; leases, messages and rate-limit counters move to it, behind ports. Old 0043
@@ -100,46 +30,93 @@ What changed against the old records:
 - Where Redis sits in the code (Dimitri, 21 October 2026): the kernel declares the ports only; the providers that use
   them are in foundation; the Redis client lives only in `apps/api`. A raw Redis capability for trusted plugins is not
   offered now.
-- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): **schedules**
+- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`): **schedules**
   (was "jobs"; a **job** is now only a queued job), **processes** (was "supervised services"), **kv** (was "key-value
   storage"), **ports** and **drivers**, **user role memberships** (was "visitor memberships"), **container role** in
-  full. Where code still uses an old name it is renamed by the naming pull requests
-  ([0004](0004-the-code-and-the-api.md) point 18).
+  full ([0004](0004-the-code-and-the-api.md) point 18 lists the renames).
+
+Later work (point 8). SHADE did work later in five ways, each with its own loop: the queue (form and webhook
+deliveries, with retries and backoff); email retries (failed mail waiting in `email_log` for a schedule); notifications
+at a set time (rows a schedule polled every minute); plugins' schedules on the `Scheduler`; payments' missed statuses,
+delivered when a plugin is switched on. Four of them computed backoff their own way (the queue consumer without a cap
+or jitter, processes, email and webhooks), and each polled on its own timer.
+
+Backups (points 9 and 10). SHADE took no backups of an instance; the docs told the operator what to keep (the
+database, `APP_SECRET`, the data volume) and how, through Coolify's scheduled Postgres backups or `pg_dump`. What a
+backup must hold:
+- **Postgres** holds every record (point 1), private files included: they are `bytea` in the files table
+  ([0010](0010-services-shade-gives-plugins.md) point 21), and a plugin's data saved when it is turned off is in
+  `plugin_backups`.
+- **Media**: on the local volume by default (the deploy template sets `STORAGE_DRIVER: local`), or in an S3 bucket,
+  which [0002](0002-an-instance-anywhere-docker-runs.md) point 13 requires once an instance runs more than one container.
+- **Redis** needs none (point 5), and the template runs it without persistence.
+- **`APP_SECRET`** encrypts stored secrets; it is configuration and belongs apart from the backup.
+
+[0002](0002-an-instance-anywhere-docker-runs.md) point 6 said a backup is taken before migrations run, but nothing did,
+and the image had no `pg_dump`. A backup nobody has restored is a hope. And only whoever runs the server could get one
+out: the admins of a hosted instance had neither the console nor the bucket's keys, while a copy of their own is what a
+client wants before a big change, for their records, or when they leave.
+
+Exports (point 11). A client who leaves gets "a dump of their database" ([0001](0001-what-shade-is.md) point 7). Since
+points 9 and 10 that is an encrypted backup, opened only with `SHADE_BACKUP_KEY` and only by SHADE's restore command. It
+brings an instance back; it does not let a client, a spreadsheet or another system read their content. Before point 11
+there was an export per person (`shade/features/privacy/server/privacy.ts`, made as JSON in the browser), per plugin
+(`exportPluginData`, `shade/features/plugin-manager/server/turn-off.ts`, held whole in memory) and per form (submissions
+as CSV), nothing for a whole instance, and no import of any kind. The data has shapes an export must keep: an entry's
+default language is in its own columns and every other language in `<table>_locales`; a json field (a page's tree)
+holds every language itself ([0014](0014-pages-are-a-typed-node-tree.md) point 4); rich text is a JSON document, not
+HTML; media have alt text per language (`media_locales`); variants can be made again.
+
+WordPress is where most clients come from. The website plugin keeps `website-pages` (a `content` tree checked by
+`website:tree`), `website-posts` (title, slug, date, excerpt, image, rich text `body`, SEO; no categories, tags or
+author), `website-navigation` (12 items, one level of 20 children) and redirects in its own table `website_redirects`.
+A trusted plugin may already create entries and upload media (`createEntry`, `uploadMedia`) and call the address of one
+of its settings (`network.fromSettings`) under the outbound rules (`shade/kernel/outbound.ts`: public addresses, pinned,
+redirects checked, 10 seconds, 5 MB).
 
 ## Decision
 1. **Postgres is the only database of record.** Anything that must survive, be backed up, be exported or be erased lives
    in Postgres: content, accounts (the team's and users'), settings, the audit and error logs, plugins' tables, plugins'
-   kv data (with atomic counters), dead letters of the queue, outgoing webhooks' delivery logs, processes' status, user
-   role memberships, idempotency keys and their stored answers, and every outbox row a queue is fed from. One backup
-   holds an instance's records. Privacy's find, export and erase and retention's purge are queries on one database
+   kv data (with atomic counters), the queue's outbox and finished jobs, outgoing webhooks' delivery logs, processes'
+   status, user role memberships, idempotency keys and their stored answers. One backup holds an instance's records.
+   Privacy's find, export and erase and retention's purge are queries on one database
    ([0018](0018-privacy-and-the-european-market.md)).
 2. **Redis is required on every instance**, as part of it ([0002](0002-an-instance-anywhere-docker-runs.md)). The API
    refuses to start without it, so no plugin and no part of core needs a fallback. It is reached only on the instance's
    own network, with a password, at an address `config.ts` reads (`REDIS_URL`; refused at start when it is missing,
-   has no password or does not answer). The server is Valkey (BSD-licensed), which SHADE's compose files and
-   deployment template ship; any server that speaks the Redis protocol works.
-3. **Redis is always behind SHADE's own ports.** The kernel declares the ports, as interfaces only; the providers in
-   foundation (kv, files, notify, live, webhooks) use them; the Redis client and the drivers that implement the ports
-   live only in `apps/api` (`apps/api/src/redis/`). Core and plugins never import a Redis client; a lint rule keeps it
-   out of plugins and out of everything but `apps/api`'s drivers (`eslint.config.mjs`). The ports (all built and on the
-   service context; what uses each moves onto it in its own pull request, point 6):
-   - **Leases** (built for schedules): the single-runner lock of core's and plugins' schedules, and singleton
-     processes. A lease has an owner and an expiry and is renewed while the work runs. It replaced the advisory locks of
-     schedules. The kernel's `Scheduler` takes each due time once across workers, then the schedule's lease for the
-     run; the `croner` library only works out when a cron schedule is next due
+   has no password or does not answer). The server is Valkey (BSD-licensed, the Linux Foundation's fork of Redis 7.2),
+   which SHADE's compose files and deployment template ship, with `noeviction` and no persistence; any server that
+   speaks the Redis protocol works. "Redis" stays the name of the role in code, settings and docs (`REDIS_URL`, the
+   `redis` service).
+3. **Redis is always behind SHADE's own ports.** The kernel declares the ports, as interfaces only
+   (`shade/kernel/ports.ts`); the providers in foundation use them; the Redis client and the drivers that implement the
+   ports live only in `apps/api/src/redis/`, with memory ports for tests (`shade/kernel/coordination/memory.ts`, one
+   contract for both). Core and plugins never import a Redis client; a lint rule keeps `ioredis` out of everything but
+   `apps/api`'s drivers (`eslint.config.mjs`). Every port is built, on every request's context, and in use:
+   - **Leases**: the single-runner lock of core's and plugins' schedules, singleton processes, and work that runs one at
+     a time per instance (a backup, a backup download, an export). A lease has an owner and an expiry and is renewed
+     while the work runs. Schedules run on the worker container role through the kernel's `Scheduler`: each due time is
+     taken once across workers (`once`, SET NX PX, a key of its own beside the leases), then the run holds the
+     schedule's lease, renewed while it goes on and checked before its transaction commits; a lost lease aborts the run
+     and rolls it back. The `croner` library only works out when a cron schedule is next due
      ([0010](0010-services-shade-gives-plugins.md) point 17).
-   - **Queue**: the queued jobs in flight, with retries ([0010](0010-services-shade-gives-plugins.md)). A job that runs
-     out of retries becomes a dead letter in Postgres.
-   - **Messages between containers** (built): the plugin switch, custom roles, the Site URL and frame origins, the
-     sandbox reload and restart requests are announced when they change, and each process re-reads from Postgres when
-     told. Replaces the polling above; a slow re-read stays as a safety net. Live updates to browsers (server-sent
-     events) fan out through it too.
+   - **Queue**: queued jobs in flight, with retries (a Redis stream; point 8). A job is written with its change in
+     Postgres (`queue_outbox`) and sent to the stream by the worker's relay once it is due, woken by the `queue` message
+     after a commit and otherwise looking every 5 seconds; a job Redis lost is sent again after an hour. A job out of
+     tries is recorded in Postgres where it belongs (a failed form delivery, an email marked failed), never in a list
+     of its own in Redis.
+   - **Messages between containers**: the plugin switch, custom roles, the Site URL and frame origins, the sandbox
+     reload, restart requests, optional features ([0032](0032-features-as-locked-boxes.md) point 5), maintenance mode
+     ([0002](0002-an-instance-anywhere-docker-runs.md) point 16), breakers and the queue's wake-up are announced when
+     they change, and each process re-reads from Postgres when told. Live updates to visitors fan out through it too
+     (`live:` and `socket:` topics).
      - A service announces a change after its transaction commits (`announce`, `shade/kernel/coordination/follow.ts`),
        without waiting: the change is in Postgres, so a message that cannot be sent never fails or slows it.
-     - The channels: `plugins` (a switch, a removed server package, an optional capability), `sandbox` (an untrusted
-       plugin installed, updated or removed), `roles`, `site` (the Site URL, the site's time zone, which plugins' cron
-       schedules without one of their own run in, the frontends, a plugin's settings, which may hold a framed address)
-       and `restart`.
+     - The channels: `plugins` (a switch, a removed server package, an optional capability), `features`, `maintenance`,
+       `breakers`, `sandbox` (an untrusted plugin installed, updated or removed), `roles`, `site` (the Site URL, the
+       site's time zone, which plugins' cron schedules without one of their own run in, the frontends, a plugin's
+       settings, which may hold a framed address), `restart` and `queue`. A feature adds its own channel where it lives
+       (`ShadeChannels`).
      - Each container follows them (`follow`; the API's `Runtime.follow()` and `followRestartRequests`): it re-reads
        at once on a message, at once when the connection to Redis comes back (`onReconnect`), and every 60 seconds
        (`SAFETY_REREAD_MS`), so a lost message delays a change by at most a minute. Re-reads never run twice at once.
@@ -147,26 +124,33 @@ What changed against the old records:
        (`UNTRUSTED_SWITCH_REREAD_MS`; [0007](0007-trusted-and-untrusted-plugins.md) point 7), so a sandbox stop or
        switch never waits a minute.
      - The message says only "re-read"; Postgres stays the truth (the row of a restart request is the request).
-   - **Counters** (built): the same rate limits as before, per address (IPv4 as is, IPv6 by /64, mapped addresses as
-     IPv4) and per account, each attempt counted atomically (one Lua script: INCR, then PEXPIRE on the first), so a
-     burst at once still never passes a limit.
-     - Each limit is the sliding window it was in Postgres (`hitRateLimit`, `shade/kernel/protection/protection.ts`):
-       this window's count plus the previous window's, weighted by how much of it still lies in the last window.
-       Windows are aligned to the clock; each is a counter of its own,
-       `<REDIS_PREFIX>counter:<limit>:<client>:<window>`, that lives two windows, so the previous one can still be read
-       (`peek`). The client is an HMAC of the address, token, account or user, never the value itself.
+   - **Counters**: every rate limit: sign-in and the team's auth steps, the user API's (`user.auth.*`,
+     `user.account.*`, `user.data`), forms, error reports, the payment webhook, MCP, plugins' declared and default route
+     limits, the approval step's re-authentication, the sandbox bridge's call limit, and the daily limits of backup
+     downloads and exports. Per address (IPv4 as is, IPv6 by /64, mapped addresses as IPv4, by `rateLimitSubject`), per
+     account, per user and per token; each attempt counted atomically (one Lua script: INCR, then PEXPIRE on the first),
+     so a burst at once never passes a limit. A refusal answers 429 with `Retry-After` and `RateLimit-*` and is audited.
+     - Each limit is a sliding window (`hitRateLimit`, `shade/kernel/protection/protection.ts`): this window's count
+       plus the previous window's, weighted by how much of it still lies in the last window. Windows are aligned to the
+       clock; each is a counter of its own, `<REDIS_PREFIX>counter:<limit>:<client>:<window>`, that lives two windows,
+       so the previous one can still be read (`peek`). The client is an HMAC of the address, token, account or user,
+       never the value itself.
      - **Fails closed.** While Redis does not answer (or a container has no counters), a limited request is refused
        with 503 (`UNAVAILABLE`, `Retry-After: 5`), recorded in the error log at most once every few seconds, and never
        let through uncounted: sign-in, the user API, plugins' routes and the approval step alike, and the sandbox
        bridge refuses an untrusted plugin's calls. Once the connection is known to be down a count fails at once, so a
        lost Redis answers quickly instead of holding requests open.
-   - **Cache**: the OpenAPI document (today built once per process and kept until a plugin is switched), read models,
-     and what plugins cache through the SDK.
+   - **Cache**: values that can be rebuilt, always with an expiry: the worker's heartbeat, the tickets of signing in
+     again, the last run of each schedule for the plugins' health, when an email event was last seen. The OpenAPI
+     document is still built once per process; read models and a cache for plugins through the SDK come on this port
+     when one needs it.
+   - **Breakers**: the state of outside services' circuit breakers, shared by every container role
+     ([0047](0047-circuit-breakers-for-outside-services.md)).
 4. **kv is stored in Postgres.** A plugin's kv keys are records: durable, in the backup, found, exported and erased by
-   privacy with the plugin's data. Redis only speeds up kv's counters and expiring keys, and holds nothing of kv that
-   cannot be rebuilt from Postgres. Built (22 October 2026): `features/kv` keeps every key in `plugin_kv`; counters are
-   one atomic statement there, and expired keys read as missing at once and are deleted by a core schedule. Redis is
-   not used for kv yet; a speed-up comes only when a plugin needs one.
+   privacy with the plugin's data. `features/kv` keeps every key in `plugin_kv` (untrusted plugins' too); counters are
+   one atomic statement there, and expired keys read as missing at once and are deleted by a core schedule. Redis holds
+   nothing of kv; it may speed up kv's counters and expiring keys only when a plugin needs that, and then holds nothing
+   that cannot be rebuilt from Postgres.
 5. **Redis holds nothing that cannot be rebuilt.** Losing Redis loses work in flight and counters, never a record:
    - leases expire, and the next runner takes the work over; every schedule and queued job is idempotent, so running one
      twice changes nothing;
@@ -174,15 +158,284 @@ What changed against the old records:
    - messages that were missed are caught by the slow re-read;
    - caches are rebuilt on the next read;
    - rate-limit counters start again from zero (see *Threat model*).
-6. **Migration is gradual**. What exists today stays until its replacement is built and tested: Postgres rate limits
-   (`rate_limits`, kept a day under the retention kind `request-protection`, old 0026) were replaced by the counters on
-   23 October 2026 and the table dropped in the same pull request, nothing being live
-   ([0002](0002-an-instance-anywhere-docker-runs.md) point 6); the advisory locks of schedules were replaced by leases
-   with the worker container role. Each move is its own pull request with its tests, and
-   behaviour stays the same for callers. Switching plugins keeps its Postgres advisory lock: it guards a transaction on
-   records, not work in flight.
+6. **Migration was gradual.** Each move was its own pull request with its tests, and behaviour stayed the same for
+   callers: the advisory locks of schedules gave way to leases with the worker container role, polling to messages,
+   and the Postgres rate limits to the counters (`rate_limits` dropped in migration
+   `0014_protection_rate_limits_to_redis`, with its purge, nothing being live). Switching plugins keeps its Postgres
+   advisory lock (`shade:plugins`): it guards a transaction on records, not work in flight, so a plugin and its
+   requirement cannot be switched off together.
 7. **A plugin needing data outside Postgres gets a data source**, never a second database
    ([0005](0005-collections-fields-languages-and-media.md)).
+8. **Later work on one queue.** Work that runs once, later or again goes on the queue; timed work that repeats stays a
+   schedule. A job waits in Postgres until it is due and only then moves to Redis to run (point 5), so a reminder days
+   ahead is a row and a Redis restart loses nothing. Finished jobs keep how they ended (`outcome`, `attempts`, the last
+   `error`) without their data, for the retention kind `queue-jobs` (7 days by default). A job that gave up is in the
+   error log and counts on its owner's health card on the Plugins page
+   ([0010](0010-services-shade-gives-plugins.md) point 23); core's own show on the Errors screen.
+   1. **One queue for work that runs once, later or again**: `enqueue(tx, queue, data, { runAt, key })` and `cancelJob`
+      (`features/queue`). `runAt` means not before; `key` keeps one job per key while it waits (a moved appointment
+      replaces its reminder). Retries use one backoff helper with a cap and jitter, `backoffDelay` in the kernel,
+      shared by the queue's consumer, the process supervisor and webhooks.
+   2. **Email goes on the queue.** A failed send is a job of `email.send` (five more tries after the first, 1 minute
+      doubling to an hour), and it sends only while its log entry still waits. `email_log` keeps what was sent and how
+      it went (`retrying`, `sent` or `failed`, and the tries), no message and no retry state. The email retry schedule
+      is gone.
+   3. **Notifications at a set time are jobs** (`notify.send`) with their time and the key `<plugin>:<key>`. Moving the
+      notification moves the job; calling it off takes the job back. The poller is gone; a notification still shows
+      on the plugin's records.
+   4. **Plugins get `enqueueJob`** (and `cancelPluginJob`) with the `queue` capability, trusted plugins only: their own
+      job kinds, declared in the manifest part `jobs` (`{ name, run, giveUp? }`) with retries and an optional
+      `timeoutMs` in `capabilities.queue.queues`, on queues named `plugin:<plugin>:<job>`. Each runs on the worker as
+      the plugin's own actor, counts on its health card, and waits its tries out while its plugin is off.
+   5. **Schedules stay schedules.** Timed work that repeats keeps the `Scheduler` and its leases; a schedule may enqueue
+      jobs.
+9. **Backups with a tested restore.** A core feature, `shade/features/backups` (its `README.md` says where the code
+   is), with the Node parts (`pg_dump`, `tar`, the settings, the migrations read from the journal) in
+   `apps/api/src/bootstrap/backups.ts`; the engine reads no environment and starts no process. A backup holds SHADE's
+   own data: the database and the local media. A side container, and a client's service run by shade-services, keeps
+   its data in volumes of its own, which the operator's volume backups cover; the built-in backup does not copy them.
+   What a service keeps of personal data is covered by the erasures an admin does again after a restore (the erase asks
+   the services first, [0002](0002-an-instance-anywhere-docker-runs.md) point 14.8).
+   1. **Built-in backups, off until the operator gives a target.** With `SHADE_BACKUP_URL` set (`s3://bucket/prefix`,
+      its keys beside it in `SHADE_BACKUP_S3_*`, as the media driver's `STORAGE_S3_*` are), the worker takes a backup
+      daily, at 03:00 by default in `SHADE_BACKUP_TIME_ZONE` or the site's time zone, as the system actor
+      ([0027](0027-a-system-actor.md)), once per instance on the lease `schedule:backups.run`. `backups.run` looks every
+      5 minutes whether the cron's time came since the last backup began (or since the worker started); several missed
+      times make one backup. An admin changes the cron and how many are kept on the Backups card (`PATCH /api/backups`,
+      `settings.update`, audited; stored in `provider_settings` under `backups`); the environment's values
+      (`SHADE_BACKUP_CRON`, `SHADE_BACKUP_KEEP_*`) are the defaults. The upload uses SHADE's own S3 client, with
+      multipart upload and streamed reads ([0005](0005-collections-fields-languages-and-media.md) point 13). A key
+      without a target, a target without the key or the bucket's keys, and a cron or time zone that is none are refused
+      at start; `SHADE_BACKUP_*` are read only in `apps/api/src/config.ts`.
+   2. **What one backup holds**, in a folder `backup-<UTC time>/` under the prefix (with a note on the end for a backup
+      before migrations or one asked for, `-from-<migration>` or `-manual`): `database.dump.enc`, a
+      `pg_dump --format=custom` (so private files, kv and plugins' tables come with it); `media.tar.enc`, the local
+      volume's uploads, when the driver is local; with `STORAGE_DRIVER=s3`, `media-keys.txt.enc`, the keys the `media`
+      table points at, every original and each variant, one a line; and `manifest.json.enc`, last, so a folder without
+      one is unfinished. The manifest holds the format, id, reason (`schedule`, `migration`, `manual`), time, SHADE's
+      and Postgres' versions, the migrations applied (core's and each plugin's), every table's row count, the number
+      of media keys, up to 25 private files with the hash of what was stored, and each part's name, size and SHA-256
+      of the stored, encrypted bytes, so damage is found before anything is decrypted. The run opens a read-only
+      transaction in `repeatable read`, exports its snapshot and runs `pg_dump --snapshot` joined to it, reading the
+      row counts, migrations and media keys in the same snapshot, so they match the dump exactly while the instance
+      keeps working. The password goes to `pg_dump` in `PGPASSWORD`, never on a command line. `pg_dump` runs as a
+      child process whose output streams through the encryption to the bucket, so the worker never holds the dump
+      (two upload parts of 16 MiB and one frame of 1 MiB). A child that exits with an error makes the stream throw, so
+      a half dump is never stored as good. With S3 media the bucket is the client's: the docs say to switch on its
+      versioning. `APP_SECRET` and the environment are never in a backup.
+   3. **Encrypted before it leaves**, in the API's process (`features/backups/server/crypto.ts`, Node's `crypto`, no
+      dependency): AES-256-GCM in frames of 1 MiB under a key per part (HKDF-SHA-256 of `SHADE_BACKUP_KEY` and a random
+      salt in the part's header). Each frame is authenticated alone, so a changed frame is refused before any of its
+      bytes are used; a frame's number is its nonce and a last-frame flag its additional data, so a frame moved or
+      repeated, and a part cut short, fail. `SHADE_BACKUP_KEY` (32 random bytes in base64) is a key of its own, not
+      `APP_SECRET`, so one leaked secret opens only one of the two. The docs say to keep it with `APP_SECRET`, out of
+      the bucket.
+   4. **Retention**: after a good backup, the newest of each of the last 7 days, 4 weeks and 6 months (UTC, weeks from
+      Monday) stay; the others are deleted, the manifest first. Unfinished folders a day old go too. A failed run
+      deletes nothing. The docs advise the bucket's object lock where the host offers it, so a stolen key can't delete
+      backups.
+   5. **One before every migration.** The admin container takes a backup before applying a new image's migrations
+      ([0002](0002-an-instance-anywhere-docker-runs.md) point 6) when the image carries migrations the database lacks
+      and the database holds some (`backupBeforeMigrating`, called from `bootstrap/start.ts`), named with the last
+      migration it came from. It keeps no row in `backup_runs` and no audit entry: those tables may be among the
+      migrations about to run. If it fails, start-up throws with the reason and the migrations don't run, unless the
+      operator set `SHADE_BACKUP_BEFORE_MIGRATE=false` (true by default where backups are set up).
+   6. **A restore command** in the API's console (`apps/api/src/console/restore.ts`, built to `console/restore.mjs`),
+      run with the API's own settings and the API stopped: `list`, `check <backup>` and
+      `restore <backup> [--replace]`. It checks every part's size and SHA-256 and every encrypted frame before anything
+      changes; refuses a database that isn't empty; with `--replace` checks the backup first, refuses while a worker
+      heartbeat younger than two minutes is in Redis, asks for the instance's address (the host of `SHADE_API_URL`)
+      typed back, reads the erasures (`privacy.erase` in the audit log) the old database recorded after the backup, and
+      empties it. It restores with `pg_restore --no-owner --no-privileges --exit-on-error` and the uploads with `tar -x`
+      when the backup holds media and the instance stores them locally, then compares the result with the manifest
+      (exit code 2 when it differs) and lists the erasures for an admin to do again: a restore must not bring back a
+      person who asked to be forgotten. Into an empty database it cannot know them, and says to check the operator's
+      own records. With S3 media it lists the bucket under `media/` (read-only) and names the recorded keys the bucket
+      lacks (the first 50). Every restore leaves maintenance mode on in the restored database, so the instance starts
+      closed until an admin has redone the erasures and switches it off
+      ([0002](0002-an-instance-anywhere-docker-runs.md) point 16.5). `check` and `restore` also read a downloaded
+      backup (`--from <file>`, point 10.7). The API then starts as usual and applies any newer migrations.
+   7. **A restore rehearsal every week** (`runRehearsal`, the schedule `backups.rehearse`, looking hourly). The worker
+      checks the newest backup that opens, restores it into a scratch database (`SHADE_BACKUP_REHEARSAL_DATABASE_URL`:
+      an empty database the operator provides), verifies it (the migrations the manifest lists, every table's rows and
+      no table it does not list, the media keys, each sampled private file read back with its stored hash), and empties
+      the scratch database again whatever the outcome. The address may not be the instance's own database (host, port
+      and name, refused at start); a scratch database that holds anything when the rehearsal begins is refused and left
+      as it was, since SHADE empties only what it filled. Nothing in it is served. The deployment template ships
+      `postgres-rehearsal`, a second small Postgres with its own volume, and sets the address for the worker.
+   8. **Shown in health and alerted.** `backup_runs` records each backup and rehearsal (a run still `running` after a
+      day is marked failed by the next one), with the audit actions `backups.run` and `backups.rehearse` and metrics
+      (`shade_backup_runs_total{outcome}`, `shade_backup_last_success_timestamp_seconds`, `shade_backup_last_bytes`,
+      `shade_backup_last_duration_seconds`, `shade_backup_rehearsals_total`,
+      `shade_backup_last_rehearsal_success_timestamp_seconds`). `GET /api/health/backups` (`errors.read`) and the
+      Backups card on Settings show the last backup and rehearsal, the last good ones, and the last 20 runs. The
+      `backups` alert rule ([0019](0019-errors-alerts-and-security-testing.md) point 7), raised by `backups.check` every
+      10 minutes and emailed to the admins as the other rules are, fires when no good backup is younger than 26 hours
+      (with none yet, 26 hours after the first attempt or the worker's start) and once for a rehearsal that failed in
+      the last 20 minutes. A failed run is in the error log with its reason, scrubbed. **Back up now**
+      (`POST /api/backups/run`, `settings.update`, 202; `features/backups/server/manual.ts`) writes the job
+      `backups.manual` and audits `backups.request`; it is refused without a target and while a backup runs or one is
+      already asked for (409). The job takes the scheduled run's lease and starts the backup as the system actor, then
+      ends, holding the lease for the backup, which takes longer than a try of the queue (55 seconds); a lease that is
+      taken makes the job try again (30 seconds, doubling, five times).
+   9. **The operator's own backups stay supported.** Coolify's scheduled Postgres backups or `pg_dump` remain a choice;
+      the built-in one is a second line, or the only one for a server without a host's backups. A client leaving
+      ([0001](0001-what-shade-is.md) point 7) can be handed the latest backup: `restore.mjs handover <folder>` copies
+      the newest backup that opens, each part checked against the manifest while it is written and still encrypted,
+      with a `README.md` on restoring it; a folder that is not empty is refused, and a failed copy removes what it
+      wrote. It prints where the key is and says to hand `SHADE_BACKUP_KEY` and `APP_SECRET` over apart from the
+      folder, printing them only with `--show-secrets`. A client's admins can also download any good backup themselves
+      (point 10); the operator still hands over the key.
+
+   The image carries `postgresql-client-18` (build argument `POSTGRES_CLIENT_MAJOR`) from PostgreSQL's own apt
+   repository, its key checked against the published fingerprint. The deploy template connects SHADE as the role
+   `shade` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`, password `SHADE_DB_PASSWORD`, else
+   `POSTGRES_PASSWORD`), made by an init script that owns `CREATE DATABASE shade OWNER shade`; the bootstrap superuser
+   `postgres` is used only for that script. The owner may create `unaccent` (a trusted extension) and run `pg_dump`,
+   `pg_restore` and `drop schema public cascade`. An existing volume keeps the user it was made with; the docs give the
+   commands to move one.
+10. **Downloading a backup from the admin.** The `SHADE_BACKUP_KEY` stays out of the admin, always, so a stolen admin
+    session cannot open a backup. The `.tar` is written by SHADE's own writer, `shade/kernel/tar.ts` (ustar, with GNU's
+    base-256 size for a part of 8 GiB or more, streamed, no dependency), which point 11 reuses.
+    1. **A Download action per backup** on the Backups card, beside each good backup still in the bucket
+       (`GET /api/backups/downloads`, which reads every manifest), for the action `backups.download`: the admin role
+       only, never a custom role's, a plugin's, an automation token's or MCP's. The routes take a session only. While
+       backups are not set up there is nothing to download and no action.
+    2. **Sign in again first** with the password and the second factor (`confirmBackupDownload`, with
+       `confirmIdentity`, [0006](0006-accounts-roles-and-permissions.md)): a ticket in the cache for five minutes,
+       bound to the admin, the session and the backup, used up by the download. Tries are limited as approvals' are: 5
+       in 15 minutes per admin.
+    3. **The backup as it is, still encrypted**: one uncompressed `.tar` (the parts are encrypted, so compressing does
+       nothing) with `README.md`, `<backup>/manifest.json.enc` and every part as stored, the layout of the console's
+       handover. The download is a form post (`POST /api/backups/:id/download` with the ticket), so the browser saves
+       the file as it streams; the answer has the exact `content-length`. The API streams it from the bucket, checking
+       each part's size and hash on the way; a mismatch ends the stream with an error (and an error log entry), so
+       nothing incomplete looks finished. The bucket's keys never leave the server.
+    4. **The key is not in the admin.** It is in no answer and on no screen; the card, the dialog and the README say
+       that opening it needs the backup key from whoever runs the server, who hands it over separately (point 9.9).
+    5. **Seen by every admin.** Audited before the first byte (`backups.download`: who, which backup, its size, and the
+       IP address as a keyed hash, `ipHash`, never in clear; [0046](0046-exporting-the-audit-log.md)), and emailed to
+       every active admin in their own language with the site's name, so a download nobody expected is noticed the
+       same day. The download is refused (CONFLICT) until email is set up, and the dialog says so.
+    6. **Limits.** One download at a time per instance (a lease, renewed while it streams, given back when the stream
+       ends, fails or the browser stops reading) and at most five a day (a counter, counted at the start). A download
+       that stops part way counts.
+    7. **Restoring a download happens on the server**, with the restore command (point 9.6), never in the admin:
+       `restore --from <file>` and `check --from <file>` read the `.tar` as a read-only backup target
+       (`apps/api/src/console/tar-source.ts`), so every check is the bucket's. They need `SHADE_BACKUP_KEY` and none of
+       the bucket's settings, so a client who leaves restores on a new server of their own, even a backup the retention
+       has since removed from the bucket. A file that is no tar, one cut short or one holding more than one backup is
+       refused before the database is touched.
+11. **Exporting an instance, and importing from WordPress.** The export (points 11.1 to 11.6) is built: it is what makes
+    [0001](0001-what-shade-is.md) point 7 true without SHADE, since only SHADE can restore a backup. Importing an export
+    (point 11.7) waits until moving between hosts needs more than a restore. Part 2 waits for a survey of the WordPress
+    sites of actual clients, which likely run more than plain WordPress: a page builder (Elementor, Divi, WPBakery),
+    whose pages the REST API gives only as rendered HTML; ACF fields and custom post types, which appear in the REST
+    API only when each is set to; WooCommerce, whose products belong to the commerce plugin; Yoast or Rank Math SEO
+    data; and WPML or Polylang. Points 11.8 to 11.11 are rewritten around what the survey finds before Part 2 is
+    built. The code is in `shade/features/instance-export` (management layer; its `README.md` says where).
+
+    *Part 1: exporting an instance*
+    1. **A readable export beside the backup, not instead of it.** One `.tar` (Windows and macOS open it), streamed by
+       the API and written by `shade/kernel/tar.ts`. It brings an instance's content to another system; the backup
+       brings the instance back.
+    2. **Its layout.** JSON a person can read; NDJSON where there can be many rows, so nothing is held in memory. A
+       `README.md` first, saying what each file holds and what is left out, then:
+       - `collections/<slug>.schema.json` (`slug`, `labels`, `description`, `singleton`, `drafts`, `titleField`,
+         `slugField` and `fields` as declared) and `collections/<slug>.ndjson`: one entry a line with `id`, `status`,
+         `createdAt`, `updatedAt`, `publishedAt`; `data`, the published version in the default language (or the
+         working copy when nothing is published or the collection has no drafts); `translations`, each other language's
+         text as stored, never filled in from the default; `draft`, only when the working copy differs; relations and
+         media as ids. Only current versions, not the history; `createdBy` and `updatedBy` left out;
+       - `media/media.ndjson` (id, filename, type, size, `alt` by language code) and `media/files/<id>/<filename>`,
+         the originals only, the name made safe and cut to 100 bytes with its extension kept;
+       - `forms/<form id>.ndjson` (`id`, `createdAt`, `answers` with label and value, `pageId`, `consent`, `read`; not
+         the visitor's hashed IP) and the same submissions as `forms/<form id>.csv`, the CSV the form's screen gives
+         (one generator, `formSubmissionsCsv`, for both), for every form with submissions, a deleted one's too;
+       - `team.ndjson` (`id`, `name`, `email`, `role`, `customRole`, `active`, `createdAt`, `lastSeenAt`) and
+         `users.ndjson` (`id`, `name`, `email`, `emailVerified`, `roles` as `<plugin>:<role>` with scope, `createdAt`,
+         `lastSeenAt` from a session still kept, so it can be null);
+       - `settings.json`: the site's settings and each registered provider's (email, payments, user accounts) without
+         secrets; core's own rows (alerts, retention, backups) left out;
+       - `plugins/<name>/`: what point 11.4 gives, for every installed plugin, on or off;
+       - `manifest.json`, last: format `shade-export/1`, SHADE's version, the admin's address (or the API's) with the
+         site's `siteUrl`, the language codes and the default, when it was made, each plugin with its version, whether
+         it is trusted and whether it is on, every file with its rows (null for non-NDJSON) and SHA-256 in tar order,
+         and `missingMedia`, the media whose original was not in storage (kept in `media.ndjson` without a file instead
+         of failing the export). The file is named `<host>-export-<day>.tar`.
+
+       One read-only `repeatable read` transaction holds the export to one snapshot. A tar header needs a file's size
+       before its bytes, and the API's only writable disk is a 64 MB tmpfs, so every file is written twice: once to
+       count its bytes, rows and SHA-256 (keeping nothing), then into the tar, checked against the first pass (a
+       difference ends the stream with an error). Media originals are read once, while streaming, one at a time.
+    3. **What is left out, by an allow-list per kind**, kept by the part that owns each table behind its front door
+       (`collectionSchemaOf`, `exportEntriesPage`, `exportedMedia`, `exportedSubmissions`, `exportedTeamMembers`,
+       `exportedUsers`, `pluginTables`…), so a new column is out until someone adds it there: password hashes, sessions,
+       passkeys, two-factor secrets, API and service tokens, preview tokens, webhook signing secrets, every setting a
+       plugin or provider marks secret, `APP_SECRET`, `SHADE_BACKUP_KEY`, the environment, Redis, the audit log, the
+       error log, entry history, media variants, storage keys and focal points. Private files come only through their
+       plugin's part.
+    4. **Plugins: a manifest part `export`.** Without it a plugin's folder holds `settings.json` (without its secret
+       settings), `tables/<table>.ndjson` for its own tables (read in pages by `ctid`) and `core/<table>.ndjson` for
+       what core keeps for it (kv, private files, roles and the rest, as uninstall's backup reads them); its collections
+       are already under `collections/`. A trusted plugin may give `export(ctx, write)` instead (`PluginExportWrite`,
+       `PluginExportBody`), run as the plugin (`asPlugin`) in the snapshot, twice, so it must write the same files both
+       times; `write(path, body)` takes a relative path of plain parts (at most 120 characters, no `..`, each path once)
+       and a string, bytes or an iterable of either. An untrusted plugin with the part is refused at load, and untrusted
+       plugins always get the default. (to be built) Its other half, `import(ctx, read)`, comes with point 11.7.
+    5. **Who.** The action `instance.export`, for the admin role only, that no custom role can be given. Signing in again
+       first, as point 10.2 (`GET /api/instance/export/factors`, `POST /api/instance/export/options` for a passkey
+       challenge, `POST /api/instance/export/confirm` for the ticket), and never with a token (`assertInPerson`); the
+       `.tar` is a form post with the ticket (`POST /api/instance/export`), session only. The card is on Settings under
+       Backups. One export at a time per instance (a lease) and five a day (a counter); one that stops part way counts.
+    6. **Seen by every admin.** Audited before the first byte (`instance.export`, target type `instance`: `bytes`,
+       `parts` (counts of files, collections, entries, media, missing media, forms, submissions, team members and users,
+       and the plugins' names) and `ipHash`) and emailed to every admin with the size and the counts. The screen and the
+       email say plainly that the file is not encrypted and holds personal data. Refused (CONFLICT) until email is set
+       up.
+    7. **An import of the same format, on the server.** (to be built) A console command, `node console/import.mjs
+       <file>`, into an empty instance only, with the same plugins installed: hashes checked against the manifest
+       first, ids kept, collections' fields compared with the schema files (a mismatch stops before anything is
+       written), media uploaded through the media service again. Team members and users come back without passwords
+       and get a link to set one. Like a restore, it lists the erasures made on the old instance after the export, if
+       it can read them. (when a client asks) An import by upload in the admin.
+
+    *Part 2: importing from WordPress*
+    8. **An official trusted plugin, `wordpress-import`.** (to be built) In its own repository. Not core
+       ([0007](0007-trusted-and-untrusted-plugins.md) point 3: core never knows a plugin, and the target is the website
+       plugin's) and not inside the website plugin (most instances never need it; it is uninstalled after the move). It
+       depends on `@shadestack/plugin-website` and builds trees with its SDK.
+    9. **WordPress's REST API first.** (to be built) It answers JSON, so the importer needs no new dependency. Published
+       pages, posts, media, categories, tags and authors come from its public endpoints. Drafts and menus need an
+       application password: the admin makes one in WordPress, pastes it into a secret setting (sealed with the vault,
+       sent only to the site's origin over https), and is told to revoke it after the move. The site's address is a
+       setting (`network.fromSettings`), and only URLs on that origin are fetched, through `pluginFetch`; other hosts
+       are listed, never fetched. `pluginFetch` takes a per-call size limit up to the media upload limit, for trusted
+       plugins only, so media over 5 MB come too ([0008](0008-one-capabilities-declaration.md) point 3). WordPress's
+       own export file (WXR) is a later source, for sites whose REST API is switched off, once an XML parser is
+       approved as a dependency.
+    10. **What goes where.** (to be built) Always as drafts; an editor publishes, so the accessibility check
+        ([0016](0016-accessibility-blocks-only-wcag-failures.md)) runs as usual.
+        - pages → `website-pages`: the HTML parsed into `element` and `text` nodes in the default language, through the
+          tree builders, and saved like any page, so `website:tree` and `validateTree`
+          ([0014](0014-pages-are-a-typed-node-tree.md) point 5) decide. Never an `embed` node;
+        - posts → `website-posts`: the HTML into rich text (headings, lists, links, quotes, code), the featured image as
+          `image`, excerpt and date kept;
+        - attachments → `uploadMedia`, with the alt text; references in pages and posts become media ids;
+        - the primary menu → `website-navigation` (deeper levels flattened, extras listed);
+        - each old permalink that changes → a 301 redirect to the new path, through a new server entry of the website
+          plugin (`@shadestack/plugin-website/server`, `addRedirect`), not its table
+          ([0013](0013-website-editing-is-an-official-plugin.md) point 20);
+        - categories, tags and authors: the website plugin adds a categories collection, tags and an author text field
+          to posts first; until then the importer lists them and redirects their archives to the posts' page.
+          WordPress users never become team members or users;
+        - the default language only; WPML and Polylang translations are listed.
+
+        Shortcodes, unknown blocks and anything the checks refuse become plain text or are dropped, and are listed.
+    11. **A dry run, then batches.** (to be built) The dry run gives a report first (counts, what will be dropped, URLs
+        on other hosts). Running it queues jobs of 25 items, as the team member who started it (`forPlugin`), so their
+        collection rights apply. A table maps WordPress ids to entries, so a second run updates instead of duplicating.
+        Action `wordpress-import.run`, admin only by default, audited per run.
 
 ## Rejected alternatives
 - **Redis optional.** Every plugin and capability using it would need a Postgres fallback, tested both ways. Requiring
@@ -211,33 +464,130 @@ What changed against the old records:
 - **A raw Redis capability for trusted plugins, now.** A plugin could read another plugin's queue or flush the counters,
   and its data would be outside the backup and privacy's reach. The ports cover what plugins need; a raw capability
   could come later, with a key prefix per plugin (see *Revisit when*).
+- **Keeping each loop of later work and sharing only the backoff helper** (point 8): the smallest step, but every new
+  kind of later work would still bring its own poller.
+- **An outside job runner**, a separate service (point 8): against [0002](0002-an-instance-anywhere-docker-runs.md)'s
+  one image.
+- **Only documenting backups** (point 9): works when the operator remembers; nothing says when it stopped working or
+  whether a backup restores.
+- **Backups to the same server's disk** (point 9): a lost server loses them too.
+- **Encrypting backups with `APP_SECRET`** (point 9): one leaked value would open both the backups and every stored
+  secret.
+- **Backing up Redis** (point 9): it holds nothing that can't be rebuilt (point 5); restoring stale leases and counters
+  would do harm.
+- **Point-in-time recovery (WAL archiving)** (point 9): minutes instead of a day of loss, but it needs Postgres
+  configured for it, which a hosted Postgres resource may not allow; possible later for a client who needs it.
+- **Copying S3 media into the backup** (point 9): doubles the storage for media that rarely change; the bucket's
+  versioning keeps them.
+- **Debian's own `postgresql-client`** (point 9): on bookworm it is version 15, and `pg_dump` refuses a server of a newer
+  version, so the image takes PostgreSQL's own repository.
+- **Copying a side container's volumes into the backup** (point 9): they are the operator's volume backups' to cover.
+- **A short-lived signed link straight to the bucket** (point 10). Less load on the API, but the link carries the
+  bucket's signature, ends up in the browser's history and in proxies' logs, needs the bucket to be reachable from the
+  client's network, and cannot check the parts' hashes on the way.
+- **Decrypting on the server, so a download opens without a key** (point 10). It turns any admin session (stolen, or an
+  admin who is leaving on bad terms) into a full copy of everyone's personal data in the clear.
+- **Showing the backup key in the admin, after signing in again** (point 10): the same exposure one step later.
+- **Only the latest backup to download** (point 10): simpler, but the backup a client wants is often the one from before
+  a mistake.
+- **Uploading a backup in the admin and restoring it there** (point 10). A restore empties the database, so the command
+  runs with the API stopped: a button would stop the instance from inside itself and could not say how a half-done
+  restore went. It is the most destructive action there is, which a stolen admin session should never reach; the admin
+  has no key to open the backup with; and an upload of gigabytes through the admin times out.
+- **The backup as the only way out** (point 11): it needs SHADE and the key to read; a client's next system needs
+  neither.
+- **One JSON file per instance, or CSV everywhere** (point 11): one file cannot stream; CSV cannot hold rich text, trees,
+  languages or repeaters. CSV stays where it already is: form submissions.
+- **Exporting every table as it is** (point 11): it would carry hashes and secrets, and a new column would leak by
+  default.
+- **The audit log and entry history in the export** (point 11): the backup holds them; the export is current content.
+- **A `.zip` export** (point 11): it needs a zip library; a `.tar` opens on Windows and macOS too, and SHADE writes it
+  itself.
+- **An import by upload in the admin, now** (point 11.7): gigabytes through the admin time out, and filling an instance
+  is not for a stolen session.
+- **The WordPress importer in core** (point 11.8): core would name the website plugin's collections, which
+  [0007](0007-trusted-and-untrusted-plugins.md) point 3 forbids.
+- **Keeping WordPress HTML as an `embed` or as HTML in rich text** (point 11.10): it brings scripts, inline styles and
+  broken markup past every check; parsing into nodes keeps the gate in one place.
+- **The WXR file first** (point 11.9): it needs no credential, but reading it needs an XML parser, a new dependency, and
+  parsing XML safely (external entities, entity bombs) is a risk of its own. Kept for later, for sites without the REST
+  API.
 
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| A burst of sign-in attempts passing a limit at once | Each attempt counted in one atomic step on Redis (a Lua script: INCR, then PEXPIRE); until 23 October 2026 a Postgres upsert | `apps/api/src/routes/auth-limits.test.ts` (on Valkey): "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)"; `shade/test/kernel/protection/protection.test.ts`: "never lets concurrent requests past the limit"; `shade/kernel/coordination/contract.ts` (memory ports and Redis): "counts every hit of a burst once, in a fixed window" |
-| A limit given a budget per container, so several containers multiply it | Every limit counts on the instance's Redis, the sandbox bridge's call limit too (it counted in each process's memory before) | `apps/api/src/routes/rate-limits.test.ts`: "still limits user.account.confirm to 10, counted across two containers" (and so for `user.auth.read`, `user.data`, `forms.submit`, `errors.report` and `payments.webhook`), "still limits a plugin route to what it declares, trusted or untrusted, across two containers", "counts a token's budget once across containers (MCP's `token` key)"; `apps/api/test/sandbox/bridge.test.ts`: "limits an untrusted plugin to 600 calls a minute across containers, on one Valkey"; `apps/api/test/routes/user.test.ts`: "limits visitor sign-ins per IP in Redis, shared by every container" |
+| A burst of sign-in attempts passing a limit at once | Each attempt counted in one atomic step on Redis (a Lua script: INCR, then PEXPIRE) | `apps/api/test/http/middleware/protection.auth-limits.test.ts` (on Valkey): "holds under a burst of attempts at once: each one is counted in one statement (unlike GHSA-44jh-23m7-hpcf)"; `shade/test/kernel/protection/protection.test.ts`: "never lets concurrent requests past the limit"; `shade/kernel/coordination/contract.ts` (memory ports and Redis): "counts every hit of a burst once, in a fixed window" |
+| A limit given a budget per container, so several containers multiply it | Every limit counts on the instance's Redis, the sandbox bridge's call limit too | `apps/api/test/http/middleware/protection.rate-limits.test.ts`: "still limits $name to $limit, counted across two containers" (`user.account.confirm`, `user.auth.read`, `user.data`, `forms.submit`, `errors.report`, `payments.webhook`), "still limits a plugin route to what it declares, trusted or untrusted, across two containers", "counts a token's budget once across containers (MCP's `token` key)"; `apps/api/test/sandbox/bridge.test.ts`: "limits an untrusted plugin to 600 calls a minute across containers, on one Valkey"; `apps/api/test/routes/user.test.ts`: "limits visitor sign-ins per IP in Redis, shared by every container" |
 | A client sending a full budget at the end of one window and again at the start of the next | A sliding window estimated from the previous window and this one, each window's counter kept for two windows | `shade/test/kernel/protection/protection.test.ts`: "allows no double burst at the edge of a window: the previous window still counts, fading out", "keeps each window two windows long on the counters, so the previous one is still there to weigh" |
-| Guessing passwords around the limits from many addresses | Per-account limits beside per-address ones; IPv6 by /64; mapped addresses as IPv4 | `auth-limits.test.ts`: "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in", "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address"; `apps/api/test/http/middleware/protection.test.ts`: "limits one account however many addresses ask for it" |
-| A counter reset by a Redis restart letting a burst through | Counters reset only with Redis; the per-account limits and the window still hold for the next attempts; while Redis is down every limited request is refused with 503, never let through uncounted, and the 503s go to the error log (the lost connection to the console, `[redis]`, once a minute) | `apps/api/src/routes/rate-limits.test.ts`: "refuses signing in with 503 before Better Auth sees it, for the team and for users, recorded in the error log", "refuses every other limited route with 503 too, quickly once the connection is known to be down"; `shade/test/kernel/protection/protection.test.ts`: "refuses as UNAVAILABLE, counting nothing, without the counters or while they fail (fails closed)"; `bridge.test.ts`: "refuses every call with 503 while the counters do not answer: never an uncounted call"; `shade/test/features/plugin-manager/server/approvals.test.ts`: "refuses signing in again as UNAVAILABLE while its attempts cannot be counted, before the password is checked" |
-| A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | The message: `shade/kernel/coordination/contract.ts` (run on the memory ports and on Redis): "carries only kind and version: a message says re-read, never the truth"; the password: `test/scripts/deploy-template.test.ts`: "runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)"; the re-read: `apps/api/test/bootstrap/restart.test.ts`: "changes nothing for a forged message: the row is the request" |
-| A lost message (Redis down while a change is announced) leaving a container on the old plugin switch, roles or Site URL | Postgres holds the change; every container re-reads every 60 seconds, the untrusted plugins' switch every 5 seconds, and everything at once when Redis comes back | `shade/test/kernel/coordination/follow.test.ts`: "catches a lost message with the safety re-read after 60 seconds", "re-reads at once after a reconnect, for the messages it may have missed"; `apps/api/src/redis/messages.test.ts`: "catches a change whose message was lost, within 60 seconds", "catches a lost message about an untrusted plugin's stop within 5 seconds, while the rest waits for 60", "re-reads at once when Redis comes back, for what it missed meanwhile" |
-| A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits; a full Redis refuses writes (`noeviction`) instead of evicting a lease | The lease: `shade/kernel/coordination/contract.ts`: "aborts lost when a renewal fails", "raises the fencing token on every new holder", "marks a due time once across holders, until it expires"; schedules on leases: `shade/test/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
-| Work lost when Redis is lost | Queues are re-fed from Postgres outbox rows not marked done (`queue_outbox`); a job out of tries is recorded in Postgres where it belongs (a failed form delivery) | `shade/test/features/queue/server/queue.test.ts`: "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `shade/test/features/forms/server/deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
+| Guessing passwords around the limits from many addresses | Per-account limits beside per-address ones; IPv6 by /64; mapped addresses as IPv4 | `protection.auth-limits.test.ts`: "limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in", "is limited per IPv6 /64: a fresh address in the same network gets no new budget", "counts an IPv4-mapped IPv6 address as its IPv4 address"; `apps/api/test/http/middleware/protection.test.ts`: "limits one account however many addresses ask for it" |
+| A counter reset by a Redis restart letting a burst through | Counters reset only with Redis; the per-account limits and the window still hold; while Redis is down every limited request is refused with 503, never let through uncounted, and the 503s go to the error log (the lost connection to the console, `[redis]`, once a minute) | `protection.rate-limits.test.ts`: "refuses signing in with 503 before Better Auth sees it, for the team and for users, recorded in the error log", "refuses every other limited route with 503 too, quickly once the connection is known to be down"; `shade/test/kernel/protection/protection.test.ts`: "refuses as UNAVAILABLE, counting nothing, without the counters or while they fail (fails closed)"; `bridge.test.ts`: "refuses every call with 503 while the counters do not answer: never an uncounted call"; `shade/test/features/plugin-manager/server/approvals.test.ts`: "refuses signing in again as UNAVAILABLE while its attempts cannot be counted, before the password is checked" |
+| A forged message between containers (a fake "plugin switched" or "restart") | Redis only on the instance's network, with a password; a message only says "re-read", and the process reads the truth from Postgres | `shade/kernel/coordination/contract.ts`: "carries only kind and version: a message says re-read, never the truth"; `test/scripts/deploy-template.test.ts`: "runs Redis with a password, refusing writes when full instead of evicting, and keeping nothing on disk (decision 0003)"; `apps/api/test/bootstrap/restart.test.ts`: "changes nothing for a forged message: the row is the request" |
+| A lost message (Redis down while a change is announced) leaving a container on the old plugin switch, roles or Site URL | Postgres holds the change; every container re-reads every 60 seconds, the untrusted plugins' switch every 5 seconds, and everything at once when Redis comes back | `shade/test/kernel/coordination/follow.test.ts`: "catches a lost message with the safety re-read after 60 seconds", "re-reads at once after a reconnect, for the messages it may have missed"; `apps/api/test/bootstrap/runtime.messages.test.ts`: "catches a change whose message was lost, within 60 seconds", "catches a lost message about an untrusted plugin's stop within 5 seconds, while the rest waits for 60", "re-reads at once when Redis comes back, for what it missed meanwhile" |
+| A lease lost mid-run, so a schedule runs twice | Schedules and queued jobs are idempotent; a lease is renewed while the work runs and checked before it commits; a full Redis refuses writes (`noeviction`) instead of evicting a lease | `shade/kernel/coordination/contract.ts`: "aborts lost when a renewal fails", "raises the fencing token on every new holder", "marks a due time once across holders, until it expires"; `shade/test/kernel/schedules/scheduler.test.ts`: "runs a schedule once per due time across workers", "skips a tick while the previous run goes on", "aborts a run whose lease is lost, and rolls its transaction back" |
+| Work lost when Redis is lost | Queues are re-fed from Postgres outbox rows not marked done; a job out of tries is recorded in Postgres where it belongs | `shade/test/features/queue/server/queue.test.ts`: "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `shade/test/features/forms/server/deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 | A plugin reaching Redis directly (reading another plugin's queue, flushing counters) | No Redis client in the SDK or core; the client only in `apps/api`; a lint rule; untrusted plugins have no network access to it; Redis only on the instance's network, with a password | `test/scripts/redis-imports.test.ts`: "refuses ioredis in shade/plugin-sdk/server.ts", "allows it in the API's Redis driver"; `test/scripts/deploy-template.test.ts`: "publishes no port, the database's least of all" |
 | Records kept only in Redis, so a backup or an erase misses them | Everything that must survive is in Postgres (point 1), kv included (point 4); review of each provider against it | Review; for kv: `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "backs up a trusted plugin's keys when it is uninstalled, then deletes them, and nobody else's" |
+| A job for later held only in Redis, lost with it (point 8) | A waiting job is a row until it is due; Redis holds only what is due | `queue.test.ts`: "keeps a job for later in Postgres until it is due (decision 0003 point 8)" |
+| A moved reminder sent at its old time too (point 8) | One waiting job per key, replaced by the next | `queue.test.ts`: "keeps one waiting job per key, replaced by the next, and takes it back (decision 0003 point 8)"; `shade/test/features/notify/server/notify.test.ts`: "waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0003 point 8)" |
+| A person's data kept in finished jobs (point 8) | A finished job's data is cleared; finished jobs are purged after their period | `queue.test.ts`: "purges finished jobs after 7 days, never waiting ones (decision 0003 point 8)" |
+| An email sent after its person was erased (point 8.2) | Its job sends only while its log entry still waits | `shade/test/features/email/server/email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" (an entry erased while it waits is not sent) |
+| A plugin queuing work it may not, or another plugin's (point 8.4) | `enqueueJob` only from the plugin's own context, with the `queue` capability, for its declared jobs; each runs as the plugin | `shade/test/features/queue/server/plugin-jobs.test.ts`: "refuses core's own contexts, a plugin without the capability, and a job the manifest does not have", "runs a job the plugin asked for in its change later, as the plugin's own actor, once it is due" |
+| A backup read by whoever gets the bucket (it holds personal data) (point 9.3) | Encrypted before upload with a key that never goes to the bucket; the bucket the client's own, in the EU | `shade/test/features/backups/server/crypto.test.ts`: "writes what it holds as ciphertext, with a salt of its own each time"; `shade/test/features/backups/server/backup.test.ts`: "stores the dump and the media tar encrypted, then a manifest that says what is in them" |
+| A stolen bucket key deleting the backups (point 9.4) | Object lock advised; the alert when no good backup is younger than 26 hours | `backup.test.ts`: "raises no alert while a good backup is younger than 26 hours, and one when the last good one is older" |
+| A half or failed dump kept as a good backup (point 9.2) | A child's error makes the stream throw; the manifest goes last; a failed run deletes nothing | `backup.test.ts`: "stores nothing as good when the dump fails, records why without secrets, and says so in the status and the alert", "deletes the backups past retention only after a good one is stored, and clears unfinished folders a day old" |
+| A restore over a live database by mistake (point 9.6) | Refused unless empty; `--replace` refused while a worker is alive, then asks for the instance's address typed back | `apps/api/test/console/restore.test.ts`: "refuses a database that is not empty, and with --replace asks for the instance's name before it empties anything", "with --replace refuses while a worker wrote its heartbeat in the last two minutes, before it asks or empties anything" |
+| A tampered backup restored (points 9.3 and 9.6) | SHA-256 of each stored part in the manifest, checked before restore; AES-GCM frames refuse altered, moved or cut data | `crypto.test.ts`: "refuses another key, a changed byte, a cut part, frames out of order and what is not a part"; `shade/test/features/backups/server/rehearsal.test.ts`: "checks a backup through, and refuses one whose part was changed, cut or taken away"; `restore.test.ts`: "does not touch the database when the backup does not check out, even with --replace and the right name" |
+| A restore bringing back erased personal data (point 9.6) | Erasures after the backup listed for an admin to redo, the instance left in maintenance mode; backups expire by retention | `restore.test.ts`: "with --replace and the name typed back, empties the database, restores, and lists the erasures made after the backup"; `rehearsal.test.ts`: "lists the erasures made after a moment, for an admin to do again" |
+| The rehearsal reaching the live database (point 9.7) | Its own address, refused when it is the instance's database; a scratch database that holds anything is refused and left as it was | `apps/api/test/config.backups.test.ts`: "give the rehearsal its scratch database and the backup before migrations by default, and refuse a scratch database that is the one in use"; `rehearsal.test.ts`: "refuses a scratch database that holds something, and leaves it as it is" |
+| Back up now used to start backups over each other (point 9.8) | Settings rights only; refused while a backup runs or one is asked for; the job takes the scheduled run's lease | `shade/test/features/backups/server/manual.test.ts`: "asks for a backup once, audited, and refuses an editor, an instance with no target and a second asking", "has the worker take the backup as the system under the scheduled backup's lease, and wait while that lease is held" |
+| SHADE's database user doing more than it needs (point 9) | The role `shade` is no superuser and cannot create databases or roles | `test/scripts/deploy-template.test.ts`: "connects SHADE as a role that is not a superuser, made by an init script, and keeps the bootstrap superuser to itself (decision 0003 point 9, step 3)" |
+| A stolen admin session downloads a backup (point 10.2) | Signing in again with the password and a second factor; a five-minute ticket for one backup, in its session | `shade/test/features/backups/server/download.test.ts`: "lists the good backups in the bucket, and asks for a second factor that is set up", "takes a ticket only for its backup, and ends the stream with an error when a part does not match its manifest"; `apps/api/test/http/controllers/backups.download.test.ts`: "refuses editors, tokens and other sites, and answers 404 where backups are not set up" |
+| An admin takes everyone's data (point 10) | The file is encrypted and the key is not in the admin; admins only; every download audited and emailed to all admins, refused until email is set up | `download.test.ts`: "stays with the admin role: never a custom role's, a plugin's, an automation token's or MCP's", "streams the backup as it is in the bucket, with a README and no key, audited with the IP hashed", "refuses until email is set up, so every admin is always told" |
+| A downloaded file left on a laptop (point 10.3) | Encrypted with a key that is not with it | `crypto.test.ts`: "refuses another key, a changed byte, a cut part, frames out of order and what is not a part" |
+| The bucket's keys leaking to the browser (point 10.3) | The API streams the parts; no signed link, no key in any answer | `backups.download.test.ts`: "lists, confirms and streams the .tar to an admin, as a file to save with its size"; `download.test.ts`: "streams the backup as it is in the bucket, with a README and no key, audited with the IP hashed" |
+| A part changed in the bucket handed over as good (point 10.3) | Each part's size and hash checked while it streams; a mismatch ends the download with an error | `download.test.ts`: "takes a ticket only for its backup, and ends the stream with an error when a part does not match its manifest" |
+| Downloads used to load the server or the bucket (point 10.6) | One at a time per instance, five a day | `download.test.ts`: "runs one download at a time, gives the lease back when a stream ends, and allows five a day" |
+| A changed or forged file given to `restore --from` (point 10.7) | Each part's hash and every encrypted frame checked with the instance's key before the database is touched; a file not made with that key does not open | `restore.test.ts`: "refuses a file that is no tar, one cut short, and a changed part, before the database is touched", "checks and restores from the file with no bucket at all, as from the bucket" |
+| A stolen admin session exports everyone's data (point 11.5) | Sign in again (password and second factor, five-minute ticket); no tokens; admins only; audited and emailed to all admins; five a day | `shade/test/features/instance-export/server/export.test.ts`: "stays with the admin role: never a custom role's, a plugin's, an automation token's or MCP's", "asks for a second factor that is set up and the right password, and takes a ticket only once, in its session", "runs five times a day at most; one that stops part way counts and frees the lease", "refuses until email is set up, so every admin is always told"; `e2e/tests/instance-export.spec.ts`; the access sweep (`apps/api/test/sweep/access-table.ts`) |
+| Secrets or password hashes in the export (point 11.3) | An allow-list of columns per kind; plugin settings marked secret stripped by core | `export.test.ts`: "streams a .tar whose files match the manifest, holds the content and no secret, and is audited before the first byte" (a fixture with known secrets, searched for in the export) |
+| A plugin's export writing outside its folder (point 11.4) | Relative paths of plain parts, each once, checked against the first pass | `export.test.ts`: "refuses a path outside the plugin's folder or written twice, and a file that differs the second time" |
+| An export left on a laptop (point 11.6) | Not encrypted by design; the screen and the email say so; the encrypted backup stays the way to keep a copy | none |
+| An erased person coming back through an import (point 11.7) | The import lists erasures made after the export, as restore does | To be built |
+| A changed export file given to the import (point 11.7) | Every file's SHA-256 against the manifest before anything is written; an empty instance only | To be built |
+| Scripts or event attributes in imported HTML (point 11.10) | Parsed into tree nodes and rich text through allow-lists; `validateTree` refuses `script`, `on*`, `javascript:` and `srcdoc`; no `embed` nodes | `packages/tree/test/validate.test.ts`, `packages/tree/test/validate.rules.test.ts`, `packages/tree/test/urls.test.ts`; the importer's own to be built |
+| A hostile WordPress site answering the REST API (huge or malformed JSON, redirects elsewhere) (point 11.9) | `pluginFetch`'s size cap and redirect checks; each item checked against a schema before it is used | To be built |
+| The application password leaking (point 11.9) | A secret setting sealed with the vault, sent only to the site's origin over https, never in the audit or error log; the admin is told to revoke it after the move | To be built |
+| SSRF through media URLs (point 11.9) | Only the origin of the site setting, through `pluginFetch`: public addresses, pinned, redirects checked hop by hop | `shade/test/kernel/outbound.test.ts`, `shade/test/features/plugin-manager/server/network.test.ts` |
+| A harmful media file (SVG with script, a disguised type) (point 11.10) | `uploadMedia` sniffs the type, checks SVG and applies the size limits | `shade/test/features/media/server/media.test.ts`, `shade/test/features/media/server/svg.test.ts`, `shade/test/features/media/server/sniff.test.ts` |
+| Imported redirects sending visitors elsewhere (point 11.10) | Redirects made only from old permalinks to paths on the site | To be built |
 
 ## Consequences
-- Every instance runs one more container; the budget in [0002](0002-an-instance-anywhere-docker-runs.md) has it.
-- The deployment template and the development `docker-compose.yml` gain a Redis service, and the test suites a Redis for
-  the tests that need one.
-- A Redis client is a new dependency of `apps/api` only, asked for when the work starts.
-- The plugin SDK offers the providers built on the ports (leases, the queue, messages, cache, counters, kv), never Redis
-  itself ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
-- The retention kind `request-protection` covers idempotency keys only; rate-limit counters left it when they moved to
-  Redis (23 October 2026), where they expire at most two windows after their first hit.
+- Every instance runs one more container; the budget in [0002](0002-an-instance-anywhere-docker-runs.md) has it. The
+  deployment template and the development and test compose files have Valkey, and the test suites a Redis for the tests
+  that need one.
+- A Redis client (`ioredis`) is a dependency of `apps/api` only.
+- The plugin SDK offers the providers built on the ports (leases, the queue, messages, counters, kv), never Redis itself
+  ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
+- The retention kind `request-protection` covers idempotency keys only; rate-limit counters expire in Redis at most two
+  windows after their first hit.
 - A Redis outage refuses every rate-limited request (sign-in, the user API, forms, plugins' limited routes, the
   sandbox's calls) with 503 until it is back; the content API and other unlimited routes keep answering.
+- One place to watch for work that is late or failing, one backoff, and no pollers beside the queue's own (point 8).
+  Email and notify changed their tables without a migration of old rows, no instance being in production.
+- An instance can show it is recoverable, and a client leaving can be handed, or download, a backup that is known to
+  restore, then restore it on a server of their own with `restore --from`. The console's `handover` stays for
+  operators.
+- The image carries the PostgreSQL client tools (a few MB), matched to the template's Postgres major version (18).
+  Run by hand, not by the tests: `pnpm s3:check` against AWS S3, R2 and RustFS, a Docker build, and `pg_dump` and
+  `pg_restore` against a real database.
+- The API carries a download's or an export's bytes: a few gigabytes take as long as the connection needs; the limits
+  are per instance and per day, not per size. A large export holds one read-only transaction open while it streams.
+- [0001](0001-what-shade-is.md) point 7 is real for content: a client leaves with files any developer can read, beside
+  the backup. Plugins can opt in to a readable shape; without it they still appear, as their raw tables.
+- New actions `backups.download` and `instance.export` (admin only) and two emails; later `wordpress-import.run`, an
+  official plugin, the `import` half of the manifest part `export`, a console command and a server entry in the website
+  plugin. No new dependency: the tar writer is SHADE's own and the REST API answers JSON; reading WXR files later needs
+  an XML parser, asked for then.
 
 ## Revisit when
 - A plugin needs data outside Postgres: then a data source ([0005](0005-collections-fields-languages-and-media.md)), not
@@ -246,9 +596,43 @@ What changed against the old records:
 - A host can't run Redis next to the instance (a managed Redis then, on the instance's private network).
 - A trusted plugin needs Redis itself, beyond the ports: a raw capability with a key prefix per plugin, never across
   prefixes, with its own record.
+- A client needs less than a day of possible loss: then point-in-time recovery.
+- A database grows past what a nightly dump does in an hour.
+- The first side container adapter (`compose` or `coolify`) is built: a backup may list its volumes in the manifest, not
+  their contents.
+- Moving between hosts needs more than a restore: then the import of an export (point 11.7).
+- The survey of clients' WordPress sites is done: points 11.8 to 11.11 are rewritten around it before Part 2 is built.
+- A site's REST API is switched off: the WXR file, once an XML parser is approved.
 
 ## History
+- 21 October 2026: accepted; point 3 settled with Dimitri (who takes a schedule's lease, and what `croner` does); paths
+  and names follow naming pull requests 2 and 3.
+- 22 October 2026: Redis built: `REDIS_URL` required, the ports on every request's context, the lint rule, Redis in the
+  compose files and the deployment template (points 2 and 3).
+- 22 October 2026: Valkey as the server, Redis 8 rejected for its licence (point 2).
+- 22 October 2026: leases used: schedules on the worker container role through the `Scheduler`, the advisory locks of
+  schedules gone; cron schedules on the same leases, the `site` message carrying the time zone (points 3 and 6).
+- 22 October 2026: messages replace polling (points 3 and 6).
+- 22 October 2026: kv in Postgres built, untrusted plugins' moved from `uploaded_plugin_data` (point 4).
+- 23 October 2026: every rate limit on the counters, failing closed; `rate_limits` dropped (points 3 and 6).
+- 31 October 2026: the queue used for core's own work first, fed from `queue_outbox` (point 3).
+- 4 November 2026: later work on one queue accepted and built (point 8; was 0026).
+- 11 November 2026: backups with a tested restore accepted and built in three steps (point 9; was 0035): the engine;
+  restore, rehearsal, the backup before migrations and the Backups card; then media keys, Back up now, handover, side
+  containers' data left to the operator, and a database user that is no superuser.
+- 11 November 2026: downloading a backup from the admin accepted and built (point 10; was 0040), with `--from` for the
+  restore command (points 9.6 and 9.9).
+- 11 November 2026: maintenance mode added `--replace`'s worker check and the restored instance starting closed (point
+  9.6; [0002](0002-an-instance-anywhere-docker-runs.md) point 16).
+- 11 November 2026: the download's audit entry keeps the IP as a keyed hash
+  ([0046](0046-exporting-the-audit-log.md); point 10.5).
+- 11 November 2026: exporting an instance and importing from WordPress accepted (point 11; was 0044); the export moved
+  before the first release, Part 2 waiting for a survey of clients' WordPress sites; the export (points 11.1 to 11.6)
+  built.
 - 12 November 2026: Postgres 18 (18.6) in place of 16, supported until November 2030: the deployment template (its
-  database and the rehearsal's, pinned by digest), the development and test compose files and the image's `pg_dump`
-  (`POSTGRES_CLIENT_MAJOR`, decision 0035). The 18 image keeps its data in `/var/lib/postgresql/18/docker`, so every
-  volume mounts at `/var/lib/postgresql`. New databases get data checksums.
+  database and the rehearsal's, pinned by digest), the compose files and the image's `pg_dump`
+  (`POSTGRES_CLIENT_MAJOR`). The 18 image keeps its data in `/var/lib/postgresql/18/docker`, so every volume mounts at
+  `/var/lib/postgresql`. New databases get data checksums.
+- 12 November 2026: backup downloads and exports refused until email is set up, so every admin is always told (points
+  10.5 and 11.6).
+- 13 November 2026: 0026, 0035, 0040 and 0044 folded in (points 8 to 11); statuses and paths checked against the code.

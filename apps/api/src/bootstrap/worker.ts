@@ -77,7 +77,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   })
   // Core's own (each feature registers its schedule where it lives, `registerCoreSchedule`), the plugins' health
   // checks (decision 0010 point 23, the API's), then the plugins', and the features' health round (decision 0032 point 6).
-  // The backups (decision 0035) only where an operator gave a target (SHADE_BACKUP_URL).
+  // The backups (decision 0003 point 9) only where an operator gave a target (SHADE_BACKUP_URL).
   const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...backupSchedulesFor(runtime.config, runtime.db, () => runtime.siteTimeZone()), ...gated]
   all.push(featuresHealthSchedule(runtime, all))
   return all.map(schedule => ({
@@ -235,7 +235,7 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
     clock,
     onSettled: async (job, outcome) => {
       await settleJob(runtime.db, job, outcome)
-      // A plugin's job that gave up goes to the error log as the plugin's (decision 0026), beside its health card's count.
+      // A plugin's job that gave up goes to the error log as the plugin's (decision 0003 point 8), beside its health card's count.
       const plugin = outcome.gaveUp ? pluginOfJobQueue(job.queue) : null
       if (plugin) void runtime.reportError({ source: `plugin:${plugin}`, scope: `queue: ${job.queue}`, error: outcome.error })
     },

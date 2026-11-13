@@ -74,7 +74,7 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
   const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers)
   ctx.actor = session.value
   forwardAuthHeaders(c, session.headers)
-  // In maintenance only admins work, and everyone may sign in and out (decision 0041 point 3).
+  // In maintenance only admins work, and everyone may sign in and out (decision 0002 point 16.3).
   allowTeamMember(ctx, c.req.path)
   return ctx
 }

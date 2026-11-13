@@ -17,7 +17,7 @@ import { jsonText, writeExport, type ExportSink } from './layout.ts'
 import { exportSize, measure, streamExport, type ExportPlan } from './stream.ts'
 
 /*
- * Exporting an instance (decision 0044, points 1 to 6). An admin (`instance.export`, the admin role only, never a
+ * Exporting an instance (decision 0003, points 11.1 to 11.6). An admin (`instance.export`, the admin role only, never a
  * custom role's, a token's, a plugin's or MCP's) signs in again with the password and a second factor, which gives a
  * ticket for five minutes, for that session, used once. The export reads the instance in one snapshot (a read-only
  * transaction in `repeatable read`): once to measure every file, then again as the `.tar` the browser saves, each file
@@ -59,7 +59,7 @@ export async function instanceExportFactors(ctx: ServiceContext): Promise<Instan
   return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db) }
 }
 
-/** An export is refused until email is set up, so every admin is always told (decision 0044 point 5). */
+/** An export is refused until email is set up, so every admin is always told (decision 0003 point 11.5). */
 async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'instanceExport.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when the instance is exported')
 }
@@ -72,7 +72,7 @@ export async function instanceExportPasskeyOptions(ctx: ServiceContext, identity
 }
 
 /**
- * Signing in again before an export: the password and a two-factor code or a passkey (decision 0044 point 5).
+ * Signing in again before an export: the password and a two-factor code or a passkey (decision 0003 point 11.5).
  * - Permission: `instance.export`, in person (never a token). CONFLICT until email is set up; FORBIDDEN without a
  *   second factor set up; RATE_LIMITED after 5 tries in 15 minutes; VALIDATION for a wrong password or factor.
  * - Returns a ticket for five minutes, bound to this admin and this session, used once.
@@ -103,7 +103,7 @@ export interface InstanceExport {
   body: AsyncIterable<Uint8Array>
 }
 
-/** What the audit entry and the email say the export holds (decision 0044 point 6). */
+/** What the audit entry and the email say the export holds (decision 0003 point 11.6). */
 export interface InstanceExportParts {
   files: number
   collections: number
@@ -118,7 +118,7 @@ export interface InstanceExportParts {
 }
 
 /**
- * Starts an export (decision 0044 points 1 to 6).
+ * Starts an export (decision 0003 points 11.1 to 11.6).
  * - Permission: `instance.export`, in person; CONFLICT until email is set up; FORBIDDEN unless `ticket` was given to this admin, in this session, less
  *   than five minutes ago (it is used up either way); CONFLICT while another export runs; RATE_LIMITED past five in
  *   24 hours.
@@ -283,7 +283,7 @@ const WORDS = {
   }
 } as const
 
-/** Tells every active admin, in their own admin language (decision 0044 point 6). Never throws. */
+/** Tells every active admin, in their own admin language (decision 0003 point 11.6). Never throws. */
 async function emailAdmins(ctx: ServiceContext, parts: InstanceExportParts, bytes: number): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return

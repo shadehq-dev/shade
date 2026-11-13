@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 
 /*
- * The text search configuration of a site language (decision 0036 point 2): the document's language and the query's
+ * The text search configuration of a site language (decision 0005 point 12.2): the document's language and the query's
  * language pick the same one. A language Postgres ships no configuration for is `simple` (no stemming).
  */
 const CONFIGS: Readonly<Record<string, string>> = {

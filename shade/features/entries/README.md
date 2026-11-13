@@ -32,7 +32,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - Links (`outside.ts`, `setEntryLinks`): publishing registers which collections can be linked (those with
     addresses) and how linked entries' paths are found; `refs.ts` checks links exist and are linkable, and
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
-  - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort → SQL, and the plain text filter a list uses while the search feature is off), `search-registry.ts` (a list's `search` asks the search part's index, decision 0036; the search registers itself here) and `searching.ts` (what the index reads: `readSearchSource`, `entryIdsPage`),
+  - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort → SQL, and the plain text filter a list uses while the search feature is off), `search-registry.ts` (a list's `search` asks the search part's index, decision 0005 point 12; the search registers itself here) and `searching.ts` (what the index reads: `readSearchSource`, `entryIdsPage`),
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
 - **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so forms read their forms without the table).
 - **Tables:** generated per collection in `collections.generated.sql.ts` (`pnpm db:collections`). They are the
@@ -66,7 +66,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 - **Hooks:** `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`, `onEntryDelete` (run after commit).
 - **Audit actions:** `collections.<slug>.create|update|publish|delete`. Unpublish is recorded as `publish` with
   the summary "Unpublished …".
-- **An instance's export** (decision 0044): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **An instance's export** (decision 0003 point 11): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests
 
@@ -354,4 +354,4 @@ Facts the guide used to give, kept here for developers.
 
 ## Usage limits
 
-- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts every collection's entries for the worker's snapshot; `create` past the entries limit is refused, and the team's at the database limit (`assertTeamRoom`).
+- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts every collection's entries for the worker's snapshot; `create` past the entries limit is refused, and the team's at the database limit (`assertTeamRoom`).

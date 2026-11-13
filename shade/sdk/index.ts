@@ -19,7 +19,7 @@ export class ShadeApiError extends Error {
   readonly status: number
   readonly code: ApiErrorCode | undefined
   readonly issues: ValidationIssue[] | undefined
-  /** The message's key (decision 0029), when SHADE sent one: `api.errors.maintenance` in maintenance mode (decision 0041). */
+  /** The message's key (decision 0029), when SHADE sent one: `api.errors.maintenance` in maintenance mode (decision 0002 point 16). */
   readonly key: string | undefined
 
   constructor(status: number, message: string, code?: ApiErrorCode, issues?: ValidationIssue[], key?: string) {
@@ -30,7 +30,7 @@ export class ShadeApiError extends Error {
     this.key = key
   }
 
-  /** SHADE is in maintenance mode (decision 0041): `message` is the admin's, when they gave one. */
+  /** SHADE is in maintenance mode (decision 0002 point 16): `message` is the admin's, when they gave one. */
   get isMaintenance(): boolean {
     return this.status === 503 && this.key === 'api.errors.maintenance'
   }
@@ -59,7 +59,7 @@ export interface ShadeClient {
    */
   collection<T = Record<string, unknown>>(slug: string): CollectionClient<T>
   /**
-   * Full-text search over the published entries of the collections with a public API (decision 0036): word endings,
+   * Full-text search over the published entries of the collections with a public API (decision 0005 point 12): word endings,
    * ranking and highlights as plain text with ranges (never HTML). `collections`: slugs to search (all by default);
    * `cursor`: the `next` of the page before.
    */

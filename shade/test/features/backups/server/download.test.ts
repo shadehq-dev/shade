@@ -25,7 +25,7 @@ import { chunks, fakeTarget, rowsDump, stampedMigrations } from '../../../testin
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 
 /*
- * Downloading a backup from the admin (decision 0040): admins only, after signing in again with the password and a
+ * Downloading a backup from the admin (decision 0003 point 10): admins only, after signing in again with the password and a
  * second factor; a ticket for one backup, one session, five minutes, used once; the `.tar` streamed from the bucket with
  * every part checked; audited with the IP as a keyed hash; one at a time and five a day. Real team sign-in and codes.
  */
@@ -53,7 +53,7 @@ async function untar(body: AsyncIterable<Uint8Array>): Promise<Record<string, Bu
   return files
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0040)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0003 point 10)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let ports: ReturnType<typeof memoryCoordination>

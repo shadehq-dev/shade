@@ -18,7 +18,7 @@ import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, reset
 
 const doc = (...paragraphs: string[]) => ({ type: 'doc', content: paragraphs.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
 
-describe.skipIf(!TEST_DATABASE_URL)('search (decision 0036)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('search (decision 0005 point 12)', () => {
   let test: TestDatabase
 
   afterAll(() => {

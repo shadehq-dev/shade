@@ -67,7 +67,7 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   (then `--email` and `--name` are required, as without a terminal); there is deliberately no `--password` flag. It
   calls `createTeamMember` as the system actor via `cli`, so validation and the audit entry are the same as in the admin. It
   can also add further admins. See [Setting up an instance (Coolify)](https://docs.shadehq.dev/getting-started/deployment).
-- **An instance's export** (decision 0044): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests
 
@@ -440,4 +440,4 @@ Facts the guide used to give, kept here for developers.
 
 ## Usage limits
 
-- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts active team members; creating one, or making one active again, past the limit is refused (live, under a lock), and at the database limit for the team.
+- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts active team members; creating one, or making one active again, past the limit is refused (live, under a lock), and at the database limit for the team.

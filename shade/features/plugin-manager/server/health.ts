@@ -39,7 +39,7 @@ export const HEALTH_CHECK_INTERVAL_MS = 5 * 60_000
 export const HEALTH_CHECK_TIMEOUT_MS = 10_000
 /** This many errors in this hour and the hour before make a plugin unhealthy. */
 export const PLUGIN_ERRORS_UNHEALTHY = 10
-/** How far back a plugin's jobs that gave up count against it (decision 0026): as long as finished jobs are kept. */
+/** How far back a plugin's jobs that gave up count against it (decision 0003 point 8): as long as finished jobs are kept. */
 export const FAILED_JOBS_WINDOW_MS = 7 * 86_400_000
 /** Unhealthy this long raises the `plugin-health` alert. */
 export const PLUGIN_UNHEALTHY_ALERT_MS = 10 * 60_000

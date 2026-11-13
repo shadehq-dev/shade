@@ -17,7 +17,7 @@ import './kept-data.ts'
  * Notify (decision 0010 point 25): one way for a plugin to tell a person something, through channels; email is the
  * only one so far (SMTP or Brevo, the email service's). A message goes at once, or at a set time (`at`): then it is
  * kept in Postgres under the plugin's own key, can be moved (the same key again) or called off (`cancelNotification`),
- * and a job on the queue sends it when it is due (`notifyQueue`, decision 0026: the job waits in Postgres with the
+ * and a job on the queue sends it when it is due (`notifyQueue`, decision 0003 point 8: the job waits in Postgres with the
  * notification's time and key, no poller). The appointments plugin's booking reminders are the first.
  *
  * - Only from the plugin's own context, with the `notify` capability (`requireCapability`), as kv and files.
@@ -81,7 +81,7 @@ export async function notify(ctx: ServiceContext, input: NotificationMessage, op
   const [row] = await ctx.db.insert(notifications).values({ plugin, key, channel: 'email', ...values })
     .onConflictDoUpdate({ target: [notifications.plugin, notifications.key], set: values })
     .returning({ id: notifications.id })
-  // Its job waits for the time, under the same key: moving the notification moves the job (decision 0026).
+  // Its job waits for the time, under the same key: moving the notification moves the job (decision 0003 point 8).
   await enqueue(ctx.db, notifyQueue, { id: row!.id }, { runAt: options.at, key: jobKey(plugin, key) })
 }
 
@@ -148,7 +148,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
     const result = await sendEmail(channelContext(ctx), { to: [row.recipient], subject: row.subject, text: row.body, ...(row.replyTo ? { replyTo: row.replyTo } : {}) }, { source: row.plugin })
     // A blocked address (decision 0043): not sent, and said so.
     if (result.suppressed.length) throw new Skipped('suppressed')
-    // Over the instance's emails-per-day limit (decision 0045): not sent, and said so.
+    // Over the instance's emails-per-day limit (decision 0002 point 17): not sent, and said so.
     if (result.limited) throw new Skipped('limited')
   } catch (error) {
     const skipped = error instanceof Skipped
@@ -164,7 +164,7 @@ async function deliver(ctx: ServiceContext, id: string, now: Date): Promise<'sen
 }
 
 /**
- * The planned notifications' jobs (decision 0026): each waits on the queue until its time, then sends its notification
+ * The planned notifications' jobs (decision 0003 point 8): each waits on the queue until its time, then sends its notification
  * (`deliver`), as the system on the worker. A refusal is recorded on the notification, not tried again; a try that
  * fails otherwise (the database), or meets the notification still being sent, is tried again, three times; past them
  * the notification is `failed`.

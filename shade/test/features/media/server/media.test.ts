@@ -105,7 +105,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(await files()).toBe(0)
   })
 
-  it('refuses an upload past the storage limit and keeps what is there; deleting makes room (decision 0045)', async () => {
+  it('refuses an upload past the storage limit and keeps what is there; deleting makes room (decision 0002 point 17)', async () => {
     const pdf = new Uint8Array(await readFile(new URL('../../../../../e2e/fixtures/prijslijst.pdf', import.meta.url)))
     // A document of 600 KB: the PDF with room after it.
     const big = new Uint8Array(600 * 1024)
@@ -398,7 +398,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
   })
 
-  it('refuses a replace past the storage limit, for what it grows by (decision 0045)', async () => {
+  it('refuses a replace past the storage limit, for what it grows by (decision 0002 point 17)', async () => {
     const media = await uploadMedia(admin(), { filename: 'klein.jpg', data: await photo(40, 40) })
     const noise = new Uint8Array(await sharp(Buffer.from(Array.from({ length: 800 * 800 * 3 }, () => Math.floor(Math.random() * 256))), { raw: { width: 800, height: 800, channels: 3 } }).png().toBuffer())
     setLimits({ storage: 1 })

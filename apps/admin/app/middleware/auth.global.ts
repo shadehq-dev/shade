@@ -19,7 +19,7 @@ declare module '#app' {
  * - answers "not found" for a plugin's admin page while the plugin is off (its sidebar entry is gone too), and for a
  *   core feature's page while the feature is switched off (decision 0032 point 5);
  * - answers "not allowed" for a page whose `meta.can` action the user does not have (the API refuses it anyway);
- * - shows the "back soon" screen (`/maintenance`) to a team member the API refused in maintenance mode (decision 0041).
+ * - shows the "back soon" screen (`/maintenance`) to a team member the API refused in maintenance mode (decision 0002 point 16).
  */
 export default defineNuxtRouteMiddleware(async (to) => {
   const session = useSession()

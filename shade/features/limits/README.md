@@ -3,7 +3,7 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-Why, and the rules: decision [0045](../../../docs/decisions/0045-usage-limits-per-instance.md). For operators: the
+Why, and the rules: decision [0002 point 17](../../../docs/decisions/0002-an-instance-anywhere-docker-runs.md). For operators: the
 `SHADE_LIMIT_*` variables in the docs' run pages; for the team: the Usage card in the guide's Settings page.
 
 ## Code

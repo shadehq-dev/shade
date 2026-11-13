@@ -103,7 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     expect((await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
   })
 
-  it('refuses a sign-up past the users limit with its key, and keeps every account (decision 0045)', async () => {
+  it('refuses a sign-up past the users limit with its key, and keeps every account (decision 0002 point 17)', async () => {
     setLimits({ users: 1 })
     try {
       expect((await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
@@ -116,7 +116,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     }
   })
 
-  it('lets only one of two sign-ups at the same time take the last room under the users limit (decision 0045)', async () => {
+  it('lets only one of two sign-ups at the same time take the last room under the users limit (decision 0002 point 17)', async () => {
     setLimits({ users: 1 })
     try {
       // Both sign-ups pass their first check together: held at the limit's lock until both wait there.

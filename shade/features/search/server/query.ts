@@ -12,7 +12,7 @@ import { SEARCH_MAX_REACH, SearchInput, type SearchHighlight, type SearchHit, ty
 import { configSql, normalizeSql } from './language.ts'
 
 /*
- * Searching the index (decision 0036 points 5 to 7). Queries are parsed with `websearch_to_tsquery` (quotes, `or`,
+ * Searching the index (decision 0005 points 12.5 to 12.7). Queries are parsed with `websearch_to_tsquery` (quotes, `or`,
  * `-word`; any text is safe) in the language's configuration, and run under a statement timeout. Results come in the
  * order of `ts_rank_cd` over the weighted vector, newer first on a tie.
  */

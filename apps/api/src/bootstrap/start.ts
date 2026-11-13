@@ -23,12 +23,12 @@ export async function start(runtime: Runtime): Promise<void> {
   // The circuit breakers for outside services are shared through Redis by every container role (decision 0047).
   useBreakers(runtime.redis.ports.breakers)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
-    // A backup first (decision 0035 point 5), where backups are set up: if it fails, the migrations do not run.
+    // A backup first (decision 0003 point 9.5), where backups are set up: if it fails, the migrations do not run.
     await backupBeforeMigrating(config, runtime.db, systemContext(baseContext(runtime, 'cli'), 'backups.migrate'))
     log.info(`applying migrations from ${config.MIGRATIONS_DIR}`)
     await runMigrations(runtime.db, config.MIGRATIONS_DIR)
   } else {
-    // This container never migrates: it waits for the admin to (decision 0034 point 2).
+    // This container never migrates: it waits for the admin to (decision 0002 point 15.2).
     await waitForMigrations(runtime, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
   }
   // Loading the plugins registers the content model too (the collections, with the plugins').
@@ -52,7 +52,7 @@ export interface MigrationWait {
 }
 
 /**
- * Waits until the database holds every core migration this image carries (decision 0034 point 2), checking every 5
+ * Waits until the database holds every core migration this image carries (decision 0002 point 15.2), checking every 5
  * seconds; `/health` says not ready meanwhile (`lifecycle.migrations`). Fails with what to do when they never come.
  * Returns early when the container starts to stop.
  */

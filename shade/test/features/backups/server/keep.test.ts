@@ -4,7 +4,7 @@ import { backupIdAt, backupsToKeep, backupTime } from '../../../../features/back
 const day = (n: number, hour = 3) => new Date(Date.UTC(2026, 10, 11 - n, hour))
 const entries = (times: Date[]) => times.map(at => ({ id: backupIdAt(at), at }))
 
-describe('which backups stay (decision 0035 point 4)', () => {
+describe('which backups stay (decision 0003 point 9.4)', () => {
   it('names a backup by its UTC time and reads the time back', () => {
     expect(backupIdAt(new Date('2026-11-11T03:00:05.123Z'))).toBe('backup-20261111T030005Z')
     expect(backupTime('backup-20261111T030005Z')).toEqual(new Date('2026-11-11T03:00:05Z'))

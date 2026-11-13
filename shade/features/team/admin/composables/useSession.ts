@@ -12,7 +12,7 @@ export function useSession() {
   /**
    * Loads the current user from `GET /api/auth/me` into `user`.
    * A 401 means signed out: sets `user` to `null` (does not throw). In maintenance mode a team member who may not work
-   * gets the refusal (decision 0041): `user` is `null` too and `useMaintenance().closed` holds the admin's message, so
+   * gets the refusal (decision 0002 point 16): `user` is `null` too and `useMaintenance().closed` holds the admin's message, so
    * the admin shows the "back soon" screen. Other errors propagate.
    * Pass `force` to refetch even when already loaded.
    */

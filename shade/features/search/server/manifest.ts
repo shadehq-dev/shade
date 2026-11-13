@@ -5,7 +5,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * The text of json fields in search (decision 0036), by the name of one of the plugin's `fieldChecks`: `(value,
+     * The text of json fields in search (decision 0005 point 12), by the name of one of the plugin's `fieldChecks`: `(value,
      * { language }) => string`, the words of the field's value in that language. It runs in a worker thread with a time
      * and a memory budget, so it gets plain data and no context. Without one a json field is not searched. Trusted
      * plugins only.

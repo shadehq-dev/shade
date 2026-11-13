@@ -13,7 +13,7 @@ import { LIMITS } from '../http/limits.ts'
 import { applyRateLimit, rateLimit } from '../http/middleware/protection.ts'
 import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/router.ts'
 
-/** A list's `search` costs what `/search` costs: it counts against the same limit per token (decision 0036). */
+/** A list's `search` costs what `/search` costs: it counts against the same limit per token (decision 0005 point 12). */
 const listSearchLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.req.query('search')) await applyRateLimit(c, LIMITS.contentSearch)
   return next()
@@ -27,7 +27,7 @@ const listSearchLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
  * with the same token, limits and caching.
  */
 export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
-  // Every request counts toward the monthly API requests (decision 0045), before its token is read.
+  // Every request counts toward the monthly API requests (decision 0002 point 17), before its token is read.
   const middleware = [countRequests(), defaultBodyLimit(config), withToken('read')]
   define(routes(app, { prefix: '/api/v1/content', middleware, ...(document ? { document: { routes: document, tag: 'Content', auth: 'readToken' } } : {}) }))
   // The plugins' read models are described as the plugins loaded at start declare them (whether on or off).

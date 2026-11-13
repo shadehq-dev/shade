@@ -171,11 +171,11 @@ export { SHIPPED_ADVISORIES } from '../features/plugin-manager/server/advisories
 export { capabilityActive, capabilityStates, declaredCapabilities, hasCapability, needCapability, setOptionalCapability } from '../features/plugin-manager/server/capabilities.ts'
 // Every plugin's kv (decision 0010 point 18), and its purge on the worker container role.
 export { KV_PURGE_SCHEDULE, pluginKv } from '../features/kv/server/index.ts'
-// Usage limits per instance (decision 0045): the operator's limits, the Usage card and the counts.
+// Usage limits per instance (decision 0002 point 17): the operator's limits, the Usage card and the counts.
 export { assertRoom, assertTeamRoom, countRequest, getUsage, hasRoom, limitMax, limitsToAlert, registerUsageCount, setLimits, takeUsageSnapshot, usageForMetrics } from '../features/limits/server/index.ts'
-// Scheduled, encrypted backups (decision 0035): the schedules the worker adds where there is a target, and the status.
+// Scheduled, encrypted backups (decision 0003 point 9): the schedules the worker adds where there is a target, and the status.
 export { backupDownloadFactors, backupDownloadPasskeyOptions, confirmBackupDownload, downloadReadme, listDownloadableBackups, startBackupDownload, BACKUP_DOWNLOADS_PER_DAY, BACKUP_DOWNLOAD_TICKET_TTL_MS, type BackupDownload, type DownloadIdentity } from '../features/backups/server/index.ts'
-// Exporting an instance (decision 0044): one readable .tar, after signing in again.
+// Exporting an instance (decision 0003 point 11): one readable .tar, after signing in again.
 export { confirmInstanceExport, instanceExportFactors, instanceExportPasskeyOptions, startInstanceExport, INSTANCE_EXPORTS_PER_DAY, INSTANCE_EXPORT_TICKET_TTL_MS, type InstanceExport, type InstanceExportIdentity, type InstanceExportParts } from '../features/instance-export/server/index.ts'
 export { backupSchedules, checkBackup, requestBackupNow, emptyDatabase, erasuresSince, getBackupOverview, getBackupStatus, isDatabaseEmpty, listBackups, missingMediaKeys, parseBackupKey, readBackupSettings, readMediaKeys, restoreBackup, runBackup, runRehearsal, updateBackupSettings, verifyRestored, type BackupEnvironment, type BackupOptions, type BackupTarget, type RehearsalOptions, type RestoredChecks, type RestoreSource, type RestoreSinks } from '../features/backups/server/index.ts'
 // Every trusted plugin's private files (decision 0010 point 21), and their purge on the worker container role.
@@ -193,16 +193,16 @@ export * from '../features/users/server/auth-loader.ts'
 export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMemberships, takeUserRole, userRolesFor } from '../features/users/server/roles.ts'
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
-// The search index and the content API's search (decision 0036).
+// The search index and the content API's search (decision 0005 point 12).
 export { fingerprintOf, indexEntry, indexQueue, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, searchPublished } from '../features/search/server/index.ts'
 
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'
-// The client's services (decision 0024): the Services screen's services, and their tokens.
+// The client's services (decision 0002 point 14): the Services screen's services, and their tokens.
 export { approveService, callService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, serviceLogs, serviceMetrics, servicePasskeyOptions, startService, stopService, NEEDS_SECOND_FACTOR_FOR_SERVICE, SERVICE_APPROVAL_ATTEMPTS, type ServiceIdentity } from '../features/services/server/index.ts'
-// The host of the client's services (decision 0024): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
+// The host of the client's services (decision 0002 point 14): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
 export { ServiceHostError, type HostedService, type HostedServiceStatus, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '../kernel/ports.ts'
 // Live updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
 export { liveChannel, matchSocket, sendLiveUpdate, sendSocketMessage, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/live/server/index.ts'

@@ -41,7 +41,7 @@ async function lastHeartbeat(cache: Cache): Promise<Heartbeat | null> {
   return value && typeof value.at === 'number' && typeof value.worker === 'string' ? { worker: value.worker, at: value.at } : null
 }
 
-/** Whether a worker wrote its heartbeat in the last two minutes: `restore --replace` refuses then (decision 0041 point 5). */
+/** Whether a worker wrote its heartbeat in the last two minutes: `restore --replace` refuses then (decision 0002 point 16.5). */
 export async function workerHeartbeatFresh(cache: Cache, now = Date.now()): Promise<boolean> {
   const last = await lastHeartbeat(cache)
   return last !== null && now - last.at < WORKER_MISSING_AFTER_MS

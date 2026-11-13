@@ -75,7 +75,7 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
   })
 
   const calls = pluginDispatcher(['public', 'user'], PREFIX)
-  // In maintenance every route here answers 503 (decision 0041), after CORS so the page can read why.
+  // In maintenance every route here answers 503 (decision 0002 point 16), after CORS so the page can read why.
   routes(app, { prefix: PREFIX, middleware: [countRequests(), refuseVisitors(), defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'User', auth: 'none' } } : {}) })
     // User accounts (decision 0006): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
     .on(['GET', 'POST'], '/auth/*', users.auth)

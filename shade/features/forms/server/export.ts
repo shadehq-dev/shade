@@ -7,7 +7,7 @@ import { formSubmissions } from './forms.sql.ts'
 
 /*
  * Form submissions read a page at a time, for the CSV of one form (`exportFormSubmissions`) and for an instance's export
- * (decision 0044 point 2), so neither holds a form's submissions whole. No permission check: the callers check.
+ * (decision 0003 point 11.2), so neither holds a form's submissions whole. No permission check: the callers check.
  */
 
 /** The byte order mark that tells a spreadsheet the CSV is UTF-8. */

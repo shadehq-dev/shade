@@ -6,7 +6,7 @@ import { createS3Objects } from '../../../../../features/media/server/files/s3-o
 import { signS3Request } from '../../../../../features/media/server/files/s3-signing.ts'
 
 /**
- * S3 in memory, answering the driver's `fetch` (decision 0037): checks each request's signature with the signer's own
+ * S3 in memory, answering the driver's `fetch` (decision 0005 point 13): checks each request's signature with the signer's own
  * maths for its key and region (the time from its `x-amz-date`), and the body's hash; stores objects by path. `fail`
  * gives answers to send first (a 503, a 429), to see the driver try again.
  */
@@ -190,7 +190,7 @@ describe('S3 storage', () => {
   })
 })
 
-describe('S3 objects: streamed upload, multipart and listing (decisions 0035, 0037)', () => {
+describe('S3 objects: streamed upload, multipart and listing (decisions 0003 point 9, 0005 point 13)', () => {
   beforeEach(() => useBreakers(null))
   const MIB = 1024 * 1024
   const options = { owner: 'backups' as const, bucket: 'voorbeeld-backups', region: 'nl-ams', endpoint: 'https://s3.nl-ams.scw.cloud', accessKeyId: 'key-id', secretAccessKey: 'secret', publicBaseUrl: 'https://example.invalid', prefix: 'backups', forcePathStyle: true, partSize: 5 * MIB }

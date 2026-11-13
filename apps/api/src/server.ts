@@ -28,9 +28,9 @@ import { startTelemetry } from './telemetry/start.ts'
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
-  // SHADE_MAINTENANCE=true (decision 0041 point 1): this container is in maintenance whatever the switch says.
+  // SHADE_MAINTENANCE=true (decision 0002 point 16.1): this container is in maintenance whatever the switch says.
   setMaintenanceForced(config.SHADE_MAINTENANCE)
-  // The operator's usage limits (decision 0045): from the environment only.
+  // The operator's usage limits (decision 0002 point 17): from the environment only.
   setLimits(config.limits)
   // Every line from here on is a JSON object with this container's role (decision 0033 point 2).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
     void onUnhandledRejection(reason, error => runtime.reportError(error))
   })
   // The server listens before start-up is done: until then it answers only `/health` (not ready) and `/health/live`,
-  // so a container waiting for the admin's migrations says so (decision 0034 point 2; app.ts holds the other routes back).
+  // so a container waiting for the admin's migrations says so (decision 0002 point 15.2; app.ts holds the other routes back).
   runtime.lifecycle.starting = true
   const app = createApp(runtime)
 
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
     log.info('metrics listening', { port: config.metrics.port })
   }
 
-  // One shutdown for every role (bootstrap/shutdown.ts; decision 0034 point 3).
+  // One shutdown for every role (bootstrap/shutdown.ts; decision 0002 point 15.3).
   let stopRoleWork = async () => {}
   const shutdown = createShutdown({
     lifecycle: runtime.lifecycle,
@@ -97,14 +97,14 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
 
-  // Maintenance mode going on ends open live streams and sockets with a `reconnect` (decision 0041 point 2); new ones are refused.
+  // Maintenance mode going on ends open live streams and sockets with a `reconnect` (decision 0002 point 16.2); new ones are refused.
   onMaintenanceChange((on) => {
     if (!on) return
     endLiveStreams()
     endSockets()
   })
 
-  // SHADE_MAINTENANCE=true skips start-up: no database, no Redis, no plugins (decision 0041 point 1). The health checks
+  // SHADE_MAINTENANCE=true skips start-up: no database, no Redis, no plugins (decision 0002 point 16.1). The health checks
   // answer and everything else is refused, until the container starts again without it.
   if (config.SHADE_MAINTENANCE) {
     runtime.lifecycle.starting = false

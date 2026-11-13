@@ -189,7 +189,7 @@ function routeAddress(plugin: string, route: string, query: Readonly<Record<stri
 /** The event a kept state's change is told to the page's other islands with. */
 const KEPT_EVENT = 'shade:kept'
 
-/** The maintenance refusal (decision 0041): 503 with the key `api.errors.maintenance`. */
+/** The maintenance refusal (decision 0002 point 16): 503 with the key `api.errors.maintenance`. */
 const MAINTENANCE_KEY = 'api.errors.maintenance'
 
 /**
@@ -216,7 +216,7 @@ export const SEARCH_RESULTS = 20
  * The default `sendForm`: posts to SHADE's user API, at the address the page names in its `shade-user-api` meta tag
  * (as forms do), else on the frontend's own origin (a proxy sending `/api/v1/user/*` to SHADE). Without
  * the visitor's cookies: sending a form is public. A refused value is `invalid`, too many sends `busy`, SHADE in
- * maintenance mode `closed` (decision 0041), anything else `failed`.
+ * maintenance mode `closed` (decision 0002 point 16), anything else `failed`.
  */
 export async function sendToShade(form: string, body: FormSubmission): Promise<Exclude<SendFormStatus, 'sending'>> {
   const base = userApiBase()

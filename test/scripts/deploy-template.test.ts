@@ -60,7 +60,7 @@ describe('the deployment template (decision 0019)', () => {
     for (const [name, service] of Object.entries(services)) expect(service.environment?.SHADE_API_ROLE, name).not.toBe('all')
   })
 
-  it.each(API)('gives the %s role time to stop after its own deadline (SHADE_STOP_GRACE_MS, 30 seconds; decision 0034)', (name) => {
+  it.each(API)('gives the %s role time to stop after its own deadline (SHADE_STOP_GRACE_MS, 30 seconds; decision 0002 point 15)', (name) => {
     expect(services[name]!.stop_grace_period).toBe('40s')
     expect(services[name]!.environment?.SHADE_STOP_GRACE_MS ?? '30000').toBe('30000')
   })
@@ -166,7 +166,7 @@ describe('the deployment template (decision 0019)', () => {
     expect(new URL(`postgres://shade:${password}@postgres:5432/shade`).password).toBe(password)
   })
 
-  it('ships a second Postgres for the weekly restore rehearsal, apart from the instance\'s database (decision 0035 point 7)', () => {
+  it('ships a second Postgres for the weekly restore rehearsal, apart from the instance\'s database (decision 0003 point 9.7)', () => {
     const rehearsal = services['postgres-rehearsal']!
     expect(rehearsal.image).toBe(services.postgres!.image)
     expect(rehearsal.ports ?? []).toEqual([])
@@ -182,7 +182,7 @@ describe('the deployment template (decision 0019)', () => {
     expect(services.public!.environment?.SHADE_BACKUP_URL).toBeUndefined()
   })
 
-  it('connects SHADE as a role that is not a superuser, made by an init script, and keeps the bootstrap superuser to itself (decision 0035, step 3)', () => {
+  it('connects SHADE as a role that is not a superuser, made by an init script, and keeps the bootstrap superuser to itself (decision 0003 point 9, step 3)', () => {
     const postgres = services.postgres!
     // The image's bootstrap user is a superuser: only the init script and the health check meet it, never SHADE.
     expect(postgres.environment).toMatchObject({ POSTGRES_USER: 'postgres', POSTGRES_DB: 'postgres' })

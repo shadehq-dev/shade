@@ -2,7 +2,7 @@
 import type { InstanceExportFactors } from '../../shared'
 
 /**
- * Exporting the instance (decision 0044): a warning that the file is not encrypted and holds personal data, then
+ * Exporting the instance (decision 0003 point 11): a warning that the file is not encrypted and holds personal data, then
  * signing in again with the password and a two-factor code or a passkey. The confirmation gives a ticket for five
  * minutes, and a form post with it makes the browser save the `.tar` as it streams. An admin with neither second factor
  * is sent to their account page before anything is asked.

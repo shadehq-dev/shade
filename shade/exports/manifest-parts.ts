@@ -20,24 +20,24 @@ import '../features/errors/server/manifest.ts'
 // The capabilities of files, live updates, notify and webhooks (decision 0010 points 20, 21, 24, 25).
 import '../features/files/server/manifest.ts'
 import '../features/forms/server/manifest.ts'
-// A plugin's own shape in an instance's export (decision 0044 point 4).
+// A plugin's own shape in an instance's export (decision 0003 point 11.4).
 import '../features/instance-export/server/manifest.ts'
 // The kv capability and its privacy entry (decisions 0010, 0018): kv registers the capability it gives.
 import '../features/kv/server/manifest.ts'
 import '../features/live/server/manifest.ts'
 import '../features/media/server/manifest.ts'
 import '../features/notify/server/manifest.ts'
-// The text of json fields in search (decision 0036).
+// The text of json fields in search (decision 0005 point 12).
 import '../features/search/server/manifest.ts'
 import '../features/paths/server/manifest.ts'
 import '../features/payments/server/manifest.ts'
 import '../features/plugin-manager/server/manifest.ts'
 import '../features/publishing/server/manifest.ts'
-// Plugins' jobs and the queue capability (decision 0026).
+// Plugins' jobs and the queue capability (decision 0003 point 8).
 import '../features/queue/server/manifest.ts'
 import '../features/privacy/server/manifest.ts'
 import '../features/retention/server/manifest.ts'
-// The services capability (decision 0024): the client's services a trusted plugin calls through the host.
+// The services capability (decision 0002 point 14): the client's services a trusted plugin calls through the host.
 import '../features/services/server/manifest.ts'
 // The accounts a plugin's user columns refer to, which the personal data feature part checks (decision 0011).
 import '../features/users/server/account-table.ts'

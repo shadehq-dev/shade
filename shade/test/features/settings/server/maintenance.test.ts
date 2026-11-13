@@ -15,7 +15,7 @@ import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../../../../features/settings/server/maintenance.ts'
 
 /*
- * Maintenance mode's switch (decision 0041 point 1): one row owned by settings, audited, announced on `maintenance`, and
+ * Maintenance mode's switch (decision 0002 point 16.1): one row owned by settings, audited, announced on `maintenance`, and
  * read again into the kernel's state. Only the admin role switches it (point 3); the console and a restore as the system.
  */
 describe.skipIf(!TEST_DATABASE_URL)('maintenance mode\'s switch', () => {

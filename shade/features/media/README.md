@@ -23,7 +23,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
     checked before anything else: kept as uploaded, metadata and all (decision 0005, 7 November 2026).
   - `server/files/`: the `files` port's drivers (`FilesDriver`: `put`, `get`, `delete`, `exists`, `url`; was
-    `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (each request, its three attempts as one call, through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`) of its `owner`, `media` or `backups`; its four calls with `fetch`, signed by `s3-signing.ts`: Signature Version 4 with `node:crypto`, decision 0037; `pnpm s3:check` runs it against a real bucket), `s3-objects.ts` (`createS3Objects`: a stream of any length put as one PUT or a multipart upload, aborted when a part or the stream fails, and listing, for backups, decisions 0035 and 0037),
+    `StorageDriver` in `storage/`), `local.ts`, `s3.ts` (each request, its three attempts as one call, through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`) of its `owner`, `media` or `backups`; its four calls with `fetch`, signed by `s3-signing.ts`: Signature Version 4 with `node:crypto`, decision 0005 point 13; `pnpm s3:check` runs it against a real bucket), `s3-objects.ts` (`createS3Objects`: a stream of any length put as one PUT or a multipart upload, aborted when a part or the stream fails, and listing, for backups, decisions 0003 point 9 and 0005 point 13),
     on the service context as `ctx.files`. The driver is chosen
     in `apps/api/src/bootstrap/files.ts`, used by `runtime.ts`; config in
     `apps/api/src/config.ts`.
@@ -56,8 +56,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   `onMediaUpload` runs after an upload is committed. Updates may call `ctx.rebuild.request`.
 - **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.
 - **Site build**: `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
-- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts originals and variants toward storage; an upload, a replacement or a crop past it is refused (a replacement only for what it grows by), and the team's uploads also at the database limit (`assertTeamRoom`).
-- **An instance's export** (decision 0044): `server/export.ts`, `exportedMedia(db, defaultLanguage)`: each original's details (an allow-list: no variants, storage key or focal point) with the key its file is read by, alt text by language. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts originals and variants toward storage; an upload, a replacement or a crop past it is refused (a replacement only for what it grows by), and the team's uploads also at the database limit (`assertTeamRoom`).
+- **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedMedia(db, defaultLanguage)`: each original's details (an allow-list: no variants, storage key or focal point) with the key its file is read by, alt text by language. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ## Tests
 

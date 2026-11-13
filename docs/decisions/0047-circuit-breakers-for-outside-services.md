@@ -4,9 +4,9 @@
 *As built*). Builds on [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
 (point 5: Redis holds nothing that cannot be rebuilt), [0008](0008-one-capabilities-declaration.md) (point 3: one way
 out for plugins), [0010](0010-services-shade-gives-plugins.md) (points 20 and 23: outgoing webhooks, plugin health),
-[0026](0026-later-work-on-one-queue.md) (one queue), [0032](0032-features-as-locked-boxes.md) (point 6: a fault boundary
+[0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8 (one queue), [0032](0032-features-as-locked-boxes.md) (point 6: a fault boundary
 per feature), [0033](0033-logs-traces-and-metrics.md) (points 3 and 4: spans and metrics) and
-[0037](0037-our-own-s3-client.md) (the S3 client). It amends [0019](0019-errors-alerts-and-security-testing.md) (point 7,
+[0005](0005-collections-fields-languages-and-media.md) point 13 (the S3 client). It amends [0019](0019-errors-alerts-and-security-testing.md) (point 7,
 one alert rule) and [0033](0033-logs-traces-and-metrics.md) (point 4, the breaker metrics) in the pull requests that
 build it.
 
@@ -52,7 +52,7 @@ not answer "is Mollie down right now?", and it should not pause the shop because
    the breaker wraps the whole call with its 3 attempts, which count as one failure.
 2. **No breaker** for the OTLP exporters (the SDK already drops and never waits), for process connections (0030's
    backoff already is one per connection), and for Postgres and Redis (they are part of the instance; readiness,
-   [0034](0034-readiness-and-graceful-shutdown.md), covers them). The queue's retries stay as they are.
+   [0002](0002-an-instance-anywhere-docker-runs.md) point 15, covers them). The queue's retries stay as they are.
 3. **The key is the owner and the host**: `<owner>:<host>[:port]`. The owner is the core feature that calls
    (`payments`, `email`, `media`, `backups`, `webhooks`, `publishing`, `errors`) or `plugin:<name>` for a plugin's
    calls. One plugin never shares a breaker with core or with another plugin. A plugin has at most 50 keys at a time;

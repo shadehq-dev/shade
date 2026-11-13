@@ -29,7 +29,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * The client's services on the host (decision 0024; shade-services plan step H5): an approved service is registered
+ * The client's services on the host (decision 0002 point 14; shade-services plan step H5): an approved service is registered
  * with the host, started and stopped from the Services screen and taken off when revoked; plugins and core call it
  * through the host only, a plugin only what its services capability names; and what it keeps about people takes part in
  * the privacy tools (decision 0018). Every start gives the service a new token through the host, and the screen reads
@@ -49,7 +49,7 @@ const declaration = (changes: Record<string, unknown> = {}) => ({
   ...changes
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decision 0024)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the client\'s services on the host (decision 0002 point 14)', () => {
   let test: TestDatabase
   let memory: MemoryServiceHost
   let withHost: boolean

@@ -58,7 +58,7 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     expect(refusal({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318', OTEL_EXPORTER_OTLP_HEADERS: 'no pair here' })[0]).toContain('OTEL_EXPORTER_OTLP_HEADERS')
   })
 
-  it('reads the host of the services (decision 0024): both its address and token, or neither', () => {
+  it('reads the host of the services (decision 0002 point 14): both its address and token, or neither', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     const token = 't'.repeat(40)
     expect(loadConfig({ ...BASE, ...redis }).serviceHost).toBeNull()
@@ -145,7 +145,7 @@ describe('error reporting settings (decision 0033 point 5)', () => {
   })
 })
 
-describe('usage limits (decision 0045)', () => {
+describe('usage limits (decision 0002 point 17)', () => {
   const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
 
   it('reads each limit from the environment only, empty or missing for none', () => {

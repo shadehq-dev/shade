@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
 
 /*
- * What a backup part is encrypted with before it leaves (decision 0035 point 3): AES-256-GCM from Node's `crypto`, in
+ * What a backup part is encrypted with before it leaves (decision 0003 point 9.3): AES-256-GCM from Node's `crypto`, in
  * frames, so a dump of any size is encrypted and decrypted as a stream and every frame is checked before its bytes are
  * used (one GCM tag over a whole dump would only be checked at the end).
  *

@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 
 /**
- * A stand-in for shade-services (decision 0024), for the browser tests: the API is pointed at it with
+ * A stand-in for shade-services (decision 0002 point 14), for the browser tests: the API is pointed at it with
  * SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN. It keeps the registered services in memory; a started one runs at once,
  * a call answers its method and path, and a service keeps no personal data. Only the routes SHADE uses, with the token
  * on each. A start brings the service's token on SHADE's API (step H6): the host keeps it, never answers it, and the

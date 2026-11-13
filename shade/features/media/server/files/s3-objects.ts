@@ -1,7 +1,7 @@
 import { createS3Files, createS3Requester, errorCodeOf, S3HttpError, type S3FilesOptions } from './s3.ts'
 
 /*
- * Streamed objects for backups (decisions 0035 and 0037): what `createS3Files` does not do, on the same signed
+ * Streamed objects for backups (decisions 0003 point 9 and 0005 point 13): what `createS3Files` does not do, on the same signed
  * requests. `put` takes a stream of any length: up to one part it is a single PUT, beyond it a multipart upload (the
  * initiate, one request per part, complete; abort when anything fails), so the dump of a database goes to S3 without a
  * temporary file and without the 5 GB limit of one PUT. `list` pages through ListObjectsV2.

@@ -18,7 +18,7 @@ import { queueOutbox } from './queue.sql.ts'
  * - A part defines its queue once (`defineQueue`): its name, how many jobs at once, its tries and its handler, which
  *   runs as the system. A job is written with the change that asks for it (`enqueue`, in its transaction, into
  *   `queue_outbox`); after the commit, `announceJobs` wakes the worker's relay.
- * - Later work (decision 0026): a job may wait until `runAt`, in Postgres, and Redis only ever holds what is due. A job
+ * - Later work (decision 0003 point 8): a job may wait until `runAt`, in Postgres, and Redis only ever holds what is due. A job
  *   with a `key` is the only one waiting with that key in its queue: the same key again replaces it (a moved reminder),
  *   and `cancelJob` takes it back. A job already sent that was replaced or taken back is skipped at its next try.
  * - The relay (`relayOutbox`, on the worker, woken by the `queue` channel and every 5 seconds) marks each job that is
@@ -32,7 +32,7 @@ import { queueOutbox } from './queue.sql.ts'
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
  * - A queue can belong to a core feature (`feature`, decision 0032 point 5). While an admin has it switched off, its jobs
  *   are neither sent nor claimed: they wait (never dropped) and run when the feature is on again.
- * - Plugins' jobs are queues too, `plugin:<plugin>:<job>` (`plugin-jobs.ts`, decision 0026 point 4).
+ * - Plugins' jobs are queues too, `plugin:<plugin>:<job>` (`plugin-jobs.ts`, decision 0003 point 8.4).
  */
 
 /**
@@ -127,7 +127,7 @@ async function stillWaiting(db: DbOrTx, job: QueuedJob): Promise<boolean> {
   return !!row
 }
 
-/** When a job runs and what it replaces (decision 0026). */
+/** When a job runs and what it replaces (decision 0003 point 8). */
 export interface EnqueueOptions {
   /** Not before then; now when left out or past. */
   runAt?: Date
@@ -170,7 +170,7 @@ export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T,
 }
 
 /**
- * Takes back the job waiting under `key` in `queue` (decision 0026); whether there was one. One already sent is taken
+ * Takes back the job waiting under `key` in `queue` (decision 0003 point 8); whether there was one. One already sent is taken
  * back too: its copy in the queue is skipped at its next try (`stillWaiting`), though a try running now still ends.
  * One that ran stays finished.
  */

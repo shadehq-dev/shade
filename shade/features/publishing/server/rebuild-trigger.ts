@@ -48,7 +48,7 @@ export interface RebuildTriggerOptions {
  *   concurrent rebuilds).
  * - Never throws out of `request`; errors (a target that throws) go to `onError`, and the other targets still run.
  * - The timer must not keep the process alive (`timer.unref?.()`).
- * - In maintenance (decision 0041 point 2) no build hook is called: what was asked is kept, and asked once when this
+ * - In maintenance (decision 0002 point 16.2) no build hook is called: what was asked is kept, and asked once when this
  *   container leaves maintenance.
  */
 /** The rebuild port of a rebuild target's context: what it asks for is dropped. */

@@ -3,7 +3,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { pluginFileData } from './files.sql.ts'
 
 /*
- * A sample of the private files with the SHA-256 of what is stored (decision 0035 points 2 and 7): the backup writes it
+ * A sample of the private files with the SHA-256 of what is stored (decision 0003 points 9.2 and 9.7): the backup writes it
  * into its manifest, and a restore rehearsal reads the same files back from the restored database and compares. Hashed
  * by Postgres, so no file's bytes travel.
  */

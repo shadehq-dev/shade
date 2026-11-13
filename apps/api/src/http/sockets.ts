@@ -55,7 +55,7 @@ const reasonOf = (code: number): string => {
 /** Ends of the connections open now. */
 const endings = new Set<(code: number) => void>()
 
-/** Closes every open connection with 1001 so pages open new ones on another container (a stopping container, decision 0034 point 3). */
+/** Closes every open connection with 1001 so pages open new ones on another container (a stopping container, decision 0002 point 15.3). */
 export function endSockets(): void {
   for (const end of [...endings]) end(SOCKET_CLOSE.goingAway)
 }

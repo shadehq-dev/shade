@@ -17,7 +17,7 @@ import { cancelJob, consumedQueues, defineQueue, enqueue, failedJobsOfFeature, f
 import '../../../../features/queue/server/kept-data.ts'
 
 /*
- * Core's queues (decision 0010 point 19, decision 0026): a job is written with its change (the outbox), exists only when
+ * Core's queues (decision 0010 point 19, decision 0003 point 8): a job is written with its change (the outbox), exists only when
  * the change commits, waits in Postgres until it is due, is sent to the queue once while it is in flight, again when
  * Redis lost it, and is kept finished, without its data, for its retention period.
  */
@@ -170,7 +170,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect(featureOfQueue('test.probe')).toBeNull()
   })
 
-  it('keeps a job for later in Postgres until it is due (decision 0026)', async () => {
+  it('keeps a job for later in Postgres until it is due (decision 0003 point 8)', async () => {
     const clock = manualClock()
     const ports = memoryCoordination(clock)
     const now = new Date()
@@ -185,7 +185,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect(seen).toEqual(['tomorrow'])
   })
 
-  it('keeps one waiting job per key, replaced by the next, and takes it back (decision 0026)', async () => {
+  it('keeps one waiting job per key, replaced by the next, and takes it back (decision 0003 point 8)', async () => {
     const now = Date.now()
     await enqueue(test.db, probe, { text: 'at nine' }, { key: 'reminder:1', runAt: new Date(now + 3600_000) })
     await enqueue(test.db, probe, { text: 'at ten' }, { key: 'reminder:1', runAt: new Date(now + 7200_000) })
@@ -282,7 +282,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     }
   })
 
-  it('purges finished jobs after 7 days, never waiting ones (decision 0026)', async () => {
+  it('purges finished jobs after 7 days, never waiting ones (decision 0003 point 8)', async () => {
     await enqueue(test.db, probe, { text: 'old' })
     await runQueuedJobs(ctx())
     await test.db.update(tables.queueOutbox).set({ finishedAt: new Date(Date.now() - 8 * 24 * 3600_000) })

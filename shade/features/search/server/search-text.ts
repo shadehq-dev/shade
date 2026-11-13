@@ -6,7 +6,7 @@ import { log } from '../../../kernel/log.ts'
 import type { JsonText } from './text.ts'
 
 /*
- * The text of json fields (decision 0036 point 3): a plugin whose field check a json field names may give a
+ * The text of json fields (decision 0005 point 12.3): a plugin whose field check a json field names may give a
  * `searchText` for it (manifest key beside `fieldChecks`). It is the plugin's code over stored data, so it runs as a
  * thread task with a time and memory budget; a failure leaves the field out and is logged.
  */

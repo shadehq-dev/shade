@@ -1,7 +1,7 @@
 # 0043 — Bounces and complaints for SHADE's email
 
 **Status: Accepted** (11 November 2026; proposed the same day). Built (11 November 2026). Builds on [0010](0010-services-shade-gives-plugins.md) (point 7: email with
-SMTP and Brevo; point 25: notify), [0026](0026-later-work-on-one-queue.md) (email's retries),
+SMTP and Brevo; point 25: notify), [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8 (email's retries),
 [0018](0018-privacy-and-the-european-market.md) (personal data and retention), [0019](0019-errors-alerts-and-security-testing.md)
 (alerts) and [0008](0008-one-capabilities-declaration.md) (capabilities). It amends 0010 point 7 and adds a row to
 0018 point 4's retention table, in the pull request that builds it.

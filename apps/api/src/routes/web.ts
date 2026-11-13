@@ -14,7 +14,7 @@ import { securityTxt } from '../http/security-txt.ts'
 const NO_PLUGINS: readonly ShadePlugin[] = []
 
 /**
- * The health checks, on every container role (decision 0034). `GET /health/live`: the process answers, nothing else is
+ * The health checks, on every container role (decision 0002 point 15). `GET /health/live`: the process answers, nothing else is
  * checked, so a restart is never caused by a database or Redis outage. `GET /health`, the readiness answer Docker's
  * HEALTHCHECK, the deploy template and the host's proxy call: 200 only when this container can do its role's work
  * (Postgres answers within a second, Redis is up, the image's migrations are applied, start-up is done and the
@@ -44,7 +44,7 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
    * plugins have loaded: a load that fails stops start-up, and `runtime.plugins()` keeps its first answer.
    */
   app.get('/api/v1/openapi.json', async (c) => {
-    // With SHADE_MAINTENANCE=true no plugin is loaded (no database): core's routes only (decision 0041).
+    // With SHADE_MAINTENANCE=true no plugin is loaded (no database): core's routes only (decision 0002 point 16).
     if (config.SHADE_MAINTENANCE) return c.json(apiDocument(config, NO_PLUGINS))
     return c.json(apiDocument(config, (await c.var.runtime.plugins()).plugins))
   })

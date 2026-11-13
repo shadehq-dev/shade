@@ -20,7 +20,7 @@ const fields: FieldDescriptor[] = [
 ]
 const none = { jsonText: async () => null }
 
-describe('the text of an entry in search (decision 0036 point 3)', () => {
+describe('the text of an entry in search (decision 0005 point 12.3)', () => {
   it('weighs fields by kind: title A, short text B, long text C, the rest not at all', () => {
     expect(weightOf(fields[0]!, true)).toBe('A')
     expect(weightOf(fields[0]!, false)).toBe('B')

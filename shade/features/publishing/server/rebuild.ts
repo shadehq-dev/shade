@@ -51,7 +51,7 @@ const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason
  * - UNAUTHORIZED without an actor. An editor's change may ask; a read token may not, since it changes nothing. The
  *   plugin's own actor (its schedules, public and user routes) needs `rebuild.request` in the manifest's `uses`, shown on
  *   the consent screen, so a route anyone can call never rebuilds the site unless the plugin said so. A service's token
- *   (decision 0024) calling such a route likewise needs `rebuild.request` in its declaration's `uses`.
+ *   (decision 0002 point 14) calling such a route likewise needs `rebuild.request` in its declaration's `uses`.
  */
 export function requestRebuild(ctx: ServiceContext, reason: string): void {
   const plugin = pluginOfContext(ctx)

@@ -8,7 +8,7 @@ import type { Config } from '../config.ts'
 import { missingMigrations, readJournal } from './migrations.ts'
 
 /*
- * Backups on the worker (decision 0035): where the settings, the child processes and the files of the instance meet the
+ * Backups on the worker (decision 0003 point 9): where the settings, the child processes and the files of the instance meet the
  * backup engine of core (`features/backups`), which knows none of them. `pg_dump` and `tar` run as child processes whose
  * output streams on through the encryption to the bucket: the worker's memory never holds a dump.
  */
@@ -187,7 +187,7 @@ export function backupSchedulesFor(config: Config, db: Database, siteTimeZone: (
 }
 
 /**
- * The backup before a new image's migrations (decision 0035 point 5; `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where
+ * The backup before a new image's migrations (decision 0003 point 9.5; `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where
  * backups are set up): taken by the admin container before it applies migrations the database lacks, named after the last
  * migration the database holds (`backup-<time>-from-0038`). When it fails it throws, so the container stops with the
  * reason and the migrations are not applied. A database with no migrations yet (a new instance) has nothing to back up.

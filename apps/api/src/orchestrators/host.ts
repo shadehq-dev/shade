@@ -1,7 +1,7 @@
 import { readCapped, ServiceHostError, type HostedService, type PersonalDataSubject, type ServiceHost, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '@shadestack/core/services'
 
 /*
- * The adapter `host` (decisions 0002 point 9 and 0024; shade-services plan step H5): SHADE's side of shade-services'
+ * The adapter `host` (decision 0002 points 9 and 14; shade-services plan step H5): SHADE's side of shade-services'
  * API, on `SHADE_SERVICES_URL` with `SHADE_SERVICES_TOKEN` (config.ts). Every request carries the token; the host is
  * the operator's own, on the instance's network, so this is a plain `fetch`, never `pluginFetch`. A host that cannot be
  * reached, refuses the token or answers something else than its API is UNREACHABLE; its own refusals keep their code

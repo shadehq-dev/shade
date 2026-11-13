@@ -18,7 +18,7 @@ import { EmailRejectedError } from '../../../kernel/ports.ts'
 import { randomBytes } from 'node:crypto'
 import { emailEventSeenLately, liftAfterLinkDelivery, recordSuppression, suppressedAmong } from './suppressions.ts'
 import { hasRoom } from '../../limits/server/index.ts'
-// What counts toward the emails-per-day limit (decision 0045).
+// What counts toward the emails-per-day limit (decision 0002 point 17).
 import './limit-counts.ts'
 import { driverFor, isConfigured, PROVIDER, stored, WEBHOOK_SECRET } from './drivers/chosen.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
@@ -176,7 +176,7 @@ export interface SendEmailOptions {
  *   name from the context it gave the plugin's code, and refuses a `source` the plugin names itself (FORBIDDEN).
  *   Core's own mail names its label in `source`.
  * - A delivery failure (the provider is down, a time-out) is not lost: the log shows it as `retrying`, and the email
- *   waits on the queue (`email.send`, decision 0026), tried again with its backoff, five times. The caller is not
+ *   waits on the queue (`email.send`, decision 0003 point 8), tried again with its backoff, five times. The caller is not
  *   told; it carries on as if the email went out later. With the change it was sent in (`ctx.db` a transaction), it is
  *   kept only when that change is.
  * - `retry: false` (the test email) is never retried: its failure is thrown, so the admin sees what is wrong with
@@ -191,7 +191,7 @@ export interface SendEmailOptions {
  *   skipped. A link mail that went out lifts a hard or soft bounce of its addresses; a complaint stays.
  * - A mail server's permanent refusal (an SMTP 5xx) is a hard bounce: those addresses are blocked and it is not tried again.
  */
-/** Core's own account and security mail, never held back by the emails-per-day limit (decision 0045 point 4). */
+/** Core's own account and security mail, never held back by the emails-per-day limit (decision 0002 point 17.4). */
 const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'user-accounts', 'backups', 'plugins'])
 
 export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
@@ -231,7 +231,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   }
   const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
   if (!to.length) return { sent: [], suppressed, limited: false }
-  // The day's limit (decision 0045): over it, logged as `limited` and not sent. SHADE's own account and security mail
+  // The day's limit (decision 0002 point 17): over it, logged as `limited` and not sent. SHADE's own account and security mail
   // (a link, an alert, an invitation) always goes.
   if (!options.link && !(!plugin && LIMIT_EXEMPT.has(source)) && !await hasRoom(ctx.db, 'emails-per-day')) {
     await ctx.db.insert(emailLog).values({ to, subject: message.subject, source, status: 'limited', error: 'Over the instance\'s emails-per-day limit' })
@@ -278,7 +278,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
 }
 
 /**
- * The emails tried again (decision 0026; known issue 3.8): a job per email that failed to go out, with its message, on
+ * The emails tried again (decision 0003 point 8; known issue 3.8): a job per email that failed to go out, with its message, on
  * the worker, as the system. Five more tries after the first send (the job's first try and its 4 retries), waiting 1
  * minute and doubling (to an hour); each counts on its log entry, and past the last one the entry is `failed`. The message lives only in the job, cleared once it is finished.
  * An entry no longer `retrying` (erased with its person, decision 0018) is not sent. Each try skips the addresses blocked

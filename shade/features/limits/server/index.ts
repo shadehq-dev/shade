@@ -1,4 +1,4 @@
-// The limits part's front door (decision 0045): the operator's limits, the counts the parts register, and the check
+// The limits part's front door (decision 0002 point 17): the operator's limits, the counts the parts register, and the check
 // they ask before they write.
 import './schedule.ts'
 

@@ -3,7 +3,7 @@ export { getPublicMedia, publicMediaById } from './public.ts'
 // The library's own services, for the plugin SDK's content services (decision 0008): permission-checked and audited.
 export { findMediaTypes, getMedia, listMedia, updateMedia, uploadMedia, type UploadedFile } from './media.ts'
 export { mediaBriefsOf, type MediaBrief } from './directory.ts'
-// The keys the media table points at, for a backup of an instance with S3 media (decision 0035 point 2).
+// The keys the media table points at, for a backup of an instance with S3 media (decision 0003 point 9.2).
 export { mediaStorageKeys } from './keys.ts'
-// The library in an instance's export (decision 0044).
+// The library in an instance's export (decision 0003 point 11).
 export { exportedMedia, type ExportedMedia } from './export.ts'

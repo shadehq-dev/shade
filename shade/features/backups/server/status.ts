@@ -7,7 +7,7 @@ import { BACKUP_STALE_HOURS, type BackupRunView, type BackupStatus } from '../sh
 import { backupRuns } from './backup-runs.sql.ts'
 
 /*
- * How backups are doing (decision 0035 point 8): what the admin shows beside the background work's status, and the
+ * How backups are doing (decision 0003 point 9.8): what the admin shows beside the background work's status, and the
  * `backups` alert. Both read `backup_runs`.
  */
 
@@ -35,7 +35,7 @@ export async function getBackupStatus(ctx: ServiceContext, enabled: boolean): Pr
 const REHEARSAL_FAILURE_WINDOW_MS = 20 * 60_000
 
 /**
- * Raises the `backups` alert (decision 0035 point 8) when no good backup is younger than 26 hours, or when a restore
+ * Raises the `backups` alert (decision 0003 point 9.8) when no good backup is younger than 26 hours, or when a restore
  * rehearsal has just failed. With no backup yet, the clock starts at the first attempt, or at `since` (when the worker
  * started) when there was none: a schedule that never runs is caught too. Throttled, audited and emailed as every alert.
  * Needs `errors.read` (the system). Returns whether a new alert was raised.

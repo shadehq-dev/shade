@@ -8,7 +8,7 @@ import { conflict, forbidden, validation } from '../../../kernel/errors.ts'
 import { requirePluginCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { pluginFileData } from './files.sql.ts'
 import { assertRoom } from '../../limits/server/index.ts'
-// What private files count toward the storage limit (decision 0045).
+// What private files count toward the storage limit (decision 0002 point 17).
 import './limit-counts.ts'
 
 /*
@@ -91,7 +91,7 @@ export function pluginFiles(ctx: ServiceContext): PluginFiles {
         await advisoryLock(tx, `files:${plugin}`)
         const [used] = await tx.select({ bytes: sql<number>`coalesce(sum(${t.size}), 0)::bigint` }).from(t)
           .where(and(eq(t.plugin, plugin), sql`${t.key} <> ${name}`))
-        // The instance's storage limit (decision 0045), for what this write adds over the file it replaces.
+        // The instance's storage limit (decision 0002 point 17), for what this write adds over the file it replaces.
         const [before] = await tx.select({ size: t.size }).from(t).where(and(eq(t.plugin, plugin), eq(t.key, name)))
         if (body.byteLength > (before?.size ?? 0)) await assertRoom(tx, 'storage', body.byteLength - (before?.size ?? 0))
         if (Number(used?.bytes ?? 0) + body.byteLength > maxBytes) throw conflict(`The plugin's private files are full (${maxBytes} bytes)`)

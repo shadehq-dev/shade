@@ -240,7 +240,7 @@ describe('Scheduler', () => {
     }
   })
 
-  it('skips every due time in maintenance mode, core\'s and the plugins\', without catching up (decision 0041 point 8)', async () => {
+  it('skips every due time in maintenance mode, core\'s and the plugins\', without catching up (decision 0002 point 16.8)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const core = vi.fn(async () => {})

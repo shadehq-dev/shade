@@ -17,7 +17,7 @@ vi.mock('../../../src/bootstrap/backups.ts', async (importOriginal) => {
 })
 
 /*
- * Downloading a backup through the admin's API (decision 0040): session only, admins only, signing in again first; the
+ * Downloading a backup through the admin's API (decision 0003 point 10): session only, admins only, signing in again first; the
  * download is a form post answered with the `.tar` as a file to save, its exact size given.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the backup download routes', () => {

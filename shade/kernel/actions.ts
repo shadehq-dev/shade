@@ -74,26 +74,26 @@ export const CORE_ACTIONS = [
    */
   'features.manage',
   /**
-   * Switch maintenance mode on and off, and work in the admin while it is on (decision 0041). The admin role only:
+   * Switch maintenance mode on and off, and work in the admin while it is on (decision 0002 point 16). The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'maintenance.manage',
 
-  /** See the client's services and their declarations (decision 0024). Admins only, never a custom role's. */
+  /** See the client's services and their declarations (decision 0002 point 14). Admins only, never a custom role's. */
   'services.read',
   /**
-   * Register, approve and revoke the client's services, which gives each one a token of its own (decision 0024).
+   * Register, approve and revoke the client's services, which gives each one a token of its own (decision 0002 point 14).
    * Admins only: never a custom role's, a plugin's, a service's, MCP's or the system's.
    */
   'services.manage',
 
   /**
-   * Download a backup from the admin, still encrypted, after signing in again (decision 0040). The admin role only:
+   * Download a backup from the admin, still encrypted, after signing in again (decision 0003 point 10). The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'backups.download',
   /**
-   * Export the whole instance as one readable `.tar` after signing in again (decision 0044). The admin role only:
+   * Export the whole instance as one readable `.tar` after signing in again (decision 0003 point 11). The admin role only:
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'instance.export',

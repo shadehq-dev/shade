@@ -10,7 +10,7 @@ import { ServiceLogsQuery, ServiceMetricsQuery, ServiceName, type ServiceHostSta
 import { services } from './services.sql.ts'
 
 /*
- * The client's services on the host (decision 0024; shade-services plan step H5): `ctx.serviceHost`, the port the API sets
+ * The client's services on the host (decision 0002 point 14; shade-services plan step H5): `ctx.serviceHost`, the port the API sets
  * when `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` are (its adapter, `apps/api/src/orchestrators/host.ts`).
  * Approving a service registers its declaration there and revoking takes it off (services.ts); an admin starts and
  * stops it from the Services screen (`services.manage`, audited `services.start` and `services.stop`). Without a host,
@@ -73,7 +73,7 @@ export async function serviceHostState(ctx: ServiceContext): Promise<ServiceHost
 }
 
 /**
- * Registers an approved service's declaration with the host: every service an admin approved is trusted (decision 0024
+ * Registers an approved service's declaration with the host: every service an admin approved is trusted (decision 0002 point 14
  * point 6: approved for exactly that digest), so it runs in a plain container, never under gVisor.
  */
 export function registerOnHost(host: ServiceHost, declaration: unknown): Promise<HostedService> {

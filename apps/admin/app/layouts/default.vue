@@ -306,9 +306,9 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
     <!-- No worker container answers (decision 0002 point 3): said on every screen. -->
     <BackgroundWorkAlert />
-    <!-- Maintenance mode is on (decision 0041): said to admins on every screen, with the switch. -->
+    <!-- Maintenance mode is on (decision 0002 point 16): said to admins on every screen, with the switch. -->
     <MaintenanceBanner />
-    <!-- A usage limit at 80% or 100% (decision 0045): said to those who may read the settings. -->
+    <!-- A usage limit at 80% or 100% (decision 0002 point 17): said to those who may read the settings. -->
     <LimitsBanner />
 
     <!-- A plugin's page is the plugin's own markup (decision 0009): its package's stylesheet applies there only. -->

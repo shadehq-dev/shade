@@ -9,7 +9,7 @@ import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * The content API's routes (routes/content.ts). A search through a collection's list costs what `/search` costs, so it
- * counts against the same `content.search` limit per token (decision 0036; codebase review F4).
+ * counts against the same `content.search` limit per token (decision 0005 point 12; codebase review F4).
  */
 describe.skipIf(!TEST_DATABASE_URL)('the content API', () => {
   let test: TestDatabase

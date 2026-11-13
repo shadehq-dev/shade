@@ -8,7 +8,7 @@ export interface IssuedTicket {
 }
 
 /**
- * The tickets an admin gets for signing in again before a backup download or an export (decisions 0040 and 0044):
+ * The tickets an admin gets for signing in again before a backup download or an export (decision 0003 points 10 and 11):
  * random, kept in the cache only as a hash with what they are bound to, for `ttlMs`, and taken once.
  */
 export function oneTimeTickets<T>(prefix: string, ttlMs: number) {

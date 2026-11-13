@@ -142,7 +142,7 @@ export function createS3Requester(options: S3FilesOptions): S3Requester {
 }
 
 /**
- * Stores files in an S3-compatible bucket (AWS, Scaleway, Hetzner, MinIO, R2), signing its own requests (decision 0037:
+ * Stores files in an S3-compatible bucket (AWS, Scaleway, Hetzner, MinIO, R2), signing its own requests (decision 0005 point 13:
  * Signature Version 4 in `s3-signing.ts`, sent with `fetch`; no SDK).
  * - Keys are checked like local storage's, then `prefix` is put in front.
  * - `put`: PUT with the content type and `Cache-Control: public, max-age=31536000, immutable` (keys are random UUIDs,

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-/** The longest search text the API takes (decision 0036 point 5). */
+/** The longest search text the API takes (decision 0005 point 12.5). */
 export const SEARCH_MAX_LENGTH = 200
 /** The most hits a page holds, and the most a search reaches in all. */
 export const SEARCH_MAX_PER_PAGE = 50

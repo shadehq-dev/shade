@@ -9,7 +9,7 @@ const FEATURES = readdirSync(fileURLToPath(new URL('../../shade/features', impor
 
 describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('runs none for docs, unit tests and scripts the harness does not use', () => {
-    expect(e2eScope(['docs/decisions/0048-one-client-several-instances.md', 'shade/features/media/README.md',
+    expect(e2eScope(['docs/decisions/0002-an-instance-anywhere-docker-runs.md', 'shade/features/media/README.md',
       'shade/test/features/media/server/media.test.ts', 'apps/api/test/http/errors.test.ts', 'scripts/decisions.mjs'], SPECS))
       .toEqual({ full: false, reasons: [], specs: [], site: false })
   })

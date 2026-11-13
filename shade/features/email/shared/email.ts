@@ -97,7 +97,7 @@ export type EmailMessage = z.infer<typeof EmailMessage>
 export const SendTestEmailInput = z.object({ to: z.email().max(254) })
 
 /** One sent (or failed) email in the log; no body, it may hold personal data. */
-/** An email log entry's status: `suppressed`, `bounced` and `complained` come with decision 0043, `limited` (over the day's limit, not sent) with 0045. */
+/** An email log entry's status: `suppressed`, `bounced` and `complained` come with decision 0043, `limited` (over the day's limit, not sent) with 0002 point 17. */
 export const EmailStatus = z.enum(['sent', 'failed', 'retrying', 'suppressed', 'bounced', 'complained', 'limited'])
 export type EmailStatus = z.infer<typeof EmailStatus>
 
@@ -144,7 +144,7 @@ export const EmailSuppressionQuery = ListQuery.pick({ page: true, perPage: true 
 export interface SendEmailResult {
   sent: string[]
   suppressed: string[]
-  /** Not sent: the instance reached its emails-per-day limit (decision 0045); logged as `limited`. */
+  /** Not sent: the instance reached its emails-per-day limit (decision 0002 point 17); logged as `limited`. */
   limited: boolean
 }
 

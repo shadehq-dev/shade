@@ -6,7 +6,7 @@ import { ServiceStatus, type ServiceDeclaration } from '../shared/services.ts'
 export const serviceStatusEnum = pgEnum('service_status', enumValues(ServiceStatus))
 
 /**
- * The client's services (decision 0024): one row per service, its declaration as registered, and its approval. An
+ * The client's services (decision 0002 point 14): one row per service, its declaration as registered, and its approval. An
  * approved service has a token of its own (`api_tokens`, kind `service`); revoking deletes it, and the row stays.
  */
 export const services = pgTable('services', {

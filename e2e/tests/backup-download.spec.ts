@@ -3,7 +3,7 @@ import { setUpEmail, tearDownEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * Downloading a backup from the Backups card (decision 0040). The test instance has no bucket (no SHADE_BACKUP_URL), so
+ * Downloading a backup from the Backups card (decision 0003 point 10). The test instance has no bucket (no SHADE_BACKUP_URL), so
  * the screens are driven with the bucket's answers given in the browser: the list, signing in again, and the form post
  * that saves the file. What the server itself refuses is checked against the instance at the end. The streaming and the
  * checks on the way are tested in `apps/api/test/http/controllers/backups.download.test.ts`.

@@ -121,7 +121,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     `%2e%2e`, a backslash or `%5c`.
   - The appointments plugin's staff routes use them, with user roles (below). A part of a page becomes personal as a
     server island (a **Part per visitor**, editor plan C4b).
-- **An instance's export** (decision 0044): `server/export.ts`, `exportedUsers(db)` (an allow-list: name, address, verified, user roles, created, last seen by a kept session). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedUsers(db)` (an allow-list: name, address, verified, user roles, created, last seen by a kept session). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### User roles (decision 0011)
 
@@ -158,7 +158,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
 - `features/errors/server/alerts.ts`: the rule `user-roles`.
 - The fixture `shade/test/testing/fixtures/plugins/user-probe` (was `visitor-probe`): roles `member`, `helper` and
   `keeper` per place (`user_probe_places`), routes that need their abilities.
-- Usage limits (decision 0045, `../limits/README.md`): `server/limit-counts.ts` counts users; a sign-up past the limit is refused in Better Auth's `user.create.before` with 409, `LIMIT_USERS` and `limits.errors.users` (a 403 there turns into Better Auth's made-up success). Tested in `users.test.ts`.
+- Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts users; a sign-up past the limit is refused in Better Auth's `user.create.before` with 409, `LIMIT_USERS` and `limits.errors.users` (a 403 there turns into Better Auth's made-up success). Tested in `users.test.ts`.
 
 ## Tests
 

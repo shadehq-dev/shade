@@ -160,7 +160,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     }
   })
 
-  it('logs mail over the day\'s limit as limited and sends it not, but always sends SHADE\'s own account and security mail (decision 0045)', async () => {
+  it('logs mail over the day\'s limit as limited and sends it not, but always sends SHADE\'s own account and security mail (decision 0002 point 17)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     setLimits({ 'emails-per-day': 2 })
     try {
@@ -196,7 +196,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Vermomd', text: 'x' }, { source: 'password-reset' }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
       // A link mail skips the blocked addresses and the day's limit: SHADE's own sign-in and reset links only, never a
-      // plugin's mail (decisions 0043 point 3, 0045 point 4).
+      // plugin's mail (decisions 0043 point 3, 0002 point 17.4).
       await test.db.insert(tables.emailSuppressions).values({ address: 'gone@example.org', reason: 'complaint', source: 'manual' })
       await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['gone@example.org'], subject: 'Toch', text: 'x' }, { link: true }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })

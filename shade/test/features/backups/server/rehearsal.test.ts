@@ -16,7 +16,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../../../testing/backups.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('restoring backups and the weekly rehearsal (decision 0035 points 6 and 7)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('restoring backups and the weekly rehearsal (decision 0003 points 9.6 and 9.7)', () => {
   let live: TestDatabase
   let scratch: TestDatabase
   const key = randomBytes(32)

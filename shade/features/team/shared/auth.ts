@@ -121,7 +121,7 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 /**
  * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`build.report`).
  * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0017).
- * `service`: one of the client's services (decision 0024): made only when an admin approves the service, on the content
+ * `service`: one of the client's services (decision 0002 point 14): made only when an admin approves the service, on the content
  * and data APIs, acting as the service with exactly the actions its declaration uses.
  * `automation`: a trusted script of an admin's (decision 0006 point 12), such as the workspace's `pnpm site:content`,
  * on the admin API with `Authorization: Bearer`: it acts as the admin who made it, with only the actions chosen for
@@ -149,7 +149,7 @@ export type ApiToken = z.infer<typeof ApiToken>
 
 export const CreateApiTokenInput = z.object({
   name: z.string().trim().min(1).max(80),
-  /** Never `service`: a service's token is made when an admin approves the service (decision 0024). */
+  /** Never `service`: a service's token is made when an admin approves the service (decision 0002 point 14). */
   kind: ApiTokenKind.exclude(['service']),
   /**
    * User the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user; an `automation` token

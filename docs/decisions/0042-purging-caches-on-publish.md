@@ -5,7 +5,7 @@ site is static, a CDN in the client's own account is optional; other frontends a
 [0013](0013-website-editing-is-an-official-plugin.md) (the rebuild target and the site's builds),
 [0012](0012-drafts-schedules-reviews-and-releases.md) (scheduled publish and releases),
 [0010](0010-services-shade-gives-plugins.md) (point 22: the cache of plugin routes),
-[0026](0026-later-work-on-one-queue.md) (the queue) and [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md).
+[0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8 (the queue) and [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md).
 It amends 0017 (point 6) and 0010 (point 22) in the pull request that builds it.
 
 ## Context
@@ -82,7 +82,7 @@ and a deleted image or erased page left on a CDN for as long as it keeps it.
    (`shade/features/providers/server/settings.ts`). Only `settings.update` sets it; it is shown masked, never
    returned, never in a plugin's context, never in a log line. The settings ask for the narrowest token the CDN has
    (Cloudflare: purge on one zone). Changes are audited as `settings.update`.
-7. **Sent on the queue.** Each target gets a `publishing.purge` job (0026) with retries after 1, 2 and 4 minutes,
+7. **Sent on the queue.** Each target gets a `publishing.purge` job (0003 point 8) with retries after 1, 2 and 4 minutes,
    through the outbound rules (`kernel/post-webhook.ts`: https, public addresses, no redirects). At most one purge per
    target a minute; a later burst merges into the waiting job. The outcome is kept on the target (`last_purge_*`); a
    failure goes to the error log as `purge: <name>` (0019) in SHADE's words, never the CDN's answer.

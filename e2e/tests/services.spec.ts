@@ -3,7 +3,7 @@ import { expect, test } from '../test.ts'
 import { toasts } from '../helpers.ts'
 
 /*
- * The Services screen (decision 0024; shade-services plan step H2): an admin pastes a service's declaration, reviews
+ * The Services screen (decision 0002 point 14; shade-services plan step H2): an admin pastes a service's declaration, reviews
  * what it asks for, signs in again with the password and a passkey (Chromium's virtual authenticator), types its name
  * and approves it; on the host (a stand-in for shade-services, fake-host.ts) it is started, which hands the host a
  * token of the service's own that reads the content API (step H6: never shown, since this instance has a host), its log
@@ -13,7 +13,7 @@ import { toasts } from '../helpers.ts'
 /** Contexts made with `browser.newContext` inherit the project's admin session; these start signed out. */
 const SIGNED_OUT = { cookies: [], origins: [] }
 
-test('approves a service after signing in again with a passkey, starts it with its token through the host, and revokes it (decision 0024)', async ({ page, browser }) => {
+test('approves a service after signing in again with a passkey, starts it with its token through the host, and revokes it (decision 0002 point 14)', async ({ page, browser }) => {
   // A whole approval, from a new account's passkey to the revocation: longer than 30 seconds on a CI runner.
   test.slow()
   const name = `model-${randomUUID().slice(0, 8)}`

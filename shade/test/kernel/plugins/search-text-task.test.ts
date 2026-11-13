@@ -7,7 +7,7 @@ import { runThreadTask } from '../../../kernel/plugins/thread-tasks.ts'
 import { searchTextTask } from '../../../features/search/server/search-text.ts'
 
 /*
- * A plugin's `searchText` (decision 0036 point 3): the words of a json field in a language, run as a thread task with a
+ * A plugin's `searchText` (decision 0005 point 12.3): the words of a json field in a language, run as a thread task with a
  * budget. Core's own part checks the manifest; the task runs in this thread without the API's port.
  */
 

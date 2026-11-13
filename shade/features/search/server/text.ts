@@ -2,7 +2,7 @@ import type { FieldDescriptor, JsonField, SearchWeight } from '../../../fields/i
 import type { SearchPart } from './search.sql.ts'
 
 /*
- * The text of an entry by field (decision 0036 point 3): which fields count, with what weight, as plain text. Pure: the
+ * The text of an entry by field (decision 0005 point 12.3): which fields count, with what weight, as plain text. Pure: the
  * database and the plugins' `searchText` are the callers'.
  */
 

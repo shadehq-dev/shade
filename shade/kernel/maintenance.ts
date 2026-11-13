@@ -1,7 +1,7 @@
 import { serviceUnavailable, type ShadeError } from './errors.ts'
 
 /*
- * Maintenance mode (decision 0041): whether this container is closed to everyone but admins. Browser-safe (no imports of
+ * Maintenance mode (decision 0002 point 16): whether this container is closed to everyone but admins. Browser-safe (no imports of
  * other parts), like the feature switch (`kernel/features.ts`). Two ways in:
  * - the switch, stored in Postgres by `settings` (`features/settings/server/maintenance.ts`), which every container
  *   follows on the `maintenance` channel and re-reads every 5 seconds (`setMaintenance`);

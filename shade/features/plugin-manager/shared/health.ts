@@ -36,7 +36,7 @@ export interface PluginHealth {
     failedDeliveries: number
     /** Its webhook events that did not get through after all their tries, waiting for Send again. */
     failedWebhooks: number
-    /** Its jobs that gave up after all their tries in the last 7 days (decision 0026). */
+    /** Its jobs that gave up after all their tries in the last 7 days (decision 0003 point 8). */
     failedJobs: number
   }
   /** Its own check's last answer; `null` when it has none, or it has not run yet. */
