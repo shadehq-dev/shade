@@ -7,8 +7,10 @@ import { serverIslandPayload, type RenderIssue, type RenderResult } from './reso
  * page without Astro's `server:defer`: the site's own route opens it per request and renders it for the visitor asking.
  * The payload holds what only some visitors may see (both branches of a condition on the visitor), so it is sealed,
  * not only signed: AES-256-GCM (authenticated: a payload changed in the browser is refused, and none can be read
- * there), a key derived from the site's secret with HKDF-SHA-256, a fresh 12-byte IV for each seal. Web Crypto only,
- * so it runs wherever the frameworks' servers do. Server only: never in the islands' entry.
+ * there), a key derived from the site's secret with HKDF-SHA-256, a fresh 12-byte IV for each seal. A seal carries
+ * when it was made and opens for a year (`SERVER_ISLAND_MAX_AGE`; Dimitri, 13 November 2026): a token taken from a page stops working, and an
+ * island an editor changed renders only as its newer build seals it. Web Crypto only, so it runs wherever the
+ * frameworks' servers do. Server only: never in the islands' entry.
  */
 
 /** The fewest characters a site's island secret (`SHADE_ISLAND_SECRET`) has. */
@@ -18,6 +20,11 @@ const encoder = new TextEncoder()
 /** What the sealed payload is bound to: a payload sealed for something else can't be opened as an island's. */
 const PURPOSE = encoder.encode('shade-server-island-v1')
 const IV_BYTES = 12
+
+/** How long a sealed payload opens, in milliseconds: a year, so a static page must be built again within that. */
+export const SERVER_ISLAND_MAX_AGE = 365 * 86_400_000
+/** How far ahead of this server's clock a seal may be dated (another server's clock). */
+const CLOCK_SKEW = 5 * 60_000
 
 /** Derived keys by secret (a site has one; a few at most while it rotates). */
 const KEYS = new Map<string, Promise<CryptoKey>>()
@@ -55,11 +62,11 @@ function fromBase64Url(text: string): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-/** A payload sealed with `secret`: base64url of the IV and the ciphertext with its tag. */
+/** A payload sealed with `secret`, with when it was sealed: base64url of the IV and the ciphertext with its tag. */
 export async function sealServerIsland(payload: ServerIslandPayload, secret: string): Promise<string> {
   const key = await keyFor(secret)
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES))
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: PURPOSE }, key, encoder.encode(JSON.stringify(payload))))
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: PURPOSE }, key, encoder.encode(JSON.stringify({ sealedAt: Date.now(), payload }))))
   const out = new Uint8Array(IV_BYTES + sealed.length)
   out.set(iv)
   out.set(sealed, IV_BYTES)
@@ -83,16 +90,21 @@ function isPayload(value: unknown): value is ServerIslandPayload {
 
 /**
  * The payload `token` holds, or null for anything else: a token changed, cut or made up, one longer than
- * `SERVER_ISLAND_TOKEN_LIMIT`, or one sealed with another secret. Never throws for a token; throws for a short secret.
+ * `SERVER_ISLAND_TOKEN_LIMIT`, one sealed with another secret, or one sealed more than `maxAge` milliseconds ago
+ * (`SERVER_ISLAND_MAX_AGE`) or dated ahead. Never throws for a token; throws for a short secret.
  */
-export async function openServerIsland(token: string, secret: string): Promise<ServerIslandPayload | null> {
+export async function openServerIsland(token: string, secret: string, maxAge = SERVER_ISLAND_MAX_AGE): Promise<ServerIslandPayload | null> {
   const key = await keyFor(secret)
   if (token.length > SERVER_ISLAND_TOKEN_LIMIT) return null
   const bytes = fromBase64Url(token)
   if (!bytes || bytes.length <= IV_BYTES + 16) return null
   try {
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, IV_BYTES), additionalData: PURPOSE }, key, bytes.subarray(IV_BYTES))
-    const payload: unknown = JSON.parse(new TextDecoder().decode(plain))
+    const sealed: unknown = JSON.parse(new TextDecoder().decode(plain))
+    if (typeof sealed !== 'object' || sealed === null) return null
+    const { sealedAt, payload } = sealed as { sealedAt?: unknown, payload?: unknown }
+    const age = typeof sealedAt === 'number' ? Date.now() - sealedAt : Number.NaN
+    if (!(age <= maxAge && age >= -CLOCK_SKEW)) return null
     return isPayload(payload) ? payload : null
   } catch {
     return null
