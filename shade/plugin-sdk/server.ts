@@ -4,7 +4,8 @@
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
 import { eq, inArray, sql, type SQL } from 'drizzle-orm'
-import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
+import { PgTransaction, uuid, type PgColumn } from 'drizzle-orm/pg-core'
+import { advisoryLock } from '../kernel/db/locks.ts'
 import { publicMediaById } from '../features/media/server/index.ts'
 import { assignUserRoleAs } from '../features/users/server/roles.ts'
 import { media, teamMembers, users } from '../exports/tables.ts'
@@ -72,6 +73,24 @@ export type { ServiceContext } from '../kernel/context.ts'
 // A context on a transaction, still the plugin's own: what is written with it is kept exactly when the change is, and
 // what `afterCommit` is given runs once it is (waking the worker, live updates to pages).
 export { afterCommit, inTransaction, withDb } from '../kernel/context.ts'
+/**
+ * Holds the calling plugin's lock `key` until the transaction `ctx.db` is on ends (concurrency pass, 13 November 2026):
+ * for a rule over several rows of the plugin's own tables, or over a row that doesn't exist yet, such as "no redirect
+ * loops". Take it first in the transaction, then read, check and write; every transaction that writes what the rule
+ * covers takes the same key, and the second waits until the first is over. Taking it again in one transaction is fine.
+ * - The key is the plugin's own (`plugin:<name>:<key>`, for the plugin SHADE made `ctx` for), so it never waits on, or
+ *   holds up, SHADE's own locks or another plugin's.
+ * - Only on a transaction (`inTransaction`, or `withDb(ctx, tx)` in a check core gives `tx`): on the database handle
+ *   the lock would be released at once. It throws there, and for a context SHADE did not make for a plugin.
+ * Where a unique index can hold the rule, prefer the index: it holds against a writer that forgot the lock too.
+ */
+export async function lockKey(ctx: ServiceContext, key: string): Promise<void> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw new Error('lockKey needs the context SHADE gave the plugin’s code: not one made up')
+  if (typeof key !== 'string' || !key) throw new Error('lockKey needs a key')
+  if (!(ctx.db instanceof PgTransaction)) throw new Error('lockKey needs a transaction (inTransaction, or withDb on one): on the database handle the lock is released at once')
+  await advisoryLock(ctx.db, `plugin:${plugin}:${key}`)
+}
 /**
  * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
