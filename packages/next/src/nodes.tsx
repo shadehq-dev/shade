@@ -1,13 +1,14 @@
 import { createElement, Fragment, type ComponentType, type ReactNode } from 'react'
-import { isVoidTag, isWritableTag, writableAttributes, type AttributeValues, type ResolvedCode, type ResolvedElement, type ResolvedNode } from '@shadestack/render/island'
+import { isIconSvg, isVoidTag, isWritableTag, writableAttributes, type AttributeValues, type ResolvedCode, type ResolvedElement, type ResolvedNode } from '@shadestack/render/island'
 
 /*
  * Resolved nodes (`@shadestack/render`, decision 0017) as React elements: shared by the server component (`ShadeTree`)
  * and the client islands. The core decided and checked everything; this only writes it React's way: attribute names
  * in React's spelling, form controls' first values as `defaultValue` and `defaultChecked` (and the island's live
  * ones controlled: an input's value or checked, a select's selected options), and text as children, which React
- * escapes. Never `dangerouslySetInnerHTML`. An element whose tag can't be written, or an attribute whose name can't,
- * is left out (`isWritableTag`, `writableAttributes`), as in every renderer.
+ * escapes. `dangerouslySetInnerHTML` only for an icon's SVG that passes `isIconSvg` (the icon set's own). An element
+ * whose tag can't be written, an attribute whose name can't, or an icon that isn't the set's, is left out
+ * (`isWritableTag`, `writableAttributes`, `isIconSvg`), as in every renderer.
  */
 
 /** HTML attribute names React spells differently. */
@@ -127,7 +128,8 @@ export function renderNode(node: ResolvedNode, key: string | number, Island?: Is
       // Keyed by the island: another island in the same place (the next page of a route) is a new component.
       return Island ? createElement(Island, { node, key: `island:${node.key}` }) : null
     case 'icon':
-      // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is.
+      // The icon set's own SVG (`@shadestack/render`'s icons.ts), written as it is once `isIconSvg` says it is one.
+      if (!isIconSvg(node.svg)) return null
       return createElement('shade-icon', { ...reactProps('shade-icon', node.attributes), key, dangerouslySetInnerHTML: { __html: node.svg } })
     case 'code': {
       // One the frontend lacks renders nothing; in edit mode it stands in its wrapper with its markers.

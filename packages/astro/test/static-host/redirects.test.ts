@@ -28,6 +28,26 @@ describe('caddyRedirects', () => {
     ], new Set(['/contact']))
     expect(rules(out)).toEqual([])
   })
+
+  it('leaves out old paths with * (a Caddy wildcard) and the site\'s reserved prefixes', () => {
+    const out = caddyRedirects([
+      { from: '/*', to: '/elsewhere', status: 301 },
+      { from: '/a*', to: '/b', status: 301 },
+      { from: '/api/v1/user/sign-in', to: '/b', status: 301 },
+      { from: '/api', to: '/b', status: 301 },
+      { from: '/_server-islands/Account', to: '/b', status: 301 },
+      { from: '/_astro/x.js', to: '/b', status: 301 },
+      { from: '/preview', to: '/b', status: 301 },
+      { from: '/preview/canvas', to: '/b', status: 301 },
+      { from: '/apis', to: '/b', status: 301 },
+      { from: '/previews', to: '/b', status: 301 }
+    ], new Set())
+    expect(rules(out)).toEqual([
+      '@redirect0 path /apis /apis/', 'redir @redirect0 /b 301',
+      '@redirect1 path /previews /previews/', 'redir @redirect1 /b 301'
+    ])
+    expect(netlifyRedirects([{ from: '/preview', to: '/b', status: 301 }, { from: '/_astro/x.js', to: '/b', status: 301 }], new Set()).lines).toEqual([])
+  })
 })
 
 describe('static hosts\' redirects', () => {

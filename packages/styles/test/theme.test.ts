@@ -146,6 +146,32 @@ describe('fontFacesCss', () => {
       { family: 'Inter', url: '/a\\b.woff2', weight: 'normal', style: 'normal' }
     ])).toBe('')
   })
+
+  it('leaves out addresses that are no safe address, and weights and styles off their lists', () => {
+    expect(fontFacesCss([
+      { family: 'Inter', url: '/f.woff2</style><svg/onload=alert`1`>', weight: 'normal', style: 'normal' },
+      { family: 'Inter', url: '/f.woff2;}body{', weight: 'normal', style: 'normal' },
+      { family: 'Inter', url: '//evil.example/f.woff2', weight: 'normal', style: 'normal' },
+      { family: 'Inter', url: '/f.woff2', weight: 'heavy' as never, style: 'normal' },
+      { family: 'Inter', url: '/f.woff2', weight: 'normal', style: 'oblique;}*{' as never }
+    ])).toBe('')
+  })
+})
+
+describe('themeToCss as a last check', () => {
+  it('leaves out a colour or a font stack that is not one, whatever gave the theme', () => {
+    const css = themeToCss({
+      ...DEFAULT_THEME,
+      colors: { ...DEFAULT_THEME.colors, primary: 'red;}body{display:none' },
+      fonts: { ...DEFAULT_THEME.fonts, heading: 'Inter</style><script>alert(1)</script>', body: 'Inter;}*{color:red' }
+    })
+    expect(css).not.toMatch(/[<;]\}|<|display:none|color:red/)
+    expect(css).not.toContain('--color-primary:')
+    expect(css).not.toContain('--font-heading:')
+    expect(css).not.toContain('--font-body:')
+    expect(css).toContain('--font-mono:ui-monospace')
+    expect(css).toContain('--color-text:#0f172a')
+  })
 })
 
 // The theme as default variables must compile to what the theme's CSS above gives.

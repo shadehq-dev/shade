@@ -2,7 +2,7 @@ import { render } from 'svelte/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type ResolvedNode } from '@shadestack/render'
-import { DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
+import { DEFERRED_FIXTURES, FIXTURES, fixtureResult, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
 import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred.ts'
 import { el, literal, show, tree } from '@shadestack/tree/build'
 import { cacheHeaders, deferServerIslands, serverIslandRoute } from '../src/index.ts'
@@ -15,7 +15,7 @@ vi.mock('@shadestack/interactions/runtime', () => ({ bootPageInteractions: vi.fn
 describe('ShadeTree for SvelteKit: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
-      const html = render(ShadeTree, { props: { result: resolvePage(fixture.input), code: { badge: Badge } } }).body
+      const html = render(ShadeTree, { props: { result: fixtureResult(fixture), code: { badge: Badge } } }).body
       expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
     })
   }

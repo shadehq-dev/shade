@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bootPageInteractions } from '@shadestack/interactions/runtime'
 import { headData, resolvePage, type ResolvedCode, type ResolvedNode } from '@shadestack/render'
-import { DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
+import { DEFERRED_FIXTURES, FIXTURES, fixtureResult, normalizeHtml, withoutTokens } from '@shadestack/render/conformance'
 import { DEFERRED_ENV, deferredAnswers } from '../../render/test/testing/deferred.ts'
 import { deferServerIslands, serverIslandRoute } from '../src/index.ts'
 import { bound, el, lit, text, tree } from '../../render/src/test-helpers.ts'
@@ -27,7 +27,7 @@ function Badge({ node, slots }: { node: ResolvedCode, slots: Record<string, Reac
 describe('ShadeTree for Next.js: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
-      const html = renderToStaticMarkup(<ShadeTree result={resolvePage(fixture.input)} code={{ badge: Badge }} />)
+      const html = renderToStaticMarkup(<ShadeTree result={fixtureResult(fixture)} code={{ badge: Badge }} />)
       expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
     })
   }

@@ -1,8 +1,8 @@
-import { isVoidTag, isWritableTag, writableAttributes } from './names.ts'
+import { isIconSvg, isVoidTag, isWritableTag, writableAttributes } from './names.ts'
 import type { AttributeValues, ResolvedCode, ResolvedNode } from './resolved.ts'
 import { CODE_TAG, ICON_TAG, ISLAND_TAG } from './resolved.ts'
 
-export { HTML_VOID_ELEMENTS, isScriptJson, isVoidTag, isWritableAttribute, isWritableTag, VOID_TAGS, writableAttributes } from './names.ts'
+export { HTML_VOID_ELEMENTS, isIconSvg, isScriptJson, isVoidTag, isWritableAttribute, isWritableTag, VOID_TAGS, writableAttributes } from './names.ts'
 
 /*
  * The core's own HTML writer, for the conformance suite and for renderers without components of their own. Each
@@ -65,8 +65,8 @@ export function toHtml(nodes: readonly ResolvedNode[], options: HtmlOptions = {}
         break
       }
       case 'icon':
-        // The icon set's own SVG (icons.ts), written as it is.
-        out += `<${ICON_TAG}${attributesHtml(next.attributes)}>${next.svg}</${ICON_TAG}>`
+        // The icon set's own SVG (icons.ts), written as it is once `isIconSvg` says it is one.
+        if (isIconSvg(next.svg)) out += `<${ICON_TAG}${attributesHtml(next.attributes)}>${next.svg}</${ICON_TAG}>`
         break
       case 'code': {
         const html = options.code?.(next, inner => toHtml(inner, options)) ?? ''

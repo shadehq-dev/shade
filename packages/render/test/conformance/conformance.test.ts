@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { attributesHtml, escapeText, type HtmlOptions } from '../../src/html.ts'
 import { pageHtml } from '../../src/page.ts'
 import { renderServerIsland, resolvePage } from '../../src/resolve.ts'
-import { CONFORMANCE_ISLAND_SECRET, DEFERRED_FIXTURES, FIXTURES, normalizeHtml, withoutTokens } from '../../src/conformance/index.ts'
+import { CONFORMANCE_ISLAND_SECRET, DEFERRED_FIXTURES, FIXTURES, fixtureResult, normalizeHtml, withoutTokens } from '../../src/conformance/index.ts'
 import { deferredIslands } from '../../src/defer.ts'
 import { toHtml } from '../../src/html.ts'
 import { openServerIsland, sealServerIslands } from '../../src/seal.ts'
@@ -15,7 +15,7 @@ const code: HtmlOptions['code'] = (node, html) => node.name === 'badge'
 describe('the conformance suite: the core (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
-      expect(pageHtml(resolvePage(fixture.input), { code })).toBe(fixture.html)
+      expect(pageHtml(fixtureResult(fixture), { code })).toBe(fixture.html)
     })
   }
 

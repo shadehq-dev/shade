@@ -67,6 +67,24 @@ describe('what each editor role may change', () => {
     expect(messages(before, moveNode(before, 'features', { parentId: 'hero', list: 'slot:content', index: 0 }), 'build')).toHaveLength(1)
   })
 
+  it('keeps bindings and locks from the instances a builder adds, and from what fills their slots', () => {
+    const before = page()
+    const boundTitle = instance('new', { props: { title: bound('entry.secret') as never } })
+    expect(editProblems(before, insertNode(before, boundTitle, { parentId: null, index: 4 }), 'build')).toEqual([
+      { nodeId: 'new', field: 'props.title', code: 'binding', message: 'Only a designer binds a value to data or changes a binding' }
+    ])
+    const withLocks = instance('new', { locks: { structure: true } })
+    expect(editProblems(before, insertNode(before, withLocks, { parentId: null, index: 4 }), 'build')).toEqual([
+      { nodeId: 'new', code: 'locks', message: 'Only a designer sets or lifts locks' }
+    ])
+    const filled = instance('new', { slots: { content: [instance('inside', { props: { title: bound('entry.secret') as never }, locks: { properties: ['props.title'] } })] } })
+    expect(messages(before, insertNode(before, filled, { parentId: null, index: 4 }), 'build')).toEqual([
+      'Only a designer sets or lifts locks', 'Only a designer binds a value to data or changes a binding'
+    ])
+    // A designer adds them as they like.
+    expect(editProblems(before, insertNode(before, filled, { parentId: null, index: 4 }), 'design')).toEqual([])
+  })
+
   it('removes a component with what fills its slots, but not past a lock inside it', () => {
     const before = tree(instance('outer', { slots: { content: [instance('inner')] } }))
     expect(editProblems(before, removeNode(before, 'outer'), 'build')).toEqual([])

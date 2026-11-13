@@ -28,7 +28,8 @@ import { MAX_SVG_BYTES, SVG_REFUSALS, type SvgRefusal } from '../shared/media.ts
  *   `feImage`, checked by its first bytes); `url()` only to a `#fragment`; no `javascript:`, `vbscript:` or other
  *   `data:` anywhere, however it is spaced or cased; no backslashes (CSS escapes); in `style` (attribute and element)
  *   no `@import` or other at-rule but `@media` and `@keyframes`, no `image-set()` and the like; animations only of
- *   allowed attributes, never of a link or an event.
+ *   allowed attributes, never of a link, an event or an animation's controls, and no animation inside an animation
+ *   or a `style` element.
  * - Its size: a width and height in pixels or a `viewBox`, so the image has dimensions like any other.
  */
 
@@ -177,6 +178,10 @@ function read(text: string): { width: number, height: number } {
     const tag = startTag(text, at)
     const parent = stack.at(-1)
     const element = resolveElement(tag, parent, !parent, at)
+    // An animation animates its parent: never another animation's controls or a `style` element's.
+    if (SVG_ANIMATION_ELEMENTS.has(element.local) && parent && (SVG_ANIMATION_ELEMENTS.has(parent.local) || parent.local === 'style')) {
+      throw new Refused('animation', at, tag.name)
+    }
     checkAttributes(element.local, element.namespaces, tag.attributes, at)
     if (!parent) size = sizeOf(tag.attributes, at)
     if (stack.length >= MAX_DEPTH) throw new Refused('malformed', at)

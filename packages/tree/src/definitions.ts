@@ -107,7 +107,7 @@ export function validateComponent(definition: ComponentDefinition, rules: Compon
   const checked = validateTree(definition.tree, {
     ...treeRules,
     kind: 'component',
-    // An instance of itself, here or through another component, is a loop: refused.
+    // An instance of itself is a loop: refused (through another component too, below).
     components: other => (other === name ? undefined : treeRules.components?.(other)),
     expressions: createExpressionChecker({ ...types, props: propertyTypes(definition.props, items) })
   })
@@ -116,7 +116,11 @@ export function validateComponent(definition: ComponentDefinition, rules: Compon
     const placed = placedSlots(checked.tree.nodes)
     for (const slot of Object.keys(definition.slots)) if (!placed.has(slot)) issues.push({ path: `slots.${slot}`, message: `The slot ${slot} is not placed in the component` })
     for (const slot of placed) if (!Object.hasOwn(definition.slots, slot)) issues.push({ path: 'tree', message: `The tree places a slot ${slot} the component doesn't declare` })
-    if (instancesIn(checked.tree.nodes).has(name)) issues.push({ path: 'tree', message: 'A component can\'t hold itself', key: 'tree.errors.componentHoldsItself' })
+    // Itself, or a component that holds it (the library's `uses`, through the components it uses in turn).
+    const instances = [...instancesIn(checked.tree.nodes)]
+    if (instances.some(other => other === name || treeRules.components?.(other)?.uses?.includes(name))) {
+      issues.push({ path: 'tree', message: 'A component can\'t hold itself', key: 'tree.errors.componentHoldsItself' })
+    }
   }
   return issues.length || !checked.ok ? { ok: false, issues } : { ok: true, tree: checked.tree }
 }

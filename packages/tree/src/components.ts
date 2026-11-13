@@ -96,13 +96,18 @@ export interface ComponentInterface {
    * stand in a form. Absent: no.
    */
   embeds?: boolean
+  /**
+   * The components it holds instances of, in its own tree or a component's it uses, so a component can't hold itself
+   * through another (`validateComponent`). Absent: none.
+   */
+  uses?: readonly string[]
 }
 
 /** Finds a component by name, or undefined when there is none (an issue for `validateTree`). */
 export type ComponentLookup = (name: ComponentName) => ComponentInterface | undefined
 
 /** The part of a `ComponentInterface` that `describeComponent` computes from a component's tree. */
-export type ComponentShape = Required<Pick<ComponentInterface, 'phrasing' | 'interactive' | 'tags' | 'islands' | 'embeds'>> & {
+export type ComponentShape = Required<Pick<ComponentInterface, 'phrasing' | 'interactive' | 'tags' | 'islands' | 'embeds' | 'uses'>> & {
   root?: string
   slots: Record<Name, ComponentSlot>
 }
@@ -130,12 +135,14 @@ function slotAt(place: Place): ComponentSlot {
  * - `interactive`: whether anything in it is interactive content (an embed counts: it may hold anything);
  * - `tags`: every allowed tag in it, and those its components render;
  * - `islands`, `embeds`: whether it holds an island or an embed, itself or in a component it uses;
+ * - `uses`: the components it holds instances of, and those they use;
  * - `slots`: for each Slot node, the place it stands at (the first, when a name is placed twice).
  */
 export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: TreeRules = {}): ComponentShape {
   const nodes = 'nodes' in tree ? tree.nodes : tree
   const inComponent: TreeRules = { ...rules, kind: 'component' }
   const tags = new Set<string>()
+  const uses = new Set<string>()
   const slots: Record<Name, ComponentSlot> = {}
   let interactive = false
   let islands = false
@@ -152,6 +159,8 @@ export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: T
       case 'component': {
         const facts = componentFacts(node, inComponent)
         for (const tag of facts.tags) tags.add(tag)
+        uses.add(node.component)
+        for (const used of facts.found?.uses ?? []) uses.add(used)
         if (facts.interactive) interactive = true
         if (facts.islands) islands = true
         if (facts.embeds) embeds = true
@@ -206,5 +215,5 @@ export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: T
     }
   })
 
-  return { ...(root ? { root } : {}), phrasing, interactive, tags: [...tags].sort(), islands, embeds, slots }
+  return { ...(root ? { root } : {}), phrasing, interactive, tags: [...tags].sort(), islands, embeds, uses: [...uses].sort(), slots }
 }
