@@ -15,7 +15,7 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { listFeatures, listOffFeatures, pauseFeature, refreshFeatureSwitch, resumeFeature, setFeature } from '../../../../features/settings/server/features.ts'
 
 /*
- * The switch per optional feature (decision 0032, point 5): off is a row in `feature_switches`, audited, announced to
+ * The switch per optional feature (decision 0004, point 20.5): off is a row in `feature_switches`, audited, announced to
  * the other containers, and read again into the kernel's switch (kernel/features.ts).
  */
 describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
@@ -123,7 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
     expect(offFeatures()).toEqual(['files'])
     expect(isFeatureOn('audit')).toBe(true)
   })
-  describe('pausing and resuming (decision 0032, point 6)', () => {
+  describe('pausing and resuming (decision 0004, point 20.6)', () => {
     const reason = [{ kind: 'errors' as const, count: 12 }]
     const system = () => systemContext(context(), 'features.health')
 

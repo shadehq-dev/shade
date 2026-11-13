@@ -62,7 +62,7 @@ export interface OutboundSeams {
 
 export interface OutboundOptions extends OutboundSeams {
   /**
-   * Who calls, for the host's circuit breaker (decision 0047 point 3): a core feature (`webhooks`, `publishing`) or
+   * Who calls, for the host's circuit breaker (decision 0019 point 13.3): a core feature (`webhooks`, `publishing`) or
    * `plugin:<name>`.
    */
   owner: string
@@ -263,18 +263,18 @@ function parseTarget(input: string | URL): URL {
  * `fetch` under the rules above and the caller's `policy`. Throws `OutboundRefusal` for what the rules refuse,
  * `OutboundFailure` for a timeout, an answer over the cap, a host not found or no connection, and the caller's own
  * signal's reason when it aborts. The answer's body is read in full (at most `maxBytes`) before it is returned.
- * The call goes through the breaker of `options.owner` and the host (decision 0047): while it is open nothing is sent
+ * The call goes through the breaker of `options.owner` and the host (decision 0019 point 13): while it is open nothing is sent
  * and it throws `OutboundFailure` with reason `open`.
  */
 export function guardedFetch(input: string | URL, init: RequestInit, policy: OutboundPolicy, options: OutboundOptions): Promise<Response> {
-  // A span per call out (decision 0033 point 3): the host and the status, never the path or the query.
+  // A span per call out (decision 0019 point 11.3): the host and the status, never the path or the query.
   return span('outbound', { host: hostOf(input) }, async (current) => {
     try {
       const answer = await throughBreaker(options.owner, String(input), () => fetchGuarded(input, init, policy, options), { timeoutMs: options.timeoutMs ?? OUTBOUND_TIMEOUT_MS })
       current.set('http.response.status_code', answer.status)
       return answer
     } catch (error) {
-      // A call its breaker refused (decision 0047 point 12): never sent, so said so on the span.
+      // A call its breaker refused (decision 0019 point 13.12): never sent, so said so on the span.
       if (error instanceof OutboundFailure && error.reason === 'open') current.set('breaker', 'open')
       current.fail(error instanceof Error ? error.name : undefined)
       throw error

@@ -22,7 +22,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     the stored hook, which `updateFrontend` checks by the same rule. `Frontend.buildHookProblem` tells the form
     about a plain-http hook stored before the rule (it still loads; its rebuild fails).
   - `server/frontends.ts`: `rebuildFrontends` calls every frontend's build hook through `postWebhook`
-    (`shade/kernel/post-webhook.ts`), with the breaker owner `publishing` (decision 0047): while a hook's host keeps
+    (`shade/kernel/post-webhook.ts`), with the breaker owner `publishing` (decision 0019 point 13): while a hook's host keeps
     failing the rebuild fails at once with SHADE's words instead of waiting for its timeout. `postWebhook` goes out through `guardedFetch`
     (`shade/kernel/outbound.ts`, the way out plugins use, see [Network](https://docs.shadehq.dev/developers/network)): https only,
     every address the host resolves to public, the connection pinned to the address checked, 10 seconds and 5 MB at

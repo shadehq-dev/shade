@@ -67,7 +67,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   /** The rebuild in flight; the next burst waits for it. */
   let running: Promise<void> = Promise.resolve()
 
-  /** The system's context, or `{ db }` as the system with no hooks when there is none (decision 0027). */
+  /** The system's context, or `{ db }` as the system with no hooks when there is none (decision 0006 point 14). */
   const systemContext = () => options.context?.() ?? ({ db, actor: systemActor('rebuild'), via: 'cli', hooks: noopHooks } as unknown as ServiceContext)
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {

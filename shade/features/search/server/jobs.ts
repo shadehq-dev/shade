@@ -15,7 +15,7 @@ import { indexEntry, needsRebuild, rebuildPage, siteLanguages } from './indexer.
  * `searchText` changed, or that was never indexed, is built again by `search.rebuild`, found by a schedule.
  */
 
-/** The jobs wait while an admin has the feature off, and run when it is on again (decision 0032 point 5). */
+/** The jobs wait while an admin has the feature off, and run when it is on again (decision 0004 point 20.5). */
 const SETTINGS = { feature: 'search', concurrency: 2, retries: 5, backoffMs: 30_000, timeoutMs: 55_000 } as const
 
 const failure = async (ctx: ServiceContext, what: string, error: unknown): Promise<void> => {

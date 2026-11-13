@@ -33,7 +33,7 @@ export const audit = async (c: Ctx) => c.json(await listAudit(c.var.ctx, query(c
 export const auditActions = async (c: Ctx) => c.json(await listAuditActions(c.var.ctx))
 
 /*
- * Exporting the audit log (decision 0046): admins only (`audit.export`), after signing in again; session only. The file
+ * Exporting the audit log (decision 0019 point 12): admins only (`audit.export`), after signing in again; session only. The file
  * is streamed from one snapshot of the log, with its SHA-256 and entry count in headers for the admin to check.
  */
 const identity = async (c: Ctx) => ({ auth: await c.var.runtime.auth, headers: c.req.raw.headers })

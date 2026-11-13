@@ -4,7 +4,7 @@ import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-tr
 import { createOtel } from '../../src/telemetry/otel.ts'
 
 /**
- * The real OpenTelemetry driver (decision 0033 point 3) with in-memory exporters, set as the kernel's trace port until
+ * The real OpenTelemetry driver (decision 0019 point 11.3) with in-memory exporters, set as the kernel's trace port until
  * `stop`: for tests that check what would leave the instance.
  */
 export function inMemoryOtel() {

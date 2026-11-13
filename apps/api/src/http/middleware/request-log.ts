@@ -20,13 +20,13 @@ const requestSeconds = metrics.histogram({
 })
 
 /**
- * The first middleware of every request (decision 0033 points 1 and 2): gives the request its id, sends it back as
+ * The first middleware of every request (decision 0019 points 11.1 and 11.2): gives the request its id, sends it back as
  * `X-Request-Id`, runs everything the request does in that id (the async context, so the logger, the error log and the
  * jobs it queues all know it), and writes the request's line when it is over: method, the route's pattern (never the
  * path with its ids or its query string), status and duration. An incoming `X-Request-Id` is kept only where the
  * operator trusts the proxy in front (`SHADE_TRUST_PROXY_IDS`) and it is a valid id (`acceptRequestId`).
  *
- * Also the request's span (decision 0033 point 3), when an exporter is set: named and tagged with the route's pattern and the
+ * Also the request's span (decision 0019 point 11.3), when an exporter is set: named and tagged with the route's pattern and the
  * status only, never the path, the query, a header or the visitor. A trace of its own, unless the proxy is trusted and sent a
  * valid `traceparent` (`parseTraceParent`), which it then continues.
  */

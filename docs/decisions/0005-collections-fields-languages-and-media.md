@@ -127,7 +127,7 @@ published test vectors, the same on every S3-compatible service.
      `changes(before, after, { locale })`, which gives plain data the version history, reviews and AI changes show as
      it is (`ValueChanges`: at most 200 changes, each added, removed, moved or changed, with what it is, a few of its
      words and what changed in it, and a note; every text by the plugin's admin text key,
-     [0029](0029-error-messages-by-key.md), or as it is). Core compares versions on the server
+     [0004](0004-the-code-and-the-api.md) point 19, or as it is). Core compares versions on the server
      (`compareEntryVersions`), since a plugin's code runs there; a field whose check has none, or whose plugin is off,
      is changed as a whole. Core never recognises a value by its shape.
    - Its text is searched only through its plugin's `searchText` (point 12.3).
@@ -246,7 +246,7 @@ published test vectors, the same on every S3-compatible service.
 12. **Full-text search in Postgres.** One search, with stemming, ranking and every language, for sites in any
     framework, the admin and MCP, without another service. It is a part of its own, `features/search` (content layer;
     needs entries, errors, fields, privacy, queue and settings), and an optional feature an admin can switch
-    ([0032](0032-features-as-locked-boxes.md) point 5). The entries never use it: their lists ask through a registry
+    ([0004](0004-the-code-and-the-api.md) point 20.5). The entries never use it: their lists ask through a registry
     (`registerEntrySearch`, `features/entries/server/search-registry.ts`) that the search fills at import, and while
     the feature is off a list falls back to its own `ILIKE` filter (`searchSql`), so `search` still answers. The entries
     give what the index reads through `readSearchSource` (the working copy and the published version in every site
@@ -336,7 +336,7 @@ published test vectors, the same on every S3-compatible service.
       seconds, an upload after 30 seconds plus a second per MB, at most 5 minutes (`putTimeoutMs`, so a 100 MB video
       fits on a slow line); at most three attempts, again only after a network error, a 5xx or a 429, with a short
       backoff. A request's three attempts go through its owner's breaker for the bucket's host as one call
-      ([0047](0047-circuit-breakers-for-outside-services.md)). No checksum headers beyond the content hash, which every
+      ([0019](0019-errors-alerts-and-security-testing.md) point 13). No checksum headers beyond the content hash, which every
       S3-compatible service accepts. Unsafe keys are refused (`checkKey`: absolute paths, backslashes, empty, `.` and
       `..` segments).
     - 13.3. **Errors** name the action, the key, the HTTP status and S3's error code, read from the error body's
@@ -430,7 +430,7 @@ published test vectors, the same on every S3-compatible service.
 | A plugin's `searchText` running long or crashing (point 12) | A thread task with a time and memory budget; a failure leaves the field out and is logged | `shade/test/kernel/plugins/search-text-task.test.ts`: "fails the run, not the caller, when the function throws; and refuses a name the plugin does not have" |
 | A signing mistake that lets a request through for the wrong key or bucket (point 13) | The signature covers the method, path, query, host and content hash; the in-memory S3 checks each request's signature | `shade/test/features/media/server/files/s3.test.ts`: "signs as AWS's published example for S3 does (GET Object with a range)", "puts, reads, checks and deletes objects, path-style under its prefix" |
 | The secret key appearing in an error or log, or keys escaping the prefix (point 13) | Errors are built only from action, key, status and S3's code; the secret only derives the signing key; `checkKey` refuses unsafe keys | `s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
-| A slow or failing S3 service holding requests (point 13) | A time limit per attempt, at most three attempts, never after a refusal; the breaker stops calls once it opens | `s3.test.ts`: "tries again after a busy or failing answer, at most three times, and never after a refusal", "gives an upload time that grows with its size, so a 100 MB video fits on a slow line (codebase review F7)", "counts a request's three attempts as one failure for its breaker, and stops once it opens (decision 0047)" |
+| A slow or failing S3 service holding requests (point 13) | A time limit per attempt, at most three attempts, never after a refusal; the breaker stops calls once it opens | `s3.test.ts`: "tries again after a busy or failing answer, at most three times, and never after a refusal", "gives an upload time that grows with its size, so a 100 MB video fits on a slow line (codebase review F7)", "counts a request's three attempts as one failure for its breaker, and stops once it opens (decision 0019 point 13)" |
 | An upload that fails halfway leaving parts to be paid for (point 13) | A failed part, a broken stream or an aborted signal aborts the multipart upload | `s3.test.ts`: "tries a failing part again, and aborts the upload when a part or the stream fails for good", "stops when its signal aborts, and aborts the upload" |
 
 What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014](0014-pages-are-a-typed-node-tree.md).

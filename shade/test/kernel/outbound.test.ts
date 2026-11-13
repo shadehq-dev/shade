@@ -146,7 +146,7 @@ describe('guardedFetch (decision 0008 point 3)', () => {
     ca: TEST_TLS_CERT
   })
 
-  it('makes each call a client span with the host and the status, never the path or the query (decision 0033 point 3)', async () => {
+  it('makes each call a client span with the host and the status, never the path or the query (decision 0019 point 11.3)', async () => {
     const recording = recordSpans()
     try {
       await guardedFetch('https://api.example.test/ok?email=eva@example.org', {}, onlyApi, local())
@@ -161,13 +161,13 @@ describe('guardedFetch (decision 0008 point 3)', () => {
     }
   })
 
-  it('stops calling a host whose breaker opened, per owner (decision 0047)', async () => {
+  it('stops calling a host whose breaker opened, per owner (decision 0019 point 13)', async () => {
     const failures = local(() => [PUBLIC])
     for (let i = 0; i < 5; i++) await failure(guardedFetch('https://api.example.test/ok', {}, onlyApi, { ...failures, resolve: async () => [] }))
     const before = seen.length
     const recording = recordSpans()
     const open = await guardedFetch('https://api.example.test/ok', {}, onlyApi, failures).catch((error: unknown) => error).finally(() => recording.restore())
-    // The span says the breaker refused it (decision 0047 point 12).
+    // The span says the breaker refused it (decision 0019 point 13.12).
     expect(recording.spans.map(span => [span.name, span.attributes, span.failed])).toEqual([['outbound', { host: 'api.example.test', breaker: 'open' }, true]])
     expect(open).toBeInstanceOf(OutboundFailure)
     expect(open).toMatchObject({ reason: 'open', target: 'api.example.test' })

@@ -2,7 +2,7 @@ import type { FeatureManifest } from './feature.ts'
 import { notFound, serviceUnavailable } from './errors.ts'
 
 /*
- * Which core features are on (decision 0032, point 5). Every feature stays loaded; this switch decides which of the
+ * Which core features are on (decision 0004, point 20.5). Every feature stays loaded; this switch decides which of the
  * optional ones (`optional: true` in their `feature.ts`) are reachable. Off means: its routes answer NOT_FOUND, its
  * admin screens are hidden, its schedules and queues do not run, its listeners of core events skip, and a plugin that
  * calls into it (`requireCapability`) is refused with NOT_FOUND. Its tables and rows stay.

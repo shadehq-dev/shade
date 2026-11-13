@@ -298,7 +298,7 @@ export class ProcessSupervisor {
 
   /** Starts a thread for the entry: the lease first for a singleton, then the budget. */
   #launch(entry: Entry): Promise<void> {
-    // A start, or a restart after a crash (`restarts` above 0), is a span of its own (decision 0033 point 3).
+    // A start, or a restart after a crash (`restarts` above 0), is a span of its own (decision 0019 point 11.3).
     const { plugin, process } = entry.wanted
     return span(entry.restarts > 0 ? 'process restart' : 'process start', { plugin, process, restarts: entry.restarts }, () => this.#launchThread(entry), { root: true })
   }

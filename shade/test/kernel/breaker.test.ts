@@ -5,7 +5,7 @@ import type { Breakers } from '../../kernel/ports.ts'
 import { metrics } from '../../kernel/metrics.ts'
 
 /*
- * A call through a breaker (decision 0047): what counts as a failure, refusing without calling while open, the probe,
+ * A call through a breaker (decision 0019 point 13): what counts as a failure, refusing without calling while open, the probe,
  * a plugin's keys, and failing open when the shared breakers (Redis) do not answer.
  */
 
@@ -17,7 +17,7 @@ async function openIt(owner = 'payments', target = MOLLIE) {
   for (let i = 0; i < 5; i++) await throughBreaker(owner, target, failing, { timeoutMs: 10_000 })
 }
 
-describe('a call through a breaker (decision 0047)', () => {
+describe('a call through a breaker (decision 0019 point 13)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-11T14:00:00Z'))
@@ -139,7 +139,7 @@ describe('a call through a breaker (decision 0047)', () => {
     expect(await listBreakers()).toEqual([])
   })
 
-  it('counts opens and refused calls, and the state, per owner and host (decision 0047 point 12)', async () => {
+  it('counts opens and refused calls, and the state, per owner and host (decision 0019 point 13.12)', async () => {
     await openIt('payments', 'https://metrics.example.com')
     await expect(throughBreaker('payments', 'https://metrics.example.com', answering, { timeoutMs: 10_000 })).rejects.toMatchObject({ reason: 'open' })
     const text = await metrics.render()

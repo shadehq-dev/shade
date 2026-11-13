@@ -51,7 +51,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       ...timing,
       ...guarded('plugin-switch', 'could not re-read which plugins are on', cause => runtime.reloadUntrustedPlugins({ action: rereadAction(cause, 'the plugins') }))
     }),
-    // The optional core features that are off (decision 0032 point 5): routes, schedules and queues follow the switch.
+    // The optional core features that are off (decision 0004 point 20.5): routes, schedules and queues follow the switch.
     follow({
       messages,
       channels: ['features'],
@@ -67,7 +67,7 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
       safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
       ...guarded('maintenance', 'could not re-read maintenance mode', () => refreshMaintenance(runtime.db))
     }),
-    // "Try now" on an outside service (decision 0047 point 10): every container asks the shared breaker again, instead of
+    // "Try now" on an outside service (decision 0019 point 13.10): every container asks the shared breaker again, instead of
     // refusing until the time it saw. The 60-second safety re-read does the same, which only costs a Redis call.
     follow({
       messages,

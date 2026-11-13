@@ -257,7 +257,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     // A team member's address blocked after a hard bounce (decision 0043): named, never by the address.
     'email-suppressed': async minute => recordSuppression(test.db, { kind: 'hard', address: (await user('ed@example.org')).email, source: 'smtp' }, at(minute)),
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute)),
-    // A breaker that has been open for ten minutes at that minute (decision 0047 point 11).
+    // A breaker that has been open for ten minutes at that minute (decision 0019 point 13.11).
     'outside-service': async (minute) => {
       openBreakers.push({ key: `payments:api-${minute}.example.org`, state: 'open', since: at(minute).getTime() - OUTSIDE_SERVICE_ALERT_MS, retryAt: at(minute + 1).getTime(), lastFailure: '503' })
     }
@@ -270,7 +270,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
   })
   afterEach(() => useBreakers(null))
 
-  it('names an outside service open for ten minutes once per stretch, by its caller and host, never a path (decision 0047)', async () => {
+  it('names an outside service open for ten minutes once per stretch, by its caller and host, never a path (decision 0019 point 13)', async () => {
     openBreakers.push(
       { key: 'plugin:shop:api.example.com', state: 'open', since: at(0.5).getTime() - OUTSIDE_SERVICE_ALERT_MS, retryAt: at(2).getTime(), lastFailure: 'timeout' },
       { key: 'email:smtp.example.org:587', state: 'half-open', since: at(0.5).getTime() - 5 * MINUTE, retryAt: at(2).getTime(), lastFailure: '421' }
@@ -306,7 +306,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     expect((await listAlerts(context())).filter(alert => alert.rule === rule)).toHaveLength(2)
   })
 
-  it('raises the feature-health alert from the features health round: throttled, emailed and switchable like the others (decision 0032 point 6)', async () => {
+  it('raises the feature-health alert from the features health round: throttled, emailed and switchable like the others (decision 0004 point 20.6)', async () => {
     const finding = { count: 1, items: ['The forms feature was paused: its task forms.sweep, which runs at set times, failed the last time'], actorIds: [] }
     expect(await raiseAlert(context(), 'feature-health', finding, at(1))).toBe(true)
     expect(sent).toHaveLength(2)

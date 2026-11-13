@@ -23,7 +23,7 @@ const lower = (value: unknown) => (typeof value === 'string' ? value.trim().toLo
  */
 export function createBrevoDriver(options: { apiKey: string, fetch?: typeof fetch }): EmailDriver {
   const plainFetch = options.fetch ?? globalThis.fetch
-  // Every call through the `email` breaker for Brevo's host (decision 0047).
+  // Every call through the `email` breaker for Brevo's host (decision 0019 point 13).
   const fetchImpl = (url: string, init: RequestInit) => throughBreaker('email', url, () => plainFetch(url, init), { timeoutMs: 15_000 })
   const headers = { 'api-key': options.apiKey, 'accept': 'application/json' }
 

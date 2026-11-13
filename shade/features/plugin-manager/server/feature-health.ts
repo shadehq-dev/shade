@@ -13,7 +13,7 @@ import type { FeatureHealth } from '../shared/health.ts'
 import { FAILED_JOBS_WINDOW_MS, HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, scheduleRunKey } from './health.ts'
 
 /*
- * Each core feature's health and fault boundary (decision 0032, point 6), measured as a plugin's is
+ * Each core feature's health and fault boundary (decision 0004, point 20.6), measured as a plugin's is
  * (`health.ts`, decision 0010 point 23), from what SHADE already records:
  * - its schedules (`BackgroundSchedule.feature`): a failed last run (kept in Redis by the worker's scheduler);
  * - its queued jobs (`QueueSettings.feature`): any that gave up after all their tries in the last 7 days

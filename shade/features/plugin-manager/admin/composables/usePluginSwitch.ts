@@ -5,7 +5,7 @@ import { setCatalogSwitch } from '../../../../kernel/plugins/switch.ts'
  * Which plugins are on, in the admin (decision 0007): sets the shared plugin switch, so `useCan` refuses the
  * actions of plugins that are off and their sidebar entries and collections disappear. Loaded by the
  * default layout; `reload()` after switching a plugin. The server enforces the same switch on every request.
- * It also carries the optional core features an admin switched off (decision 0032 point 5), so their sidebar entries and
+ * It also carries the optional core features an admin switched off (decision 0004 point 20.5), so their sidebar entries and
  * screens are hidden.
  */
 export function usePluginSwitch() {

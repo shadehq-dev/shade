@@ -55,7 +55,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     await consumer.stop()
   })
 
-  it('leaves the jobs of a feature that is switched off waiting, and runs them when it is on (decision 0032 point 5)', async () => {
+  it('leaves the jobs of a feature that is switched off waiting, and runs them when it is on (decision 0004 point 20.5)', async () => {
     const { clock, ports, handled, queue, consumer } = setup({ feature: 'forms' })
     await ports.queue.add('test.jobs', { n: 1 })
     setFeatureSwitch(['forms'])
@@ -91,7 +91,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     }
   })
 
-  it('leaves the jobs of a paused feature waiting too, and runs them once it is resumed (decision 0032 point 6)', async () => {
+  it('leaves the jobs of a paused feature waiting too, and runs them once it is resumed (decision 0004 point 20.6)', async () => {
     const { clock, ports, handled, queue, consumer } = setup({ feature: 'forms' })
     await ports.queue.add('test.jobs', { n: 1 })
     setFeatureSwitch([], ['forms'])
@@ -146,7 +146,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     await consumer.stop()
   })
 
-  it('puts a job that met an open breaker back until its time, its try not counted, for at most a day (decision 0047)', async () => {
+  it('puts a job that met an open breaker back until its time, its try not counted, for at most a day (decision 0019 point 13)', async () => {
     const tries: number[] = []
     const gaveUp: unknown[] = []
     let open = true
@@ -281,7 +281,7 @@ describe('the queue consumer (decision 0010 point 19)', () => {
   })
 })
 
-describe('the queue consumer metrics (decision 0033 point 4)', () => {
+describe('the queue consumer metrics (decision 0019 point 11.4)', () => {
   it('counts jobs done, retried and given up per queue', async () => {
     const { metrics } = await import('../../../kernel/metrics.ts')
     const { clock, ports, queue, consumer } = setup({

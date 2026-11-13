@@ -7,7 +7,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { RetryOutsideServiceInput, type OutsideService } from '../shared/health.ts'
 
 /*
- * The outside services SHADE has stopped calling for a while (decision 0047 point 10), on the Plugins page beside the
+ * The outside services SHADE has stopped calling for a while (decision 0019 point 13.10), on the Plugins page beside the
  * features' and the plugins' health: each breaker that is not closed, with its owner, host, state, since when, the next
  * try and the last failure (a status or a reason, never a path or an answer's text). "Try now" lets the next call
  * through as the breaker's probe.
@@ -28,7 +28,7 @@ export async function listOutsideServices(ctx: ServiceContext): Promise<OutsideS
 }
 
 /**
- * "Try now": the breaker goes half-open, so the next call to the service is its probe (decision 0047 point 10).
+ * "Try now": the breaker goes half-open, so the next call to the service is its probe (decision 0019 point 13.10).
  * Permission: `features.manage`, as resuming a feature. NOT_FOUND for a breaker that is not open (it closed meanwhile).
  * Audited as `breakers.reset`, and announced, so every container asks the shared breaker again at its next call to the
  * service. Returns the list as it is now.

@@ -17,7 +17,7 @@ const read = ['content.read', 'media.read'] as const satisfies readonly CoreActi
  * - ai: reads plus drafts. Never publishes, deletes, uploads or touches site configuration.
  *   `media.update` is further limited to alt text inside the media service.
  * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0008, `setPluginGrants`).
- * - system: `SYSTEM_ACTIONS`, core's own work that no person started (decision 0027).
+ * - system: `SYSTEM_ACTIONS`, core's own work that no person started (decision 0006 point 14).
  * - service: nothing. A service's actor holds only what its approved declaration lists in `uses` (decision 0002 point 14).
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
@@ -43,7 +43,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
 }
 
 /**
- * What core's own background work may do (decision 0027), and nothing more: the `system` actor's actions, each with
+ * What core's own background work may do (decision 0006 point 14), and nothing more: the `system` actor's actions, each with
  * the work that needs it. A new background job adds what it needs here, in the same pull request. Collections'
  * actions are granted by `SYSTEM_COLLECTION_VERBS`.
  * - `settings.read`, `settings.update`: retention's purge, kv's purge, notify's sending, email's retries.
@@ -64,7 +64,7 @@ export const SYSTEM_ACTIONS = [
   'email.send'
 ] as const satisfies readonly CoreAction[]
 
-/** The verbs the system holds on every collection (decision 0027): reading the site's public addresses. */
+/** The verbs the system holds on every collection (decision 0006 point 14): reading the site's public addresses. */
 const SYSTEM_COLLECTION_VERBS = new Set(['read'])
 
 /**
@@ -293,7 +293,7 @@ function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action:
  */
 export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRole' | 'grants' | 'plugin' | 'uses' | 'automation'> | null | undefined, action: Action): boolean {
   if (!actor || !isAvailable(action)) return false
-  // Core's own work (decision 0027): exactly SYSTEM_ACTIONS and reading collections.
+  // Core's own work (decision 0006 point 14): exactly SYSTEM_ACTIONS and reading collections.
   if (actor.role === 'system') {
     if (!registered.has(action)) return false
     const collection = /^collections\.[^.]+\.([a-z]+)$/.exec(action)

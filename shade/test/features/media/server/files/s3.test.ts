@@ -113,7 +113,7 @@ describe('S3 request signing (Signature Version 4)', () => {
 })
 
 describe('S3 storage', () => {
-  // Fresh breakers per case: the failing answers one case asks for do not stop the next one's calls (decision 0047).
+  // Fresh breakers per case: the failing answers one case asks for do not stop the next one's calls (decision 0019 point 13).
   beforeEach(() => useBreakers(null))
   const options = { owner: 'media' as const, bucket: 'voorbeeld-media', region: 'nl-ams', endpoint: 'https://s3.nl-ams.scw.cloud', accessKeyId: 'key-id', secretAccessKey: 'secret', publicBaseUrl: 'https://media.example.org/', prefix: '/shade/' }
 
@@ -160,7 +160,7 @@ describe('S3 storage', () => {
     expect(refused.requests).toHaveLength(1)
   })
 
-  it('counts a request\'s three attempts as one failure for its breaker, and stops once it opens (decision 0047)', async () => {
+  it('counts a request\'s three attempts as one failure for its breaker, and stops once it opens (decision 0019 point 13)', async () => {
     const s3 = fakeS3()
     const storage = createS3Files({ ...options, forcePathStyle: true, fetch: s3.fetch })
     for (let i = 0; i < 5; i++) {

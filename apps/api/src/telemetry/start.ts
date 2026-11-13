@@ -6,7 +6,7 @@ export interface Telemetry {
 }
 
 /**
- * Starts the OpenTelemetry exporters when the operator set an endpoint (decision 0033 point 3), and sets the kernel's
+ * Starts the OpenTelemetry exporters when the operator set an endpoint (decision 0019 point 11.3), and sets the kernel's
  * trace port to them. Without one it does nothing, and no OpenTelemetry module is ever loaded: the packages are in
  * `otel.ts` only, imported here on demand, so an instance without an exporter pays nothing, and the admin's bundle (which
  * reaches the kernel's port) never meets them.

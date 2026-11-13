@@ -35,7 +35,7 @@ export const CORE_ACTIONS = [
 
   'audit.read',
   /**
-   * Export the audit log as CSV or NDJSON after signing in again (decision 0046). The admin role only: never a custom
+   * Export the audit log as CSV or NDJSON after signing in again (decision 0019 point 12). The admin role only: never a custom
    * role's, a token's, a plugin's or MCP's.
    */
   'audit.export',
@@ -58,7 +58,7 @@ export const CORE_ACTIONS = [
   'rebuild.request',
 
   /**
-   * Send core's own email (decision 0027): alerts, invitations, password links, form notifications. Held by the
+   * Send core's own email (decision 0006 point 14): alerts, invitations, password links, form notifications. Held by the
    * `system` actor and admins; services that send mail for a person send it as the system (`systemContext`). A
    * plugin's mail needs its `email` capability instead, never this action.
    */
@@ -70,7 +70,7 @@ export const CORE_ACTIONS = [
   'plugins.manage',
   /**
    * Switch the optional core features (calendars, payments, data sources, forms, webhooks, live updates, notify, files) on
-   * and off (decision 0032 point 5). Admins only, never a custom role's, a plugin's or MCP's.
+   * and off (decision 0004 point 20.5). Admins only, never a custom role's, a plugin's or MCP's.
    */
   'features.manage',
   /**

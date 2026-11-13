@@ -28,7 +28,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   const { config } = runtime
   const app = new Hono<AppEnv>()
 
-  // The request's id, its async context and its one JSON log line (decision 0033).
+  // The request's id, its async context and its one JSON log line (decision 0019 point 11).
   app.use(requestLog(config.SHADE_TRUST_PROXY_IDS))
   // API answers are data, so their policy loads nothing. Media may be loaded by the site's /preview, which runs on
   // the site's origin (uploads set their own policy); everything else is same-origin. The admin's pages get their

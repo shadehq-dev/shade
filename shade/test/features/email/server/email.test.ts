@@ -127,7 +127,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
   })
 
-  it('sends core\'s own email only as the system or an admin, never as an editor or nobody (decision 0027)', async () => {
+  it('sends core\'s own email only as the system or an admin, never as an editor or nobody (decision 0006 point 14)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     const message = { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Tekst' }
     await expect(sendEmail(context('editor'), message, { source: 'forms' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -256,7 +256,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect(entries.find(entry => entry.subject === 'Een')).toMatchObject({ status: 'suppressed' })
   })
 
-  it('waits while the provider\'s breaker is open: the email stays retrying, its try not counted (decision 0047)', async () => {
+  it('waits while the provider\'s breaker is open: the email stays retrying, its try not counted (decision 0019 point 13)', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     const [entry] = await test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Je afspraak', source: 'bookings', status: 'retrying', attempts: 1, error: 'Connection refused' }).returning()
     const job = { logId: entry!.id, message: { to: ['ann@example.org'], subject: 'Je afspraak', text: 'x' } as never }

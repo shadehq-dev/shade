@@ -18,7 +18,7 @@ function fakeMollie(answers: Record<string, { status?: number, body: unknown }>)
 describe('Mollie', () => {
   beforeEach(() => useBreakers(null))
 
-  it('stops calling Mollie once its breaker opens, and never for 4xx answers (decision 0047)', async () => {
+  it('stops calling Mollie once its breaker opens, and never for 4xx answers (decision 0019 point 13)', async () => {
     const refusing = fakeMollie({})
     const provider = createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: refusing.fetch })
     // Wrong ids answer 404: Mollie is up, nothing opens.

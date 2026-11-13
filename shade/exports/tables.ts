@@ -1,5 +1,5 @@
 // Every table of core in one object, for those who assemble SHADE: the plugin SDK (`tables`), the apps and tests
-// (decision 0004). Core's parts import their own tables and never another part's (decision 0032, point 2: the
+// (decision 0004). Core's parts import their own tables and never another part's (decision 0004, point 20.2: the
 // architecture test's table check); the database client needs none (drizzle-kit reads the *.sql.ts files itself).
 export * from '../features/audit/server/audit.sql.ts'
 export * from '../features/entries/server/collection-columns.sql.ts'

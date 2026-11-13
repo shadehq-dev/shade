@@ -34,7 +34,7 @@ const STATUSES: Record<string, PaymentStatus> = {
 
 /**
  * Mollie over plain fetch, no SDK (https://docs.mollie.com/reference). Errors carry Mollie's `detail`, never the
- * API key; every call times out after 10 seconds, through the `payments` breaker for Mollie's host (decision 0047).
+ * API key; every call times out after 10 seconds, through the `payments` breaker for Mollie's host (decision 0019 point 13).
  */
 export function createMollieProvider(options: MollieOptions): PaymentProvider {
   const base = (options.baseUrl ?? 'https://api.mollie.com/v2').replace(/\/+$/, '')

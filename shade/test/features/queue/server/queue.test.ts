@@ -24,7 +24,7 @@ import '../../../../features/queue/server/kept-data.ts'
 
 const seen: string[] = []
 let failures = 0
-/** What a job saw of the request that queued it (decision 0033 point 1): the async context and the context it got. */
+/** What a job saw of the request that queued it (decision 0019 point 11.1): the async context and the context it got. */
 const requests: { inContext: string | undefined, onCtx: string | undefined }[] = []
 const asked = defineQueue<{ fail?: boolean }>({
   name: 'test.asked',
@@ -55,7 +55,7 @@ const probe = defineQueue<{ text: string }>({
   giveUp: async (_ctx, { text }) => void seen.push(`gave up ${text}`)
 })
 
-/** A queue of an optional core feature (decision 0032 point 5). */
+/** A queue of an optional core feature (decision 0004 point 20.5). */
 const ofForms = defineQueue<{ text: string }>({
   name: 'test.of-forms',
   feature: 'forms',
@@ -132,7 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect(await test.db.select().from(tables.queueOutbox)).toMatchObject([{ outcome: 'gave-up', attempts: 2, error: 'Not yet', payload: {} }])
   })
 
-  it('leaves the jobs of a feature that is switched off in the outbox, unsent and kept, until it is on again (decision 0032 point 5)', async () => {
+  it('leaves the jobs of a feature that is switched off in the outbox, unsent and kept, until it is on again (decision 0004 point 20.5)', async () => {
     const ports = memoryCoordination(manualClock())
     await enqueue(test.db, ofForms, { text: 'later' })
     await enqueue(test.db, probe, { text: 'now' })
@@ -151,7 +151,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     }
   })
 
-  it('keeps the jobs of a paused feature in the outbox too, and counts the ones that gave up per feature (decision 0032 point 6)', async () => {
+  it('keeps the jobs of a paused feature in the outbox too, and counts the ones that gave up per feature (decision 0004 point 20.6)', async () => {
     const ports = memoryCoordination(manualClock())
     await enqueue(test.db, ofForms, { text: 'later' })
     setFeatureSwitch([], ['forms'])
@@ -291,7 +291,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect((await test.db.select().from(tables.queueOutbox)).map(row => row.payload)).toEqual([{ text: 'waiting' }])
   })
 
-  it('carries the request id of the request that queued a job to its handler and its error (decision 0033 point 1)', async () => {
+  it('carries the request id of the request that queued a job to its handler and its error (decision 0019 point 11.1)', async () => {
     await runWithRequestId('req-queued', () => enqueue(test.db, asked, {}))
     await runWithRequestId('req-failing', () => enqueue(test.db, asked, { fail: true }))
     await enqueue(test.db, asked, {})
@@ -315,7 +315,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     expect(await test.db.select({ requestId: tables.errorLog.requestId }).from(tables.errorLog)).toEqual([{ requestId: 'req-failing' }])
   })
 
-  it('runs a job in a span of its own that links to the span that queued it (decision 0033 point 3)', async () => {
+  it('runs a job in a span of its own that links to the span that queued it (decision 0019 point 11.3)', async () => {
     const recording = recordSpans()
     try {
       await runWithRequestId('req-traced', () => traceSpan('request', {}, () => enqueue(test.db, asked, { fail: true }), { root: true }))
@@ -363,7 +363,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the outbox backlog for the metrics (decision 0033 point 4)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the outbox backlog for the metrics (decision 0019 point 11.4)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

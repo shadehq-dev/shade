@@ -17,7 +17,7 @@ import { createQueue } from './queue.ts'
  * Keys are `<prefix><area>:…`, the prefix `shade:` (`REDIS_PREFIX`; tests give each case its own): `lease:<name>` (and
  * `lease:<name>:token`, the fencing token), `once:<name>` (done once: `once:schedule:<schedule>:<due time>`),
  * `queue:<queue>` (a stream, with `:delayed`, `:claimed` and `:dedupe:<key>`), `counter:<key>`, `cache:<key>`,
- * `breaker:<owner>:<host>` and `breaker-group:<owner>` (decision 0047);
+ * `breaker:<owner>:<host>` and `breaker-group:<owner>` (decision 0019 point 13);
  * messages go on the channels `<prefix>msg:<channel>`.
  *
  * Neither connection opens before it is used: start-up connects with `ping` (bootstrap/start.ts).

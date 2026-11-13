@@ -82,7 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, noSandbox)))
   }
 
-  it('makes each call of a trusted plugin kv a span with the plugin, never the key or the value (decision 0033 point 3)', async () => {
+  it('makes each call of a trusted plugin kv a span with the plugin, never the key or the value (decision 0019 point 11.3)', async () => {
     await load(counter())
     const recording = recordSpans()
     try {

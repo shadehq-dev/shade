@@ -67,7 +67,7 @@ came back serving at once, before an admin had redone the erasures the command l
 place (point 6's exception) or a large import needs the same. Static frontends are files served by Caddy
 ([0017](0017-frontends-and-the-rendering-core.md) point 6) and stay up whatever the API does; server islands,
 on-demand routes, forms and checkout call the user API and fail while it is down. The feature switch
-([0032](0032-features-as-locked-boxes.md) point 5) already turned something off across containers, and its gates are
+([0004](0004-the-code-and-the-api.md) point 20.5) already turned something off across containers, and its gates are
 reused: routes refuse, a queue waits with its jobs in place, a schedule skips its due time.
 
 **Several instances on one server (point 17).** Several instances often share one server: one Coolify server, say,
@@ -470,7 +470,7 @@ is preparation. Several instances stay one client's; one instance never holds se
       private files' `maxBytes` (point 21) stay per plugin and stay what the admin agreed to. Kv counts toward the
       database size; private files toward storage as well as their plugin's `maxBytes`.
     - **17.4 At the limit, new things are refused; nothing is ever deleted.** The refusal is a `CONFLICT` with a key
-      (`limits.errors.<limit>`, [0029](0029-error-messages-by-key.md)), whose text names the limit and says "Ask
+      (`limits.errors.<limit>`, [0004](0004-the-code-and-the-api.md) point 19), whose text names the limit and says "Ask
       whoever runs your server to raise it".
       - Storage: new media uploads (originals and variants), a replaced or cropped file (only what it grows by) and
         private files (only what a replacement grows by) are refused.
@@ -515,7 +515,7 @@ is preparation. Several instances stay one client's; one instance never holds se
       ([0019](0019-errors-alerts-and-security-testing.md) point 7) raises an alert once per limit and level per day,
       marked in `limit_usage`. A level raised that day is not raised again, nor 80% after 100%, however often the use
       moves between them.
-    - **17.8 The operator sees it too.** The metrics ([0033](0033-logs-traces-and-metrics.md) point 4) have the gauges
+    - **17.8 The operator sees it too.** The metrics ([0019](0019-errors-alerts-and-security-testing.md) point 11.4) have the gauges
       `shade_limit_used` and `shade_limit_max` (label `limit`; the maximum only where one is set), from the worker, so
       the operator watches every instance without being an admin of any.
     - **17.9 A Usage card on Settings** (`UsageCard`, `#usage`, in the settings search too), from
@@ -646,7 +646,7 @@ is preparation. Several instances stay one client's; one instance never holds se
 - **Only stopping the containers** to close an instance (point 16): visitors get a proxy's error page, and after a
   restore the instance serves before the erasures are redone.
 - **Building maintenance on the feature switch** as one more feature (point 16): the kernel, team, audit and settings are
-  never optional ([0032](0032-features-as-locked-boxes.md) point 5), and maintenance must close them to everyone but
+  never optional ([0004](0004-the-code-and-the-api.md) point 20.5), and maintenance must close them to everyone but
   admins.
 - **Turning maintenance on automatically for every migration** (point 16): ordinary releases only add, the start-up gate
   covers them, and an automatic switch that fails to turn off closes an instance nobody chose to close.

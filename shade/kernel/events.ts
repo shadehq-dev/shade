@@ -25,7 +25,7 @@ const listeners = new Map<CoreEventName, Registry<CoreEventListener<CoreEventNam
 /**
  * Listens to a core event, from the module that cares (at load, like a registry), under `key` (`paths.moves`): the
  * same key again replaces the listener (review kernel 11). A listener of a core feature names it (`feature`): it skips
- * while an admin has that feature switched off (decision 0032 point 5).
+ * while an admin has that feature switched off (decision 0004 point 20.5).
  */
 export function onCoreEvent<K extends CoreEventName>(name: K, key: string, listener: CoreEventListener<K>, options: { feature?: string } = {}): void {
   if (!listeners.has(name)) listeners.set(name, createRegistry(`listener of ${name}`))

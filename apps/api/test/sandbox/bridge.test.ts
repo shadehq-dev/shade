@@ -83,7 +83,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
   const refusals = async () => (await test.db.select().from(tables.pluginRefusals).where(eq(tables.pluginRefusals.plugin, 'counter')))[0]?.count ?? 0
   const message = async (response: Response) => ((await response.json()) as { error: { message: string } }).error.message
 
-  it('answers 503 with when to try again once the host\'s breaker opens, and calls it no more (decision 0047)', async () => {
+  it('answers 503 with when to try again once the host\'s breaker opens, and calls it no more (decision 0019 point 13)', async () => {
     for (let i = 0; i < 5; i++) expect((await egress('https://api.example.test/down')).status).toBe(503)
     const calls = sent.length
     const answer = await egress('https://api.example.test/ok')

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { acceptRequestId, currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../../kernel/log-context.ts'
 import type { ServiceContext } from '../../kernel/context.ts'
 
-describe('the request id (decision 0033 point 1)', () => {
+describe('the request id (decision 0019 point 11.1)', () => {
   it('is known to everything a request starts, and to nothing outside it', async () => {
     expect(currentRequestId()).toBeUndefined()
     await runWithRequestId('req-a', async () => {

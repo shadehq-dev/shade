@@ -14,7 +14,7 @@ import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
  * on the worker container role (and `all`), one run per due time across workers, each run holding the schedule's
  * lease. It replaced `startSchedules`' timers and advisory locks (kernel/plugins/loader.ts) and keeps their behaviour:
  * a due time is skipped while the previous run goes on, plugins that are off skip (and so do schedules of a core feature
- * an admin switched off, decision 0032 point 5), errors go to `onError`, a plugin's schedule runs as the plugin's own
+ * an admin switched off, decision 0004 point 20.5), errors go to `onError`, a plugin's schedule runs as the plugin's own
  * actor, and a run is one transaction.
  *
  * - Due times are the multiples of a schedule's interval since the epoch (`dueTime`), the same on every worker. Each
@@ -34,7 +34,7 @@ import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
 
 /** A schedule the scheduler runs: by interval, or by cron in a time zone. */
 /**
- * How a schedule's run ended: `ok` unless it failed. `waited`: it met an outside service's open breaker (decision 0047
+ * How a schedule's run ended: `ok` unless it failed. `waited`: it met an outside service's open breaker (decision 0019 point 13
  * point 8), which is no failure.
  */
 export interface ScheduleRun {
@@ -48,7 +48,7 @@ export interface ScheduledWork {
   name: string
   /** The plugin it belongs to; none for core's schedules. */
   plugin?: string | undefined
-  /** The core feature it belongs to; its due times are skipped while that feature is switched off (decision 0032 point 5). */
+  /** The core feature it belongs to; its due times are skipped while that feature is switched off (decision 0004 point 20.5). */
   feature?: string | undefined
   /**
    * Every `intervalMs`, or at the cron's due times in `timeZone` (IANA); in the instance's time zone
@@ -118,7 +118,7 @@ class SchedulerStopped extends Error {
   }
 }
 
-/** The schedules started in this process: the only values the schedule label takes (decision 0033 point 4). */
+/** The schedules started in this process: the only values the schedule label takes (decision 0019 point 11.4). */
 const STARTED = new Set<string>()
 const runsTotal = metrics.counter({
   name: 'shade_schedule_runs_total',
@@ -274,7 +274,7 @@ export class Scheduler {
       this.#options.onRun?.(schedule.name, { ok: true, at: this.#clock.now() })
     } catch (error) {
       if (started && openBreakerIn(error)) {
-        // An outside service's breaker was open (decision 0047 point 8): the run waited, it did not fail. Not an error,
+        // An outside service's breaker was open (decision 0019 point 13.8): the run waited, it did not fail. Not an error,
         // and not counted against its feature or plugin; the next due time tries again.
         runsTotal.inc({ schedule: schedule.name, outcome: 'waited' })
         this.#options.onRun?.(schedule.name, { ok: true, waited: true, at: this.#clock.now() })
@@ -293,11 +293,11 @@ export class Scheduler {
 
   /** One run: a transaction that commits only while the lease is still held. */
   async #run(schedule: ScheduledWork, signal: AbortSignal): Promise<void> {
-    // A run has a request id of its own (decision 0033 point 1): its logs, the jobs it queues and its errors carry it.
+    // A run has a request id of its own (decision 0019 point 11.1): its logs, the jobs it queues and its errors carry it.
     const requestId = newRequestId()
     const ctx = withRequestId(this.#options.contextFactory(schedule.name), requestId)
     // In a transaction SHADE runs, so what the run tells others (`afterCommit`) waits for its commit.
-    // A span of its own, a trace of its own (decision 0033 point 3).
+    // A span of its own, a trace of its own (decision 0019 point 11.3).
     await runWithRequestId(requestId, () => span(`schedule ${schedule.name}`, { schedule: schedule.name, plugin: schedule.plugin }, () => inTransaction(ctx, async (run) => {
       // A plugin's schedule: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
       await schedule.run(schedule.plugin ? asPlugin(run, schedule.plugin) : run, signal)

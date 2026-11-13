@@ -14,7 +14,7 @@
 # (scripts/deploy-smoke.mjs):
 # - no published ports: Postgres and Redis are reached only on this network, and the API only through the proxy (Coolify's
 #   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/user` on it, or a domain of its own; the
-#   worker gets no domain at all). The metrics port (SHADE_METRICS_PORT, decision 0033) is internal only too: never publish
+#   worker gets no domain at all). The metrics port (SHADE_METRICS_PORT, decision 0019 point 11) is internal only too: never publish
 #   it or give it a domain; Prometheus reaches it on this network;
 # - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
 #   server packages) and a tmpfs for `/tmp`;

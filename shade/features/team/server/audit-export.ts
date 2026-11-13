@@ -16,7 +16,7 @@ import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFa
 import { activeAdmins } from './directory.ts'
 
 /*
- * Exporting the audit log (decision 0046). An admin (`audit.export`, the admin role only) signs in again with the
+ * Exporting the audit log (decision 0019 point 12). An admin (`audit.export`, the admin role only) signs in again with the
  * password and a second factor, which gives a ticket for five minutes, for that session and that one export: its format
  * and its filters, used once. The export reads the log in one snapshot (a read-only transaction in `repeatable read`)
  * twice: first to count the entries and hash the file, then to stream it. So the audit entry and the email to every
@@ -67,7 +67,7 @@ export async function auditExportFactors(ctx: ServiceContext): Promise<AuditExpo
   return { ...await secondFactorsOf(ctx.db, ctx.actor.id), email: await isEmailConfigured(ctx.db), earliest: await earliestAuditDay(ctx.db) }
 }
 
-/** An export is refused until email is set up, so every admin is always told (decision 0046 point 6). */
+/** An export is refused until email is set up, so every admin is always told (decision 0019 point 12.6). */
 async function assertEmailSetUp(ctx: ServiceContext): Promise<void> {
   if (!await isEmailConfigured(ctx.db)) throw conflict({ key: 'audit.export.errors.emailNotSetUp' }, 'Set up email first: every admin is emailed when the audit log is exported')
 }
@@ -80,7 +80,7 @@ export async function auditExportPasskeyOptions(ctx: ServiceContext, identity: E
 }
 
 /**
- * Signing in again before an export: the password and a two-factor code or a passkey (decision 0046 point 5).
+ * Signing in again before an export: the password and a two-factor code or a passkey (decision 0019 point 12.5).
  * - Permission: `audit.export`. CONFLICT until email is set up; FORBIDDEN without a second factor set up; VALIDATION for filters the export does not
  *   take (no days, more than 366 of them) and for a wrong password or factor; RATE_LIMITED after 5 tries in 15 minutes.
  * - Returns a ticket for five minutes, bound to this admin, this session, the format and the filters, used once.
@@ -115,7 +115,7 @@ export interface AuditExport {
 }
 
 /**
- * Starts an export (decision 0046 points 2 to 8).
+ * Starts an export (decision 0019 points 12.2 to 12.8).
  * - Permission: `audit.export`; CONFLICT until email is set up; FORBIDDEN unless `ticket` was given to this admin, in this session, less than five
  *   minutes ago (it is used up either way); CONFLICT while another export runs; RATE_LIMITED past ten in 24 hours.
  * - Reads the entries in one snapshot: once for the count, size and SHA-256, which are audited (`audit.export`, with the
@@ -177,7 +177,7 @@ export async function startAuditExport(ctx: ServiceContext, identity: ExportIden
 
 /**
  * What the export started with `ticket` holds: its file name, count, size and SHA-256, as audited and emailed, for the
- * dialog to show while the browser saves the file (decision 0046, As built point 3). Permission: `audit.export`, in
+ * dialog to show while the browser saves the file (decision 0019 point 12, As built point 3). Permission: `audit.export`, in
  * person; NOT_FOUND before the export started, five minutes after, and for another admin or session.
  */
 export async function auditExportResult(ctx: ServiceContext, identity: ExportIdentity, input: AuditExportInput): Promise<AuditExportResult> {
@@ -240,7 +240,7 @@ const WORDS = {
   }
 } as const
 
-/** Tells every active admin, in their own admin language (decision 0046 point 6). Never throws. */
+/** Tells every active admin, in their own admin language (decision 0019 point 12.6). Never throws. */
 async function emailAdmins(ctx: ServiceContext, format: AuditExportFormat, query: AuditExportQuery, file: { entries: number, sha256: string }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return

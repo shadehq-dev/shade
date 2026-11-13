@@ -27,7 +27,7 @@ export interface Frontend {
 }
 
 /**
- * An http(s) address, checked by a refinement so its message carries a key (decision 0029). The same sentence, without
+ * An http(s) address, checked by a refinement so its message carries a key (decision 0004 point 19). The same sentence, without
  * a key, for a value that is not a string or is too long.
  */
 const ADDRESS_EXAMPLE = 'Use an address such as https://www.example.com'

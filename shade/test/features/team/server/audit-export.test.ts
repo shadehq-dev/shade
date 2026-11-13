@@ -23,7 +23,7 @@ import { trace } from '../../../../kernel/trace.ts'
 import { cookiesOf, totp } from '../../../testing/team-auth.ts'
 
 /*
- * Exporting the audit log (decision 0046): admins only, after signing in again with the password and a second factor;
+ * Exporting the audit log (decision 0019 point 12): admins only, after signing in again with the password and a second factor;
  * a ticket for one export (its format and filters), one session, five minutes, used once; the file read in one
  * snapshot, its SHA-256 and count audited with the IP as a keyed hash; one at a time and ten a day. Real team sign-in
  * and codes.
@@ -36,7 +36,7 @@ const TODAY = new Date().toISOString().slice(0, 10)
 const setUpEmail = (db: ServiceContext['db'], ctx: ServiceContext) =>
   db.transaction(tx => writeProviderSettings(tx, ctx, 'email', { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: 'info@example.org' } }, { smtpPassword: 'geheim123' }))
 
-describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0046)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0019 point 12)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let ports: ReturnType<typeof memoryCoordination>

@@ -24,7 +24,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     transaction opened by hand it refuses.
   - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing. Tested on its own in `shade/test/kernel/deliveries.test.ts`.
   - `webhookQueue` (`webhooks.deliver`, core's queue): each try claims its delivery (`queued` → `sending`), signs the
-    message and sends it with `postWebhook` (breaker owner `webhooks`, decision 0047: while the address's host has its
+    message and sends it with `postWebhook` (breaker owner `webhooks`, decision 0019 point 13: while the address's host has its
     breaker open nothing is sent, the delivery goes back to `queued` with its try not counted and the job waits;
     `kernel/post-webhook.ts`, with a `body`, `headers` and the redirect wording
     `webhookRedirectMessage` of `kernel/webhook-addresses.ts`: a redirect is never followed, and says where it points in a webhook's words); a failed
@@ -58,11 +58,11 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('webhooks')` heads the `/api/webhooks` group (404); the queues `webhooks.deliver` and `events.deliver` carry `feature: 'webhooks'`, so deliveries wait; a plugin's call into the `webhooks` and `events` capabilities is refused with NOT_FOUND. The Webhooks screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0032 point 6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('webhooks')` heads the `/api/webhooks` group (404); the queues `webhooks.deliver` and `events.deliver` carry `feature: 'webhooks'`, so deliveries wait; a plugin's call into the `webhooks` and `events` capabilities is refused with NOT_FOUND. The Webhooks screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0004 point 20.6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 
-- Decision 0047: `shade/test/features/webhooks/server/webhooks.test.ts` (a delivery waits while its host's breaker is
+- Decision 0019 point 13: `shade/test/features/webhooks/server/webhooks.test.ts` (a delivery waits while its host's breaker is
   open: queued, not counted, nothing in the error log or the plugin's health).
 
 - `shade/test/features/webhooks/server/events.test.ts` (Postgres): a listener hears an event after the sender's change

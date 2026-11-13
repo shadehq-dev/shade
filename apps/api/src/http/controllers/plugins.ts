@@ -32,7 +32,7 @@ export type PluginAuth = PluginRouteAuthKind
  * declared `cache` on a 200 answer that sets no cookie, `no-store` on everything else, and the SVG policy on an SVG.
  * A live route (decision 0010 point 24) asked for `text/event-stream` runs as any call, then streams its answer's
  * topic's updates instead of the answer (http/live.ts); while its plugin's optional `live` capability is off, or an admin
- * has the live feature switched off (decision 0032 point 5), it answers as usual, and the page's repeat asks again instead.
+ * has the live feature switched off (decision 0004 point 20.5), it answers as usual, and the page's repeat asks again instead.
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/user') {
   return async (c: Context<AppEnv>): Promise<Response> => {

@@ -303,7 +303,7 @@ async function saveCard(card: Card) {
         <BackupSettings v-if="can('errors.read')" id="backups" class="scroll-mt-4" />
         <!-- The whole instance as one readable .tar, beside the backup (decision 0003 point 11); admins only. -->
         <InstanceExportCard v-if="can('instance.export')" id="export" class="scroll-mt-4" />
-        <!-- Saved on its own: which optional features are on (decision 0032 point 5); admins only. -->
+        <!-- Saved on its own: which optional features are on (decision 0004 point 20.5); admins only. -->
         <FeatureSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
         <!-- Saved on its own: maintenance mode (decision 0002 point 16); admins only. -->
         <MaintenanceSwitch v-if="can('maintenance.manage')" id="maintenance" class="scroll-mt-4" />

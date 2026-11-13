@@ -2,10 +2,10 @@
 import type { AuditExportFactors, AuditExportFormat, AuditExportQuery, AuditExportResult } from '../../shared/audit'
 
 /**
- * Exporting the audit log (decision 0046): the format, the days (the screen's, or the last 30) and the screen's other
+ * Exporting the audit log (decision 0019 point 12): the format, the days (the screen's, or the last 30) and the screen's other
  * filters, a warning that the file holds personal data, then signing in again with the password and a two-factor code
  * or a passkey. The confirmation gives a ticket for five minutes, and a form post with it makes the browser save the
- * file as it streams (decision 0046, As built point 3). The server's count and SHA-256, as audited and emailed, are then
+ * file as it streams (decision 0019 point 12, As built point 3). The server's count and SHA-256, as audited and emailed, are then
  * asked for with the same ticket and stay on screen, so the file can be checked against them by hand. An admin with neither second factor is sent to their account page before anything is asked.
  */
 const props = defineProps<{ filters: Omit<AuditExportQuery, 'from' | 'to'> & { from?: string, to?: string } }>()
@@ -46,7 +46,7 @@ onMounted(async () => {
   try {
     factors.value = await $fetch<AuditExportFactors>('/api/audit/export/factors')
     method.value = factors.value.twoFactor ? 'code' : 'passkey'
-    // No day before the oldest entry kept (decision 0046 point 10).
+    // No day before the oldest entry kept (decision 0019 point 12.10).
     const earliest = factors.value.earliest
     if (earliest && from.value < earliest) from.value = earliest < to.value ? earliest : to.value
   } catch (error) {

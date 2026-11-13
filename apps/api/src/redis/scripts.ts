@@ -97,7 +97,7 @@ return dedupe
 `
 
 /*
- * Circuit breakers (decision 0047 point 6): one per key, its state as JSON with an expiry (`s` state, `w` window start,
+ * Circuit breakers (decision 0019 point 13.6): one per key, its state as JSON with an expiry (`s` state, `w` window start,
  * `c` calls, `f` failures, `u` open or probe time, `n` opens in this stretch, `since`, `note`). The rules and numbers are
  * the kernel's (`kernel/coordination/breakers.ts`, given as arguments); the contract suite holds both to them.
  */

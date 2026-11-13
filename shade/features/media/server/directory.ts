@@ -3,7 +3,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { media } from './media.sql.ts'
 
 /*
- * What other parts ask the library about files they hold references to (decision 0032, point 2): whether they still
+ * What other parts ask the library about files they hold references to (decision 0004, point 20.2): whether they still
  * exist, and their name, type and alt text for the check a save or a publish makes. Read with a database alone, for
  * checks that hold for whoever saves; every caller checks its own permission first.
  */

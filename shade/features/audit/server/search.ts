@@ -4,7 +4,7 @@ import { startsWithPattern } from '../../../kernel/service-helpers.ts'
 import { auditLog } from './audit.sql.ts'
 
 /*
- * What other parts ask the audit log (decision 0032, point 2): the entries a security alert counts, the ones a
+ * What other parts ask the audit log (decision 0004, point 20.2): the entries a security alert counts, the ones a
  * person's personal data includes, and the purge of retention. They describe what they look for as data (an
  * `AuditFilter`) and the audit part turns it into its own query, so no other part reads `audit_log`. They take a
  * database and no actor: every caller checked its own permission first.

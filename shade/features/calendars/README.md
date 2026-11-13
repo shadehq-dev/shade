@@ -43,7 +43,7 @@ What [Calendars and time slots](https://docs.shadehq.dev/guide/services/scheduli
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: No routes of its own; a plugin's call into it (`requireCapability(ctx, 'calendars')`, `CapabilityDefinition.feature`) is refused with NOT_FOUND. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: No routes of its own; a plugin's call into it (`requireCapability(ctx, 'calendars')`, `CapabilityDefinition.feature`) is refused with NOT_FOUND. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
 
 ## Tests
 

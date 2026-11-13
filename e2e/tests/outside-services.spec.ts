@@ -2,7 +2,7 @@ import { expectAccessible } from '../a11y.ts'
 import { expect, test } from '../test.ts'
 
 /*
- * The outside services SHADE stopped calling (decision 0047 point 10), on the Plugins page: the test instance calls no
+ * The outside services SHADE stopped calling (decision 0019 point 13.10), on the Plugins page: the test instance calls no
  * real outside service, so the list is given in the browser; "Try now" is checked to send the breaker's key. The breakers
  * themselves are tested in `shade/test/kernel/breaker.test.ts` and the service in
  * `shade/test/features/plugin-manager/server/outside-services.test.ts`.

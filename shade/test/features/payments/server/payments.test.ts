@@ -131,7 +131,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await expect(listPayments(context('editor'), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('says payments are not available while Mollie\'s breaker is open, and starts the same payment once it is back (decision 0047)', async () => {
+  it('says payments are not available while Mollie\'s breaker is open, and starts the same payment once it is back (decision 0019 point 13)', async () => {
     const create = fake.provider.createPayment
     fake.provider.createPayment = async () => {
       throw new OutboundFailure('open', 'api.mollie.com', 'SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:32 UTC', Date.now() + 30_000)

@@ -23,17 +23,17 @@ export interface ServiceContext {
   /** Module lifecycle hooks. Services call `ctx.hooks.run(ctx, 'onPublish', …)` after commit. */
   hooks: HookRunner
   /**
-   * The id of the request this work started from (decision 0033 point 1): set when the API makes the context for a
+   * The id of the request this work started from (decision 0019 point 11.1): set when the API makes the context for a
    * request, and carried by the work the request starts (a queued job runs with it). Absent outside any request.
    */
   requestId?: string
   /**
-   * The logger (decision 0033 point 2): one JSON line with the request id, scrubbed. On a plugin's context (`forPlugin`,
+   * The logger (decision 0019 point 11.2): one JSON line with the request id, scrubbed. On a plugin's context (`forPlugin`,
    * `asPlugin`) every line carries the plugin's name. Never log a body, a cookie, a token or a person's details.
    */
   log: Logger
   /**
-   * Runs work in a span (decision 0033 point 3): `ctx.trace('name', work, attributes?)`. On a plugin's context the span
+   * Runs work in a span (decision 0019 point 11.3): `ctx.trace('name', work, attributes?)`. On a plugin's context the span
    * has `plugin` set. The name and attributes are scrubbed, and a field named like a body, a header, a token or a person
    * is left out; never put personal data in them. Without an exporter it runs `work` and nothing more.
    */
@@ -81,7 +81,7 @@ export interface ServiceContext {
    */
   connections?: Connections
   /**
-   * Copies stored errors to the operator's Sentry-compatible endpoint (decision 0033 point 5); the API sets it from
+   * Copies stored errors to the operator's Sentry-compatible endpoint (decision 0019 point 11.5); the API sets it from
    * `SHADE_ERROR_REPORTING_*`. Without it nothing leaves the instance.
    */
   errorReporter?: ErrorReporter
@@ -298,7 +298,7 @@ export function userRouteContext<C extends ServiceContext>(ctx: C, user: { id: s
 }
 
 /**
- * The context for core's own work that no person started (decision 0027): `ctx` acting as the system actor
+ * The context for core's own work that no person started (decision 0006 point 14): `ctx` acting as the system actor
  * (`systemActor`), audited as `system: <name>`, holding exactly `SYSTEM_ACTIONS`. Without spreading, so lazy parts
  * (files, rebuild) stay lazy. The schedules' and queue's contexts on the worker, sending core's email for a person,
  * reading the site's public addresses. Made over a plugin's context, it is no plugin's (`pluginOfContext` is null).

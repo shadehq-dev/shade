@@ -1,12 +1,12 @@
 import { isPrivateField, scrub } from './scrub.ts'
 
 /*
- * Traces (decision 0033 point 3): a small port, so core and plugins never import OpenTelemetry. Core wraps the work it
+ * Traces (decision 0019 point 11.3): a small port, so core and plugins never import OpenTelemetry. Core wraps the work it
  * wants to see in `span(name, attributes, work)`; with no exporter set (the default) that is `work()` and nothing more,
  * and no OpenTelemetry module is loaded. When the operator sets `OTEL_EXPORTER_OTLP_ENDPOINT` the API loads the driver
  * (`apps/api/src/telemetry/`) and sets it here (`configureTrace`); spans and logs then go out over OTLP.
  *
- * Privacy (decision 0033 point 6): a span's name and attributes never hold a body, a header, a cookie, an address, a
+ * Privacy (decision 0019 point 11.6): a span's name and attributes never hold a body, a header, a cookie, an address, a
  * person's id or a token. Core passes fixed names and values it knows (a route's pattern, never the path; a host, never
  * the URL); a plugin's `ctx.trace` passes `scrub` and the same list of field names the logger never prints.
  *

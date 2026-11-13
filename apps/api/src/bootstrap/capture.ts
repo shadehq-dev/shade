@@ -22,7 +22,7 @@ export function hookFailures(report: ReportError): (plugin: string, hook: string
 }
 
 /**
- * The `Scheduler`'s `onError` (bootstrap/worker.ts): a plugin's schedule or a core job that failed, with its plugin (none for core's jobs) or the core feature it belongs to (decision 0032 point 6).
+ * The `Scheduler`'s `onError` (bootstrap/worker.ts): a plugin's schedule or a core job that failed, with its plugin (none for core's jobs) or the core feature it belongs to (decision 0004 point 20.6).
  * The error log keeps `source: 'job'` for both.
  */
 export function jobFailures(report: ReportError, schedules: readonly { name: string, plugin?: string, feature?: string }[]): (name: string, error: unknown) => void {

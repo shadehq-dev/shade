@@ -8,7 +8,7 @@ import { PARTS, MOVED_PARTS } from '../../../scripts/architecture/map.ts'
 
 /*
  * SHADE's architecture rules (decision 0004, scripts/architecture/map.ts) held against every import in `shade/`.
- * What breaks them today is in baseline.json and may only shrink (imports past a front door and imports of another part's table: none, never; decision 0032):
+ * What breaks them today is in baseline.json and may only shrink (imports past a front door and imports of another part's table: none, never; decision 0004 point 20):
  * - a new violation fails: fix it, or change the map in review;
  * - a fixed one that the baseline still lists fails too: run `pnpm architecture:baseline` to remove it.
  */
@@ -41,29 +41,29 @@ describe('SHADE’s architecture', () => {
     for (const part of MOVED_PARTS) expect(PARTS[part], `map.ts maps "${part}"`).toBeUndefined()
   })
 
-  // Decision 0032 point 1: the front-door baseline is zero and stays there, even if the rules change.
+  // Decision 0004 point 20.1: the front-door baseline is zero and stays there, even if the rules change.
   it('lists no import past a front door in the baseline', () => {
     expect(baseline.door, [NO_DOOR_LINES, list(baseline.door)].join('\n')).toEqual([])
     expect(findings.door, [NO_DOOR_LINES, list(findings.door)].join('\n')).toEqual([])
   })
 
-  // Decision 0032 point 2: the table baseline is zero too; a part asks the owner's services.
+  // Decision 0004 point 20.2: the table baseline is zero too; a part asks the owner's services.
   it('lists no import of another part’s table in the baseline', () => {
     expect(baseline.table, [NO_TABLE_LINES, list(baseline.table)].join('\n')).toEqual([])
     expect(findings.table, [NO_TABLE_LINES, list(findings.table)].join('\n')).toEqual([])
   })
 
-  // Decision 0032 point 4: each feature's feature.ts says what it needs and owns; the code is held to it, no baseline.
+  // Decision 0004 point 20.4: each feature's feature.ts says what it needs and owns; the code is held to it, no baseline.
   it('keeps the code to the feature manifests', () => {
     const found = featureFindings(graph, fileReader(SHADE_ROOT))
-    expect(found, `Fix the code or the feature.ts of the part (decision 0032, point 4):
+    expect(found, `Fix the code or the feature.ts of the part (decision 0004, point 20.4):
 ${list(found)}`).toEqual([])
   })
 
-  // Decision 0032 point 5: the kernel's switch learns which features are optional from this list.
+  // Decision 0004 point 20.5: the kernel's switch learns which features are optional from this list.
   it('registers every feature’s feature.ts with the kernel’s switch', () => {
     const found = featureListFindings(readFileSync(`${SHADE_ROOT}/${FEATURE_LIST}`, 'utf8'))
-    expect(found, `Fix shade/${FEATURE_LIST} (decision 0032, point 5):
+    expect(found, `Fix shade/${FEATURE_LIST} (decision 0004, point 20.5):
 ${list(found)}`).toEqual([])
   })
 
@@ -145,7 +145,7 @@ describe('the architecture checks', () => {
     expect(runtimeCycles(graph([['a/x.ts', 'b/y.ts', true], ['b/y.ts', 'a/x.ts', true]]))).toEqual([])
   })
 
-  // Decision 0032 point 2: a table belongs to the part whose *.sql.ts declares it; its name is followed through re-exports.
+  // Decision 0004 point 20.2: a table belongs to the part whose *.sql.ts declares it; its name is followed through re-exports.
   it('finds an import of another part’s table through front doors and re-exports, and allows the owner, foreign keys and the gatherer', () => {
     const sources: Record<string, string> = {
       'features/team/server/team.sql.ts': 'export const apiTokens = pgTable(\'api_tokens\', {})',
@@ -190,7 +190,7 @@ describe('the architecture checks', () => {
     expect(parseManifest('export default {}')).toMatch(/defineFeature/)
   })
 
-  // Decision 0032 point 4: needs and tables both ways, foreign keys to referenceable tables, and what front doors export.
+  // Decision 0004 point 20.4: needs and tables both ways, foreign keys to referenceable tables, and what front doors export.
   it('finds code that breaks a feature manifest', () => {
     const parts = { kernel: PARTS.kernel!, audit: PARTS.audit!, team: PARTS.team!, media: PARTS.media! }
     const feature = (body: string) => `export default defineFeature({ ${body} })`

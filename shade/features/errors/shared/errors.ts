@@ -109,7 +109,7 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  * - `user-roles`: a user given a role whose members give roles themselves (`canGive`, decision 0011), by an
  *   admin or by another user;
  * - `new-error`: a new error group;
- * - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing (decision 0032
+ * - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing (decision 0004 point 20
  *   point 6), raised by the features' health round on the worker;
  * - `plugin-health`: a plugin unhealthy for 10 minutes (decision 0010 point 23), raised by the plugins' health checks
  *   (`raiseAlert`), not by a rule of its own over the log;
@@ -118,7 +118,7 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  *   (decision 0043 point 3): the business stops getting its own mail;
  * - `limits`: one of the instance's usage limits reached 80% or 100% (decision 0002 point 17.7), once per limit and level a day;
  * - `outside-service`: SHADE has not called an outside service for 10 minutes in one stretch because it kept failing
- *   (its circuit breaker, decision 0047 point 11), named by the feature or plugin that calls it and its host, once per
+ *   (its circuit breaker, decision 0019 point 13.11), named by the feature or plugin that calls it and its host, once per
  *   stretch.
  */
 export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'feature-health', 'services', 'backups', 'email-suppressed', 'limits', 'outside-service'] as const

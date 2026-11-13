@@ -15,7 +15,7 @@ export interface WebhookResult {
   status: number | null
   /** Why it failed, in SHADE's words; null when it worked. */
   error: string | null
-  /** The host's breaker was open, so nothing was sent (decision 0047): a queued delivery waits for it. */
+  /** The host's breaker was open, so nothing was sent (decision 0019 point 13): a queued delivery waits for it. */
   open?: OutboundFailure
 }
 
@@ -44,7 +44,7 @@ function webhookError(error: unknown): string {
 }
 
 /**
- * POSTs to `url` (10 seconds) through `owner`'s breaker for the host (decision 0047); never throws. `redirectMessage` says what a redirect means for this kind of address (a
+ * POSTs to `url` (10 seconds) through `owner`'s breaker for the host (decision 0019 point 13); never throws. `redirectMessage` says what a redirect means for this kind of address (a
  * build hook's, `buildHookRedirectMessage`; a webhook's, `webhookRedirectMessage`).
  */
 export async function postWebhook(url: string, options: WebhookOptions & { owner: string, body?: string, headers?: Record<string, string>, redirectMessage: (location: string | null, url: string) => string }): Promise<WebhookResult> {

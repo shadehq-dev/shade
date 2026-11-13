@@ -51,7 +51,7 @@ export function fieldShown(field: Pick<BaseField, 'showIf'>, siblings: Record<st
 }
 
 /**
- * A required value that is missing when publishing: a refinement's message with its key (decision 0029), for
+ * A required value that is missing when publishing: a refinement's message with its key (decision 0004 point 19), for
  * `.refine(isPresent, REQUIRED)`.
  */
 export const REQUIRED = { message: 'Required', params: { key: 'common.errors.required' } }

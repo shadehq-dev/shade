@@ -56,7 +56,7 @@ interface SmtpError { code?: unknown, responseCode?: unknown, command?: unknown,
 const UNREACHABLE = new Set(['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND'])
 
 /**
- * How a send went, for the `email` breaker (decision 0047 point 4): no connection, a time-out or a 421 ("service not
+ * How a send went, for the `email` breaker (decision 0019 point 13.4): no connection, a time-out or a 421 ("service not
  * available") is a failure; any other answer, a refused recipient or a wrong password among them, is the server up.
  */
 export function judgeSmtp(outcome: { result: unknown } | { error: unknown }): BreakerJudgement {

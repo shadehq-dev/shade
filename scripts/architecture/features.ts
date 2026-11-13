@@ -4,7 +4,7 @@ import { exportedTables, foreignKeys, tableOwners } from './tables.ts'
 import { FRONT_DOORS, OPEN_PARTS, PARTS, type Part } from './map.ts'
 
 /*
- * The feature manifests (decision 0032, point 4): every part below the entry points, apart from the kernel, has a
+ * The feature manifests (decision 0004, point 20.4): every part below the entry points, apart from the kernel, has a
  * `feature.ts` at the root of its folder (`export default defineFeature({ needs, tables, … })`, see
  * `kernel/feature.ts`). It is read with the TypeScript parser, never imported, and held against the code:
  * - `needs` lists the parts whose front doors the feature imports, exactly (the kernel is every part's);
@@ -127,7 +127,7 @@ export function featureFindings(graph: Graph, read: (file: string) => string, pa
   return [...found].sort()
 }
 
-/** The list of every feature's manifest the kernel's switch reads (decision 0032, point 5). */
+/** The list of every feature's manifest the kernel's switch reads (decision 0004, point 20.5). */
 export const FEATURE_LIST = 'exports/features.ts'
 
 /**

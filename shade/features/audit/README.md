@@ -12,16 +12,16 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
   - `server/audit.ts` — `recordAudit(tx, ctx, entry)`, `listAudit(ctx, query)`, `listAuditActions(ctx)`,
     `SYSTEM_ACTOR_ID`, `AuditInput`; `screenFilter` (the screen's filters as a condition, which the export shares) and
     `toAuditEntry`.
-  - `server/export.ts` — the file of an export (decision 0046): `writeAuditExport(db, query, format, counted?)` reads by
+  - `server/export.ts` — the file of an export (decision 0019 point 12): `writeAuditExport(db, query, format, counted?)` reads by
     keyset (`created_at`, `id`, the cursor kept to the microsecond) in pages of `AUDIT_EXPORT_PAGE`, oldest first, and
     writes CSV (byte order mark, RFC 4180, CRLF, `csvCell` puts `'` before a leading `=`, `+`, `-`, `@`, tab or carriage
     return) or NDJSON, the fields in `AUDIT_EXPORT_FIELDS` order; `earliestAuditDay(db)`. No actor: the team's service
     checks first.
-  - `server/search.ts` — what other parts ask the log (decision 0032 point 2): `countAuditEntries`, `findAuditEntries`, `findAuditSubjects` with an `AuditFilter` described as data, and `purgeAuditLog` (retention's).
+  - `server/search.ts` — what other parts ask the log (decision 0004 point 20.2): `countAuditEntries`, `findAuditEntries`, `findAuditSubjects` with an `AuditFilter` described as data, and `purgeAuditLog` (retention's).
   - `shared/audit.ts` — `AuditEntry`, `AuditQuery` and `AuditAction` (Zod), exported via `@shadestack/core/schema`;
     the export's `AuditExportQuery` (the screen's filters, days required, at most `AUDIT_EXPORT_MAX_DAYS`),
     `AuditExportFormat`, `ConfirmAuditExportInput`, `AuditExportInput` and `AuditExportFactors`.
-  - Exporting (decision 0046) is the team's service, since it signs in again and emails the admins, which the audit
+  - Exporting (decision 0019 point 12) is the team's service, since it signs in again and emails the admins, which the audit
     part may not use: `shade/features/team/server/audit-export.ts` (`auditExportFactors`, `auditExportPasskeyOptions`,
     `confirmAuditExport`: a five-minute ticket for one session, format and filters; `startAuditExport`: the ticket
     taken, a lease `audit.export` for one at a time, ten a day, the file read twice in one `repeatable read` snapshot,

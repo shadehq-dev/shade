@@ -105,7 +105,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('says a run that met an open breaker waited, without an error (decision 0047 point 8)', async () => {
+  it('says a run that met an open breaker waited, without an error (decision 0019 point 13.8)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const onRun = vi.fn()
@@ -119,7 +119,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('runs each schedule in a span of its own trace, with the schedule and the plugin (decision 0033 point 3)', async () => {
+  it('runs each schedule in a span of its own trace, with the schedule and the plugin (decision 0019 point 11.3)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const recording = recordSpans()
@@ -200,7 +200,7 @@ describe('Scheduler', () => {
     await scheduler.stop()
   })
 
-  it('skips schedules of a core feature that is switched off, and runs them again when it is on (decision 0032 point 5)', async () => {
+  it('skips schedules of a core feature that is switched off, and runs them again when it is on (decision 0004 point 20.5)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const core = vi.fn(async () => {})
@@ -221,7 +221,7 @@ describe('Scheduler', () => {
     }
   })
 
-  it('skips the due times of a feature that is paused too, until it is resumed (decision 0032 point 6)', async () => {
+  it('skips the due times of a feature that is paused too, until it is resumed (decision 0004 point 20.6)', async () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)
     const forms = vi.fn(async () => {})

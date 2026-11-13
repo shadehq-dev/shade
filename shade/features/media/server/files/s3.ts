@@ -4,7 +4,7 @@ import { signS3Request, uriEncode } from './s3-signing.ts'
 import type { FilesDriver } from './types.ts'
 
 export interface S3FilesOptions {
-  /** Who calls, for the bucket's circuit breaker (decision 0047): `media` or `backups`. */
+  /** Who calls, for the bucket's circuit breaker (decision 0019 point 13): `media` or `backups`. */
   owner: 'media' | 'backups'
   bucket: string
   region: string
@@ -100,7 +100,7 @@ export function createS3Requester(options: S3FilesOptions): S3Requester {
     return url
   }
 
-  /** A request through the owner's breaker for the bucket's host, its three attempts counted as one call (decision 0047). */
+  /** A request through the owner's breaker for the bucket's host, its three attempts counted as one call (decision 0019 point 13). */
   function request(method: string, key: string | null, action: string, init: S3RequestInit = {}): Promise<Response> {
     const url = addressOf(key === null ? '' : objectKey(key), init.query)
     return throughBreaker(options.owner, url, () => attempts(url, method, key, action, init), { timeoutMs: (init.timeoutMs ?? TIMEOUT_MS) * ATTEMPTS })

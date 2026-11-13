@@ -54,7 +54,7 @@ export const ApiErrorCode = z.enum([...ErrorCode.options, 'INTERNAL'])
 export type ApiErrorCode = z.infer<typeof ApiErrorCode>
 
 /**
- * A message by key (decision 0029): the admin's translation key (`retention.errors.atLeastDays`, a plugin's under its
+ * A message by key (decision 0004 point 19): the admin's translation key (`retention.errors.atLeastDays`, a plugin's under its
  * own name) and the values it fills in. The English sentence beside it stays for the log and the API's other clients.
  */
 export const MessageParams = z.record(z.string(), z.union([z.string(), z.number()]))
@@ -64,7 +64,7 @@ export const ValidationIssue = z.object({
   /** Dotted path to the offending field, e.g. `content.0.props.title`. Empty for the root. */
   path: z.string(),
   message: z.string(),
-  /** The admin's translation key for `message`, and its values (decision 0029). */
+  /** The admin's translation key for `message`, and its values (decision 0004 point 19). */
   key: z.string().optional(),
   params: MessageParams.optional()
 })
@@ -75,7 +75,7 @@ export const ApiErrorBody = z.object({
   error: z.object({
     code: ApiErrorCode,
     message: z.string(),
-    /** The admin's translation key for `message`, and its values (decision 0029); the admin falls back to `message`. */
+    /** The admin's translation key for `message`, and its values (decision 0004 point 19); the admin falls back to `message`. */
     key: z.string().optional(),
     params: MessageParams.optional(),
     issues: z.array(ValidationIssue).optional()

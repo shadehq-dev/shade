@@ -11,7 +11,7 @@ definePageMeta({ can: 'audit.read' })
  * The audit log (known issue 3.6): who did what and when, newest first, searchable by summary and filterable by
  * person, action, days and where it came from (admin, API, AI, system). A row opens its details: the action, the
  * target and the extra data. Summaries are written by the server in English (decision 25). Admins only (`audit.read`).
- * Export (`audit.export`, decision 0046) takes the filters into a CSV or NDJSON file, after signing in again.
+ * Export (`audit.export`, decision 0019 point 12) takes the filters into a CSV or NDJSON file, after signing in again.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -51,7 +51,7 @@ const { data: actions } = await useFetch<string[]>('/api/audit/actions', { defau
 const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(user => ({ label: user.name, value: user.id }))])
 const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: nameOf(value).label, value })).sort((a, b) => a.label.localeCompare(b.label))])
 const viaItems = computed(() => (['all', 'admin', 'api', 'mcp', 'cli'] as const).map(value => ({ label: t(`audit.via.${value}`), value })))
-// Exporting (decision 0046): the dialog takes the screen's filters as they are now.
+// Exporting (decision 0019 point 12): the dialog takes the screen's filters as they are now.
 const exporting = ref(false)
 const exportFilters = computed(() => ({
   ...(search.value.trim() ? { search: search.value.trim() } : {}),

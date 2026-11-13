@@ -66,7 +66,7 @@ What changed against the old records:
    in their `admin/` part, in both languages. This is separate from content languages
    ([0005](0005-collections-fields-languages-and-media.md)). The admin translates with Nuxt's i18n module
    (`@nuxtjs/i18n`, a dependency of `apps/admin`). The server's error messages reach the admin in English; one that
-   carries a key ([0029](0029-error-messages-by-key.md)) is shown by that admin text, with its values filled in.
+   carries a key ([0004](0004-the-code-and-the-api.md) point 19) is shown by that admin text, with its values filled in.
 2. **Accessibility is a commitment: WCAG 2.1 AA** for what visitors use (blocks and components, the site's live parts,
    visitor flows such as checkout, booking and sign-in) and for SHADE's own admin screens. Pages the team builds are
    checked on publish ([0016](0016-accessibility-blocks-only-wcag-failures.md)); SHADE's own screens and site are

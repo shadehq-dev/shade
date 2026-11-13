@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { scrub } from '../../kernel/scrub.ts'
 
 /*
- * `scrub` (decision 0019 point 2; decision 0033 point 6): what may be personal or secret leaves no log line and no
+ * `scrub` (decision 0019 point 2; decision 0019 point 11.6): what may be personal or secret leaves no log line and no
  * error-log sample. Email addresses in particular in any script, as the instances serve the Dutch and European market
  * (decision 0018). Its other rules are also covered through the logger (`log.test.ts`) and the error log
  * (`fingerprint.test.ts`).

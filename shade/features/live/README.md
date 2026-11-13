@@ -45,7 +45,7 @@ How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: A live route asked for `text/event-stream` answers as usual instead of streaming (`apps/api/src/http/controllers/plugins.ts`), and `sendLiveUpdate` is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: A live route asked for `text/event-stream` answers as usual instead of streaming (`apps/api/src/http/controllers/plugins.ts`), and `sendLiveUpdate` is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
 
 ## Tests
 

@@ -18,7 +18,7 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   (`OUTBOX_RESEND_MS`) is added again in case Redis lost it; a job still in flight holds its dedupe key (renewed on
   every retry and postpone), so that adds nothing.
 - **The consumer** (the kernel's `QueueConsumer`, `kernel/queue/consumer.ts`) claims, runs, retries with backoff,
-  postpones while a breaker is open (decision 0047 point 8) and gives up past the retries. Each try first checks that
+  postpones while a breaker is open (decision 0019 point 13.8) and gives up past the retries. Each try first checks that
   its row still waits (`stillWaiting`): a job taken back, replaced or already finished is skipped. A job is recorded
   finished (`settleJob`: outcome, attempts, last error, data cleared) before it is acked, so one whose record failed
   comes back as its next try. A claim that ran out (the worker died) counts as a try, and a job claimed again past its

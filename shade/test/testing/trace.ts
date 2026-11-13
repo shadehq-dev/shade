@@ -19,7 +19,7 @@ let counter = 0
 const hex = (length: number) => (++counter).toString(16).padStart(length, '0')
 
 /**
- * A trace driver that keeps what it was asked for (decision 0033 point 3), for the kernel's and the services' tests: spans
+ * A trace driver that keeps what it was asked for (decision 0019 point 11.3), for the kernel's and the services' tests: spans
  * with their parents and links, and the active span through the async context, without OpenTelemetry (the API's tests use
  * the real driver). Returns the spans, in the order they started, and `restore`.
  */

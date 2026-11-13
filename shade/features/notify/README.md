@@ -21,7 +21,7 @@ How it works, and its rules: [Notify](https://docs.shadehq.dev/developers/notify
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: The queue `notify.send` carries `feature: 'notify'`, so planned notifications wait in the outbox; a plugin's call into the capability is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: The queue `notify.send` carries `feature: 'notify'`, so planned notifications wait in the outbox; a plugin's call into the capability is refused with NOT_FOUND (`CapabilityDefinition.feature`). Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`.
 
 ## Tests
 

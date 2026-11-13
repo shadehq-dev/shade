@@ -19,7 +19,7 @@ export class ShadeApiError extends Error {
   readonly status: number
   readonly code: ApiErrorCode | undefined
   readonly issues: ValidationIssue[] | undefined
-  /** The message's key (decision 0029), when SHADE sent one: `api.errors.maintenance` in maintenance mode (decision 0002 point 16). */
+  /** The message's key (decision 0004 point 19), when SHADE sent one: `api.errors.maintenance` in maintenance mode (decision 0002 point 16). */
   readonly key: string | undefined
 
   constructor(status: number, message: string, code?: ApiErrorCode, issues?: ValidationIssue[], key?: string) {

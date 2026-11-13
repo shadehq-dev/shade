@@ -5,7 +5,7 @@
  * core entry, the plugin SDK), so the loader knows every feature part before it runs and a manifest type-checks with
  * every part and hook. A feature with a new part or hook adds it here.
  */
-// Which core features exist and which can be switched off (decision 0032).
+// Which core features exist and which can be switched off (decision 0004 point 20).
 import './features.ts'
 import '../features/ai/server/mcp/manifest.ts'
 // The calendars capability (decision 0010 point 8): calendars registers the capability it gives.
@@ -15,7 +15,7 @@ import '../features/data/server/manifest.ts'
 // The email capability (decision 0008): email registers the capability it gives.
 import '../features/email/server/manifest.ts'
 import '../features/entries/server/manifest.ts'
-// Forwarding errors (decision 0033 point 5): errors registers the part a trusted plugin forwards them with.
+// Forwarding errors (decision 0019 point 11.5): errors registers the part a trusted plugin forwards them with.
 import '../features/errors/server/manifest.ts'
 // The capabilities of files, live updates, notify and webhooks (decision 0010 points 20, 21, 24, 25).
 import '../features/files/server/manifest.ts'

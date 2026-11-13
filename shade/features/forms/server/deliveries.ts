@@ -171,7 +171,7 @@ async function runHandler(handler: FormSubmissionHandler, ctx: ServiceContext, s
  * how it went: `delivered`; after a failure `queued` for the next try, or `failed` on the last (`final`), its error then
  * in the error log (`hook`, scope `forms.onSubmission`). A plugin that is off or not loaded receives nothing: a failed
  * try. True when delivered. From the queue (`queued`), a handler that met an outside service's open breaker (decision
- * 0047 point 8) leaves the delivery `queued` with its try not counted, and its error is thrown for the queue to wait;
+ * 0019 point 13.8) leaves the delivery `queued` with its try not counted, and its error is thrown for the queue to wait;
  * otherwise it never throws.
  */
 async function deliver(ctx: ServiceContext, plugin: string, submission: PluginFormSubmission, final: boolean, attempts: number, queued: boolean): Promise<boolean> {

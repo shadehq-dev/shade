@@ -35,7 +35,7 @@ export interface StyleIssue {
   /** `classes.3.rules.0.declarations.color`. */
   path: string
   message: string
-  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  /** The message's translation key (decision 0004 point 19), for the admin; absent for a message with a value in it. */
   key?: string
 }
 

@@ -2,7 +2,7 @@ import type { BreakerOutcome, Breakers, BreakerStatus, BreakerView } from '../po
 import { systemClock, type CoordinationClock } from './leases.ts'
 
 /*
- * The rules of a circuit breaker (decision 0047 point 5), and the `Breakers` port in memory: for tests, and the
+ * The rules of a circuit breaker (decision 0019 point 13.5), and the `Breakers` port in memory: for tests, and the
  * fallback each container keeps when Redis does not answer (point 6). The Redis driver (`apps/api/src/redis/breakers.ts`)
  * runs the same rules in its scripts, with these numbers as arguments; one contract suite holds both to them.
  *
