@@ -127,6 +127,15 @@ describe('the admin slot (decision 0009)', () => {
     expect(() => validatePlugin(badge('/messages/unread-count'))).not.toThrow()
   })
 
+  it('keeps a page’s name from replacing a route of the admin (review P3)', () => {
+    const named = (...names: (string | undefined)[]) => withAdmin({ pages: names.map((name, index) => ({ path: `/plugins/slot-test/p${index}`, file: 'admin/Home.vue', ...(name === undefined ? {} : { name }) })) })
+    for (const name of ['index', 'login', 'settings', 'team', 'other-plugin-page']) {
+      expect(() => validatePlugin(named(name))).toThrow(new RegExp(`its name "${name}" must be "slot-test" or start with "slot-test-"`))
+    }
+    expect(() => validatePlugin(named('slot-test', 'slot-test-edit', undefined))).not.toThrow()
+    expect(() => validatePlugin(named('slot-test-a', 'slot-test-a'))).toThrow(/page name/)
+  })
+
   it('reads the plugin’s admin texts from a folder inside its own', () => {
     for (const locales of ['../other/locales', '/etc/locales', 'admin/../../locales', '..', 'admin\\locales', 'C:/locales']) {
       expect(() => validatePlugin(withAdmin({ locales })), locales).toThrow(/admin\.locales: must be a folder inside the plugin's folder/)

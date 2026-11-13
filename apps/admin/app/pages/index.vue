@@ -14,7 +14,7 @@ useSeoMeta({ title: () => t('app.dashboard.title') })
  * arranges a draft of it: Save keeps it as theirs, Save as default for everyone (admins) as the instance's, and Reset
  * brings back the default.
  */
-const { data: layout, refresh } = await useFetch<DashboardLayoutView>('/api/dashboard/layout', { key: 'dashboard:layout' })
+const { data: layout, error: layoutError, refresh } = await useFetch<DashboardLayoutView>('/api/dashboard/layout', { key: 'dashboard:layout' })
 const { modules, byId, builtIn, resolve } = useDashboardModules()
 const current = computed<DashboardModule[]>(() => (layout.value && layout.value.source !== 'built-in' ? layout.value.modules : builtIn.value))
 const items = computed(() => resolve(current.value))
@@ -27,6 +27,8 @@ const busy = ref(false)
 const mayDefault = computed(() => can('settings.update'))
 
 function customize() {
+  // Not while the layout did not load: the built-in one shown instead would be saved over the editor's own.
+  if (!layout.value) return
   // Only the modules this editor has: one of a plugin that is off is left out of the draft, and kept when saving.
   draft.value = structuredClone(toRaw(current.value))
   customizing.value = true
@@ -108,6 +110,7 @@ async function reset() {
             color="neutral"
             variant="outline"
             icon="i-lucide-layout-dashboard"
+            :disabled="!layout"
             :label="t('app.dashboard.customize.open')"
             data-testid="dashboard-customize"
             @click="customize"
@@ -117,7 +120,10 @@ async function reset() {
     </template>
 
     <template #body>
-      <AdminPage width="wide">
+      <AdminPage v-if="layoutError && !layout" width="wide">
+        <ListError :error="layoutError" @retry="refresh()" />
+      </AdminPage>
+      <AdminPage v-else width="wide">
         <template v-if="customizing">
           <p class="text-sm text-muted">
             {{ t('app.dashboard.customize.intro') }}

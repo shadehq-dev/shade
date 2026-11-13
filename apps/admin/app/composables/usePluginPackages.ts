@@ -44,6 +44,8 @@ export function usePluginPackages() {
         document.head.append(link)
       }
       for (const page of pkg.pages) {
+        // A name the router knows is a route of the admin's own (or an earlier page): adding it would replace that route.
+        if (router.hasRoute(page.name)) continue
         // `meta.plugin`: not found while the plugin is off, like SHADE's own plugins' pages (auth.global.ts). A
         // full-screen page has its own layout (layouts/full-screen.vue).
         router.addRoute({

@@ -23,7 +23,7 @@ export function useMaintenance() {
    */
   async function load(): Promise<void> {
     try {
-      state.value = await $fetch<MaintenanceInfo>('/api/maintenance')
+      state.value = await $fetch<MaintenanceInfo>('/api/maintenance', { headers: BACKGROUND_REQUEST })
       closed.value = null
     } catch (error) {
       const refused = maintenanceRefusalOf(error)

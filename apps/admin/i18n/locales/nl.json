@@ -362,6 +362,12 @@
         "reset": "Opnieuw proberen"
       }
     },
+    "session": {
+      "endedTitle": "Je sessie is afgelopen",
+      "endedDescription": "Je wijzigingen staan nog op dit scherm. Log opnieuw in via een nieuw tabblad, kom dan terug en sla op.",
+      "signInAgain": "Opnieuw inloggen",
+      "signOutFailed": "Uitloggen is niet gelukt. Je bent nog ingelogd."
+    },
     "maintenance": {
       "title": "Onderhoudsmodus staat aan",
       "since": "Sinds {when}, door {who}.",

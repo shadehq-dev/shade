@@ -85,7 +85,7 @@ const { settings: settingsSections } = usePluginParts()
 const badges = ref<Record<string, number>>({})
 async function loadBadges() {
   const entries = [...coreNav.value, ...pluginSidebar.value].filter(entry => entry.badge && (!entry.requires || can(entry.requires as Action)))
-  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!).then(body => body.count, () => 0)))
+  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!, { headers: BACKGROUND_REQUEST }).then(body => body.count, () => 0)))
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
 }
 onMounted(() => void loadBadges())
@@ -308,6 +308,8 @@ const groups = computed<CommandPaletteGroup[]>(() => [
     <BackgroundWorkAlert />
     <!-- Maintenance mode is on (decision 0002 point 16): said to admins on every screen, with the switch. -->
     <MaintenanceBanner />
+    <!-- The session ended while a screen was open (review P3): said with the draft kept. -->
+    <SessionEndedBanner />
     <!-- A usage limit at 80% or 100% (decision 0002 point 17): said to those who may read the settings. -->
     <LimitsBanner />
 
