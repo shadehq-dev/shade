@@ -143,7 +143,24 @@ describe('evaluate: every operator', () => {
     expect(run(`${a} == '2026-10-18T14:30'`)).toBe(true)
     // Days and other texts are compared character by character.
     expect(run('\'2026-10-18\' == \'2026-10-18\'')).toBe(true)
-    expect(run('\'2026-10-18\' == \'2026-10-18T00:00Z\'')).toBe(false)
+    // A day is a date too: next to a date with a time it is its midnight UTC.
+    expect(run('\'2026-10-18\' == \'2026-10-18T00:00Z\'')).toBe(true)
+  })
+
+  it('compares a day with a date with a time by moment, a day being its midnight UTC', () => {
+    // 23:30 at -05:00 on the 18th is 04:30Z on the 19th: after the midnight that starts the 19th.
+    expect(run('\'2026-10-18T23:30-05:00\' < \'2026-10-19\'')).toBe(false)
+    expect(run('\'2026-10-18T23:30-05:00\' > \'2026-10-19\'')).toBe(true)
+    expect(run('\'2026-10-19\' < \'2026-10-18T23:30-05:00\'')).toBe(true)
+    expect(run('\'2026-10-19\' <= \'2026-10-19T00:00+00:00\'')).toBe(true)
+    expect(run('\'2026-10-19\' >= \'2026-10-19T00:00+00:00\'')).toBe(true)
+    expect(run('\'2026-10-19\' == \'2026-10-19T02:00+02:00\'')).toBe(true)
+    expect(run('\'2026-10-19\' != \'2026-10-19T02:00+02:00\'')).toBe(false)
+    expect(run('\'2026-10-19T01:00Z\' == \'2026-10-19\'')).toBe(false)
+    // Two days still compare as text, which is the same order.
+    expect(run('\'2026-10-18\' < \'2026-10-19\'')).toBe(true)
+    // Not a real day is still an error.
+    expect(fails('\'2026-02-30\' < \'2026-10-19T00:00Z\'')).toMatch(/^type@: < compares dates/)
   })
 
   it('&& || ! take on/off values only, and && and || stop early', () => {
@@ -342,6 +359,13 @@ describe('evaluate: every function', () => {
     expect(fails('long + long', nl, scope)).toMatch(/^range@: \+ gives a text longer than 100000 characters/)
     expect(fails('replace(long, \'x\', \'yy\')', nl, scope)).toMatch(/^range@/)
     expect(fails('join(list)', nl, { list: [scope.long, scope.long] })).toMatch(/^range@/)
+    // Checked before the text is built: a million characters with a thousand-character replacement is a billion.
+    const huge = { text: 'a'.repeat(1_000_000), by: 'b'.repeat(1000), list: Array.from({ length: 5000 }, () => 'c'.repeat(1000)) }
+    expect(fails('replace(text, \'a\', by)', nl, huge)).toMatch(/^range@: replace gives a text longer than 100000 characters/)
+    expect(fails('join(list, by)', nl, huge)).toMatch(/^range@: join gives a text longer than 100000 characters/)
+    expect(fails('join(list)', nl, { list: Array.from({ length: 60_000 }, () => '') })).toMatch(/^range@: join gives a text longer than 100000 characters/)
+    expect(run('replace(\'a.b\', \'.\', \'--\')')).toBe('a--b')
+    expect(run('join(list, \'-\')', nl, { list: ['x', 'y'] })).toBe('x-y')
     // A case can take more characters than the text had: 60,000 ß are 120,000 characters in uppercase.
     expect(fails('upper(sharp)', nl, { sharp: 'ß'.repeat(60_000) })).toMatch(/^range@: upper gives a text longer than 100000 characters/)
     expect(fails('lower(dotted)', en, { dotted: 'İ'.repeat(60_000) })).toMatch(/^range@: lower gives a text longer than 100000 characters/)

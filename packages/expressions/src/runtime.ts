@@ -1,5 +1,5 @@
 import { LIMITS } from './ast.ts'
-import { ISO_DATE_TIME, readMoment } from './dates.ts'
+import { ISO_DATE, ISO_DATE_TIME, readDay, readMoment } from './dates.ts'
 import { ExpressionError } from './errors.ts'
 import { findFunction, type RunContext } from './functions.ts'
 import { LINK_SCHEMES, NEVER_SCHEMES, SCHEME_NAME, urlProblem } from './urls.ts'
@@ -62,16 +62,28 @@ function scalar(value: unknown, operator: string): string | number | boolean | n
   throw new ExpressionError('type', `${operator} compares text, numbers, dates or on/off values, not ${kindOf(value)}`)
 }
 
+/** What a text names as a number of milliseconds: a moment, or a day as its midnight UTC. Null when it names neither. */
+function when(text: string): number | null | undefined {
+  if (ISO_DATE_TIME.test(text)) return readMoment(text)
+  if (ISO_DATE.test(text)) return readDay(text)
+  return undefined
+}
+
 /**
- * Two texts that both look like dates with a time, as their moments (`2026-10-18T10:00+02:00` is
- * `2026-10-18T08:00Z`), or null when they don't both look like one. One that looks like it but isn't a real moment
- * (a month 13, a 99:99) is an error, never compared some other way.
+ * Two texts as their moments when at least one looks like a date with a time and both look like a date (a day is
+ * its midnight UTC; `2026-10-18T10:00+02:00` is `2026-10-18T08:00Z`), or null otherwise: two days compare as text,
+ * which is the same order. One that looks like a date but isn't a real one (a month 13, a 99:99) is an error, never
+ * compared some other way.
  */
 function moments(a: string, b: string, operator: string): [number, number] | null {
-  if (!ISO_DATE_TIME.test(a) || !ISO_DATE_TIME.test(b)) return null
-  const x = readMoment(a)
-  const y = readMoment(b)
-  if (x === null || y === null) throw new ExpressionError('type', `${operator} compares dates with a time, and "${(x === null ? a : b).slice(0, 40)}" is not a real date and time`)
+  if (!ISO_DATE_TIME.test(a) && !ISO_DATE_TIME.test(b)) return null
+  const x = when(a)
+  const y = when(b)
+  if (x === undefined || y === undefined) return null
+  if (x === null || y === null) {
+    const bad = x === null ? a : b
+    throw new ExpressionError('type', `${operator} compares dates with a time, and "${bad.slice(0, 40)}" is not a real date${ISO_DATE_TIME.test(bad) ? ' and time' : ''}`)
+  }
   return [x, y]
 }
 
