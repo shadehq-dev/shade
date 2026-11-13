@@ -21,6 +21,8 @@
  *   and finishes the others; `pause(false)` lets the held ones go on.
  * - **Breakpoints**: an interaction scoped to some widths plays only there, and stops (its animations cancelled, the
  *   element back to its styles) when the page leaves them.
+ * - `rebind()` binds what an island put on the page since the start and lets go of what it removed; the rest goes on as
+ *   it is (an entrance that played stays where it ended, the pause holds).
  * - `stop()` removes every listener and observer and cancels every animation. What fails while starting is reported
  *   and leaves nothing bound; an animation the browser refuses is reported, never thrown from a listener.
  *
@@ -99,6 +101,12 @@ export interface InteractionsRuntime {
   stop: () => void
   /** The pause control: `true` holds endless animations (and those to come) and finishes the others; `false` resumes. */
   pause: (paused: boolean) => void
+  /**
+   * Binds what an island put on the page since the runtime started (the triggers and targets of its next view) and
+   * lets go of what it removed. The rest of the page goes on as it is: an entrance that played doesn't play again, and
+   * the pause holds.
+   */
+  rebind: () => void
 }
 
 const REDUCED_QUERY = '(prefers-reduced-motion: reduce)'
@@ -193,6 +201,13 @@ interface Prepared {
   runs: Map<Element | null, Run>
 }
 
+/** An animation a run is about to create. */
+interface PlannedAnimation {
+  element: Element
+  frames: Keyframe[]
+  timing: KeyframeAnimationOptions
+}
+
 /** The animations of one interaction from one element, kept together so they play, reverse and seek as one. */
 class Run {
   animations: Animation[] = []
@@ -240,14 +255,45 @@ class Run {
     this.cancel()
     this.built = true
     this.taken = false
-    const reduced = this.host.matchMedia(REDUCED_QUERY).matches
-    const mode = this.item.page.reducedMotion
-    this.reduced = reduced
+    this.reduced = this.host.matchMedia(REDUCED_QUERY).matches
     // Under reduced motion nothing animates over time: what is kept goes straight to the end state.
-    this.atOnce = reduced
-    if (reduced && (mode === 'skip' || this.item.endless)) return false
-    const movement = !reduced || mode === 'end'
-    const planned: { element: Element, frames: Keyframe[], timing: KeyframeAnimationOptions }[] = []
+    this.atOnce = this.reduced
+    if (this.skipped()) return false
+    const planned = this.plan(() => true)
+    this.animated = new Set(planned.map(({ element }) => element))
+    // Another run of this interaction on the same elements (repeated trigger elements whose targets are the page's
+    // one title, a play from an element whose targets were the page's) gives those elements up, and keeps the rest
+    // and its place: animations never pile up on an element, and two runs never take an element back and forth on
+    // every scroll frame (only playing a run again, never seeking it, takes its elements back).
+    for (const other of new Set(this.item.runs.values())) if (other !== this) other.giveUp(this.animated)
+    return this.animate(planned, paused)
+  }
+
+  /**
+   * Lets go of its elements gone from the page and animates, from their start, the elements of its targets that came
+   * since it was built (an island that rendered again); the others go on where they are.
+   */
+  extend(): void {
+    if (!this.built) return
+    this.forget(element => !element.isConnected)
+    if (this.skipped()) return
+    const planned = this.plan(element => !this.animated.has(element))
+    if (!planned.length) return
+    const added = new Set(planned.map(({ element }) => element))
+    for (const other of new Set(this.item.runs.values())) if (other !== this) other.giveUp(added)
+    this.animated = new Set([...this.animated, ...added])
+    this.animate(planned, false)
+  }
+
+  /** Reduced motion leaves nothing of it to animate. */
+  private skipped(): boolean {
+    return this.reduced && (this.item.page.reducedMotion === 'skip' || this.item.endless)
+  }
+
+  /** The animations to create, for the elements of its targets that `wanted` takes. */
+  private plan(wanted: (element: Element) => boolean): PlannedAnimation[] {
+    const movement = !this.reduced || this.item.page.reducedMotion === 'end'
+    const planned: PlannedAnimation[] = []
     for (const step of this.item.page.steps) {
       const frames = stepFrames(step, movement)
       if (!frames.length) continue
@@ -264,14 +310,16 @@ class Run {
             direction: step.direction,
             fill: 'both'
           }
-      for (const node of step.targets) for (const element of this.find(node)) planned.push({ element, frames, timing })
+      for (const node of step.targets) for (const element of this.find(node)) if (wanted(element)) planned.push({ element, frames, timing })
     }
-    this.animated = new Set(planned.map(({ element }) => element))
-    // Another run of this interaction on the same elements (repeated trigger elements whose targets are the page's
-    // one title, a play from an element whose targets were the page's) gives those elements up, and keeps the rest
-    // and its place: animations never pile up on an element, and two runs never take an element back and forth on
-    // every scroll frame (only playing a run again, never seeking it, takes its elements back).
-    for (const other of new Set(this.item.runs.values())) if (other !== this) other.giveUp(this.animated)
+    return planned
+  }
+
+  /**
+   * Creates the planned animations, paused or playing; false when the browser refused one, which is reported, never
+   * thrown (this runs in event listeners), and leaves the run with none.
+   */
+  private animate(planned: readonly PlannedAnimation[], paused: boolean): boolean {
     try {
       for (const { element, frames, timing } of planned) {
         const animation = element.animate(frames, timing)
@@ -371,11 +419,17 @@ class Run {
   /** Cancels its animations of `elements`, which another run animates now, keeping the others as they are. */
   giveUp(elements: ReadonlySet<Element>): void {
     if (![...this.animated].some(element => elements.has(element))) return
+    this.forget(element => elements.has(element))
+    this.taken = true
+  }
+
+  /** Cancels its animations of the elements `which` picks, keeping the others as they are. */
+  private forget(which: (element: Element) => boolean): void {
     const animations: Animation[] = []
     const kept: Element[] = []
     this.animations.forEach((animation, index) => {
       const element = this.elements[index]!
-      if (elements.has(element)) {
+      if (which(element)) {
         animation.cancel()
       } else {
         animations.push(animation)
@@ -385,7 +439,6 @@ class Run {
     this.animations = animations
     this.elements = kept
     this.animated = new Set(kept)
-    this.taken = true
   }
 
   finished(): Promise<void> {
@@ -414,7 +467,7 @@ function browserHost(): InteractionHost | null {
   }
 }
 
-const INERT: InteractionsRuntime = { play: async () => undefined, stop: () => undefined, pause: () => undefined }
+const INERT: InteractionsRuntime = { play: async () => undefined, stop: () => undefined, pause: () => undefined, rebind: () => undefined }
 
 /**
  * Starts the page's interactions (`input`: the parsed JSON `page.ts` wrote). Outside a browser, when the JSON can't
@@ -434,11 +487,14 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
     return INERT
   }
 
-  const cleanups: (() => void)[] = []
-  const listen = (target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>, type: string, listener: (event: Event) => void, options?: AddEventListenerOptions) => {
+  type Target = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>
+  /** What removes each listener and observer, with what it listens to (`rebind` lets go of elements gone from the page). */
+  const cleanups: { target?: Target, cleanup: () => void }[] = []
+  const listen = (target: Target, type: string, listener: (event: Event) => void, options?: AddEventListenerOptions) => {
     target.addEventListener(type, listener, options)
-    cleanups.push(() => target.removeEventListener(type, listener))
+    cleanups.push({ target, cleanup: () => target.removeEventListener(type, listener) })
   }
+  const gone = (target: Target | undefined) => target !== undefined && 'isConnected' in target && target.isConnected === false
   const items: Prepared[] = []
   const motion: Motion = { paused: host.motionPaused?.() === true, held: new Set() }
   const inScope = (item: Prepared) => !item.scope || item.scope.matches()
@@ -493,10 +549,18 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
     }
   }
 
-  const bind = (item: Prepared) => {
+  /**
+   * Binds an interaction's trigger, and gives what binds it again after an island rendered: the trigger elements and
+   * the `load` targets it put on the page, letting go of those it removed.
+   */
+  const bind = (item: Prepared): (() => void) => {
     const trigger = item.page.trigger
     let observer: IntersectionObserverLike | null = null
     let observed: Element[] = []
+    /** The trigger elements' node, and what binds one of its elements. */
+    let node: string | undefined
+    let each: ((element: Element) => void) | undefined
+    const bound = new WeakSet<Element>()
     switch (trigger.on) {
       case 'load':
         if (inScope(item)) runOf(item, null).forward()
@@ -504,7 +568,8 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
       case 'action':
         break
       case 'hover':
-        for (const element of triggers(item, trigger.node)) {
+        node = trigger.node
+        each = (element) => {
           let pointer = false
           let focus = false
           let active = false
@@ -537,10 +602,11 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
         }
         break
       case 'click':
-        for (const element of triggers(item, trigger.node)) {
+        node = trigger.node
+        each = (element) => {
           if (!takesClicks(element)) {
             host.onError(new InteractionError('not-interactive', `Interaction ${item.page.id}: a click only plays on a button, a link, a summary or a button-like input, not on <${element.tagName.toLowerCase()}>`))
-            continue
+            return
           }
           // A browser clicks buttons, links and summaries from the keyboard too, so `click` is all it takes.
           listen(element, 'click', () => {
@@ -591,6 +657,10 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
         onScrollChecks.push(() => {
           const screen = host.window.innerHeight
           for (const element of [...near]) {
+            if (!element.isConnected) {
+              near.delete(element)
+              continue
+            }
             const box = element.getBoundingClientRect()
             if (box.height <= 0) {
               // An element with no height has no part to see: as the observer does, it is wholly in view while its
@@ -603,16 +673,29 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
             judge(element, visible > 0, enough(visible, box.height, visible / box.height, screen))
           }
         })
-        observed = triggers(item, trigger.node)
-        for (const element of observed) current.observe(element)
-        cleanups.push(() => current.disconnect())
+        node = trigger.node
+        each = (element) => {
+          observed.push(element)
+          current.observe(element)
+        }
+        cleanups.push({ cleanup: () => current.disconnect() })
         break
       }
       case 'scrollProgress':
         if (trigger.node === undefined) scrolled.push({ item, element: null })
-        else for (const element of triggers(item, trigger.node)) scrolled.push({ item, element })
+        node = trigger.node
+        each = element => scrolled.push({ item, element })
         break
     }
+    const attach = () => {
+      if (node === undefined || !each) return
+      for (const element of triggers(item, node)) {
+        if (bound.has(element)) continue
+        bound.add(element)
+        each(element)
+      }
+    }
+    attach()
     if (item.scope || item.endless) {
       const onChange = () => {
         if (!inScope(item) || (item.endless && host.matchMedia(REDUCED_QUERY).matches)) {
@@ -633,6 +716,32 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
       // Reduced motion turned on stops an endless one; turned off starts it as its trigger says.
       if (item.endless) listen(host.matchMedia(REDUCED_QUERY) as unknown as EventTarget, 'change', onChange)
     }
+    return () => {
+      if (trigger.on === 'load' && inScope(item)) item.runs.get(null)?.extend()
+      observed = observed.filter((element) => {
+        if (element.isConnected) return true
+        observer?.unobserve(element)
+        return false
+      })
+      for (let index = scrolled.length - 1; index >= 0; index--) {
+        const { item: other, element } = scrolled[index]!
+        if (other === item && element && !element.isConnected) scrolled.splice(index, 1)
+      }
+      attach()
+    }
+  }
+
+  const rebinds: (() => void)[] = []
+  let scrolling = false
+  /** Follows the page's scroll once something looks at it, and looks at where everything is now. */
+  const followScroll = () => {
+    if (!scrolled.length && !onScrollChecks.length) return
+    if (!scrolling) {
+      scrolling = true
+      listen(host.window as unknown as EventTarget, 'scroll', onScroll, { passive: true })
+      listen(host.window as unknown as EventTarget, 'resize', onScroll, { passive: true })
+    }
+    updateScroll()
   }
 
   let stopped = false
@@ -641,7 +750,7 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
     stopped = true
     if (frame !== null) host.cancelAnimationFrame(frame)
     frame = null
-    for (const cleanup of cleanups.splice(0)) cleanup()
+    for (const { cleanup } of cleanups.splice(0)) cleanup()
     for (const item of items) cancelRuns(item)
   }
 
@@ -656,12 +765,8 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
       }
       items.push({ page: interaction, total, endless, motion, scope: interaction.bands ? scopeOf(host, interaction.bands) : null, runs: new Map() })
     }
-    for (const item of items) bind(item)
-    if (scrolled.length || onScrollChecks.length) {
-      listen(host.window as unknown as EventTarget, 'scroll', onScroll, { passive: true })
-      listen(host.window as unknown as EventTarget, 'resize', onScroll, { passive: true })
-      updateScroll()
-    }
+    for (const item of items) rebinds.push(bind(item))
+    followScroll()
   } catch (error) {
     // Nothing is left half bound without a runtime to stop it.
     stop()
@@ -685,6 +790,17 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
       return run.finished()
     },
     stop,
+    rebind() {
+      if (stopped) return
+      for (let index = cleanups.length - 1; index >= 0; index--) {
+        const { target, cleanup } = cleanups[index]!
+        if (!gone(target)) continue
+        cleanup()
+        cleanups.splice(index, 1)
+      }
+      for (const rebind of rebinds) rebind()
+      followScroll()
+    },
     pause(paused) {
       if (stopped || paused === motion.paused) return
       motion.paused = paused
@@ -731,16 +847,16 @@ export interface BootOptions {
 /**
  * A page's interactions running in the browser, the same with every framework (review rendering 4): started once the
  * islands are mounted, playing what an island's `playInteraction` asks for (the `shade:interaction` event, with its tree
- * and the element whose action ran), and started again, once per frame, when an island replaces an element it
- * animates. Returns what stops it all. Astro's `ShadeInteractions` and the other frameworks' `ShadeTree` call it.
+ * and the element whose action ran), and binding, once per frame, what an island put where marked elements were
+ * (`rebind`), the rest of the page going on as it is. Returns what stops it all. Astro's `ShadeInteractions` and the
+ * other frameworks' `ShadeTree` call it.
  */
 export function bootPageInteractions(options: BootOptions = {}): () => void {
   if (typeof document === 'undefined') return () => undefined
   let runtime: InteractionsRuntime | null = null
-  let restart = 0
+  let rebind = 0
   let stopped = false
   const start = () => {
-    runtime?.stop()
     runtime = options.interactions === undefined ? startPageInteractions() : startInteractions(options.interactions)
   }
 
@@ -759,14 +875,14 @@ export function bootPageInteractions(options: BootOptions = {}): () => void {
   const motion = (event: Event) => runtime?.pause((event as CustomEvent<{ paused?: unknown }>).detail?.paused === true)
   document.addEventListener(MOTION_EVENT, motion)
 
-  // An island that replaced an animated element: the runtime starts again on the new one, once per frame.
-  const replacedAnimated = (records: MutationRecord[]) => records.some(record => [...record.removedNodes].some(node =>
-    node instanceof Element && (node.hasAttribute(INTERACTION_ATTRIBUTE) || node.querySelector(`[${INTERACTION_ATTRIBUTE}]`) !== null)))
+  // An island that removed or added marked elements: the runtime binds the new ones and lets the old go, once per frame.
+  const marked = (nodes: NodeList) => [...nodes].some(node =>
+    node instanceof Element && (node.hasAttribute(INTERACTION_ATTRIBUTE) || node.querySelector(`[${INTERACTION_ATTRIBUTE}]`) !== null))
   const observer = new MutationObserver((records) => {
-    if (!replacedAnimated(records) || restart) return
-    restart = requestAnimationFrame(() => {
-      restart = 0
-      start()
+    if (!records.some(record => marked(record.removedNodes) || marked(record.addedNodes)) || rebind) return
+    rebind = requestAnimationFrame(() => {
+      rebind = 0
+      runtime?.rebind()
     })
   })
   observer.observe(document.body, { childList: true, subtree: true })
@@ -779,7 +895,7 @@ export function bootPageInteractions(options: BootOptions = {}): () => void {
     document.removeEventListener('shade:interaction', play)
     document.removeEventListener(MOTION_EVENT, motion)
     observer.disconnect()
-    if (restart) cancelAnimationFrame(restart)
+    if (rebind) cancelAnimationFrame(rebind)
     runtime?.stop()
     runtime = null
   }

@@ -723,11 +723,16 @@ describe('bootPageInteractions: the same start in every framework', () => {
     const islandAction = (detail: Record<string, unknown>) => fakeDocument.dispatchEvent(new CustomEvent('shade:interaction', { detail }))
     /** An island replacing `element` in its next view. */
     const replaced = (element: FakeElement) => {
-      for (const observer of observed) observer.callback([{ removedNodes: [element] } as unknown as MutationRecord])
+      for (const observer of observed) observer.callback([{ removedNodes: [element], addedNodes: [] } as unknown as MutationRecord])
+    }
+    /** An island's next view putting `next` where `element` was. */
+    const replace = (element: FakeElement, next: FakeElement) => {
+      element.replaceWith(next)
+      for (const observer of observed) observer.callback([{ removedNodes: [element], addedNodes: [next] } as unknown as MutationRecord])
     }
     /** A press of the pause control. */
     const pressPause = (paused: boolean) => fakeDocument.dispatchEvent(new CustomEvent(MOTION_EVENT, { detail: { paused } }))
-    return { ...page, islandAction, replaced, pressPause, observers: observed }
+    return { ...page, islandAction, replaced, replace, pressPause, observers: observed }
   }
 
   const zoom = () => pageOf(
@@ -769,7 +774,7 @@ describe('bootPageInteractions: the same start in every framework', () => {
     stop()
   })
 
-  it('starts again, once per frame, when an island replaces an element it animates, and stops everything', async () => {
+  it('binds again, once per frame, what an island put where an animated element was, and stops everything', async () => {
     const page = bootedPage()
     const stop = bootPageInteractions({ interactions: zoom() })
     await Promise.resolve()
@@ -778,22 +783,98 @@ describe('bootPageInteractions: the same start in every framework', () => {
 
     page.replaced(node('p', null))
     expect(page.pendingFrames()).toBe(0)
-    page.replaced(page.title)
-    page.replaced(page.title)
+    const title = node('h1', 'page-1:title')
+    page.replace(page.title, title)
+    page.replaced(title)
     expect(page.pendingFrames()).toBe(1)
     page.frame()
-    expect(page.title.animations).toHaveLength(2)
-    expect(page.title.animations[0]!.playState).toBe('idle')
+    // The island's title gets its entrance; the one it replaced is let go.
+    expect(states(title)).toEqual(['running'])
+    expect(states(page.title)).toEqual(['idle'])
 
     // The pause control's press reaches the runtime.
     page.pressPause(true)
-    expect(states(page.title).at(-1)).toBe('finished')
+    expect(states(title)).toEqual(['finished'])
 
     stop()
     expect(page.observers.every(observer => observer.disconnected)).toBe(true)
-    expect(states(page.title)).toEqual(['idle', 'idle'])
+    expect(states(title)).toEqual(['idle'])
     page.islandAction({ interaction: 'zoom', tree: 'page-1', from: page.cards[0]!.more })
     expect(page.cards.flatMap(card => card.image.animations)).toHaveLength(0)
+  })
+
+  /** `bootedPage` with a pause control, booted with `interactions` and run to its first frame. */
+  async function booted(interactions: PageInteractions) {
+    const page = bootedPage()
+    page.body.append(node('shade-pause-motion', null))
+    const stop = bootPageInteractions({ interactions })
+    await Promise.resolve()
+    page.frame()
+    return { ...page, stop }
+  }
+
+  it('animates only what an island put on the page, never the load entrance of the rest again', async () => {
+    const page = await booted(pageOf(
+      interaction({ id: 'intro', trigger: { on: 'load' }, targets: ['title', 'cardImage'], steps: [step({ targets: ['title', 'cardImage'] })] }),
+      interaction({ id: 'lift', trigger: { on: 'hover', node: 'card' }, targets: ['cardImage'], steps: [step({ targets: ['cardImage'] })] })
+    ))
+    expect(states(page.title)).toEqual(['running'])
+    const [first, second] = page.cards
+    const image = node('div', 'page-1:cardImage')
+    page.replace(first!.image, image)
+    page.frame()
+    // The title plays on as it was: no second entrance, nothing asked of its animation.
+    expect(states(page.title)).toEqual(['running'])
+    expect(last(page.title).calls).toEqual([])
+    expect(states(second!.image)).toEqual(['running'])
+    // The island's new image gets its entrance.
+    expect(states(image)).toEqual(['running'])
+    // A new card is hovered like the others.
+    const card = node('article', 'page-1:card')
+    const cardImage = node('div', 'page-1:cardImage')
+    card.append(node('button', 'page-1:more'), cardImage)
+    page.replace(first!.card, card)
+    page.frame()
+    card.dispatchEvent(event('pointerenter'))
+    expect(cardImage.animations.length).toBeGreaterThan(0)
+    expect(last(cardImage).playState).toBe('running')
+    expect(states(page.title)).toEqual(['running'])
+    page.stop()
+  })
+
+  it('keeps an entrance that played once in view where it ended, after the visitor scrolled past it', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver)
+    const page = await booted(pageOf(interaction({ id: 'reveal', trigger: { on: 'inView', node: 'panel', threshold: 0.5, once: true }, targets: ['panel'], steps: [step({ targets: ['panel'] })] })))
+    const [reveal] = FakeObserver.made
+    reveal!.report(page.panel, 1)
+    expect(states(page.panel)).toEqual(['running'])
+    page.replace(page.cards[0]!.image, node('div', 'page-1:cardImage'))
+    page.frame()
+    // Above the screen now: every observer reports it out of view. It stays where its entrance ended.
+    for (const observer of FakeObserver.made) {
+      observer.observe(page.panel)
+      observer.report(page.panel, 0)
+    }
+    expect(states(page.panel)).toEqual(['running'])
+    page.stop()
+  })
+
+  it('keeps endless motion paused on this page when the pause control could not keep the choice', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => {
+      throw new Error('storage refused')
+    } })
+    const page = await booted(pageOf(interaction({
+      id: 'spin',
+      targets: ['box'],
+      steps: [step({ targets: ['box'], duration: 1000, easing: 'linear', iterations: 'infinite', keyframes: [{ rotate: [0, 'turn'] }, { rotate: [1, 'turn'] }] })]
+    })))
+    expect(states(page.box)).toEqual(['running'])
+    page.pressPause(true)
+    expect(states(page.box)).toEqual(['paused'])
+    page.replace(page.cards[0]!.image, node('div', 'page-1:cardImage'))
+    page.frame()
+    expect(states(page.box).filter(state => state !== 'idle')).toEqual(['paused'])
+    page.stop()
   })
 })
 

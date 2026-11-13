@@ -127,4 +127,21 @@ describe('shadeMetadata, ShadeJsonLd and shadeNoStore', () => {
     await shadeNoStore({ personal: true })
     expect(connection).toHaveBeenCalledOnce()
   })
+
+  it('warns once when it renders a page that is the visitor\'s own that shadeNoStore never saw', async () => {
+    // Told once per process: a fresh module, which no earlier test told it yet.
+    vi.resetModules()
+    const { ShadeTree, shadeNoStore } = await import('../src/tree.tsx')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const kept = { nodes: [], personal: true }
+    await shadeNoStore(kept)
+    renderToStaticMarkup(<ShadeTree result={kept} />)
+    renderToStaticMarkup(<ShadeTree result={{ nodes: [] }} />)
+    expect(warn).not.toHaveBeenCalled()
+    renderToStaticMarkup(<ShadeTree result={{ nodes: [], personal: true }} />)
+    renderToStaticMarkup(<ShadeTree result={{ nodes: [], personal: true }} />)
+    expect(warn).toHaveBeenCalledOnce()
+    expect(warn.mock.calls[0]![0]).toMatch(/await shadeNoStore\(result\)/)
+    warn.mockRestore()
+  })
 })

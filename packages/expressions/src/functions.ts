@@ -203,7 +203,8 @@ const FUNCTION_LIST: ExpressionFunction[] = [
       const options: Intl.DateTimeFormatOptions = style === 'time'
         ? { timeStyle: 'short', timeZone }
         : style === 'datetime' ? { dateStyle: 'medium', ...(time ? { timeStyle: 'short' } : {}), timeZone } : { dateStyle: style as 'short', timeZone }
-      return context.formatter(`date:${style}:${timeZone}`, () => new Intl.DateTimeFormat(context.locale, options)).format(date)
+      // Whether the value has a time is in the key: in UTC a day and a date-time share a zone, not a format.
+      return context.formatter(`date:${style}:${time ? 'time' : 'day'}:${timeZone}`, () => new Intl.DateTimeFormat(context.locale, options)).format(date)
     }
   }),
   simple({

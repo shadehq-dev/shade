@@ -92,6 +92,15 @@ export class FakeElement extends EventTarget {
     return this
   }
 
+  /** Puts `next` where this element was, as an island's next view does. */
+  replaceWith(next: FakeElement): void {
+    const parent = this.parentElement
+    if (!parent) throw new Error('The fake DOM replaces only an element that has a parent')
+    parent.children[parent.children.indexOf(this)] = next
+    next.parentElement = parent
+    this.parentElement = null
+  }
+
   /** In the page: under the `<html>` of `fakePage()`. */
   get isConnected(): boolean {
     return this.parentElement ? this.parentElement.isConnected : this.tagName === 'HTML'
