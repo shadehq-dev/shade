@@ -9,9 +9,9 @@
 #
 # Debian slim, not Alpine: workerd, the sandbox for untrusted plugins (decision 0007), needs glibc.
 # The base is pinned to a digest, so every build of a version is the same image (decision 0002); to take Node's
-# patches, look up the tag's digest (`docker buildx imagetools inspect node:26-bookworm-slim`) and update both lines.
+# patches, look up the tag's digest (`docker buildx imagetools inspect node:26-trixie-slim`) and update both lines.
 
-FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS build
+FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build
 WORKDIR /repo
 COPY . .
 # Node 26's image has no corepack: pnpm comes from npm, at the version in package.json's `packageManager`.
@@ -29,9 +29,9 @@ RUN pnpm --filter @shadestack/admin build \
  && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
  && (cd /out/app && npm install --omit=dev --no-audit --no-fund)
 
-FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS runtime
+FROM node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS runtime
 # The PostgreSQL client tools the built-in backups run (`pg_dump`, decision 0035): the major version of the database
-# the deployment template runs (18). `pg_dump` refuses a server newer than itself, and Debian bookworm carries 15, so the
+# the deployment template runs (18). `pg_dump` refuses a server newer than itself, and Debian trixie carries 17, so the
 # client comes from PostgreSQL's own apt repository (apt.postgresql.org), whose signing key is checked against its
 # published fingerprint. Build with --build-arg POSTGRES_CLIENT_MAJOR=17 for a database of another major version.
 ARG POSTGRES_CLIENT_MAJOR=18
@@ -45,7 +45,7 @@ RUN apt-get update \
  && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/pgdg.asc \
  && test "$(gpg --show-keys --with-colons /tmp/pgdg.asc | awk -F: '/^fpr:/ { print $10; exit }')" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8 \
  && install -D -m 644 /tmp/pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
- && echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
+ && echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends "postgresql-client-${POSTGRES_CLIENT_MAJOR}" \
  && apt-get purge -y --auto-remove curl gnupg \
