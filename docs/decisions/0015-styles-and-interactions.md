@@ -1,54 +1,16 @@
 # 0015 — Styles and interactions are typed data, compiled once
 
-**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0062 (styles and the
-CSS compiler, with old 0065's amendment), old 0064 (the interactions runtime, with its settled questions), what still
-holds of old 0018 (layered design) and old 0019's WCAG criteria for motion, and the website editor plan's steps B3 and
-B5.
-
-*Amended* on 11 November 2026 (UI review 6a, from the site design check: a sticky bar covered the targets of a page's anchors): the scrolling group gains `scroll-margin-top`/`-right`/`-bottom`/`-left`, lengths only (no percentages, no keywords; negative allowed, as CSS has them), on the element an anchor leads to.
-
-*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 7; Dimitri, 7 November 2026): `DEFAULT_THEME` leaves this package for the website plugin (its `shared/theme.ts`), so neither core nor the styles carry a theme of their own; the theme's CSS and variables (`themeToCss`, `themeVariables`…) stay here, for any theme given.
-
-*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 5; Dimitri, 7 November 2026): point 9's theme CSS (`themeToCssVariables`, `themeToCss`, `fontFacesCss`) moved from core into this package's `theme.ts`, with `DEFAULT_THEME`, the theme a new site starts with; the theme's schema is the website plugin's ([0013](0013-website-editing-is-an-official-plugin.md) point 5). The test comparing the variables with the theme's CSS is the package's own, and the packages' tests no longer read core's theme by path.
-
-*Amended* on 7 November 2026 (Dimitri, 7 November 2026: more CSS properties, typed; no free CSS, point 3 stands): the allow-list gains `overflow-x` and `overflow-y`; `grid-template-areas` (a new kind, `areas`: rows of cells, each an area's name or empty, written `.`; names are lowercase letters, digits and dashes, never a CSS keyword such as `auto` or `span`, every row as long, and each name's cells one rectangle) and `grid-area` (`area`: one such name, or `auto`); a group of their own for columns, `column-count` (`auto`, 1–12), `column-width`, `column-rule-width`, `column-rule-style` and `column-rule-color` (the gap stays `column-gap`), and one for scrolling, `scroll-snap-type` (`none`, `x`, `y` or `both`, each alone or `mandatory` or `proximity`), `scroll-snap-align` and `scroll-padding-top`/`-right`/`-bottom`/`-left`; `text-shadow` (the `shadow` kind without spread or inset, a shadow variable's value held to that too); `transform-origin` (a position, as `object-position` takes it); `filter` and `backdrop-filter` (`filter`: 1–8 functions, `blur` with a length in px, rem or em, `brightness`, `contrast` and `saturate` with an amount 0–10 and `grayscale`, `invert`, `opacity` and `sepia` 0–1, where 1 is 100%, `hue-rotate` with an angle, `drop-shadow` with lengths and a colour or colour variable); `mix-blend-mode` (its sixteen keywords); and `clip-path` (`clip`: `inset()` with four sides and rounded corners, `circle()`, `ellipse()` with radii (a length, `closest-side` or `farthest-side`) and a centre, `polygon()` with 3–24 points, every length a length or a percentage). `text-wrap`, `text-underline-offset` and `text-decoration-thickness` were already on it. `transform` itself is not: `rotate`, `scale` and `translate` with `transform-origin` cover turning, growing and moving, and skew or perspective wait for a need. Two pairs now overlap, as CSS has them: `overflow` with `overflow-x`/`overflow-y`, and `grid-area` with `grid-column`/`grid-row`; the narrower comes later in the allow-list's order, so within one rule it wins. The output check's strings may hold a `.` (a grid's empty cell); nothing else changed in it. Looping keyframe animations are not added: the interactions (points 12–19) stay what runs motion, with point 15's limits: what starts by itself runs at most 5 seconds and nothing loops endlessly (WCAG 2.2.2).
-
-*Amended* on 7 November 2026 (endless animations, Dimitri, 7 November 2026: a loading spinner, a marquee, a pulsing badge): a timing's `iterations` may be `'infinite'` (points 13, 15, 17). On `hover` the loop ends when the pointer and focus leave: the runtime cancels it, the element back to its styles, since an endless run has no end to play back from. On what starts by itself (`load`, `inView`, `action`) it is allowed only when **the same tree** has a pause control, the widget `shade:pause-motion` ([0017](0017-frontends-and-the-rendering-core.md)), standing where it always renders: at the top of the tree or inside plain elements, never in an If, an Each, an island, a component's slot, or a `details`, `dialog` or `hidden` element (`hasPauseControl`). The tree's own, not the page's trees together: interactions are validated a tree at a time when that tree is saved (point 15), and a header, footer or component a page shows with it changes on its own later, which would take the control away unchecked. The validator refuses an endless self-started interaction without one ("add "Pause animations" to this page (Add element → Interactive)"), and on `click` and `scrollProgress` always. The other steps of an endless timeline still end within 20 seconds, a repeat still takes at least 350 ms, and flashes are counted through the first minute (`ENDLESS_COUNTED_MS`), past every other step's end. An endless `action` can be played by a click in an island but never by its `load`, whose five seconds it would exceed. The runtime plays an endless self-started interaction only on a page that has a `shade-pause-motion` element (code `no-pause-control` otherwise), never under reduced motion whatever `reducedMotion` says (turning it on stops one, turning it off starts it as its trigger says), and has `pause(paused)`: pausing holds every endless animation (and those that start later) and finishes the others at their end state, so nothing is left half faded; resuming lets the held ones go on. `bootPageInteractions` follows the control's `shade:motion` event, and a runtime reads the visitor's kept choice (`shade-motion` in the browser's storage) when it starts, so the next page starts with its endless motion held and its other motion playing.
-
-*Amended* on 29 October 2026 (editor plan C7, Dimitri, 29 October 2026: one step; a Motion tab on the element; presets with a from and a to state): interactions are built into the website editor and the site. The website plugin keeps a page's interactions by its id and a component's under `component-<name>` (`website_page_interactions`, `website_component_interactions`, migration 0004), each tree's checked with `validateTreeInteractions` against the tree and the site's styles when saved (`PUT /api/plugins/website/interactions/<tree id>`, `{ interactions, tree? }`: the editor sends its draft tree and saves them before the page, so an island may play one the same save adds). Saving them takes `website.styles.update` and a page's `website.pages.design` or a component's `website.components.manage` ([0022](0022-what-each-editor-role-may-change.md)). A page's save drops those naming nodes no version it shows has (as local styles, `shownNodeIds`); a component's update drops those naming nodes its tree lost; saving styles that remove a breakpoint or colour variable one uses is refused (`missingStyles`). Publishing a page keeps what `pageInteractions` makes of its interactions and its components' (`website_published_interactions`), which a published page carries as `interactions` (a preview's from the draft). The renderer marks their nodes (`resolvePage`'s `interactionNodes`; in edit mode every element), `@shadestack/astro`'s `ShadeTree` writes the JSON and starts the runtime after the islands mount, plays what an island's `playInteraction` asks for (with its tree and the element whose action ran) and starts again when an island replaces an animated element; a page without interactions loads no runtime. The editor's Motion tab adds one from a preset (fade in, slide up, slide in, grow, spin, blur in), edits its trigger, targets (picked in the structure panel), from and to states, timing, screens and reduced motion, and previews it on the canvas (the protocol's `play`). Timelines of several steps get no editor yet: the API and MCP make them. The Next, Nuxt and SvelteKit packages don't start the runtime yet, as they don't start islands.
-
-*Amended* on 29 October 2026 (editor plan C6, Dimitri, 29 October 2026, [0022](0022-what-each-editor-role-may-change.md)): the `styles` lock covers a node's interactions too; there is no separate interactions lock. Styles and interactions are a designer's; the website plugin's styles save refuses a change to the own styles of a node with a `styles` lock for whoever isn't a designer.
-
-*Amended* on 28 October 2026 (editor plan C5b, Dimitri, 28 October 2026): a starter component brings its elements' own styles, reading the theme's variables, and its variants' classes, named after it (`hero-split`) and added to the site's styles with it (a class the styles already have is kept as it is). Since an element's own styles beat its classes, what a variant changes is never in the outer element's own styles: the usual look is a default variant's class (`hero-centered`).
-
-*Amended* on 28 October 2026 (editor plan C5a): a component's own nodes' local styles are kept under the tree id `component-<name>` (`TREE_ID` takes no `:`; component names have at most 54 characters so it fits), with the component, and removed with it. A variant adds its classes to the component's top elements.
-
-*Amended* on 28 October 2026 (editor plan C3, the style panel): the website editor styles the selected element with
-this model (Dimitri, 28 October 2026: two steps, the selected element first; the site's variables, breakpoints and
-container queries get a screen of their own next). Styling a bare element sets its own (local) styles; picking one of
-its classes styles every element with it; classes are made by typing a name (their id from it, never under `shade-` or
-`site-`), renamed and taken off there. A change goes to the rule of the screen previewed (point 6's breakpoint), the
-state and pseudo-element picked, or a container query; each allowed property has its control, and the dot beside it is
-`originsOf`'s kind (point 7). The editor compiles the unsaved sheet with `compileStyles` and sends the canvas the CSS
-([0021](0021-editing-over-the-real-frontend.md)); in edit mode every element carries its `data-shade-style` key so
-unsaved local styles apply, and a published page names the nodes with local styles (`localStyles`) for the renderer
-(point 8). A media library image's address in the styles may be http as well as https, as an image's in the tree
-([0017](0017-frontends-and-the-rendering-core.md)): it comes from SHADE's configuration (`http://localhost:3000/uploads`
-on a developer's machine); a `path` written in the styles stays a path on the site.
-
-*Amended* on 28 October 2026 (editor plan C3c, Dimitri, 28 October 2026): the website plugin's Site styles screen
-manages the starting point, breakpoints, container queries and variable collections. Removing what is still used is
-refused, and the screen lists where it is used (validation refuses a sheet that names a breakpoint, container query or
-variable it lacks anyway). The theme's collection is shown, changed on the Theme screen. Renaming a variable rewrites
-every reference to it (Consequences). The starting point (`base`) switches only while no rule is set at a breakpoint;
-saving refuses the switch otherwise, since it turns what every breakpoint means around.
+**Status: Accepted** (21 October 2026). Built, except copying a page with its interactions (point 19). Consolidates
+the old records 0062 (styles and the CSS compiler, with old 0065's amendment) and old 0064 (the interactions runtime,
+with its settled questions), what still holds of old 0018 (layered design) and old 0019's WCAG criteria for motion,
+and the website editor plan's steps B3 and B5.
 
 ## Context
-The editor plan's research (`shade-workspace: plans/website-editor-plan-2026-10-18.md`) found that what makes Oxygen 6, Bricks, Webflow
-and Webstudio feel developer-grade is real CSS: styling that starts from classes, controls that map 1:1 to CSS
-properties, states, variables with light and dark modes, a breakpoint cascade, and indicators that show where each value
-comes from. None of them offers container queries. The ones that let editors type CSS let them type anything a
-stylesheet can do: load other files, close the `<style>` element, or (in old browsers) run script.
+The editor plan's research (`shade-workspace: plans/website-editor-plan-2026-10-18.md`) found that what makes Oxygen 6,
+Bricks, Webflow and Webstudio feel developer-grade is real CSS: styling that starts from classes, controls that map 1:1
+to CSS properties, states, variables with light and dark modes, a breakpoint cascade, and indicators that show where
+each value comes from. None of them offers container queries. The ones that let editors type CSS let them type anything
+a stylesheet can do: load other files, close the `<style>` element, or (in old browsers) run script.
 
 The same research found declarative interactions (a trigger, a target, a timeline) in Webflow (with GSAP) and Framer,
 and none that respects reduced motion by default or keeps click effects reachable from the keyboard. Animation libraries
@@ -64,15 +26,10 @@ What changed from the old records:
 - Old 0018's "theme first, client CSS on top" became "variables first, classes on top" (old 0062). The theme's tokens
   are the default variables. The website plugin's Custom CSS field went with the blocks in editor plan C3
   ([0013](0013-website-editing-is-an-official-plugin.md)); the style panel takes its place.
-- Old 0064's "Settled questions" were open until it was accepted; they are decided and stated as decisions here. Its
-  "still open" note on running the workspace checks before merging was a step of that work, done, and is left out.
+- Old 0064's "Settled questions" are stated as decisions here.
 - Package names are `@shadestack/…` ([0020](0020-releases-licence-and-names.md)).
-- The packages are built. Storing interactions in the website plugin, and the renderers writing and loading them, are
-  not: they are marked "to be built" below. Storing styles is built
-  ([0013](0013-website-editing-is-an-official-plugin.md)).
-- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): a person who
-  works in the admin is a team member (was "editor"; "the editor" here is the website editor). Where code still uses an
-  old name it is renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point 18).
+- **Names** (the glossary is shade-docs `content/1.start/3.glossary.md`): a person who works in the admin is a team
+  member ("the editor" here is the website editor).
 
 ## Decision
 ### Styles (`@shadestack/styles`)
@@ -84,9 +41,10 @@ What changed from the old records:
    - **classes**: named, reusable, with an id (what elements carry) and a name (what the editor shows, never written to
      CSS). Their order in the list is their order in the cascade;
    - **local styles**: one node's own styles, **by tree id, then node id** (`local: { <tree id>: { <node id>: … } }`),
-     after every class. The tree id is the id of the record the website plugin keeps a tree for (a page, a component, a
-     template). Keyed by node id alone, a copied page, an import, a fixture or a node given another page's id on purpose
-     would pick up that page's local styles; keyed by both, it can't;
+     after every class. The tree id is the id of the record the website plugin keeps a tree for: a page, a header or
+     footer (`part-<id>`), or a component (`component-<name>`; `TREE_ID` takes no `:`, and component names have at most
+     54 characters so it fits). Keyed by node id alone, a copied page, an import, a fixture or a node given another
+     page's id on purpose would pick up that page's local styles; keyed by both, it can't;
    - **rules**: each class and local style holds rules for one context each: the base or a breakpoint, or a container
      query; no state or one of `hover`, `focus`, `focus-visible`, `active`, `disabled`; the element or one of
      `::before`, `::after`, `::placeholder`, `::marker`. **These are the only selectors**: no free CSS selectors;
@@ -94,20 +52,23 @@ What changed from the old records:
      is the collection's default). A variable is the custom property `--<name>`; a value may refer to another variable
      of a type it takes, never in a loop;
    - **breakpoints** with a chosen base: desktop-first (`max-width`, widest first) or mobile-first (`min-width`,
-     narrowest first). A new site starts mobile-first, with tablet from 768 and desktop from 992 (`emptyStyleSheet`,
-     7 November 2026; before, desktop-first with 991 and 767); a stored sheet keeps its base;
+     narrowest first). A new site starts mobile-first, with tablet from 768 and desktop from 992 (`emptyStyleSheet`);
+     a stored sheet keeps its base. The base switches only while no rule is set at a breakpoint, since it turns what
+     every breakpoint means around; saving refuses the switch otherwise;
    - **container queries** on a container class: a class marked as a container (`inline-size` or `size`) makes its
      elements query containers, and a container query is a width range of it;
    - **fluid values**: a size from a minimum to a maximum over a viewport range (the sheet's, 375–1440 by default),
      compiled to `clamp()`.
 3. **No free text reaches CSS.** Every value is typed (`values.ts`): lengths with units, numbers, angles, times, hex
    colours, keywords, `var()` references, fluid sizes, font stacks, shadows, images, linear gradients, grid tracks and
-   placements, ratios, and a pseudo-element's `content`. Each CSS property comes from an **allow-list**
-   (`properties.ts`) that says which kinds, units, keywords, ranges and variable types it takes; only longhands are
-   listed, so no two properties set the same thing. So:
+   placements, grid areas, ratios, filters, clip shapes, and a pseudo-element's `content`. Each CSS property comes from
+   an **allow-list** (`properties.ts`) that says which kinds, units, keywords, ranges and variable types it takes. So:
    - no at-rule (`@import`, `@font-face`), custom property or vendor hack is a property;
    - no `url()` but a media library image (resolved when compiling and checked again) or a path on the site, with no dot
-     segment, plain or percent-escaped (`%2e`), and no escaped `/` or `\` either;
+     segment, plain or percent-escaped (`%2e`), and no escaped `/` or `\` either. A media library image's address may
+     be http as well as https, as an image's in the tree ([0017](0017-frontends-and-the-rendering-core.md)): it comes
+     from SHADE's configuration (`http://localhost:3000/uploads` on a developer's machine); a `path` stays a path on
+     the site;
    - no `expression()`, `behavior` or `-moz-binding`: there is no kind for them;
    - no escape or character that closes a string, a declaration, a block or the `<style>` element: keywords come from
      lists, font names are letters, digits, spaces, dashes and underscores (quoted by the compiler), and `content` (only
@@ -118,14 +79,42 @@ What changed from the old records:
      a value the property doesn't take in some mode (a size of `50%` in `border-top-width`, a negative one in
      `padding-top`, a weight of 700 in `opacity`).
 
+   **What the allow-list holds beyond the first set** (more CSS properties, typed; free CSS stays out):
+   - `overflow-x` and `overflow-y`;
+   - `grid-template-areas` (the kind `areas`: rows of cells, each an area's name or empty, written `.`; names are
+     lowercase letters, digits and dashes, never a CSS keyword such as `auto` or `span`; every row as long, and each
+     name's cells one rectangle) and `grid-area` (`area`: one such name, or `auto`);
+   - a group for columns: `column-count` (`auto`, 1–12), `column-width`, `column-rule-width`, `column-rule-style` and
+     `column-rule-color` (the gap stays `column-gap`);
+   - a group for scrolling: `scroll-snap-type` (`none`, `x`, `y` or `both`, each alone or `mandatory` or
+     `proximity`), `scroll-snap-align`, `scroll-padding-top`/`-right`/`-bottom`/`-left`, and
+     `scroll-margin-top`/`-right`/`-bottom`/`-left` (lengths only: no percentages, no keywords, negative allowed, as CSS
+     has them), on the element an anchor leads to, so a sticky bar doesn't cover it;
+   - `text-shadow` (the `shadow` kind without spread or inset; a shadow variable's value held to that too);
+   - `transform-origin` (a position, as `object-position` takes it);
+   - `filter` and `backdrop-filter` (`filter`: 1–8 functions; `blur` with a length in px, rem or em; `brightness`,
+     `contrast` and `saturate` with an amount 0–10; `grayscale`, `invert`, `opacity` and `sepia` 0–1, where 1 is
+     100%; `hue-rotate` with an angle; `drop-shadow` with lengths and a colour or colour variable);
+   - `mix-blend-mode` (its sixteen keywords);
+   - `clip-path` (`clip`: `inset()` with four sides and rounded corners, `circle()`, `ellipse()` with radii (a length,
+     `closest-side` or `farthest-side`) and a centre, `polygon()` with 3–24 points; every length a length or a
+     percentage);
+   - `text-wrap`, `text-underline-offset` and `text-decoration-thickness`.
+
+   `transform` itself is not on it: `rotate`, `scale` and `translate` with `transform-origin` cover turning, growing
+   and moving. Two pairs overlap, as CSS has them: `overflow` with `overflow-x`/`overflow-y`, and `grid-area` with
+   `grid-column`/`grid-row`; the narrower comes later in the allow-list's order, so within one rule it wins. Otherwise
+   only longhands are listed, so no two properties set the same thing. Looping keyframe animations are not styles: the
+   interactions (points 12–19) run motion, with point 15's limits.
+
    `validateStyles` is the gate before styles are stored. It reads its input once into a plain JSON copy, checks that
    and gives it back (what isn't JSON, a BigInt or a throwing getter, is refused). It collects the issues with their
    paths, at most 200 (then one saying how many more), repeating at most 40 characters of a key, so an answer is never
    much larger than the request.
 4. **SHADE keeps two prefixes.** A class id may not start with `shade-` or `site-`, nor a variable name with `shade-`
-   (in any case). Renderers, widgets and the editor keep their own classes and custom properties under `shade-` (the
-   consent banner's `shade-consent`, the blocks' `shade-hero`, a skip link, an editor overlay); the old site's header
-   and footer use `site-header` and `site-footer` until C9 replaces them. So no style can hide or restyle them: a class
+   (in any case; `RESERVED_CLASS_PREFIXES`, `packages/styles/src/names.ts`). Renderers, widgets and the editor keep
+   their own classes and custom properties under `shade-` (the consent banner's `shade-consent`, a skip link, an editor
+   overlay), and `site-` stays reserved for the site's own. So no style can hide or restyle them: a class
    `shade-consent` with `display: none` is refused. The tree may still name such classes; styles never define them.
 5. **The compiler** (`compileStyles`) validates again and writes **one ordered, minified CSS file** at publish: the
    variables as custom properties, then every rule in cascade order, consecutive rules under the same query sharing one
@@ -144,8 +133,9 @@ What changed from the old records:
      that isn't one of its selectors (`:root`, a mode's, a class or a node's local styles with a listed state in
      `:where()` and a listed pseudo-element) or queries, an at-rule inside another, a custom property outside the
      variables' blocks, a property off the allow-list). SHADE's prefixes hold there too: no class head under `shade-` or
-     `site-` and no custom property under `shade-`, declared or read with `var()`. A failure there throws, as it can
-     only be a bug; whatever publishes reports it to the error log ([0019](0019-errors-alerts-and-security-testing.md)).
+     `site-` and no custom property under `shade-`, declared or read with `var()`. Its strings may hold a `.` (a grid's
+     empty cell). A failure there throws, as it can only be a bug; whatever publishes reports it to the error log
+     ([0019](0019-errors-alerts-and-security-testing.md)).
 6. **The cascade is the order** (`cascade.ts`). Every selector has the same specificity (one class or attribute; a state
    wrapped in `:where()`; a pseudo-element), so the order alone decides:
    1. states outermost: no state, then hover, focus, focus-visible, active, disabled (a hover colour set at the base
@@ -157,9 +147,9 @@ What changed from the old records:
    same state and condition only**: at the tablet breakpoint a class's tablet value wins over the node's own base value,
    as in Webstudio and in hand-written CSS with media queries; to win there, the editor sets the node's own value at the
    tablet. This keeps "order is the cascade" with one specificity level, and the origin rules report it (`class`), so
-   the indicator never hides it. Dimitri confirmed this on 28 October 2026, before C3 builds the panel on it. **Several states
-   hold at once**, as the browser matches them: `:focus-visible` only with `:focus`, and a pointer press (`:active`)
-   with `:hover`; among the states that hold, the later one in the order wins.
+   the indicator never hides it. **Several states hold at once**, as the browser matches them: `:focus-visible` only
+   with `:focus`, and a pointer press (`:active`) with `:hover`; among the states that hold, the later one in the order
+   wins.
 7. **Where values come from** (`originOf`, `originsOf`): for an element (its classes, tree id and node id), a property
    and what the editor is editing (a class or the local styles, at a breakpoint or under a container query, in a state,
    on a pseudo-element), the winning value and how it relates to the edited rule: `here`, another `breakpoint`, a
@@ -174,23 +164,40 @@ What changed from the old records:
 8. **Rendering**: an element's `class` attribute holds its class ids as they are (a selector escapes a leading digit,
    `\32 col`, and writes the id `-` as `\2d `, hex escapes only). A node with local styles gets
    `data-shade-style="<tree id>:<node id>"` (`localStyleKey`), which only renderers write, since the tree refuses every
-   `data-shade-*` attribute. An instance's classes and local styles render on its component's top elements, as the
-   accessibility checker reads them ([0016](0016-accessibility-blocks-only-wcag-failures.md)). A page picks a mode with
-   `data-shade-mode` on `<html>`, or on any element for the part inside it. A component's nodes are styled the same in
-   every instance, keyed by the component's tree id.
+   `data-shade-*` attribute; a published page names the nodes with local styles (`localStyles`), and in edit mode every
+   element carries its key, so unsaved local styles apply. An instance's classes and local styles render on its
+   component's top elements, as the accessibility checker reads them
+   ([0016](0016-accessibility-blocks-only-wcag-failures.md)); a variant adds its classes there too. A page picks a mode
+   with `data-shade-mode` on `<html>`, or on any element for the part inside it. A component's nodes are styled the same
+   in every instance, keyed by the component's tree id.
 9. **The theme is the default variables** (`themeVariables`, `themeStyleSheet`): the theme's tokens are a collection
    `theme` with one mode, keeping every custom property's name and value (`--color-primary`, `--font-body`, `--text-lg`,
    `--space-4`, `--radius`, `--container`); the large text steps are fluid values whose `clamp()` is the one
-   `themeToCssVariables` writes (this package's too, with `themeToCss` and `fontFacesCss`). A test compares the two
-   for two themes and for every corner of the website plugin's theme schema's ranges. What doesn't carry over is said by `themeWarnings`: font families the styles can't name (dropped from the
-   stack, `sans-serif` when none is left) and the web fonts, whose `@font-face` rules stay the theme's (`fontFacesCss`).
-   Blocks never hard-code colours, fonts or spacing; they read the variables.
+   `themeToCssVariables` writes. The theme's CSS and variables (`themeToCssVariables`, `themeToCss`, `fontFacesCss`,
+   `theme.ts`) are this package's, for any theme given; the theme itself, its schema and `DEFAULT_THEME` (the theme a
+   new site starts with) are the website plugin's ([0013](0013-website-editing-is-an-official-plugin.md) point 5), so
+   neither core nor the styles carry a theme of their own. A test of this package compares the variables with the
+   theme's CSS for two themes and for every corner of the theme schema's ranges. What doesn't carry over is said by
+   `themeWarnings`: font families the styles can't name (dropped from the stack, `sans-serif` when none is left) and
+   the web fonts, whose `@font-face` rules stay the theme's (`fontFacesCss`). Starter components and SHADE's widgets
+   never hard-code colours, fonts or spacing; they read the variables.
 10. **Accessibility helpers** (`contrast.ts`): the contrast of two colours as WCAG 2.2 defines it, with see-through
     colours composited, resolving variables in every mode the site has, and the thresholds for text, large text, AAA and
     non-text parts. The checker uses them ([0016](0016-accessibility-blocks-only-wcag-failures.md)).
 11. **Storing**: the website plugin stores the sheet, runs `validateStyles` on save and `compileStyles` on publish, and
     removes orphaned local styles ([0013](0013-website-editing-is-an-official-plugin.md)). The CSS is compiled once at
     publish into a static file; nothing is computed per request.
+    - A component's own nodes' local styles are kept with the component, under `component-<name>`, and removed with it.
+    - A starter component brings its elements' own styles, reading the theme's variables, and its variants' classes,
+      named after it (`hero-split`), added to the site's styles with it (a class the styles already have is kept as it
+      is). Since an element's own styles beat its classes, what a variant changes is never in the outer element's own
+      styles: the usual look is a default variant's class (`hero-centered`).
+    - The website plugin's Site styles screen manages the starting point, breakpoints, container queries and variable
+      collections. Removing what is still used is refused, and the screen lists where it is used (validation refuses a
+      sheet that names a breakpoint, container query or variable it lacks anyway). The theme's collection is shown there
+      and changed on the Theme screen. Renaming a variable rewrites every reference to it.
+    - A node's `styles` lock keeps its own styles: only a designer changes the local styles of a locked node
+      ([0022](0022-what-each-editor-role-may-change.md)).
 
 ### Interactions (`@shadestack/interactions`)
 12. **A framework-free package, `@shadestack/interactions`** (`packages/interactions`). It depends on `@shadestack/tree`
@@ -209,8 +216,8 @@ What changed from the old records:
       the interaction's), start (`at`), keyframes and timing. A keyframe animates opacity, the transform parts
       `translateX`, `translateY`, `scale` and `rotate`, `blur`, and `color` or `backgroundColor` through the styles'
       colour variables only. A timing has a duration, a delay, an easing from a fixed list (`EASINGS`: the CSS keywords
-      and five cubic curves), 1–10 iterations or `infinite` (amendment of 7 November 2026) and a direction (`normal`,
-      `alternate`);
+      and five cubic curves), 1–10 iterations or `infinite` (for a loading spinner, a marquee, a pulsing badge; held by
+      points 15 and 17) and a direction (`normal`, `alternate`);
     - **`scope`**: the base and the styles' breakpoints it plays at, each meaning the widths where it is the one that
       applies (desktop-first with 991 and 767: the base above 991, the 991 one above 767 up to 991, the 767 one up to
       767);
@@ -236,8 +243,19 @@ What changed from the old records:
       `EVENT_TAGS.click`, which takes any `input`. Colours are the styles' colour variables (never under `shade-`);
       breakpoints are the styles'.
     - **Time**: a timeline runs at most 20 seconds, and **at most five seconds when no visitor starts it** (`load`,
-      `inView`, `action`; WCAG 2.2.2). A step that repeats takes at least 350 ms each time. A step repeats forever only
-      on `hover` or, in a tree with a pause control, on what starts by itself (amendment of 7 November 2026).
+      `inView`, `action`; WCAG 2.2.2). A step that repeats takes at least 350 ms each time.
+    - **Endless runs.** A step repeats forever only on `hover` (the loop ends when the pointer and focus leave: the
+      runtime cancels it and the element is back to its styles, since an endless run has no end to play back from), or,
+      on what starts by itself (`load`, `inView`, `action`), only when **the same tree** has a pause control, the widget
+      `shade:pause-motion` ([0017](0017-frontends-and-the-rendering-core.md)), standing where it always renders: at the
+      top of the tree or inside plain elements, never in an If, an Each, an island, a component's slot, or a `details`,
+      `dialog` or `hidden` element (`hasPauseControl`). The tree's own, not the page's trees together: a header, footer
+      or component a page shows with it changes on its own later, which would take the control away unchecked. The
+      validator refuses an endless self-started interaction without one ("add "Pause animations" to this page (Add
+      element → Interactive)"), and an endless one on `click` and `scrollProgress` always. The other steps of an endless
+      timeline still end within 20 seconds, and flashes are counted through the first minute (`ENDLESS_COUNTED_MS`),
+      past every other step's end. An endless `action` can be played by a click in an island but never by its `load`,
+      whose five seconds it would exceed.
     - **No flashing** (WCAG 2.3.1, `flashes.ts`): a flash is a pair of opposing changes, so no eight changes of what one
       node shows start within less than a second. What a node shows is counted together: its opacity, colour and
       background colour, and movement that hides it, which counts as opacity 0 (`HIDING`: a scale of 0.1 or less, a blur
@@ -259,13 +277,13 @@ What changed from the old records:
     media queries the styles compile and their opposites, so the runtime and the styles agree at every width, fractional
     ones included. `serializePageInteractions` writes it with `<`, `>`, `&`, U+2028 and U+2029 escaped, for
     `<script type="application/json" id="shade-interactions">`. No code is generated. A renderer writes
-    `data-shade-interaction="<tree id>:<node id>"` (`interactionAttribute`) on the nodes of `interactionNodes`; only
-    renderers write it. A component's node is marked by the component's tree id, so it is marked in every instance.
+    `data-shade-interaction="<tree id>:<node id>"` (`interactionAttribute`) on the nodes of `interactionNodes` (in edit
+    mode on every element); only renderers write it. A component's node is marked by the component's tree id, so it is
+    marked in every instance.
 17. **One small runtime**, plain TypeScript on the Web Animations API, no animation library:
     - it reads the JSON again (`readPageInteractions`): strict keys, every string from a list or a narrow pattern, every
       number finite and in range, keyframe offsets in order, at most five seconds for what starts by itself unless it
-      repeats forever (played only with a pause control on the page, never under reduced motion); a stale or
-      edited copy is refused before anything is bound;
+      repeats forever; a stale or edited copy is refused before anything is bound;
     - it binds triggers to the marked elements when it starts, and finds a trigger's targets **nearest to the element
       that triggered** (the same card in a loop, the same instance of a component), else every one on the page;
     - a timeline's steps all end together (`endDelay`), so they play, reverse and follow the scroll as one; `fill:
@@ -276,6 +294,13 @@ What changed from the old records:
       an element with no height is in view while its top is on the screen;
     - **`prefers-reduced-motion` is read every time something plays**, and a run built before the visitor changed it is
       built again;
+    - **endless motion**: it plays an endless self-started interaction only on a page that has a `shade-pause-motion`
+      element (code `no-pause-control` otherwise), and never under reduced motion, whatever `reducedMotion` says
+      (turning reduced motion on stops one, turning it off starts it as its trigger says). `pause(paused)` holds every
+      endless animation (and those that start later) and finishes the others at their end state, so nothing is left half
+      faded; resuming lets the held ones go on. `bootPageInteractions` follows the control's `shade:motion` event, and a
+      runtime reads the visitor's kept choice (`shade-motion` in the browser's storage) when it starts, so the next page
+      starts with its endless motion held and its other motion playing;
     - **runs never pile up**: a run built on elements another run animates takes only those elements from it; seeking
       never takes them back, while playing a run again (a hover, a click, coming into view) does; runs of elements gone
       from the page are dropped;
@@ -298,38 +323,63 @@ What changed from the old records:
     false, a `load` plays one interaction at most (the option still takes a plain boolean, so earlier callers keep
     working). **`interactionReferences(site, treeId, tree)`** lists interactions that name nodes a saved tree no longer
     has.
-19. **Built in C7** (see its amendment above) except where it says "to be built", by the website plugin and the renderers:
-    - the website plugin stores interactions beside the trees and styles, runs `validateTreeInteractions` for the tree
-      being saved and stores its copy; in the same transaction as a tree's save it removes or refuses what
-      `interactionReferences` lists; deleting a tree removes its interactions; copying a page copies them under the
-      copy's id; saving styles that remove a breakpoint or colour variable an interaction uses is refused (a page
-      published meanwhile leaves out a breakpoint that is gone, `widthBands`);
-    - the renderers call `pageInteractions` per page at publish, write the markers, start the runtime
-      (`bootPageInteractions`) after their islands hydrate (Astro from the page's JSON script, Next, Nuxt and SvelteKit
-      with the interactions as data), restart it when an island replaces marked elements, play an island's
-      `playInteraction`, and their conformance suite checks the markers
-      ([0017](0017-frontends-and-the-rendering-core.md)). Built in all four. Copying a page is to be built, and copies its
-      interactions under the copy's id;
-    - the interactions panel (C7, built: the Motion tab) in the editor. Who may change styles and interactions is
-      [0022](0022-what-each-editor-role-may-change.md): a designer's, and the `styles` lock keeps a node's interactions too.
+19. **The website plugin and the renderers** (editor plan C7):
+    - **Storing.** The website plugin keeps a page's interactions by its id, a header's or footer's under `part-<id>`
+      and a component's under `component-<name>` (`website_page_interactions`, `website_part_interactions`,
+      `website_component_interactions`; `plugins/website/server/interactions.ts`). Each tree's are checked with
+      `validateTreeInteractions` against the tree and the site's styles when saved (`PUT
+      /api/plugins/website/interactions/<tree id>`, `{ interactions, tree?, baseVersionId? }`): the editor sends its
+      draft tree and saves them before the page, so an island may play one the same save adds; a save based on a
+      version someone else has since replaced is refused with CONFLICT and stores nothing. Saving them takes
+      `website.styles.update` and, for a page or a header or footer, `website.pages.design` with the update action of
+      its collection, or for a component `website.components.manage`. Only a designer changes interactions, so a node's
+      `styles` lock keeps its interactions too; there is no separate interactions lock
+      ([0022](0022-what-each-editor-role-may-change.md)).
+    - **Keeping them in step.** In a page's or part's save, the interactions naming nodes no version it shows has
+      (working, published or waiting to be published, `shownNodeIds`) go, so a new node given a removed node's id never
+      picks one up and a draft never takes motion off the live site; a component's update drops those naming nodes its
+      tree lost; deleting a page, part or component removes its interactions. Saving styles that remove a breakpoint or
+      colour variable an interaction uses is refused (`missingStyles`); a page published meanwhile leaves out a
+      breakpoint that is gone (`widthBands`).
+    - **Publishing.** A page's publish keeps what `pageInteractions` makes of its interactions and its components'
+      (`website_published_interactions`, leaving out those `interactionReferences` lists), which a published page
+      carries as `interactions` (a preview's from the draft); a header's or footer's likewise.
+    - **Rendering.** The renderers mark the nodes (`resolvePage`'s `interactionNodes`), write the JSON and start the
+      runtime (`bootPageInteractions`) after their islands hydrate: Astro from the page's JSON script, Next, Nuxt and
+      SvelteKit with the interactions as data. They restart it when an island replaces marked elements, and play what an
+      island's `playInteraction` asks for (with its tree and the element whose action ran); a page without interactions
+      loads no runtime. Their conformance suite checks the markers ("interaction markers",
+      [0017](0017-frontends-and-the-rendering-core.md)).
+    - **The editor.** The Motion tab on an element adds an interaction from a preset with a from and a to state (fade
+      in, slide up, slide in, grow, spin, blur in), edits its trigger, targets (picked in the structure panel), states,
+      timing, screens and reduced motion, and previews it on the canvas (the protocol's `play`). Timelines of several
+      steps have no editor: the API and the MCP tools make them.
+    - **(to be built) Copying a page**, which copies its interactions (and local styles) under the copy's id. No copy
+      route exists yet.
 
 ## Rejected alternatives
 - **Free CSS or free selectors** (what Webflow's custom code and the WordPress builders allow): they let editors load
   files, close the `<style>` element and reach the editor's own markup. Every value is typed and selectors are built.
 - **Local styles keyed by node id alone**: a copied or imported page, or a node given another page's id, would pick up
   that page's styles. Keyed by tree id, then node id.
-- **Local styles winning at every breakpoint**: it needs a second specificity level and breaks "order is the cascade".
-  Dimitri kept the order on 28 October 2026 (point 6).
+- **Local styles winning at every breakpoint**: it needs a second specificity level and breaks "order is the cascade"
+  (point 6).
+- **`transform` as one property**: `rotate`, `scale` and `translate` with `transform-origin` cover what editors need,
+  without a second way to set the same thing.
+- **Looping keyframe animations in the styles**: motion is the interactions', which hold it to their limits.
 - **An animation library such as GSAP**: larger than everything else a static page loads, for what the Web Animations
   API does. Adding one is asked first.
 - **Free easings (`cubic-bezier()`)**: free numbers that can crowd keyframes past the flashing check; a fixed list is
   read as its curves.
 - **An option to ignore reduced motion**: WCAG 2.3.3 (AAA) is taken as a rule.
+- **A pause control anywhere on the page counting for an endless interaction**: the trees around a page change on their
+  own later; the tree that holds the interaction holds the control.
 - **Any interaction for `playInteraction` within five seconds**: one interaction, one way to start; only `action`
   interactions are played by islands.
 - **`inView` as visitor-started**: an entrance no visitor started counts as self-starting, as `load` does, though a
   scroll brought it into view, so it keeps the strict five seconds.
 - **Clicks on any input or a `div` with a `tabindex`**: only elements whose click the keyboard reaches.
+- **A separate interactions lock**: the `styles` lock covers them, as only a designer changes either.
 
 ## Threat model
 Attackers: a team member with fewer rights than styles or interactions need, a compromised team member's account,
@@ -346,9 +396,10 @@ code), and anything that changes the page's JSON on the way (a stale cache, a pr
 | Script through CSS (`expression()`, `behavior`, `-moz-binding`, `javascript:` in `url()`) | No kind for them; images only from the media library or the site; the resolved address checked again; the output check | `packages/styles/test/validate.test.ts`: "refuses images that are not the media library's or the site's …"; `packages/styles/test/properties.test.ts`: "leaves out an image whose media no longer resolves, or resolves to an unsafe address"; `packages/styles/test/compile.test.ts`: "resolves media images when compiling, and warns about one that is gone" |
 | Tracking visitors or leaking through background images on another host, or climbing out of a folder (`/uploads/%2e%2e/api/x`) | Site paths only (not `//`, no dot segment, plain or percent-escaped, no escaped separator), or media library ids resolved by SHADE | `packages/styles/test/validate.test.ts`: "refuses images that are not the media library's or the site's …", "refuses percent-escaped dot segments and separators in image paths" |
 | Free selectors reaching other parts of the page or the editor (`body`, `*`, `[data-shade-node]`, `:has()`) | Rules name only a listed state and pseudo-element; selectors built from class ids and node ids in narrow patterns; the output check | `packages/styles/test/validate.test.ts`: "limits selectors to the states and pseudo-elements", "refuses ids that are not names …"; `packages/styles/test/compile.test.ts`: "gives every selector the same specificity: one class or attribute, a state in :where(), a pseudo-element" |
-| Hiding or restyling SHADE's own parts (a class `shade-consent` with `display: none`, a variable `--shade-…`) | Class ids under `shade-` or `site-` and variable names under `shade-` refused, in any case | `packages/styles/test/validate.test.ts`: "keeps SHADE's own prefixes …"; `packages/styles/src/tree-contract.test.ts`: "except that styles keep SHADE's prefixes …" |
-| Forging another node's local styles or interactions from the tree (`data-shade-style`, `data-shade-interaction`) | The tree refuses every `data-shade-*` attribute, so only renderers write them | `packages/styles/src/tree-contract.test.ts`: "on the attributes only renderers write …"; `packages/interactions/test/page.test.ts`: "on the attribute only renderers write …" |
-| Borrowing another node's local styles or interactions by reusing its id (a copied or imported page) | Keyed by tree id and node id, and the selector or marker holds both; saving a tree removes the styles of its removed nodes (built) and removes or refuses interactions naming them (to be built) | `packages/styles/test/origin.test.ts`: "says local styles win over the class being edited"; `packages/styles/test/references.test.ts`: "keeps node ids apart per tree …"; `packages/styles/test/validate.test.ts`: "keys local styles by tree, then node"; `packages/interactions/test/page.test.ts`: "list what a saved tree no longer has …"; storing interactions: to be built |
+| Hiding or restyling SHADE's own parts (a class `shade-consent` with `display: none`, a variable `--shade-…`) | Class ids under `shade-` or `site-` and variable names under `shade-` refused, in any case | `packages/styles/test/validate.test.ts`: "keeps SHADE's own prefixes …"; `packages/render/test/contract/styles-tree.test.ts`: "except that styles keep SHADE's prefixes …" |
+| Forging another node's local styles or interactions from the tree (`data-shade-style`, `data-shade-interaction`) | The tree refuses every `data-shade-*` attribute, so only renderers write them | `packages/render/test/contract/styles-tree.test.ts`: "on the attributes only renderers write …"; `packages/interactions/test/page.test.ts`: "on the attribute only renderers write …" |
+| Borrowing another node's local styles or interactions by reusing its id (a copied or imported page, a new node given a removed node's id) | Keyed by tree id and node id, and the selector or marker holds both; saving a tree removes the local styles and interactions of nodes no version shows | `packages/styles/test/origin.test.ts`: "says local styles win over the class being edited"; `packages/styles/test/references.test.ts`: "keeps node ids apart per tree …"; `packages/styles/test/validate.test.ts`: "keys local styles by tree, then node"; `packages/interactions/test/page.test.ts`: "list what a saved tree no longer has …"; `plugins/website/test/server/interactions.test.ts`: "go when a saved page no longer shows their nodes, and are kept for the site when it is published", "keep the breakpoints and colours they use in the styles, and go with a component's nodes" |
+| Changing interactions without the right to change the page | A designer's action with the styles' permission and the page's collection's update action; a save based on a replaced version is refused | `plugins/website/test/server/interactions.test.ts`: "are checked against the draft tree and the styles, and are a designer's with the styles' permission", "need the update action of the collection of the page or header they belong to", "are refused with CONFLICT when the page was saved by someone else since the editor read it, and then store nothing" |
 | Prototype pollution or lookups that find the prototype (`__proto__`, `constructor` as an id) | `__proto__` refused on the raw input and the copy; names never `Object.prototype` members; specs and records read by own key | `packages/styles/test/validate.test.ts`: "refuses __proto__ anywhere …"; `packages/styles/test/properties.test.ts`: "reads specs by own key only"; `packages/interactions/test/validate.test.ts`: "refuses what is not plain JSON … or holds __proto__ …", "refuses ids that are not names …" |
 | Denial of service: huge or nested input, variable loops, thousands of animations, scroll work on every pixel, runs rebuilding a shared target every frame, answers far larger than the request | Size and depth checked iteratively before parsing; counts limited when saved and when read in the page (512 interactions, 16 targets, 16 steps, 8 keyframes); loops refused; scroll work once per frame; one observer per interaction; at most 200 issues | `packages/styles/test/validate.test.ts`: "refuses input that is too deep or too large …", "refuses more than the limits allow", "… refer back to themselves", "lists at most MAX_ISSUES issues …"; `packages/interactions/test/validate.test.ts`: "refuses what is not plain JSON, too large, too deep …", "lists at most MAX_ISSUES issues …"; `packages/interactions/test/runtime.test.ts`: "refuses numbers that are not finite …", "follows the page's scroll … once per frame", "keeps one run on targets that repeated trigger elements share …", "lets runs that share only some targets keep the rest …", "keeps one run on targets that repeated inView elements share …" |
 | Values that publish but mislead (the editor's indicator saying one thing, the page another) | Equal specificity, one order shared by the compiler and the origin rules, states that hold together counted as the browser does, values CSS would drop refused | `packages/styles/test/origin.test.ts`: "the origin rules agree with the compiled CSS", "counts the states that hold together …"; `packages/styles/test/validate.test.ts`: "values CSS would drop" |
@@ -365,20 +416,24 @@ code), and anything that changes the page's JSON on the way (a stale cache, a pr
 | Content left hidden for good (a high threshold on an element taller than the screen, a trigger with no height) | Seen at `threshold` of the element or of the screen, looked at again on scroll; a zero-height element is in view while its top is on screen | `packages/interactions/test/runtime.test.ts`: "shows a section taller than the screen …", "looks again on scroll …", "counts a zero-height trigger as in view …"; `e2e/tests/interactions.spec.ts`: "shows a section taller than the screen whose threshold is 1" |
 | Leaving listeners, observers or animations behind | `stop()` removes all and cancels every animation; a failed start undoes what it bound; a refused animation is reported | `packages/interactions/test/runtime.test.ts`: "cleans up on stop …", "removes what it bound when starting fails part way …", "reports an animation the browser refuses …", "never piles animations up …"; `e2e/tests/interactions.spec.ts`: "stops: every animation cancelled, nothing answers any more" |
 | A stale or edited JSON in the page (offsets out of order, longer self-starting motion) | The runtime checks it again and starts nothing, reporting it | `packages/interactions/test/runtime.test.ts`: "does nothing outside a browser, and nothing but report JSON it cannot read", "refuses keyframe offsets that go back …"; `e2e/tests/interactions.spec.ts`: "refuses keyframe offsets out of order before binding anything, which animate() would throw on" |
-| A cached page that differs per visitor (an interaction JSON from one visitor's Ifs) | `pageInteractions` takes the static set of trees a page can render, worked out at publish | the contract on `pageInteractions`; the renderers' conformance check is to be built |
+| A cached page that differs per visitor (an interaction JSON from one visitor's Ifs) | `pageInteractions` takes the static set of trees a page can render, worked out at publish | The contract on `pageInteractions`; a conformance fixture holding the renderers to it: to be built |
 
-Not covered here: who may change styles and interactions ([0022](0022-what-each-editor-role-may-change.md)), and content a team member animates or styles out of sight
-(it stays in the page for assistive technology). The accessibility checker can read the interactions to warn about
-content that starts hidden (`opacity: 0` first) with `once: false` and no other way to reveal it
-([0016](0016-accessibility-blocks-only-wcag-failures.md)); it doesn't yet (to be built).
+Not covered here: who may change styles and interactions ([0022](0022-what-each-editor-role-may-change.md)), and
+content a team member animates or styles out of sight (it stays in the page for assistive technology). (to be built)
+The accessibility checker reading the interactions to warn about content that starts hidden (`opacity: 0` first) with
+`once: false` and no other way to reveal it ([0016](0016-accessibility-blocks-only-wcag-failures.md)).
 
 ## Consequences
-- The style panel (C3) builds on this model: one control per allowed property, the origin kinds as its indicators, the
-  variables and modes as its pickers. Adding a property is adding it to the allow-list with its kinds, units and
-  keywords, never loosening a check.
+- The style panel builds on this model. It styles the selected element: styling a bare element sets its own (local)
+  styles; picking one of its classes styles every element with it; classes are made by typing a name (their id from
+  it, never under `shade-` or `site-`), renamed and taken off there. A change goes to the rule of the screen previewed
+  (point 6's breakpoint), the state and pseudo-element picked, or a container query; each allowed property has its
+  control, and the dot beside it is `originsOf`'s kind (point 7). The editor compiles the unsaved sheet with
+  `compileStyles` and sends the canvas the CSS ([0021](0021-editing-over-the-real-frontend.md)). Adding a property is
+  adding it to the allow-list with its kinds, units and keywords, never loosening a check.
 - Copying a page or component gives the copy its own tree id, so it starts without the original's local styles and
   interactions unless the copy also copies them under its id.
-- Renaming a variable changes the name every reference uses; the editor rewrites references when it renames (C3).
+- Renaming a variable changes the name every reference uses; the editor rewrites references when it renames.
   Inheritance from ancestors is only flagged (`inherits`).
 - Web fonts (`@font-face`) stay the theme's until the website plugin owns fonts; the compiler writes no at-rule but
   `@media` and `@container`.
@@ -386,21 +441,42 @@ content that starts hidden (`opacity: 0` first) with `once: false` and no other 
   its targets, as an inline animation does in CSS.
 - A component's interaction that joins two of its root nodes reaches the matching nodes of every instance that shares
   their parent; a component that needs this wraps them in one element.
+- A page with an endless self-started animation needs "Pause animations" in the same tree.
 - Styles and interactions add no plugin capability, so nothing new appears on the consent screen
   ([0008](0008-one-capabilities-declaration.md)).
-- The packages' tests read the tree by path, to check both packages agree on class ids, node ids and the attributes only
-  renderers write; the packages import nothing of core.
+- The render package's tests check that the styles and the tree agree on class ids, node ids and the attributes only
+  renderers write (`packages/render/test/contract/styles-tree.test.ts`), since it depends on both; the packages import
+  nothing of core.
 
 ## Revisit when
-- A property, value or animated part is needed that the allow-lists refuse (a clip path, a width): add it typed, with
-  its kinds, units and ranges, here and in the runtime's reader, never as free CSS.
+- A property, value or animated part is needed that the allow-lists refuse (skew or perspective, a width as a
+  keyframe): add it typed, with its kinds, units and ranges, here and in the runtime's reader, never as free CSS.
 - Sites need more modes than light and dark (high contrast, a brand mode): `MODES` grows, with its media query where one
   exists.
 - A shorthand is wanted for smaller output: the origin rules must account for it.
-- Local styles should win over classes at every breakpoint after all, or container queries should rank elsewhere: the order changes in `cascade.ts` alone, and the agreement test keeps compiler and origin rules
-  together.
+- Local styles should win over classes at every breakpoint after all, or container queries should rank elsewhere: the
+  order changes in `cascade.ts` alone, and the agreement test keeps compiler and origin rules together.
 - Browsers' scroll-driven animations (`ScrollTimeline`, `ViewTimeline`) are everywhere SHADE supports: `scrollProgress`
   can hand them the work, with the same model.
 - Islands re-render their marked elements often enough that restarting the runtime is awkward: bind clicks and hovers by
   delegation from the document.
 - An animation library turns out to be worth its size: ask first.
+
+## History
+- 20 October 2026: written, consolidating old 0062 (with old 0065's amendment), old 0064 and parts of old 0018 and 0019.
+- 21 October 2026: accepted; names revised to the glossary's.
+- 28 October 2026: local styles winning only within their state and condition confirmed (point 6); the style panel
+  built (editor plan C3); the Site styles screen (C3c); a component's local styles under `component-<name>` and
+  variants' classes (C5a); starter components bring their styles (C5b).
+- 29 October 2026: the `styles` lock covers interactions, a designer's (C6); interactions stored by the website plugin,
+  published with the page, run by Astro's renderer and edited in the Motion tab (C7).
+- 4 November 2026: Next, Nuxt and SvelteKit start the interactions' runtime too (point 19).
+- 7 November 2026: the theme's CSS moved from core into this package; `DEFAULT_THEME` moved to the website plugin
+  (point 9).
+- 7 November 2026: more CSS properties on the allow-list: overflow per axis, grid areas, columns, scroll snapping,
+  `text-shadow`, `transform-origin`, filters, `mix-blend-mode` and `clip-path` (point 3).
+- 7 November 2026: endless animations, on hover or with a pause control in the tree (points 13, 15, 17); a new site
+  starts mobile-first (point 2).
+- 11 November 2026: `scroll-margin-*` in the scrolling group, for anchors under a sticky bar (point 3).
+- 13 November 2026: statuses and paths checked against the code: storing and running interactions are built; copying
+  a page is not.

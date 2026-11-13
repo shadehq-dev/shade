@@ -1,10 +1,9 @@
 # 0014 — Pages are a typed node tree; expressions are data, never code
 
-**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old
-records 0060 (the typed node tree), old 0058 (core keeps the node tree; components are data), old 0061 (expressions as
-a typed tree, with its amendments by old 0063 and old 0064), with what still holds of old 0013 (loops over data
-sources), old 0052 point 2 as amended, old 0014 (islands as a node type), old 0041 (blocks as data) and the website
-editor plan's security rules 1, 2 and 6 and steps B1 and B2.
+**Status: Accepted** (21 October 2026). Built. Consolidates the old records 0060 (the typed node tree), old 0058
+(core keeps the node tree; components are data) and old 0061 (expressions as a typed tree, as old 0063 and old 0064
+amended it), with what still holds of old 0013 (loops over data sources), old 0052 point 2, old 0014 (islands as a
+node type), old 0041 (blocks as data) and the website editor plan's security rules 1, 2 and 6 and steps B1 and B2.
 
 ## Context
 The visual editor (shade-workspace: `plans/website-editor-plan-2026-10-18.md`) replaced the block editor completely. Its
@@ -31,24 +30,18 @@ Everything else reads this tree: the styles and interactions attach to its nodes
 What changed from the old records:
 - Old 0060's expression placeholder (`{ expr }`) and its deferral of island actions were replaced by old 0061 (schema
   version 2). This record states version 2 only.
-- Old 0061 said client islands are compiled with `compileTemplate`. Old 0063 amended it: they are interpreted in the
-  browser by the islands' runtime with `evaluate`; `compileTemplate` stays for writing a tree out as code.
-- Old 0052 point 2, as old 0058 amended it, kept a blocks field whose node trees held only blocks, a block registry and
-  a block view for the old editors. The block system is gone (editor plan C9): a page's content is a `tree` field of
-  elements, text and components, and the old blocks came back as starter components
-  ([0013](0013-website-editing-is-an-official-plugin.md)).
-- Old 0058 converted `pages.content` with a migration and tested it in `node-tree-migration.test.ts`. The pages tables
-  then moved to the website plugin (core's migration `0008_site_tables_to_a_plugin`) and that test went with them. The
-  migration ran once while nothing was live; its rule is kept below, its test rows are not.
-- Old 0058's AI rows pointed at core's `tools.test.ts`; the page tools are the website plugin's now, tested in its
-  `test/server/mcp.test.ts`.
-- Package names are `@shadestack/…`, not `@shadecms/…` ([0020](0020-releases-licence-and-names.md)).
-- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/1.start/3.glossary.md`): a person who
-  works in the admin is a team member (was "editor"; "the editor" here is the website editor); a visitor who signed in
-  is a user, and the scope name `visitor` in a server island holds the user's projection; a plugin's routes for users
-  are user routes (was "visitor routes"; the tree's lookup of them keeps the name `visitorRoutes`, as "visitor" still
-  means anyone on a frontend); the content API (was "read API"); the user API (`/api/v1/user/*`, was the visitor
-  API).
+- Old 0061 compiled client islands with `compileTemplate`. Old 0063 changed that: the islands' runtime interprets them
+  in the browser with `evaluate`; `compileTemplate` stays for writing a tree out as code.
+- Old 0052 point 2 kept a blocks field, a block registry and a block view for the old editors. The block system is gone
+  (editor plan C9): a page's content is a tree of elements, text and components, and the old blocks came back as
+  starter components ([0013](0013-website-editing-is-an-official-plugin.md)).
+- Old 0058 converted `pages.content` once with a migration, while nothing was live. The pages tables then moved to the
+  website plugin, with that test. Its rule is kept below, its test rows are not.
+- **Names** (the glossary is shade-docs `content/1.start/3.glossary.md`): a person who works in the admin is a team
+  member ("the editor" here is the website editor); a visitor who signed in is a user, and the scope name `visitor` in
+  a server island holds the user's projection; a plugin's routes for users are user routes (the tree's lookup of them
+  keeps the name `visitorRoutes`, as "visitor" still means anyone on a frontend); the content API; the user API
+  (`/api/v1/user/*`).
 
 ## Decision
 ### The tree (`@shadestack/tree`)
@@ -79,10 +72,10 @@ What changed from the old records:
    isn't part of a node is refused rather than carried along. Every node may carry **locks** (editor plan rule 4, C6):
    `structure` (not moved, removed or duplicated, its lists unchanged), `properties` (fields by the dotted names
    `diffTrees` reports: `tag`, `attributes.href`, `props.title`, `value`) and `styles`. The tree checks their shape and
-   that each locked field exists on the node; core enforces them when saving (point 9,
-   [0022](0022-what-each-editor-role-may-change.md)). The
-   `styles` lock covers a node's `classes` and its local styles ([0015](0015-styles-and-interactions.md)). Styles and
-   interactions stay outside the tree, keyed by tree id and node id ([0015](0015-styles-and-interactions.md)). SHADE's
+   that each locked field exists on the node; the website plugin's check enforces them when saving (point 9,
+   [0022](0022-what-each-editor-role-may-change.md)). The `styles` lock covers a node's `classes`, its local styles and
+   its interactions ([0015](0015-styles-and-interactions.md)). Styles and interactions stay outside the tree, keyed by
+   tree id and node id ([0015](0015-styles-and-interactions.md)). SHADE's
    widgets are named by a reserved id with a colon (`shade:<name>`) that no library, plugin or code component can use
    ([0017](0017-frontends-and-the-rendering-core.md)).
 3. **Values are a literal or a binding**, both tagged (`{ kind: 'literal', value }`, `{ kind: 'binding', expression }`),
@@ -109,12 +102,12 @@ What changed from the old records:
      backslashes are refused, so browsers can't undo the check. `javascript:`, `vbscript:`, `data:`, `file:`, `blob:`,
      `filesystem:` and `about:` never pass, even when a list names them (`NEVER_SCHEMES`). An image's `src` is a media
      library image (`{ mediaId }`, its address resolved by the renderer) or an address on the site, never another host;
-     so is a video's `poster`. Amended 7 November 2026: a video's, an audio's, a source's and a track's `src` is a file
-     of the media library (`{ mediaId }`, the attribute kind `media` with the types it takes: video, audio, either for a
-     source, WebVTT for a track) or an address on the site or over https (another host's video). The renderer writes
-     the file's address (no `srcset`) and leaves out a file of another type; the website plugin's check refuses one on save
-     ([0005](0005-collections-fields-languages-and-media.md) point 6);
-     The URL rules live in `@shadestack/expressions` (`urls.ts`); the tree re-exports them;
+     so is a video's `poster`. A video's, an audio's, a source's and a track's `src` is a file of the media library
+     (`{ mediaId }`, the attribute kind `media` with the types it takes: video, audio, either for a source, WebVTT for
+     a track) or an address on the site or over https (another host's video). The renderer writes the file's address
+     (no `srcset`) and leaves out a file of another type; the website plugin's check refuses one on save
+     ([0005](0005-collections-fields-languages-and-media.md) point 6). The URL rules live in `@shadestack/expressions`
+     (`urls.ts`); the tree re-exports them;
    - ids and form names that would clobber the DOM: none may be the name of a property of Document, HTMLFormElement or
      Window (`submit`, `action`, `cookie`, `location`, `elements`, `length`, `name`…), and names are literal only;
    - names never one of `Object.prototype`'s members (`constructor`, `toString`, `__proto__`, also `prototype`), and
@@ -167,8 +160,7 @@ What changed from the old records:
    takes one): core takes a file of any type in a json field and only checks that it exists. Being run twice on a
    publish, it does nothing slow (the accessibility check stays the publish check's). A stored value is read as a tree
    with `@shadestack/tree`'s `asNodeTree` and `isNodeTree`; the scanners for links and media in stored JSON are
-   core's `findEntryLinks` and `findMediaReferences` (`shade/fields/references.ts`). Core's tree field, which did
-   all this until 7 November 2026, is gone.
+   core's `findEntryLinks` and `findMediaReferences` (`shade/fields/references.ts`). Core has no tree field of its own.
 9. **What the check holds a tree to**, from the plugin's own data. What it can't look up is refused (deny by default).
    - Components: its library's, checked against each component's properties, slots and variants when an entry is saved
      and published. A component's own tree is checked as one (`kind: 'component'`, its properties as `props`), and may
@@ -208,7 +200,7 @@ What changed from the old records:
     (`PublishedPage.entry`, `bindableValues`) and the components it uses (`PublishedPage.components`); the canvas may
     preview a component alone (`PublishedPage.component`, `resolvePage`'s `component`). A frontend fetches the items
     of the sources a tree loops over (`pageSources`) before it renders.
-12. **Typed route answers.** A visitor route may say what it answers (`PluginRoute.answer`, a schema of objects, lists,
+12. **Typed route answers.** A user or public route may say what it answers (`PluginRoute.answer`, a schema of objects, lists,
     text, URLs, numbers, on/off, dates and times (`z.iso.date()`, `z.iso.datetime()`, typed `date`), each maybe
     nothing); SHADE sends only what fits it. Route calls go to SHADE's user API (`userApiBase`, the page's
     `shade-user-api` address), and the plugins' public routes take credentialed calls from the site's origin
@@ -306,7 +298,7 @@ What changed from the old records:
       condition holds, for at most `MAX_REPEAT_MS` (two minutes) from the first; with `live` too, also as soon as SHADE
       says the answer changed ([0010](0010-services-shade-gives-plugins.md));
     - `playInteraction` (an `action` interaction of the entry's own, point 9, [0015](0015-styles-and-interactions.md));
-    - `copyText` (7 November 2026): what an expression gives, on the visitor's clipboard, `copied` or `failed` in an
+    - `copyText`: what an expression gives, on the visitor's clipboard, `copied` or `failed` in an
       optional text state; a refusal stops the actions after it. Only on a gesture, never on `load`;
     - `account`: fixed steps on SHADE's own account routes (`ACCOUNT_STEPS`: `session`, `signIn`, `signUp`,
       `signOut`, `forgotPassword`, `resetPassword`, `confirm`, `deleteAccount`, `downloadData`), how each went in a
@@ -357,43 +349,43 @@ with a crafted tree, and data (an entry, a plugin's answer, a user's projection)
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | Script injection into the page (stored XSS) through tags and attributes | No `script`, `style`, `iframe`, `svg` or `object`; no `on*`, `style`, `srcdoc`, `formaction`; URLs through scheme allow-lists, whitespace and backslashes refused | `packages/tree/test/validate.test.ts`: "refuses tags that are not on the allow-list", "refuses every on* attribute, in any case, on any tag", "refuses attributes a tag does not take, style and srcdoc included", "refuses URL attributes with a refused scheme, on every URL attribute"; `packages/tree/test/urls.test.ts`: "refuses script and data schemes, whatever their case", "refuses the tricks browsers undo: whitespace and control characters inside, backslashes, protocol-relative" |
-| Script through the raw HTML embed | A separate permission; a first check on the stored string (`<script`, `on…=`, script URLs also with a tab, newline or character references, `srcdoc`); the renderers' sanitiser ([0017](0017-frontends-and-the-rendering-core.md)) | `packages/tree/src/rules.test.ts`: "are refused without the permission to embed, and accepted with it", "refuse scripts in the stored HTML, with the permission too", "refuse script URLs with a tab, LF or CR in the scheme, or written with character references", "stand only where flow content may, outside links, buttons and forms"; `packages/tree/test/nodes.test.ts`: "refuse scripts, event handler attributes, script URLs and srcdoc in the stored HTML, whatever their case" |
-| DOM clobbering | Ids and names can't be a property of the document, a form or the window; names literal only | `packages/tree/src/rules.test.ts`: "refuses ids that are properties of the document, a form or the window", "refuses form and control names that are such properties, and only takes names as literals" |
-| Prototype pollution and lookups that find the prototype, in trees | No `__proto__` key anywhere in the input; no name may be an `Object.prototype` member; records read by own key | `packages/tree/test/validate.test.ts`: "refuses __proto__ and constructor keys in attributes, props and texts"; `packages/tree/test/nodes.test.ts`: "refuse the names every object already has: …"; `packages/tree/src/rules.test.ts`: "refuses constructor as a tag, …", "reads a component's slots by own key only"; `packages/tree/test/operations.test.ts`: "refuses a node with a __proto__ key before its schema reads it" |
+| Script through the raw HTML embed | A separate permission; a first check on the stored string (`<script`, `on…=`, script URLs also with a tab, newline or character references, `srcdoc`); the renderers' sanitiser ([0017](0017-frontends-and-the-rendering-core.md)) | `packages/tree/test/validate.rules.test.ts`: "are refused without the permission to embed, and accepted with it", "refuse scripts in the stored HTML, with the permission too", "refuse script URLs with a tab, LF or CR in the scheme, or written with character references", "stand only where flow content may, outside links, buttons and forms"; `packages/tree/test/nodes.test.ts`: "refuse scripts, event handler attributes, script URLs and srcdoc in the stored HTML, whatever their case" |
+| DOM clobbering | Ids and names can't be a property of the document, a form or the window; names literal only | `packages/tree/test/validate.rules.test.ts`: "refuses ids that are properties of the document, a form or the window", "refuses form and control names that are such properties, and only takes names as literals" |
+| Prototype pollution and lookups that find the prototype, in trees | No `__proto__` key anywhere in the input; no name may be an `Object.prototype` member; records read by own key | `packages/tree/test/validate.test.ts`: "refuses __proto__ and constructor keys in attributes, props and texts"; `packages/tree/test/nodes.test.ts`: "refuse the names every object already has: …"; `packages/tree/test/validate.rules.test.ts`: "refuses constructor as a tag, …", "reads a component's slots by own key only"; `packages/tree/test/operations.test.ts`: "refuses a node with a __proto__ key before its schema reads it" |
 | Denial of service through tree size or depth | Size and depth checked iteratively on the raw input before any schema reads it, in `validateTree`, `migrateTree` and every operation; operations refuse trees past their limits; every walk is iterative | `packages/tree/test/validate.test.ts`: "refuses a deeply nested input before parsing it, without overflowing the stack", "refuses more nodes or more depth than allowed", "refuses a huge flat input cheaply"; `packages/tree/test/operations.test.ts`: "refuses a node nested 20,000 levels deep without overflowing the stack", "refuses an insert, a move or a duplicate past maxNodes or maxDepth", "walks, finds, changes and compares a tree deeper than the call stack"; `packages/tree/test/migrations.test.ts`: "refuses an oversized or __proto__-holding input before migrating it" |
-| Content that breaks the page structure (the browser reparenting nodes and moving the editor's markers), also through components | HTML content rules; no link in a link, no island in an island, seen through components both ways; the operations and `validateTree` share the rules | `packages/tree/test/validate.test.ts`: "refuses a link inside a link, also through other elements, conditions and loops", "refuses an interactive element inside another", "keeps lists, tables and selects to their own children"; `packages/tree/test/components.test.ts`: "refuses a component that holds a link inside a link, though its root is not one", "refuses a component holding an island inside an island, also through a component it uses"; `packages/tree/src/rules.test.ts`: "refuses an island in a list, a table, a row, a select, an option or a textarea"; `packages/tree/test/operations.test.ts`: "accept and refuse the same placements, over many random insertions" |
-| Personal data reaching the browser, or every visitor | `visitor` is in scope only in server islands; client islands get their own state only | `packages/tree/test/validate.test.ts`: "lets visitor be read only inside a server island, and state only inside a client island that declares it"; `packages/tree/src/bindings.test.ts`: "reads the visitor only inside a server island…" |
+| Content that breaks the page structure (the browser reparenting nodes and moving the editor's markers), also through components | HTML content rules; no link in a link, no island in an island, seen through components both ways; the operations and `validateTree` share the rules | `packages/tree/test/validate.test.ts`: "refuses a link inside a link, also through other elements, conditions and loops", "refuses an interactive element inside another", "keeps lists, tables and selects to their own children"; `packages/tree/test/components.test.ts`: "refuses a component that holds a link inside a link, though its root is not one", "refuses a component holding an island inside an island, also through a component it uses"; `packages/tree/test/validate.rules.test.ts`: "refuses an island in a list, a table, a row, a select, an option or a textarea"; `packages/tree/test/operations.test.ts`: "accept and refuse the same placements, over many random insertions" |
+| Personal data reaching the browser, or every visitor | `visitor` is in scope only in server islands; client islands get their own state only | `packages/tree/test/validate.test.ts`: "lets visitor be read only inside a server island, and state only inside a client island that declares it"; `packages/tree/test/expression.test.ts`: "reads the visitor only inside a server island…" |
 | Tracking and mixed content | Images and posters from the media library or the site; other media from the media library, the site or https only | `packages/tree/test/validate.rules.test.ts`: "takes addresses of audio, video, sources and tracks from the site or https only, and posters from the site", "takes an image from the media library or the site, never another host", "takes video, audio, sources, tracks and posters from the media library too, of the type each takes"; `packages/render/test/resolve.test.ts`: "resolves media library video, audio and captions to their address, of the type each place takes" |
 | Privilege: embeds, bindings or instances slipped in without what allows them | Deny by default: without the expression checker every binding is refused, without the components every instance, without the permission every embed | `packages/tree/test/validate.test.ts`: "refuses every binding when no expression checker is given", "refuses bindings on literal-only properties, and every instance when the components are not given" |
-| Locks lifted by an editor who shouldn't | Locks stored per node and checked for shape; enforced by the API when saving | `packages/tree/src/rules.test.ts`: "accepts locks on fields the node has", "refuses locks on fields the node does not have"; `packages/tree/test/rights.test.ts`: "keeps locked fields and the locks themselves, even lifted in the same save"; `plugins/website/test/server/trees.test.ts`: "holds builders and content editors to their role and the locks, against what is stored, on headers and footers too" |
+| Locks lifted by an editor who shouldn't | Locks stored per node and checked for shape; enforced by the API when saving | `packages/tree/test/validate.rules.test.ts`: "accepts locks on fields the node has", "refuses locks on fields the node does not have"; `packages/tree/test/rights.test.ts`: "keeps locked fields and the locks themselves, even lifted in the same save"; `plugins/website/test/server/trees.test.ts`: "holds builders and content editors to their role and the locks, against what is stored, on headers and footers too" |
 | A format that can't be migrated, leaving sites to be rebuilt by hand | A versioned schema, a migration per version, a fixture of every version that must keep reading | `packages/tree/test/migrations.test.ts`: "have one unbroken chain of migrations up to the current version", "read every stored version's fixture as a valid tree of the current version, with the real expression checker", "notice a version raised without a migration" |
 | A stored version 1 expression read as something it didn't say | The migration parses it with the same grammar and stops with the reason when it can't, or when it isn't exactly `{ expr: text }` | `packages/tree/test/migrations.test.ts`: "refuses a version 1 tree whose expression doesn't parse…", "refuses a version 1 expression that isn't exactly { expr: text }…" |
 | A stored tree that skipped validation (written into the database past the gate) | Publishing runs the website plugin's content check on the version being published again; the renderers sanitise embeds and check every URL when rendering ([0017](0017-frontends-and-the-rendering-core.md)) | `plugins/website/test/server/trees.test.ts`: "saves elements and text in the site's languages, and publishes the tree as it was checked" |
 | A component, plugin or code component taking the name of one of SHADE's widgets | Widgets are named with a colon (`shade:<name>`) that no library, plugin or code component can use | `packages/tree/test/nodes.test.ts`: "name SHADE's widgets with a colon no library, plugin or code component can use (decision 0017)" |
 | An AI change smuggling an embed, a script or a changed component past review | The website plugin's content check refuses it as for a person (the AI holds no embed action); the comparison names every changed field, down to the attribute, property and language; the page tools draft only | `packages/tree/test/diff.test.ts`: "names the fields that changed, per attribute and per language", "reports component properties by name and language, and ignores the child lists"; `plugins/website/test/server/mcp.test.ts`: "adds, updates, moves and removes nodes as new draft versions, never publishing", "creates an unpublished page, from elements and text only" |
-| A loop over a data source that doesn't exist, or with parameters it refuses | Core checks an Each's literal source, and a component's `source` property, against the registry of data sources | `shade/test/features/data/server/sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decision 0014)" |
-| Running code from a field (`eval`, `new Function`, a script in a formula) | No code path from text to code: the grammar has no such syntax, the AST no such node | `packages/expressions/src/security.test.ts`: "never evaluates text as code, builds a function from text, or reaches a constructor", and a fuzz run of 5,000 formulas and 5,000 trees with `eval` and `Function` replaced by traps ("never reaches eval, the Function constructor or a prototype, from random formulas", "… from random trees and random JSON") |
+| A loop over a data source that doesn't exist, or with parameters it refuses | The website plugin's check (point 10) holds an Each's literal source, and a component's `source` property, to core's registry of data sources | `plugins/website/test/server/bindings.test.ts`: "checks the loops of a tree over its data sources: Each nodes and component instances" |
+| Running code from a field (`eval`, `new Function`, a script in a formula) | No code path from text to code: the grammar has no such syntax, the AST no such node | `packages/expressions/test/hardening/security.test.ts`: "never evaluates text as code, builds a function from text, or reaches a constructor", and a fuzz run of 5,000 formulas and 5,000 trees with `eval` and `Function` replaced by traps ("never reaches eval, the Function constructor or a prototype, from random formulas", "… from random trees and random JSON") |
 | Reaching a prototype through a name in an expression (`entry.__proto__`, `constructor.constructor`), or a `__proto__` key in a stored expression | `readExpression` refuses every `Object.prototype` member and `prototype`, and a stored tree with a `__proto__` key is refused before parsing; the registry is a `Map`; lookups use `Object.hasOwn` | `packages/expressions/test/ast.test.ts`: "refuses names that reach a prototype, everywhere a name stands", "refuses a class instance or an object with another prototype as a node"; `packages/tree/test/migrations.test.ts`: "refuses an oversized or __proto__-holding input before migrating it" |
 | Data handing over a function, getter or prototype (`Object.create({ secret })`, a class instance, a Date) | Field reads accept own properties of plain records only; the runtime is frozen without a prototype | `packages/expressions/test/evaluate.test.ts`: "never reads the prototype, inherited fields, getters on classes…", "is frozen and has no prototype, so compiled code reaches nothing else through it" |
 | Breaking out of template code (a quote, `}}`, `</script>`, a line separator) | Text literals escaped to `\uXXXX`; code only where the framework escapes it; `on*` refused | `packages/expressions/test/compile.test.ts`: "escapes every text literal…", "keeps a Vue attribute closed…", "refuses event handler attributes…" |
-| A JavaScript keyword or global as a loop item (`this`, `window`) | Reserved for Each items; `compileExpression` refuses it as a root | `packages/tree/src/bindings.test.ts`: "include JavaScript's reserved words…"; `packages/expressions/test/compile.test.ts`: "refuses names that can't stand in template code…" |
-| Denial of service with a huge, deep or slow expression | Limits on parts, depth, fields, arguments, text and results; iterative reading; a parser nesting guard; each loop's item typed once; 50,000 parts per tree | `packages/expressions/test/ast.test.ts`: "refuses an input nested deeper than the stack…"; `packages/expressions/test/formula.test.ts`: "refuses formulas past the limits…"; `packages/expressions/test/evaluate.test.ts`: "limits the texts it builds", "takes the min and max of a list longer…"; `packages/tree/src/bindings.test.ts`: "types each loop's item once: a tree at the node and depth limits…", "refuses a tree whose expressions together pass the budget…" |
-| A wrong value shown quietly (a number where a toggle is expected, an invalid date compared) | The checker refuses it when saved; the runtime throws when data differs from its type; invalid moments are errors | `packages/tree/src/bindings.test.ts`: "refuses a text where a toggle is expected…"; `packages/expressions/test/check.test.ts`: "accepts what fits the place, and says what the place needs", "reports each wrong part once, without cascading, pointing at it"; `packages/expressions/test/evaluate.test.ts`: "refuses a date with a time that isn't a real one…" |
-| Compiled code meaning something else than the interpreter | One runtime for both; compared on random expressions; compiled code run under the traps | `packages/expressions/test/compile.test.ts`: "means what the interpreter means: the same value or the same error, for a thousand random expressions"; `packages/expressions/src/security.test.ts`: "never reaches eval, the Function constructor or a prototype, from random formulas" |
+| A JavaScript keyword or global as a loop item (`this`, `window`) | Reserved for Each items; `compileExpression` refuses it as a root | `packages/tree/test/expression.test.ts`: "include JavaScript's reserved words…"; `packages/expressions/test/compile.test.ts`: "refuses names that can't stand in template code…" |
+| Denial of service with a huge, deep or slow expression | Limits on parts, depth, fields, arguments, text and results; iterative reading; a parser nesting guard; each loop's item typed once; 50,000 parts per tree | `packages/expressions/test/ast.test.ts`: "refuses an input nested deeper than the stack…"; `packages/expressions/test/formula.test.ts`: "refuses formulas past the limits…"; `packages/expressions/test/evaluate.test.ts`: "limits the texts it builds", "takes the min and max of a list longer…"; `packages/tree/test/expression.test.ts`: "types each loop's item once: a tree at the node and depth limits…", "refuses a tree whose expressions together pass the budget…" |
+| A wrong value shown quietly (a number where a toggle is expected, an invalid date compared) | The checker refuses it when saved; the runtime throws when data differs from its type; invalid moments are errors | `packages/tree/test/expression.test.ts`: "refuses a text where a toggle is expected…"; `packages/expressions/test/check.test.ts`: "accepts what fits the place, and says what the place needs", "reports each wrong part once, without cascading, pointing at it"; `packages/expressions/test/evaluate.test.ts`: "refuses a date with a time that isn't a real one…" |
+| Compiled code meaning something else than the interpreter | One runtime for both; compared on random expressions; compiled code run under the traps | `packages/expressions/test/compile.test.ts`: "means what the interpreter means: the same value or the same error, for a thousand random expressions"; `packages/expressions/test/hardening/security.test.ts`: "never reaches eval, the Function constructor or a prototype, from random formulas" |
 | Events outside a client island, or on an element a keyboard can't reach | Events only inside client islands, on elements that answer them, in `validateTree` and the operations; `on*` stays refused | `packages/tree/test/events.test.ts`: "are refused outside an island…", "never allow an on* attribute…", "are refused by the tree operations…" |
 | An action reaching what the island doesn't hold, or state of the wrong type | Actions name only the island's declared state and its own forms; `setState` checked against the state's exact type | `packages/tree/test/events.test.ts`: "setState names declared state…", "submitForm names a form of the island…", "setState keeps exactly the state's type…" |
-| `navigate` or a bound `href`/`src` to `javascript:` or another scheme, also obfuscated or hidden behind 64 harmless texts | The link allow-list; known texts checked when saved with each attribute's own schemes; past 64 known texts the expression is refused; the runtime's `url` at run time | `packages/tree/test/events.test.ts`: "navigate goes through the link scheme allow-list…", "navigate refuses a bound target that may be nothing, and a known bound URL off the allow-list"; `packages/tree/src/bindings.test.ts`: "refuses a bound URL whose text is known when saved…", "uses each attribute's own schemes…"; `packages/expressions/test/urls.test.ts`: "fails closed past the cap: a javascript: branch after 64 harmless ones is refused", "checks every text up to the cap…" |
+| `navigate` or a bound `href`/`src` to `javascript:` or another scheme, also obfuscated or hidden behind 64 harmless texts | The link allow-list; known texts checked when saved with each attribute's own schemes; past 64 known texts the expression is refused; the runtime's `url` at run time | `packages/tree/test/events.test.ts`: "navigate goes through the link scheme allow-list…", "navigate refuses a bound target that may be nothing, and a known bound URL off the allow-list"; `packages/tree/test/expression.test.ts`: "refuses a bound URL whose text is known when saved…", "uses each attribute's own schemes…"; `packages/expressions/test/urls.test.ts`: "fails closed past the cap: a javascript: branch after 64 harmless ones is refused", "checks every text up to the cap…" |
 | A `javascript:` URL from data or the visitor at run time, or `style`/`srcdoc` set through compiled code | `compileTemplate` wraps URL attributes in `url` and refuses attributes no expression sets; the renderers call `url` on interpreted URL places | `packages/expressions/test/compile.test.ts`: "wraps a URL attribute in the runtime's url…", "refuses attributes no expression sets…"; `packages/expressions/test/urls.test.ts`: "the runtime's url…" |
 | A page that acts in the visitor's name without them (a `POST`, a form sent or a redirect on `load`) | `load` takes only `LOAD_ACTIONS` | `packages/tree/test/events.test.ts`: "load runs only what changes the island or reads…" |
 | `callRoute` leaving the plugin's routes (`/../auth/sign-out`, `%2e%2e`, `\`), or calling an admin or unknown route | Route paths of letters, digits, `-` and `_` segments only; only routes `visitorRoutes` confirms, none without it | `packages/tree/test/events.test.ts`: "callRoute calls a plugin's visitor route that exists…" |
-| A page reading what a route's answer doesn't hold, or a route sending more than it says | An answer state is typed by the route's declared answer, checked when saved; the API sends only what parses by it | `packages/tree/test/events.test.ts`: "callRoute sends checked values in the address, keeps the answer of its own route, …", "an answer state names a visitor route that says what it answers, …"; `apps/api/src/routes/plugin-user-routes.test.ts`: "sends only what a route says it answers, and never an answer that doesn't fit" |
+| A page reading what a route's answer doesn't hold, or a route sending more than it says | An answer state is typed by the route's declared answer, checked when saved; the API sends only what parses by it | `packages/tree/test/events.test.ts`: "callRoute sends checked values in the address, keeps the answer of its own route, …", "an answer state names a visitor route that says what it answers, …"; `apps/api/test/http/controllers/plugins.user-routes.test.ts`: "sends only what a route says it answers, and never an answer that doesn't fit" |
 | Kept state carrying more than a value, or a forged value in the visitor's storage breaking an island | Only text, numbers and on/off are kept; what was kept is used only when it fits the state's type | `packages/tree/test/events.test.ts`: "keeps only text, numbers and on/off in the browser"; `packages/render/test/island.test.ts`: "keeps marked state in the browser and shares it with the page's other islands of that name" |
 | A password sent somewhere other than SHADE's account routes, or read by a formula (a page's editor, the AI tools, a crafted tree) | A password field only in a form of a client island, with no events of its own; a form holding one refused for `sendForm` and route calls; only the account action sends it | `packages/tree/test/events.test.ts`: "keeps a password field for the account action: in a form of an interactive part, read by nothing else" |
 | A password in the address when a form is sent before the island's script runs | The renderer writes a form holding a password with `method="post"`, and no password field outside a client island | `packages/render/test/resolve.test.ts`: "writes a password field only in an interactive part, its form posting so no address ever holds it" |
 | A password left in a field after a try | The runtime empties a step's password fields after it runs | the site's `e2e/site.spec.ts`: "a visitor signs up, signs in and out on the account pages, built from the account starters" |
 
-Not covered here: who may lift a lock ([0022](0022-what-each-editor-role-may-change.md)), what a renderer outputs (the rendering core's conformance
-suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interactions
+Not covered here: who may lift a lock ([0022](0022-what-each-editor-role-may-change.md)), what a renderer outputs
+(the rendering core's conformance suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interactions
 ([0015](0015-styles-and-interactions.md)). A trusted plugin's user route still does what its code does
 ([0011](0011-visitors-routes-and-groups.md)).
 
@@ -403,22 +395,22 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
   ([0013](0013-website-editing-is-an-official-plugin.md) point 14), and plugins that give it starter components build
   them with its SDK (`@shadestack/plugin-website/sdk`), taking it as an optional peer (point 13 there). The tree also
   carries the canvas protocol (`@shadestack/tree/canvas`, [0021](0021-editing-over-the-real-frontend.md)).
-- Core's services and admin API give the website plugin's json fields as node trees (`getEntry(…).data.content`, a version's `content`),
-  and so do what is built on them: the admin routes and the website plugin's `website_get_page`. Plugins that read
+- Core's services and admin API give the website plugin's json fields as node trees (`getEntry(…).data.content`, a
+  version's `content`), and so do what is built on them: the admin routes and the website plugin's `website_get_page`. Plugins that read
   content through the SDK read a node tree.
 - The column's default is the empty tree at the current schema version; a later version raises it with a migration.
 - Bindings, conditions and loops are only data in the tree; the rendering core evaluates them with `evaluate` on the
   server and its islands' runtime runs actions in the browser ([0017](0017-frontends-and-the-rendering-core.md)).
 - The editor's `fx` bar parses with `parseFormula`, checks as it is typed, underlines with the spans, and offers
-  `FUNCTIONS`' signatures for autocomplete. Core builds a `TypeEnvironment` from the collection's fields, the site's
-  settings, the page, the user's projection and the data sources; the website plugin one from a component's
-  properties with `propertyTypes`.
+  `FUNCTIONS`' signatures for autocomplete. The website plugin builds a `TypeEnvironment` from the collection's
+  fields, the site's settings, the page, the user's projection and the data sources (point 10), and one from a
+  component's properties with `propertyTypes`.
 - The website plugin computes a library component's nesting part with `describeComponent` and keeps it with the
   component (again when it changes, and the instances using it are checked again); a code component declares it.
-- Data source parameters are checked for shape in the tree; whether a source exists and takes them is core's when the
-  tree is saved through core.
+- Data source parameters are checked for shape in the tree; whether a source exists and takes them is the website
+  plugin's check, against core's registry, when the tree is saved (point 10).
 - Converting stored data in place, as old 0058 did once while nothing was live, needs its own answer once instances are
-  ([0002](0002-an-instance-anywhere-docker-runs.md)).
+  live ([0002](0002-an-instance-anywhere-docker-runs.md)).
 
 ## Revisit when
 - A tag or attribute is needed that the allow-list refuses: add it to `html.ts` with its content rule, never by
@@ -431,6 +423,8 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
   schema version with a migration.
 
 ## History
+- 20 October 2026: written, consolidating old 0060, old 0058 and old 0061 with parts of old 0013, 0014, 0041 and 0052.
+- 21 October 2026: accepted; names revised to the glossary's.
 - 22 October 2026: the visitor API became the user API; a `callRoute` action goes through `callUserRoute`.
 - 28 October 2026: pages are built from HTML elements (editor plan C3: the field kind `tree`); bindings, If / Else and
   Each checked against the entry, the site and the data sources (C4a); islands, the visitor in server islands and
@@ -442,7 +436,7 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
 - 30 October 2026: `callRoute` sends a form, `idempotent` and `repeat`; `page.language`; dates in route answers.
 - 31 October 2026: the `account` action and password fields.
 - 7 November 2026: video, audio, sources and tracks from the media library (the `media` attribute kind), posters as
-  images (point 5).
+  images (point 5); the `copyText` action (point 15).
 - 7 November 2026: point 8 names the json field, which runs a plugin's check where the tree field runs
   `validateTree`; the trees move onto it next.
 - 7 November 2026 (the website editor's engine moves out of core, step 2): points 8 to 10: trees are json fields the
@@ -452,3 +446,4 @@ suite, [0017](0017-frontends-and-the-rendering-core.md)), styles and interaction
 - 7 November 2026 (the website editor's engine moves out of core, step 7): core no longer depends on the tree; the
   binding types and the builders are the website plugin's SDK, which plugins giving starters take as an optional peer;
   the canvas protocol is `@shadestack/tree/canvas`.
+- 13 November 2026: statuses and paths checked against the code.

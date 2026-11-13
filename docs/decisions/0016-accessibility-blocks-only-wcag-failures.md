@@ -1,38 +1,20 @@
 # 0016 — Accessibility is checked on the tree; only WCAG failures block publishing
 
-**Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Consolidates the old records 0065 (accessibility
+**Status: Accepted** (21 October 2026). Built, except reading the interactions to warn about content that starts
+hidden (Threat model, with [0015](0015-styles-and-interactions.md)). Consolidates the old records 0065 (accessibility
 checked on the tree) and old 0072 (only WCAG failures block), with the accessibility part of old 0019 and its
 implemented axe checks, the server run of old 0059 point 2, old 0063's images without alt, and the website editor plan's
 security rule 5 and step B6.
-
-*Amended* on 7 November 2026 (the website editor's engine moves out of core, step 3): the server's check is the
-website plugin's own, its thread task `accessibility` ([0010](0010-services-shade-gives-plugins.md) point 26) in a
-worker thread with the same 30-second budget, at most two at once per API process; core's `checkAccessibilityOnServer`
-and `dist/accessibility-thread.mjs` are gone. It no longer runs `validateTree` before the check at publish: the
-page's content check (`website:tree`) runs at publish against the library as it is now and refuses first. A draft
-the editor sends is still checked against the library before it is checked. Errors still block and warnings stay
-warnings (below).
-
-*Amended* on 7 November 2026 (Dimitri, 7 November 2026: warnings stay warnings, and the editor lists them): a publish from the visual editor that has warnings opens its Accessibility panel with them, under "Published, with accessibility warnings", each one that names an element of the page selecting it. The publish has gone through first: warnings never stop or delay it. The list is the check on the saved tree just published, since a publish's answer doesn't carry its warnings; a header's or footer's too, as it is checked alone. This is the publish dialog *Consequences* called for.
-
-*Amended* on 30 October 2026 (the site's header and footer as trees): the website plugin checks a page with the published header and footer it shows as the layout's parts before and after it, so ids and landmarks count across them, and a header or footer alone around an empty page. The checker knows SHADE's widgets ([0017](0017-frontends-and-the-rendering-core.md)): it trusts a widget's own markup and ARIA, checks what the page puts in its slots, and counts a labelled icon (`shade:icon` with a `label`) as a name; an unknown `shade:` name is `component-missing`.
-
-*Amended* on 30 October 2026 (docs cleanup, Dimitri, 30 October 2026): *Revisit when* no longer lists C5 defining component variants (the checker reads them since C5a).
-
-*Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the component library the publish check reads has the library components only; registered blocks, which it read as code components, are gone.
-
-*Amended* on 28 October 2026 (editor plan C5a): the checker reads a component's variants (`ComponentEntry.variants`, `defaultVariant`): an instance is checked with its variant's classes and property defaults, the instance's own or the component's default one. Only a variant the library doesn't describe is refused (`component-variant`).
-
-*Amended* on 24 October 2026 (naming pull request 11, the ports, [0004](0004-the-code-and-the-api.md) point 18): the check's thread entry is `dist/accessibility-thread.mjs` (was `accessibility-worker.mjs`), and the cited tests say thread for the check's worker thread.
 
 ## Context
 SHADE's commitment is WCAG 2.1 AA ([0018](0018-privacy-and-the-european-market.md)). The European Accessibility Act
 applies to e-commerce and other consumer services, and most clients are Dutch and European businesses.
 
-The research behind the editor plan (`shade-workspace: plans/website-editor-plan-2026-10-18.md`) found that none of the builders checks
-the accessibility of the sites built with it properly: Webflow's audit covers four checks and skips components, and
-Figma Sites' semantic HTML was its main launch complaint. Builders that let a designer style hover rarely ask for focus,
-and colour pickers with light and dark modes make it easy to choose a text colour that reads well in one mode only.
+The research behind the editor plan (`shade-workspace: plans/website-editor-plan-2026-10-18.md`) found that none of the
+builders checks the accessibility of the sites built with it properly: Webflow's audit covers four checks and skips
+components, and Figma Sites' semantic HTML was its main launch complaint. Builders that let a designer style hover
+rarely ask for focus, and colour pickers with light and dark modes make it easy to choose a text colour that reads well
+in one mode only.
 
 SHADE's editor has what such a check needs before anything is rendered: a typed tree whose tags and attributes come from
 allow-lists, components that are data, conditions and loops as nodes, text per language
@@ -46,29 +28,30 @@ What changed from the old records:
   summary, legend or caption first, and colours it couldn't resolve). Asked on 19 October 2026, Dimitri chose the
   client's freedom: "while the choices a client makes are questionable we should still allow them". Asked whether that
   means the rules stricter than WCAG become warnings while real WCAG failures still block, he answered "correct"
-  (old 0072). The rules table below has the severities as they are now; old 0065's earlier severities are not repeated.
-- Old 0019 said the editor helps where it can and that "required alt text already blocks publishing" in the old editor.
-  The old editor is gone; alt text is the checker's `image-alt` error.
-- Old 0065 said the renderers' conformance suite runs the checker's contract fixture. The fixture and the checker's test
-  exist; the renderers don't run it yet, so that part is marked "to be built".
+  (old 0072). The rules table below has the severities as they are now.
+- Old 0019 said that required alt text already blocks publishing in the old editor. The old editor is gone; alt text is
+  the checker's `image-alt` error.
 - Package names are `@shadestack/…` ([0020](0020-releases-licence-and-names.md)).
-- **Names** (Dimitri, 21 October 2026; the glossary is shade-docs `content/3.developers/0.glossary.md`): a person who
-  works in the admin is a team member (was "editor"; "the editor" here is the website editor); the worker container role
-  and a worker thread are always named in full. Where code still uses an old name it is renamed by the naming pull
-  requests ([0004](0004-the-code-and-the-api.md) point 18).
+- **Names** (the glossary is shade-docs `content/1.start/3.glossary.md`): a person who works in the admin is a team
+  member ("the editor" here is the website editor); the worker container role and a worker thread are always named in
+  full.
 
 ## Decision
 1. **A framework-free package, `@shadestack/a11y`** (`packages/a11y`). It depends on `@shadestack/tree` and
    `@shadestack/styles` and nothing else. It knows nothing of core, the database or a framework, so the editor (to show
-   issues as a team member works) and the publish service (to decide) both use it. It is published with SHADE.
+   issues as a team member works) and the publish check (to decide) both use it. It is published with SHADE.
 2. **One function, `checkAccessibility(input)`, gives `{ errors, warnings }`.** Its input is the page as it will be
    published: the page's tree (`{ id, tree }`, the id its local styles are keyed by), the layout around it (parts before
    and after the page, and whether the layout wraps the page in `<main>`), the component library by name, the site's
    styles, the site's languages and the page's own colours.
-   - A library entry is **exactly one of** a library component (`tree`, with its tree id and its property defaults) or a
-     **code component** (`code: true`, which the frontend's registry says, never inferred from a missing tree; it is
-     reviewed in its frontend's repository, and the checker lets it through with a `code-component-unchecked` warning on
-     each). An entry with neither, or both, is refused (`component-missing`).
+   - A library entry is **exactly one of** a library component (`tree`, with its tree id, its property defaults and its
+     variants, `variants` and `defaultVariant`) or a **code component** (`code: true`, which the frontend's registry
+     says, never inferred from a missing tree; it is reviewed in its frontend's repository, and the checker lets it
+     through with a `code-component-unchecked` warning on each). An entry with neither, or both, is refused
+     (`component-missing`).
+   - **SHADE's widgets** ([0017](0017-frontends-and-the-rendering-core.md)) are known to the checker: it trusts a
+     widget's own markup and ARIA, checks what the page puts in its slots, and counts a labelled icon (`shade:icon` with
+     a `label`) as a name. An unknown `shade:` name is `component-missing`.
    - **Errors block publishing** (`canPublish`: no errors); warnings are shown and never block.
    - Every issue has its rule, severity and a plain English message that says how to fix it, and points at the node it
      concerns in the tree that holds it (`treeId`, `nodeId`, and `component` when that tree is a component's), with the
@@ -87,9 +70,10 @@ What changed from the old records:
      instance leaves unset, with no default, is **known to be unset** (it renders nothing): a button that shows
      `props.label` is empty where the label is left out, and an image whose `alt` is bound to an unset property has no
      alt. A property set to one the instance around leaves unset takes the inner component's default. An attribute that
-     comes to nothing is left out, as renderers leave it out. An instance of a **component variant** is refused
-     (`component-variant`) until C5 defines what a variant changes; a code component's variant is left to its frontend,
-     unchecked like the component;
+     comes to nothing is left out, as renderers leave it out. An instance of a **component variant** is checked as it
+     renders: with its variant's classes and property defaults, the instance's own variant or the component's default
+     one. Only a variant the library doesn't describe is refused (`component-variant`); a code component's variant is
+     left to its frontend, unchecked like the component;
    - **through every branch:** an If keeps both branches and an Each its items and its `empty` branch, each with the
      choice that leads there, so every branch is checked and the rules know what can be on the page together
      (`exclusive`: the two branches of one If, or a list's items and its `empty` branch, never meet, unless that If is
@@ -166,39 +150,48 @@ What changed from the old records:
    `migrateTree` and the tree's strict schema, into a copy), a tag or attribute off the tree's allow-lists, styles that
    don't pass `validateStyles` (whose copy it reads), page colours that aren't colours at all, languages that aren't
    language codes, a component the library doesn't have (read by own key only), an entry that is neither a tree nor
-   marked as a code component, one that contains itself, an instance of a variant, and a page past the limits. An
-   exception inside a rule becomes an `internal` error; the function never throws for what it is given. A colour it
-   can't compute is a `contrast-unresolved` warning, never a silent pass.
-7. **The publish service decides; it runs off the request path, with a time budget.** The editor runs the checker as a
+   marked as a code component, one that contains itself, an instance of a variant the library doesn't describe, and a
+   page past the limits. An exception inside a rule becomes an `internal` error; the function never throws for what it
+   is given. A colour it can't compute is a `contrast-unresolved` warning, never a silent pass.
+7. **The publish check decides; it runs off the request path, with a time budget.** The editor runs the checker as a
    team member works, in a Web Worker after typing stops, never on the main thread; that run is advisory and a report
-   sent by the editor is never trusted. The website plugin runs it on the server on every publish route
-   ([0013](0013-website-editing-is-an-official-plugin.md)):
-   - with the stored page, its layout parts, the component library (trees, tree ids, defaults; the registered blocks and
-     the frontend's code components marked `code: true` from the registry), the styles and the site's languages;
-   - after the page's content check (`website:tree`, which core runs at publish too) against the library's
-     interfaces as they are now, which checks attribute values the checker doesn't repeat;
+   sent by the editor is never trusted. The website plugin runs it on the server whichever route publishes a page, a
+   header or a footer ([0013](0013-website-editing-is-an-official-plugin.md)):
+   - with the stored page, the published header and footer it shows as the layout's parts before and after it (so ids
+     and landmarks count across them; a header or footer is checked alone around an empty page), the component library
+     (library components only: trees, tree ids, defaults, variants; the frontend's code components marked `code: true`
+     from its registry), the styles and the site's languages;
+   - after the page's content check (`website:tree`, which core runs at publish too) against the library as it is now,
+     which refuses first and checks attribute values the checker doesn't repeat. The check of a draft the editor sends
+     reads that draft against the library before checking it;
    - in a worker thread (`node:worker_threads`, no dependency; always named apart from the `worker` container role
      of [0002](0002-an-instance-anywhere-docker-runs.md)), as the website plugin's thread task `accessibility`
-     ([0010](0010-services-shade-gives-plugins.md) point 26), with a 30-second budget; at most two at once per API
-     process, each with memory limits; a check waiting for its turn counts against its budget;
+     ([0010](0010-services-shade-gives-plugins.md) point 26), with a 30-second budget; at most two thread tasks at once
+     per API process (`THREAD_TASKS_AT_ONCE`), each with memory limits; a check waiting for its turn counts against its
+     budget;
    - as a publish precheck, before the publish's transaction, so it holds no pooled connection or row lock;
-   - publishing only when `errors` is empty. A run past the budget, a failed worker and an `internal` error don't
+   - publishing only when `errors` is empty. A run past the budget, a failed thread and an `internal` error don't
      publish and go to the error log ([0019](0019-errors-alerts-and-security-testing.md)), with the message and never
-     the page's content. Warnings are kept beside the page and shown in its accessibility panel.
+     the page's content. Warnings are kept beside the page and shown in its accessibility panel. A publish from the
+     visual editor that has warnings opens its Accessibility panel with them, under "Published, with accessibility
+     warnings", each one that names an element of the page selecting it. The publish has gone through first: warnings
+     never stop or delay it. The list is the check on the saved tree just published, since a publish's answer doesn't
+     carry its warnings; a header's or footer's too, as it is checked alone.
 
    The check's worst cases within the limits take under a second in the package's tests (a library built to multiply,
-   20,000 references to one id, 45,000 texts under 8 breakpoints, 32 container queries and 2,000 classes); the worker
+   20,000 references to one id, 45,000 texts under 8 breakpoints, 32 container queries and 2,000 classes); the thread
    and budget are there regardless.
 8. **The renderers' contract** is pinned as fixtures, `packages/render/src/conformance/renderer-contract.json` (exported
-   as `@shadestack/render/renderer-contract.json`; until 4 November 2026 in `@shadestack/a11y`): an instance's classes on every top element of its component (after the
-   element's own, an inner instance's before an outer one's), slot content without them and a slot's fallback with them,
-   the island's wrapper without classes, an attribute bound to an unset property left out (so such an `alt` is no alt;
-   an empty one stays), a text bound to one rendering nothing, a property set to an unset one taking the component's
-   default, a known If showing one branch, and the layout's `<main>` around the page. A component's tree id defaults to
-   its name (dots as dashes). The checker's `contract.test.ts` renders them with its own expansion, and since 4
-   November 2026 the renderers' conformance suite ([0017](0017-frontends-and-the-rendering-core.md)) holds every renderer
-   to the same file (but the layout's `<main>`, the site's): a case whose HTML rightly differs in a renderer gives
-   `rendererHtml` (SHADE's `<shade-island>` wrapper, and point 9's `alt=""`).
+   as `@shadestack/render/renderer-contract.json`): an instance's classes on every top element of its component (after
+   the element's own, an inner instance's before an outer one's), slot content without them and a slot's fallback with
+   them, the island's wrapper without classes, an attribute bound to an unset property left out (so such an `alt` is no
+   alt; an empty one stays), a text bound to one rendering nothing, a property set to an unset one taking the
+   component's default, a known If showing one branch, and the layout's `<main>` around the page. A component's tree id
+   defaults to its name (dots as dashes). The checker's `contract.test.ts` renders them with its own expansion, and the
+   renderers' conformance suite ([0017](0017-frontends-and-the-rendering-core.md)) holds every renderer to the same file
+   (`contractFixtures` in `packages/render/src/conformance/fixtures.ts`, all but the layout's `<main>`, which is the
+   site's): a case whose HTML rightly differs in a renderer gives `rendererHtml` (SHADE's `<shade-island>` wrapper, and
+   point 9's `alt=""`).
 9. **Images without alt text.** The rendering core writes an image without alt text with `alt=""` and reports it, rather
    than leaving the image out: a page keeps its image and a screen reader never reads out a file name. The checker's
    `image-alt` error stops such a page before it is published.
@@ -216,7 +209,7 @@ What changed from the old records:
   (old 0072). A page that meets WCAG 2.1 AA publishes, with the advice shown.
 - **Trusting a report from the editor**: anyone can call the publish API; only the server's run on the stored trees
   decides.
-- **Running the check on the request path**: it is synchronous and bounded, but a worker with a budget keeps one slow
+- **Running the check on the request path**: it is synchronous and bounded, but a thread with a budget keeps one slow
   page from holding the API.
 - **A component-blind audit** (Webflow's four checks that skip components): problems hide in components, slots and
   branches a team member doesn't see.
@@ -228,6 +221,7 @@ What changed from the old records:
   binding is taken to show something.
 - **Leaving an image without alt out of the page**: the page would silently lose content; it is written decorative,
   reported, and refused at publish.
+- **Warnings that hold up a publish**: they stay warnings, listed after the publish went through.
 
 ## Threat model
 Attackers: a team member who wants a page published that the checker should stop (to save time, or because a client
@@ -236,16 +230,17 @@ the publish API directly, and in-process code that hands the checker a crafted t
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| Publishing without the check, or with the editor's own report (calling the publish API, an AI tool) | Only the publish service's run on the server decides, on the stored trees it publishes, on every publish route; errors block, warnings never do | `packages/a11y/test/check.test.ts`: "gives { errors, warnings }, and only errors block publishing"; `plugins/website/server/accessibility.test.ts`: "refuses a page with an accessibility error, with its issues", "publishes a page with warnings only, and keeps the warnings beside it", "refuses with VALIDATION and writes the error log when core's own route publishes, not only the plugin's code" |
-| A check past its budget, a failed worker or a crash taken for "no errors" | A run past the budget, a failed worker and an `internal` error don't publish and go to the error log; an exception becomes an `internal` error, never an empty report | `shade/features/publishing/server/accessibility.test.ts`: "stops a thread past its budget, and says so", "says a thread failed when it throws, exits without an answer, or answers with no report"; `plugins/website/server/accessibility.test.ts`: "refuses a run past its budget, or one that failed, and writes it to the error log"; `packages/a11y/test/check.test.ts`: "turns an exception inside the check into an error, never an empty report" |
-| Slow checks holding up every publish or the server | At most two threads at once, each with memory limits; the check runs as a precheck before the publish's transaction | `shade/features/publishing/server/accessibility.test.ts`: "runs at most maxThreads checks at once; the others wait their turn within their own budget", "gives each thread limits on its memory"; `publish-prechecks.test.ts`: "runs before the publish's transaction, on the version being published, as the plugin's code, and hands its result to the check" |
-| Hiding a problem inside a component, or a component inside a component | Instances are expanded with their slots, properties and classes; issues point at the node and the instance path | `packages/a11y/src/components.test.ts`: "gives the instance path from the page down to the node", "follows a property through two components to the text that shows it" |
-| Leaving a component's property empty, so a button, link, heading or alt bound to it renders nothing | An unset property with no default is known to be unset, and an attribute bound to it is left out | `packages/a11y/src/components.test.ts`: "checks a property neither set nor defaulted as empty: a label, an alt text, an aria-label, a title", "follows an unset property through a component that passes it on"; `packages/a11y/src/contract.test.ts` (the renderers' contract cases) |
-| Hiding a problem in a branch the editor doesn't show (the Else of a condition true while editing, a list's empty branch) | Every branch is checked; only a condition known when published prunes one | `packages/a11y/src/components.test.ts`: "checks content in a branch an editor can't see while editing (the else of a condition that holds now)", "checks a list's empty branch and its items"; `packages/a11y/test/headings.test.ts`: "checks every branch of an If: an h4 after a branch that has no h3" |
-| Copies that "never show together" (two Ifs with opposite conditions, an If inside a list) to pass unique-id rules or keep warnings away | Only the two branches of one If (or a list's items and its empty branch) exclude each other, and not inside a list | `packages/a11y/src/components.test.ts`: "tells branches that never show together from those that may"; `packages/a11y/test/headings.test.ts`: "allows an h1 in each branch of one If, but not in two Ifs that may both show", "refuses an h1 that repeats with a list's items, even inside a branch of an If in the list"; `packages/a11y/test/structure.test.ts`: "allows the same id in the two branches of one If" |
+| Publishing without the check, or with the editor's own report (calling the publish API, an AI tool) | Only the website plugin's run on the server decides, on the stored trees it publishes, whichever route publishes; errors block, warnings never do | `packages/a11y/test/check.test.ts`: "gives { errors, warnings }, and only errors block publishing"; `plugins/website/test/server/accessibility.test.ts`: "refuses a page with an accessibility error, with its issues", "publishes a page with warnings only, and keeps the warnings beside it", "refuses with VALIDATION and writes the error log when core's own route publishes, not only the plugin's code" |
+| A check past its budget, a failed thread or a crash taken for "no errors" | A run past the budget, a failed thread and an `internal` error don't publish and go to the error log; an exception becomes an `internal` error, never an empty report | `apps/api/test/threads/task-threads.test.ts`: "stops a thread past its budget, and says so", "says a run failed when the task failed, the thread threw, ended without an answer, ran out of memory, or the input can't cross"; `plugins/website/test/server/accessibility.test.ts`: "refuses a run past its budget, or one that failed, and writes it to the error log"; `packages/a11y/test/check.test.ts`: "turns an exception inside the check into an error, never an empty report" |
+| Slow checks holding up every publish or the server | At most two threads at once, each with memory limits; the check runs as a precheck before the publish's transaction | `apps/api/test/threads/task-threads.test.ts`: "runs at most maxThreads at once; the others wait their turn within their own budget", "gives the thread its plugin, task, input and heap limit, and no environment, and gives back what it answers"; `shade/test/features/entries/server/publish-checks.test.ts`: "runs before the publish's transaction, on the version being published, as the plugin's code, and hands its result to the check"; `plugins/website/test/server/accessibility.test.ts`: "holds nothing other publishes need while a page's check runs: another page publishes, the styles save" |
+| Hiding a problem inside a component, or a component inside a component | Instances are expanded with their slots, properties and classes; issues point at the node and the instance path | `packages/a11y/test/branches.test.ts`: "gives the instance path from the page down to the node", "follows a property through two components to the text that shows it" |
+| Leaving a component's property empty, so a button, link, heading or alt bound to it renders nothing | An unset property with no default is known to be unset, and an attribute bound to it is left out | `packages/a11y/test/branches.test.ts`: "checks a property neither set nor defaulted as empty: a label, an alt text, an aria-label, a title", "follows an unset property through a component that passes it on"; `packages/a11y/test/contract/contract.test.ts` (the renderers' contract cases) |
+| Hiding a problem in a branch the editor doesn't show (the Else of a condition true while editing, a list's empty branch) | Every branch is checked; only a condition known when published prunes one | `packages/a11y/test/branches.test.ts`: "checks content in a branch an editor can't see while editing (the else of a condition that holds now)", "checks a list's empty branch and its items"; `packages/a11y/test/headings.test.ts`: "checks every branch of an If: an h4 after a branch that has no h3" |
+| Copies that "never show together" (two Ifs with opposite conditions, an If inside a list) to pass unique-id rules or keep warnings away | Only the two branches of one If (or a list's items and its empty branch) exclude each other, and not inside a list | `packages/a11y/test/branches.test.ts`: "tells branches that never show together from those that may"; `packages/a11y/test/headings.test.ts`: "allows an h1 in each branch of one If, but not in two Ifs that may both show", "refuses an h1 that repeats with a list's items, even inside a branch of an If in the list"; `packages/a11y/test/structure.test.ts`: "allows the same id in the two branches of one If" |
 | Naming a label or a field with an id that is only in the other branch of an If | An id reference finds only an element that can show with it (past 256 elements with one id, the first); one with none is an `id-reference` error and gives no name | `packages/a11y/test/structure.test.ts`: "refuses a reference whose only targets are in a branch that never shows with it" |
-| Getting a page through by giving the checker what it can't read (a tree that isn't one, a `<script>` or `onclick` that skipped `validateTree`, styles that don't validate, page colours that aren't colours, a missing or unreadable component, an entry without a tree, a variant) | It fails closed: each is an error that blocks publishing | `packages/a11y/test/check.test.ts`: "refuses what isn't a tree, instead of passing it unchecked", "refuses a tree that never passed validateTree: a tag or an attribute off the allow-lists", "refuses styles that don't validate, and languages that aren't codes", "refuses page colours that aren't colours at all", "refuses an instance of a component the library doesn't have, also without a library", "refuses a component whose tree can't be read", "refuses an instance of a component variant, which it can't read yet"; `packages/a11y/test/content.test.ts`: "refuses a library entry without a tree that isn't marked as a code component…" |
-| Changing a component after the pages that use it were saved, so a link ends up in a link or a heading in a heading | The nesting rules run again on the rendered page, as warnings; the website plugin also runs `validateTree` against the current library before publishing, which refuses a page whose component changed under it | `packages/a11y/test/structure.test.ts`: "warns about a link in a link when a component inside a link now renders one (decision 0016)", "refuses a link the page put in a slot of a component that is now a button", "refuses a heading in a heading, and passes the page once the component is fixed"; `plugins/website/server/accessibility.test.ts`: "refuses a page whose component changed in the library since it was saved" |
+| Getting a page through by giving the checker what it can't read (a tree that isn't one, a `<script>` or `onclick` that skipped `validateTree`, styles that don't validate, page colours that aren't colours, a missing or unreadable component, an entry without a tree, a variant the library doesn't describe) | It fails closed: each is an error that blocks publishing | `packages/a11y/test/check.test.ts`: "refuses what isn't a tree, instead of passing it unchecked", "refuses a tree that never passed validateTree: a tag or an attribute off the allow-lists", "refuses styles that don't validate, and languages that aren't codes", "refuses page colours that aren't colours at all", "refuses an instance of a component the library doesn't have, also without a library", "refuses a component whose tree can't be read", "refuses an instance of a component variant the library doesn't describe"; `packages/a11y/test/content.test.ts`: "refuses a library entry without a tree that isn't marked as a code component…" |
+| A variant hiding what it changes | An instance is checked with its variant's classes and property defaults | `packages/a11y/test/check.test.ts`: "checks a variant as it renders: its property defaults, the instance's or the component's default one (C5)", "leaves a code component's variant to its frontend: unchecked like the component, never refused" |
+| Changing a component after the pages that use it were saved, so a link ends up in a link or a heading in a heading | The nesting rules run again on the rendered page, as warnings; the page's content check runs at publish against the library as it is now and refuses such a page before any accessibility run | `packages/a11y/test/structure.test.ts`: "warns about a link in a link when a component inside a link now renders one (decision 0016)", "refuses a link the page put in a slot of a component that is now a button", "refuses a heading in a heading, and passes the page once the component is fixed"; `plugins/website/test/server/accessibility.test.ts`: "leaves a version that no longer fits to the content's own check at publish, which refuses it before any accessibility run" |
 | Hiding a real WCAG failure behind a rule that became a warning (a link in a link that also has no name, an empty `h1`) | Each rule runs on its own; the WCAG rules report as errors whatever else is wrong | `packages/a11y/test/check.test.ts`: "blocks only WCAG failures and what it can't read: the client's other choices are warnings (decision 0016)" |
 | Lowering a WCAG rule to a warning by accident, or in one place only | Severities live in one table; every issue carries its rule's; the test lists every error rule | `packages/a11y/test/check.test.ts`: "gives every issue its rule's severity, and every rule a title", "blocks only WCAG failures and what it can't read: …" |
 | A control a keyboard can't reach: an `a` without an `href` that answers a click | `control-keyboard`, and it is named as a button | `packages/a11y/test/content.test.ts`: "refuses an <a> without an href that answers a click or a key…", "names such an <a> as a button" |
@@ -255,27 +250,28 @@ the publish API directly, and in-process code that hands the checker a crafted t
 | Turning a contrast error into a warning: a one-colour gradient, a `currentcolor` background, a background image without a colour below it | Gradients read as their colours at their worst point; `currentcolor` is the text's colour; text over an image is checked against the colour below it | `packages/a11y/test/styling.test.ts`: "reads a gradient as its colours: a one-colour gradient is that colour", "takes the worst point of a gradient, also between its stops, in every mode", "reads a currentcolor background as the text's own colour: 1:1", "checks text on a background image against the colour below the image, and warns to check the image by hand" |
 | Making the colours uncomputable on purpose (too many see-through gradients, a variable missing in one mode) | Not blocked: Dimitri accepted that what the checker can't compute is the client's to check. Never a silent pass: each text gets a `contrast-unresolved` warning, and a colour that resolves and fails is still a `contrast` error | `packages/a11y/test/styling.test.ts`: "reads a see-through gradient over what is below it, and warns about what it can't compute", "warns about see-through gradients over see-through gradients without compositing them all"; `packages/a11y/test/check.test.ts`: "warns about page colours it can't resolve in every mode, and the text on them, and still publishes (decision 0016)" |
 | Prototype pollution or a lookup that finds the prototype (`__proto__` in a tree, a library whose entries are inherited) | `__proto__` refused before parsing; the library read by own key only | `packages/a11y/test/check.test.ts`: "refuses a tree holding __proto__, a tree too deep or too large, and a getter that throws", "refuses an instance of a component the library doesn't have, also without a library" |
-| A getter or a Proxy that throws, or shows the checker something else than the renderer | The checker reads copies; a throwing getter is an input error; the publish service checks and renders the same stored JSON | `packages/a11y/test/check.test.ts`: "refuses a tree holding __proto__, a tree too deep or too large, and a getter that throws" |
-| Making the check slow by size: a component that uses itself, a library built to multiply, deep nesting, thousands of uses of one id, many breakpoints and container queries, deep trees of focusable elements, see-through gradients over see-through gradients | Every node read is a step, at most four per allowed rendered node; nested components and depth bounded; pairs compared at most 256 times; an id reference finds one element; labels read at most 256 per id; headings walked once per list and level; styles computed once per element; gradients bounded before compositing; the server runs it in a worker with a budget | `packages/a11y/test/check.test.ts`: "refuses, quickly, a library that multiplies components rendering nothing (an empty tree, an If known to be false)", "refuses, quickly, a library built to multiply (ten instances of a component holding ten of another…)", "refuses a component that contains itself, directly or through another", "refuses components nested deeper than the limit", "resolves twenty thousand references to one id in linear time, in three languages", "reads fifteen thousand labels pointing at one id in linear time"; `packages/a11y/test/styling.test.ts`: "checks 45,000 texts with 8 breakpoints, 32 container queries and 2000 classes of 20 rules in seconds, not minutes", "checks 480 nested focusable elements, with hover and focus styles, 8 breakpoints and 32 container queries, quickly", "warns about see-through gradients over see-through gradients without compositing them all" |
+| A getter or a Proxy that throws, or shows the checker something else than the renderer | The checker reads copies; a throwing getter is an input error; the publish check reads and renders the same stored JSON | `packages/a11y/test/check.test.ts`: "refuses a tree holding __proto__, a tree too deep or too large, and a getter that throws" |
+| Making the check slow by size: a component that uses itself, a library built to multiply, deep nesting, thousands of uses of one id, many breakpoints and container queries, deep trees of focusable elements, see-through gradients over see-through gradients | Every node read is a step, at most four per allowed rendered node; nested components and depth bounded; pairs compared at most 256 times; an id reference finds one element; labels read at most 256 per id; headings walked once per list and level; styles computed once per element; gradients bounded before compositing; the server runs it in a thread with a budget | `packages/a11y/test/check.test.ts`: "refuses, quickly, a library that multiplies components rendering nothing (an empty tree, an If known to be false)", "refuses, quickly, a library built to multiply (ten instances of a component holding ten of another…)", "refuses a component that contains itself, directly or through another", "refuses components nested deeper than the limit", "resolves twenty thousand references to one id in linear time, in three languages", "reads fifteen thousand labels pointing at one id in linear time"; `packages/a11y/test/styling.test.ts`: "checks 45,000 texts with 8 breakpoints, 32 container queries and 2000 classes of 20 rules in seconds, not minutes", "checks 480 nested focusable elements, with hover and focus styles, 8 breakpoints and 32 container queries, quickly", "warns about see-through gradients over see-through gradients without compositing them all" |
 | Burying errors in a flood of issues, or a huge answer | At most `maxIssues` of each severity, the last saying how many more; errors past the cap still block | `packages/a11y/test/check.test.ts`: "lists at most maxIssues of each, and still blocks publishing past them" |
 | Markup or a huge text in a message, carried into the editor or the AI's context | Messages quote a team member's text on one line, cut at 40 characters, as plain text | `packages/a11y/test/check.test.ts`: "quotes an editor's text on one line and cut short, as plain text" |
-| A renderer drifting from what the checker read (classes on another element, an unset `alt` written as text) | The renderers' contract fixture, checked by the checker | `packages/a11y/src/contract.test.ts` (each case of `renderer-contract.json`); the renderers' conformance suite running it is to be built |
-| SHADE's own admin screens or site failing WCAG 2.1 AA | axe in the browser tests, failing on any violation | `e2e/tests/zz-a11y.spec.ts` ("… meets WCAG 2.1 AA" per screen, "an entry with blocks meets WCAG 2.1 AA in its editor"); shade-site's `e2e/a11y.spec.ts` ("… meets WCAG 2.1 AA" per page, "text over photos meets WCAG 2.1 AA"); `e2e/tests/render-dom.spec.ts`: "the widgets pass axe (WCAG 2.1 AA)" |
+| A renderer drifting from what the checker read (classes on another element, an unset `alt` written as text) | The renderers' contract fixture, checked by the checker and run by every renderer's conformance suite | `packages/a11y/test/contract/contract.test.ts` (each case of `renderer-contract.json`); `packages/render/test/conformance/conformance.test.ts` (the "accessibility contract: …" fixtures), run by the Astro, Next, Nuxt and SvelteKit packages' `tree` tests |
+| SHADE's own admin screens or site failing WCAG 2.1 AA | axe in the browser tests, failing on any violation | `e2e/tests/zz-a11y.spec.ts` ("… meets WCAG 2.1 AA" per screen, "an entry with a tree meets WCAG 2.1 AA in its editor"); shade-site's `e2e/a11y.spec.ts` ("… meets WCAG 2.1 AA" per page, "the phone menu, opened, meets WCAG 2.1 AA", "the consent banner meets WCAG 2.1 AA", "the header dropdown, opened, meets WCAG 2.1 AA"); `e2e/tests/render-dom.spec.ts`: "the widgets pass axe (WCAG 2.1 AA)" |
 
 Not covered here: what a binding gives when the page renders (taken to show something; the rendering core may check
 names and alt texts again), raw HTML embeds and code components (a warning, and git review), the text over a background
 image itself and content positioned over other content, non-text contrast (WCAG 1.4.11: borders of fields, focus
-indicators), a placeholder's contrast, text a visitor types into an empty field, `opacity`, content an interaction
-animates out of sight (reading the interactions to warn about content that starts hidden is to be built,
-[0015](0015-styles-and-interactions.md)), motion (the interactions' rules), and who may publish (C6).
+indicators), a placeholder's contrast, text a visitor types into an empty field, `opacity`, motion (the interactions'
+rules), and who may publish ([0022](0022-what-each-editor-role-may-change.md)). Content an interaction animates out of
+sight: (to be built) the checker reading the interactions to warn about content that starts hidden (`opacity: 0`
+first) with `once: false` and no other way to reveal it ([0015](0015-styles-and-interactions.md)).
 
 ## Consequences
 - More pages publish: a page with two `h1`s, a skipped heading level, unlabelled navigations, a hover style with the
-  browser's focus ring, or colours the checker can't compute publishes, with the warnings shown. The editor should show
-  warnings as prominently as errors, since they are no longer forced; a publish from the visual editor lists them
-  in its Accessibility panel (amended 7 November 2026).
-- C5 gives the checker the library: each component's tree with its tree id and property defaults, and the frontend's
-  code components marked `code: true` from its registry; C5 also decides how a variant is given to the checker.
+  browser's focus ring, or colours the checker can't compute publishes, with the warnings shown. Since they are no
+  longer forced, the editor shows warnings as prominently as errors, and a publish from the visual editor lists them in
+  its Accessibility panel (point 7).
+- The website plugin gives the checker the library: each component's tree with its tree id, property defaults and
+  variants, and the frontend's code components marked `code: true` from its registry.
 - Content the checker can't see is the frontend's or the editor's: code components (reviewed in git), raw HTML embeds,
   and what a binding gives.
 - Whether a renderer marks fallback text with `lang` itself (which would make `lang-fallback` moot) is the rendering
@@ -290,3 +286,20 @@ animates out of sight (reading the interactions to warn about content that start
   add it to `RULES` with its severity and a test.
 - Conditions become comparable (an If's condition and another's are known opposites): `exclusive` can take them, so
   fewer pages need an Else.
+
+## History
+- 20 October 2026: written, consolidating old 0065 and old 0072 with parts of old 0019, 0059 and 0063.
+- 21 October 2026: accepted; names revised to the glossary's.
+- 24 October 2026: the check's thread entry renamed for the worker thread (naming pull request 11).
+- 28 October 2026: the checker reads a component's variants (editor plan C5a; points 2 and 3).
+- 29 October 2026: the library has library components only; registered blocks are gone (editor plan C9).
+- 30 October 2026: a page is checked with the header and footer it shows; the checker knows SHADE's widgets (point 2,
+  point 7).
+- 30 October 2026: *Revisit when* no longer waits for C5 to define component variants.
+- 4 November 2026: the renderers' contract moved to `@shadestack/render`, and every renderer's conformance suite runs it
+  (point 8).
+- 7 November 2026: the server's check is the website plugin's thread task `accessibility`, replacing core's own
+  thread; the page's content check refuses first at publish (point 7).
+- 7 November 2026: warnings stay warnings, and the editor lists them after a publish (point 7).
+- 13 November 2026: statuses and paths checked against the code: the renderers run the contract fixture; reading the
+  interactions is still to be built.
