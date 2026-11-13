@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { BaseUpdatedAt } from '../../../kernel/common.ts'
 import { isAdminOnly } from '../../../kernel/permissions.ts'
 import { RoleKey } from './auth.ts'
 
@@ -36,5 +37,8 @@ export const CreateCustomRoleInput = z.object({
 })
 export type CreateCustomRoleInput = z.infer<typeof CreateCustomRoleInput>
 
-export const UpdateCustomRoleInput = CreateCustomRoleInput.omit({ key: true })
+export const UpdateCustomRoleInput = CreateCustomRoleInput.omit({ key: true }).extend({
+  /** The role's `updatedAt` as the form read it: CONFLICT when someone else saved it since (concurrency pass CP1). */
+  baseUpdatedAt: BaseUpdatedAt
+})
 export type UpdateCustomRoleInput = z.infer<typeof UpdateCustomRoleInput>

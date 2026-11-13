@@ -218,6 +218,35 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(left!.n).toBe(1)
   })
 
+  it('refuses a save from a form read before another admin changed the member, and a sign-in is no change (concurrency pass CP1)', async () => {
+    const ann = await create('ann@example.test', 'admin')
+    const xena = await create('xena@example.test', 'admin')
+    // Ann demotes Xena; Bob's form, open from before, changes only her name.
+    const demoted = await updateTeamMember(as(ann), xena.id, { role: 'editor', baseUpdatedAt: xena.updatedAt })
+    expect(demoted.updatedAt).not.toBe(xena.updatedAt)
+    await expect(updateTeamMember(system(), xena.id, { name: 'Xena Warrior', baseUpdatedAt: xena.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    expect(await getCurrentTeamMember(as(demoted))).toMatchObject({ role: 'editor', name: 'xena@example.test' })
+
+    // Xena signs in meanwhile: the form read before still saves.
+    await signIn('xena@example.test')
+    expect(await updateTeamMember(system(), xena.id, { name: 'Xena Warrior', baseUpdatedAt: demoted.updatedAt })).toMatchObject({ role: 'editor', name: 'Xena Warrior' })
+  })
+
+  it('makes an MCP token wait for its owner\'s role change at the same moment, then refuses it (concurrency pass CP1)', async () => {
+    const bot = await create('bot@example.test', 'ai', false)
+    let creating: Promise<unknown> | null = null
+    await test.db.transaction(async (tx) => {
+      // An admin makes the AI account an editor, as updateTeamMember does: the row held, its MCP tokens dropped.
+      await tx.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, bot.id)).for('update')
+      await tx.delete(tables.apiTokens).where(and(eq(tables.apiTokens.userId, bot.id), eq(tables.apiTokens.kind, 'mcp')))
+      creating = createApiToken(system(), { name: 'Claude', kind: 'mcp', userId: bot.id, expiresAt: null }).catch((caught: unknown) => caught)
+      await new Promise(resolve => setTimeout(resolve, 150))
+      await tx.update(tables.teamMembers).set({ role: 'editor' }).where(eq(tables.teamMembers.id, bot.id))
+    })
+    expect(await creating).toMatchObject({ name: 'ShadeError', code: 'VALIDATION', issues: [{ path: 'kind', key: 'team.errors.mcpNeedsAi' }] })
+    expect(await test.db.select().from(tables.apiTokens).where(eq(tables.apiTokens.userId, bot.id))).toEqual([])
+  })
+
   it('enforces the createTeamMember rules and stores the password as a credential account', async () => {
     const ann = await create('ann@example.com', 'admin')
     await expectCode(createTeamMember(system(), { email: 'ANN@example.com', name: 'Again', role: 'editor' }), 'CONFLICT')

@@ -4,7 +4,7 @@ import { systemActor } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
-import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, listActions, setCustomRoles } from '../../../kernel/permissions.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
@@ -88,11 +88,11 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
   const { key, name, description, actions: chosen } = parseInput(CreateCustomRoleInput, input)
   const actions = checkActions(chosen)
   const created = await ctx.db.transaction(async (tx) => {
-    const [taken] = await tx.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key))
-    if (taken) throw conflict({ key: 'team.errors.roleTaken', params: { key } }, `A role "${key}" already exists`)
-    const [row] = await tx.insert(customRoles).values({ key, name, description, actions }).returning()
+    // The key's index decides: a create of the same key at the same moment waits for this one, then finds it taken.
+    const [row] = await tx.insert(customRoles).values({ key, name, description, actions }).onConflictDoNothing({ target: customRoles.key }).returning()
+    if (!row) throw conflict({ key: 'team.errors.roleTaken', params: { key } }, `A role "${key}" already exists`)
     await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { actions } })
-    return row!
+    return row
   })
   await customRolesChanged(ctx)
   return toCustomRole(created, 0)
@@ -101,17 +101,21 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
 /**
  * Changes a custom role's name, description and actions; its users get them on their next request. Permission:
  * `team.manage`. NOT_FOUND; VALIDATION as for creating, and for a plugin's role an action that is not the plugin's
- * own or a required action left out (its `manages` stays as the plugin declared it). Audit `roles.update` with the
- * actions added and removed.
+ * own or a required action left out (its `manages` stays as the plugin declared it). With `baseUpdatedAt` (the role as
+ * the form read it), CONFLICT `common.errors.changedMeanwhile` when someone else saved it since, so a stale form never puts back an action
+ * another admin took off (concurrency pass CP1). Audit `roles.update` with the actions added and removed.
  */
 export async function updateCustomRole(ctx: ServiceContext, key: string, input: z.input<typeof UpdateCustomRoleInput>): Promise<CustomRole> {
   assertCan(ctx.actor, 'team.manage')
-  const { name, description, actions: chosen } = parseInput(UpdateCustomRoleInput, input)
+  const { name, description, actions: chosen, baseUpdatedAt } = parseInput(UpdateCustomRoleInput, input)
   await ctx.db.transaction(async (tx) => {
     const [before] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
     if (!before) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
+    assertUnchangedSince(baseUpdatedAt, before.updatedAt)
     const actions = checkActions(chosen, before)
-    await tx.update(customRoles).set({ name, description, actions, updatedAt: new Date() }).where(eq(customRoles.key, key))
+    // Always later than the version read, even within its millisecond: a form read before this save must not match it.
+    const updatedAt = new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1))
+    await tx.update(customRoles).set({ name, description, actions, updatedAt }).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, {
       action: 'roles.update',
       targetType: 'role',

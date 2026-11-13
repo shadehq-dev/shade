@@ -67,6 +67,14 @@ function openCreate() {
   formOpen.value = true
 }
 
+/** Someone else changed the member being edited: the list and the form read them again (gone from this tab: it closes). */
+async function reloadSelected() {
+  await refresh()
+  const fresh = data.value.items.find(user => user.id === selected.value?.id)
+  if (fresh) selected.value = fresh
+  else formOpen.value = false
+}
+
 async function setActive(user: TeamMember, active: boolean) {
   try {
     // The API refuses to deactivate the last admin or yourself, and ends the user's sessions.
@@ -298,6 +306,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
         :managed="managed"
         :reactivate="reactivating"
         @saved="() => refresh()"
+        @stale="reloadSelected"
       />
       <TeamMemberPasswordModal
         v-model:open="passwordOpen"

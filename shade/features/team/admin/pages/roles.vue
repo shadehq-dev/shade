@@ -29,8 +29,11 @@ const state = reactive({ key: '', name: '', description: '', actions: [] as stri
 /** A plugin role's name and description as the dialog first showed them: unchanged, they are saved as the plugin's keys. */
 const shown = reactive({ name: '', description: '' })
 const keyTouched = ref(false)
+/** Someone else saved the role while the dialog was open: nothing more is sent until it is read again. */
+const conflict = ref(false)
 
 function startNew() {
+  conflict.value = false
   editing.value = null
   Object.assign(state, { key: '', name: '', description: '', actions: [] })
   keyTouched.value = false
@@ -38,6 +41,7 @@ function startNew() {
 }
 
 function startEdit(role: CustomRole) {
+  conflict.value = false
   editing.value = role
   Object.assign(shown, { name: text(role.name), description: text(role.description) })
   Object.assign(state, { key: role.key, name: shown.name, description: shown.description, actions: [...role.actions] })
@@ -66,12 +70,31 @@ const { busy: saving, run: save } = useApiAction(async () => {
     description: plugin && state.description === shown.description ? editing.value!.description : state.description,
     actions: state.actions
   }
-  if (editing.value) await $fetch(`/api/roles/${editing.value.key}`, { method: 'PUT', body })
-  else await $fetch('/api/roles', { method: 'POST', body: { ...body, key: state.key } })
+  if (editing.value) {
+    try {
+      // Saved against the role as the dialog read it: a stale dialog never puts back what another admin changed.
+      await $fetch(`/api/roles/${editing.value.key}`, { method: 'PUT', body: { ...body, baseUpdatedAt: editing.value.updatedAt } })
+    } catch (error) {
+      if (!isChangedMeanwhile(error)) throw error
+      conflict.value = true
+      return
+    }
+  } else {
+    await $fetch('/api/roles', { method: 'POST', body: { ...body, key: state.key } })
+  }
   toast.add({ title: t('team.customRoles.saved', { name: text(state.name) }), color: 'success' })
   open.value = false
   await refresh()
 }, { failed: 'team.customRoles.saveFailed' })
+
+/** Reads the role again after someone else saved it: the changes made in the dialog go. */
+async function reloadRole() {
+  const key = editing.value?.key
+  await refresh()
+  const fresh = roles.value.find(role => role.key === key)
+  if (fresh) startEdit(fresh)
+  else open.value = false
+}
 
 async function remove(role: CustomRole) {
   const ok = await confirm({ title: t('team.customRoles.deleteTitle', { name: roleName(role) }), description: t('team.customRoles.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })
@@ -143,6 +166,7 @@ async function remove(role: CustomRole) {
       <UModal v-model:open="open" :title="editing ? t('team.customRoles.editTitle', { name: roleName(editing) }) : t('team.customRoles.new')" :ui="{ content: 'max-w-2xl' }">
         <template #body>
           <div class="flex flex-col gap-4 text-sm">
+            <ChangedMeanwhileAlert v-if="conflict" test-id="role-conflict" @reload="reloadRole" />
             <UFormField :label="t('team.customRoles.name')" name="name" required>
               <UInput v-model="state.name" class="w-full" autofocus />
             </UFormField>
@@ -182,7 +206,7 @@ async function remove(role: CustomRole) {
             <UButton
               :label="t('common.actions.save')"
               :loading="saving"
-              :disabled="!state.name.trim() || (!editing && !state.key)"
+              :disabled="conflict || !state.name.trim() || (!editing && !state.key)"
               @click="save"
             />
           </div>

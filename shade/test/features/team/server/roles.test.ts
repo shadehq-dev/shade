@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -77,6 +78,48 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     expect(can(actor, 'settings.read')).toBe(true)
     expect(can(actor, 'private.read')).toBe(false)
     expect(can({ role: 'admin' }, 'private.read')).toBe(true)
+  })
+
+  it('refuses a save from a form read before another admin changed the role (concurrency pass CP1)', async () => {
+    const { key, ...form } = blogEditor
+    const read = await createCustomRole(admin(), blogEditor)
+    // One admin takes uploading off; another, whose form was open from before, adds the settings.
+    const withoutUploads = form.actions.filter(action => action !== 'media.upload')
+    const changed = await updateCustomRole(admin(), key, { ...form, actions: withoutUploads, baseUpdatedAt: read.updatedAt })
+    expect(changed.updatedAt).not.toBe(read.updatedAt)
+    await expect(updateCustomRole(admin(), key, { ...form, actions: [...form.actions, 'settings.read'], baseUpdatedAt: read.updatedAt }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'common.errors.changedMeanwhile' })
+    expect((await listCustomRoles(admin()))[0]!.actions).toEqual([...withoutUploads].sort())
+    // From the role as it is now, the save goes through.
+    expect((await updateCustomRole(admin(), key, { ...form, actions: [...withoutUploads, 'settings.read'], baseUpdatedAt: changed.updatedAt })).actions).toContain('settings.read')
+  })
+
+  it('answers CONFLICT, not a database error, for a role made with the same key at the same moment (concurrency pass CP1)', async () => {
+    let creating: Promise<unknown> | null = null
+    await test.db.transaction(async (tx) => {
+      // Another admin's create of the same key, not yet committed.
+      await tx.insert(tables.customRoles).values({ key: blogEditor.key, name: 'Other', description: '', actions: [] })
+      creating = createCustomRole(admin(), blogEditor).catch((error: unknown) => error)
+      await new Promise(resolve => setTimeout(resolve, 150))
+    })
+    expect(await creating).toMatchObject({ name: 'ShadeError', code: 'CONFLICT', key: 'team.errors.roleTaken' })
+  })
+
+  it('refuses a member given a role that is being deleted, as a role that does not exist (concurrency pass CP1)', async () => {
+    await createCustomRole(admin(), blogEditor)
+    const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor' })
+    const saves: Promise<unknown>[] = []
+    await test.db.transaction(async (tx) => {
+      // The role's delete, as deleteCustomRole does it: the role held, nobody has it, gone; not yet committed.
+      await tx.select().from(tables.customRoles).where(eq(tables.customRoles.key, blogEditor.key)).for('update')
+      await tx.delete(tables.customRoles).where(eq(tables.customRoles.key, blogEditor.key))
+      saves.push(
+        createTeamMember(admin(), { email: 'finn@example.test', name: 'Finn', role: 'editor', customRole: blogEditor.key }).catch((error: unknown) => error),
+        updateTeamMember(admin(), eva.id, { customRole: blogEditor.key }).catch((error: unknown) => error)
+      )
+      await new Promise(resolve => setTimeout(resolve, 150))
+    })
+    for (const outcome of await Promise.all(saves)) expect(outcome).toMatchObject({ name: 'ShadeError', code: 'VALIDATION', issues: [{ path: 'customRole', key: 'team.errors.roleMissing' }] })
   })
 
   it('gives an editor exactly the role\'s actions instead of the editor defaults', async () => {

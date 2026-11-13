@@ -128,6 +128,7 @@
       "conflict": {
         "title": "Iemand anders heeft dit item opgeslagen",
         "description": "Je wijzigingen zijn niet opgeslagen. Laad hun versie (je wijzigingen gaan verloren), overschrijf die met de jouwe (die van hen blijft in de geschiedenis) of kopieer de jouwe eerst.",
+        "descriptionLive": "Je wijzigingen zijn niet opgeslagen. Laad hun versie (je wijzigingen gaan verloren), overschrijf die met de jouwe (die van hen is dan weg: deze collectie houdt geen geschiedenis bij) of kopieer de jouwe eerst.",
         "reload": "Hun versie laden",
         "overwrite": "Overschrijven met de mijne",
         "copy": "Mijn inhoud kopiëren",

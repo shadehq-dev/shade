@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { Actor, CustomRoleKey, Role, RoleKey, TokenGrants, TeamRole, Via } from '../../../kernel/actor.ts'
-import { Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
+import { BaseUpdatedAt, Id, ListQuery, Timestamp } from '../../../kernel/common.ts'
 
 // Who performs a call is the kernel's (kernel/actor.ts); re-exported here, where users and tokens are made.
 export { Actor, CustomRoleKey, Role, RoleKey, TokenGrants, TeamRole, Via }
@@ -105,7 +105,12 @@ export const UpdateTeamMemberInput = z.object({
   role: TeamRole.optional(),
   /** Editors only: a custom role, or `null` for the editor defaults (decision 0006). */
   customRole: CustomRoleKey.nullable().optional(),
-  active: z.boolean().optional()
+  active: z.boolean().optional(),
+  /**
+   * The member's `updatedAt` as the form read it: CONFLICT when someone else changed them since, so a stale form never
+   * puts back what another admin changed (concurrency pass CP1). The form sends only the fields it changed.
+   */
+  baseUpdatedAt: BaseUpdatedAt
 })
 export type UpdateTeamMemberInput = z.infer<typeof UpdateTeamMemberInput>
 

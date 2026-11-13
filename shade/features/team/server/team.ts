@@ -12,7 +12,7 @@ import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
 import { generateToken, hashPassword, hashToken } from './crypto.ts'
-import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
+import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
 import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, isForbiddenToAutomation, listActions } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -106,10 +106,14 @@ function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiT
   }
 }
 
-/** A custom role may be given to editors only, and must exist (decision 0006). */
-async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<void> {
+/**
+ * A custom role may be given to editors only, and must exist (decision 0006). In the save's transaction: the role is
+ * held (FOR SHARE) until the save commits, so a delete of it at the same moment waits and then finds it in use, or goes
+ * first and this answers that it does not exist (concurrency pass CP1).
+ */
+async function checkCustomRole(tx: DbOrTx, role: string, key: string): Promise<void> {
   if (role !== 'editor') throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'Only editors can have a custom role', key: 'team.errors.customRoleEditorsOnly' }])
-  const [found] = await db.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key))
+  const [found] = await tx.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key)).for('share')
   if (!found) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'customRole', message: 'This role does not exist', key: 'team.errors.roleMissing' }])
 }
 
@@ -486,7 +490,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   const { email, name, role, password, invite, customRole } = parseInput(CreateTeamMemberInput, input)
   assertGives(scope, role, customRole)
   if (!scope.all && password !== undefined) throw permissionRefused('team.manage', 'Only an admin sets another team member\'s password: invite them instead')
-  if (customRole) await checkCustomRole(ctx.db, role, customRole)
+  if (customRole && role !== 'editor') await checkCustomRole(ctx.db, role, customRole)
   if (role === 'ai' && password !== undefined) {
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'AI accounts cannot have a password', key: 'team.errors.aiNoPassword' }])
   }
@@ -499,6 +503,7 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
   let user: TeamMember
   try {
     user = await ctx.db.transaction(async (tx) => {
+      if (customRole) await checkCustomRole(tx, role, customRole)
       // The instance's limits (decision 0002 point 17): one more active team member, and the database.
       await assertRoom(tx, 'team-members')
       await assertTeamRoom(tx, ctx.actor!)
@@ -540,6 +545,8 @@ export async function createTeamMember(ctx: ServiceContext, input: CreateTeamMem
  * - Deactivating deletes the user's sessions; becoming `ai` also deletes sessions and removes the password;
  *   leaving `ai` revokes their `mcp` tokens.
  * - Audits `team.manage` with before/after of changed fields in meta. No change → no write, no audit.
+ * - With `baseUpdatedAt` (the member as the form read it): CONFLICT `common.errors.changedMeanwhile` when someone else changed them since
+ *   (concurrency pass CP1). Signing in does not count as a change (`lastLoginAt` keeps `updatedAt`).
  * - A member deactivated because their plugin's role went (`needsRole`) is reactivated only with a role chosen in the
  *   same request: `customRole` (null, the editor defaults, chosen on purpose) or another role than editor; VALIDATION
  *   otherwise. Choosing a role clears the mark.
@@ -569,6 +576,7 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
       const [before] = await tx.select().from(teamMembers).where(eq(teamMembers.id, userId)).for('update')
       assertManages(scope, before)
       if (!before) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+      assertUnchangedSince(changes.baseUpdatedAt, before.updatedAt)
       if (!scope.all) {
         // Only the role, within the list, and whether they are active.
         if ((changes.email !== undefined && changes.email !== before.email) || (changes.name !== undefined && changes.name !== before.name)) assertManages(scope, undefined)
@@ -620,7 +628,8 @@ export async function updateTeamMember(ctx: ServiceContext, id: string, input: U
       }
 
       const [updated] = await tx.update(teamMembers)
-        .set({ ...after, needsRole })
+        // Always later than the version read, even within its millisecond: a form read before this save must not match it.
+        .set({ ...after, needsRole, updatedAt: new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1)) })
         .where(eq(teamMembers.id, userId))
         .returning(publicTeamMemberColumns)
       await recordAudit(tx, ctx, {
@@ -714,6 +723,10 @@ export async function changePassword(
     }
   } else {
     await ctx.db.transaction(async (tx) => {
+      // Checked again with their row held: made an AI account meanwhile, they get no password (concurrency pass CP1).
+      const [held] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.id, targetId)).for('share')
+      if (!held) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+      if (held.role === 'ai') throw validation({ key: 'team.errors.aiNoPassword' }, 'AI accounts cannot have a password')
       await setPasswordOf(tx, targetId, newPassword)
       await forgetPasswordLinks(tx, targetId)
     })
@@ -786,7 +799,9 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
   const raw = generateToken('shd')
 
   return ctx.db.transaction(async (tx) => {
-    const [owner] = ownerId ? await tx.select().from(teamMembers).where(eq(teamMembers.id, ownerId)) : []
+    // Held until the token is stored: a change of their role at the same moment (leaving AI drops the MCP tokens) waits
+    // for it, or goes first and is what is checked (concurrency pass CP1).
+    const [owner] = ownerId ? await tx.select().from(teamMembers).where(eq(teamMembers.id, ownerId)).for('share') : []
     if (!owner) throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
     if (!owner.active) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'userId', message: 'Team member is inactive', key: 'team.errors.memberInactive' }])
     if (kind === 'mcp' && owner.role !== 'ai') {

@@ -46,3 +46,31 @@ test('a custom role gives an editor exactly the chosen actions', async ({ page, 
   expect((await bea.request.post('/api/collections/entry-probe-posts', { data: { data: { title: 'By Bea', slug: `by-bea-${stamp}`, date: '2026-12-01' } } })).status()).toBe(201)
   await context.close()
 })
+
+test('says when someone else changed the role meanwhile, and reloads it (concurrency pass CP1)', async ({ page }) => {
+  const stamp = Date.now()
+  const key = `botsing-${stamp}`
+  const posts = ['collections.entry-probe-posts.read']
+  expect((await page.request.post('/api/roles', { data: { key, name: `Botsing ${stamp}`, description: '', actions: posts } })).ok()).toBe(true)
+  await page.goto('/roles')
+  await page.getByTestId(`role-${key}`).getByRole('button', { name: 'Edit' }).click()
+  const dialog = page.getByRole('dialog', { name: `Edit Botsing ${stamp}` })
+  await expect(dialog.getByLabel('Description')).toHaveValue('')
+
+  // Another admin gives the role an action while the dialog is open.
+  expect((await page.request.put(`/api/roles/${key}`, { data: { name: `Botsing ${stamp}`, description: 'Hun beschrijving', actions: [...posts, 'collections.entry-probe-posts.update'] } })).ok()).toBe(true)
+  await dialog.getByLabel('Description').fill('Mijn beschrijving')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByTestId('role-conflict')).toContainText('Someone else changed this meanwhile')
+  await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+  // Reloaded: the dialog shows the role as it is now, and saves from there.
+  await dialog.getByRole('button', { name: 'Reload' }).click()
+  await expect(dialog.getByLabel('Description')).toHaveValue('Hun beschrijving')
+  await expect(dialog.getByTestId('role-conflict')).toHaveCount(0)
+  await dialog.getByLabel('Description').fill('Mijn beschrijving')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  const card = page.getByTestId(`role-${key}`)
+  await expect(card.getByText('Mijn beschrijving')).toBeVisible()
+  await expect(card.getByText('2 actions · 0 team members')).toBeVisible()
+})

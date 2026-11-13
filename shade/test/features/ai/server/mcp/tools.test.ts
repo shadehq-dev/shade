@@ -10,7 +10,8 @@ import { CORE_ACTIONS } from '../../../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
 import * as tables from '../../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../../kernel/db/testing.ts'
-import { loadEntryProbe, MENU, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/plugins/entry-probe/testing.ts'
+import { getCollection } from '../../../../../features/entries/shared/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, publishEntry } from '../../../../../features/entries/server/collections.ts'
 import { createLocalFiles } from '../../../../../features/media/server/files/index.ts'
@@ -276,6 +277,21 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       await expectError(call(getEntryTool, { collection: 'forms', id: '00000000-0000-4000-8000-000000000000' }), 'FORBIDDEN', /not available to AI/)
       await expectError(call(listEntriesTool, { collection: 'forms' }), 'FORBIDDEN', /not available to AI/)
       await expectError(call(getEntryTool, { collection: 'unknown', id: '1' }), 'NOT_FOUND')
+    })
+
+    it('refuses to write to a collection without drafts, even one that says ai.write (concurrency pass CP1)', async () => {
+      // Loading refuses that option (validateCollections); the tool refuses again, since such a save goes live at once.
+      const notes = getCollection(NOTES)!
+      const ai = notes.ai
+      notes.ai = { read: true, write: true }
+      try {
+        const note = await createEntry(admin(), NOTES, { data: { title: 'Open dag' } })
+        const error = await call(updateDraftEntryTool, { collection: NOTES, id: note.id, data: { title: 'Open day' }, baseVersionId: null }).then(() => null, (caught: unknown) => caught)
+        expect(error).toMatchObject({ name: 'ShadeError', code: 'FORBIDDEN', key: 'ai.errors.collectionNotForAi' })
+        expect((await getEntry(admin(), NOTES, note.id)).data.title).toBe('Open dag')
+      } finally {
+        notes.ai = ai
+      }
     })
   })
 
