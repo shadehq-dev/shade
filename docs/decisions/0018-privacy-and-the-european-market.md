@@ -111,7 +111,7 @@ What changed against the old records:
    | Kind (key) | Default | Minimum | Counted from |
    | --- | --- | --- | --- |
    | Email log (`email-log`) | 90 | 7 | sending |
-   | Blocked email addresses (`email-suppressions`, decision 0043) | 365 | 30 | the last bounce or complaint |
+   | Blocked email addresses (`email-suppressions`, decision 0010 point 29) | 365 | 30 | the last bounce or complaint |
    | Form submissions (`form-submissions`) | 365 | 30 | sending |
    | Audit log (`audit-log`), failed sign-ins included | 730 | 180 | the entry |
    | Error log (`error-log`), with its counts per hour, the refusals and the alerts | 30 | 7 | last seen |

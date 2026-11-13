@@ -450,7 +450,7 @@ const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public
 
 /**
  * What is wrong with a route's rate limit: its key, and a limit and window an untrusted plugin's route would need too.
- * `what` names what it limits in the problems (a socket's upgrade, decision 0031).
+ * `what` names what it limits in the problems (a socket's upgrade, decision 0011 point 21).
  */
 export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNullable<PluginRoute['rateLimit']>, what = 'route'): string[] {
   const problems: string[] = []

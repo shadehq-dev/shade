@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * Dashboard layouts (decision 0038): a list of modules, each with its size and settings. An instance default set by
+ * Dashboard layouts (decision 0009 point 22): a list of modules, each with its size and settings. An instance default set by
  * admins, and each team member's own on top of it.
  */
 

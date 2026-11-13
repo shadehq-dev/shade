@@ -9,7 +9,7 @@ import { uncheckedEntries } from '../../entries/server/index.ts'
 import type { FormData } from '../shared/forms.ts'
 
 /*
- * The business's own inboxes (decision 0043 point 3): a form's notification addresses. When one of them is blocked, the
+ * The business's own inboxes (decision 0010 point 29.3): a form's notification addresses. When one of them is blocked, the
  * `email-suppressed` alert names the form, so the business hears that its submissions are not reaching it (they are
  * still on the Forms screen). Forms are few: they are read whole, by pages.
  */

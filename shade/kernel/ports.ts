@@ -33,7 +33,7 @@ export interface OutgoingEmail {
   from: { name: string, address: string }
 }
 
-/** What a driver knows once a message went out (decision 0043): its id at the provider, and the recipients refused at once. */
+/** What a driver knows once a message went out (decision 0010 point 29): its id at the provider, and the recipients refused at once. */
 export interface SentEmail {
   /** The provider's id of the message (Brevo's `messageId`), to match a later bounce or complaint to the log. */
   messageId?: string
@@ -41,7 +41,7 @@ export interface SentEmail {
   rejected?: string[]
 }
 
-/** A bounce or a complaint a provider tells about (decision 0043): only a hint until the provider confirms it. */
+/** A bounce or a complaint a provider tells about (decision 0010 point 29): only a hint until the provider confirms it. */
 export interface EmailEvent {
   kind: 'hard' | 'soft' | 'complaint'
   /** The address, lower case. */
@@ -73,7 +73,7 @@ export class EmailRateLimitedError extends Error {
 
 /**
  * Sends one message. Throws with a readable message when delivery fails (`EmailRejectedError` for a permanent refusal
- * of every recipient). A driver whose provider reports bounces and complaints (decision 0043) also reads its webhook's
+ * of every recipient). A driver whose provider reports bounces and complaints (decision 0010 point 29) also reads its webhook's
  * body (`parseEvent`), confirms an event with the provider (`confirmEvent`), and lists what happened lately
  * (`recentEvents`: the hourly backstop).
  */
@@ -196,16 +196,16 @@ export interface ThreadTasks {
   run(run: ThreadTaskRun): Promise<ThreadTaskResult>
 }
 
-/** How a long-lived connection stands (decision 0030 point 4). */
+/** How a long-lived connection stands (decision 0010 point 28.4). */
 export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed'
 
 /** What a connection is: a WebSocket (`wss://`) or a stream read from an `https://` answer. */
 export type ConnectionKind = 'websocket' | 'stream'
 
-/** Why a connection that was open ended (`closed` event, decision 0030 points 3 and 4). */
+/** Why a connection that was open ended (`closed` event, decision 0010 points 28.3 and 28.4). */
 export type ConnectionCloseReason = 'server' | 'closed' | 'idle' | 'too-large' | 'too-slow' | 'protocol'
 
-/** What a plugin's process hears of a connection (decision 0030 point 4). */
+/** What a plugin's process hears of a connection (decision 0010 point 28.4). */
 export interface ConnectionHandlers {
   /** The connection opened (the first time, and after each reconnect). */
   open?: (info: { reconnects: number }) => void | Promise<void>
@@ -228,7 +228,7 @@ export interface ConnectionOptions extends ConnectionHandlers {
   protocols?: string[]
 }
 
-/** One long-lived connection a process opened (decision 0030). */
+/** One long-lived connection a process opened (decision 0010 point 28). */
 export interface Connection {
   readonly kind: ConnectionKind
   readonly state: ConnectionState
@@ -239,7 +239,7 @@ export interface Connection {
 }
 
 /**
- * `ctx.connections` (decision 0030): long-lived connections out of a trusted plugin's process, under the `connections`
+ * `ctx.connections` (decision 0010 point 28): long-lived connections out of a trusted plugin's process, under the `connections`
  * capability and the same address rules as `pluginFetch`. Only a process's context has it.
  */
 export interface Connections {
@@ -252,7 +252,7 @@ export interface Connections {
   open(url: string | URL, options: ConnectionOptions): Promise<Connection>
 }
 
-/** One connection as the Plugins page shows it, next to its process (decision 0030 point 4). */
+/** One connection as the Plugins page shows it, next to its process (decision 0010 point 28.4). */
 export interface ConnectionStatus {
   kind: ConnectionKind
   /** The scheme and host, never the path or query (they can hold a token). */
@@ -353,7 +353,7 @@ export interface ShadeChannels {
 export type ShadeChannel = keyof ShadeChannels | `live:${string}` | `socket:${string}`
 
 /**
- * A message between containers: it says "re-read", never the truth. Only a socket topic's message (decision 0031
+ * A message between containers: it says "re-read", never the truth. Only a socket topic's message (decision 0011 point 21
  * point 4) carries `data`, the JSON text of what a plugin sent to visitors; Postgres still holds every record.
  */
 export interface ShadeMessage {

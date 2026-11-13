@@ -76,7 +76,7 @@ export const sandboxProbe = untrustedPluginOf({
 /** What each path parameter is called with. */
 export const PARAMS: Record<string, string> = {
   id: ID,
-  // Not the instance's webhook token (decision 0043): every actor gets 404.
+  // Not the instance's webhook token (decision 0010 point 29): every actor gets 404.
   token: 'not-the-webhook-token',
   versionId: ID,
   itemId: ID,

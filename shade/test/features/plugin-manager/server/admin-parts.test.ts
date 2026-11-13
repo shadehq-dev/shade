@@ -218,7 +218,7 @@ describe('the admin parts the server knows of', () => {
   it('gives a plugin without a group of its own none, and every part a default size', () => {
     expect(adminPartsView({ sidebar: [], widgets: [widget] as never }, file => file, true)).toEqual({
       sidebarGroup: null,
-      // A module's defaults (decision 0038): every size, in the default layout, no settings.
+      // A module's defaults (decision 0009 point 22): every size, in the default layout, no settings.
       widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', sizes: ['small', 'medium', 'wide'], inDefault: true, settings: [], module: 'admin/Counts.vue' }],
       panels: [],
       settings: []

@@ -16,7 +16,7 @@ import { suppressedAmong } from '../../../../features/email/server/suppressions.
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 
 /*
- * Bounces and complaints from Brevo (decision 0043 point 1): the webhook only hints, Brevo's API confirms, soft bounces
+ * Bounces and complaints from Brevo (decision 0010 point 29.1): the webhook only hints, Brevo's API confirms, soft bounces
  * come once an hour, and a 429 waits for Brevo's reset time.
  */
 describe('Brevo driver: bounces and complaints', () => {

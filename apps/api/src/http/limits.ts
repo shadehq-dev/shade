@@ -45,7 +45,7 @@ export const LIMITS = {
   siteErrors: { limit: 30, windowMs: 10 * MINUTE, key: 'ip', name: 'errors.report' },
   /** The payment provider's webhook, per IP. */
   paymentsWebhook: { limit: 300, windowMs: MINUTE, key: 'ip', name: 'payments.webhook' },
-  // Brevo's bounce webhook (decision 0043): far above what bounces need, so a flood never reaches Brevo's API.
+  // Brevo's bounce webhook (decision 0010 point 29): far above what bounces need, so a flood never reaches Brevo's API.
   emailEvents: { limit: 300, windowMs: MINUTE, key: 'ip', name: 'email.events' },
 
   // ── The team's tools ──

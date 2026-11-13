@@ -67,7 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('runProcessThread', () => {
     expect(await counter.exited).toBe(0)
     const rows = await test.db.select().from(tables.pluginKvData).where(eq(tables.pluginKvData.plugin, 'process-probe')).orderBy(tables.pluginKvData.key)
     expect(rows.map(({ key, value, counter }) => ({ key, value, counter }))).toEqual([
-      // The plugin's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0030).
+      // The plugin's own actor (what its `uses` lists, nothing more), with its singleton lease's token, and the connections only a process's context has (decision 0010 point 28).
       { key: 'started-as', value: { role: 'plugin', plugin: 'process-probe', leaseToken: 7, hasConnections: true }, counter: null },
       { key: 'starts', value: null, counter: 1 }
     ])

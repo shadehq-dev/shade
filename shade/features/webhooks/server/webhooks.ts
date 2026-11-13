@@ -248,7 +248,7 @@ export async function sendWebhookEvent(ctx: ServiceContext, event: string, data:
   if (!params?.events || !(event in params.events)) throw validation(`The ${plugin} plugin does not declare the webhook event ${event}`, [{ path: 'event', message: 'Not in the plugin\'s webhooks capability', key: 'webhooks.errors.notInCapability' }])
   const key = `${plugin}.${event}`
   const payload = JSON.parse(JSON.stringify(data ?? null)) as unknown
-  // The plugins that listen hear it too (decision 0025), each through a job written with the change.
+  // The plugins that listen hear it too (decision 0010 point 27), each through a job written with the change.
   const heard = await queueEvent(ctx.db, plugin, key, payload)
   const endpoints = await ctx.db.select({ id: webhookEndpoints.id }).from(webhookEndpoints)
     .where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${key}`))

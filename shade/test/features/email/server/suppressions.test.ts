@@ -17,7 +17,7 @@ import { retentionTargets } from '../../../../features/retention/server/retentio
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 
 /*
- * Blocked addresses (decision 0043 points 2 to 5): what blocks an address and for how long, what still goes (mail with a
+ * Blocked addresses (decision 0010 points 29.2 to 29.5): what blocks an address and for how long, what still goes (mail with a
  * link), what `sendEmail` tells its caller, and the admin's list.
  */
 describe.skipIf(!TEST_DATABASE_URL)('blocked addresses', () => {

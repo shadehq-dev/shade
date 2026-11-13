@@ -12,7 +12,7 @@ import { admissionOf, expectUpgrade, type SocketAdmission } from './controllers/
 import type { AppEnv } from './env.ts'
 
 /**
- * Two-way connections with visitors (decision 0031), the only place that knows the WebSocket library (`ws`, in
+ * Two-way connections with visitors (decision 0011 point 21), the only place that knows the WebSocket library (`ws`, in
  * `noServer` mode: Node has no WebSocket server of its own). The server's `upgrade` event becomes a request of the
  * API's own app, so an upgrade passes the same middleware, CORS-free checks, rate limits and sign-in as a call to a user
  * route (http/controllers/sockets.ts); a refused one gets that answer as ordinary HTTP on the raw socket, and only an
@@ -198,7 +198,7 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
       cleanup()
     })
 
-    /** Whether the visitor, the ability and the switches still allow it (decision 0031 point 5). */
+    /** Whether the visitor, the ability and the switches still allow it (decision 0011 point 21.5). */
     async function recheck(): Promise<void> {
       if (closedWith !== null) return
       const declared = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities

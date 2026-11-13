@@ -26,7 +26,7 @@ export const pluginProcessStatus = pgTable('plugin_process_status', {
   startedAt: timestamp('started_at', { withTimezone: true }),
   /** Beside the status: "standby on <holder>" for a singleton another worker runs, "lease lost: …". At most 200 characters. */
   note: text('note'),
-  /** The process's long-lived connections and their states (decision 0030): at most 8, each with its scheme and host only. */
+  /** The process's long-lived connections and their states (decision 0010 point 28): at most 8, each with its scheme and host only. */
   connections: jsonb('connections').$type<ConnectionStatus[]>().notNull().default([]),
   /** When an admin last asked for a Restart of this process (on every worker that has it). */
   restartRequestedAt: timestamp('restart_requested_at', { withTimezone: true }),

@@ -58,7 +58,7 @@ export const NetworkParamsSchema = z.strictObject({
 })
 
 /**
- * `connections` (decision 0030 point 1): each host with its protocol, `wss://stream.example.com` for a WebSocket or
+ * `connections` (decision 0010 point 28.1): each host with its protocol, `wss://stream.example.com` for a WebSocket or
  * `https://events.example.com` for a stream (`*.example.com` for any name under it), on the default port.
  */
 const CONNECTION_SCHEME = /^(?:wss|https):\/\//

@@ -51,7 +51,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `processRestartRequests`, `touchProcessStatus`, `purgeProcessStatus`, `processHealthOf`) and its table
   `plugin_process_status` (`process-status.sql.ts`), `ProcessStatusView` in `shared/processes.ts`, the controller
   `apps/api/src/http/controllers/plugin-processes.ts`, and in the admin `PluginProcessesTable.vue` on each plugin's
-  card (texts under `plugins.processes`). A process's long-lived connections (decision 0030; the `connections` capability, `ConnectionsParamsSchema`):
+  card (texts under `plugins.processes`). A process's long-lived connections (decision 0010 point 28; the `connections` capability, `ConnectionsParamsSchema`):
   `server/connections.ts` (`pluginConnections`, `withProcessConnections`, `connectionVerdict`: `ctx.connections`, set on a process's own context only; the
   declared hosts read at every attempt, refusals counted), the transports, limits and reconnecting in `shade/kernel/connections.ts` (the WebSocket client is `ws`, in `apps/api/src/threads/websocket-client.ts`), their states in `plugin_process_status.connections` and in `PluginProcessesTable.vue` (tests:
   `shade/test/kernel/connections.test.ts`, `apps/api/test/threads/websocket-client.test.ts`, `shade/test/features/plugin-manager/server/connections.test.ts`).

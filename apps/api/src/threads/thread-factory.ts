@@ -41,7 +41,7 @@ function describeError(error: unknown, memoryMb: number): string {
   return String(error).slice(0, ERROR_MAX)
 }
 
-/** The threads of one plugin's processes at once that share its count of open connections (a slot each, and the total after them; decision 0030 point 3). */
+/** The threads of one plugin's processes at once that share its count of open connections (a slot each, and the total after them; decision 0010 point 28.3). */
 const CONNECTION_SLOTS = 32
 
 /** A `ThreadFactory` on `node:worker_threads`. */

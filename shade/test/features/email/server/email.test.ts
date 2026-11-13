@@ -196,7 +196,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['ann@example.org'], subject: 'Vermomd', text: 'x' }, { source: 'password-reset' }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })
       // A link mail skips the blocked addresses and the day's limit: SHADE's own sign-in and reset links only, never a
-      // plugin's mail (decisions 0043 point 3, 0002 point 17.4).
+      // plugin's mail (decisions 0010 point 29.3, 29.0002 point 17.4).
       await test.db.insert(tables.emailSuppressions).values({ address: 'gone@example.org', reason: 'complaint', source: 'manual' })
       await expect(sendEmail(asPlugin(context(), 'shop'), { to: ['gone@example.org'], subject: 'Toch', text: 'x' }, { link: true }))
         .rejects.toMatchObject({ code: 'FORBIDDEN' })

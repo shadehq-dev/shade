@@ -9,7 +9,7 @@ const confirm = useConfirm()
 useSeoMeta({ title: () => t('app.dashboard.title') })
 
 /**
- * The dashboard (decision 0038): the editor's layout of modules (their own, else the instance's default, else the
+ * The dashboard (decision 0009 point 22): the editor's layout of modules (their own, else the instance's default, else the
  * built-in one: the greeting, then every module in the default layout), on a 12-column grid. Customize (step D2)
  * arranges a draft of it: Save keeps it as theirs, Save as default for everyone (admins) as the instance's, and Reset
  * brings back the default.

@@ -136,7 +136,7 @@ registerAlertRule('limits', async (db, _since, now) => {
     : null
 })
 
-// A blocked address the business relies on (decision 0043 point 3): named by who relies on it, never by the address.
+// A blocked address the business relies on (decision 0010 point 29.3): named by who relies on it, never by the address.
 registerAlertRule('email-suppressed', async (db, since, now) => {
   const items = await watchedSuppressionsSince(db, since, now)
   return items.length ? { count: items.length, items: items.map(label => `Email to ${label} is blocked after a bounce or a complaint`), actorIds: [] } : null

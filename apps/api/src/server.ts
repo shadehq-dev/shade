@@ -53,7 +53,7 @@ async function main(): Promise<void> {
     log.info('listening', { port: info.port })
   })
 
-  // Plugins' two-way connections with visitors (decision 0031), where visitors are served.
+  // Plugins' two-way connections with visitors (decision 0011 point 21), where visitors are served.
   if (config.servePublic) attachSockets(server, app, runtime)
 
   // The Prometheus endpoint on a port of its own, when the operator set one (decision 0019 point 11.4); it stops with the rest.

@@ -82,7 +82,7 @@ describe('the Redis driver', () => {
     }
   })
 
-  it('carries the data of a socket topic between containers, and refuses data that is too long or not text (decision 0031)', async () => {
+  it('carries the data of a socket topic between containers, and refuses data that is too long or not text (decision 0011 point 21)', async () => {
     const redis = createRedisPorts(url, { prefix: `shade-test-${randomUUID()}:` })
     try {
       const heard: unknown[] = []

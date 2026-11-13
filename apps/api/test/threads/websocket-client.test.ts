@@ -20,7 +20,7 @@ const OPCODE = { text: 1, binary: 2, close: 8, ping: 9, pong: 10 } as const
 type OutboundVerdict = Awaited<ReturnType<ConnectionManagerOptions['authorize']>>
 
 /*
- * Long-lived connections (decision 0030). A local https server with its own certificate stands in for the internet, as in
+ * Long-lived connections (decision 0010 point 28). A local https server with its own certificate stands in for the internet, as in
  * `outbound.test.ts`: names resolve through a stub to public addresses (TEST-NET-3) and `dial` sends the connection for a
  * checked address to the local server. The server speaks WebSocket by hand, so what it sees is what the client sent.
  */
@@ -65,7 +65,7 @@ const until = async (check: () => boolean, ms = 3000) => {
   }
 }
 
-describe('WebSocket connections through ws (decision 0030)', () => {
+describe('WebSocket connections through ws (decision 0010 point 28)', () => {
   let server: Server
   let port = 0
   /** What the local server saw of each upgrade: path, host, authorization, subprotocol. */

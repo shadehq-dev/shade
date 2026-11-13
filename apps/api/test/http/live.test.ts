@@ -36,7 +36,7 @@ const live = definePlugin({
         }
       },
       { method: 'GET', path: '/mine', auth: 'user', answer: z.object({ status: z.string() }), live: () => 'mine', handler: async () => ({ status: 'mine' }) },
-      // As an untrusted plugin's route answers (decision 0028): a whole Response of its own.
+      // As an untrusted plugin's route answers (decision 0008 point 12): a whole Response of its own.
       {
         method: 'GET',
         path: '/raw',
@@ -109,7 +109,7 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
     expect(await plain.json()).toEqual({ status: 'draft' })
   })
 
-  it('streams a route that answers a whole Response, as an untrusted plugin\'s do, and passes the Response on otherwise (decision 0028)', async () => {
+  it('streams a route that answers a whole Response, as an untrusted plugin\'s do, and passes the Response on otherwise (decision 0008 point 12)', async () => {
     const { api, ctx } = app()
     const response = await stream(api, '/raw')
     expect(response.headers.get('content-type')).toContain('text/event-stream')

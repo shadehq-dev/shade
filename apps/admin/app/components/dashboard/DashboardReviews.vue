@@ -2,7 +2,7 @@
 import type { ReviewQueue } from '@shadestack/core/schema'
 
 /**
- * Core's module "Waiting for review" (decision 0038, step D3): the first five requests in the review queue, each with
+ * Core's module "Waiting for review" (decision 0009 point 22, step D3): the first five requests in the review queue, each with
  * who sent it and when, linked to the queue; or that nothing waits.
  */
 const { t } = useI18n()

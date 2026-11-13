@@ -198,7 +198,7 @@ describe('ProcessSupervisor', () => {
     expect(states().at(-1)).toBe('stopped 0')
   })
 
-  it('carries the states of the connections of a process into its status, and drops them when it stops or crashes (decision 0030 point 4)', async () => {
+  it('carries the states of the connections of a process into its status, and drops them when it stops or crashes (decision 0010 point 28.4)', async () => {
     const clock = manualClock(0)
     const { supervisor, threads, changes } = worker(clock, sharedLeases(clock).view().leases, 'w1')
     await supervisor.sync([process('presence')])

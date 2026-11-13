@@ -47,7 +47,7 @@ const drivers = computed(() => [
   { label: t('email.drivers.brevo'), value: 'brevo' }
 ])
 
-/** Brevo's webhook address, shown only in the answer that made it (decision 0043): kept here until the page is left. */
+/** Brevo's webhook address, shown only in the answer that made it (decision 0010 point 29): kept here until the page is left. */
 const shownWebhook = ref<string | null>(null)
 const { busy: saving, run: save } = useApiAction(async () => {
   const saved = await $fetch<EmailSettingsView>('/api/email/settings', {
@@ -216,7 +216,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
               />
             </UFormField>
           </fieldset>
-          <!-- Bounces and complaints (decision 0043): the address to paste into Brevo, shown once. -->
+          <!-- Bounces and complaints (decision 0010 point 29): the address to paste into Brevo, shown once. -->
           <section class="mt-4 flex flex-col gap-2 text-sm" data-testid="email-webhook">
             <h3 class="font-medium text-highlighted">
               {{ t('email.webhook.title') }}

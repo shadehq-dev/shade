@@ -86,7 +86,7 @@ describe.skipIf(!TEST_DATABASE_URL)('process status (decision 0010 point 16)', (
     ])
   })
 
-  it('keeps the connections of a process with the status, their errors scrubbed (decision 0030 point 4)', async () => {
+  it('keeps the connections of a process with the status, their errors scrubbed (decision 0010 point 28.4)', async () => {
     const connections = [{ kind: 'websocket' as const, target: 'wss://feed.example.test', state: 'reconnecting' as const, reconnects: 2, lastError: 'wss://feed.example.test could not be reached for ops@example.com at 10.1.2.3' }]
     await recordProcessStatus(test.db, change({ connections }))
     const [row] = await listProcessStatus(as())

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Core's first dashboard module (decision 0038): a greeting by the time of day and the editor's quick actions. */
+/** Core's first dashboard module (decision 0009 point 22): a greeting by the time of day and the editor's quick actions. */
 const { t } = useI18n()
 const can = useCan()
 const { user } = useSession()

@@ -41,10 +41,10 @@ names keep the words they were written with.
 | [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media, data sources and search | Accepted; built, except the forms plugin and live data sources |
 | [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds, and the system actor | Accepted; built |
 | [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Accepted |
-| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, and plugins act as themselves | Accepted |
-| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, and where plugins appear | Accepted |
-| [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Accepted |
-| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, and plugin routes | Accepted |
+| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Accepted; built, except side containers and untrusted plugins' schedules |
+| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Accepted; built, except a panel on a required plugin's collection and deprecation warnings |
+| [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Accepted; built, except the forms plugin, live updates for the team and untrusted listeners |
+| [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, plugin routes and sockets | Accepted; built, except user profiles, default roles and the islands' sockets |
 | [0012](0012-drafts-schedules-reviews-and-releases.md) | Drafts, scheduled publish, reviews and releases | Accepted |
 | [0013](0013-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Accepted |
 | [0014](0014-pages-are-a-typed-node-tree.md) | Pages are a typed node tree; expressions are data, never code | Accepted |
@@ -56,15 +56,8 @@ names keep the words they were written with.
 | [0020](0020-releases-licence-and-names.md) | Releases, docs, licence and names | Accepted |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Accepted |
-| [0023](0023-schedules-for-untrusted-plugins.md) | Schedules for untrusted plugins | Accepted (to be built) |
-| [0025](0025-events-between-plugins.md) | Events between plugins | Accepted |
-| [0028](0028-more-capabilities-for-untrusted-plugins.md) | More capabilities for untrusted plugins | Accepted |
-| [0030](0030-long-lived-connections-for-plugin-processes.md) | Long-lived connections for plugin processes | Accepted (built) |
-| [0031](0031-two-way-connections-with-visitors.md) | Two-way connections with visitors | Accepted; built (the islands' socket action and state wait for the website plugin) |
-| [0038](0038-dashboard-modules.md) | Dashboard modules | Accepted |
 | [0039](0039-the-frontend-kit-in-its-own-repository.md) | The frontend kit in its own repository | Accepted |
 | [0042](0042-purging-caches-on-publish.md) | Purging frontends' HTTP caches on publish | Accepted |
-| [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Accepted; built |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
@@ -98,18 +91,25 @@ points as sub-points (0035 point 4 is now 0003 point 9.4). Their numbers are not
 
 | Was | Title | Now |
 | --- | --- | --- |
+| 0023 | Schedules for untrusted plugins | [0008](0008-one-capabilities-declaration.md) point 11 |
 | 0024 | A host for client code | [0002](0002-an-instance-anywhere-docker-runs.md) point 14 |
+| 0025 | Events between plugins | [0010](0010-services-shade-gives-plugins.md) point 27 |
 | 0026 | Later work on one queue | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8 |
 | 0027 | A system actor | [0006](0006-accounts-roles-and-permissions.md) point 14 |
+| 0028 | More capabilities for untrusted plugins | [0008](0008-one-capabilities-declaration.md) point 12 |
 | 0029 | Error messages by key | [0004](0004-the-code-and-the-api.md) point 19 |
+| 0030 | Long-lived connections for plugin processes | [0010](0010-services-shade-gives-plugins.md) point 28 |
+| 0031 | Two-way connections with visitors | [0011](0011-visitors-routes-and-groups.md) point 21 |
 | 0032 | Features as locked boxes | [0004](0004-the-code-and-the-api.md) point 20 |
 | 0033 | Logs, traces and metrics | [0019](0019-errors-alerts-and-security-testing.md) point 11 |
 | 0034 | Readiness and graceful shutdown | [0002](0002-an-instance-anywhere-docker-runs.md) point 15 |
 | 0035 | Backups with a tested restore | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 9 |
 | 0036 | Full-text search in Postgres | [0005](0005-collections-fields-languages-and-media.md) point 12 |
 | 0037 | Our own S3 client | [0005](0005-collections-fields-languages-and-media.md) point 13 |
+| 0038 | Dashboard modules | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 22 |
 | 0040 | Downloading a backup from the admin | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 10 |
 | 0041 | Maintenance mode | [0002](0002-an-instance-anywhere-docker-runs.md) point 16 |
+| 0043 | Bounces and complaints for SHADE's email | [0010](0010-services-shade-gives-plugins.md) point 29 |
 | 0044 | Exporting an instance, and importing from WordPress | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11 |
 | 0045 | Usage limits per instance | [0002](0002-an-instance-anywhere-docker-runs.md) point 17 |
 | 0046 | Exporting the audit log | [0019](0019-errors-alerts-and-security-testing.md) point 12 |

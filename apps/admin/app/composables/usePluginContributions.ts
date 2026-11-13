@@ -13,7 +13,7 @@ export interface PluginPartItem {
   label: string
   /** The action an editor needs to see it; settings sections need `plugins.manage`. */
   requires: string
-  /** A widget's default size on the dashboard (decision 0038); `wide` for the others. */
+  /** A widget's default size on the dashboard (decision 0009 point 22); `wide` for the others. */
   size: PluginWidgetSize
   /** A widget's: what it shows, the sizes it may take, whether it is in the default layout, its settings' fields. */
   description?: string

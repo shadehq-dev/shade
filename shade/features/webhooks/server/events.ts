@@ -9,7 +9,7 @@ import { recordError } from '../../errors/server/index.ts'
 import { defineQueue, enqueue } from '../../queue/server/index.ts'
 
 /*
- * Events between plugins (decision 0025): a plugin's declared webhook events are its events for other plugins too. A
+ * Events between plugins (decision 0010 point 27): a plugin's declared webhook events are its events for other plugins too. A
  * trusted plugin listens with the manifest part `on` (`{ 'commerce.order.paid': (ctx, event) => … }`) and the `events`
  * capability, whose lines are what it hears. A sent event becomes one job per listener on the queue, written with the
  * change (`sendWebhookEvent`) and run after the commit on the worker, as the listener's own actor, retried with
@@ -35,7 +35,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * What it does when another plugin sends one of its declared webhook events (decision 0025): `{ '<sender>.<event>':
+     * What it does when another plugin sends one of its declared webhook events (decision 0010 point 27): `{ '<sender>.<event>':
      * (ctx, event) => … }`, run on the worker after the sender's change commits, as this plugin's own actor, retried
      * with backoff. Trusted plugins only, with the `events` capability (`capabilities: { events: {} }`); each event a
      * line of its consent.
@@ -90,7 +90,7 @@ export async function queueEvent(tx: DbOrTx, sender: string, event: string, data
   return heard.length
 }
 
-// The events capability (decision 0025): what a plugin hears of other plugins' changes; a new event asks again.
+// The events capability (decision 0010 point 27): what a plugin hears of other plugins' changes; a new event asks again.
 registerCapability<Record<string, never>>({
   name: 'events',
   feature: 'webhooks',
@@ -104,7 +104,7 @@ registerCapability<Record<string, never>>({
 registerManifestPart({
   key: 'on',
   // Each key a full event name of another plugin, each value a function, with the events capability. No `untrusted`:
-  // an untrusted plugin that listens is refused (decision 0025: trusted plugins first).
+  // an untrusted plugin that listens is refused (decision 0010 point 27: trusted plugins first).
   validate: (plugin: ShadePlugin, problems: string[]) => {
     const on = (plugin as { on?: unknown }).on
     if (on === undefined) return

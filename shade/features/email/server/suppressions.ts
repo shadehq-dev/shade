@@ -15,7 +15,7 @@ import { BlockEmailAddressInput, EmailSuppressionQuery, type EmailSuppression, t
 import { emailLog, emailSuppressions } from './email.sql.ts'
 
 /*
- * The addresses SHADE does not send to (decision 0043 point 2). A hard bounce, a complaint and an admin's block hold
+ * The addresses SHADE does not send to (decision 0010 point 29.2). A hard bounce, a complaint and an admin's block hold
  * until an admin lifts them (a hard bounce also when a mail with a link to the address is delivered); a soft bounce
  * counts, and three within seven days block the address for seven days. Mail with a link is never held back
  * (`sendEmail`). Only kind, address, where it came from and a short code are kept: never a message or the provider's
@@ -97,7 +97,7 @@ async function update(db: DbOrTx, row: typeof emailSuppressions.$inferSelect, ev
   return true
 }
 
-/** A mail with a link went out to these addresses: a hard or soft bounce is lifted (decision 0043 point 3); a complaint or a block stays. */
+/** A mail with a link went out to these addresses: a hard or soft bounce is lifted (decision 0010 point 29.3); a complaint or a block stays. */
 export async function liftAfterLinkDelivery(db: DbOrTx, addresses: readonly string[]): Promise<void> {
   const wanted = [...new Set(addresses.map(normal))]
   if (!wanted.length) return
@@ -112,7 +112,7 @@ export async function markLogEntry(db: DbOrTx, messageId: string, kind: 'hard' |
 }
 
 /**
- * Who relies on an address (decision 0043 point 3): the team (its members) and forms (the addresses a form notifies)
+ * Who relies on an address (decision 0010 point 29.3): the team (its members) and forms (the addresses a form notifies)
  * register here, and the `email-suppressed` alert asks. Each answers with a label per address it knows, never the
  * address itself ("the team member Ann", "the form Contact").
  */

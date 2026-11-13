@@ -10,7 +10,7 @@ export const updateSettings = async (c: Ctx) => c.json(await updateEmailSettings
 export const test = async (c: Ctx) => c.json(await sendTestEmail(c.var.ctx, await body(c, SendTestEmailInput)))
 export const log = async (c: Ctx) => c.json(await listEmailLog(c.var.ctx, query(c, EmailLogQuery)))
 
-/** Blocked addresses (decision 0043): the list, blocking one by hand and lifting a block; `settings.update`, audited. */
+/** Blocked addresses (decision 0010 point 29): the list, blocking one by hand and lifting a block; `settings.update`, audited. */
 export const suppressions = async (c: Ctx) => c.json(await listEmailSuppressions(c.var.ctx, query(c, EmailSuppressionQuery)))
 export const block = async (c: Ctx) => c.json(await blockEmailAddress(c.var.ctx, await body(c, BlockEmailAddressInput)), 201)
 export async function unblock(c: Ctx) {
@@ -21,7 +21,7 @@ export async function unblock(c: Ctx) {
 export const renewWebhook = async (c: Ctx) => c.json(await renewEmailWebhook(c.var.ctx))
 
 /**
- * Brevo's webhook (routes/user.ts; decision 0043): a hint only, confirmed with Brevo before anything changes. A wrong
+ * Brevo's webhook (routes/user.ts; decision 0010 point 29): a hint only, confirmed with Brevo before anything changes. A wrong
  * token answers 404; anything else answers at once, so Brevo never learns what SHADE made of it. The body is not kept.
  */
 export async function webhook(c: Ctx) {

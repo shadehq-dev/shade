@@ -13,7 +13,7 @@ export const emailLog = pgTable('email_log', {
   source: text('source').notNull(),
   /**
    * `sent`, `failed` (given up), `retrying` (on the queue, known issue 3.8), `suppressed` (not sent: every address was
-   * blocked; `error` names them), or `bounced` and `complained` (sent, then a confirmed event, decision 0043).
+   * blocked; `error` names them), or `bounced` and `complained` (sent, then a confirmed event, decision 0010 point 29).
    */
   status: text('status').notNull(),
   error: text('error'),
@@ -27,7 +27,7 @@ export const emailLog = pgTable('email_log', {
 ])
 
 /**
- * Addresses SHADE does not send to (decision 0043): a hard bounce, a complaint or an admin's block until an admin lifts
+ * Addresses SHADE does not send to (decision 0010 point 29): a hard bounce, a complaint or an admin's block until an admin lifts
  * it (or, for a bounce, a mail with a link to it is delivered); soft bounces only after three in seven days, for seven
  * days. One row per address, lower case. No message text and no provider diagnostic beyond a short scrubbed code.
  */

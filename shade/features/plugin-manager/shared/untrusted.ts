@@ -84,7 +84,7 @@ export const SandboxRoute = z.object({
     staleWhileRevalidateSeconds: z.number().int().min(1).max(MAX_ROUTE_CACHE_SECONDS).optional()
   }).strict().optional(),
   /**
-   * `GET` routes only, with the `live` capability (decision 0028): the live topic of its answer, with the route's
+   * `GET` routes only, with the `live` capability (decision 0008 point 12): the live topic of its answer, with the route's
    * `:params` as `{name}` (`order:{id}`). A page reading it asks again when the plugin says the topic changed
    * (`live.send` on the bridge).
    */

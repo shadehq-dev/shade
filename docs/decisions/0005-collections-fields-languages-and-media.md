@@ -5,7 +5,7 @@ the website plugin's text view of a page's translations (point 7), live data sou
 admin button to build the index again, the job written in the entry's transaction, a manifest part `search` and the
 website plugin's `searchText` (point 12). Consolidates SHADE's data model: old records 0003 (collections as tables),
 old 0052 (field kinds), old 0015 (multi-language), old 0022 (S3 storage), old 0013 (data sources), and the parts of
-old 0058, 0043, 0044 and 0051 that are about data. On 13 November 2026 it took in 0036 (point 12) and 0037 (point 13),
+old 0058, 0010 point 29, 0044 and 0051 that are about data. On 13 November 2026 it took in 0036 (point 12) and 0037 (point 13),
 which were records of their own.
 
 ## Context

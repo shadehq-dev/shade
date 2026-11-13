@@ -115,7 +115,7 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  *   (`raiseAlert`), not by a rule of its own over the log;
  * - `backups`: no good backup in the last 26 hours (decision 0003 point 9.8), raised by the backups' check on the worker;
  * - `email-suppressed`: a team member's address, or one a form notifies, was blocked after a bounce or a complaint
- *   (decision 0043 point 3): the business stops getting its own mail;
+ *   (decision 0010 point 29.3): the business stops getting its own mail;
  * - `limits`: one of the instance's usage limits reached 80% or 100% (decision 0002 point 17.7), once per limit and level a day;
  * - `outside-service`: SHADE has not called an outside service for 10 minutes in one stretch because it kept failing
  *   (its circuit breaker, decision 0019 point 13.11), named by the feature or plugin that calls it and its host, once per

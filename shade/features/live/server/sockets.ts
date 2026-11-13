@@ -9,14 +9,14 @@ import { abilityRef, isPlainObject, userRoleAbilities, userRolesOf } from '../..
 import { recordError } from '../../errors/server/index.ts'
 
 /**
- * Two-way connections with visitors (decision 0031): a trusted plugin's manifest part `sockets` declares WebSocket
+ * Two-way connections with visitors (decision 0011 point 21): a trusted plugin's manifest part `sockets` declares WebSocket
  * routes under `/api/v1/user/<plugin>/…`, served by the public container role (`apps/api/src/http/sockets.ts`, the
  * only place that knows the WebSocket library). A visitor's page sends `{ type, data }` messages, each checked against
  * the schema its type declares; the plugin's `message` handler runs per message, and `sendSocketMessage` sends to a
  * topic, which every container passes on to its own connections through Redis.
  */
 
-/** What a connection may do and how long it lives (decision 0031 points 3 and 5). */
+/** What a connection may do and how long it lives (decision 0011 points 21.3 and 21.5). */
 export const SOCKET_LIMITS = {
   /** A message in either direction, as JSON text, in bytes. */
   messageBytes: 64 * 1024,
@@ -81,7 +81,7 @@ export interface SocketConnection {
   close: () => void
 }
 
-/** A plugin's WebSocket route (manifest part `sockets`, decision 0031). */
+/** A plugin's WebSocket route (manifest part `sockets`, decision 0011 point 21). */
 export interface PluginSocket {
   /** Under `/api/v1/user/<plugin>`, as a route's: `/rooms/:room`. */
   path: string
@@ -120,7 +120,7 @@ declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * Two-way connections with visitors (decision 0031), trusted plugins only: WebSocket routes under
+     * Two-way connections with visitors (decision 0011 point 21), trusted plugins only: WebSocket routes under
      * `/api/v1/user/<plugin>/…` with a schema per message type. Needs the `live` capability (it says so on the consent
      * screen); an untrusted plugin with this part is refused.
      */
@@ -157,7 +157,7 @@ export function socketEnvelope(type: string, data?: unknown): string {
  * to a room, or to one user (`user:<id>`). Only from the plugin's own context, with the `live` capability; the message
  * is JSON of at most 64 KB. Nothing says who is listening: topics are the plugin's, and each connection was let in by
  * the plugin's own `topics`. Redis being away fails with UNAVAILABLE, since a message lost is not asked for again.
- * In the change's transaction (`inTransaction`) it goes once that commits, as a live update does (decision 0031): a
+ * In the change's transaction (`inTransaction`) it goes once that commits, as a live update does (decision 0011 point 21): a
  * message carries its data, so visitors never see a change that rolls back. Without Redis it fails before the change;
  * a publish that fails after the commit is in the error log, and the change stays.
  */
@@ -193,7 +193,7 @@ export function matchSocket(plugin: ShadePlugin, path: string): { socket: Plugin
 
 const SOCKET_KEYS = ['path', 'auth', 'rateLimit', 'messages', 'maxMessagesPerSecond', 'maxConnectionsPerAddress', 'topics', 'message']
 
-/** What is wrong with the plugin's `sockets` (decision 0031): the loader lists every problem at once. */
+/** What is wrong with the plugin's `sockets` (decision 0011 point 21): the loader lists every problem at once. */
 export function socketProblems(plugin: ShadePlugin, problems: string[]): void {
   const sockets = plugin.sockets as unknown
   if (sockets === undefined) return
