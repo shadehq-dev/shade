@@ -13,10 +13,12 @@ shade-island, shade-code, shade-icon, shade-dialog, shade-tabs, shade-menu { dis
 
 .shade-tabs__list { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .shade-tabs__tab[aria-selected="true"] { font-weight: 600; text-decoration: underline; text-underline-offset: 0.3em; }
-.shade-tabs__panel[hidden], .shade-menu__list[hidden] { display: none; }
+/* Without script every tab panel and menu link shows; the tab list and the menu's button show once their script upgraded them. */
+.shade-tabs__list[hidden], .shade-tabs__panel[hidden], .shade-menu__button[hidden], .shade-menu__list[hidden] { display: none; }
 
 .shade-menu { position: relative; }
-.shade-menu__list { position: absolute; z-index: 10; margin: 0; padding: 0.25rem 0; list-style: none; min-width: 12rem; border: 1px solid var(--color-border, currentColor); border-radius: var(--radius, 0.5rem); background: var(--color-background, Canvas); }
+.shade-menu__list { margin: 0; padding: 0; list-style: none; }
+.shade-menu__list[role="menu"] { position: absolute; z-index: 10; padding: 0.25rem 0; min-width: 12rem; border: 1px solid var(--color-border, currentColor); border-radius: var(--radius, 0.5rem); background: var(--color-background, Canvas); }
 .shade-menu__item { display: block; padding: 0.5rem 1rem; color: inherit; }
 .shade-menu__item:focus-visible { outline: 2px solid var(--color-primary, Highlight); outline-offset: -2px; }
 

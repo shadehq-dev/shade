@@ -566,25 +566,27 @@ describe('resolvePage: widgets', () => {
       .toBe('<div class="shade-accordion"><details class="shade-disclosure" name="shade:page:1" open><summary class="shade-disclosure__summary">A</summary><div class="shade-disclosure__content"></div></details><details class="shade-disclosure" name="shade:page:1"><summary class="shade-disclosure__summary">B</summary><div class="shade-disclosure__content"></div></details></div>')
   })
 
-  it('renders tabs with their roles, states and relations', () => {
+  // Without the widget script every panel shows and the tab list (whose buttons need the script) is hidden; `shade-tabs` shows the list and hides the other panels.
+  it('renders tabs with their roles, states and relations, every panel shown until the script upgrades them', () => {
     const tabs = [widget('t1', 'shade:tab', { label: lit({ en: 'One' }) }, { content: [text('c1', 'First')] }), widget('t2', 'shade:tab', { label: lit({ en: 'Two' }) }, { content: [text('c2', 'Second')] })]
     expect(html([widget('tabs', 'shade:tabs', { label: lit({ en: 'Pick' }) }, { tabs })])).toBe(
-      '<shade-tabs class="shade-tabs"><div role="tablist" class="shade-tabs__list" aria-label="Pick">'
+      '<shade-tabs class="shade-tabs"><div role="tablist" class="shade-tabs__list" aria-label="Pick" hidden>'
       + '<button type="button" role="tab" id="shade:page:1-tab-1" class="shade-tabs__tab" aria-controls="shade:page:1-panel-1" aria-selected="true" tabindex="0">One</button>'
       + '<button type="button" role="tab" id="shade:page:1-tab-2" class="shade-tabs__tab" aria-controls="shade:page:1-panel-2" aria-selected="false" tabindex="-1">Two</button></div>'
       + '<div role="tabpanel" id="shade:page:1-panel-1" class="shade-tabs__panel" aria-labelledby="shade:page:1-tab-1" tabindex="0">First</div>'
-      + '<div role="tabpanel" id="shade:page:1-panel-2" class="shade-tabs__panel" aria-labelledby="shade:page:1-tab-2" tabindex="0" hidden>Second</div></shade-tabs>'
+      + '<div role="tabpanel" id="shade:page:1-panel-2" class="shade-tabs__panel" aria-labelledby="shade:page:1-tab-2" tabindex="0">Second</div></shade-tabs>'
     )
     // A tab outside tabs is refused.
     expect(codes([tabs[0]!])).toEqual(['widget'])
   })
 
+  // A menu's links are a plain list until `shade-menu` upgrades it (roles, hidden, tabindex); its button needs the script.
   it('renders a dialog and a menu, refusing a menu item whose link is not allowed', () => {
     expect(html([widget('d', 'shade:dialog', { label: lit({ en: 'Open' }), title: lit({ en: 'Terms' }) }, { content: [text('c', 'Read')] })]))
       .toBe('<shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:1">Open</button><dialog id="shade:page:1" class="shade-dialog__dialog" aria-labelledby="shade:page:1-title"><div class="shade-dialog__header"><h2 id="shade:page:1-title" class="shade-dialog__title">Terms</h2><button type="button" class="shade-dialog__close">Close</button></div><div class="shade-dialog__body">Read</div></dialog></shade-dialog>')
     const items = [widget('m1', 'shade:menu-item', { label: lit({ en: 'Docs' }), link: lit({ kind: 'url', url: 'https://example.com/docs', newTab: true }) })]
     expect(html([widget('m', 'shade:menu', { label: lit({ en: 'More' }) }, { items })]))
-      .toBe('<shade-menu class="shade-menu"><button type="button" id="shade:page:1-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:page:1-menu">More</button><ul role="menu" id="shade:page:1-menu" class="shade-menu__list" aria-labelledby="shade:page:1-button" hidden><li role="none"><a role="menuitem" class="shade-menu__item" href="https://example.com/docs" tabindex="-1" target="_blank" rel="noopener noreferrer">Docs</a></li></ul></shade-menu>')
+      .toBe('<shade-menu class="shade-menu"><button type="button" id="shade:page:1-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:page:1-menu" hidden>More</button><ul id="shade:page:1-menu" class="shade-menu__list" aria-labelledby="shade:page:1-button"><li><a class="shade-menu__item" href="https://example.com/docs" target="_blank" rel="noopener noreferrer">Docs</a></li></ul></shade-menu>')
     const bad = [widget('m1', 'shade:menu-item', { label: lit({ en: 'X' }), link: lit({ kind: 'url', url: 'javascript:alert(1)' }) })]
     expect(codes([widget('m', 'shade:menu', { label: lit({ en: 'More' }) }, { items: bad })])).toEqual(['property', 'widget'])
   })

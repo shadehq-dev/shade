@@ -12,8 +12,8 @@ import type { AttributeValues, TemplateNode } from './resolved.ts'
  * | `shade:disclosure` | `<details>` and `<summary>`                                  | none: the browser's own             |
  * | `shade:accordion`  | disclosures sharing a `name` (one open at a time)            | none: the browser's own             |
  * | `shade:dialog`     | a button that opens a modal `<dialog>`, labelled by its title | `shade-dialog`: open, close, focus  |
- * | `shade:tabs`       | `tablist`, `tab` and `tabpanel`, linked by ids               | `shade-tabs`: arrows, Home, End     |
- * | `shade:menu`       | a menu button and a `menu` of links                          | `shade-menu`: arrows, Escape, Tab   |
+ * | `shade:tabs`       | `tablist`, `tab` and `tabpanel`, linked by ids; without script every panel shows | `shade-tabs`: arrows, Home, End |
+ * | `shade:menu`       | a menu button and a `menu` of links; without script a plain list | `shade-menu`: arrows, Escape, Tab |
  * | `shade:skip-link`  | a link to the main content, shown when it has focus          | none: the browser's own             |
  * | `shade:icon`       | a Lucide icon as inline SVG, named for screen readers or not | none                                |
  * | `shade:navigation` | a labelled `nav`, and on narrow screens a button opening it  | `shade-navigation`: open, Escape    |
@@ -136,12 +136,13 @@ export function dialogMarkup(id: string, marks: AttributeValues, label: Template
 
 /**
  * Tabs (ARIA's tabs pattern, automatic activation): a `tablist` of `tab` buttons, each controlling its `tabpanel`;
- * the first selected, the others' panels hidden and their tabs out of the tab order (`shade-tabs` moves between them
- * with the arrow keys, Home and End).
+ * the first selected, the others' tabs out of the tab order (`shade-tabs` moves between them with the arrow keys, Home
+ * and End). Every panel shows and the list is hidden until `shade-tabs` upgrades them (its buttons need the script),
+ * which shows the list and hides the other panels: without script every panel can be reached.
  */
 export function tabsMarkup(id: string, marks: AttributeValues, label: string | undefined, tabs: readonly WidgetPart[]): TemplateNode {
   return widgetElement('shade-tabs', { class: 'shade-tabs', ...marks }, [
-    widgetElement('div', { role: 'tablist', class: 'shade-tabs__list', ...(label ? { 'aria-label': label } : {}) }, tabs.map((tab, index) =>
+    widgetElement('div', { role: 'tablist', class: 'shade-tabs__list', ...(label ? { 'aria-label': label } : {}), hidden: true }, tabs.map((tab, index) =>
       widgetElement('button', {
         'type': 'button',
         'role': 'tab',
@@ -157,8 +158,7 @@ export function tabsMarkup(id: string, marks: AttributeValues, label: string | u
       'id': `${id}-panel-${index + 1}`,
       'class': 'shade-tabs__panel',
       'aria-labelledby': `${id}-tab-${index + 1}`,
-      'tabindex': '0',
-      ...(index === 0 ? {} : { hidden: true })
+      'tabindex': '0'
     }, tab.content))
   ])
 }
@@ -166,14 +166,16 @@ export function tabsMarkup(id: string, marks: AttributeValues, label: string | u
 /**
  * A menu button (ARIA's menu button pattern): a button that opens a `menu` of links (`menuitem`), closed at first;
  * `shade-menu` opens it with Enter, Space or the arrow keys, moves with the arrows, Home and End, and closes it with
- * Escape (focus back on the button) or Tab.
+ * Escape (focus back on the button) or Tab. Until `shade-menu` upgrades it the links are a plain list that shows and
+ * the button is hidden (it needs the script); the script gives the list and links their roles, closes it and shows
+ * the button.
  */
 export function menuMarkup(id: string, marks: AttributeValues, label: TemplateNode[], items: readonly WidgetPart[]): TemplateNode {
   return widgetElement('shade-menu', { class: 'shade-menu', ...marks }, [
-    widgetElement('button', { 'type': 'button', 'id': `${id}-button`, 'class': 'shade-menu__button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-controls': `${id}-menu` }, label),
-    widgetElement('ul', { 'role': 'menu', 'id': `${id}-menu`, 'class': 'shade-menu__list', 'aria-labelledby': `${id}-button`, 'hidden': true }, items.map(item =>
-      widgetElement('li', { role: 'none', ...item.marks }, [
-        widgetElement('a', { role: 'menuitem', class: 'shade-menu__item', href: item.href!, tabindex: '-1', ...(item.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {}) }, item.label)
+    widgetElement('button', { 'type': 'button', 'id': `${id}-button`, 'class': 'shade-menu__button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-controls': `${id}-menu`, 'hidden': true }, label),
+    widgetElement('ul', { 'id': `${id}-menu`, 'class': 'shade-menu__list', 'aria-labelledby': `${id}-button` }, items.map(item =>
+      widgetElement('li', { ...item.marks }, [
+        widgetElement('a', { class: 'shade-menu__item', href: item.href!, ...(item.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {}) }, item.label)
       ])))
   ])
 }
