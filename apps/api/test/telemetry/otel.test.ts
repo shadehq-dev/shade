@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { inMemoryOtel } from '../testing/otel.ts'
 
 /*
- * The OpenTelemetry driver behind the kernel's trace port (decision 0033 point 3), with in-memory exporters: spans nest,
+ * The OpenTelemetry driver behind the kernel's trace port (decision 0019 point 11.3), with in-memory exporters: spans nest,
  * a root span starts a trace of its own, a link points at another span, a failure records the error's class and nothing of
  * its message, and a log line leaves with the trace and span ids.
  */

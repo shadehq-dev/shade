@@ -28,7 +28,7 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
  * instead, for the plugin refusal alert (decision 0008). None of it is waited for (all never throw): a slow or broken
  * database must not hold up the answer.
  *
- * An outside service's open breaker (decision 0047 point 7), thrown as such or as a service's UNAVAILABLE around it, is
+ * An outside service's open breaker (decision 0019 point 13.7), thrown as such or as a service's UNAVAILABLE around it, is
  * answered 503 with `Retry-After` until the breaker's next try, and recorded nowhere: the breaker is doing its job.
  */
 /** When an UNAVAILABLE (503) was last reported: a flood of them is reported once a few seconds, not once a request. */
@@ -81,7 +81,7 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
       error: {
         code: error.code,
         message: error.message,
-        // By key too (decision 0029): the admin shows it in the editor's language, other clients read the message.
+        // By key too (decision 0004 point 19): the admin shows it in the editor's language, other clients read the message.
         ...(error.key ? { key: error.key, ...(error.params ? { params: error.params } : {}) } : {}),
         ...(error.issues ? { issues: error.issues } : {})
       }

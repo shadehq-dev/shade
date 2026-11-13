@@ -2,7 +2,7 @@ import type { ErrorCode, MessageParams, ValidationIssue } from './common.ts'
 import type * as z from 'zod'
 
 /**
- * A message by key (decision 0029): `{ key: 'media.errors.tooLarge', params: { file: 'photo.jpg', mb: 20 } }`. The key
+ * A message by key (decision 0004 point 19): `{ key: 'media.errors.tooLarge', params: { file: 'photo.jpg', mb: 20 } }`. The key
  * is one of the admin's texts (a feature's `admin/locales`, a plugin's under its own name: `<plugin>.errors.…`), which the admin
  * shows in the editor's language with the values filled in; the English sentence beside it stays for the log and the
  * API's other clients.
@@ -19,7 +19,7 @@ export interface MessageKey {
  */
 export class ShadeError extends Error {
   override readonly name = 'ShadeError'
-  /** The admin's translation key for the message, and its values (decision 0029); none for a sentence only. */
+  /** The admin's translation key for the message, and its values (decision 0004 point 19); none for a sentence only. */
   readonly key: string | undefined
   readonly params: MessageParams | undefined
   readonly code: ErrorCode
@@ -35,7 +35,7 @@ export class ShadeError extends Error {
 }
 
 /**
- * An error helper (decision 0029): by key, `notFound({ key, params }, 'English sentence')`; with nothing, `notFound()`,
+ * An error helper (decision 0004 point 19): by key, `notFound({ key, params }, 'English sentence')`; with nothing, `notFound()`,
  * its own sentence by its key in the shell's texts (`common.errors.*`). A sentence alone (`notFound` with a string) is
  * left for plugins' `errors.nl.json`; core's messages all have a key (`apps/admin/test/checks/messages.test.ts`).
  */
@@ -91,7 +91,7 @@ export function refusedPlugin(error: unknown): string | null {
 export const INVALID_INPUT: MessageKey = { key: 'common.errors.invalidInput' }
 
 /**
- * VALIDATION by key, `validation({ key, params }, sentence, issues?)` (decision 0029), or with nothing but its issues,
+ * VALIDATION by key, `validation({ key, params }, sentence, issues?)` (decision 0004 point 19), or with nothing but its issues,
  * `validation(undefined, issues)`: "Invalid input" by its key. A sentence alone is left for plugins (see ErrorHelper).
  */
 export function validation(message?: string, issues?: ValidationIssue[]): ShadeError
@@ -104,7 +104,7 @@ export function validation(first?: string | MessageKey, second?: string | Valida
 
 /**
  * Converts a ZodError into a VALIDATION ShadeError with flattened `path`/`message` issues: "Invalid input" by its key,
- * or `message` by `keyed`. A refinement's issue says its message by key when it gives one (decision 0029):
+ * or `message` by `keyed`. A refinement's issue says its message by key when it gives one (decision 0004 point 19):
  * `.refine(check, { message: 'Ends before it starts', params: { key: 'calendars.errors.endsBeforeStart' } })`, and
  * `ctx.addIssue({ code: 'custom', message, params: { key } })` the same. Zod's own checks (`.regex`, `z.url`,
  * `z.literal`) keep no params: write one as a refinement to give it a key.

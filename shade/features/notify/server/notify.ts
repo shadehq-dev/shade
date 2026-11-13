@@ -44,7 +44,7 @@ const NotificationKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/, 
 const BATCH = 50
 
 /**
- * The context a channel sends in: core's own (no plugin), as the system (decision 0027), with the database, the vault
+ * The context a channel sends in: core's own (no plugin), as the system (decision 0006 point 14), with the database, the vault
  * for the email service's secrets and the test driver. The notify capability covers its channels, so the plugin needs
  * no `email` of its own.
  */

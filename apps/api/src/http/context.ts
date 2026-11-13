@@ -17,7 +17,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     hooks: runtime.hooks,
     log,
     trace,
-    // The request this context is made in (decision 0033 point 1); none for start-up and background work.
+    // The request this context is made in (decision 0019 point 11.1); none for start-up and background work.
     ...(currentRequestId() ? { requestId: currentRequestId()! } : {}),
     vault: runtime.vault,
     apiUrl: runtime.config.apiUrl,

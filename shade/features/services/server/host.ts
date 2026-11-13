@@ -25,7 +25,7 @@ import { services } from './services.sql.ts'
 export const lockServices = (tx: DbOrTx) => advisoryLock(tx, 'services')
 
 /**
- * A refusal or failure of the host as SHADE's error, by key (decision 0029): the host or the service could not be
+ * A refusal or failure of the host as SHADE's error, by key (decision 0004 point 19): the host or the service could not be
  * reached or answered too late (UNAVAILABLE, recorded in the error log), the service is not on the host or not in a
  * state for it (CONFLICT), or the host refused the request (VALIDATION). The host's own words, English, are a value.
  */

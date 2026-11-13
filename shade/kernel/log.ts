@@ -4,12 +4,12 @@ import { activeSpan, exportLog, isTracing } from './trace.ts'
 import { SHADE_VERSION } from './version.ts'
 
 /*
- * The logger (decision 0033 point 2): one JSON object per line, on stdout (`debug`, `info`) or stderr (`warn`, `error`),
+ * The logger (decision 0019 point 11.2): one JSON object per line, on stdout (`debug`, `info`) or stderr (`warn`, `error`),
  * with `time`, `level`, `msg`, `role` (the container role), `version`, `requestId` (of what is running,
  * `log-context.ts`), `plugin` when the code runs for a plugin, and the fields the call gives. No dependency: a log
  * collector reads the lines as they are.
  *
- * Privacy (decision 0033 point 6, 0018 point 3): the message and every text in the fields go through `scrub`
+ * Privacy (decision 0019 point 11.6, 11.0018 point 3): the message and every text in the fields go through `scrub`
  * (email addresses, IP addresses, query strings, tokens, credentials), and a field named like something personal or
  * secret (a body, headers, a cookie, a token, a password, an email address, an IP address, a user) is never printed.
  * Plugins' lines pass the same rules (`ctx.log`). The writer is a port: the API sets it at start (`configureLog`),
@@ -127,7 +127,7 @@ function record(level: LogLevel, message: string, fields: LogFields | undefined,
     ...(settings.role ? { role: settings.role } : {}),
     version: SHADE_VERSION,
     ...(requestId ? { requestId } : {}),
-    // The trace this line belongs to, when an exporter is set and a span is active (decision 0033 point 3).
+    // The trace this line belongs to, when an exporter is set and a span is active (decision 0019 point 11.3).
     ...(active ? { traceId: active.traceId, spanId: active.spanId } : {}),
     ...(plugin ? { plugin } : {}),
     ...own,
@@ -148,7 +148,7 @@ function write(level: LogLevel, message: string, fields: LogFields | undefined, 
   try {
     const line = record(level, message, fields, plugin)
     settings.write(settings.format === 'text' ? readable(line) : JSON.stringify(line), level === 'warn' || level === 'error' ? 'stderr' : 'stdout')
-    // Also over OTLP when an exporter is set; the record gets the active span's ids there (decision 0033 point 3).
+    // Also over OTLP when an exporter is set; the record gets the active span's ids there (decision 0019 point 11.3).
     if (isTracing()) {
       const { time: _time, level: _level, msg, role: _role, version: _version, traceId: _traceId, spanId: _spanId, ...attributes } = line
       exportLog(level, String(msg), attributes)

@@ -2,7 +2,7 @@
 import type { OutsideService } from '../../shared/health'
 
 /**
- * The outside services SHADE has stopped calling for a while (decision 0047 point 10), beside the features' health on
+ * The outside services SHADE has stopped calling for a while (decision 0019 point 13.10), beside the features' health on
  * the Plugins page: each breaker that is not closed, with who calls it, the host, since when, the next try and the last
  * failure. A breaker closes by itself; "Try now" (`features.manage`) lets the next call through at once. Nothing here
  * makes a feature or a plugin unhealthy. Shows nothing while every service answers. Its data comes from the Plugins page

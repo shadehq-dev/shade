@@ -11,7 +11,7 @@ import type {} from '../../exports/manifest-parts.ts'
  * - its definitions' texts (collection and field labels, help, choices) are written in English and
  *   shown in Dutch through `labels.nl.json` in the same folder (English → Dutch);
  * - the fixed error messages its server code sends (notFound, validation and the like, and issue messages) are shown
- *   in Dutch through `errors.nl.json` there; an error by key (decision 0029: `notFound({ key, params }, sentence)`, the
+ *   in Dutch through `errors.nl.json` there; an error by key (decision 0004 point 19: `notFound({ key, params }, sentence)`, the
  *   key under `<plugin>.errors.`) through that key of its admin texts, so a message with a value in it is translated.
  * SHADE's admin merges a plugin's `labels.nl.json` and `errors.nl.json` with its own. `checkPluginTexts` lists what is
  * missing or left over; a plugin's tests expect it to be empty (`@shadestack/plugin-sdk/testing`).
@@ -62,7 +62,7 @@ function serverFiles(dir: string, skip: readonly string[]): string[] {
 }
 
 /**
- * An error by key (decision 0029): the helper called with `{ key, params }` first, and any other message's key under
+ * An error by key (decision 0004 point 19): the helper called with `{ key, params }` first, and any other message's key under
  * `<name>.errors.` (an issue's `key`, a refinement's `params: { key }`, a `MessageKey` kept in a constant).
  */
 const MESSAGE_KEY_PATTERNS = [
@@ -70,7 +70,7 @@ const MESSAGE_KEY_PATTERNS = [
   /\bkey:[ ]'([a-z][A-Za-z0-9]*\.errors\.[A-Za-z0-9.]+)'/g
 ]
 
-/** The keys of the errors by key in the server code under each of `dirs` (decision 0029), sorted. */
+/** The keys of the errors by key in the server code under each of `dirs` (decision 0004 point 19), sorted. */
 export function serverMessageKeys(dirs: readonly string[], skip: readonly string[] = ['node_modules', 'admin', 'site', 'locales', 'dist', 'e2e', '.output', '.nuxt', '.data']): string[] {
   const out = new Set<string>()
   for (const file of dirs.flatMap(dir => serverFiles(dir, skip))) {
@@ -156,7 +156,7 @@ export function checkPluginTexts(plugin: ShadePlugin, dir: string): string[] {
   for (const message of messages) if (!errors[message]) problems.push(`errors.nl.json lacks "${message}"`)
   for (const message of Object.keys(errors)) if (!messages.includes(message)) problems.push(`errors.nl.json has "${message}", which the server code no longer sends`)
 
-  // Its errors by key (decision 0029): each key under its own name, in both languages.
+  // Its errors by key (decision 0004 point 19): each key under its own name, in both languages.
   // Under the plugin's name as its admin texts write it: `dev-probe` is `devProbe`.
   const namespace = plugin.name.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())
   const keyed = serverMessageKeys([dir])

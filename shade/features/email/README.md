@@ -21,7 +21,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   `sendEmailInLanguages(ctx, recipients, language => message)` sends one email per language (`languageGroups`): the
   business's side of a form, an order or a booking.
 - `shade/features/email/server/drivers/`: `types.ts` (`EmailDriver.send(message)`), `smtp.ts` (nodemailer),
-  `brevo.ts` (fetch). Both send through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `email`: Brevo's host, or the SMTP
+  `brevo.ts` (fetch). Both send through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `email`: Brevo's host, or the SMTP
   server's `host:port` (`judgeSmtp`: no connection, a time-out or a 421 is a failure; a refused recipient or a wrong
   password is the server up). While it is open a first send fails at once and is queued as before; the queue's job
   (`email.send`) throws the open failure without counting the try on its log entry, and the consumer waits.
@@ -51,7 +51,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 
 ## Tests
 
-- Decision 0047: `shade/test/features/email/server/email.test.ts` (a queued email waits, its try not counted, while
+- Decision 0019 point 13: `shade/test/features/email/server/email.test.ts` (a queued email waits, its try not counted, while
   the provider's breaker is open), `shade/test/features/email/server/drivers/smtp.test.ts` (`judgeSmtp`).
 
 - `shade/test/features/email/server/email.test.ts`:

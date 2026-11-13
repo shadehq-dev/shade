@@ -76,7 +76,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
     } }
   })
   // Core's own (each feature registers its schedule where it lives, `registerCoreSchedule`), the plugins' health
-  // checks (decision 0010 point 23, the API's), then the plugins', and the features' health round (decision 0032 point 6).
+  // checks (decision 0010 point 23, the API's), then the plugins', and the features' health round (decision 0004 point 20.6).
   // The backups (decision 0003 point 9) only where an operator gave a target (SHADE_BACKUP_URL).
   const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...backupSchedulesFor(runtime.config, runtime.db, () => runtime.siteTimeZone()), ...gated]
   all.push(featuresHealthSchedule(runtime, all))
@@ -90,7 +90,7 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   }))
 }
 
-/** A context as the system (decision 0027), for core's own work outside a request. */
+/** A context as the system (decision 0006 point 14), for core's own work outside a request. */
 const system = (runtime: Runtime, name: string): ServiceContext => systemContext(baseContext(runtime, 'cli'), name)
 
 /**
@@ -108,7 +108,7 @@ function healthChecksSchedule(runtime: Runtime): BackgroundSchedule {
 }
 
 /**
- * The core features' health round (decision 0032 point 6): pauses an optional feature that keeps failing and raises the
+ * The core features' health round (decision 0004 point 20.6): pauses an optional feature that keeps failing and raises the
  * `feature-health` alert, as the system, counting the schedules tagged with a feature among `schedules`.
  */
 function featuresHealthSchedule(runtime: Runtime, schedules: readonly BackgroundSchedule[]): BackgroundSchedule {
@@ -197,7 +197,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     ? await startProcesses(runtime, { holder, entry: options.processThread, ...(options.threads ? { threads: options.threads } : {}), ...(options.clock ? { clock: options.clock } : {}) })
     : undefined
 
-  // Counted at each scrape, from the supervisor (decision 0033 point 4).
+  // Counted at each scrape, from the supervisor (decision 0019 point 11.4).
   const unregisterProcesses = processes
     ? metrics.collector({
         name: 'processes',
@@ -227,7 +227,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
 export async function startQueues(runtime: Runtime, options: { holder: string, clock?: CoordinationClock }): Promise<() => Promise<void>> {
   const clock = options.clock ?? systemClock
   const { queue, messages } = runtime.redis.ports
-  // A queue of a core feature carries the feature, for its health (decision 0032 point 6).
+  // A queue of a core feature carries the feature, for its health (decision 0004 point 20.6).
   const report = (queue: string, error: unknown) => void runtime.reportError({ source: 'api', scope: `queue: ${queue}`, feature: featureOfQueue(queue), error })
   const consumer = new QueueConsumer({
     queue,

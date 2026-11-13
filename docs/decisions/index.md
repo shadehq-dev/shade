@@ -37,9 +37,9 @@ names keep the words they were written with.
 | [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Accepted |
 | [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Accepted; built, except side containers, update waves, read replicas and several instances (when a client asks) |
 | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Accepted; built, except importing an export and from WordPress |
-| [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, and the API app | Accepted |
+| [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Accepted; built, except counting a feature's listener and route errors, and the admin served apart |
 | [0005](0005-collections-fields-languages-and-media.md) | Collections, field kinds, languages, media, data sources and search | Accepted; built, except the forms plugin and live data sources |
-| [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds | Accepted |
+| [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds, and the system actor | Accepted; built |
 | [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Accepted |
 | [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, and plugins act as themselves | Accepted |
 | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, and where plugins appear | Accepted |
@@ -52,25 +52,19 @@ names keep the words they were written with.
 | [0016](0016-accessibility-blocks-only-wcag-failures.md) | Accessibility is checked on the tree; only WCAG failures block publishing | Accepted |
 | [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core | Accepted |
 | [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Accepted |
-| [0019](0019-errors-alerts-and-security-testing.md) | Errors, alerts and security testing | Accepted |
+| [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Accepted; built, except scans of a staging instance, release gates, some log and metrics settings |
 | [0020](0020-releases-licence-and-names.md) | Releases, docs, licence and names | Accepted |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Accepted |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Accepted |
 | [0023](0023-schedules-for-untrusted-plugins.md) | Schedules for untrusted plugins | Accepted (to be built) |
 | [0025](0025-events-between-plugins.md) | Events between plugins | Accepted |
-| [0027](0027-a-system-actor.md) | A system actor | Accepted |
 | [0028](0028-more-capabilities-for-untrusted-plugins.md) | More capabilities for untrusted plugins | Accepted |
-| [0029](0029-error-messages-by-key.md) | Error messages by key | Accepted |
 | [0030](0030-long-lived-connections-for-plugin-processes.md) | Long-lived connections for plugin processes | Accepted (built) |
 | [0031](0031-two-way-connections-with-visitors.md) | Two-way connections with visitors | Accepted; built (the islands' socket action and state wait for the website plugin) |
-| [0032](0032-features-as-locked-boxes.md) | Features as locked boxes | Accepted (built) |
-| [0033](0033-logs-traces-and-metrics.md) | Logs, traces and metrics | Accepted; points 1 to 5 built, and the forwarding plugin |
 | [0038](0038-dashboard-modules.md) | Dashboard modules | Accepted |
 | [0039](0039-the-frontend-kit-in-its-own-repository.md) | The frontend kit in its own repository | Accepted |
 | [0042](0042-purging-caches-on-publish.md) | Purging frontends' HTTP caches on publish | Accepted |
 | [0043](0043-email-bounces-and-complaints.md) | Bounces and complaints for SHADE's email | Accepted; built |
-| [0046](0046-exporting-the-audit-log.md) | Exporting the audit log | Accepted; built |
-| [0047](0047-circuit-breakers-for-outside-services.md) | Circuit breakers for outside services | Accepted; built |
 
 Each record starts as Proposed. Dimitri accepts each one; its Status line then reads `**Status: Accepted**` with the
 date.
@@ -106,6 +100,10 @@ points as sub-points (0035 point 4 is now 0003 point 9.4). Their numbers are not
 | --- | --- | --- |
 | 0024 | A host for client code | [0002](0002-an-instance-anywhere-docker-runs.md) point 14 |
 | 0026 | Later work on one queue | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8 |
+| 0027 | A system actor | [0006](0006-accounts-roles-and-permissions.md) point 14 |
+| 0029 | Error messages by key | [0004](0004-the-code-and-the-api.md) point 19 |
+| 0032 | Features as locked boxes | [0004](0004-the-code-and-the-api.md) point 20 |
+| 0033 | Logs, traces and metrics | [0019](0019-errors-alerts-and-security-testing.md) point 11 |
 | 0034 | Readiness and graceful shutdown | [0002](0002-an-instance-anywhere-docker-runs.md) point 15 |
 | 0035 | Backups with a tested restore | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 9 |
 | 0036 | Full-text search in Postgres | [0005](0005-collections-fields-languages-and-media.md) point 12 |
@@ -114,6 +112,8 @@ points as sub-points (0035 point 4 is now 0003 point 9.4). Their numbers are not
 | 0041 | Maintenance mode | [0002](0002-an-instance-anywhere-docker-runs.md) point 16 |
 | 0044 | Exporting an instance, and importing from WordPress | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11 |
 | 0045 | Usage limits per instance | [0002](0002-an-instance-anywhere-docker-runs.md) point 17 |
+| 0046 | Exporting the audit log | [0019](0019-errors-alerts-and-security-testing.md) point 12 |
+| 0047 | Circuit breakers for outside services | [0019](0019-errors-alerts-and-security-testing.md) point 13 |
 | 0048 | One client, several instances | [0002](0002-an-instance-anywhere-docker-runs.md) point 18 |
 
 ## Earlier records

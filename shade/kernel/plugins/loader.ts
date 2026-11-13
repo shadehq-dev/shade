@@ -41,7 +41,7 @@ export interface LoadedPlugins {
 export type BackgroundSchedule = {
   name: string
   plugin?: string
-  /** The core feature it belongs to: its runs are skipped while an admin has that feature switched off (decision 0032 point 5). */
+  /** The core feature it belongs to: its runs are skipped while an admin has that feature switched off (decision 0004 point 20.5). */
   feature?: string
   run: (ctx: ServiceContext, signal: AbortSignal) => Promise<void>
 } & ({ intervalMs: number } | { cron: string, timeZone?: string | undefined })

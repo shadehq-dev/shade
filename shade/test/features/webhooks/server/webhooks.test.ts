@@ -155,7 +155,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     await runQueuedJobs(ctx())
     expect(received).toHaveLength(1)
     const [message] = received
-    // The delivery carries the id of the request that caused it (decision 0033 point 1).
+    // The delivery carries the id of the request that caused it (decision 0019 point 11.1).
     expect(message!.headers['x-request-id']).toBe('req-paid')
     expect(message!.url).toBe('https://hooks.example/in')
     const body = JSON.parse(message!.body)
@@ -182,7 +182,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
     // Not something to send again while it waits for its next try.
     await expect(resendWebhookDelivery(ctx(), endpoint.id, delivery!.id)).rejects.toMatchObject({ code: 'CONFLICT' })
-    // The tries are minutes apart, each past the time an open breaker waits (decision 0047): fresh breakers stand for that.
+    // The tries are minutes apart, each past the time an open breaker waits (decision 0019 point 13): fresh breakers stand for that.
     for (let attempt = 2; attempt <= WEBHOOK_RETRIES + 1; attempt++) {
       useBreakers(null)
       await runQueuedJobs(ctx(), attempt)
@@ -204,7 +204,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     expect((await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'webhooks.resend')))).toHaveLength(1)
   })
 
-  it('leaves a delivery waiting, its try not counted and nothing logged, while the address\'s breaker is open (decision 0047)', async () => {
+  it('leaves a delivery waiting, its try not counted and nothing logged, while the address\'s breaker is open (decision 0019 point 13)', async () => {
     const { endpoint } = await createWebhookEndpoint(ctx(), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })
     await send('order.paid', { id: 'o1' })
     const [queued] = await test.db.select().from(tables.webhookDeliveries)

@@ -141,10 +141,10 @@ registerAlertRule('email-suppressed', async (db, since, now) => {
   const items = await watchedSuppressionsSince(db, since, now)
   return items.length ? { count: items.length, items: items.map(label => `Email to ${label} is blocked after a bounce or a complaint`), actorIds: [] } : null
 })
-/** How long a breaker is open in one stretch before the `outside-service` alert names it (decision 0047 point 11). */
+/** How long a breaker is open in one stretch before the `outside-service` alert names it (decision 0019 point 13.11). */
 export const OUTSIDE_SERVICE_ALERT_MS = 10 * 60_000
 
-// An outside service SHADE stopped calling (decision 0047 point 11): once per stretch, when its tenth minute falls in this
+// An outside service SHADE stopped calling (decision 0019 point 13.11): once per stretch, when its tenth minute falls in this
 // check's window. Named by who calls it and its host, never a path.
 registerAlertRule('outside-service', async (_db, since, now) => {
   const due = (await listBreakers()).filter(breaker => breaker.since + OUTSIDE_SERVICE_ALERT_MS > since.getTime() && breaker.since + OUTSIDE_SERVICE_ALERT_MS <= now.getTime())

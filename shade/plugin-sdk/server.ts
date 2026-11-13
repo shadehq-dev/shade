@@ -50,13 +50,13 @@ export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionK
 // Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
 export type { ThreadTaskResult } from '../kernel/ports.ts'
-// Forwarding errors to a server the client chose, before core's own error reporting (decision 0033 point 5): the manifest's `errorForwarding`.
+// Forwarding errors to a server the client chose, before core's own error reporting (decision 0019 point 11.5): the manifest's `errorForwarding`.
 export type { PluginErrorForwarding } from '../features/errors/server/manifest.ts'
 export type { ErrorForwardAnswer } from '../features/errors/server/forwarding.ts'
 export type { ReportedError } from '../kernel/ports.ts'
-// The logger on a plugin's context, `ctx.log` (decision 0033 point 2).
+// The logger on a plugin's context, `ctx.log` (decision 0019 point 11.2).
 export type { Logger as PluginLogger } from '../kernel/log.ts'
-// Spans on a plugin's context, `ctx.trace` (decision 0033 point 3).
+// Spans on a plugin's context, `ctx.trace` (decision 0019 point 11.3).
 export type { SpanAttributes as PluginSpanAttributes, TraceFn as PluginTrace } from '../kernel/trace.ts'
 export type { KvValue, PluginKv } from '../features/kv/server/kv.ts'
 export type { PluginFile, PluginFileInfo, PluginFiles } from '../features/files/server/files.ts'
@@ -102,7 +102,7 @@ export function assertPluginAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
 }
 export { SHADE_VERSION } from '../kernel/version.ts'
 export { assertCan, can } from '../kernel/permissions.ts'
-// Each helper also takes a message by key first (decision 0029): `{ key, params }`, the key under `<plugin>.errors.`.
+// Each helper also takes a message by key first (decision 0004 point 19): `{ key, params }`, the key under `<plugin>.errors.`.
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation, type MessageKey } from '../kernel/errors.ts'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit.ts'
 // The team member behind a change (`createdBy`), or null for the system and for the plugin acting as itself.

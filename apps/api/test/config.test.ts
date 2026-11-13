@@ -47,7 +47,7 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).pluginApprovals, off).toBe(false)
   })
 
-  it('reads the OpenTelemetry exporter only from the standard names, and is off without an endpoint (decision 0033 point 3)', () => {
+  it('reads the OpenTelemetry exporter only from the standard names, and is off without an endpoint (decision 0019 point 11.3)', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     expect(loadConfig({ ...BASE, ...redis }).telemetry).toBeNull()
     expect(loadConfig({ ...BASE, ...redis, OTEL_EXPORTER_OTLP_ENDPOINT: '', OTEL_EXPORTER_OTLP_HEADERS: 'a=b' }).telemetry).toBeNull()
@@ -92,7 +92,7 @@ describe('KEEP_ALIVE_TIMEOUT_MS', () => {
   })
 })
 
-describe('the metrics endpoint\'s settings (decision 0033 point 4)', () => {
+describe('the metrics endpoint\'s settings (decision 0019 point 11.4)', () => {
   const redis = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
 
   it('is off without a port, whatever else is set', () => {
@@ -114,7 +114,7 @@ describe('the metrics endpoint\'s settings (decision 0033 point 4)', () => {
   })
 })
 
-describe('error reporting settings (decision 0033 point 5)', () => {
+describe('error reporting settings (decision 0019 point 11.5)', () => {
   const redis = { ...BASE, REDIS_URL: 'redis://:secret@redis:6379' }
   const dsn = 'https://0123456789abcdef0123456789abcdef@errors.example.org/7'
 

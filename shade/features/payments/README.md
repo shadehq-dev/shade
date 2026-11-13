@@ -15,7 +15,7 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
   `getPaymentById`, `cancelPayment`, `refundPayment`, `registerPaymentHandler`, `unregisterPaymentHandler`.
 - `shade/features/payments/server/providers/types.ts`: the `PaymentProvider` interface (`createPayment`,
   `getPayment`, `refund`, `parseWebhook`), so Stripe or others can be added.
-- `shade/features/payments/server/providers/mollie.ts`: Mollie API v2 over `fetch`, no SDK, each call through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`),
+- `shade/features/payments/server/providers/mollie.ts`: Mollie API v2 over `fetch`, no SDK, each call through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`),
   owner `payments`. While it is open `createCheckout` answers UNAVAILABLE (`payments.errors.unavailable`, 503 with
   `Retry-After`) and leaves the payment as it was, so the same idempotency key starts it once Mollie is back; a webhook
   answers 503 and Mollie sends it again.
@@ -38,11 +38,11 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('payments')` heads the `/api/payments` group and the provider's webhook (`/api/v1/user/payments/webhook`), which answer 404; a plugin's call into it is refused with NOT_FOUND (`CapabilityDefinition.feature`). Its Payments screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0032 point 6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('payments')` heads the `/api/payments` group and the provider's webhook (`/api/v1/user/payments/webhook`), which answer 404; a plugin's call into it is refused with NOT_FOUND (`CapabilityDefinition.feature`). Its Payments screen and sidebar entry are hidden. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0004 point 20.6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 
-- Decision 0047: `shade/test/features/payments/server/payments.test.ts` (UNAVAILABLE while the breaker is open, the
+- Decision 0019 point 13: `shade/test/features/payments/server/payments.test.ts` (UNAVAILABLE while the breaker is open, the
   payment not failed) and `shade/test/features/payments/server/providers/mollie.test.ts` (it opens on 503s, never on 404s).
 
 - `shade/test/features/payments/server/payments.test.ts` (Postgres): the key is sealed and test/live detected; editors

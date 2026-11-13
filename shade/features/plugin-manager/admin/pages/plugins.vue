@@ -33,10 +33,10 @@ const { data: processes, refresh: refreshProcesses } = await useFetch<ProcessSta
 const processesOf = (plugin: PluginInfo) => processes.value.filter(row => row.plugin === plugin.name)
 // Each plugin's health (decision 0010 point 23): what SHADE measured beside the plugin's own check.
 const { data: health, refresh: refreshHealth } = await useFetch<PluginHealth[]>('/api/plugins/health', { default: () => [] })
-// The core features' health beside it (decision 0032 point 6): a paused or failing feature shows on top of the list.
+// The core features' health beside it (decision 0004 point 20.6): a paused or failing feature shows on top of the list.
 const { data: featureHealth, refresh: refreshFeatureHealth } = await useFetch<FeatureHealth[]>('/api/features/health', { default: () => [] })
 const healthOf = (plugin: PluginInfo) => health.value.find(row => row.plugin === plugin.name)
-// The outside services SHADE stopped calling for a while (decision 0047 point 10): on top, and a plugin's on its card.
+// The outside services SHADE stopped calling for a while (decision 0019 point 13.10): on top, and a plugin's on its card.
 const { data: outsideServices, refresh: refreshOutsideServices } = await useFetch<OutsideService[]>('/api/outside-services', { default: () => [] })
 const outsideOf = (plugin: PluginInfo) => outsideServices.value.filter(service => service.owner === `plugin:${plugin.name}`)
 let processTimer: ReturnType<typeof setInterval> | undefined

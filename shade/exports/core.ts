@@ -6,7 +6,7 @@ import '../features/team/server/alerts.ts'
 import '../features/users/server/alerts.ts'
 
 export * from '../kernel/context.ts'
-// The structured logger and the request id of what is running (decision 0033).
+// The structured logger and the request id of what is running (decision 0019 point 11).
 export { configureLog, log, loggerFor, type LogFields, type Logger, type LogLevel, type LogSettings, type LogWriter } from '../kernel/log.ts'
 export { Counter, DURATION_BUCKETS, Gauge, Histogram, metrics, MetricsRegistry, type CollectorOptions, type LabelValues, type MetricOptions } from '../kernel/metrics.ts'
 export { SHADE_VERSION } from '../kernel/version.ts'
@@ -14,7 +14,7 @@ export { activeSpan, configureTrace, currentTraceId, currentTraceParent, isTraci
 export { acceptRequestId, currentRequestId, newRequestId, REQUEST_ID_PATTERN, runWithRequestId } from '../kernel/log-context.ts'
 // The actor a plugin acts as when no editor started its work (decision 0008).
 export { pluginActor, pluginReader } from '../kernel/actor.ts'
-// The actor of core's own work that no person started (decision 0027); contexts come from `systemContext`.
+// The actor of core's own work that no person started (decision 0006 point 14); contexts come from `systemContext`.
 export { systemActor } from '../kernel/actor.ts'
 export * from '../features/team/server/auth-loader.ts'
 // Not `setPasswordHashCostForTests`: that one is for SHADE's own test setup only.
@@ -53,7 +53,7 @@ export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionK
 export { CONNECTION_MAX_PER_PLUGIN, ConnectionLimitError, ConnectionManager, freeConnectionSlot, localConnectionLimiter, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionManagerOptions, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
 export { pluginConnections, withProcessConnections, type PluginConnections } from '../features/plugin-manager/server/connections.ts'
 export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
-// Circuit breakers for outside services (decision 0047).
+// Circuit breakers for outside services (decision 0019 point 13).
 export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, CORE_BREAKER_OWNERS, listBreakers, resetBreaker, breakerUnavailable, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases.ts'
@@ -109,7 +109,7 @@ export {
   type HealthCheckHost
 } from '../features/plugin-manager/server/health.ts'
 export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/plugin-manager/server/feature-health.ts'
-// The outside services SHADE stopped calling for a while (decision 0047 point 10).
+// The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/plugin-manager/server/outside-services.ts'
 export type { FeatureHealth, HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health.ts'
 export * from '../features/ai/server/ai-changes.ts'

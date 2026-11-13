@@ -16,7 +16,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     `permission_refusals` (count per actor per hour, the last action refused) and `security_alerts` (rule, count,
     items, `actor_ids` — the accounts it is about —, first and last time, when emailed). Migration
     `0001_errors_error_log_and_security_alerts`.
-  - `server/fingerprint.ts` — `scrub` (defined in `kernel/scrub.ts`, which the logger uses too, decision 0033; email and IP addresses, query strings, credentials in URLs as
+  - `server/fingerprint.ts` — `scrub` (defined in `kernel/scrub.ts`, which the logger uses too, decision 0019 point 11; email and IP addresses, query strings, credentials in URLs as
     `scheme://[credentials]@`, `shd_` tokens, bearer and basic credentials, and payment providers' keys `live_…`,
     `test_…`, `sk_live_…`, `sk_test_…` out), `cleanPath`, `describeError` (anything thrown), `topFrames` (V8 and
     Firefox/Safari stacks, the code's own frames before libraries' and Node's, no line numbers, hosts, folders or
@@ -28,7 +28,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     `countPermissionRefusal(db, actor, action)`, `countPluginRefusal(db, plugin, action)` (a plugin acting as itself,
     decision 0008; `recordError` calls it too for a reported plugin refusal: a job or hook that failed on one),
     `featureErrorHours(db, from)` (the errors recorded with an `ErrorReport.feature` (`error_log.feature`, set by the worker's
-    schedule and queue capture points), per feature and hour, one query, for the features' health, decision 0032 point 6),
+    schedule and queue capture points), per feature and hour, one query, for the features' health, decision 0004 point 20.6),
     `pluginErrorCount(db, plugin, now)` (a plugin's errors from SHADE's own capture points in this hour and the hour
     before, for its health, decision 0010 point 23; the API records a plugin route's error with its plugin),
     `listErrors(ctx, query)` (`errors.read`) and
@@ -54,11 +54,11 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     per account and per plugin, alerts) and the privacy sources `error-log` (no personal data, `keepReason`) and `security-records` (an editor's
     refusals, and the alerts whose `actor_ids` hold the editor's account).
   - `server/forwarding.ts` — `reportOutside(ctx, group, occurrence)`, called by `recordError` after the hook and never awaited
-    (decision 0033 point 5): the forwarding plugin (`registerErrorForwarder`, on and loaded) first with a 5 second limit, its
+    (decision 0019 point 11.5): the forwarding plugin (`registerErrorForwarder`, on and loaded) first with a 5 second limit, its
     `'sent'` ends it, else the port `ctx.errorReporter.send` (`ErrorReporter`, `ReportedError` in `kernel/ports.ts`); browser
     errors only when the port's `browserErrors` is set; a failure is a `log.warn` at most once a minute, never recorded.
     `server/manifest.ts` — the manifest part `errorForwarding` (`PluginErrorForwarding`): one trusted plugin, refused for untrusted
-    ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0047 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
+    ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
     DSN's host.
   - `server/hooks.ts` — declares `onErrorReported` (`{ group, occurrence: 'new' | 'reopened' | 'repeat' }`) on
     `HookPayloads`; loaded by `exports/manifest-parts.ts`.
@@ -130,7 +130,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 | Refused actions by one account | 20 within the hour | `REFUSAL_SURGE` |
 | Refused actions by one plugin acting as itself | 10 within the hour | `PLUGIN_REFUSAL_SURGE` |
 | One alert and email per rule | per hour | `ALERT_THROTTLE_MS` |
-| An outside service's breaker open before `outside-service` names it (decision 0047) | 10 minutes, once per stretch | `OUTSIDE_SERVICE_ALERT_MS` |
+| An outside service's breaker open before `outside-service` names it (decision 0019 point 13) | 10 minutes, once per stretch | `OUTSIDE_SERVICE_ALERT_MS` |
 | Rules checked | every minute | `ALERTS_INTERVAL_MS` |
 | Lines and accounts on an alert | 10 and 100 | `alerts.ts` |
 | A server error's message in an alert | 120 characters | `alerts.ts` |
@@ -179,7 +179,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   by a short name inside other text; no email when email is not set up; editors, anonymous callers and read tokens
   refused. The clock is pinned (`vi.useFakeTimers({ toFake: ['Date'] })`) to ten minutes into the hour, so nothing
   depends on when the tests run.
-- `shade/test/features/errors/server/forwarding.test.ts` — the port and the forwarding plugin (decision 0033 point 5): nothing
+- `shade/test/features/errors/server/forwarding.test.ts` — the port and the forwarding plugin (decision 0019 point 11.5): nothing
   without a DSN, the scrubbed fields through the port once, browser errors only when allowed, `'sent'` keeps the port quiet,
   `'declined'`, a throw, a timeout, the plugin off or never loaded send through the port once, a failing or slow send logged
   once, two forwarders and an untrusted one refused, `recordError` returning at once with personal data scrubbed.

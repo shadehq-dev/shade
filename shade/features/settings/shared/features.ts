@@ -3,13 +3,13 @@ import type { FeatureState } from '../../../kernel/features.ts'
 
 export type { FeatureState }
 
-/** Why a feature is failing, as its health measured it (decision 0032, point 6); the admin shows each in its own words. */
+/** Why a feature is failing, as its health measured it (decision 0004, point 20.6); the admin shows each in its own words. */
 export type FeatureProblem
   = | { kind: 'schedule', schedule: string }
     | { kind: 'errors', count: number }
     | { kind: 'jobs', count: number }
 
-/** One optional core feature and whether it is on (decision 0032, point 5), or paused (point 6). */
+/** One optional core feature and whether it is on (decision 0004, point 20.5), or paused (point 6). */
 export interface FeatureInfo {
   /** The feature's folder name: `calendars`, `payments`, `data`, `forms`, `webhooks`, `live`, `notify`, `files`. */
   name: string

@@ -25,7 +25,7 @@ interface SidebarLink extends NavigationMenuItem {
  * each plugin's work pages under its own title), and settings, running the instance, with a menu of its own in
  * five groups and "Back to work" at its top. A Settings link at the foot of the main sidebar opens it.
  */
-// The entries of a feature an admin switched off are gone (decision 0032 point 5).
+// The entries of a feature an admin switched off are gone (decision 0004 point 20.5).
 const coreNav = computed(() => [...nav].filter(entry => !entry.feature || !usePluginSwitch().offFeatures.value.includes(entry.feature)).sort((a, b) => a.order - b.order))
 const coreLink = (entry: AdminNavEntry): SidebarLink => ({
   label: t(entry.label),

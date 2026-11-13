@@ -3,7 +3,7 @@ import { BREAKER_FIRST_OPEN_MS, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_WI
 import { manualClock } from '../../../kernel/coordination/memory.ts'
 
 /*
- * A breaker's open, half-open and closed states over time (decision 0047 point 5), on a test clock. What both
+ * A breaker's open, half-open and closed states over time (decision 0019 point 13.5), on a test clock. What both
  * implementations share is in the coordination contract; this is what takes minutes on a real clock.
  */
 
@@ -15,7 +15,7 @@ async function opened(breakers: ReturnType<typeof memoryBreakers>, key = 'paymen
   return view
 }
 
-describe('a breaker over time (decision 0047)', () => {
+describe('a breaker over time (decision 0019 point 13)', () => {
   it('works out the open time: 30 seconds doubling to 5 minutes, up to 20 % jitter, a longer 429 wait', () => {
     expect([1, 2, 3, 4, 5, 6].map(opens => openTime(opens, 0))).toEqual([30_000, 60_000, 120_000, 240_000, 300_000, 300_000])
     expect(openTime(1, 0.999)).toBe(Math.round(30_000 * 1.1998))

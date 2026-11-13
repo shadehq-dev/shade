@@ -46,7 +46,7 @@ export interface PluginHealth {
 }
 
 /*
- * Each core feature's health, beside the plugins' (decision 0032, point 6): from `GET /api/features/health`. Measured the
+ * Each core feature's health, beside the plugins' (decision 0004, point 20.6): from `GET /api/features/health`. Measured the
  * same way as a plugin's, from the feature's schedules, queued jobs and the errors SHADE recorded for them.
  */
 
@@ -74,7 +74,7 @@ export interface FeatureHealth {
 }
 
 /**
- * An outside service SHADE has stopped calling for a while (decision 0047 point 10): a breaker that is not closed. The
+ * An outside service SHADE has stopped calling for a while (decision 0019 point 13.10): a breaker that is not closed. The
  * owner is a core feature (`payments`, `email`…) or `plugin:<name>`; the last failure a status or a reason only.
  */
 export interface OutsideService {

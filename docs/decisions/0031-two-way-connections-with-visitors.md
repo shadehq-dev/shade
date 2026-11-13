@@ -110,7 +110,7 @@ Built in one pull request, all points but the islands' part of point 6; the docs
   streams, within the grace of 0002 point 15); every 15 seconds it checks that the plugin, the live feature and the `live`
   capability are on (4404) and that the user still has a session and the ability (4403). So a sign-out or a lost ability
   closes it within 15 seconds, not at once. A connection that does not answer a ping (every 25 seconds) is cut, and one
-  with over 1 MB unsent is closed with 1013. Metrics (0033): `shade_socket_connections_open`,
+  with over 1 MB unsent is closed with 1013. Metrics (0019 point 11): `shade_socket_connections_open`,
   `shade_socket_closes_total{reason}`, `shade_socket_messages_total{direction}`.
 - **Point 7.** Server-sent events are untouched.
 - **Amends.** [0008](0008-one-capabilities-declaration.md) (the `live` row covers sockets), [0010](0010-services-shade-gives-plugins.md)

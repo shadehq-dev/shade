@@ -10,7 +10,7 @@ consent says full access) and old 0031 point 2 (permissions in the manifest, app
 *Amended* in place on 21 October 2026, settled with Dimitri: point 1 (health is not a capability), point 2 (the
 feature parts' code names) and point 6 (the context helpers' new names).
 
-*Amended* on 4 November 2026 by [0027](0027-a-system-actor.md) (a system actor): point 6's core schedules act as the
+*Amended* on 4 November 2026 by [0006](0006-accounts-roles-and-permissions.md) point 14 (a system actor): point 6's core schedules act as the
 system actor, no longer as an admin.
 
 *Amended* on 21 October 2026: paths and names updated for naming pull requests 2, 3 and 4 ([0004](0004-the-code-and-the-api.md) point 18).
@@ -240,7 +240,7 @@ admins only, which can be relaxed later.
    - **Its schedules**: the kernel's `Scheduler` (the worker container role) gives a plugin's schedule its own actor,
      whatever the context factory gives: it makes the schedule's context with `asPlugin`, on the run's
      transaction, so a schedule is a recorded plugin context too; core's own schedules (retention, email retries, media
-     clean-up, scheduled publish, alerts) act as the system actor ([0027](0027-a-system-actor.md)), which holds only
+     clean-up, scheduled publish, alerts) act as the system actor ([0006](0006-accounts-roles-and-permissions.md) point 14), which holds only
      `SYSTEM_ACTIONS`; a scheduled publish acts as the editor who scheduled it. Queued jobs (the `queue` capability, to be built) run
      as the plugin the same way.
      `SYSTEM_ACTOR_ID` lives in the kernel (`shade/kernel/actor.ts`).

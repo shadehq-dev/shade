@@ -30,7 +30,7 @@ export interface AdminNavEntry {
   inSidebar?: boolean
   /**
    * The core feature it belongs to (the folder it is declared in; set by modules/shade-features.ts): hidden while an admin
-   * has that feature switched off (decision 0032 point 5).
+   * has that feature switched off (decision 0004 point 20.5).
    */
   feature?: string
 }

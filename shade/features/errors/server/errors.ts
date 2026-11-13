@@ -34,7 +34,7 @@ export interface ErrorReport {
   error: unknown
   /** The plugin whose code failed. */
   plugin?: string | null
-  /** The optional core feature whose schedule or queued job failed: counted for its health (decision 0032 point 6). */
+  /** The optional core feature whose schedule or queued job failed: counted for its health (decision 0004 point 20.6). */
   feature?: string | null
   /** The hook or job it came from. */
   scope?: string | null
@@ -127,7 +127,7 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
   void Promise.resolve()
     .then(() => ctx.hooks.run(ctx, 'onErrorReported', { group, occurrence: recorded.occurrence }))
     .catch(error => log.error('the onErrorReported hooks failed', { error }))
-  // Then out of the instance, if the operator or a forwarding plugin says so (decision 0033 point 5); never waited for.
+  // Then out of the instance, if the operator or a forwarding plugin says so (decision 0019 point 11.5); never waited for.
   reportOutside(ctx, group, recorded.occurrence)
   return group
 }
@@ -238,7 +238,7 @@ export async function pluginErrorCount(db: DbOrTx, plugin: string, now = new Dat
 
 /**
  * The errors SHADE recorded for optional core features' schedules and queued jobs (`ErrorReport.feature`), per feature and
- * hour, from the hour of `from` on (the log counts per hour): for the features' measured health (decision 0032
+ * hour, from the hour of `from` on (the log counts per hour): for the features' measured health (decision 0004 point 20
  * point 6), as `pluginErrorCount` is a plugin's. One query for every feature; browsers' reports are left out. Every
  * caller checks first.
  */
@@ -356,7 +356,7 @@ export async function setErrorResolved(ctx: ServiceContext, id: string, input: z
   return toGroup(row, (await dailyCounts(ctx.db, [row.id], now)).get(row.id))
 }
 
-/** How many error groups were first seen since `since` (`error_log_first_seen_at_idx`), for the metrics (decision 0033 point 4). */
+/** How many error groups were first seen since `since` (`error_log_first_seen_at_idx`), for the metrics (decision 0019 point 11.4). */
 export async function countErrorGroupsOpenedSince(db: DbOrTx, since: Date): Promise<number> {
   const [row] = await db.select({ value: count() }).from(errorLog).where(gte(errorLog.firstSeenAt, since))
   return row?.value ?? 0

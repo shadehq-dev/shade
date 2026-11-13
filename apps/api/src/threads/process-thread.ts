@@ -79,7 +79,7 @@ function errorText(error: unknown): string {
  */
 export async function runProcessThread(data: ProcessThreadData, post: (message: ProcessThreadMessage) => void, stop: AbortSignal, given: { db?: Database, messages?: Messages } = {}): Promise<number> {
   const { config } = data
-  // This thread's lines are written like the worker's own (decision 0033 point 2); a process has a request id of its own (point 1).
+  // This thread's lines are written like the worker's own (decision 0019 point 11.2); a process has a request id of its own (point 1).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
   const requestId = newRequestId()
   // Its own pool (tests give theirs, which they close themselves).
@@ -93,7 +93,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     redis ??= createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, name: `shade-process-${data.plugin}`, onError: () => {} })
     return redis.ports
   }
-  // A plugin's calls out from its process share the instance's breakers (decision 0047), connecting when first used.
+  // A plugin's calls out from its process share the instance's breakers (decision 0019 point 13), connecting when first used.
   useBreakers({
     admit: (key, probeMs) => redisPorts().breakers.admit(key, probeMs),
     record: (key, outcome) => redisPorts().breakers.record(key, outcome),

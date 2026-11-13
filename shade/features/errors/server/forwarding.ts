@@ -5,7 +5,7 @@ import type { ReportedError } from '../../../kernel/ports.ts'
 import type { ErrorGroup } from '../shared/errors.ts'
 
 /*
- * Where a stored error goes besides the error log (decision 0033 point 5, and its answer of 11 November 2026): the
+ * Where a stored error goes besides the error log (decision 0019 point 11.5, and its answer of 11 November 2026): the
  * forwarding plugin first, when one is on and loaded, else the `ErrorReporter` port (`SHADE_ERROR_REPORTING_DSN`). An
  * error goes once, and never nowhere while a DSN is set. Nothing here waits for the caller or throws into it.
  */

@@ -9,7 +9,7 @@ import { configureTrace, parseTraceParent, SHADE_VERSION, type SpanOptions, type
 import type { Telemetry } from './start.ts'
 
 /*
- * OpenTelemetry behind the kernel's trace port (decision 0033 point 3). Loaded only by `start.ts`, only when the operator
+ * OpenTelemetry behind the kernel's trace port (decision 0019 point 11.3). Loaded only by `start.ts`, only when the operator
  * set an exporter. Everything the port is given is already free of personal data (route patterns, hosts, fixed names); this
  * file adds none: it records no exception messages or stacks, only the error's class.
  */

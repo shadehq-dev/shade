@@ -1,5 +1,5 @@
 /*
- * Every core feature's manifest (decision 0032, point 4), so the kernel knows which of them an admin can switch off
+ * Every core feature's manifest (decision 0004, point 20.4), so the kernel knows which of them an admin can switch off
  * (point 5; `kernel/features.ts`). Each `feature.ts` is pure data. Loaded with the manifest parts (`manifest-parts.ts`), so every
  * entry that loads plugins has it. A new feature adds its line here; the architecture test refuses a feature missing from it.
  */

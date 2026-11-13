@@ -26,7 +26,7 @@ describe('permanentRefusal', () => {
   })
 })
 
-describe('judgeSmtp (decision 0047)', () => {
+describe('judgeSmtp (decision 0019 point 13)', () => {
   it('counts no connection, a time-out and a 421 as the server down, and any other answer as the server up', () => {
     expect(judgeSmtp({ error: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNECTION' }) })).toEqual({ kind: 'failure', note: 'connection' })
     expect(judgeSmtp({ error: Object.assign(new Error('Greeting never received'), { code: 'ETIMEDOUT' }) })).toEqual({ kind: 'failure', note: 'timeout' })

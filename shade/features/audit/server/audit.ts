@@ -77,7 +77,7 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
   return { items: rows.map(toAuditEntry), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
-/** The audit screen's filters (decision 0046 point 2: an export takes the same ones). */
+/** The audit screen's filters (decision 0019 point 12.2: an export takes the same ones). */
 export type ScreenFilters = Pick<AuditQuery, 'actorId' | 'action' | 'targetType' | 'targetId' | 'via' | 'search' | 'from' | 'to'>
 
 /** The screen's filters as a condition: `from` and `to` are whole days in UTC, both inclusive. */

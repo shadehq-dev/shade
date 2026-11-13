@@ -182,7 +182,7 @@ export interface ThreadTaskRun {
   input: unknown
   timeoutMs: number
   memoryMb: number
-  /** The request that asked for it (decision 0033 point 1): the thread logs under it. */
+  /** The request that asked for it (decision 0019 point 11.1): the thread logs under it. */
   requestId?: string
 }
 
@@ -306,7 +306,7 @@ export interface QueuedJob {
   attempt: number
   enqueuedAt: number
   /**
-   * When it was first put back for an open breaker without counting a try (`postpone`, decision 0047 point 8). Kept
+   * When it was first put back for an open breaker without counting a try (`postpone`, decision 0019 point 13.8). Kept
    * while it waits that way, so tries count again after a day; absent for a job never postponed.
    */
   postponedSince?: number
@@ -322,7 +322,7 @@ export interface WorkQueue {
   /** Back in the queue after `delayMs` with attempt + 1. */
   retry(queue: string, job: QueuedJob, delayMs: number): Promise<void>
   /**
-   * Back in the queue after `delayMs` with the same attempt (decision 0047 point 8): a breaker was open, so the try
+   * Back in the queue after `delayMs` with the same attempt (decision 0019 point 13.8): a breaker was open, so the try
    * did not count. Sets `postponedSince` the first time.
    */
   postpone(queue: string, job: QueuedJob, delayMs: number): Promise<void>
@@ -336,11 +336,11 @@ export interface WorkQueue {
  */
 export interface ShadeChannels {
   plugins: true
-  /** Which optional core features are switched off (decision 0032 point 5, `kernel/features.ts`). */
+  /** Which optional core features are switched off (decision 0004 point 20.5, `kernel/features.ts`). */
   features: true
   /** Maintenance mode (decision 0002 point 16, `kernel/maintenance.ts`). */
   maintenance: true
-  /** An outside service's breaker was tried now (decision 0047 point 10, `kernel/breaker.ts`). */
+  /** An outside service's breaker was tried now (decision 0019 point 13.10, `kernel/breaker.ts`). */
   breakers: true
   roles: true
   site: true
@@ -389,7 +389,7 @@ export interface Cache {
   take<T>(key: string): Promise<T | null>
 }
 
-/** A breaker's state (decision 0047 point 5). */
+/** A breaker's state (decision 0019 point 13.5). */
 export type BreakerState = 'closed' | 'open' | 'half-open'
 
 /** A breaker as a call leaves it. */
@@ -418,7 +418,7 @@ export interface BreakerOutcome {
 }
 
 /**
- * Circuit breakers for outside services (decision 0047), one per `<owner>:<host>`, shared by every container role.
+ * Circuit breakers for outside services (decision 0019 point 13), one per `<owner>:<host>`, shared by every container role.
  * Each change is one atomic step; nothing in it outlives a quiet stretch (0003 point 5).
  */
 export interface Breakers {
@@ -431,7 +431,7 @@ export interface Breakers {
   record(key: string, outcome: BreakerOutcome): Promise<BreakerView>
   /** The breakers that are not closed, oldest stretch first (the admin's list, the alert rule). */
   list(): Promise<BreakerStatus[]>
-  /** "Try now" (decision 0047 point 10): an open breaker goes half-open with its probe free, so the next call tries. False when it is closed. */
+  /** "Try now" (decision 0019 point 13.10): an open breaker goes half-open with its probe free, so the next call tries. False when it is closed. */
   reset(key: string): Promise<boolean>
 }
 
@@ -557,7 +557,7 @@ export interface ServiceHost {
 }
 
 /**
- * One error as it leaves the instance (decision 0033 point 5): the error group's scrubbed fields and nothing else.
+ * One error as it leaves the instance (decision 0019 point 11.5): the error group's scrubbed fields and nothing else.
  * Never a request or answer body, a header, a cookie, an address, a query string, a person's id or a path with ids.
  * Sent to the operator's error endpoint by the `ErrorReporter` port, or to the forwarding plugin first.
  */
@@ -584,7 +584,7 @@ export interface ReportedError {
 }
 
 /**
- * Copies stored errors to a Sentry-compatible endpoint (decision 0033 point 5), off until `SHADE_ERROR_REPORTING_DSN`
+ * Copies stored errors to a Sentry-compatible endpoint (decision 0019 point 11.5), off until `SHADE_ERROR_REPORTING_DSN`
  * is set. The API makes one (`apps/api/src/error-reporting/`); the error log stays the record. Core calls it after an
  * error group is stored, never waits for it, and logs a failing send once and drops it. A forwarding plugin
  * (`errorForwarding`) is tried before it; this sends only when the plugin is off, failed to load, declined, failed or

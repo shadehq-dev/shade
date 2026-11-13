@@ -141,7 +141,7 @@ export interface Runtime {
   readonly previews: PreviewTokens
   /** Trusted plugins' thread tasks (decision 0010 point 26), when the server knows its thread entry. */
   readonly threadTasks?: ThreadTasks
-  /** Copies stored errors to the operator's error endpoint (decision 0033 point 5): on every context. */
+  /** Copies stored errors to the operator's error endpoint (decision 0019 point 11.5): on every context. */
   readonly errorReporter: ErrorReporter
   /** The host of the client's services (decision 0002 point 14): the adapter `host` on SHADE_SERVICES_URL, or none. */
   readonly serviceHost?: ServiceHost
@@ -261,7 +261,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       }).then(async (loaded) => {
         // Custom roles (decision 0006), once the plugins registered their actions.
         await loadCustomRoles(db)
-        // Which optional core features are off (decision 0032 point 5), before anything is served.
+        // Which optional core features are off (decision 0004 point 20.5), before anything is served.
         await refreshFeatureSwitch(db)
         await runtime.reloadUntrustedPlugins({ action: 'starting the untrusted plugins' })
         return loaded

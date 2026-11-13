@@ -18,7 +18,7 @@ export interface TaskThreadData {
   plugin: string
   task: string
   input: unknown
-  /** The request that asked for the task (decision 0033 point 1): the task runs in its async context. */
+  /** The request that asked for the task (decision 0019 point 11.1): the task runs in its async context. */
   requestId?: string
   /** The trusted plugins the API loaded at start: where each plugin's entry is. */
   plugins: readonly PluginEntry[]

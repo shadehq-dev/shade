@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { startTelemetry, type Telemetry } from '../../src/telemetry/start.ts'
 
 /*
- * Start-up (decision 0033 point 3): without an endpoint nothing is started and the port stays a no-op; with one the OTLP
+ * Start-up (decision 0019 point 11.3): without an endpoint nothing is started and the port stays a no-op; with one the OTLP
  * exporters are set, and stopping takes them away again.
  */
 

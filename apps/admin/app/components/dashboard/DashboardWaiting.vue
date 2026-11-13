@@ -5,7 +5,7 @@
  */
 const { t } = useI18n()
 const can = useCan()
-// Not while an admin has the forms feature switched off (decision 0032 point 5): its API answers 404.
+// Not while an admin has the forms feature switched off (decision 0004 point 20.5): its API answers 404.
 const forms = can('collections.forms.read') && !usePluginSwitch().offFeatures.value.includes('forms')
 const reviews = can('content.read')
 const { data: unread } = await useFetch<{ count: number }>('/api/forms/submissions/unread-count', { key: 'dashboard:unread', immediate: forms })

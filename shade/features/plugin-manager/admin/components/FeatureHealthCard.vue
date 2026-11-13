@@ -3,7 +3,7 @@ import type { FeatureProblem } from '../../../settings/shared'
 import type { FeatureHealth } from '../../shared/health'
 
 /**
- * The core features that need attention, beside the plugins' health on the Plugins page (decision 0032 point 6): an
+ * The core features that need attention, beside the plugins' health on the Plugins page (decision 0004 point 20.6): an
  * optional feature SHADE paused after repeated failures (resumed under Settings, Features), or a required one that keeps
  * failing and is only reported. Shows nothing while every feature is fine. Its data comes from the Plugins page
  * (`GET /api/features/health`, refreshed with the plugins' health).

@@ -36,7 +36,7 @@ code it describes.
 
 ## Feature switch
 
-What switching optional core features off, pausing and resuming them is made of (decision 0032 points 5 and 6).
+What switching optional core features off, pausing and resuming them is made of (decision 0004 points 20.5 and 20.6).
 
 ### Code
 

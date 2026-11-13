@@ -26,7 +26,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 - Route: `GET /api/v1/content/search` (`apps/api/src/routes/content.ts`), rate limit `content.search`, which a
   collection list with `search` counts against too; the client's
   `search` (`shade/sdk/index.ts`). A field's `search` option is in `fields/base.ts`.
-- Optional feature: `feature.ts` has `optional: true`, so an admin can switch it off (decision 0032 point 5).
+- Optional feature: `feature.ts` has `optional: true`, so an admin can switch it off (decision 0004 point 20.5).
 
 ## Tests
 

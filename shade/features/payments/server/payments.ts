@@ -198,7 +198,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
       .where(and(eq(paymentsTable.id, row.id), or(isNull(paymentsTable.providerPaymentId), eq(paymentsTable.status, 'open'))))
     return { paymentId: row.id, checkoutUrl: created.checkoutUrl }
   } catch (error) {
-    // Mollie's breaker is open (decision 0047 point 7): nothing reached it, so the payment is not failed and the same
+    // Mollie's breaker is open (decision 0019 point 13.7): nothing reached it, so the payment is not failed and the same
     // idempotency key starts it once the provider is back.
     const open = openBreakerIn(error)
     if (open) throw breakerUnavailable(open, { message: 'Payments are not available just now. Try again in a few minutes.', key: 'payments.errors.unavailable' })

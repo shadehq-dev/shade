@@ -165,17 +165,17 @@ const Env = z.object({
   SHADE_PROXY_SECRET: z.union([z.string().min(32, 'SHADE_PROXY_SECRET must be at least 32 characters'), z.literal('')]).default(''),
   /**
    * The proxy in front of SHADE is the operator's own, so an incoming `X-Request-Id` (up to 64 letters, digits, `-` and `_`)
-   * is kept as the request's id and a trace can run through the proxy (decision 0033 point 1). Off: every request gets a
+   * is kept as the request's id and a trace can run through the proxy (decision 0019 point 11.1). Off: every request gets a
    * new id, so a visitor can't choose the id their request is logged under.
    */
   SHADE_TRUST_PROXY_IDS: bool.default(false),
   /**
-   * How log lines are written (decision 0033 point 2): `json`, one object per line (default), or `text`, readable
+   * How log lines are written (decision 0019 point 11.2): `json`, one object per line (default), or `text`, readable
    * lines for development.
    */
   SHADE_LOG_FORMAT: z.enum(['json', 'text']).default('json'),
   /*
-   * Traces and logs over OpenTelemetry (decision 0033 point 3), off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set: the
+   * Traces and logs over OpenTelemetry (decision 0019 point 11.3), off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set: the
    * standard OpenTelemetry names, read here and nowhere else. Set, SHADE sends spans and log lines over OTLP/HTTP
    * (to `<endpoint>/v1/traces` and `<endpoint>/v1/logs`); unset, no OpenTelemetry code is even loaded. The host must be
    * the operator's own or in the EU, and the client must know of it (decision 0018 point 3).
@@ -187,7 +187,7 @@ const Env = z.object({
   /** The service name the signals carry. */
   OTEL_SERVICE_NAME: z.string().min(1).max(100).default('shade'),
   /*
-   * Metrics (decision 0033 point 4): a Prometheus endpoint on a port of its own, off until SHADE_METRICS_PORT is set. Every
+   * Metrics (decision 0019 point 11.4): a Prometheus endpoint on a port of its own, off until SHADE_METRICS_PORT is set. Every
    * container role serves it about itself. The port stays inside the network (the deploy template never publishes it) and
    * the token is asked as well.
    */
@@ -196,7 +196,7 @@ const Env = z.object({
   /** The bearer token Prometheus sends, at least 32 characters; required with the port. */
   SHADE_METRICS_TOKEN: z.string().default(''),
   /*
-   * Error reporting (decision 0033 point 5), off until SHADE_ERROR_REPORTING_DSN is set: each stored error also goes,
+   * Error reporting (decision 0019 point 11.5), off until SHADE_ERROR_REPORTING_DSN is set: each stored error also goes,
    * scrubbed, to a Sentry-compatible endpoint (a self-hosted GlitchTip or Sentry) the operator chose, in the EU or the
    * client's own and known to the client (decision 0018 point 3). A forwarding plugin, when on, is tried first.
    */
@@ -428,11 +428,11 @@ export interface Config extends Env {
   serviceHost: { url: string, token: string } | null
   /** The built-in backups (decision 0003 point 9), or null while SHADE_BACKUP_URL is not set. */
   backups: BackupConfig | null
-  /** The metrics endpoint (decision 0033 point 4), or null while SHADE_METRICS_PORT is not set. */
+  /** The metrics endpoint (decision 0019 point 11.4), or null while SHADE_METRICS_PORT is not set. */
   metrics: { port: number, token: string } | null
-  /** The OpenTelemetry exporter (decision 0033 point 3), or null: the standard `OTEL_*` settings, parsed. */
+  /** The OpenTelemetry exporter (decision 0019 point 11.3), or null: the standard `OTEL_*` settings, parsed. */
   telemetry: { endpoint: string, headers: Record<string, string>, serviceName: string } | null
-  /** Error reporting (decision 0033 point 5): the parsed DSN (null while none is set), and the two other settings. */
+  /** Error reporting (decision 0019 point 11.5): the parsed DSN (null while none is set), and the two other settings. */
   errorReporting: { dsn: SentryDsn | null, site: boolean, environment: string | null }
 }
 

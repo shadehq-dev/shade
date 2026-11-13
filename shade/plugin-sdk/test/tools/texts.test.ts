@@ -42,7 +42,7 @@ describe('a plugin’s texts in both admin languages', () => {
     writeFileSync(join(copy, 'admin', 'locales', 'nl.json'), JSON.stringify({ devProbe: { sidebar: 'Proef <naam>', help: 'Mail naam@voorbeeld.test', note: 'Mail naam{\'@\'}voorbeeld.test' } }))
     writeFileSync(join(copy, 'server', 'refuse.ts'), [
       'export const refuse = () => notFound(\'Note not found\')',
-      // By key (decision 0029): the plugin's own key, in its admin texts; another's is refused.
+      // By key (decision 0004 point 19): the plugin's own key, in its admin texts; another's is refused.
       'export const gone = (id: string) => notFound({ key: \'devProbe.errors.gone\', params: { id } }, `Note ${id} is gone`)',
       'export const borrowed = () => conflict({ key: \'otherProbe.errors.full\' }, \'Full\')'
     ].join('\n'))

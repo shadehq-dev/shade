@@ -29,7 +29,7 @@ export function setCapabilityCheck(check: CapabilityCheck | null): void {
  * context is refused, never let through; core's own contexts pass (scripts).
  */
 export async function requireCapability(ctx: ServiceContext, capability: CapabilityName): Promise<Record<string, unknown> | null> {
-  // The feature behind the capability may be switched off (decision 0032 point 5): nothing of it answers a plugin.
+  // The feature behind the capability may be switched off (decision 0004 point 20.5): nothing of it answers a plugin.
   const feature = capabilityDefinition(capability)?.feature
   if (feature) assertFeatureOn(feature)
   if (capabilityCheck) return capabilityCheck(ctx, capability)

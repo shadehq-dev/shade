@@ -45,7 +45,7 @@ export interface TreeIssue {
   /** The node it concerns; absent for problems of the whole tree. */
   nodeId?: NodeId | undefined
   message: string
-  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  /** The message's translation key (decision 0004 point 19), for the admin; absent for a message with a value in it. */
   key?: string
 }
 
@@ -100,7 +100,7 @@ const listPath = (list: ListName) => list.startsWith('slot:') ? `slots.${list.sl
 
 const ID_TOKEN = /^[A-Za-z][\w-]{0,63}$/
 
-/** A refinement's translation key (`params: { key }`, decision 0029), carried onto its issue. */
+/** A refinement's translation key (`params: { key }`, decision 0004 point 19), carried onto its issue. */
 function keyOf(issue: { code: string, params?: unknown }): { key?: string } {
   const key = issue.code === 'custom' ? (issue.params as { key?: unknown } | undefined)?.key : undefined
   return typeof key === 'string' ? { key } : {}

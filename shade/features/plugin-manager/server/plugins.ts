@@ -65,7 +65,7 @@ export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
 
 /**
  * What the admin switches on and off: the installed plugins and the ones that are on, and the optional core features
- * that are off (decision 0032 point 5), so their screens are hidden. Any signed-in user.
+ * that are off (decision 0004 point 20.5), so their screens are hidden. Any signed-in user.
  */
 export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[], offFeatures: string[] }> {
   // Every installed plugin, whatever kind (a server package, a development folder, a sandbox package): the admin's switch

@@ -56,7 +56,7 @@ export function setWebhookSeams(given: WebhookOptions): void {
 }
 
 /** The events each plugin that is on declares, as `<plugin>.<event>` with what it means. */
-/** The request that caused the delivery (the job runs under its id), for the receiver's own logs (decision 0033 point 1). */
+/** The request that caused the delivery (the job runs under its id), for the receiver's own logs (decision 0019 point 11.1). */
 function requestIdHeader(): Record<string, string> {
   const id = currentRequestId()
   return id ? { 'X-Request-Id': id } : {}
@@ -296,7 +296,7 @@ export const webhookQueue = defineQueue<{ deliveryId: string }>({
     const body = messageOf(row)
     const result = await postWebhook(endpoint.url, { ...seams, owner: 'webhooks', redirectMessage: webhookRedirectMessage, body, headers: { ...webhookHeaders(ctx.vault.open(endpoint.secretSealed), row.id, body), ...requestIdHeader() } })
     if (result.open) {
-      // The host's breaker is open (decision 0047 point 8): nothing was sent, so the delivery waits as it was, its try not
+      // The host's breaker is open (decision 0019 point 13.8): nothing was sent, so the delivery waits as it was, its try not
       // counted, and the queue puts the job back until the breaker's time.
       await ctx.db.update(webhookDeliveries).set({ status: 'queued', attempts: row.attempts - 1 }).where(and(eq(webhookDeliveries.id, row.id), eq(webhookDeliveries.status, 'sending'), eq(webhookDeliveries.attempts, row.attempts)))
       throw result.open

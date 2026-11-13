@@ -2,7 +2,7 @@
  * The layer map of SHADE's core (`shade/`): every part, its layer, and what it may use (decision 0004). The
  * architecture test (architecture.test.ts) holds every import to it; what breaks it today is listed in baseline.json
  * and may only shrink (imports past a front door and imports of another part's tables, section `table`: none may be
- * listed, decision 0032).
+ * listed, decision 0004 point 20).
  *
  * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
  * - The kernel uses nothing: the rest plugs into it.
@@ -10,7 +10,7 @@
  *   The kernel's modules are all front doors (its API), and the entry points may reach anywhere: assembling
  *   SHADE's packages is their job.
  * - A table belongs to the part whose `*.sql.ts` declares it; another part's table is not imported (by name, through
- *   any path) outside a `*.sql.ts` (a foreign key stays allowed), apart from TABLE_GATHERERS (decision 0032, point 2).
+ *   any path) outside a `*.sql.ts` (a foreign key stays allowed), apart from TABLE_GATHERERS (decision 0004, point 20.2).
  * - Runtime imports never form a cycle, apart from the ones in INTENDED_CYCLES.
  *
  * The map is the target of the October 2026 architecture review (shade-workspace: plans/architecture-review-2026-10.md); parts are
@@ -108,7 +108,7 @@ export const FRONT_DOORS = ['index.ts', 'shared/index.ts', 'server/index.ts'] as
 export const OPEN_PARTS: readonly string[] = ['kernel']
 export const ASSEMBLERS: readonly string[] = ['exports', 'plugin-sdk']
 
-/** Files that gather every table for the plugin SDK, the apps and the tests, never for core's parts (decision 0032). */
+/** Files that gather every table for the plugin SDK, the apps and the tests, never for core's parts (decision 0004 point 20). */
 export const TABLE_GATHERERS: readonly string[] = ['exports/tables.ts']
 
 /**
@@ -119,7 +119,7 @@ export const TABLE_GATHERERS: readonly string[] = ['exports/tables.ts']
 export const MOVED_PARTS: readonly string[] = ['pages', 'layout', 'theme', 'redirects', 'deploys']
 
 /**
- * Tables whose owner is not the part that declares them (decision 0032, point 2), by table name. The kernel declares
+ * Tables whose owner is not the part that declares them (decision 0004, point 20.2), by table name. The kernel declares
  * the team's two tables in `kernel/identity/identity.sql.ts` so that every part may hold a foreign key to a team member
  * without using the team part (the layers), but they are the team feature's: only its services read, write or join
  * them, and every other part asks the team (`teamMemberNames`, `teamMembersOf`, `activeAdmins`, …).

@@ -2,7 +2,7 @@ import type { AsyncLocalStorage } from 'node:async_hooks'
 import type { ServiceContext } from './context.ts'
 
 /*
- * The request id of what is running (decision 0033 point 1): kept in Node's async context, so code deep down (the
+ * The request id of what is running (decision 0019 point 11.1): kept in Node's async context, so code deep down (the
  * logger, the error log, a queue's `enqueue`, an outgoing webhook) reads it without every call passing it on. A request
  * runs in its id (`runWithRequestId`, the API's middleware); a queued job runs in the id of the request that queued it
  * (`causedBy`, stored with the job: the async context does not cross processes); a schedule run or a process starts
@@ -15,7 +15,7 @@ import type { ServiceContext } from './context.ts'
 let storage: AsyncLocalStorage<{ requestId: string }> | undefined
 const requests = () => (storage ??= new (process.getBuiltinModule('node:async_hooks').AsyncLocalStorage)<{ requestId: string }>())
 
-/** An id that may be kept: letters, digits, `-` and `_`, at most 64 (decision 0033 point 1). */
+/** An id that may be kept: letters, digits, `-` and `_`, at most 64 (decision 0019 point 11.1). */
 export const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 
 /** A new request id. */

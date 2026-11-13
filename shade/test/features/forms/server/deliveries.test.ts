@@ -34,7 +34,7 @@ const received: { plugin: string, actor: Actor | null, ctxPlugin: string | undef
 let failing = false
 /** While set, the leads handler waits for it before it answers (one that never settles: a handler that hangs). */
 let hold: Promise<void> | null = null
-/** While true, the leads handler meets its CRM's open breaker (decision 0047). */
+/** While true, the leads handler meets its CRM's open breaker (decision 0019 point 13). */
 let breakerOpen = false
 /** Called each time the leads handler starts. */
 let started: () => void = () => {}
@@ -306,7 +306,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     expect(FORM_DELIVERY_RETRIES).toBe(4)
   })
 
-  it('leaves a delivery waiting, its try not counted and nothing logged, while the plugin meets an open breaker (decision 0047)', async () => {
+  it('leaves a delivery waiting, its try not counted and nothing logged, while the plugin meets an open breaker (decision 0019 point 13)', async () => {
     const id = await form()
     await connectFormPlugin(ctx(), id, { plugin: 'leads' })
     breakerOpen = true

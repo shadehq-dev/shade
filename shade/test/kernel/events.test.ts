@@ -26,7 +26,7 @@ describe('core events (decision 0004)', () => {
     expect(heard).toEqual(['first publish', 'second publish'])
   })
 
-  it('skips the listener of a feature that is switched off (decision 0032 point 5)', async () => {
+  it('skips the listener of a feature that is switched off (decision 0004 point 20.5)', async () => {
     const heard: string[] = []
     onCoreEvent('test.happened', 'of-forms', () => void heard.push('forms'), { feature: 'forms' })
     onCoreEvent('test.happened', 'of-core', () => void heard.push('core'))
@@ -43,7 +43,7 @@ describe('core events (decision 0004)', () => {
     }
   })
 
-  it('skips the listener of a paused feature too (decision 0032 point 6)', async () => {
+  it('skips the listener of a paused feature too (decision 0004 point 20.6)', async () => {
     const heard: string[] = []
     onCoreEvent('test.happened', 'of-paused-forms', () => void heard.push('paused-forms'), { feature: 'forms' })
     setFeatureSwitch([], ['forms'])

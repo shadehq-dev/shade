@@ -49,7 +49,7 @@ export async function runThreadTask(ctx: ServiceContext, task: string, input: un
       return { status: 'failed', error: errorText(error, 'The thread task failed') }
     }
   }
-  // A span of the run (decision 0033 point 3); the thread itself exports nothing of its own yet.
+  // A span of the run (decision 0019 point 11.3); the thread itself exports nothing of its own yet.
   return span(`thread task ${task}`, { plugin, task }, async (current) => {
     const outcome = await execute()
     if (outcome.status !== 'done') current.fail(outcome.status)

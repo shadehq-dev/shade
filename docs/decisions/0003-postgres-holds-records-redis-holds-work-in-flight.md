@@ -106,7 +106,7 @@ redirects checked, 10 seconds, 5 MB).
      tries is recorded in Postgres where it belongs (a failed form delivery, an email marked failed), never in a list
      of its own in Redis.
    - **Messages between containers**: the plugin switch, custom roles, the Site URL and frame origins, the sandbox
-     reload, restart requests, optional features ([0032](0032-features-as-locked-boxes.md) point 5), maintenance mode
+     reload, restart requests, optional features ([0004](0004-the-code-and-the-api.md) point 20.5), maintenance mode
      ([0002](0002-an-instance-anywhere-docker-runs.md) point 16), breakers and the queue's wake-up are announced when
      they change, and each process re-reads from Postgres when told. Live updates to visitors fan out through it too
      (`live:` and `socket:` topics).
@@ -145,7 +145,7 @@ redirects checked, 10 seconds, 5 MB).
      document is still built once per process; read models and a cache for plugins through the SDK come on this port
      when one needs it.
    - **Breakers**: the state of outside services' circuit breakers, shared by every container role
-     ([0047](0047-circuit-breakers-for-outside-services.md)).
+     ([0019](0019-errors-alerts-and-security-testing.md) point 13).
 4. **kv is stored in Postgres.** A plugin's kv keys are records: durable, in the backup, found, exported and erased by
    privacy with the plugin's data. `features/kv` keeps every key in `plugin_kv` (untrusted plugins' too); counters are
    one atomic statement there, and expired keys read as missing at once and are deleted by a core schedule. Redis holds
@@ -199,7 +199,7 @@ redirects checked, 10 seconds, 5 MB).
    1. **Built-in backups, off until the operator gives a target.** With `SHADE_BACKUP_URL` set (`s3://bucket/prefix`,
       its keys beside it in `SHADE_BACKUP_S3_*`, as the media driver's `STORAGE_S3_*` are), the worker takes a backup
       daily, at 03:00 by default in `SHADE_BACKUP_TIME_ZONE` or the site's time zone, as the system actor
-      ([0027](0027-a-system-actor.md)), once per instance on the lease `schedule:backups.run`. `backups.run` looks every
+      ([0006](0006-accounts-roles-and-permissions.md) point 14), once per instance on the lease `schedule:backups.run`. `backups.run` looks every
       5 minutes whether the cron's time came since the last backup began (or since the worker started); several missed
       times make one backup. An admin changes the cron and how many are kept on the Backups card (`PATCH /api/backups`,
       `settings.update`, audited; stored in `provider_settings` under `backups`); the environment's values
@@ -314,7 +314,7 @@ redirects checked, 10 seconds, 5 MB).
     4. **The key is not in the admin.** It is in no answer and on no screen; the card, the dialog and the README say
        that opening it needs the backup key from whoever runs the server, who hands it over separately (point 9.9).
     5. **Seen by every admin.** Audited before the first byte (`backups.download`: who, which backup, its size, and the
-       IP address as a keyed hash, `ipHash`, never in clear; [0046](0046-exporting-the-audit-log.md)), and emailed to
+       IP address as a keyed hash, `ipHash`, never in clear; [0019](0019-errors-alerts-and-security-testing.md) point 12), and emailed to
        every active admin in their own language with the site's name, so a download nobody expected is noticed the
        same day. The download is refused (CONFLICT) until email is set up, and the dialog says so.
     6. **Limits.** One download at a time per instance (a lease, renewed while it streams, given back when the stream
@@ -625,7 +625,7 @@ redirects checked, 10 seconds, 5 MB).
 - 11 November 2026: maintenance mode added `--replace`'s worker check and the restored instance starting closed (point
   9.6; [0002](0002-an-instance-anywhere-docker-runs.md) point 16).
 - 11 November 2026: the download's audit entry keeps the IP as a keyed hash
-  ([0046](0046-exporting-the-audit-log.md); point 10.5).
+  ([0019](0019-errors-alerts-and-security-testing.md) point 12; point 10.5).
 - 11 November 2026: exporting an instance and importing from WordPress accepted (point 11; was 0044); the export moved
   before the first release, Part 2 waiting for a survey of clients' WordPress sites; the export (points 11.1 to 11.6)
   built.

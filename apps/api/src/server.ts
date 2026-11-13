@@ -32,9 +32,9 @@ async function main(): Promise<void> {
   setMaintenanceForced(config.SHADE_MAINTENANCE)
   // The operator's usage limits (decision 0002 point 17): from the environment only.
   setLimits(config.limits)
-  // Every line from here on is a JSON object with this container's role (decision 0033 point 2).
+  // Every line from here on is a JSON object with this container's role (decision 0019 point 11.2).
   configureLog({ role: config.SHADE_API_ROLE, format: config.SHADE_LOG_FORMAT })
-  // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0033 point 3).
+  // Spans and log records over OpenTelemetry, only when an exporter is set (decision 0019 point 11.3).
   const telemetry = await startTelemetry(config)
   // Trusted plugins' thread tasks (decision 0010 point 26): their entry is built next to the server, or its source in development.
   const runtime = createRuntime(config, { taskThread: new URL(import.meta.url.endsWith('.ts') ? './threads/task-thread.ts' : './task-thread.mjs', import.meta.url) })
@@ -56,7 +56,7 @@ async function main(): Promise<void> {
   // Plugins' two-way connections with visitors (decision 0031), where visitors are served.
   if (config.servePublic) attachSockets(server, app, runtime)
 
-  // The Prometheus endpoint on a port of its own, when the operator set one (decision 0033 point 4); it stops with the rest.
+  // The Prometheus endpoint on a port of its own, when the operator set one (decision 0019 point 11.4); it stops with the rest.
   // Not with SHADE_MAINTENANCE=true: its collectors read the database.
   let metricsServer: MetricsServer | undefined
   let unregisterCollectors = () => {}

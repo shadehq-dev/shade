@@ -23,7 +23,7 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
     as the ability `formSubmissions: ['onSubmission']`.
     Loaded by `shade/exports/manifest-parts.ts`.
   - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing. Tested on its own in `shade/test/kernel/deliveries.test.ts`.
-  - A queued delivery whose plugin handler met an outside service's open breaker (decision 0047, `openBreakerIn`) goes
+  - A queued delivery whose plugin handler met an outside service's open breaker (decision 0019 point 13, `openBreakerIn`) goes
     back to `queued` with its try not counted, and its job waits; nothing goes to the error log.
   - `shade/features/forms/server/deliveries.ts`: `registerSubmissionHandler`, `listFormPlugins`
     (`collections.forms.read`), `connectFormPlugin` and `disconnectFormPlugin` (`plugins.manage`: admins only,
@@ -82,11 +82,11 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
 
 ## The switch
 
-Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0032 point 5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('forms')` heads the `/api/forms` group and the visitors' submit route, which answer 404; the queue `forms.deliver` carries `feature: 'forms'`, so deliveries to plugins wait in the outbox. The form submissions screen and sidebar entry are hidden. The form collection's entries and the tables stay. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0032 point 6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
+Optional (`optional: true` in `feature.ts`): an admin switches it off under Settings, Features (decision 0004 point 20.5, `features/settings/server/features.ts`, `kernel/features.ts`). Off: `featureOn('forms')` heads the `/api/forms` group and the visitors' submit route, which answer 404; the queue `forms.deliver` carries `feature: 'forms'`, so deliveries to plugins wait in the outbox. The form submissions screen and sidebar entry are hidden. The form collection's entries and the tables stay. Tables and rows stay. Tested in `test/features/settings/server/features.test.ts` and `e2e/tests/features.spec.ts`. Paused (decision 0004 point 20.6, `features/plugin-manager/server/feature-health.ts`): after repeated failures SHADE pauses it; the same gates stop its background work, and `featureOn` answers UNAVAILABLE (503) instead of NOT_FOUND until an admin resumes it.
 
 ## Tests
 
-- Decision 0047: `shade/test/features/forms/server/deliveries.test.ts` (a delivery waits while the plugin meets an
+- Decision 0019 point 13: `shade/test/features/forms/server/deliveries.test.ts` (a delivery waits while the plugin meets an
   open breaker).
 
 - `shade/test/features/forms/server/forms.test.ts` (Postgres): a valid submission is stored with labels, extra keys

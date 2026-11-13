@@ -92,7 +92,7 @@ plugins do today. A split before the first release would add a submodule and sav
   core's version and is tested against core's contract. Nearly every change to core's plugin surface would become two
   pull requests. Publishing it on npm, with `shade-plugin init`, gives authors what they need.
 - **Split the admin app out.** The admin is a thin shell. Its screens live in each feature's `admin/` folder, next to
-  the feature's server code ([0032](0032-features-as-locked-boxes.md)). A separate admin repository would undo that.
+  the feature's server code ([0004](0004-the-code-and-the-api.md) point 20). A separate admin repository would undo that.
 - **Give each package its own repository.** `render`, `tree`, `expressions` and `styles` change together. Many small
   repositories would turn most changes into several pull requests.
 - **Move `svg` into the kit as well.** It would put the kit's code in the image through core. Keeping it in `shade`

@@ -1,7 +1,7 @@
 import { isTracing, span } from '../trace.ts'
 
 /*
- * A plugin's database calls as spans (decision 0033 point 3, answers): every query a plugin's `ctx.db` runs is a span
+ * A plugin's database calls as spans (decision 0019 point 11.3, answers): every query a plugin's `ctx.db` runs is a span
  * `ctx.db <select|insert|update|delete|other>` with `plugin` set, never the SQL's text or values. Made at the narrowest
  * point drizzle gives: the session's `prepareQuery`, which every builder and `execute` goes through, so the plugin's db is
  * the same object with another session on it (`Object.create`), still a `Database` or a transaction, and `instanceof`

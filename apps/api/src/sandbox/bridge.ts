@@ -138,7 +138,7 @@ export function createBridge(options: BridgeOptions): Hono {
         await countPluginRefusal(options.ctx.db, plugin, 'capability.network')
         return refuse('FORBIDDEN', networkRefusal(plugin, error.target, error.reason))
       }
-      // The host's breaker is open (decision 0047): a 503 with when SHADE calls it again, as a trusted plugin's throw says.
+      // The host's breaker is open (decision 0019 point 13): a 503 with when SHADE calls it again, as a trusted plugin's throw says.
       if (error instanceof OutboundFailure && error.reason === 'open' && error.retryAt !== null) return unavailable(error.message, error.retryAt)
       if (error instanceof OutboundFailure && error.reason === 'size') return refuse('VALIDATION', 'The answer is larger than 5 MB')
       // The outside host's failure, not the plugin's: 504 or 502, as the API answers for a plugin that does not answer.

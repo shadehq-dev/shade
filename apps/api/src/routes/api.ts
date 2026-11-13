@@ -53,7 +53,7 @@ import { routes } from '../http/router.ts'
  * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
  * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's services, and
  * plugin packages and approvals (code that runs trusted). A new route joins the group it belongs to. A group of an optional
- * core feature (payments, forms, webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0032).
+ * core feature (payments, forms, webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   const limit = defaultBodyLimit(config)
@@ -94,7 +94,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // The audit log.
   api.get('/audit', team.audit)
     .get('/audit/actions', team.auditActions)
-  // Exporting it (decision 0046): admins, signed in again; session only, never a token.
+  // Exporting it (decision 0019 point 12): admins, signed in again; session only, never a token.
   personal.get('/audit/export/factors', team.auditExportFactorsOf)
     .post('/audit/export/options', team.auditExportPasskey)
     .post('/audit/export/confirm', team.confirmExport)
@@ -250,10 +250,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Plugins' health (decision 0010 point 23): what SHADE measured beside each plugin's own check.
   api.get('/plugins/health', pluginHealth.index)
 
-  // The core features' health and pausing (decision 0032 point 6).
+  // The core features' health and pausing (decision 0004 point 20.6).
   api.get('/features/health', featureHealth.index)
 
-  // The outside services SHADE stopped calling for a while, and "Try now" (decision 0047 point 10).
+  // The outside services SHADE stopped calling for a while, and "Try now" (decision 0019 point 13.10).
   api.get('/outside-services', outsideServices.index)
     .post('/outside-services/retry', outsideServices.retry)
 
@@ -295,7 +295,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/email/suppressions/:id', email.unblock)
     .post('/email/webhook/renew', email.renewWebhook)
 
-  // Payments (an optional feature, decision 0032 point 5): not found while an admin has it switched off.
+  // Payments (an optional feature, decision 0004 point 20.5): not found while an admin has it switched off.
   api.group({ prefix: '/payments', middleware: [featureOn('payments')] }, group => group
     .get('/settings', payments.settings)
     .put('/settings', payments.updateSettings)
@@ -315,7 +315,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/sign-out', users.signOut)
     .delete('/:id', users.destroy))
 
-  // Forms' submissions (an optional feature, decision 0032 point 5): not found while an admin has it switched off.
+  // Forms' submissions (an optional feature, decision 0004 point 20.5): not found while an admin has it switched off.
   api.group({ prefix: '/forms', middleware: [featureOn('forms')] }, group => group
     .get('/submissions/unread-count', forms.unreadCount)
     .get('/submission-forms', forms.forms)

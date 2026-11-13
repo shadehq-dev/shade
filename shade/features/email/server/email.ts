@@ -169,7 +169,7 @@ export interface SendEmailOptions {
 }
 
 /**
- * Sends one plain-text email. A plugin's needs its `email` capability; core's own needs `email.send` (decision 0027),
+ * Sends one plain-text email. A plugin's needs its `email` capability; core's own needs `email.send` (decision 0006 point 14),
  * which the system holds: services send core's mail as the system (`systemContext`), after their own checks. CONFLICT
  * when email is not set up.
  * - Who sent it is the email's `source` on the Email screen. A plugin's email is the plugin's own: SHADE takes its
@@ -313,7 +313,7 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
         await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'bounced', error: reasonOf(error), attempts: attempt + 1 }, { status: 'retrying' })
         return
       }
-      // The provider's breaker is open (decision 0047 point 8): nothing was sent and the try is not counted; the queue waits.
+      // The provider's breaker is open (decision 0019 point 13.8): nothing was sent and the try is not counted; the queue waits.
       if (openBreakerIn(error)) throw error
       await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { attempts: attempt + 1, error: reasonOf(error) }, { status: 'retrying' })
       throw error

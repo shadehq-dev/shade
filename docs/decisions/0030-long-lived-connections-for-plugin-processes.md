@@ -126,7 +126,7 @@ All six points, in one step. The record's words hold; what it left open, as deci
   a second later) and refuses new ones, also one whose `open` was still checking its address; the thread's `finally`
   closes them too, and a terminated thread takes its sockets
   with it. A stop therefore needs no more than the process's own `stopTimeoutMs` (decision 0002 point 15).
-- **Not built.** Nothing of the record is left. The metrics of decision 0033 do not count connections: a thread's
+- **Not built.** Nothing of the record is left. The metrics of decision 0019 point 11 do not count connections: a thread's
   registry is not the API's.
 - **SDK (decision 0009).** The types `Connections`, `Connection`, `ConnectionOptions`, `ConnectionHandlers`,
   `ConnectionKind`, `ConnectionState` and `ConnectionCloseReason` in the server entry; `runProcessOnce` gives the process

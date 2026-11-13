@@ -8,7 +8,7 @@ import { fileReader, readGraph, SHADE_ROOT } from './graph.ts'
  * Keeps baseline.json in step with the code (decision 0004):
  *   pnpm architecture:baseline          → removes what was fixed; never adds anything
  *   pnpm architecture:baseline --init   → writes every current finding (only when the rules themselves change)
- * Imports past a front door (decision 0032, point 1) and imports of another part's table (point 2) are never written:
+ * Imports past a front door (decision 0004, point 20.1) and imports of another part's table (point 2) are never written:
  * not even with --init, and the run refuses while there is one.
  * A new violation is not accepted by running this: fix it, or change the map (map.ts) in review.
  */

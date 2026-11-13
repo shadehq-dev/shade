@@ -54,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
     app.post('/test/keyed', () => {
       throw conflict({ key: 'team.errors.roleTaken', params: { key: 'blog' } }, 'A role "blog" already exists')
     })
-    // An outside service's open breaker (decision 0047), as a plugin's code meets it and as a core service answers it.
+    // An outside service's open breaker (decision 0019 point 13), as a plugin's code meets it and as a core service answers it.
     const open = () => new OutboundFailure('open', 'api.mollie.com', 'SHADE stopped calling api.mollie.com after repeated failures; it tries again at 14:32 UTC', Date.now() + 90_000)
     app.post('/test/open', () => {
       throw new Error('The shop could not reach its provider', { cause: open() })
@@ -97,7 +97,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
     await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', plugin: 'shop', message: 'The shipping provider answered 502', path: '/test/plugin-boom' }]))
   })
 
-  it('answers an open breaker 503 with when to try again, and records no error (decision 0047)', async () => {
+  it('answers an open breaker 503 with when to try again, and records no error (decision 0019 point 13)', async () => {
     const raw = await app().request('/test/open', { method: 'POST' })
     expect(raw.status).toBe(503)
     expect(Number(raw.headers.get('retry-after'))).toBeGreaterThanOrEqual(89)
@@ -110,7 +110,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
   })
 
-  it('sends an error\'s key and values beside its message (decision 0029)', async () => {
+  it('sends an error\'s key and values beside its message (decision 0004 point 19)', async () => {
     const res = await app().request('/test/keyed', { method: 'POST' })
     expect(res.status).toBe(409)
     expect(await res.json()).toEqual({ error: { code: 'CONFLICT', message: 'A role "blog" already exists', key: 'team.errors.roleTaken', params: { key: 'blog' } } })

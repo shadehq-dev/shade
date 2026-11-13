@@ -16,7 +16,7 @@ defineProps<{
 const { t } = useI18n()
 
 const kindColor = (change: ValueChange) => ({ added: 'success', removed: 'error', moved: 'neutral', changed: 'warning' } as const)[change.kind]
-/** A plugin's text, by its key when the admin has it (decision 0029). */
+/** A plugin's text, by its key when the admin has it (decision 0004 point 19). */
 const say = (text: ChangeText) => keyedServerMessage(text.message, text)
 const detailsOf = (change: ValueChange) => [...new Set((change.details ?? []).map(say))].join(', ')
 </script>

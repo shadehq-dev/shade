@@ -15,7 +15,7 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
  * - A job that fails goes back to the queue after `backoffMs × 2^(attempt − 1)` (1, 2, 4, 8… times the backoff), up to
  *   `retries` times after the first try; past them its queue's `giveUp` runs, and the job is done. Where it gave up is
  *   shown where it belongs (a form delivery on the Form submissions screen), never in a list of its own.
- * - A job that meets an outside service's open breaker (decision 0047 point 8) is put back until the breaker's next
+ * - A job that meets an outside service's open breaker (decision 0019 point 13.8) is put back until the breaker's next
  *   try without counting a try (`postpone`), and its queue's `giveUp` does not run. After `QUEUE_POSTPONE_MAX_MS` of
  *   that, its tries count again, so a host gone for good still ends in `giveUp`.
  * - A job claimed and never acked (its worker died) comes back after `QUEUE_VISIBILITY_MS`, so handlers are
@@ -31,7 +31,7 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
 export const QUEUE_VISIBILITY_MS = 60_000
 /** How often each queue is claimed from when nothing wakes it. */
 export const QUEUE_POLL_MS = 5_000
-/** How long a job waits out open breakers without counting tries (decision 0047 point 8): a day. */
+/** How long a job waits out open breakers without counting tries (decision 0019 point 13.8): a day. */
 export const QUEUE_POSTPONE_MAX_MS = 24 * 60 * 60_000
 
 /** How a queue runs (review kernel 16): what its definition says and the consumer reads, kept in one place. */
@@ -47,7 +47,7 @@ export interface QueueSettings {
   /** How long one try may take. Below `QUEUE_VISIBILITY_MS`. */
   timeoutMs: number
   /**
-   * The core feature it belongs to (decision 0032 point 5). While an admin has that feature switched off its jobs are
+   * The core feature it belongs to (decision 0004 point 20.5). While an admin has that feature switched off its jobs are
    * not sent to the queue and not claimed: they wait, and run when the feature is on again.
    */
   feature?: string
@@ -81,7 +81,7 @@ export const QUEUE_BACKOFF_MAX_MS = 60 * 60_000
 export const retryDelay = (backoffMs: number, attempt: number, random: () => number = Math.random): number =>
   backoffDelay(attempt, random, { firstMs: backoffMs, maxMs: QUEUE_BACKOFF_MAX_MS, jitter: BACKOFF_JITTER })
 
-/** The queues this process consumes: the only values the `queue` label of the job counter takes (decision 0033 point 4). */
+/** The queues this process consumes: the only values the `queue` label of the job counter takes (decision 0019 point 11.4). */
 const CONSUMED = new Set<string>()
 const jobsTotal = metrics.counter({
   name: 'shade_queue_jobs_total',
@@ -143,7 +143,7 @@ export class QueueConsumer {
     let full = false
     try {
       const free = state.queue.concurrency - state.running.size
-      // A queue of a feature that is off waits (decision 0032 point 5), and every queue in maintenance (decision 0002 point 16
+      // A queue of a feature that is off waits (decision 0004 point 20.5), and every queue in maintenance (decision 0002 point 16
       // point 8): its jobs stay where they are.
       const paused = isMaintenanceOn() || (!!state.queue.feature && !isFeatureOn(state.queue.feature))
       if (free > 0 && !paused) {
@@ -183,7 +183,7 @@ export class QueueConsumer {
       if (failure === null) {
         // Done: recorded and acked below.
       } else if (open && (job.postponedSince === undefined || now - job.postponedSince < QUEUE_POSTPONE_MAX_MS)) {
-        // An open breaker (decision 0047 point 8): back until its next try, the attempt not counted, nothing given up.
+        // An open breaker (decision 0019 point 13.8): back until its next try, the attempt not counted, nothing given up.
         const delay = Math.max(1_000, open.retryAt! - now)
         await this.#options.queue.postpone(queue.name, job, delay)
         jobsTotal.inc({ queue: queue.name, outcome: 'postponed' })

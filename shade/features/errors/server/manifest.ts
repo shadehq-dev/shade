@@ -3,7 +3,7 @@ import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import type { ReportedError } from '../../../kernel/ports.ts'
 import { registerErrorForwarder, unregisterErrorForwarder, type ErrorForwardAnswer } from './forwarding.ts'
 
-/** What a trusted plugin offers to forward errors (decision 0033 point 5): one plugin per instance. */
+/** What a trusted plugin offers to forward errors (decision 0019 point 11.5): one plugin per instance. */
 export interface PluginErrorForwarding {
   /**
    * Called for each error stored, with a time limit of 5 seconds, before core sends it itself. Send the scrubbed error

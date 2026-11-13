@@ -8,7 +8,7 @@ import { onError } from '../../src/http/errors.ts'
 import { featureOn } from '../../src/http/middleware/features.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
-/* The routes of an optional core feature answer 404 while an admin has it switched off (decision 0032 point 5). */
+/* The routes of an optional core feature answer 404 while an admin has it switched off (decision 0004 point 20.5). */
 describe('featureOn', () => {
   afterEach(() => setFeatureSwitch([]))
 
@@ -27,7 +27,7 @@ describe('featureOn', () => {
     expect((await api.request('/forms')).status).toBe(200)
   })
 
-  it('answers UNAVAILABLE (503) while the feature is paused, and works again once it is resumed (decision 0032 point 6)', async () => {
+  it('answers UNAVAILABLE (503) while the feature is paused, and works again once it is resumed (decision 0004 point 20.6)', async () => {
     let handled = 0
     const api = new Hono<AppEnv>().onError(onError).get('/forms', featureOn('forms'), (c) => {
       handled++

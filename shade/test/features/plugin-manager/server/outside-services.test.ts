@@ -8,7 +8,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { listOutsideServices, retryOutsideService } from '../../../../features/plugin-manager/server/outside-services.ts'
 
 /*
- * The outside services SHADE stopped calling (decision 0047 point 10): the breakers that are not closed, for whoever may
+ * The outside services SHADE stopped calling (decision 0019 point 13.10): the breakers that are not closed, for whoever may
  * read the plugins' health, and "Try now" for admins, audited.
  */
 
@@ -16,7 +16,7 @@ const failing = () => Promise.resolve(new Response('', { status: 503 }))
 const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
 const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
 
-describe.skipIf(!TEST_DATABASE_URL)('outside services (decision 0047)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('outside services (decision 0019 point 13)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()
@@ -42,7 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outside services (decision 0047)', () => {
   it('lets an admin try one now: the next call is its probe, and it is audited', async () => {
     for (let i = 0; i < 5; i++) await throughBreaker('payments', 'https://api.mollie.com/v2', failing, { timeoutMs: 10_000 })
     await expect(retryOutsideService(ctx(editor), { key: 'payments:api.mollie.com' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // Announced, so every container forgets the breaker it saw open and asks again (decision 0047 point 10).
+    // Announced, so every container forgets the breaker it saw open and asks again (decision 0019 point 13.10).
     const published: unknown[] = []
     const announcing = { ...ctx(), messages: { publish: async (channel: string, message: unknown) => void published.push([channel, message]) } } as unknown as ServiceContext
     const after = await retryOutsideService(announcing, { key: 'payments:api.mollie.com' })

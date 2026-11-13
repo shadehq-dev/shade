@@ -20,7 +20,7 @@ export async function start(runtime: Runtime): Promise<void> {
   await checkDatabase(runtime.db, config.DATABASE_URL)
   log.info('checking Redis')
   await checkRedis(runtime.redis, config.REDIS_URL)
-  // The circuit breakers for outside services are shared through Redis by every container role (decision 0047).
+  // The circuit breakers for outside services are shared through Redis by every container role (decision 0019 point 13).
   useBreakers(runtime.redis.ports.breakers)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
     // A backup first (decision 0003 point 9.5), where backups are set up: if it fails, the migrations do not run.

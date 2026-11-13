@@ -19,7 +19,7 @@ import { column } from './model.ts'
  * check, the owner's save checks, the references that must exist and a published slug that is free.
  */
 
-/** A Zod error's issues with their paths under `data.`, as they appear in the request body; keys carried (decision 0029). */
+/** A Zod error's issues with their paths under `data.`, as they appear in the request body; keys carried (decision 0004 point 19). */
 export const underData = (error: z.ZodError): ValidationIssue[] =>
   (fromZodError(error).issues ?? []).map(issue => ({ ...issue, path: issue.path ? `data.${issue.path}` : 'data' }))
 

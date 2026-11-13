@@ -200,7 +200,7 @@ describe('plugin actors (decision 0008)', () => {
   })
 })
 
-describe('the system actor (decision 0027)', () => {
+describe('the system actor (decision 0006 point 14)', () => {
   afterEach(() => resetPermissions())
   const system = systemActor('retention')
 

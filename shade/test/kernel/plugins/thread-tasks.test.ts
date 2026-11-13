@@ -48,7 +48,7 @@ describe('runThreadTask', () => {
     expect(await runThreadTask(own(), 'fail', null, { timeoutMs: 1_000 })).toEqual({ status: 'failed', error: 'The task failed on purpose' })
   })
 
-  it('runs each task in a span with the plugin and the task, failed when the task did not finish (decision 0033 point 3)', async () => {
+  it('runs each task in a span with the plugin and the task, failed when the task did not finish (decision 0019 point 11.3)', async () => {
     const recording = recordSpans()
     try {
       await runThreadTask(own(), 'double', { n: 21 }, { timeoutMs: 1_000 })
@@ -77,7 +77,7 @@ describe('runThreadTask', () => {
     }
     expect(await runThreadTask(own({ ...base, threadTasks }), 'double', { n: 2 }, { timeoutMs: 500 })).toEqual({ status: 'timeout', timeoutMs: 500 })
     expect(await runThreadTask(own({ ...base, threadTasks }), 'double', { n: 3 }, { timeoutMs: 60_000, memoryMb: 512 })).toEqual({ status: 'timeout', timeoutMs: 60_000 })
-    // Asked in a request, the run carries its id to the thread (decision 0033 point 1).
+    // Asked in a request, the run carries its id to the thread (decision 0019 point 11.1).
     await runWithRequestId('req-task', () => runThreadTask(own({ ...base, threadTasks }), 'double', { n: 4 }, { timeoutMs: 500 }))
     expect(runs).toEqual([
       { plugin: 'task-probe', task: 'double', input: { n: 2 }, timeoutMs: 500, memoryMb: 256 },

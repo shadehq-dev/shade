@@ -71,7 +71,7 @@ describe('postWebhook', () => {
     ca: TEST_TLS_CERT
   })
 
-  it('says when the host\'s breaker is open, and sends nothing (decision 0047)', async () => {
+  it('says when the host\'s breaker is open, and sends nothing (decision 0019 point 13)', async () => {
     for (let i = 0; i < 5; i++) expect(await postWebhook('https://deploy.example.test/status/500', local())).toMatchObject({ ok: false, status: 500 })
     const sent = seen.length
     const result = await postWebhook('https://deploy.example.test/hook', local())

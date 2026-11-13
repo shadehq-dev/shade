@@ -264,7 +264,7 @@ export function pluginKv(ctx: ServiceContext): PluginKv {
   return isTracing() ? tracedKv(kv, plugin) : kv
 }
 
-/** The plugin's kv with each call a span (decision 0033 point 3): `ctx.kv <call>` with `plugin`, never the key or the value. */
+/** The plugin's kv with each call a span (decision 0019 point 11.3): `ctx.kv <call>` with `plugin`, never the key or the value. */
 function tracedKv(kv: PluginKv, plugin: string): PluginKv {
   const call = <T>(name: string, work: () => Promise<T>) => span(`ctx.kv ${name}`, { plugin }, work)
   return {

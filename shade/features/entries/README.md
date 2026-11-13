@@ -295,7 +295,7 @@ Facts the guide used to give, kept here for developers.
   defining feature's `admin/locales/labels.nl.json` (`useLabel`, `useLabelledField`); a label that is a translation key
   (`commerce.settings.…`) goes through the locale files instead. `apps/admin/test/checks/labels.test.ts` fails when a core
   definition has a text without a Dutch entry, or the dictionary has one no longer used; a plugin keeps its own Dutch
-  labels, checked with `checkPluginTexts`. Every API error message carries a key (decision 0029) and the admin shows it
+  labels, checked with `checkPluginTexts`. Every API error message carries a key (decision 0004 point 19) and the admin shows it
   by that key's admin text, with values (`{item} not found`); `apps/admin/test/checks/messages.test.ts` fails on a message
   without a key or a key without its texts.
 - Item pages: SHADE builds them in `getPublicPage`; data source items of a collection with a template carry their

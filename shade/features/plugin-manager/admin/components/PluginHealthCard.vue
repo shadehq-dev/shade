@@ -7,7 +7,7 @@ import type { HealthProblem, OutsideService, PluginHealth } from '../../shared/h
  * something is wrong, what happened in plain words, whether the rest still works and what to do (Restart, Errors, the
  * plugin's developer). The plugin's own note shows beside its check, with when it last answered. Its data comes from
  * the Plugins page (`GET /api/plugins/health`, refreshed with the processes). The hosts SHADE stopped calling for the
- * plugin for a while (`outside`, decision 0047) are said under it, without making the plugin unhealthy.
+ * plugin for a while (`outside`, decision 0019 point 13) are said under it, without making the plugin unhealthy.
  */
 const props = withDefaults(defineProps<{ health: PluginHealth, outside?: OutsideService[] }>(), { outside: () => [] })
 

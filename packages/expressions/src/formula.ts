@@ -22,7 +22,7 @@ export interface Span {
 /** Why a formula doesn't parse, and where. */
 export interface SyntaxProblem extends Span {
   message: string
-  /** The message's translation key (decision 0029), for the admin; absent for a message with a value in it. */
+  /** The message's translation key (decision 0004 point 19), for the admin; absent for a message with a value in it. */
   key?: string
 }
 

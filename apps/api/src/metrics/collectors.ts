@@ -5,7 +5,7 @@ import { baseContext } from '../http/context.ts'
 import type { Runtime } from '../bootstrap/runtime.ts'
 
 /*
- * What is measured when Prometheus scrapes (decision 0033 point 4): each collector reads the state it reports, within a
+ * What is measured when Prometheus scrapes (decision 0019 point 11.4): each collector reads the state it reports, within a
  * time limit of its own, and one that fails (a slow database) leaves the others alone (`shade_collector_up`).
  * The database pool is not here: postgres.js keeps no counts of its connections to read, so `shade_database_up` (a
  * `select 1`) is what is cheap to know.

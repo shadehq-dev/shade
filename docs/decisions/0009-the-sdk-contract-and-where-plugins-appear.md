@@ -23,7 +23,7 @@ It stays the plugin's own markup, where its package's stylesheet applies.
 
 *Amended* on 29 October 2026 (editor plan C9, Dimitri, 28 October 2026: "remove now, rebuild next" and the theme on the canvas): the manifest part `blocks`, `defineBlock` and the block types, the block tree helpers, the preview bridge v1 and the admin host's `useBlockOperations`, `BlockPicker` and `FieldBlocks` are removed from the SDK, directly in `contract.json` with a release note (before 0.1.0, as point 4 allows). A plugin's site part (`site/index.ts`) exports only `head`.
 
-*Amended* on 4 November 2026 by [0029](0029-error-messages-by-key.md) (error messages by key): the SDK's error helpers
+*Amended* on 4 November 2026 by [0004](0004-the-code-and-the-api.md) point 19 (error messages by key): the SDK's error helpers
 (`notFound`, `forbidden`, `unauthorized`, `conflict`, `validation`) also take a message by key first,
 `{ key, params }` (type `MessageKey`), the key under the plugin's own name; additive, with a release note.
 

@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { MetricsRegistry } from '@shadestack/core/services'
 
 /**
- * The metrics endpoint (decision 0033 point 4): a second, tiny HTTP server on a port of its own, serving `GET /metrics`
+ * The metrics endpoint (decision 0019 point 11.4): a second, tiny HTTP server on a port of its own, serving `GET /metrics`
  * in the Prometheus text format (version 0.0.4) and nothing else. Off unless `SHADE_METRICS_PORT` is set
  * (`config.metrics`). The deploy template never publishes the port and gives it no domain; the bearer token
  * (`SHADE_METRICS_TOKEN`) is asked as well, and compared in constant time.

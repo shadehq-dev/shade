@@ -13,7 +13,7 @@ export type TeamRole = z.infer<typeof TeamRole>
 /**
  * Who an actor is: a team member's role; `plugin` for a plugin doing its own work, which no editor started (decision
  * 0008): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
- * core's own work that no person started (decision 0027): its schedules, the queue's deliveries, reading the site's
+ * core's own work that no person started (decision 0006 point 14): its schedules, the queue's deliveries, reading the site's
  * addresses, holding exactly `SYSTEM_ACTIONS`; or `service` for one of the client's services calling the API with its own
  * token (decision 0002 point 14), holding exactly the actions its approved declaration `uses`. No team member ever has the
  * `plugin`, `system` or `service` role, and none of them gets a custom role.
@@ -106,7 +106,7 @@ export function pluginReader(plugin: string): Actor {
 }
 
 /**
- * The actor of core's own work that no person started (decision 0027): `system: <name>` in the audit log
+ * The actor of core's own work that no person started (decision 0006 point 14): `system: <name>` in the audit log
  * (`system: publishing.schedules`, `system: retention`). It holds exactly `SYSTEM_ACTIONS` (`permissions.ts`): a
  * background job that tries anything else is refused like any actor. Made through `systemContext` (`context.ts`).
  */
