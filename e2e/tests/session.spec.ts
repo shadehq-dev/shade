@@ -83,7 +83,10 @@ test('signing out asks about unsaved changes first: keeping them leaves the sess
     await title.fill(`Sessie ${stamp} (again)`)
     await editor.getByRole('button', { name: 'Ed Session' }).click()
     await editor.getByRole('menuitem', { name: 'Sign out' }).click()
+    // The sign-in page shows first (the question comes before anything ends), then the session ends: wait for that.
+    const signedOut = editor.waitForResponse(response => response.url().endsWith('/api/auth/logout') && response.request().method() === 'POST')
     await editor.getByRole('dialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Discard changes' }).click()
+    expect((await signedOut).ok()).toBe(true)
     await expect(editor).toHaveURL(/\/login/)
     await expect(editor.getByRole('heading', { name: 'Sign in to SHADE' })).toBeVisible()
     expect((await editor.request.get('/api/auth/me')).status()).toBe(401)
