@@ -45,6 +45,8 @@
       "linkGone": "The linked page no longer exists",
       "imageGone": "This image no longer exists in the media library",
       "whereJson": "`where` must be JSON like {'{'}\"field\":{'{'}\"eq\":\"value\"{'}'}{'}'}",
+      "fieldReadOnly": "Your role may read this field, not change it",
+      "fieldHidden": "Your role may not see or change this field",
       "uniqueInTrash": "A {item} in the trash already uses this {field}. Restore it or delete it forever first.",
       "usesTrashed": "This {item} uses something that is in the trash. Restore that first."
     },

@@ -45,6 +45,8 @@
       "linkGone": "De gekoppelde pagina bestaat niet meer",
       "imageGone": "Deze afbeelding staat niet meer in de mediabibliotheek",
       "whereJson": "`where` moet JSON zijn zoals {'{'}\"field\":{'{'}\"eq\":\"value\"{'}'}{'}'}",
+      "fieldReadOnly": "Je rol mag dit veld lezen, niet wijzigen",
+      "fieldHidden": "Je rol mag dit veld niet zien of wijzigen",
       "uniqueInTrash": "Een {item} in de prullenbak gebruikt dit {field} al. Zet die terug of verwijder hem eerst definitief.",
       "usesTrashed": "Deze {item} gebruikt iets dat in de prullenbak staat. Zet dat eerst terug."
     },

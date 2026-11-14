@@ -261,6 +261,7 @@
       },
       "sameInEveryLanguage": "The same in every language. Change it in {language}.",
       "notTranslated": "Not translated yet: shows the {language} text",
+      "readOnly": "Read only: your role can see this field but not change it",
       "select": {
         "clear": "Clear the choice"
       },

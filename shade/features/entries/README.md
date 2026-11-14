@@ -310,6 +310,37 @@ other team members who have the same entry open, and tells it at once when one o
 - `apps/api/test/sweep/access-table.ts`: the `/presence` routes.
 - `e2e/tests/presence.spec.ts`: two members in two browsers see each other, and one sees the other's save and reloads.
 
+## Field rules
+
+What a custom role's field rules (decision 0006 point 16; [Field rules](https://docs.shadehq.dev/guide/users-and-security/users#field-rules) in the docs)
+do to entries, in the code, and its tests.
+
+### Code
+
+- `server/field-rules.ts`: `fieldGuardOf(ctx, model)` (the actor's hidden and locked top-level fields, from the
+  kernel's `fieldRulesOf`), `shown` and `withoutHidden` (reads), `visibleModel` (what a list filters, sorts and
+  searches on), `fillLocked` and `keepLocked` (a save or create: locked fields left out are filled in from what is
+  stored or the defaults; a read-only one sent changed, or a hidden one sent at all, is VALIDATION
+  `entries.errors.fieldReadOnly` / `fieldHidden`), `keptAs` and `keptTranslations` (the write and a restore take the
+  locked fields from the locked row, in every language).
+- Applied in `collections.ts` (list, get, singleton, create, save, a language's save, restore, publish and unpublish's
+  answers; a list with a hidden field searches with its own text filter, `searchSql`, not the index), `versions.ts`
+  (`getEntryVersion` with its translations, `compareEntryVersions`) and `published.ts` (`populate` of working
+  copies). The content API's reads never apply them.
+- Admin: `admin/composables/useFieldRules.ts` (the signed-in member's rules, `withoutLocked` for what a save sends);
+  the editor passes them to `EntryForm` and `FieldForm` (`access`: hidden left out, read only disabled with a note
+  in `FieldRenderer`); the list has no column for a hidden field.
+
+### Tests
+
+- `shade/test/features/entries/server/field-rules.test.ts` (Postgres): hidden fields out of lists, entries, versions
+  and their translations, comparisons and related entries; `where`, `sort` and search; saves and creates keeping
+  locked fields and refusing changes, in another language too; a restore keeping them; publish and unpublish; a data
+  token within its owner's rules.
+- `shade/test/features/search/server/search.test.ts`: "never finds an entry by a field the team member's role hides".
+- `e2e/tests/field-rules.spec.ts`: the Roles screen sets a field Hidden and another Read only; a member with the role
+  doesn't see the first, sees the second disabled, saves, and the API refuses changing the read-only one.
+
 ## The trash
 
 What [Trash](https://docs.shadehq.dev/guide/content/trash) in the docs is made of in the code, and its tests (decision 0005

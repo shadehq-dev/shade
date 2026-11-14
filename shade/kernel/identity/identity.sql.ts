@@ -1,5 +1,6 @@
 import { boolean, jsonb, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { TeamRole, Via } from '../actor.ts'
+import type { FieldRules } from '../permissions.ts'
 import { createdAt, enumValues, id, updatedAt } from '../db/columns.ts'
 
 /*
@@ -36,6 +37,11 @@ export const customRoles = pgTable('custom_roles', {
    * declares, and never puts back one an admin took off.
    */
   declared: jsonb('declared').$type<string[]>().notNull().default([]),
+  /**
+   * Its field rules (decision 0006 point 16): per collection slug, the top-level fields that are read only or hidden; a
+   * field not listed follows the collection's own permission. Always `{}` for a plugin's role.
+   */
+  fieldRules: jsonb('field_rules').$type<FieldRules>().notNull().default({}),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })

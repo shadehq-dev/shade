@@ -10,6 +10,7 @@ import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts
 import { readLanguages } from '../../settings/server/index.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
 import { diffEntryData } from './diff.ts'
+import { fieldGuardOf, shown, withoutHidden } from './field-rules.ts'
 import { can, idColumn, inLanguage, keyOf, languageOf, notTrashed, type Key } from './entry-rows.ts'
 import { loadData, type Row } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
@@ -74,11 +75,14 @@ export async function listVersions(ctx: ServiceContext, model: Model, id: string
   }
 }
 
-/** One snapshot with data (preview, diff). Permission: read. NOT_FOUND unless it belongs to the entry. */
+/**
+ * One snapshot with data (preview, diff), without the fields the actor's role hides (decision 0006 point 16).
+ * Permission: read. NOT_FOUND unless it belongs to the entry.
+ */
 export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { locale?: string } = {}): Promise<EntryVersion> {
   const model = resolveModel(slug)
   can(ctx, model, 'read')
-  return readVersionIn(ctx.db, model, id, versionId, options.locale)
+  return shown(fieldGuardOf(ctx, model), await readVersionIn(ctx.db, model, id, versionId, options.locale))
 }
 
 /** A version with its text in `locale` (falling back where missing); the default language without one. */
@@ -120,8 +124,8 @@ export async function readVersion(db: DbOrTx, model: Model, key: Key, versionId:
 /**
  * What changed from the version `since` (another of the entry's; none: an empty entry) to the version `versionId`,
  * field by field (`diffEntryData`), both read in `locale`, the words of a json field's changes in that language (the
- * default one without it): the version history, reviews and AI changes. Permission: read. NOT_FOUND unless both
- * belong to the entry.
+ * default one without it): the version history, reviews and AI changes. A field the actor's role hides is never among
+ * them (decision 0006 point 16). Permission: read. NOT_FOUND unless both belong to the entry.
  */
 export async function compareEntryVersions(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { since?: string, locale?: string } = {}): Promise<FieldChange[]> {
   const model = resolveModel(slug)
@@ -131,5 +135,6 @@ export async function compareEntryVersions(ctx: ServiceContext, slug: string, id
     options.since ? readVersionIn(ctx.db, model, id, options.since, options.locale) : null,
     readLanguages(ctx.db)
   ])
-  return diffEntryData(model.fields, before?.data ?? {}, after.data, options.locale ?? languages.default)
+  const guard = fieldGuardOf(ctx, model)
+  return diffEntryData(model.fields, withoutHidden(guard, before?.data ?? {}), withoutHidden(guard, after.data), options.locale ?? languages.default)
 }

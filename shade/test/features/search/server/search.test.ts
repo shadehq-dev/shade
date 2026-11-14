@@ -4,6 +4,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
+import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -57,6 +58,18 @@ describe.skipIf(!TEST_DATABASE_URL)('search (decision 0005 point 12)', () => {
   const publish = async (id: string) => publishEntry(admin(), POSTS, id, {})
   const documents = () => test.db.select().from(tables.searchDocuments)
   const titles = async (search: string) => (await listEntries(admin(), POSTS, { search, sort: undefined })).items.map(item => String(item.data.title))
+
+  it('never finds an entry by a field the team member\'s role hides (decision 0006 point 16)', async () => {
+    setCustomRoles([{ key: 'writer', actions: ['collections.entry-probe-posts.read'], fieldRules: { [POSTS]: { excerpt: 'hidden' } } }])
+    const writer = context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Wim', customRole: 'writer' })
+    const entry = await post('Concept', { excerpt: 'geheim plan' })
+    await indexEntry(admin(), POSTS, entry.id)
+    expect(await titles('geheim')).toEqual(['Concept'])
+    expect((await listEntries(writer, POSTS, { search: 'geheim' })).items).toEqual([])
+    // What the member sees is still found.
+    expect((await listEntries(writer, POSTS, { search: 'conc' })).items.map(item => String(item.data.title))).toEqual(['Concept'])
+    setCustomRoles([])
+  })
 
   it('finds a published entry by the stem of a word, ranked by where it matches', async () => {
     const bike = await post('Fietsen in de stad', { excerpt: 'Over fietsen', body: doc('Een tekst over de stad') })

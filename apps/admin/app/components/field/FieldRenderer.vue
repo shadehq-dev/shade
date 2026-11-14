@@ -7,13 +7,16 @@ import type { FieldDescriptor } from '@shadestack/core/schema'
  * FieldRepeater (nested fields), so every form in the admin goes through here. Shows the server's validation
  * message for this field's `path` (provided by the enclosing form, see useFieldIssues).
  * In another language than the default, fields that are the same in every language are locked, and text that is
- * not translated yet says so (decision 0005).
+ * not translated yet says so (decision 0005). `readOnly`: the team member's role may read the field, not change it
+ * (decision 0006 point 16): it is shown disabled, with a note screen readers read with the field.
  */
 const props = defineProps<{
   field: FieldDescriptor
   modelValue: unknown
   /** Dotted path from the form's root, e.g. `seo.title` or `items.2.label`. Defaults to the field name. */
   path?: string
+  /** The team member's role may read this field, not change it (decision 0006 point 16). */
+  readOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -45,14 +48,19 @@ const help = computed(() => locked.value
     :help="help"
     :required="field.required"
     :error="issue"
+    :hint="readOnly ? t('app.fields.readOnly') : undefined"
   >
-    <template v-if="untranslated" #hint>
-      <span class="inline-flex items-center gap-1 text-warning">
+    <template v-if="untranslated || readOnly" #hint>
+      <span v-if="readOnly" class="inline-flex items-center gap-1" data-testid="field-read-only">
+        <UIcon name="i-lucide-lock" class="size-3.5" />
+        {{ t('app.fields.readOnly') }}
+      </span>
+      <span v-if="untranslated" class="inline-flex items-center gap-1 text-warning">
         <UIcon name="i-lucide-languages" class="size-3.5" />
         {{ t('app.fields.notTranslated', { language: translating!.defaultLanguage }) }}
       </span>
     </template>
-    <fieldset :disabled="locked" class="contents">
+    <fieldset :disabled="locked || readOnly" class="contents">
       <component
         :is="component"
         :field="shown"

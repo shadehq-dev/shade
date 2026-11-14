@@ -39,7 +39,10 @@ const verb = (v: 'create' | 'publish' | 'delete') => can(`collections.${slug.val
 const canCreate = computed(() => verb('create'))
 
 const titleField = computed(() => collection.value?.titleField ?? collection.value?.fields.find(f => f.kind === 'text')?.name)
-const listColumns = computed(() => collection.value?.admin?.listColumns ?? [titleField.value ?? 'id', ...(drafts.value ? ['status'] : []), 'updatedAt'])
+/** The member's field rules (decision 0006 point 16): a hidden field has no column, nor a filter. */
+const fieldRules = useFieldRules(slug)
+const listColumns = computed(() => (collection.value?.admin?.listColumns ?? [titleField.value ?? 'id', ...(drafts.value ? ['status'] : []), 'updatedAt'])
+  .filter(name => fieldRules.value[name] !== 'hidden'))
 const fieldOf = (name: string): FieldDescriptor | undefined => collection.value?.fields.find(f => f.name === name)
 
 // ─── query ───────────────────────────────────────────────────────────────────────────────────────

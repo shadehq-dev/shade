@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
-import { isAdminOnly } from '../../../kernel/permissions.ts'
+import { isAdminOnly, type FieldRules } from '../../../kernel/permissions.ts'
 import { RoleKey } from './auth.ts'
 
 /* Custom roles (decision 0006): a named set of actions, for editors. */
@@ -9,6 +9,9 @@ import { RoleKey } from './auth.ts'
 export function isAssignable(action: string): boolean {
   return !isAdminOnly(action)
 }
+
+/** A role's field rules as a form sends them: `edit` is accepted and dropped. */
+export const FieldRulesInput = z.record(z.string().max(100), z.record(z.string().max(100), z.enum(['edit', 'read', 'hidden'])))
 
 export interface CustomRole {
   key: string
@@ -24,6 +27,12 @@ export interface CustomRole {
   required: string[]
   /** A plugin role's roles whose members a holder may manage on the Team screen, fixed by the plugin. */
   manages: string[]
+  /**
+   * Its field rules (decision 0006 point 16): per collection slug, the top-level fields its members may only read
+   * (`read`) or may not see (`hidden`); a field not listed follows the collection's own permission. Always empty for a
+   * plugin's role, which holds no collection's actions.
+   */
+  fieldRules: FieldRules
   /** How many users have it. */
   users: number
   updatedAt: string
@@ -33,7 +42,12 @@ export const CreateCustomRoleInput = z.object({
   key: RoleKey,
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(300).default(''),
-  actions: z.array(z.string().max(200)).max(1000)
+  actions: z.array(z.string().max(200)).max(1000),
+  /**
+   * Field rules (decision 0006 point 16): per collection slug, per top-level field, `edit` (the collection's own
+   * permission, never stored), `read` or `hidden`. Left out on an update: the rules stay as they are.
+   */
+  fieldRules: FieldRulesInput.optional()
 })
 export type CreateCustomRoleInput = z.infer<typeof CreateCustomRoleInput>
 

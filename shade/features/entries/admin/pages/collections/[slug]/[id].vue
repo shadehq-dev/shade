@@ -18,6 +18,8 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
  * - Who else has it open (decision 0010 point 24): their initials in the header, and a notice with Reload as soon as
  *   one of them saves (`useEntryPresence`), before a save of this editor would meet the conflict.
+ * - Field rules of the member's custom role (decision 0006 point 16): hidden fields are not shown, read-only ones are
+ *   disabled; a save sends neither, and the server keeps them as stored.
  */
 const { t } = useI18n()
 const route = useRoute()
@@ -37,6 +39,7 @@ const id = computed(() => String(route.params.id))
 const isNew = computed(() => id.value === 'new')
 const isSingleton = computed(() => !!collection.value?.singleton)
 const drafts = computed(() => collection.value?.drafts !== false)
+const fieldRules = useFieldRules(slug)
 
 const entry = ref<Entry | null>(null)
 const data = ref<Record<string, unknown>>({})
@@ -225,7 +228,7 @@ async function send(): Promise<boolean> {
   issues.value = []
   try {
     if (isNew.value) {
-      const created = await $fetch<Entry>(`/api/collections/${slug}`, { method: 'POST', body: { data: data.value } })
+      const created = await $fetch<Entry>(`/api/collections/${slug}`, { method: 'POST', body: { data: withoutLocked(data.value, fieldRules.value) } })
       dirty.value = false
       toast.add({ title: drafts.value ? t('entries.edit.draftSaved') : t('entries.edit.saved'), color: 'success' })
       await navigateTo(`/collections/${slug}/${created.id}`, { replace: true })
@@ -237,8 +240,8 @@ async function send(): Promise<boolean> {
     const saved = await $fetch<Entry>(entryPath.value, {
       method: 'PUT',
       body: language.value
-        ? { data: toTranslation(collection.value!.fields, sent, loaded.value, missing.value), ...base, locale: language.value }
-        : { data: sent, ...base }
+        ? { data: toTranslation(collection.value!.fields.filter(field => !fieldRules.value[field.name]), sent, loaded.value, missing.value), ...base, locale: language.value }
+        : { data: withoutLocked(sent, fieldRules.value), ...base }
     })
     // Changes typed while saving stay in the form, unsaved (EntryForm emits a new object for every change).
     const typed = data.value
@@ -576,6 +579,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
             :model-value="data"
             :issues="issues"
             :translating="translating"
+            :access="fieldRules"
             :disabled="!verb(isNew ? 'create' : 'update')"
             @update:model-value="onChange"
           />

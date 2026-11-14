@@ -59,6 +59,13 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
     (`controllers/roles.ts`);
   - admin: `admin/pages/roles.vue`, the custom role in `TeamMemberFormModal.vue` and in the Team list. `useCan`
     registers the signed-in team member's own role from `/api/auth/me`.
+  - field rules (decision 0006 point 16): `custom_roles.field_rules` (migration 0052), per collection the top-level
+    fields that are `read` or `hidden`; `fieldRules` in the role's inputs (`edit` dropped, left out on an update:
+    kept), checked by `checkFieldRules` (the kernel's `fieldRuleProblem`: a registered collection and one of its
+    top-level fields, never Hidden for its title field, `titleFieldOf`; none on a plugin's role); `setCustomRoles`
+    keeps them and `fieldRulesOf(actor, collection)` answers them for an editor with the role and their tokens. The Roles screen sets them in
+    `admin/components/FieldRulesPicker.vue` for each collection the role may read; `/api/auth/me` sends them with the
+    role (`TeamMember.customRole.fieldRules`). The entries apply them (`../entries/README.md`, "Field rules").
 - **Plugin roles** (decision 0006): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
   `teamRoleProblems`, checked by the loader; `teamRoleLines`, the `teamRoles` consent entry) are custom roles of the
   plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `custom_roles.plugin`, `required`,
@@ -98,7 +105,8 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 - `shade/test/features/team/server/roles.test.ts` (Postgres): what a role may hold; an editor with a role has exactly
   its actions (a plain editor keeps the defaults); the role reaches the session from a real sign-in; changes apply at
   once and the role is cleared for non-editors; admins' and unknown actions, taken keys, roles for AI users and
-  deleting a role in use are refused.
+  deleting a role in use are refused; field rules kept, audited, reaching the check and the session, refused for a
+  field or collection that does not exist and on a plugin's role.
 - `e2e/tests/roles.spec.ts`: the Roles screen makes "Blog editor" with the posts' actions; an editor with it signs
   in, sees Posts but not Pages, and the API refuses pages (403) and accepts a post (201).
 - `shade/test/features/team/server/roles.test.ts`, "plugin roles" (Postgres): the roles kept from the manifest, an

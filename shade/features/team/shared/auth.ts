@@ -62,7 +62,9 @@ export const TeamMember = z.object({
     /** A plugin's role: the plugin that declares it. */
     plugin: z.string().optional(),
     /** A plugin's role: the roles whose members its holder may manage on the Team screen. */
-    manages: z.array(CustomRoleKey).optional()
+    manages: z.array(CustomRoleKey).optional(),
+    /** Its field rules (decision 0006 point 16): the entry editor hides and locks fields with them. */
+    fieldRules: z.record(z.string(), z.record(z.string(), z.enum(['read', 'hidden']))).optional()
   }).nullable(),
   active: z.boolean(),
   /**

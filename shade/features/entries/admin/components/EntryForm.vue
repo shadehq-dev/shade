@@ -7,6 +7,7 @@ import type { FieldTranslating } from '../composables/useFieldIssues'
  * Form for a collection entry, generated from the collection's fields (FieldForm, a FieldRenderer per field).
  * Stateless: receives data, emits new data. Server VALIDATION issues (paths `data.<field path>`)
  * appear next to their fields; a field with `showIf` shows only while its sibling has that value. `translating`: editing another language than the default (see FieldRenderer).
+ * `access`: the team member's field rules (decision 0006 point 16): hidden fields are left out, read-only ones disabled.
  */
 defineProps<{
   collection: CollectionConfig
@@ -14,6 +15,7 @@ defineProps<{
   disabled?: boolean
   issues?: readonly ValidationIssue[]
   translating?: FieldTranslating | null
+  access?: Readonly<Record<string, 'read' | 'hidden'>>
 }>()
 
 const emit = defineEmits<{
@@ -29,6 +31,7 @@ const emit = defineEmits<{
     :issues="issues"
     issue-prefix="data"
     :translating="translating"
+    :access="access"
     @update:model-value="emit('update:modelValue', $event)"
   />
 </template>

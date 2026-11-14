@@ -277,7 +277,17 @@
       "requiredAction": "Always held: the plugin needs it",
       "manages": "Its team members manage: {roles}",
       "managesFixed": "Team members with this role invite, remove and move the team members of these roles on the Team screen: {roles}. The plugin sets this.",
-      "pluginOnly": "A plugin’s role holds only that plugin’s own actions."
+      "pluginOnly": "A plugin’s role holds only that plugin’s own actions.",
+      "fields": "Fields",
+      "fieldsIntro": "Per collection this role may read, each field can be read only or hidden. A field left on Edit follows the collection’s own actions.",
+      "fieldsOf": "{collection}: fields",
+      "titleNotHidden": "The title can’t be hidden: it shows in lists, pickers and the audit log",
+      "fieldsChanged": "{count} field set | {count} fields set",
+      "access": {
+        "edit": "Edit",
+        "read": "Read only",
+        "hidden": "Hidden"
+      }
     },
     "errors": {
       "roleTaken": "A role \"{key}\" already exists",

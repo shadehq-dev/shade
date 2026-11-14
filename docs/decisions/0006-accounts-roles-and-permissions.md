@@ -380,6 +380,37 @@ What changed against the old records:
       go and their members are deactivated: kept, with their audit history, unable to sign in until an admin gives them
       another role. They are marked (`team_members.needs_role`), and reactivating one needs a role in the same request
       (the editor defaults count when chosen on purpose), never the fallback.
+16. **Field rules of custom roles** (14 November 2026). On the Roles screen, each collection a custom role may read
+    expands to its fields, each **Edit**, **Read only** or **Hidden** (Dimitri, 14 November 2026). Edit is the
+    collection's own permission and is never stored, so a role changes nothing until someone sets a field.
+    - 16.1. **Stored with the role**, `custom_roles.field_rules`: per collection slug, the top-level fields that are read
+      only or hidden. Rules are per top-level field: the fields inside a group, repeater or blocks field follow theirs,
+      as the permission model never went below a collection. The Roles service refuses a collection or field that does
+      not exist, Hidden for a collection's title field (it shows in briefs, pickers, the trash and the audit log, so it
+      may only be read only; Dimitri, 14 November 2026), and any rule on a plugin's role (point 15), which holds no
+      collection's actions. A change is audited (`roles.update` with the new rules) and reaches every container as
+      custom roles do (point 11).
+    - 16.2. **Who it applies to.** An editor with the custom role, and every token of theirs (read, data, automation),
+      since a token acts within its owner's role: a data token keeps its grants and its owner's field rules on top.
+      Admins, editors with the defaults, AI accounts (MCP), plugins, services and core's own work have none
+      (`fieldRulesOf`, `kernel/permissions.ts`).
+    - 16.3. **Enforced in the entry services**, not only the admin (`features/entries/server/field-rules.ts`). A hidden
+      field is left out of every admin read: lists, entries, singletons, related entries read with `depth`, versions
+      with their translations, and what changed between versions (the version history, reviews and AI changes). A list
+      refuses a `where` or `sort` on it, and searches with its own text filter over the visible fields instead of the
+      index (which holds every field), so a search never finds an entry by it. The content API (published content) is
+      unaffected: field rules are about team members.
+    - 16.4. **Writes keep what is stored.** A read-only or hidden field left out of a save keeps its value; a create
+      gives it its default. A read-only field sent with another value, and a hidden field sent at all (whatever its
+      value, since an answer that depended on it would tell what it holds), refuse the save with VALIDATION naming it
+      (`entries.errors.fieldReadOnly`, `entries.errors.fieldHidden`): more honest than ignoring it, and the admin's form
+      sends neither. A language's text is guarded the same way. Restoring a version restores the other fields and keeps
+      the locked ones as they are now, in every language. Publishing and unpublishing change no field. There are no
+      bulk edits or duplicates of entries; exports of entries (the instance export) stay with admins. Known limit
+      (Dimitri, 14 November 2026): a hidden required field without a default refuses a create, or a publish, naming a
+      field the member doesn't see; the docs advise against it.
+    - 16.5. **The admin.** The entry editor leaves hidden fields out and shows read-only ones disabled, with a note
+      read with the field; the list has no column for a hidden field.
 
 ### The numbers
 
@@ -544,6 +575,7 @@ used).
 | A plugin's role holding a core action, another plugin's action or another plugin's role (point 15) | The loader refuses the manifest; the Roles service refuses the action, a forged request too, and never takes a required one off | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `roles.test.ts`: "lets an admin rename a plugin role and change its other actions, never its required ones or anything outside the plugin"; `e2e/tests/plugin-roles.spec.ts`: "the Roles screen shows a plugin's role with its required actions locked and only the plugin's actions" |
 | A plugin role's holder managing anyone outside its `manages`, giving a core role, an admin's role or another plugin's, or making an admin (point 15) | Core's team services check the member's role and the role given against the caller's role's `manages` | `shade/test/features/team/server/team.plugin-roles.test.ts`: "refuses giving a role outside the list: core's roles, an admin's role, another plugin's, none", "refuses touching a member outside the list, whatever the request", "lists only the members of the roles it manages"; `e2e/tests/plugin-roles.spec.ts`: "a lead sees only the members of the roles it manages on the Team screen, and invites one" |
 | An update undoing an admin's choices, or a removed plugin's members keeping access (point 15) | Updates only add; removal deactivates the members | `roles.test.ts`: "on an update adds what the plugin newly declares, and never puts back what an admin took off", "removing the plugin takes its roles away and deactivates their members, who keep their history" |
+| A team member reading, searching or changing a field their custom role hides or makes read only, through the admin, the API, a token, a related entry, a version, a comparison or a restore (point 16) | The entry services apply the role's field rules on every read and write; the Roles service keeps rules to real fields and away from plugin roles | `shade/test/features/entries/server/field-rules.test.ts`: "leaves hidden fields out of what the admin reads: lists, entries, versions and what changed", "refuses filtering, sorting and searching on a hidden field", "leaves hidden fields out of related entries read with depth", "keeps read-only and hidden fields as stored on a save, and refuses one sent changed, naming it", "gives read-only and hidden fields their defaults on a create", "guards another language's text the same way", "restores a version without touching the fields the member may not change", "holds for a token of the member: a data token keeps its grants, within its owner's field rules"; `shade/test/features/search/server/search.test.ts`: "never finds an entry by a field the team member's role hides (decision 0006 point 16)"; `shade/test/kernel/permissions.test.ts`: "apply to an editor with the role and to every token of theirs, and to nobody else"; `permissions.test.ts`: "never hide a collection's title field: it shows in pickers, the trash and the audit log, so it may only be read only"; `roles.test.ts`: "keeps field rules per collection, which reach the permission check, the session and the audit (decision 0006 point 16)"; `e2e/tests/field-rules.spec.ts`: "a custom role hides one field and makes another read only" |
 | A role taken away still working | Roles take effect on the next request | `roles.test.ts`: "changes take effect at once, and the role can be taken away"; `e2e/tests/roles.spec.ts`: "a custom role gives an editor exactly the chosen actions" |
 | An account given the `plugin` role to escape custom roles, or a person passing as a plugin | `TeamRole` refuses `plugin`; `TeamMemberName` refuses `plugin:` names | `permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0006)"; `team.test.ts`: "never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)" |
 | A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `team.test.ts`: "creates, limits by kind, expires and revokes API tokens" |
