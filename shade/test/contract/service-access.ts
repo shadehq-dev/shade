@@ -74,6 +74,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   createCustomRole: checks(),
   createEntry: checks(FORMS),
   createFrontend: checks(),
+  createPurgeTarget: checks(),
+  clearCachesNow: checks(),
   createPreviewToken: checks(),
   createRelease: checks(),
   createSchedule: checks({ target: { type: 'entry', collection: FORMS, id: ID }, action: 'publish', date: '2030-01-01', time: '12:00' }),
@@ -86,6 +88,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   deleteFormSubmission: checks(),
   deleteFormSubmissions: checks(),
   deleteFrontend: checks(),
+  deletePurgeTarget: checks(),
   deleteMedia: checks(),
   emptyTrash: signedIn(),
   listTrash: signedIn(),
@@ -171,6 +174,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listFormSubmissions: checks(),
   listPublishedForms: checks(),
   listFrontends: checks(),
+  listPurgeTargets: checks(),
   listMedia: checks(),
   listPayments: checks(),
   listPendingApprovals: checks({ approvalsOn: true }),
@@ -261,6 +265,10 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   updateCustomRole: checks(),
   updateEmailSettings: checks(),
   updateFrontend: checks(),
+  testPurgeTarget: checks(),
+  // A builder's report (decision 0017 point 11.2): `build.report`, which only a build token holds.
+  reportFrontendBuild: checks(),
+  purgeSiteCaches: checks(),
   updateMedia: checks(),
   updatePaymentSettings: checks(),
   updatePluginSettings: checks(),
@@ -313,6 +321,10 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // No actor, on purpose.
   addressTitles: open('the titles of published addresses only, which the site shows anyway'),
   adminFrameOrigins: open(CORE_WORK),
+  // Queues purges of the caches in front (decision 0017 point 11): the rebuild trigger's step as the system, and a
+  // frontend's after reportFrontendBuild checked `build.report`. Shows nothing, changes only what waits to be purged.
+  purgeAfterBurst: open(CORE_WORK),
+  purgeFrontendCaches: open('called by reportFrontendBuild after its `build.report` check: queues a purge of that frontend\'s caches'),
   assignUserRole: open(PLUGIN_CONTEXT),
   assignUserRoleAs: open(`${PLUGIN_CONTEXT}, for the user of its request (decision 0011)`),
   availableSlots: open(`${PLUGIN_CONTEXT}; it checks the plugin's calendars capability first, and reaches only its own calendars and bookings (decision 0010 point 8)`),

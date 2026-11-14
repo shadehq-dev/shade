@@ -24,6 +24,11 @@ export interface Frontend {
    */
   buildHookProblem: 'address' | 'https' | null
   lastRebuild: { at: string, ok: boolean, error: string | null } | null
+  /**
+   * The builder's last report on a build (decision 0017 point 11.2), null until it reports: a frontend with a build hook
+   * is purged only after a `succeeded` report.
+   */
+  lastBuild: { at: string, ok: boolean, error: string | null } | null
   /** When an admin last changed it: a change sends it back as `baseUpdatedAt`. */
   updatedAt: string
   createdAt: string

@@ -10,6 +10,10 @@ export const frontends = pgTable('frontends', {
   lastRebuildAt: timestamp('last_rebuild_at', { withTimezone: true }),
   lastRebuildOk: boolean('last_rebuild_ok'),
   lastRebuildError: text('last_rebuild_error'),
+  /** The builder's last report (decision 0017 point 11.2: `POST /api/frontends/:id/builds/report` with a build token). */
+  lastBuildAt: timestamp('last_build_at', { withTimezone: true }),
+  lastBuildOk: boolean('last_build_ok'),
+  lastBuildError: text('last_build_error'),
   createdAt: createdAt(),
   /**
    * When an admin last changed it (name, address, build hook), which a change sends back to be checked against. Set by

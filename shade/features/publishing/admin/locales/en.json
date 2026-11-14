@@ -132,7 +132,10 @@
       "rebuildFailed": "Rebuild failed {when}",
       "noWebhook": "No build hook",
       "webhookHttps": "A build hook must start with https://",
-      "webhookAddress": "Use an address such as https://www.example.com"
+      "webhookAddress": "Use an address such as https://www.example.com",
+      "built": "Built {when}",
+      "buildFailed": "Build failed {when}",
+      "noReport": "Its builder has not reported a build"
     },
     "errors": {
       "alreadyInRelease": "Already in the release \"{release}\"",
@@ -161,7 +164,84 @@
       "timeWithinYear": "Choose a time within a year",
       "atMostAYear": "At most a year ahead",
       "scheduleNotFound": "Schedule not found",
-      "scheduleDone": "This schedule already ran or was canceled"
+      "scheduleDone": "This schedule already ran or was canceled",
+      "zoneId": "A zone ID is 32 characters, 0-9 and a-f",
+      "purgeToken": "Paste the API token",
+      "purgeWebhookHttps": "A purge webhook must start with https://",
+      "purgeFrontend": "Choose the frontend",
+      "purgeTargetNotFound": "Cache not found"
+    },
+    "purge": {
+      "title": "CDN caches",
+      "description": "Caches in front of this website, the other frontends, the API or the media files, such as Cloudflare. SHADE clears them after each publish, so visitors see a change right after the build instead of when the cached copy expires.",
+      "none": "No caches to clear.",
+      "noPurgeTitle": "No cache is cleared after a publish",
+      "noPurge": "This instance seems to be behind a CDN. Without a cache listed here, visitors may see old pages until the CDN’s copy expires. Add the CDN here so SHADE clears it after each build.",
+      "add": "Add a cache",
+      "name": "Name",
+      "frontsLabel": "In front of",
+      "frontsHelp": "What the cache keeps copies of.",
+      "fronts": {
+        "site": "This website",
+        "frontend": "Another frontend",
+        "api": "The API’s public routes",
+        "media": "Media files"
+      },
+      "frontend": "Frontend",
+      "driver": "Service",
+      "drivers": {
+        "cloudflare": "Cloudflare",
+        "webhook": "Purge webhook"
+      },
+      "zoneId": "Zone ID",
+      "zoneIdHelp": "On the zone’s Overview page in Cloudflare, under API.",
+      "token": "API token",
+      "tokenHelp": "A token with only Zone › Cache Purge, for this zone only. It is stored encrypted and never shown again.",
+      "tokenSaved": "Token saved.",
+      "url": "Address",
+      "urlHelp": "SHADE sends a signed POST here that names the hosts, tags and addresses to clear. It must start with https://.",
+      "secret": "Signing secret",
+      "copyNow": "Copy the signing secret now",
+      "notShownAgain": "It is not shown again. Your receiver uses it to check that a purge came from SHADE.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy: select the secret and copy it yourself",
+      "done": "Done",
+      "saved": "Saved",
+      "saveFailed": "Could not save the cache",
+      "test": "Send test purge",
+      "testOk": "{name} accepted the test purge",
+      "testFailed": "The test purge of {name} failed",
+      "remove": "Remove {name}",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "SHADE no longer clears this cache. Its copies stay until they expire.",
+      "purged": "Cleared {when}",
+      "purgeFailed": "Clearing failed {when}",
+      "never": "Not cleared yet",
+      "waiting": "A clear is waiting.",
+      "clearNow": "Clear cache now",
+      "cleared": "Clearing every cache now",
+      "clearFailed": "Could not clear the caches",
+      "when": {
+        "afterReport": "Cleared after its builder reports a build that worked. A builder that doesn’t report gets no clear.",
+        "onPublish": "Cleared after each publish.",
+        "onPublishTag": "The tag shade-routes is cleared after each publish.",
+        "onDelete": "A deleted file’s address is cleared."
+      },
+      "errors": {
+        "token": "The CDN refused the token. Check that it may purge this zone.",
+        "rejected": "The CDN refused the request. Check the zone ID or the address.",
+        "limited": "The cache asked SHADE to wait. It tries again.",
+        "answered": "The cache answered with an error ({status}).",
+        "redirect": "The address answered with a redirect, which SHADE doesn’t follow. Update the address.",
+        "internal": "The address points into the server’s own network, which is not allowed.",
+        "unreachable": "The cache could not be reached.",
+        "timeout": "The cache did not answer within 10 seconds.",
+        "paused": "SHADE paused calls to it after repeated failures, and tries again later.",
+        "secret": "The saved token can’t be read any more. Remove the cache and add it again."
+      },
+      "noneSet": "No CDN caches are set",
+      "noneSetHelp": "Nothing was cleared. Add a cache under Settings › CDN caches."
     }
   }
 }

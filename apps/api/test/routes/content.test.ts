@@ -33,6 +33,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the content API', () => {
 
   const get = (path: string) => api.request(`/api/v1/content${path}`, { headers: { authorization: `Bearer ${token}` } })
 
+  it('never lets a shared cache keep an answer: private, no-store, on a refusal too (decision 0017 point 11.4)', async () => {
+    const site = await get('/site')
+    expect(site.status).toBe(200)
+    expect(site.headers.get('cache-control')).toBe('private, no-store')
+    expect((await get(`/collections/${POSTS}`)).headers.get('cache-control')).toBe('private, no-store')
+    const refused = await api.request('/api/v1/content/site')
+    expect(refused.status).toBe(401)
+    expect(refused.headers.get('cache-control')).toBe('private, no-store')
+  })
+
   it('counts a search through a collection list against the search limit, and only a search', async () => {
     const statuses: number[] = []
     for (let i = 0; i < LIMITS.contentSearch.limit; i++) statuses.push((await get(`/collections/${POSTS}?search=nieuws`)).status)

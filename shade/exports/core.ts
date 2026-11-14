@@ -144,6 +144,7 @@ export * from '../features/publishing/server/schedules.ts'
 export * from '../features/publishing/server/reviews.ts'
 export * from '../features/publishing/server/releases.ts'
 export * from '../features/publishing/server/frontends.ts'
+export * from '../features/publishing/server/purge-targets.ts'
 export * from '../features/media/server/media.ts'
 export { deleteMedia, purgeMedia, restoreMedia } from '../features/media/server/trash.ts'
 // The media references in a tree (a json field's scanner), for the apps.

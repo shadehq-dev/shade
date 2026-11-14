@@ -9,3 +9,5 @@ export { mediaBriefsOf, type MediaBrief } from './directory.ts'
 export { mediaStorageKeys } from './keys.ts'
 // The library in an instance's export (decision 0003 point 11).
 export { exportedMedia, type ExportedMedia } from './export.ts'
+// Who hears of deleted files: publishing purges their addresses from a CDN (decision 0017 point 11.3).
+export { onMediaFilesDeleted, type DeletedFilesListener } from './deleted-files.ts'
