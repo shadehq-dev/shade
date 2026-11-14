@@ -101,8 +101,8 @@
         },
         "live": {
           "title": "Live-updates",
-          "description": "Pagina's die direct verversen als een plug-in iets wijzigt.",
-          "stops": "Pagina's luisteren niet meer naar updates en vragen zelf opnieuw; plug-ins kunnen geen updates sturen."
+          "description": "Pagina's die direct verversen als een plug-in iets wijzigt, en wie een item ook open heeft.",
+          "stops": "Pagina's luisteren niet meer naar updates en vragen zelf opnieuw; plug-ins kunnen geen updates sturen; de editor van een item toont niet meer wie het ook open heeft."
         },
         "notify": {
           "title": "Meldingen",

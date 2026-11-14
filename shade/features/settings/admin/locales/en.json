@@ -101,8 +101,8 @@
         },
         "live": {
           "title": "Live updates",
-          "description": "Pages that refresh at once when a plugin changes something.",
-          "stops": "Pages stop listening for updates and ask again on their own; plugins cannot send updates."
+          "description": "Pages that refresh at once when a plugin changes something, and who else has an entry open.",
+          "stops": "Pages stop listening for updates and ask again on their own; plugins cannot send updates; the entry editor no longer shows who else has it open."
         },
         "notify": {
           "title": "Notifications",

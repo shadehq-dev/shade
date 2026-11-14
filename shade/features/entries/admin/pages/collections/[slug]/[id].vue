@@ -16,6 +16,8 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  * - Languages (decision 0005): with other site languages and translatable fields, a switch edits another language
  *   (`?language=en`). The entry loads with `?locale=en`; text that is not translated yet shows the default
  *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
+ * - Who else has it open (decision 0010 point 24): their initials in the header, and a notice with Reload as soon as
+ *   one of them saves (`useEntryPresence`), before a save of this editor would meet the conflict.
  */
 const { t } = useI18n()
 const route = useRoute()
@@ -49,6 +51,7 @@ const historyOpen = ref(false)
 /** The entry as loaded (in the current language), and the text in it that is not translated yet. */
 const loaded = ref<Record<string, unknown>>({})
 const missing = ref<ReadonlySet<string>>(new Set())
+const { others: present, savedBy: savedElsewhere, dismissSaved } = useEntryPresence(slug, computed(() => (isNew.value ? null : entry.value?.id ?? null)))
 
 // Languages are optional here: without them (or without translatable fields) the editor works in the default language.
 await loadLanguages().catch(() => null)
@@ -125,6 +128,8 @@ function show(fetched: Entry) {
   loaded.value = structuredClone(fetched.data)
   missing.value = new Set(fetched.meta.missing ?? [])
   entry.value = fetched
+  // What another member saved is in this one now, or this one was saved on top of it.
+  dismissSaved()
 }
 await load()
 watch([id, language], () => load())
@@ -309,6 +314,12 @@ async function remove() {
   }
 }
 
+/** Another member saved meanwhile: their version, in place of this one's unsaved changes. */
+async function reloadSaved() {
+  dirty.value = false
+  await load()
+}
+
 async function onRestored() {
   dirty.value = false
   await load()
@@ -488,6 +499,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
             <UDashboardSidebarCollapse v-else />
           </template>
           <template #right>
+            <EntryPresence v-if="present.length" :others="present" />
             <ReuseStatus v-if="wide" />
             <UButton
               color="neutral"
@@ -542,6 +554,13 @@ watch([headerWidth, buttonsWidth, title], async () => {
       <div :class="panels.length && entry && !isNew ? 'mx-auto flex w-full max-w-6xl flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
         <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
           <!-- The latest review request, for the writer (decision 0012). -->
+          <ChangedMeanwhileAlert
+            v-if="savedElsewhere !== undefined"
+            test-id="entry-saved-elsewhere"
+            :title="savedElsewhere ? t('entries.presence.savedBy', { name: savedElsewhere }) : t('entries.presence.savedBySomeone')"
+            :description="t('entries.presence.savedDescription')"
+            @reload="reloadSaved"
+          />
           <ReviewStatus v-if="drafts && entry && !isNew" :id="entry.id" :collection="slug" />
           <UAlert
             v-if="translating && missing.size"

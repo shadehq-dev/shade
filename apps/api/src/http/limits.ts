@@ -51,6 +51,11 @@ export const LIMITS = {
   // ── The team's tools ──
   /** A plugin's admin part reporting its errors, per account (controllers/errors.ts). */
   pluginPartErrors: { limit: 30, windowMs: 10 * MINUTE, name: 'errors.plugin-part' },
+  /**
+   * An open entry editor's heartbeat (who else has it open, controllers/presence.ts), per account: one every 10 seconds
+   * per tab, so a few tabs fit and a script can't churn the cache.
+   */
+  entryPresence: { limit: 30, windowMs: MINUTE, name: 'entries.presence' },
   /** The content API's search, per token (routes/content.ts; decision 0005 point 12.5). */
   contentSearch: { limit: 120, windowMs: MINUTE, key: 'token', name: 'content.search' },
   /** MCP, per token (routes/mcp.ts). */

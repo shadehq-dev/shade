@@ -53,6 +53,11 @@ export interface SessionOptions {
    * services, or plugin packages and approvals (routes/api.ts), which refuse any `Authorization` header.
    */
   tokens?: boolean
+  /**
+   * Read the session without extending it, whatever the request says: for what an open screen sends by itself (who else
+   * has an entry open: the stream, which can't send `x-shade-background`, and its heartbeat), so an idle tab still ends.
+   */
+  background?: boolean
 }
 
 /**
@@ -72,7 +77,7 @@ export async function contextFromSession(c: Context<AppEnv>, options: SessionOpt
   }
   const ctx = baseContext(c.var.runtime, 'admin')
   // The admin's background polls read the session without extending it (`x-shade-background: 1`): an idle tab ends.
-  const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers, { refresh: c.req.header('x-shade-background') !== '1' })
+  const session = await resolveSession(ctx, await c.var.runtime.auth, c.req.raw.headers, { refresh: !options.background && c.req.header('x-shade-background') !== '1' })
   ctx.actor = session.value
   forwardAuthHeaders(c, session.headers)
   // In maintenance only admins work, and everyone may sign in and out (decision 0002 point 16.3).

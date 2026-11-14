@@ -13,6 +13,7 @@ import * as media from '../http/controllers/media.ts'
 import * as payments from '../http/controllers/payments.ts'
 import * as pluginCatalog from '../http/controllers/plugin-catalog.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
+import * as presence from '../http/controllers/presence.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
@@ -203,6 +204,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/versions/:versionId', collections.version)
     .get('/:id/versions/:versionId/changes', collections.versionChanges)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
+
+  // Who else has an entry open (decision 0010 point 24): team members' sessions only, never a token, read without
+  // extending them (an open editor sends these by itself); part of the live feature, so not found while it is off.
+  routes(app, { prefix: '/api/collections/:slug/:id/presence', middleware: [featureOn('live'), limit, browser, withSession({ background: true })] })
+    .get('', presence.show)
+    .post('', presence.heartbeatLimit, presence.heartbeat)
+    .delete('', presence.leave)
 
   // The trash (decision 0005 point 14): deleting an entry or a media item above moves it here.
   api.group({ prefix: '/trash' }, group => group

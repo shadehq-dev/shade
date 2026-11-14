@@ -30,6 +30,8 @@ route                                                              anonymous use
 DELETE /api/dashboard/layout                                       401       401  200    200    401  401   401  401       401         401 401       403        200
 DELETE /api/collections/:slug/:id                                  401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/collections/:slug/:id#pages                            401       401  404    403    401  401   401  401       401         401 401       403        404
+DELETE /api/collections/:slug/:id/presence                         401       401  404    404    401  401   401  401       401         401 401       401        404
+DELETE /api/collections/:slug/:id/presence#pages                   401       401  404    403    401  401   401  401       401         401 401       401        404
 DELETE /api/email/suppressions/:id                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/forms/:id/plugins/:plugin                              401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/forms/:id/submissions                                  401       401  200    403    401  401   401  401       401         401 401       403        200
@@ -74,6 +76,8 @@ GET /api/collections/:slug                                         401       401
 GET /api/collections/:slug#pages                                   401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/collections/:slug/:id                                     401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
+GET /api/collections/:slug/:id/presence                            401       401  404    404    401  401   401  401       401         401 401       401        404
+GET /api/collections/:slug/:id/presence#pages                      401       401  404    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/:id/versions                            401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/versions#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions/:versionId                 401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -232,6 +236,8 @@ POST /api/backups/download/options                                 401       401
 POST /api/backups/run                                              401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/collections/:slug                                        401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/collections/:slug#pages                                  401       401  201    403    401  401   401  401       401         401 401       403        201
+POST /api/collections/:slug/:id/presence                           401       401  404    404    401  401   401  401       401         401 401       401        404
+POST /api/collections/:slug/:id/presence#pages                     401       401  404    403    401  401   401  401       401         401 401       401        404
 POST /api/collections/:slug/:id/publish                            401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/publish#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/unpublish                          401       401  404    403    401  401   401  401       401         401 401       403        404

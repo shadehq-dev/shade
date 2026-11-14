@@ -25,6 +25,12 @@ How it works, and its rules: [Live updates](https://docs.shadehq.dev/developers/
   `text/event-stream` on the same route.
 - The plugin SDK's server entry exports `sendLiveUpdate`.
 
+### Team members' screens
+
+- Its first user is the entry editor's "who else has this open" (`features/entries/README.md`, "Who else has an entry
+  open"): the same kind of server-sent stream for the admin's session, on a team topic (`team:<topic>`, a
+  `ShadeChannel`), under this feature's switch.
+
 ### Sockets (decision 0011 point 21)
 
 - `shade/features/live/server/sockets.ts`: the manifest part's types (`PluginSocket`, `SocketMessage`, `SocketConnection`,
