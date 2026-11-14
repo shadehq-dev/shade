@@ -43,15 +43,16 @@ export async function databaseAnswers(db: Database, timeoutMs = 1000): Promise<b
 
 /**
  * The readiness check of a runtime: Redis and Postgres answers are kept for {@link READINESS_KEPT_MS} (one round of
- * checks for any number of probes); the lifecycle's parts are read fresh, so a stop turns it down at once.
+ * checks for any number of probes), but not one asked during start-up, when Redis may not be connected yet: the first
+ * probe after it asks again. The lifecycle's parts are read fresh, so a stop turns it down at once.
  */
 export function readinessOf(runtime: Pick<Runtime, 'db' | 'redis' | 'lifecycle'>, now: () => number = Date.now): () => Promise<Readiness> {
-  let kept: { at: number, outside: Promise<Pick<ReadinessChecks, 'redis' | 'database'>> } | undefined
+  let kept: { at: number, starting: boolean, outside: Promise<Pick<ReadinessChecks, 'redis' | 'database'>> } | undefined
   const outside = () => {
-    if (!kept || now() - kept.at >= READINESS_KEPT_MS) {
+    if (!kept || kept.starting || now() - kept.at >= READINESS_KEPT_MS) {
       const asked = Promise.all([runtime.redis.healthy().catch(() => false), databaseAnswers(runtime.db)])
         .then(([redis, database]) => ({ redis: redis ? 'up' : 'down', database: database ? 'up' : 'down' }) as const)
-      kept = { at: now(), outside: asked }
+      kept = { at: now(), starting: runtime.lifecycle.starting, outside: asked }
     }
     return kept.outside
   }

@@ -26,13 +26,13 @@ registers, the part that asks reads through its front door).
   link to what has an address without reading this part.
 - Moves: `server/moves.ts` and the table `server/paths.sql.ts` (`public_paths`: `<id>:<locale>` to the path last
   public).
-  - `followPublicPaths(ctx)` compares the addresses now with the stored ones, stores the new ones and runs the hook
+  - `followPublicPaths(ctx)` compares the addresses now with the stored ones, stores only those that changed and runs the hook
     `onAddressesMoved` (`server/hooks.ts`: `{ moves, live }`) after the change is stored. One at a time under the
     advisory lock `paths.moves`, reading the addresses inside it, so two publishes finishing together tell each move once.
   - It runs after `entry.published` for a collection with addresses. `entry.deleted` removes the entry's rows, under the same lock. Entries
     that went offline keep their last path, so republishing under a new slug is a move.
   - `isSitePath(db, path)`: whether a path is one of the site's addresses (true for every path until the first publish
-    fills the list; analytics uses it). `hasPublicAddress(db, id)`: whether the entry was public at its last publish
+    fills the list; analytics asks it on every hit, so `path` has an index). `hasPublicAddress(db, id)`: whether the entry was public at its last publish
     (forms ask it of the page a submission came from; anything but a UUID has none).
 - Shared: `shared/paths.ts` (`PublishedPageSummary`, `RedirectPath`, `RedirectTarget`; the redirects themselves are the
   website plugin's).
@@ -42,6 +42,6 @@ registers, the part that asks reads through its front door).
 - `shade/test/features/paths/server/addresses.test.ts`: paths per language; every source gathered, the earlier winning
   a claimed address, sorted by path; `entryPaths` through a source's own `paths` and through its `list`; `addressTitles`.
 - `shade/test/features/paths/server/moves.test.ts`: the manifest slot (names, repeats, unknown keys); a move told to the
-  plugins and remembered; two publishes at once tell each move once; a plugin's sources count only while it is on;
+  plugins and remembered; only changed addresses rewritten; two publishes at once tell each move once; a plugin's sources count only while it is on;
   `isSitePath` and `hasPublicAddress`; the `entry.deleted` clean-up.
 - The redirects that follow the moves are tested in the website plugin (`redirects.test.ts`).
