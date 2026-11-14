@@ -1,9 +1,21 @@
 import { acceptRequestId, DURATION_BUCKETS, log, metrics, parseTraceParent, runWithRequestId, span } from '@shadestack/core/services'
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../env.ts'
 
 /** The methods a span is named after: anything else is `OTHER`, so a visitor can't put text in a name. */
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])
+
+/** The request's method as a name or a label: one of `METHODS`, else `OTHER`. */
+export const methodOf = (c: Context<AppEnv>): string => (METHODS.has(c.req.method) ? c.req.method : 'OTHER')
+
+/**
+ * The pattern of the route that answered, never the path with its ids or its query string. A catch-all route (`/*`)
+ * says nothing of the path, which may hold ids: it is "unmatched". Read once the request is answered.
+ */
+export function routeOf(c: Context<AppEnv>): string {
+  const pattern = c.req.routePath
+  return pattern === '/*' || pattern === '*' ? 'unmatched' : pattern
+}
 
 const STATUSES = Array.from({ length: 500 }, (_, index) => String(index + 100))
 const METHOD_LABELS = [...METHODS, 'OTHER']
@@ -37,12 +49,10 @@ export function requestLog(trustIds: boolean): MiddlewareHandler<AppEnv> {
     c.header('X-Request-Id', requestId)
     const started = performance.now()
     const incoming = c.req.header('traceparent')
-    const method = METHODS.has(c.req.method) ? c.req.method : 'OTHER'
+    const method = methodOf(c)
     await runWithRequestId(requestId, () => span(method, { 'http.request.method': method, 'shade.request_id': requestId }, async (current) => {
       await next()
-      // A catch-all route (`/*`) says nothing of the path, which may hold ids: it is "unmatched" here.
-      const pattern = c.req.routePath
-      const route = pattern === '/*' || pattern === '*' ? 'unmatched' : pattern
+      const route = routeOf(c)
       const status = c.res.status
       const seconds = (performance.now() - started) / 1000
       requestsTotal.inc({ method, route, status: String(status) })

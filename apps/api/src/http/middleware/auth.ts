@@ -1,4 +1,4 @@
-import { resolveApiToken, resolveSession, unauthorized, type ServiceContext } from '@shadestack/core/services'
+import { resolveApiTokenUse, resolveSession, unauthorized, type ServiceContext } from '@shadestack/core/services'
 import type { ApiTokenKind, Via } from '@shadestack/core/schema'
 import type { Context, MiddlewareHandler } from 'hono'
 import { getConnInfo } from '@hono/node-server/conninfo'
@@ -93,7 +93,12 @@ export async function contextFromToken(
 ): Promise<ServiceContext> {
   const ctx = baseContext(c.var.runtime, via)
   const match = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)
-  if (match?.[1]) ctx.actor = await resolveApiToken(ctx, match[1], kind)
+  const resolved = match?.[1] ? await resolveApiTokenUse(ctx, match[1], kind) : null
+  if (resolved) {
+    ctx.actor = resolved.actor
+    // The call is recorded under the token once it is answered (`recordTokenRequests`).
+    c.set('apiTokenId', resolved.tokenId)
+  }
   if (!ctx.actor) throw unauthorized({ key: 'api.errors.apiTokenRequired' }, 'A valid API token is required')
   return ctx
 }

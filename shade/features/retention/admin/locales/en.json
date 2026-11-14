@@ -19,6 +19,8 @@
       "auditLog": "Audit log",
       "errorLog": "Error log and security alerts",
       "errorLogHelp": "Counted from when an error last happened; alerts and refused actions from when they were recorded.",
+      "tokenRequests": "Calls made with API tokens",
+      "tokenRequestsHelp": "The recent calls listed per token: when, the route, the status and how long it took, with the caller only as a hash. At most 10,000 per token are kept.",
       "expiredTokens": "Expired API tokens",
       "expiredTokensHelp": "Counted from the day the token expired; until then it is listed as expired.",
       "versions": "Old versions of pages and entries",

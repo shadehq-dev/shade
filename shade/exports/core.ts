@@ -159,6 +159,7 @@ export { listFeatures, listOffFeatures, refreshFeatureSwitch, resumeFeature, set
 export { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../features/settings/server/maintenance.ts'
 export { aboutShade, type AboutFiles } from '../features/settings/server/about.ts'
 export * from '../features/team/server/team.ts'
+export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type TokenCall, type TokenRequestLog } from '../features/team/server/token-requests.ts'
 export * from '../features/team/server/roles.ts'
 export * from '../features/team/server/password-links.ts'
 export { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, startAuditExport, AUDIT_EXPORTS_PER_DAY, AUDIT_EXPORT_TICKET_TTL_MS, type AuditExport, type ExportIdentity } from '../features/team/server/audit-export.ts'

@@ -7,7 +7,8 @@ import type { Paginated } from '../../../../kernel/common'
  * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI user), `data` tokens for
  * other systems, with the collections they may read or write (decision 0017), and `automation` tokens for the admin's
  * own trusted scripts, acting as them with the actions they choose and always expiring (decision 0006 point 12). A new
- * token's value is shown once; revoking stops whatever uses it at once.
+ * token's value is shown once; revoking stops whatever uses it at once. Each token's recent calls open in a slideover
+ * (`TokenRecentCalls`, decision 0006 point 12).
  */
 
 definePageMeta({ can: 'tokens.read' })
@@ -187,14 +188,26 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
   },
   {
     id: 'actions',
-    cell: ({ row }) => row.original.kind === 'service'
-      // Revoked with its service, on the Services screen (decision 0002 point 14).
-      ? h('div', { class: 'text-right' }, h(UButton, { label: t('team.tokens.revokeOnServices'), color: 'neutral', variant: 'ghost', size: 'sm', to: '/services' }))
-      : can('tokens.manage')
-        ? h('div', { class: 'text-right' }, h(UButton, { 'label': t('team.tokens.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'onClick': () => revoke(row.original), 'aria-label': `${t('team.tokens.revoke')}: ${row.original.name}` }))
-        : null
+    cell: ({ row }) => h('div', { class: 'flex justify-end gap-1' }, [
+      // Its recent calls (decision 0006 point 12), in the slideover.
+      h(UButton, { 'label': t('team.tokens.calls.open'), 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'icon': 'i-lucide-activity', 'onClick': () => showCalls(row.original), 'aria-label': `${t('team.tokens.calls.open')}: ${row.original.name}` }),
+      row.original.kind === 'service'
+        // Revoked with its service, on the Services screen (decision 0002 point 14).
+        ? h(UButton, { label: t('team.tokens.revokeOnServices'), color: 'neutral', variant: 'ghost', size: 'sm', to: '/services' })
+        : can('tokens.manage')
+          ? h(UButton, { 'label': t('team.tokens.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'onClick': () => revoke(row.original), 'aria-label': `${t('team.tokens.revoke')}: ${row.original.name}` })
+          : null
+    ])
   }
 ])
+
+/** The token whose recent calls the slideover shows. */
+const callsOf = ref<ApiToken | null>(null)
+const callsOpen = ref(false)
+function showCalls(token: ApiToken) {
+  callsOf.value = token
+  callsOpen.value = true
+}
 </script>
 
 <template>
@@ -228,6 +241,16 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
           <ListEmpty icon="i-lucide-key-round" :title="t('team.tokens.empty')" />
         </template>
       </UTable>
+
+      <USlideover
+        v-model:open="callsOpen"
+        :title="callsOf ? t('team.tokens.calls.title', { name: callsOf.name }) : ''"
+        :ui="{ content: 'sm:max-w-2xl' }"
+      >
+        <template #body>
+          <TokenRecentCalls v-if="callsOf" :key="callsOf.id" :token="callsOf" />
+        </template>
+      </USlideover>
 
       <UModal v-model:open="createOpen" :title="t('team.tokens.createTitle')">
         <template #body>

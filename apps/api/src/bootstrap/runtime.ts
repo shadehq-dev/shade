@@ -1,6 +1,7 @@
 import {
   adminFrameOrigins,
   createRebuildTrigger,
+  createTokenRequestLog,
   createPreviewTokens,
   createTeamAuth,
   frontendOrigins,
@@ -18,6 +19,7 @@ import {
   readSiteSettings,
   type CoordinationClock,
   type RebuildTrigger,
+  type TokenRequestLog,
   type Follower,
   type TeamAuth,
   type HookRunner,
@@ -153,6 +155,11 @@ export interface Runtime {
    * `hooks: false` while the plugins load: the `onErrorReported` hook waits for them, so it would wait for itself.
    */
   reportError(report: ErrorReport, options?: { hooks?: boolean }): Promise<void>
+  /**
+   * API tokens' calls waiting to be written (decision 0006 point 12): recorded by `recordTokenRequests` as each call is
+   * answered, written in batches every few seconds, and at shutdown (`close`). Made on first use.
+   */
+  readonly tokenRequests: TokenRequestLog
   /** Flushes pending work and closes connections (graceful shutdown). */
   close(): Promise<void>
 }
@@ -177,6 +184,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let auth: Promise<TeamAuth> | undefined
   let userAuth: Promise<UserAuth> | undefined
   let rebuild: RebuildTrigger | undefined
+  let tokenRequests: TokenRequestLog | undefined
   let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined
   let followers: Follower[] | undefined
@@ -242,6 +250,10 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     get rebuild() {
       rebuild ??= rebuildTriggerOrLog(() => createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system('rebuild') }))
       return rebuild
+    },
+    get tokenRequests() {
+      tokenRequests ??= createTokenRequestLog({ db })
+      return tokenRequests
     },
     plugins() {
       // The server packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
@@ -318,6 +330,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       await Promise.all((followers ?? []).map(follower => follower.stop()))
       await untrusted.close()
       if (rebuild) await rebuild.flush()
+      if (tokenRequests) await tokenRequests.flush()
       await redis?.close()
       await closeDb()
     }

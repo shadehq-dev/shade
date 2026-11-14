@@ -190,6 +190,31 @@ export interface CreatedApiToken {
   raw: string
 }
 
+/** The status classes a token's recent calls are filtered by (the API tokens screen's Recent calls). */
+export const TokenRequestStatusClass = z.enum(['2xx', '4xx', '5xx'])
+export type TokenRequestStatusClass = z.infer<typeof TokenRequestStatusClass>
+
+/** A page of a token's recent calls, newest first, optionally of one status class. */
+export const TokenRequestsQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  perPage: z.coerce.number().int().min(1).max(100).default(50),
+  status: TokenRequestStatusClass.optional()
+})
+export type TokenRequestsQuery = z.infer<typeof TokenRequestsQuery>
+
+/**
+ * One call a token made (decision 0006 point 12): the route's pattern, never the path with its ids or its query
+ * string. The client is kept only as a keyed hash, never the IP, and is not shown.
+ */
+export interface TokenRequest {
+  id: string
+  at: string
+  method: string
+  route: string
+  status: number
+  durationMs: number
+}
+
 /**
  * Answer of `POST /api/auth/login`: the signed-in user, or — for editors with two-factor — a request for the code
  * (`POST /api/auth/two-factor`), with a short-lived cookie that remembers the password step.

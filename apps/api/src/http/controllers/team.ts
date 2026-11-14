@@ -1,4 +1,4 @@
-import { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, log, startAuditExport, createApiToken, createTeamMember, listApiTokens, listAudit, listAuditActions, listAutomationActions, listGivableRoles, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
+import { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, log, startAuditExport, createApiToken, createTeamMember, listApiTokens, listTokenRequests, listAudit, listAuditActions, listAutomationActions, listGivableRoles, listTeamMembers, revokeApiToken, updateTeamMember, resetTwoFactor, deleteTeamMember, sendInvitation } from '@shadestack/core/services'
 import { AuditExportInput, AuditQuery, ConfirmAuditExportInput, CreateApiTokenInput, CreateTeamMemberInput, UpdateTeamMemberInput, TeamListQuery } from '@shadestack/core/schema'
 import { attachmentHeaders, streamOf } from '../download.ts'
 import { forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
@@ -21,6 +21,8 @@ export const invite = async (c: Ctx) => c.json(await sendInvitation(c.var.ctx, p
 export const resetTwoFactorFor = async (c: Ctx) => c.json(await resetTwoFactor(c.var.ctx, param(c, 'id')))
 
 export const tokens = async (c: Ctx) => c.json(await listApiTokens(c.var.ctx))
+/** A token's recent calls, newest first, a page at a time, of one status class or all (decision 0006 point 12). */
+export const tokenRequests = async (c: Ctx) => c.json(await listTokenRequests(c.var.ctx, param(c, 'id'), c.req.query()))
 /** The actions the caller may give an automation token (decision 0006 point 12). */
 export const automationActions = async (c: Ctx) => c.json(await listAutomationActions(c.var.ctx))
 /** Responds with `{ token, raw }`. The raw token is shown once and never retrievable again. */

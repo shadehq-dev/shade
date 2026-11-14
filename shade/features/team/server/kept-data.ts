@@ -5,6 +5,7 @@ import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { findAuditEntries } from '../../audit/server/index.ts'
 import { apiTokens, authSessions, authVerifications } from './team.sql.ts'
+import { purgeTokenRequests } from './token-requests.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
@@ -47,6 +48,17 @@ registerRetention({
   purge: async (db, before) => (await db.delete(apiTokens)
     .where(and(isNotNull(apiTokens.expiresAt), lt(apiTokens.expiresAt, before)))
     .returning({ id: apiTokens.id })).length
+})
+
+// A token's recent calls (decision 0006 point 12): the route, status and duration, with the client as a keyed hash.
+// A log for spotting misuse, so a month by default and a week at least, like the error log.
+registerRetention({
+  key: 'token-requests',
+  label: 'retention.kinds.tokenRequests',
+  help: 'retention.kinds.tokenRequestsHelp',
+  defaultDays: 30,
+  minDays: 7,
+  purge: purgeTokenRequests
 })
 
 // Editors' sessions and sign-in codes (decision 0006): Better Auth refuses expired ones but never deletes them, and

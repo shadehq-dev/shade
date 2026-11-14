@@ -10,7 +10,7 @@ What [Data retention](https://docs.shadehq.dev/guide/users-and-security/retentio
 - Service: `shade/features/retention/server/retention.ts`: `registerRetention`, `getRetention`, `updateRetention`,
   `previewPurge`, `purgeExpired`, `RETENTION_SCHEDULE`, and the kinds of the audit log and the kernel's request
   protection. Every other part registers its kinds in its own `server/kept-data.ts` (cleanup step 5): email, forms,
-  users (tokens, team members' sign-ins), visitors (their sign-ins), payments, entries (old versions; and the
+  users (tokens and their calls, `token-requests`; team members' sign-ins), visitors (their sign-ins), payments, entries (old versions; and the
   trash, `trash`, 30 days, in `entries/server/trash.ts`, which deletes expired entries and then media), the plugin
   manager (backups); plugins through their manifest's `retention`. Stored in `provider_settings` row `retention`
   (`{ days: { <key>: n } }`).

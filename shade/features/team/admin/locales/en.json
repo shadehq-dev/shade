@@ -191,7 +191,27 @@
       "automationActsAs": "Always you: an automation token acts as the team member who makes it.",
       "automationExpiry": "An automation token always expires.",
       "actionCount": "{count} action | {count} actions",
-      "automationInfo": "Automation tokens let your own trusted scripts, such as a content import, use the admin API as you, with only the actions you choose."
+      "automationInfo": "Automation tokens let your own trusted scripts, such as a content import, use the admin API as you, with only the actions you choose.",
+      "calls": {
+        "open": "Recent calls",
+        "title": "Recent calls: {name}",
+        "info": "Each call made with this token: when, the route, the status and how long it took, newest first. Kept for the period set under Data retention, at most 10,000 per token. Who called is kept only as a hash.",
+        "empty": "No calls yet",
+        "milliseconds": "{ms} ms",
+        "statuses": {
+          "all": "All",
+          "2xx": "Succeeded (2xx)",
+          "4xx": "Refused (4xx)",
+          "5xx": "Failed (5xx)"
+        },
+        "columns": {
+          "when": "When",
+          "method": "Method",
+          "route": "Route",
+          "status": "Status",
+          "duration": "Duration"
+        }
+      }
     },
     "security": {
       "title": "Security",

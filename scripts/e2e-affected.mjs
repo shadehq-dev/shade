@@ -79,7 +79,7 @@ export const CONTROLLER_FEATURES = {
 export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'users']
 
 /** Specs no feature or controller above leads to: what every spec stands on reaches them, so the full suite runs them. */
-export const FULL_SUITE_SPECS = ['login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'tokens', 'user-roles', 'users', 'zz-a11y']
+export const FULL_SUITE_SPECS = ['login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'token-calls', 'tokens', 'user-roles', 'users', 'zz-a11y']
 
 /** What the renderers' specs cover, for a change in the frontend packages. */
 const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'render-preview', 'interactions', 'slots']

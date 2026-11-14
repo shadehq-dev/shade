@@ -325,6 +325,15 @@ What changed against the old records:
       It belongs to the admin who approved it, so it ends with that admin's account like their other tokens; it is
       revoked with its service on the Services screen, not on the tokens screen. `services.*` stays with admins
       (point 11).
+    - **Recent calls** (as built, 14 November 2026): every call a token authenticated is kept with when, the method,
+      the route's pattern (never the path with its ids or its query string), the status, how long it took and the
+      client as a keyed hash (`clientKey`), never the IP (`api_token_requests`). The API buffers them per container
+      and writes them in batches every few seconds and at shutdown, so a request never waits and a failed write is
+      only logged; at most 10,000 per token are kept, the newest, and retention purges them (`token-requests`, 30
+      days, at least 7; [0018](0018-privacy-and-the-european-market.md) point 4). Admins see them on the tokens screen
+      (`tokens.read`), newest first, by status class. They are left out of the instance export, as tokens are
+      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11.3), and of a person's own export:
+      tokens are the team's.
     - Better Auth's API keys plugin is not used: it would add a plugin without adding anything needed.
 13. **The AI drafts, a person decides.** MCP is a route group of the API with its own token, actor and rate limit
     ([0004](0004-the-code-and-the-api.md)). Its safety comes from these permission checks, not from a process: deny by
