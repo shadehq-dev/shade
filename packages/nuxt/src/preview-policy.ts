@@ -2,7 +2,7 @@ import { scriptHashes, styleHashes } from '@shadestack/client/content-security'
 import { previewHeaders, previewPolicyFromEnv } from '@shadestack/client/preview'
 
 /*
- * The preview page's headers in Nuxt (decision 0017), for the module's server plugin (`runtime/preview-policy.ts`):
+ * The preview page's headers in Nuxt (decision 0017), for the module's server plugin (`runtime/server/preview-policy.ts`):
  * on the server only (the hashes are Node's), so apart from the package's main entry, which pages import.
  */
 

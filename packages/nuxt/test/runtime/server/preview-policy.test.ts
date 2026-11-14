@@ -3,16 +3,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 type Hook = (html: { head: string[], body: string[], bodyAppend: string[] }, context: { event: { path: string }, streaming?: boolean }) => void
 
 const setResponseHeader = vi.fn()
-vi.mock('#imports', () => ({
-  defineNitroPlugin: (plugin: unknown) => plugin,
+vi.mock('h3', () => ({
   getRequestURL: (event: { path: string }) => new URL(event.path, 'https://example.org'),
-  setResponseHeader: (...args: unknown[]) => setResponseHeader(...args),
+  setResponseHeader: (...args: unknown[]) => setResponseHeader(...args)
+}))
+vi.mock('nitropack/runtime', () => ({
+  defineNitroPlugin: (plugin: unknown) => plugin,
   useRuntimeConfig: () => ({ app: { baseURL: '/docs/' } })
 }))
 
 /** The plugin's `render:html` hook, as Nitro would call it. */
 async function renderHook(): Promise<Hook> {
-  const { default: plugin } = await import('../../src/runtime/preview-policy.ts') as unknown as { default: (app: { hooks: { hook: (name: string, hook: Hook) => void } }) => void }
+  const { default: plugin } = await import('../../../src/runtime/server/preview-policy.ts') as unknown as { default: (app: { hooks: { hook: (name: string, hook: Hook) => void } }) => void }
   let found: Hook | undefined
   plugin({ hooks: { hook: (name, hook) => {
     if (name === 'render:html') found = hook

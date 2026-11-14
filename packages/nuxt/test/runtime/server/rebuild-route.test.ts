@@ -7,9 +7,11 @@ const storage = {
     items.delete(key)
   }
 }
-vi.mock('#imports', () => ({
+vi.mock('h3', () => ({
   defineEventHandler: (handler: unknown) => handler,
-  toWebRequest: (event: Request) => event,
+  toWebRequest: (event: Request) => event
+}))
+vi.mock('nitropack/runtime', () => ({
   useStorage: (base: string) => {
     if (base !== 'cache') throw new Error(`no storage ${base}`)
     return storage
@@ -17,7 +19,7 @@ vi.mock('#imports', () => ({
 }))
 
 async function route(): Promise<(request: Request) => Promise<Response>> {
-  return (await import('../../src/runtime/rebuild-route.ts') as unknown as { default: (request: Request) => Promise<Response> }).default
+  return (await import('../../../src/runtime/server/rebuild-route.ts') as unknown as { default: (request: Request) => Promise<Response> }).default
 }
 
 describe('the module\'s rebuild route (SHADE\'s build hook)', () => {

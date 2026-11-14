@@ -2,7 +2,7 @@ import { previewHeaders } from '@shadestack/client/preview'
 
 /*
  * The preview route of a Nuxt site (decision 0017), with the contract SHADE's own site keeps
- * (`@shadestack/client/preview`): the module's server plugin (`runtime/preview-policy.ts`, with
+ * (`@shadestack/client/preview`): the module's server plugin (`runtime/server/preview-policy.ts`, with
  * `preview-policy.ts`) gives the preview page its headers and policy, and `shadePreviewHeaders(event)` the server route
  * that reads the draft.
  */

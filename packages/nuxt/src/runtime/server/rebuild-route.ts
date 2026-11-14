@@ -1,5 +1,6 @@
 import { readRebuildRequest } from '@shadestack/client/rebuild'
-import { defineEventHandler, toWebRequest, useStorage } from '#imports'
+import { defineEventHandler, toWebRequest } from 'h3'
+import { useStorage } from 'nitropack/runtime'
 
 /*
  * The rebuild route the module adds (`POST /shade-rebuild`): SHADE's build hook after a publish. It takes only

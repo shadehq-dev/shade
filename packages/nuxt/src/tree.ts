@@ -155,7 +155,7 @@ export const ShadeTree = defineComponent({
     result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal' | 'issues'>>>, required: true },
     code: { type: Object as PropType<CodeComponents>, default: undefined },
     /** The page's interactions, as the content API gives them: they run in the browser. */
-    interactions: { type: null as unknown as PropType<unknown>, default: undefined }
+    interactions: { type: null as unknown as PropType<unknown>, required: false }
   },
   setup(props) {
     // Rendered for a user: never for a shared cache.

@@ -32,13 +32,13 @@ const shadeModule: NuxtModule<{ css: boolean }> = defineNuxtModule({
     addComponent({ name: 'ShadeTree', export: 'ShadeTree', filePath: resolve('./tree') })
     if (options.css) nuxt.options.css.push('@shadestack/render/render.css')
     // A static page's deferred server islands, rendered per visitor (decision 0017): GET only.
-    addServerHandler({ route: SERVER_ISLAND_ROUTE, method: 'get', handler: resolve('./runtime/island-route') })
+    addServerHandler({ route: SERVER_ISLAND_ROUTE, method: 'get', handler: resolve('./runtime/server/island-route') })
     // Nitro serves it under `app.baseURL`: the trees ask for it there.
     addPlugin(resolve('./runtime/base'))
     // The preview page's headers and policy (decision 0017), from what Nuxt wrote of the page itself.
-    addServerPlugin(resolve('./runtime/preview-policy'))
+    addServerPlugin(resolve('./runtime/server/preview-policy'))
     // SHADE's build hook: clears what Nitro cached of the site's pages. POST only, with the site's rebuild token.
-    addServerHandler({ route: '/shade-rebuild', method: 'post', handler: resolve('./runtime/rebuild-route') })
+    addServerHandler({ route: '/shade-rebuild', method: 'post', handler: resolve('./runtime/server/rebuild-route') })
     // SHADE's widgets and islands' wrappers are custom elements, not Vue components.
     nuxt.options.vue.compilerOptions.isCustomElement = shadeCustomElements(nuxt.options.vue.compilerOptions.isCustomElement)
     nuxt.options.build.transpile.push('@shadestack/client', '@shadestack/core', '@shadestack/nuxt', '@shadestack/render', '@shadestack/tree', '@shadestack/expressions', '@shadestack/styles', '@shadestack/interactions')
