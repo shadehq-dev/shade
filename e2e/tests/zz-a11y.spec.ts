@@ -75,6 +75,23 @@ for (const path of ['/', '/collections/entry-probe-posts', '/settings']) {
 }
 
 // Keyboard (accessibility review G4): past the sidebar in one key.
+test('a screen reader hears the new screen\'s title after moving to another screen, while focus stays where it was', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  const announcer = page.locator('#screen-announcer')
+  await expect(announcer).toHaveAttribute('aria-live', 'polite')
+  // Not a status role: that would be read as a message, and screens use their own.
+  expect(await announcer.getAttribute('role')).toBeNull()
+  const link = page.locator('#dashboard-sidebar-default').getByRole('link', { name: 'Form submissions' })
+  await link.focus()
+  await link.press('Enter')
+  await expect(page).not.toHaveURL(/\/$/)
+  await expect(announcer).not.toBeEmpty()
+  expect(`${await announcer.innerText()} · SHADE`).toBe(await page.title())
+  // Focus is left alone: the link that was used still has it, or the screen moved it on itself.
+  expect(await page.evaluate(() => document.activeElement?.closest('#screen-announcer'))).toBeNull()
+})
+
 test('a skip link, first on every screen, takes the keyboard past the sidebar to the screen\'s content', async ({ page }) => {
   await page.goto('/settings')
   await expect(page.getByRole('heading', { name: 'Settings' }).first()).toBeVisible()

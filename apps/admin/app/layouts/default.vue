@@ -106,6 +106,20 @@ const main = useTemplateRef<HTMLElement>('main')
 function skipToContent() {
   main.value?.focus()
 }
+/**
+ * After moving to another screen, its title for screen readers (WCAG 4.1.3): read out from a polite live region, with
+ * focus left where it is, since some screens move it to a field themselves (Dimitri, 14 November 2026). The new screen
+ * sets its title as it renders, so it is read a moment later; a place on the same screen (`#retention`) says nothing.
+ */
+const announcement = ref('')
+let announcing: ReturnType<typeof setTimeout> | undefined
+watch(() => route.path, () => {
+  clearTimeout(announcing)
+  announcing = setTimeout(() => {
+    announcement.value = document.title.replace(/ · SHADE$/, '')
+  }, 500)
+})
+onBeforeUnmount(() => clearTimeout(announcing))
 
 const textOf = (text: string) => (te(text) ? t(text) : text)
 const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
@@ -255,6 +269,15 @@ const groups = computed<CommandPaletteGroup[]>(() => [
       class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-default focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-primary"
       @click.prevent="skipToContent"
     >{{ t('app.skipToContent') }}</a>
+    <!-- The new screen's title, for screen readers; no status role, which screens use for their own messages. -->
+    <p
+      id="screen-announcer"
+      class="sr-only"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {{ announcement }}
+    </p>
     <UDashboardSidebar
       id="default"
       v-model:open="open"
