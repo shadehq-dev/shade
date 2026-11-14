@@ -210,7 +210,9 @@ export async function renderPublishedPage(page: PublishedPage, context: PageRend
     }))
   ])
   const result = resolvePage(renderInputFor(page, { site, sources }, options))
-  return { site, result: { ...result, issues: [...unread, ...result.issues] } }
+  // The result itself, never a copy: its deferred islands' payloads are read from this object (`serverIslandPayload`).
+  result.issues.unshift(...unread)
+  return { site, result }
 }
 
 /**

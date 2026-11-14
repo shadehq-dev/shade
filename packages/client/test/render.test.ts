@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PublishedSiteData } from '@shadestack/core/schema'
-import type { PublishedPage } from '@shadestack/render'
+import { serverIslandPayload, type PublishedPage } from '@shadestack/render'
 import { ShadeApiError } from '@shadestack/core/sdk'
 import { mergeInteractions, nodesWithInteractions, pageAddress, pageLanguages, renderInputFor, renderPublishedPage } from '../src/render.ts'
 
@@ -68,6 +68,15 @@ describe('rendering a published page (review rendering 1)', () => {
     // Gone (404): none, and nothing to say, strict or not.
     const gone = await renderPublishedPage({ ...page, tree: menu } as never, { client: failing(new ShadeApiError(404, 'Not Found')) })
     expect(gone.result.issues.filter(issue => issue.code === 'data')).toEqual([])
+  })
+
+  it('gives the result resolvePage made, not a copy, so its deferred server islands\' payloads stay readable (decision 0017)', async () => {
+    const island = { id: 'si', type: 'island', render: 'server', children: [{ id: 'p', type: 'element', tag: 'p', children: [] }] }
+    const client = { site: async () => site, data: async () => ({ items: [] }) } as never
+    const { result } = await renderPublishedPage({ ...page, tree: { version: 2, nodes: [island] } } as never, { client }, { deferIslands: true })
+    expect(result.issues).toEqual([])
+    // `ShadeTree` and `sealServerIslands` read each payload from the result object itself: a copy has none.
+    expect(serverIslandPayload(result, 'si')).toMatchObject({ key: 'si' })
   })
 
   it('names each language in itself, the default first, and marks the one the page is in (editor plan C5c)', () => {
