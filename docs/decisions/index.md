@@ -75,7 +75,7 @@ with "(to be built)" or "(when a client asks)".
 | --- | --- | --- |
 | [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Built |
 | [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except side containers and untrusted plugins' schedules |
-| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except comparing the contract with the last release, and one dashboard module |
+| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except one dashboard module |
 | [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
 
 ### Frontends and the website editor

@@ -460,6 +460,8 @@
       "deprecationWarning": { "since": "0.1.0", "kind": "value" },
       "deprecationWarningsOf": { "since": "0.1.0", "kind": "value" },
       "earliestRemoval": { "since": "0.1.0", "kind": "value" },
+      "lastRelease": { "since": "0.1.0", "kind": "value" },
+      "releasedContractProblems": { "since": "0.1.0", "kind": "value" },
       "sdkImportsOf": { "since": "0.1.0", "kind": "value" }
     },
     "manifest": {

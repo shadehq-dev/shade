@@ -40,6 +40,11 @@
 // files (`buildStaged`), its exports pointing at them (`builtExports`), no TypeScript source left, since Node runs none
 // from node_modules. Last, the packages as packed are unpacked into a scratch project and every entry imported, and every
 // bin run, on plain Node (`nodeLoadProblems`): what a plugin or a site gets from npm.
+//
+// Before any of that, the contracts (`releaseContractProblems`; SHADE's own repository only): `api-contract.json` must
+// match the routes (decision 0004 point 15), and once SHADE has a release (a version with a date in the SDK contract's
+// `releases`, decision 0009), the SDK contract and the API snapshot are compared with the release tag's (`v<version>`):
+// a name the SDK promised that is gone from its contract, or a breaking change to /api/v1, stops the release.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
@@ -48,7 +53,9 @@ import { gunzipSync } from 'node:zlib'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { contractChanges, contractMessage } from '../apps/api/src/http/api-contract.ts'
 import { isVersionRange, satisfiesVersion } from '../shade/kernel/plugins/compat.ts'
+import { lastRelease, releasedContractProblems } from '../shade/plugin-sdk/contract.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -773,7 +780,7 @@ export function nodeLoadProblems(results, work, workspace, repo = root) {
  * Stages, packs and checks every package to publish; unless it is a dry run, publishes SHADE's packages, or with
  * `adapters` (`next` or `@shadestack/next`) only those adapters. Returns what it did.
  */
-export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo = root, adapters = [], log = console.info } = {}) {
+export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo = root, adapters = [], log = console.info, contracts = repo === root } = {}) {
   if (!/^https:\/\//.test(registry)) throw new Error(`The registry must be an https:// address, not ${registry}`)
   const version = shadeVersion(repo)
   const workspace = workspacePackages(repo)
@@ -784,6 +791,7 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
   const problems = []
   try {
     problems.push(...licenceProblems(repo))
+    if (contracts) problems.push(...releaseContractProblems(repo))
     const plans = stagePlans(releasing, workspace, version, registry, repo)
     for (const each of releasing) {
       const plan = plans.get(each.manifest.name)
@@ -837,6 +845,46 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
+}
+
+/** A file as a tag holds it (`git show <ref>:<path>`), or null when the tag or the file is not there. */
+function gitShow(repo, ref, path) {
+  const result = spawnSync('git', ['show', `${ref}:${path}`], { cwd: repo, encoding: 'utf8' })
+  return result.status === 0 ? result.stdout : null
+}
+
+/** Why `api-contract.json` does not match the routes (`pnpm api:contract --check`), or null when it does. */
+function apiContractCheck(repo) {
+  const result = spawnSync(process.execPath, ['apps/api/src/console/api-contract.ts', '--check'], { cwd: repo, encoding: 'utf8' })
+  return result.status === 0 ? null : `${result.stderr}${result.stdout}`.trim() || `exited with ${result.status}`
+}
+
+/**
+ * What stops a release in the contracts: `api-contract.json` against the routes (decision 0004 point 15); from the
+ * first release on (decision 0009 point 6), the SDK contract and the API snapshot against the last release tag's. No
+ * tag is read before the first release. `show` and `checkApi` are for tests.
+ */
+export function releaseContractProblems(repo = root, { show = gitShow, checkApi = apiContractCheck } = {}) {
+  const problems = []
+  const api = checkApi(repo)
+  if (api) problems.push(`api-contract.json does not match the routes: ${api}`)
+  const sdk = readJson(join(repo, 'shade/plugin-sdk/contract.json'))
+  const released = lastRelease(sdk)
+  if (!released) return problems
+  const tag = `v${released}`
+  const tagged = (path) => {
+    const text = show(repo, tag, path)
+    if (text === null) problems.push(`SHADE ${released} is released, but ${tag}:${path} is not here to compare with: fetch the tags (git fetch --tags)`)
+    return text === null ? null : JSON.parse(text)
+  }
+  const releasedSdk = tagged('shade/plugin-sdk/contract.json')
+  if (releasedSdk) problems.push(...releasedContractProblems(releasedSdk, sdk))
+  const releasedApi = tagged('api-contract.json')
+  if (releasedApi) {
+    const message = contractMessage(contractChanges(releasedApi, readJson(join(repo, 'api-contract.json'))), released)
+    if (message) problems.push(message)
+  }
+  return problems
 }
 
 /**

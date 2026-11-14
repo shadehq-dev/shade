@@ -18,6 +18,7 @@
     "rotate-secrets": "node --env-file-if-exists=../../.env src/console/rotate-secrets.ts",
     "env:new": "node src/console/new-env-file.ts",
     "openapi:export": "node src/console/openapi.ts",
+    "api:contract": "node src/console/api-contract.ts",
     "collections:generate": "node src/console/generate-collections.ts",
     "plugin:keys": "node src/console/plugin-keys.ts",
     "plugin:sign": "node src/console/sign-plugin.ts",
