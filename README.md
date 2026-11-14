@@ -56,7 +56,7 @@ pnpm lint         # style and the folder rules (no server code in shared/admin p
 pnpm test         # unit and Postgres tests (on a test Postgres container it starts itself)
 pnpm test:unit    # only the tests without a database, in seconds; test:db the Postgres ones; test:changed since main
 pnpm --filter @shadestack/render test   # one package's own tests; pnpm test:affected those a branch changed and their dependents
-pnpm test:e2e     # builds the admin and the API, then runs the Playwright tests in e2e/ on a fresh `shade_e2e` database
+pnpm test:e2e     # builds the admin and the API when they changed, then runs the Playwright tests in e2e/ on fresh `shade_e2e` databases
 pnpm test:e2e:run tests/pages.spec.ts   # one spec (or --last-failed, -g "name") without rebuilding
 ```
 

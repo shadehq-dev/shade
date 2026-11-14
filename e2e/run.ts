@@ -2,12 +2,14 @@
 // (scripts/e2e-lock.mjs): the e2e package's `e2e` script, so `pnpm test:e2e`, `pnpm test:e2e:run` and
 // `pnpm test:e2e:affected`, the plugins' `test:e2e` and `test:site`, and the site's `test:e2e`. The lock goes when
 // Playwright ends, however it ends; a run stopped hard leaves a lock whose process has ended, which the next run removes.
+// In CI, E2E_SHARD runs one shard of the specs (`--shard`, scripts/e2e-shard.mjs); arguments pass through to Playwright.
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { acquireE2eLock } from '../scripts/e2e-lock.mjs'
+import { playwrightArgs } from '../scripts/e2e-shard.mjs'
 
-const args = process.argv.slice(2)
+const args = playwrightArgs(process.argv.slice(2))
 const playwright = createRequire(join(process.cwd(), 'package.json')).resolve('@playwright/test/cli')
 const release = await acquireE2eLock({ owner: { pid: process.pid, checkout: process.cwd(), startedAt: new Date().toISOString(), command: `playwright ${args.join(' ')}` } })
 const child = spawn(process.execPath, [playwright, ...args], { stdio: 'inherit' })

@@ -21,7 +21,7 @@
     "test:affected": "node scripts/test-affected.mjs",
     "test:frameworks": "node scripts/framework-matrix.mjs",
     "test:watch": "vitest",
-    "test:e2e": "pnpm --filter @shadestack/admin build && pnpm --filter @shadestack/api build && pnpm --filter @shadestack/e2e e2e",
+    "test:e2e": "node scripts/e2e-build.mjs && pnpm --filter @shadestack/e2e e2e",
     "test:e2e:run": "pnpm --filter @shadestack/e2e e2e",
     "db:generate": "pnpm --filter @shadestack/core db:generate",
     "db:migrate": "pnpm --filter @shadestack/core db:migrate",

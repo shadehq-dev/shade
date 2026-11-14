@@ -13,7 +13,7 @@ import { roleRuntime, testRuntime, type TestRole } from '../testing/runtime.ts'
  * are access-2.test.ts to access-4.test.ts, so the parts run side by side), with the checks that the table and the app
  * list the same routes. Then what the container roles and the approval setting mount.
  */
-accessSweep(0)
+accessSweep(import.meta.url)
 
 /** A runtime of `role` on the memory ports and a test clock; its database is never reached (port 1). */
 function scheduledRuntime(role: TestRole, clock: ManualClock, schedules: LoadedPlugins['schedules'] = []): Runtime {

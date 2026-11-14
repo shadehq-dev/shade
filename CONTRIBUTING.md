@@ -52,7 +52,7 @@ pnpm lint         # style and the folder rules
 pnpm typecheck
 pnpm test         # unit and Postgres tests (starts a test Postgres in Docker)
 pnpm test:affected  # only the packages changed since origin/main and those that depend on them
-pnpm test:e2e     # builds the admin and the API, then the browser tests
+pnpm test:e2e     # builds the admin and the API when they changed (scripts/e2e-build.mjs), then the browser tests
 ```
 
 A change to what the decision records say also runs `node scripts/decisions.mjs`.

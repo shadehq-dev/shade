@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import {
   createApiToken,
@@ -28,14 +29,15 @@ import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { apiDocument } from '../../src/http/openapi.ts'
 import { ACCESS, ACTORS, type Actor } from './access-table.ts'
+import { accessPart, accessParts } from './access-parts.ts'
 import { ADMIN, concrete, fixtures, IN_A_MONTH, INPUT, MIDDLEWARE, onCollection, passed, PASSWORD, PIXEL, SITE, WEBHOOK_HEADER, WEBHOOK_SECRET, accessProbe, sandboxProbe, type Variant } from './access-fixtures.ts'
 import { signInTeam, signUpUser, systemContext } from '../testing/auth.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
- * Every route against every kind of actor (decision 0019), in parts: `accessSweep(part, parts)` checks every
- * `parts`-th route, so the parts run side by side, one per test file (access.test.ts, access-2.test.ts…), each on a
- * test database of its own. The first part also checks that the table and the app list the same routes, and the
+ * Every route against every kind of actor (decision 0019), in parts: `accessSweep(import.meta.url)` in each test file
+ * (access.test.ts, access-2.test.ts…) checks every `parts`-th route, its file's part, so the parts run side by side,
+ * each on a test database of its own; the parts are counted from the files (access-parts.ts). The first part also checks that the table and the app list the same routes, and the
  * checks that are not per route.
  *
  * Every route against every kind of actor (decision 0019). The real app (both roles, on a test database,
@@ -54,11 +56,11 @@ import { testRuntime } from '../testing/runtime.ts'
  * signature, or with a real MCP call.
  */
 
-/** How many parts the sweep runs in: one test file each. */
-export const ACCESS_PARTS = 4
-
-/** Part `part` (from 0) of `parts` of the sweep, as a describe block of the calling test file. */
-export function accessSweep(part: number, parts = ACCESS_PARTS): void {
+/** The calling test file's part of the sweep (its `import.meta.url`), as a describe block of that file. */
+export function accessSweep(file: string): void {
+  const path = fileURLToPath(file)
+  const part = accessPart(basename(path))
+  const parts = accessParts(readdirSync(dirname(path)))
   describe.skipIf(!TEST_DATABASE_URL)(`every route against every kind of actor (decision 0019), part ${part + 1} of ${parts}`, () => {
     let test: TestDatabase
     let loaded: LoadedPlugins

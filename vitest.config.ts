@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config'
 import { testDatabaseUrl } from './scripts/test-database.mjs'
 import { testRedisUrl } from './scripts/test-redis.mjs'
 import { testSlot } from './scripts/test-slot.mjs'
+import { testWorkers } from './scripts/test-workers.mjs'
 
 // Tests live in a `test/` folder per package root, mirroring the source path (engineering-principles.md): core's is
 // `shade/test/` and the plugin SDK's `shade/plugin-sdk/test/`; the repository's own scripts' are `test/scripts/`.
@@ -41,6 +42,8 @@ const ownProjects = ['packages/sveltekit', 'packages/astro']
  */
 export default defineConfig({
   test: {
+    // About half the cores, so Docker and a second session keep room; SHADE_TEST_WORKERS sets it (scripts/test-workers.mjs).
+    maxWorkers: testWorkers(),
     projects: [{
       test: {
         name: 'unit',

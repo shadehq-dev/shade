@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import type { AstroIntegration } from 'astro'
 import { getViteConfig } from 'astro/config'
+import { testWorkers } from '../../scripts/test-workers.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
@@ -29,6 +30,8 @@ export default getViteConfig({
     name: 'astro',
     root,
     include: ['test/tree/**/*.test.ts', 'test/site/Image.test.ts'],
-    environment: 'node'
+    environment: 'node',
+    // As many at once as the root's projects: Vitest runs them together (scripts/test-workers.mjs).
+    maxWorkers: testWorkers()
   }
 }, { root, adapter: testAdapter })
