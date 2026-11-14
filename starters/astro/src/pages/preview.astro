@@ -1,0 +1,19 @@
+---
+/**
+ * The editor's Preview: a page's saved draft at `/preview?token=…` (a signed token of ten minutes, checked by SHADE).
+ * Never cached or indexed; only the admin may frame it (its policy: src/middleware.ts). Part of "Pages made in
+ * SHADE" (README).
+ */
+import { readPreview, previewHeaders } from '@shadestack/client/preview'
+import Page from '../editor/Page.astro'
+import { adminOrigin, renderPage, site } from '../editor/shade'
+
+const headers = { ...previewHeaders(), 'content-security-policy': `frame-ancestors 'self' ${adminOrigin}` }
+for (const [name, value] of Object.entries(headers)) Astro.response.headers.set(name, value)
+
+const preview = await readPreview(site, Astro.url.searchParams.get('token'))
+if (!('page' in preview)) return new Response(preview.message, { status: preview.status, headers })
+const { site: data, result } = await renderPage(preview.page)
+---
+
+<Page page={preview.page} site={data} result={result} />

@@ -86,6 +86,10 @@ jobs:
         if: github.event_name != 'pull_request'
         run: pnpm test
 
+      # The template sites Desk copies into a new site (starters/), built on every run: a change to a package they use
+      # can't leave them behind.
+      - run: pnpm test:starters
+
   e2e-build:
     name: Build for the browser tests
     if: github.event_name == 'push' || github.event.schedule == '41 2 * * *'

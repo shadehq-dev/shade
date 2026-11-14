@@ -1,0 +1,23 @@
+---
+/** The shell of the pages written by hand. Replace it with the site's own. */
+interface Props {
+  title: string
+  locale?: string
+}
+
+const { title, locale = 'en' } = Astro.props
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main>
+      <slot />
+    </main>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "name": "@shadestack/starter-next",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "A starting point for a Next.js site on SHADE: pages written by hand on the read client, and the visual editor's routes for a site whose pages are made in SHADE.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@shadestack/client": "workspace:*",
+    "@shadestack/interactions": "workspace:*",
+    "@shadestack/next": "workspace:*",
+    "@shadestack/render": "workspace:*",
+    "@shadestack/tree": "workspace:*",
+    "next": "^16.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}

@@ -28,6 +28,8 @@ describe('what CI tests when', () => {
     expect(stepRunning('check', 'pnpm test:affected --base')).toMatch(/if: github\.event_name == 'pull_request'/)
     expect(stepRunning('check', 'pnpm typecheck')).toMatch(/if: github\.event_name != 'pull_request'/)
     expect(stepRunning('check', 'pnpm test\n')).toMatch(/if: github\.event_name != 'pull_request'/)
+    // The starters build on every run, whatever changed (scripts/starters.mjs).
+    expect(stepRunning('check', 'pnpm test:starters')).not.toMatch(/if:/)
     // pnpm's filter compares with the base branch, which a shallow checkout doesn't have.
     expect(steps('check')[0]).toMatch(/fetch-depth: \$\{\{ github\.event_name == 'pull_request' && '0' \|\| '1' \}\}/)
   })

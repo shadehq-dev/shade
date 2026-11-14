@@ -1,0 +1,24 @@
+---
+/** A collection's published entries (a collection with a public API); 404 for any other. */
+import { ShadeApiError } from '@shadestack/client'
+import Layout from '../../../layouts/Layout.astro'
+import { entryTitle, shade } from '../../../lib/shade'
+
+const slug = Astro.params.collection ?? ''
+let entries
+try {
+  entries = await shade.collection(slug).list({ perPage: 50 })
+} catch (error) {
+  if (error instanceof ShadeApiError && error.isNotFound) return new Response('Not found', { status: 404 })
+  throw error
+}
+---
+
+<Layout title={slug}>
+  <h1>{slug}</h1>
+  {entries.items.length === 0 ? <p>Nothing published yet.</p> : (
+    <ul>
+      {entries.items.map(entry => <li><a href={`/collections/${encodeURIComponent(slug)}/${encodeURIComponent(entry.id)}`}>{entryTitle(entry)}</a></li>)}
+    </ul>
+  )}
+</Layout>

@@ -1,0 +1,18 @@
+---
+/**
+ * Pages made in SHADE's visual editor (the website plugin), at their paths in every language: `/about`, `/en/about`.
+ * Part of "Pages made in SHADE" (README). Pages written by hand at the same path win.
+ */
+import { findPage } from '@shadestack/client/render'
+import { applyCacheHeaders } from '@shadestack/astro/tree'
+import Page from '../editor/Page.astro'
+import { renderPage, site } from '../editor/shade'
+
+const page = await findPage(site, (Astro.params.slug ?? '').split('/'))
+if (!page) return new Response('Not found', { status: 404 })
+const { site: data, result } = await renderPage(page)
+// A page holding a part that is the visitor's own (a server island) is never kept in a shared cache.
+applyCacheHeaders(Astro, result)
+---
+
+<Page page={page} site={data} result={result} />

@@ -1,0 +1,24 @@
+---
+/** One published entry, by id or by the collection's slug field: its text and number fields. 404 when there is none. */
+import { ShadeApiError } from '@shadestack/client'
+import Layout from '../../../layouts/Layout.astro'
+import { entryTitle, shade, type Entry } from '../../../lib/shade'
+
+const { collection = '', entry: id = '' } = Astro.params
+let entry: Entry
+try {
+  entry = await shade.collection(collection).get(id)
+} catch (error) {
+  if (error instanceof ShadeApiError && error.isNotFound) return new Response('Not found', { status: 404 })
+  throw error
+}
+const fields = Object.entries(entry.data).filter(([, value]) => typeof value === 'string' || typeof value === 'number')
+---
+
+<Layout title={entryTitle(entry)}>
+  <h1>{entryTitle(entry)}</h1>
+  <dl>
+    {fields.map(([name, value]) => <><dt>{name}</dt><dd>{value}</dd></>)}
+  </dl>
+  <p><a href={`/collections/${encodeURIComponent(collection)}`}>All of {collection}</a></p>
+</Layout>

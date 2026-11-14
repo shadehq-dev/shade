@@ -1,0 +1,38 @@
+---
+/**
+ * The visual editor's canvas (`/preview/canvas?token=…`): the page's draft with every element marked, inside the
+ * admin's frame. The canvas script then takes the editor's unsaved tree and has `/preview/canvas/render` render it.
+ * Part of "Pages made in SHADE" (README).
+ */
+import { canvasHeaders } from '@shadestack/client/canvas'
+import { ShadeApiError } from '@shadestack/client'
+import Page from '../../editor/Page.astro'
+import { adminOrigin, renderPage, site } from '../../editor/shade'
+
+for (const [name, value] of Object.entries(canvasHeaders(adminOrigin))) Astro.response.headers.set(name, value)
+
+const token = Astro.url.searchParams.get('token')
+if (!token) return new Response('Missing preview token', { status: 400, headers: canvasHeaders(adminOrigin) })
+
+let page
+try {
+  page = await site.canvas(token)
+} catch (error) {
+  if (error instanceof ShadeApiError && (error.status === 401 || error.status === 404)) {
+    return new Response('This link has expired. Open the page in the editor again.', { status: error.status, headers: canvasHeaders(adminOrigin) })
+  }
+  throw error
+}
+const { site: data, result } = await renderPage(page, { edit: true })
+---
+
+<Page page={page} site={data} result={result} edit>
+  <meta slot="head" name="shade-canvas" data-admin-origin={adminOrigin} />
+</Page>
+
+<script>
+  import { startCanvas } from '../../editor/canvas'
+
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="shade-canvas"]')
+  if (meta?.dataset.adminOrigin) startCanvas(meta.dataset.adminOrigin)
+</script>
