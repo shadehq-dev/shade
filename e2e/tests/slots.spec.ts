@@ -60,8 +60,9 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
     expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe widget is broken on purpose', scope: 'widget broken', plugin: 'slot-probe', path: '/', reported: 'browser' })]))
   }).toPass()
 
-  // Its own sidebar group, after core's.
-  await expect(page.locator('#dashboard-sidebar-default').getByText('Slot probe', { exact: true }).first()).toBeVisible()
+  // Its page in the sidebar, after core's: its group has one entry, so the entry stands on its own (dashboard polish).
+  await expect(page.locator('#dashboard-sidebar-default').getByRole('link', { name: 'Probe form', exact: true })).toBeVisible()
+  await expect(page.locator('#dashboard-sidebar-default').getByText('Slot probe', { exact: true })).toHaveCount(0)
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   await expectAccessible(page)
