@@ -12,7 +12,7 @@ import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../.
 import { exportedPlugins, type ExportedPlugin } from '../../plugin-manager/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { activeAdmins, confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type TeamAuth } from '../../team/server/index.ts'
-import { ConfirmInstanceExportInput, INSTANCE_EXPORT_FORMAT, InstanceExportInput, type InstanceExportFactors, type InstanceExportFile, type InstanceExportManifest } from '../shared/instance-export.ts'
+import { ConfirmInstanceExportInput, INSTANCE_EXPORT_FORMAT, InstanceExportInput, type InstanceExportFactors, type InstanceExportFile, type InstanceExportManifest, type InstanceExportScope } from '../shared/instance-export.ts'
 import { jsonText, writeExport, type ExportSink } from './layout.ts'
 import { exportSize, measure, streamExport, type ExportPlan } from './stream.ts'
 
@@ -152,22 +152,7 @@ export async function startInstanceExport(ctx: ServiceContext, identity: Instanc
     const write = (sink: ExportSink) => writeExport(inSnapshot, sink, plugins)
     const plan = await measure(write)
 
-    const createdAt = new Date().toISOString()
-    const site = await readSiteSettings(inSnapshot.db)
-    const address = ctx.adminUrl ?? ctx.apiUrl ?? null
-    const manifestOf = (files: InstanceExportFile[]): Uint8Array => new TextEncoder().encode(`${jsonText({
-      format: INSTANCE_EXPORT_FORMAT,
-      shadeVersion: SHADE_VERSION,
-      address,
-      siteUrl: site.siteUrl,
-      languages: { default: site.languages.default, others: site.languages.others.map(other => other.code) },
-      createdAt,
-      plugins: plugins.map(({ plugin, untrusted, enabled }) => ({ name: plugin.name, version: plugin.version, trusted: !untrusted, enabled })),
-      missingMedia: [...plan.missing].map(path => path.split('/')[2]!),
-      files
-    } satisfies InstanceExportManifest, 2)}\n`)
-    // A hash is always 64 characters: the manifest's size is known before the media are hashed.
-    const manifestBytes = manifestOf(plan.files.map(file => ({ path: file.path, bytes: file.bytes, rows: file.rows, sha256: '0'.repeat(64) }))).length
+    const { createdAt, address, site, manifestOf, manifestBytes } = await manifestFor(inSnapshot, 'instance', plugins, plan)
     const readme = new TextEncoder().encode(exportReadme(address, site.siteName, createdAt))
     const bytes = exportSize(readme, plan, manifestBytes)
     const parts = partsOf(plan, plugins)
@@ -198,8 +183,32 @@ export async function startInstanceExport(ctx: ServiceContext, identity: Instanc
   }
 }
 
+/**
+ * The export's `manifest.json`, made from the files' hashes once they are streamed, and its size, known before: a hash
+ * is always 64 characters. Read in the export's snapshot.
+ */
+export async function manifestFor(inSnapshot: ServiceContext, scope: InstanceExportScope, plugins: readonly ExportedPlugin[], plan: ExportPlan) {
+  const createdAt = new Date().toISOString()
+  const site = await readSiteSettings(inSnapshot.db)
+  const address = inSnapshot.adminUrl ?? inSnapshot.apiUrl ?? null
+  const manifestOf = (files: InstanceExportFile[]): Uint8Array => new TextEncoder().encode(`${jsonText({
+    format: INSTANCE_EXPORT_FORMAT,
+    scope,
+    shadeVersion: SHADE_VERSION,
+    address,
+    siteUrl: site.siteUrl,
+    languages: { default: site.languages.default, others: site.languages.others.map(other => other.code) },
+    createdAt,
+    plugins: plugins.map(({ plugin, untrusted, enabled }) => ({ name: plugin.name, version: plugin.version, trusted: !untrusted, enabled })),
+    missingMedia: [...plan.missing].map(path => path.split('/')[2]!),
+    files
+  } satisfies InstanceExportManifest, 2)}\n`)
+  const manifestBytes = manifestOf(plan.files.map(file => ({ path: file.path, bytes: file.bytes, rows: file.rows, sha256: '0'.repeat(64) }))).length
+  return { createdAt, address, site, manifestOf, manifestBytes }
+}
+
 /** The host of the instance's address, for the file's name; `shade` without one. */
-function hostOf(address: string | null): string {
+export function hostOf(address: string | null): string {
   try {
     return address ? new URL(address).hostname.replace(/[^a-z0-9.-]/gi, '-') : 'shade'
   } catch {

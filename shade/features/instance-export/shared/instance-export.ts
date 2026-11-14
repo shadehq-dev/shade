@@ -8,6 +8,12 @@ import * as z from 'zod'
 /** The export's format, in its `manifest.json`. */
 export const INSTANCE_EXPORT_FORMAT = 'shade-export/1'
 
+/**
+ * What an export holds: the whole instance (`instance`, the admin's download, points 11.1 to 11.6), or its content and
+ * settings without any person (`content`, the console's `export --content`, point 11.12).
+ */
+export type InstanceExportScope = 'instance' | 'content'
+
 /** `POST /api/instance/export/confirm`: signing in again, with the password and a two-factor code or a passkey. */
 export const ConfirmInstanceExportInput = z.strictObject({
   password: z.string().min(1).max(256),
@@ -41,6 +47,8 @@ export interface InstanceExportFile {
 /** The export's `manifest.json`. */
 export interface InstanceExportManifest {
   format: typeof INSTANCE_EXPORT_FORMAT
+  /** What it holds; the import takes only a content export (point 11.12). */
+  scope: InstanceExportScope
   shadeVersion: string
   /** The instance's own address (the admin's), and the site's. */
   address: string | null
