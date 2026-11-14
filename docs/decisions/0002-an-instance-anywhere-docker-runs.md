@@ -339,11 +339,12 @@ is preparation. Several instances stay one client's; one instance never holds se
       `database` means Postgres answers `select 1` within a second; `started` that start-up is done, which covers the
       plugins and the content model; `running` that the container is not stopping. `maintenance` never makes it 503
       (point 16.9). The body names checks and statuses only, never an address or an error's text. The Redis and
-      Postgres answers are kept for 2 seconds (`apps/api/src/bootstrap/readiness.ts`), so a stream of probes costs one
-      round of checks; the rest are read fresh from the container's lifecycle (`bootstrap/lifecycle.ts`). There is no
-      files check: it would write to the storage on every probe. The server listens before start-up and, until
-      start-up is done, answers only the two health checks, and 503 `api.errors.starting` with `Retry-After: 5` to
-      everything else. The admin also asks whether a worker's heartbeat came in (`GET /api/health/worker`).
+      Postgres answers are kept for 2 seconds once start-up is done (`apps/api/src/bootstrap/readiness.ts`), so a
+      stream of probes costs one round of checks; the rest are read fresh from the container's lifecycle
+      (`bootstrap/lifecycle.ts`). There is no files check: it would write to the storage on every probe. The server
+      listens before start-up and, until start-up is done, answers only the two health checks, and 503
+      `api.errors.starting` with `Retry-After: 5` to everything else. The admin also asks whether a worker's heartbeat
+      came in (`GET /api/health/worker`).
     - **15.2 Migrations are checked, not assumed.** `missingMigrations` (`bootstrap/migrations.ts`) compares the image's
       drizzle journal (`<MIGRATIONS_DIR>/meta/_journal.json`) with the `created_at` values in
       `drizzle.__drizzle_migrations`; a missing table means all are missing. Every container that does not migrate

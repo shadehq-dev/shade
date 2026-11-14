@@ -1,0 +1,50 @@
+# Load scripts
+
+Small load tests for k6, run from k6's official Docker image (no install). They measure requests per second and the
+p50, p95 and p99 durations of three hot paths against a running API: the content API, a site page through a plugin's
+read model, and the team's sign-in. They change nothing but sessions, and they never run in CI.
+
+| Script | What it asks | Needs |
+| --- | --- | --- |
+| `content.js` | A page of a collection's published entries, one entry by its slug, and `/site` (`/api/v1/content`) | `TOKEN` (a read or build token), `COLLECTION` (a collection with a public API), `SLUGS` (published entries' slugs, comma-separated) |
+| `site-page.js` | One page by its slug from a read model, such as the website plugin's `/api/v1/content/website/pages/by-slug`; with `SITE_URL`, the built page too | `TOKEN`, `READ_MODEL` (the path), `PAGES` (slugs, comma-separated; an empty one is the home page) |
+| `sign-in.js` | `POST /api/auth/login` | `PASSWORD`, `ACCOUNTS` (accounts `perf-0@shade.test` and on, all with that password; `EMAIL_PREFIX` and `EMAIL_DOMAIN` change the names), `PROXY_SECRET` and `ORIGIN` (below) |
+
+Every script takes `BASE_URL` (the API, `http://host.docker.internal:4341` by default: from inside Docker the host is
+`host.docker.internal`), `VUS` (virtual users, 20) and `DURATION` (`30s`).
+
+## Running one
+
+From `shade/`, with the API running (a test instance is best: `e2e/site-server.ts` starts one with content, the
+plugins of `SHADE_E2E_PLUGINS` and a read token in `e2e/.data/site-token`):
+
+```sh
+docker run --rm -i -v "$PWD/scripts/load:/scripts" \
+  -e BASE_URL=http://host.docker.internal:4341 -e TOKEN="$(cat e2e/.data/site-token)" \
+  -e COLLECTION=website-posts -e SLUGS=bericht-1,bericht-2 -e VUS=20 -e DURATION=30s \
+  grafana/k6:1.3.0 run --quiet /scripts/content.js
+```
+
+In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` before `docker`, or it rewrites `/scripts/content.js` into a Windows
+path. The image's tag is pinned: change it on purpose, not by pulling `latest`.
+
+## Sign-in under load
+
+Sign-in is rate limited per address (10 per quarter hour) and per account (20), `apps/api/src/http/limits.ts`, and its
+password check is scrypt at full cost, a few a second per container by design (`features/team/server/crypto.ts`).
+Without more, a load test measures the 429s. To measure the sign-in itself:
+
+- make `ACCOUNTS` team members with one password on the test instance (`pnpm create-member`, or a seed);
+- start the API with `SHADE_PROXY_SECRET` (32 characters or more) and pass the same as `PROXY_SECRET`: each request then
+  names another client address (`X-Shade-Client-Ip`), as a static host's proxy does;
+- set `ORIGIN` to the API's own address (`SHADE_API_URL`, such as `http://localhost:4341`) when k6 reaches it as
+  `host.docker.internal`: sign-in refuses requests from other origins.
+
+Never point these scripts at a client's instance: they sign in and fill the session table.
+
+## Reading the numbers
+
+The summary has `http_reqs` (requests per second) and, per named request, `http_req_duration` with p50, p95 and p99.
+A run on one developer machine says how the paths compare and whether a change made one faster, not what a server
+will do. The last measurements and what they led to are in the workspace (shade-workspace:
+plans/performance-review-2026-11-14.md).

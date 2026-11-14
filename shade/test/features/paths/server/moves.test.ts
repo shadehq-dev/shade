@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -105,6 +106,8 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg' } })
     await publishEntry(admin(), PAGES, page.id, {})
     expect(await hasPublicAddress(test.db, page.id)).toBe(true)
+    // As if it was somewhere else before: the follow has the page's address to store (it stores only what changed).
+    await test.db.update(tables.publicPaths).set({ path: '/oud' })
     // A follow read the addresses (the page still among them) and is held before it stores them; the page is deleted.
     const held = hold()
     const following = followPublicPaths(contextBeforeQuery(admin(), 'insert', tables.publicPaths, held.wait))
@@ -143,6 +146,24 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     await deleteEntry(admin(), PAGES, page.id)
     expect(await test.db.$count(tables.publicPaths)).toBe(0)
     expect(await hasPublicAddress(test.db, page.id)).toBe(false)
+  })
+
+  // Every publish follows every address: rewriting them all took about 1.5 s of a publish's 5 s with 10,000 addresses,
+  // and left as many dead rows (performance review, 14 November 2026).
+  it('stores only the addresses that changed, leaving the others\' rows as they are', async () => {
+    const rowVersions = async () => new Map((await test.db.execute<{ path: string, xmin: string }>(sql`select path, xmin::text from public_paths`)).map(row => [row.path, row.xmin]))
+    const first = await createEntry(admin(), PAGES, { data: { title: 'Een', slug: 'een' } })
+    await publishEntry(admin(), PAGES, first.id, {})
+    const before = await rowVersions()
+    const second = await createEntry(admin(), PAGES, { data: { title: 'Twee', slug: 'twee' } })
+    await publishEntry(admin(), PAGES, second.id, {})
+    await rename(first.id, 'eerste')
+    const after = await rowVersions()
+    expect([...after.keys()].sort()).toEqual(['/eerste', '/twee'])
+    expect(after.get('/eerste')).not.toBe(before.get('/een'))
+    const twee = after.get('/twee')
+    await publishEntry(admin(), PAGES, first.id, {})
+    expect((await rowVersions()).get('/twee')).toBe(twee)
   })
 
   it('says an entry has no public address for anything that is not an id, wildcards included', async () => {

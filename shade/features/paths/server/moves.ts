@@ -45,7 +45,8 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMov
       if (before === address.path) continue
       moves.push({ collection: address.collection, id: address.id, locale: address.locale, title: address.title, from: before ?? null, to: address.path })
     }
-    const rows = addresses.map(address => ({ key: `${address.id}:${address.locale}`, path: address.path }))
+    // Only what changed is written: the rest are stored as they are, and rewriting them all made every publish slow.
+    const rows = addresses.map(address => ({ key: `${address.id}:${address.locale}`, path: address.path })).filter(row => stored.get(row.key) !== row.path)
     for (let at = 0; at < rows.length; at += 500) {
       await tx.insert(publicPaths).values(rows.slice(at, at + 500))
         .onConflictDoUpdate({ target: publicPaths.key, set: { path: sql`excluded.path`, updatedAt: new Date() } })

@@ -87,4 +87,21 @@ describe('readinessOf', () => {
     await check()
     expect(asked).toHaveBeenCalledTimes(2)
   })
+
+  // A probe during start-up met a Redis not connected yet, and its answer kept the container at 503 for two seconds
+  // after start-up was done (performance review, 14 November 2026: ready at 1.0 s, /health 200 at 2.4 s).
+  it('keeps no outside answer asked during start-up', async () => {
+    const { db, asked } = fakeDb('up')
+    const lifecycle = { ...createLifecycle(), starting: true }
+    let connected = false
+    const redis = { healthy: async () => connected } as unknown as RedisPorts
+    const check = readinessOf({ db, redis, lifecycle }, () => 0)
+    expect((await check()).checks).toMatchObject({ redis: 'down', started: 'down' })
+    connected = true
+    lifecycle.starting = false
+    expect((await check()).ok).toBe(true)
+    // Once started, the answer is kept again.
+    await check()
+    expect(asked).toHaveBeenCalledTimes(2)
+  })
 })

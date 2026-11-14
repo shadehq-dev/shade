@@ -33,10 +33,18 @@ export const LanguageSettings = z.object({
 })
 export type LanguageSettings = z.infer<typeof LanguageSettings>
 
+/**
+ * The zones the runtime already took, so the settings read on most requests don't build an Intl.DateTimeFormat each
+ * time. Only known zones are kept: there are a few hundred, and an unknown one is checked again.
+ */
+const knownZones = new Set<string>()
+
 /** An IANA time zone this runtime knows: `Europe/Amsterdam`. */
 export const TimeZone = z.string().max(64).refine((zone) => {
+  if (knownZones.has(zone)) return true
   try {
     new Intl.DateTimeFormat('en', { timeZone: zone })
+    knownZones.add(zone)
     return true
   } catch {
     return false
