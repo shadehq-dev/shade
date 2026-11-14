@@ -11,38 +11,16 @@
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  createApiToken,
-  createLocalFiles,
-  createPreviewTokens,
-  createVault,
-  followPublicPaths,
-  updateEmailSettings,
-  createUserAuth,
-  updateUserAccountSettings,
-  createTeamMember,
-  noopHooks,
-  publishEntry,
-  createEntry,
-  registerCollectionActions,
-  resetPermissions,
-  SYSTEM_ACTOR_ID,
-  updateMedia,
-  updateSettings,
-  uploadMedia,
-  log, trace,
-  type ServiceContext
-} from '@shadestack/core/services'
-import { builtinCollections, registerCollections } from '@shadestack/core/collections'
-import { createDb, type Database } from '@shadestack/core/db'
+import { followPublicPaths, resetPermissions } from '@shadestack/core/services'
+import { createDb } from '@shadestack/core/db'
 import { copyOfTemplate } from '@shadestack/core/db/testing'
-import * as tables from '@shadestack/core/tables'
 
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys.ts'
-import { installE2ePlugins, packE2ePlugins, registerE2ePlugins, seedE2ePluginSites, type E2ePlugin } from './plugins.ts'
+import { packE2ePlugins, registerE2ePlugins, seedE2ePluginSites } from './plugins.ts'
+import { seedSiteContent, siteSeedContext } from './site-content.ts'
 import { PREVIEW_FILE, SITE_TOKEN_FILE } from './site-paths.ts'
 import { startFakeMollie } from './fake-mollie.ts'
 import { startSiteImages } from './site-images.ts'
@@ -87,103 +65,6 @@ async function prepareDatabase(serverUrl: string): Promise<string> {
   return copyOfTemplate(serverUrl, `${new URL(serverUrl).pathname.slice(1) || 'shade'}_site${nameSuffix()}`, testSlot())
 }
 
-/** The context the seeds run in: an admin, the site's uploads, and the API's own vault. */
-function seedContext(db: Database): ServiceContext {
-  return {
-    db,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site test' },
-    via: 'cli',
-    files: createLocalFiles({ root: uploads, publicBaseUrl: `${apiUrl}/uploads` }),
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
-    log,
-    trace,
-    // The API's own vault, so the email and payment settings it reads are the ones sealed here.
-    vault: createVault(appSecret, 'shade:plugin-settings'),
-    // And its preview tokens, so a plugin's seed makes preview links the API accepts.
-    previews: createPreviewTokens(appSecret)
-  }
-}
-
-/** Seeds the content and returns a read token for the build. */
-async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise<string> {
-  // The built-in content model; the installed plugins' collections join it once the API made their tables.
-  registerCollections(builtinCollections)
-  registerCollectionActions(builtinCollections)
-  const db = createDb(databaseUrl, { max: 1 })
-  const ctx = seedContext(db)
-  try {
-    const password = randomBytes(18).toString('base64url')
-    const admin = await createTeamMember(ctx, { email: 'site@shade.test', name: 'Site Admin', role: 'admin', password })
-    await updateSettings(ctx, {
-      siteName: 'Voorbeeld',
-      siteUrl,
-      languages: { default: 'nl', others: [{ code: 'en', visible: true }] },
-      defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: null },
-      // English pages get their own site name and title template (known issue 3.7).
-      translations: { en: { siteName: 'Example', titleTemplate: '%s · Example' } }
-    })
-    const image = await uploadMedia(ctx, { filename: 'sky.png', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/sky.png`)) })
-    await updateMedia(ctx, image.id, { alt: 'Een blauwe lucht', translations: { en: { alt: 'A blue sky' } } })
-    const picture = { mediaId: image.id }
-    // The default social image: shared links show it (absolute URL in og:image).
-    await updateSettings(ctx, { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: picture } })
-    // A price list (a document in the media library).
-    await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
-
-    // A contact form from the form builder (decision 0010): email set up (to a host that does not exist: submissions
-    // are kept, the notification waits for a retry); the website plugin puts it on the about page.
-    await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
-    const contactForm = await createEntry(ctx, 'forms', { data: {
-      title: 'Contact',
-      fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'E-mail', type: 'email', required: true }, { label: 'Bericht', type: 'textarea', required: true }],
-      submitLabel: 'Verstuur',
-      successMessage: 'Bedankt, we antwoorden snel.',
-      consent: 'Ik ga akkoord met de privacyverklaring.',
-      notify: 'info@voorbeeld.test'
-    } })
-    await publishEntry(ctx, 'forms', contactForm.id, {})
-    // A trusted plugin's server package (decision 0007), switched on: the site build fetches its site part from the
-    // API and compiles it with the site (roadmap 15.3).
-    const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
-    await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
-    await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
-    // Core's test-consent fixture (one consent category, so the site shows its banner) and a plugin repository's own
-    // package (SHADE_E2E_PLUGINS), installed and switched on; their content is seeded once the API runs (plugins.ts).
-    await installE2ePlugins(db, plugins, { enabled: true })
-    // A form from the form builder, for the website's /aanmelden.
-    const signUpForm = await createEntry(ctx, 'forms', { data: {
-      title: 'Aanmelden open dag',
-      fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'Aantal personen', type: 'number', required: true }, { label: 'Dag', type: 'select', required: false, options: 'Zaterdag\nZondag' }],
-      submitLabel: 'Aanmelden',
-      successMessage: 'Je bent aangemeld.',
-      notify: ''
-    } })
-    await publishEntry(ctx, 'forms', signUpForm.id, {})
-    // User accounts on, with one confirmed visitor (a generated password, like the admin's).
-    await updateUserAccountSettings(ctx, { enabled: true })
-    const visitorPassword = randomBytes(12).toString('base64url')
-    const userAuth = await createUserAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: async () => siteUrl, sendMail: async () => {} })
-    await userAuth.api.signUpEmail({ body: { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword } })
-    await db.update(tables.users).set({ emailVerified: true })
-
-    mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
-    // Test-only data for the site tests: a generated admin login of this throwaway database (the website plugin's
-    // seed adds the home page's canvas link).
-    writeFileSync(PREVIEW_FILE, JSON.stringify({
-      api: apiUrl,
-      admin: { email: admin.email, password },
-      visitor: { email: 'ann@voorbeeld.test', password: visitorPassword }
-    }))
-    const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', kind: 'build' })
-    // For trying a site image against this throwaway instance by hand (e2e/.data is never committed).
-    writeFileSync(SITE_TOKEN_FILE, raw)
-    return raw
-  } finally {
-    await db.$client.end()
-  }
-}
-
 async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
   const until = Date.now() + timeoutMs
   while (Date.now() < until) {
@@ -203,7 +84,15 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })
   const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/test/testing/fixtures/plugins/test-consent`])
-  const token = await seed(databaseUrl, plugins)
+  const instance = { apiUrl, siteUrl, appSecret, uploads }
+  const content = await seedSiteContent(databaseUrl, plugins, instance)
+  const { token } = content
+  mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
+  // Test-only data for the site tests: a generated admin login of this throwaway database (the website plugin's
+  // seed adds the home page's canvas link).
+  writeFileSync(PREVIEW_FILE, JSON.stringify({ api: apiUrl, admin: content.admin, visitor: content.visitor }))
+  // For trying a site image against this throwaway instance by hand (e2e/.data is never committed).
+  writeFileSync(SITE_TOKEN_FILE, token)
   await startFakeMollie(molliePort)
 
   const startApi = (overrides: NodeJS.ProcessEnv = {}) => {
@@ -240,10 +129,10 @@ async function main(): Promise<void> {
   await registerE2ePlugins(plugins)
   const db = createDb(databaseUrl, { max: 1 })
   try {
-    await seedE2ePluginSites(seedContext(db), plugins)
+    await seedE2ePluginSites(siteSeedContext(db, instance), plugins)
     // The site's addresses as publishing in the admin leaves them (plugins may count only these): the seeds publish
     // through the collection services in this process, where no plugin hears it.
-    await followPublicPaths(seedContext(db))
+    await followPublicPaths(siteSeedContext(db, instance))
   } finally {
     await db.$client.end()
   }

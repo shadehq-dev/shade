@@ -33,6 +33,7 @@ import * as releases from '../http/controllers/releases.ts'
 import * as reviews from '../http/controllers/reviews.ts'
 import * as roles from '../http/controllers/roles.ts'
 import * as schedules from '../http/controllers/schedules.ts'
+import * as search from '../http/controllers/search.ts'
 import * as services from '../http/controllers/services.ts'
 import * as settings from '../http/controllers/settings.ts'
 import * as team from '../http/controllers/team.ts'
@@ -125,6 +126,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // Maintenance mode (decision 0002 point 16): the banner and Settings read it; only an admin switches it, never with a token.
   personal.get('/maintenance', settings.maintenance)
     .put('/maintenance', settings.switchMaintenance)
+
+  // Building the search index again (decision 0005 point 12.4): its button and progress in Settings, admins only.
+  api.group({ prefix: '/search', middleware: [featureOn('search')] }, group => group
+    .get('/rebuild', search.rebuildStatus)
+    .post('/rebuild', search.rebuild))
 
   // Scheduled publishing (decision 0012).
   api.get('/schedules', schedules.index)
@@ -368,7 +374,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
   // Dashboard layouts (decision 0009 point 22): the signed-in team member's own, and the instance default.
-  api.get('/dashboard/layout', dashboard.show)
+  api.get('/dashboard/edited-lately', dashboard.editedLately)
+    .get('/dashboard/layout', dashboard.show)
     .put('/dashboard/layout', dashboard.update)
     .delete('/dashboard/layout', dashboard.reset)
 

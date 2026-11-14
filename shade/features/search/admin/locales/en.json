@@ -1,0 +1,13 @@
+{
+  "search": {
+    "rebuild": {
+      "title": "Search index",
+      "description": "Search keeps its index up to date by itself. Build it again when search misses entries, for example after restoring a database.",
+      "start": "Rebuild the search index",
+      "rebuilding": "Rebuilding…",
+      "indexed": "No entries indexed yet. | 1 entry indexed. | {count} entries indexed.",
+      "done": "The search index is rebuilt",
+      "failed": "Could not rebuild the search index"
+    }
+  }
+}

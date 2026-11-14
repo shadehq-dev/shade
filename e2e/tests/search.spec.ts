@@ -1,4 +1,5 @@
 import { expect, test } from '../test.ts'
+import { expectAccessible } from '../a11y.ts'
 
 /*
  * Full-text search (decision 0005 point 12): the admin's lists search the index, with word endings and ranking, drafts included;
@@ -36,4 +37,32 @@ test('searches a collection\'s list by word and finds a draft, and the site\'s s
   // Too long a query is refused, and so is a request without a token.
   expect((await search('x'.repeat(201))).status()).toBe(422)
   expect((await page.request.get(`/api/v1/content/search?q=${word}`, { headers: { authorization: 'Bearer nope' } })).status()).toBe(401)
+})
+
+/*
+ * Building the index again from Settings (decision 0005 point 12.4): an admin's button queues a build of every collection,
+ * the card says "Rebuilding…" with how many entries it indexed, and says so when it is done. Audited.
+ */
+test('rebuilds the search index from Settings, showing its progress until it is done', async ({ page }) => {
+  await page.goto('/settings#search-index')
+  const card = page.getByTestId('search-rebuild')
+  await expect(card).toContainText('Search index')
+  await expectAccessible(page)
+  await card.getByRole('button', { name: 'Rebuild the search index' }).click()
+  await expect(card.getByRole('status')).toContainText(/Rebuilding… (No entries indexed yet|1 entry indexed|\d+ entries indexed)\./)
+  await expect(page.getByText('The search index is rebuilt').first()).toBeVisible({ timeout: 30_000 })
+  await expect(card.getByRole('status')).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Rebuild the search index' })).toBeEnabled()
+  const audit = await (await page.request.get('/api/audit?action=search.rebuild')).json() as { items: { action: string, summary: string }[] }
+  expect(audit.items[0]).toMatchObject({ action: 'search.rebuild', summary: 'Rebuilt the search index' })
+  // Off with the feature: the card goes, its routes answer 404.
+  try {
+    expect((await page.request.put('/api/settings/features/search', { data: { enabled: false } })).ok()).toBe(true)
+    expect((await page.request.post('/api/search/rebuild')).status()).toBe(404)
+    await page.goto('/settings')
+    await expect(page.getByTestId('feature-switches')).toBeVisible()
+    await expect(page.getByTestId('search-rebuild')).toHaveCount(0)
+  } finally {
+    await page.request.put('/api/settings/features/search', { data: { enabled: true } })
+  }
 })

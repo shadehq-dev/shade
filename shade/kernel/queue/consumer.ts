@@ -18,6 +18,8 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
  * - A job that meets an outside service's open breaker (decision 0019 point 13.8) is put back until the breaker's next
  *   try without counting a try (`postpone`), and its queue's `giveUp` does not run. After `QUEUE_POSTPONE_MAX_MS` of
  *   that, its tries count again, so a host gone for good still ends in `giveUp`.
+ * - Stopping (decision 0002 point 15.3) stops claiming and waits `stopWaitMs` for the jobs under way; a job not done by
+ *   then has its signal aborted and is given back to its queue at once (`release`), its try not counted.
  * - A job claimed and never acked (its worker died) comes back after `QUEUE_VISIBILITY_MS`, so handlers are
  *   idempotent: the queue gives a job at least once. That claim counts as a try: a job claimed again past its last try
  *   (its handler stopped the worker each time) is given up without running.
@@ -31,6 +33,8 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
 export const QUEUE_VISIBILITY_MS = 60_000
 /** How often each queue is claimed from when nothing wakes it. */
 export const QUEUE_POLL_MS = 5_000
+/** How long `stop` waits for the jobs under way before giving them back, unless the options say otherwise. */
+export const QUEUE_STOP_WAIT_MS = 25_000
 /** How long a job waits out open breakers without counting tries (decision 0019 point 13.8): a day. */
 export const QUEUE_POSTPONE_MAX_MS = 24 * 60 * 60_000
 
@@ -68,6 +72,8 @@ export interface QueueConsumerOptions {
   /** The jitter of a retry's wait (`retryDelay`): `Math.random` in production; injected in tests. */
   random?: () => number
   pollMs?: number
+  /** How long `stop` waits for the jobs under way before it gives them back (the shutdown's deadline less a margin). */
+  stopWaitMs?: number
   /** After a job is done (delivered, or given up), with how it ended: the outbox marks it finished. */
   onSettled?: (job: QueuedJob, outcome: { gaveUp: boolean, attempts: number, error?: unknown }) => Promise<void>
   /** What went wrong outside a handler (claiming, acking, `giveUp`), for the error log. */
@@ -85,9 +91,16 @@ export const retryDelay = (backoffMs: number, attempt: number, random: () => num
 const CONSUMED = new Set<string>()
 const jobsTotal = metrics.counter({
   name: 'shade_queue_jobs_total',
-  help: 'Queued jobs by queue and how a try ended: done, retried (back in the queue), postponed (an open breaker, not counted) or gave_up (out of tries).',
-  labels: { queue: CONSUMED, outcome: ['done', 'retried', 'postponed', 'gave_up'] }
+  help: 'Queued jobs by queue and how a try ended: done, retried (back in the queue), postponed (an open breaker, not counted), gave_up (out of tries) or released (given back at a stop, not counted).',
+  labels: { queue: CONSUMED, outcome: ['done', 'retried', 'postponed', 'gave_up', 'released'] }
 })
+
+/** Why a try ended when its worker stopped: the job goes back to its queue, the try not counted. */
+class QueueStopped extends Error {
+  constructor() {
+    super('Its worker stopped before it was done')
+  }
+}
 
 /** Runs queued jobs (the plugin platform design §4.6). */
 export class QueueConsumer {
@@ -96,6 +109,8 @@ export class QueueConsumer {
   readonly #random: () => number
   readonly #queues = new Map<string, { queue: ConsumedQueue, running: Set<Promise<void>>, timer: unknown, retries: Set<unknown>, claiming: boolean, again: boolean }>()
   #stopped = false
+  /** Aborted when `stop` stops waiting: the tries under way end and their jobs go back. */
+  readonly #stopping = new AbortController()
 
   constructor(options: QueueConsumerOptions) {
     this.#options = options
@@ -118,16 +133,30 @@ export class QueueConsumer {
     for (const name of this.#queues.keys()) void this.#claim(name)
   }
 
-  /** Stops claiming and waits for the jobs in progress (each within its timeout). */
+  /**
+   * Stops claiming and waits `stopWaitMs` for the jobs in progress (each within its timeout); those not done by then
+   * have their signal aborted and go back to their queue at once, the try not counted (decision 0002 point 15.3).
+   */
   async stop(): Promise<void> {
     this.#stopped = true
     for (const state of this.#queues.values()) {
       this.#clock.clearTimeout(state.timer)
       for (const timer of state.retries) this.#clock.clearTimeout(timer)
     }
-    while ([...this.#queues.values()].some(state => state.running.size)) {
-      await Promise.allSettled([...this.#queues.values()].flatMap(state => [...state.running]))
+    const running = () => [...this.#queues.values()].flatMap(state => [...state.running])
+    if (running().length) {
+      let timer: unknown
+      const waited = new Promise<void>((resolve) => {
+        timer = this.#clock.setTimeout(resolve, this.#options.stopWaitMs ?? QUEUE_STOP_WAIT_MS)
+      })
+      await Promise.race([(async () => {
+        while (running().length) await Promise.allSettled(running())
+      })(), waited])
+      this.#clock.clearTimeout(timer)
     }
+    // Also gives back at once a job a claim under way still hands out.
+    this.#stopping.abort(new QueueStopped())
+    while (running().length) await Promise.allSettled(running())
   }
 
   async #claim(name: string): Promise<void> {
@@ -177,6 +206,12 @@ export class QueueConsumer {
     // run again but given up.
     const failure = job.attempt > queue.retries + 1 ? { error: new Error('It stopped its worker on its last try') } : await this.#try(queue, job)
     try {
+      if (failure?.error instanceof QueueStopped) {
+        // Its worker stops (decision 0002 point 15.3): back to the queue at once for another worker, the try not counted.
+        await this.#options.queue.release(queue.name, job)
+        jobsTotal.inc({ queue: queue.name, outcome: 'released' })
+        return
+      }
       let gaveUp = false
       const open = failure === null ? null : openBreakerIn(failure.error)
       const now = this.#clock.now()
@@ -237,16 +272,28 @@ export class QueueConsumer {
         reject(error)
       }, queue.timeoutMs)
     })
+    // The worker stopping: the signal aborts and the try ends at once, whatever the handler does.
+    const stopping = this.#stopping.signal
+    let onStop = () => {}
+    const stopped = new Promise<never>((_, reject) => {
+      onStop = () => {
+        controller.abort(stopping.reason)
+        reject(stopping.reason)
+      }
+      if (stopping.aborted) onStop()
+      else stopping.addEventListener('abort', onStop, { once: true })
+    })
     const running = Promise.resolve().then(() => queue.handle(job, controller.signal))
-    // A handler that fails after its time is up has already counted as failed.
+    // A handler that fails after its time is up, or after the stop, has already counted as failed.
     running.catch(() => {})
     try {
-      await Promise.race([running, timeout])
+      await Promise.race([running, timeout, stopped])
       return null
     } catch (error) {
       return { error }
     } finally {
       this.#clock.clearTimeout(timer)
+      stopping.removeEventListener('abort', onStop)
     }
   }
 }

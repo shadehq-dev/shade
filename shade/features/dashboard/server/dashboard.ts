@@ -1,32 +1,22 @@
 import { eq, isNull } from 'drizzle-orm'
-import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
-import { forbidden, fromZodError, INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts'
-import { assertCan, assertInPerson } from '../../../kernel/permissions.ts'
+import { fromZodError, INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { settingsSchema } from '../../plugin-manager/server/index.ts'
 import { DashboardScope, SaveDashboardLayoutInput, type DashboardLayoutView, type DashboardModule } from '../shared/dashboard.ts'
 import { dashboardLayouts } from './dashboard.sql.ts'
+import { memberOf } from './member.ts'
 
 /*
  * Dashboard layouts (decision 0009 point 22). Every team member has a layout of their own on top of the instance default that
  * admins set; without either, the admin builds the built-in default from the modules it knows. Modules are named by
  * id only: one whose plugin is off, removed, or that the viewer may not see is left out when it renders, and kept.
  */
-
-/** The team member behind the call. FORBIDDEN for tokens, plugins, services and the system: a layout is a person's. */
-function memberOf(ctx: ServiceContext): string {
-  assertInPerson(ctx.actor)
-  const id = teamMemberIdOf(ctx)
-  if (!id || ctx.actor.readOnly || ctx.actor.build || ctx.actor.grants) {
-    throw forbidden({ key: 'dashboard.errors.membersOnly' }, 'Only a signed-in team member has a dashboard')
-  }
-  return id
-}
 
 const ownedBy = (ownerId: string | null) => ownerId === null ? isNull(dashboardLayouts.ownerId) : eq(dashboardLayouts.ownerId, ownerId)
 

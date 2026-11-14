@@ -20,11 +20,20 @@ instance default that admins set and a layout of each team member on top of it.
   that are not installed are kept as they are. A save locks `dashboard:<owner or default>` first, so two first saves
   at once take turns and the second replaces the first. Audited as `dashboard.update` and `dashboard.reset`, target type
   `dashboard`, target id the member's id or `default`.
-- API: `GET`, `PUT` and `DELETE /api/dashboard/layout` (`?scope=own|default` on delete),
-  `apps/api/src/http/controllers/dashboard.ts`.
+- Core's module "Edited lately" (`core:edited-lately`, decision 0009 point 22.1): `server/edited-lately.ts`,
+  `editedLately` (a team member's only), on the entries' `recentEntries` (`features/entries/server/recent.ts`: the ten
+  entries changed last across the collections the viewer may read, never one in the trash, the title only), as
+  `EditedEntry`; its component is `apps/admin/app/components/dashboard/DashboardEditedLately.vue`, registered in
+  `useDashboardModules` (in the default layout).
+- API: `GET`, `PUT` and `DELETE /api/dashboard/layout` (`?scope=own|default` on delete) and
+  `GET /api/dashboard/edited-lately`, `apps/api/src/http/controllers/dashboard.ts`.
 
 ## Tests
 
 - `shade/test/features/dashboard/server/dashboard.test.ts` (Postgres): the built-in layout, own and default layouts,
   permissions, fallbacks and reset, other members' layouts, the limit of 24 modules, module ids, settings of core and
   plugin modules, and who may call at all.
+- `shade/test/features/dashboard/server/edited-lately.test.ts` (Postgres): the ten entries changed last, everyone's,
+  newest first, with who and when; none in the trash; only readable collections; tokens refused.
+- `e2e/tests/dashboard.spec.ts`: the layouts, customizing, core's modules ("Edited lately" in the built-in layout, linked,
+  without the trash).

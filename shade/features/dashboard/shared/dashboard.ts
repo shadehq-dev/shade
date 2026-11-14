@@ -39,3 +39,17 @@ export interface DashboardLayoutView {
   /** Whether the instance has a default layout stored. */
   hasDefault: boolean
 }
+
+/** How many entries core's module "Edited lately" shows (decision 0009 point 22.1). */
+export const EDITED_LATELY_COUNT = 10
+
+/** One entry in core's module "Edited lately": its title, and who changed it last and when. */
+export interface EditedEntry {
+  collection: string
+  id: string
+  /** Null when the collection has no title field or the entry no title. */
+  title: string | null
+  updatedAt: string
+  /** Null when nobody is known (the system, or a team member since removed). */
+  updatedBy: { id: string, name: string } | null
+}

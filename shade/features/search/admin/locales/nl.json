@@ -1,0 +1,13 @@
+{
+  "search": {
+    "rebuild": {
+      "title": "Zoekindex",
+      "description": "Zoeken houdt zijn index zelf bij. Bouw hem opnieuw op als zoeken items mist, bijvoorbeeld na het terugzetten van een database.",
+      "start": "Zoekindex opnieuw opbouwen",
+      "rebuilding": "Bezig met opbouwen…",
+      "indexed": "Nog geen items geïndexeerd. | 1 item geïndexeerd. | {count} items geïndexeerd.",
+      "done": "De zoekindex is opnieuw opgebouwd",
+      "failed": "Kon de zoekindex niet opnieuw opbouwen"
+    }
+  }
+}

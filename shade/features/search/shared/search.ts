@@ -45,3 +45,11 @@ export interface SearchResult {
   /** Pass it as `cursor` for the next page; null on the last. */
   next: string | null
 }
+
+/** How a build of the search index from Settings is going (decision 0005 point 12.4). */
+export interface SearchRebuildStatus {
+  /** Whether any collection's build is still queued or running. */
+  rebuilding: boolean
+  /** Entries indexed since the oldest build under way began; 0 when none is. */
+  indexed: number
+}

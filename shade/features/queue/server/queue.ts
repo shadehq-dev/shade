@@ -188,6 +188,13 @@ export async function jobUnfinished(tx: DbOrTx, queue: { name: string }, key: st
   return !!row
 }
 
+/** The data of `queue`'s jobs not finished yet (waiting or running), oldest first: what a screen shows of work under way. */
+export async function unfinishedJobs<T>(tx: DbOrTx, queue: QueueDefinition<T>): Promise<T[]> {
+  const rows = await tx.select({ payload: queueOutbox.payload }).from(queueOutbox)
+    .where(and(eq(queueOutbox.queue, queue.name), isNull(queueOutbox.finishedAt))).orderBy(queueOutbox.createdAt)
+  return rows.map(row => row.payload as T)
+}
+
 /** Wakes the worker's relay after a commit that wrote jobs; without Redis, its 5-second look finds them. */
 export function announceJobs(ctx: Pick<ServiceContext, 'messages'>): void {
   announce(ctx, 'queue', 'outbox')
