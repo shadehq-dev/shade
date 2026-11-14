@@ -273,6 +273,15 @@ export interface ShadePlugin<N extends string = string> {
    */
   onUninstall?: (ctx: ServiceContext) => Promise<void>
   /**
+   * Seals the plugin's own sealed values again when the operator rotates APP_SECRET (`rotate-secrets`, decision 0003
+   * point 12); trusted plugins only. For what it keeps in its own tables with `ctx.vault.seal`: `ctx.vault.isCurrent(value)`
+   * says whether a value is sealed with the current key, and `ctx.vault.reseal(value)` gives it sealed with that key (the
+   * same string when it already is). Runs as the plugin, whether it is on or off, and again on every run of the
+   * command, so it must leave current values alone. Resolves to how many values it sealed again. Its settings marked
+   * secret are core's to seal again.
+   */
+  onSecretsRotated?: (ctx: ServiceContext) => Promise<number>
+  /**
    * Checks before the plugin is switched off (decision 0007): open business it knows about. `block` stops the
    * switch (bookings in the next 24 hours), `warn` is shown in the impact report (unpaid orders).
    */
@@ -457,7 +466,7 @@ export function routeLiveProblems(route: { method: string, auth?: unknown, answe
 
 /** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
 export const CORE_PARTS: readonly string[] = [
-  'name', 'version', 'description', 'shade', 'requires', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'guards',
+  'name', 'version', 'description', 'shade', 'requires', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'onSecretsRotated', 'guards',
   'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'processes', 'threadTasks', 'allowedSources', 'health'
 ]
 

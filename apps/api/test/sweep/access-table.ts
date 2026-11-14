@@ -101,6 +101,7 @@ GET /api/forms/submission-forms                                    401       401
 GET /api/forms/submissions/unread-count                            401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/frontends                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/health/backups                                            401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/health/secrets                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/health/worker                                             401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/instance/export/factors                                   401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/languages                                                 401       401  200    403    401  401   401  401       401         401 401       403        200

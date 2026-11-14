@@ -145,14 +145,15 @@ What changed against the old records:
    sign-in on confirming (`autoSignInAfterVerification: false`), a reset that confirms (`onPasswordReset`) and ends
    every session (`revokeSessionsOnPasswordReset`), and Better Auth's reset redirect `GET /reset-password/:token`
    refused (`hooks.before`, which only throws).
-5. **Better Auth never decides permissions, and only three files import it.** Its admin, organisation, API key and
+5. **Better Auth never decides permissions, and only three files import it** (and one test). Its admin, organisation, API key and
    access-control plugins are not used for permissions.
 
    | File | Imports |
    | --- | --- |
-   | `shade/features/team/server/auth.ts` | `better-auth` (`betterAuth`; the types `Auth`, `BetterAuthOptions` and `BetterAuthPlugin`, which name the team's auth for its published declarations, [0020](0020-releases-licence-and-names.md) point 1), `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `@better-auth/passkey` |
+   | `shade/features/team/server/auth.ts` | `better-auth` (`betterAuth`; the types `Auth`, `BetterAuthOptions` and `BetterAuthPlugin`, which name the team's auth for its published declarations, [0020](0020-releases-licence-and-names.md) point 1), `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `better-auth/crypto` (`symmetricDecrypt`, `symmetricEncrypt` and the type `SecretConfig`, to encrypt two-factor secrets again when `APP_SECRET` is rotated, [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 12), `@better-auth/passkey` |
    | `shade/features/users/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`, to refuse the reset redirect; `isAPIError`), `better-auth/crypto` (`verifyJWT`, to read a confirmation link's token) |
    | `shade/features/team/admin/composables/usePasskeys.ts` | `better-auth/client`, `@better-auth/passkey/client` (the WebAuthn ceremonies run in the browser) |
+   | `shade/test/features/team/server/secrets-rotation.test.ts` | `better-auth/crypto` (`symmetricDecrypt`, `symmetricEncrypt`): a test, writing two-factor values as Better Auth did before versioned secrets and reading them back |
 
    The test lists each import by module and name and fails on any other import anywhere in `shade/`, `apps/`,
    `packages/`, `e2e/` and `scripts/` (imports, re-exports, `import()`, `require()` and type imports, in TypeScript,

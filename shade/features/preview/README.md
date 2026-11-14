@@ -15,8 +15,10 @@ are the website plugin's (`server/preview.ts`, `server/read.ts`); core keeps onl
   - Format: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(key, first part))`; payload
     `{ plugin, subject, versionId, locale?, exp }` (`shared/preview.ts`, `PreviewTokenPayload`). `exp` is seconds,
     10 minutes after signing (`PREVIEW_TOKEN_TTL_SECONDS`). The secret is the instance's `APP_SECRET`, passed in
-    (`createPreviewTokens(secret)`, the API makes the port at start: `ctx.previews`), at least 32 characters. The key
-    is derived from it for this purpose only (HKDF, `shade:preview-tokens`, as `kernel/vault.ts` derives its own).
+    (`createPreviewTokens(secret, previous)`, the API makes the port at start: `ctx.previews`), at least 32 characters.
+    The key is derived from it for this purpose only (HKDF, `shade:preview-tokens`, as `kernel/vault.ts` derives its
+    own). `previous` is `APP_SECRET_PREVIOUS` (decision 0003 point 12): tokens signed with one of them are still read
+    while `APP_SECRET` is rotated; new ones are signed with `APP_SECRET` only.
   - `verifyPreviewToken` never throws: malformed, a bad signature (compared in constant time), a payload that fails the
     schema or an expired `exp` give `null`.
 - Issuer rule: `createPreviewToken(ctx, claims)` needs `content.read` and signs for the plugin the context was made

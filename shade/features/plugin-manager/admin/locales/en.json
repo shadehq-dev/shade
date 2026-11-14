@@ -551,6 +551,13 @@
       "errors": {
         "notOpen": "SHADE is calling that service again already"
       }
+    },
+    "secretsRotation": {
+      "title": "APP_SECRET is being changed: the previous one is still set",
+      "left": "1 stored secret is still sealed with the previous APP_SECRET. | {count} stored secrets are still sealed with the previous APP_SECRET.",
+      "noneLeft": "Every stored secret is sealed with the new APP_SECRET. Ask whoever runs this instance to remove the previous one.",
+      "notFinished": "Every stored secret SHADE counts is sealed with the new APP_SECRET, but rotate-secrets has not finished with it yet, for the plugins' own secrets too. Ask whoever runs this instance to run it.",
+      "technical": "Whoever runs this instance runs node console/rotate-secrets.mjs, then removes APP_SECRET_PREVIOUS from the environment and restarts the containers. Changing APP_SECRET signed everyone out once."
     }
   }
 }

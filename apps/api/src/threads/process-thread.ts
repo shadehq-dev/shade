@@ -140,7 +140,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     const found = plugin?.processes?.find(candidate => candidate.name === data.process)
     if (!found) throw new Error(`The ${data.plugin} plugin has no process named ${data.process}`)
 
-    const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
+    const vault = createVault(config.APP_SECRET, 'shade:plugin-settings', config.APP_SECRET_PREVIOUS)
     let files: ServiceContext['files'] | undefined
     const system: ServiceContext = {
       db,
@@ -165,7 +165,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       ...(config.MOLLIE_API_URL ? { providerUrls: { mollie: config.MOLLIE_API_URL } } : {}),
       internalSmtp: config.SHADE_SMTP_ALLOW_INTERNAL,
       trustedPluginKeys: config.trustedPluginKeys,
-      previews: createPreviewTokens(config.APP_SECRET),
+      previews: createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS),
       get leases() {
         return redisPorts().leases
       },

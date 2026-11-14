@@ -93,6 +93,17 @@ const Env = z.object({
   /** Signs sessions and preview tokens. Long, random, stable. */
   APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
   /**
+   * The APP_SECRETs before the current one, newest first, comma-separated, while it is rotated (decision 0003 point 12):
+   * they only open and verify what they sealed and signed; nothing new is sealed or signed with them. Removed once
+   * `rotate-secrets` sealed everything again with APP_SECRET.
+   */
+  APP_SECRET_PREVIOUS: z.string().default('').transform((value, context) => {
+    const secrets = value.split(',').map(secret => secret.trim()).filter(Boolean)
+    // The secrets are never repeated.
+    if (secrets.some(secret => secret.length < 32)) context.addIssue({ code: 'custom', message: 'Each secret in APP_SECRET_PREVIOUS must be at least 32 characters', params: { key: 'api.errors.appSecretPrevious' } })
+    return secrets
+  }),
+  /**
    * How many passwords this process hashes at once (sign-ins, password changes); the rest wait their turn. Each takes
    * about 128 MiB: without a limit a burst of sign-ins runs out of memory and they fail.
    */
@@ -308,6 +319,9 @@ const Env = z.object({
   /** Whether the admin container takes a backup before it applies a new image's migrations (decision 0003 point 9.5). */
   SHADE_BACKUP_BEFORE_MIGRATE: bool.default(true)
 }).superRefine((value, context) => {
+  if (value.APP_SECRET_PREVIOUS.includes(value.APP_SECRET)) {
+    context.addIssue({ code: 'custom', path: ['APP_SECRET_PREVIOUS'], message: 'APP_SECRET_PREVIOUS holds APP_SECRET itself: list only the secrets before it', params: { key: 'api.errors.appSecretPreviousCurrent' } })
+  }
   if (!value.SHADE_SERVICES_URL !== !value.SHADE_SERVICES_TOKEN) {
     context.addIssue({ code: 'custom', path: [value.SHADE_SERVICES_URL ? 'SHADE_SERVICES_TOKEN' : 'SHADE_SERVICES_URL'], message: 'SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
   }

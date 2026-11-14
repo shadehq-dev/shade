@@ -25,7 +25,8 @@
  *
  * `handover` downloads the latest backup that opens (its parts and manifest, byte for byte, each checked against the manifest's
  * size and hash on the way) into a new or empty folder, with a README on how to restore it. It prints where the key is and never
- * its value, nor APP_SECRET's, unless `--show-secrets` is given: hand the key over apart from the folder.
+ * its value, nor APP_SECRET's (nor APP_SECRET_PREVIOUS's, when set), unless `--show-secrets` is given: hand the key over
+ * apart from the folder.
  *
  * When the backup recorded S3 media keys (STORAGE_DRIVER=s3), `restore` also lists the recorded keys the media bucket lacks now:
  * a read-only look at the bucket, nothing in it is written or deleted.
@@ -68,8 +69,11 @@ export interface RestoreDeps {
   extractMedia: (stream: AsyncIterable<Uint8Array>) => Promise<void>
   /** The instance's media bucket (STORAGE_DRIVER=s3), to look for the recorded keys that are missing; null with local media. Only listed, never written. */
   mediaBucket: { list: (prefix: string) => Promise<{ key: string }[]> } | null
-  /** What a leaving client needs besides the folder; printed only with `--show-secrets`. */
-  secrets: { backupKey: string, appSecret: string }
+  /**
+   * What a leaving client needs besides the folder; printed only with `--show-secrets`. `appSecretPrevious` is
+   * APP_SECRET_PREVIOUS when set (decision 0003 point 12): backups taken before the last rotation need it.
+   */
+  secrets: { backupKey: string, appSecret: string, appSecretPrevious?: string }
   /** Whether a worker wrote its heartbeat in the last two minutes (the instance runs); null when Redis cannot be asked. */
   workerRunning: () => Promise<boolean | null>
   /** Switches maintenance mode on in the restored database, as the system (decision 0002 point 16.5). */
@@ -323,6 +327,10 @@ async function handover(folder: string, showSecrets: boolean, deps: RestoreDeps 
     out('')
     out(`SHADE_BACKUP_KEY=${deps.secrets.backupKey}`)
     out(`APP_SECRET=${deps.secrets.appSecret}`)
+    if (deps.secrets.appSecretPrevious) {
+      out(`APP_SECRET_PREVIOUS=${deps.secrets.appSecretPrevious}`)
+      out('APP_SECRET_PREVIOUS opens what backups taken before APP_SECRET was last changed hold: set it beside APP_SECRET when restoring one, then run node console/rotate-secrets.mjs.')
+    }
   }
   return 0
 }
@@ -416,7 +424,11 @@ export async function main(argv: string[]): Promise<number> {
           publicBaseUrl: config.storageBaseUrl
         })
       : null,
-    secrets: { backupKey: source ? Buffer.from(source.key).toString('base64') : key, appSecret: config.APP_SECRET },
+    secrets: {
+      backupKey: source ? Buffer.from(source.key).toString('base64') : key,
+      appSecret: config.APP_SECRET,
+      ...(config.APP_SECRET_PREVIOUS.length ? { appSecretPrevious: config.APP_SECRET_PREVIOUS.join(',') } : {})
+    },
     workerRunning: async () => {
       const redis = createRedisPorts(config.REDIS_URL, { name: 'shade-restore' })
       try {

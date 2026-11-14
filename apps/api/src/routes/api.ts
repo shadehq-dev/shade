@@ -414,6 +414,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/health/worker', health.backgroundWork)
   // When the last good backup and restore rehearsal were (decision 0003 point 9.8): admins.
   api.get('/health/backups', health.backups)
+  // Whether APP_SECRET is being rotated and what is left to seal again (decision 0003 point 12): admins.
+  api.get('/health/secrets', health.secrets)
   // The Backups card on Settings: status, the runs, and the cron and retention an admin sets (decision 0003 point 9).
   api.get('/backups', backups.show)
     .patch('/backups', backups.update)

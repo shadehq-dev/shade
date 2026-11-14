@@ -33,6 +33,18 @@ describe('preview tokens', () => {
     expect(() => signPreviewToken('short', { plugin: 'pages-probe', subject: PAGE, versionId: VERSION })).toThrow()
   })
 
+  it('reads a token signed with a previous secret while APP_SECRET is rotated, and signs only with the current one (decision 0003 point 12)', () => {
+    const OLD = `${SECRET}-before`
+    const { token } = createPreviewTokens(OLD).sign({ plugin: 'pages-probe', subject: PAGE, versionId: VERSION }, now)
+    const rotated = createPreviewTokens(SECRET, [OLD])
+    expect(rotated.verify(token, now)).toMatchObject({ plugin: 'pages-probe', subject: PAGE })
+    expect(createPreviewTokens(SECRET).verify(token, now)).toBeNull()
+    const fresh = rotated.sign({ plugin: 'pages-probe', subject: PAGE, versionId: VERSION }, now).token
+    expect(createPreviewTokens(OLD).verify(fresh, now)).toBeNull()
+    expect(createPreviewTokens(SECRET).verify(fresh, now)).not.toBeNull()
+    expect(() => createPreviewTokens(SECRET, ['short'])).toThrow()
+  })
+
   it('signs with a key of their own derived from the secret, never with the secret as is (security review S12)', () => {
     const { token } = signPreviewToken(SECRET, { plugin: 'pages-probe', subject: PAGE, versionId: VERSION }, now)
     const [body, signature] = token.split('.')
