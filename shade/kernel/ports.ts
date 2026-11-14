@@ -327,10 +327,11 @@ export interface WorkQueue {
    */
   postpone(queue: string, job: QueuedJob, delayMs: number): Promise<void>
   /**
-   * Back in the queue at once with the same attempt (decision 0002 point 15.3): its worker stopped before the job was
-   * done, so the try did not count.
+   * Back in the queue with the same attempt, at once or after `delayMs`: its worker stopped before the job was done
+   * (decision 0002 point 15.3), or its handler left it to another container (decision 0002 point 6.1), so the try did
+   * not count.
    */
-  release(queue: string, job: QueuedJob): Promise<void>
+  release(queue: string, job: QueuedJob, delayMs?: number): Promise<void>
   depth(queue: string): Promise<{ ready: number, delayed: number, claimed: number }>
 }
 

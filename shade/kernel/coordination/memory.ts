@@ -219,12 +219,18 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
       queue.delayed.push({ at: clock.now() + Math.max(0, delayMs), stored })
       holdDedupe(name, stored.dedupeKey)
     },
-    async release(name, job) {
+    async release(name, job, delayMs = 0) {
       const queue = queueOf(name)
       const entry = queue.claimed.get(job.id)
       if (!entry) return
       queue.claimed.delete(job.id)
-      queue.ready.push({ job: { ...entry.stored.job, attempt: job.attempt }, dedupeKey: entry.stored.dedupeKey })
+      const stored: StoredJob = { job: { ...entry.stored.job, attempt: job.attempt }, dedupeKey: entry.stored.dedupeKey }
+      if (delayMs > 0) {
+        queue.delayed.push({ at: clock.now() + delayMs, stored })
+        holdDedupe(name, stored.dedupeKey)
+      } else {
+        queue.ready.push(stored)
+      }
     },
     async depth(name) {
       const queue = queueOf(name)

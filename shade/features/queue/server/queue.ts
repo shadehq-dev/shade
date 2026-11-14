@@ -7,7 +7,7 @@ import { currentTraceParent, span } from '../../../kernel/trace.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { isFeatureOn } from '../../../kernel/features.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import type { ConsumedQueue, QueueSettings } from '../../../kernel/queue/consumer.ts'
+import { QueueHandBack, type ConsumedQueue, type QueueSettings } from '../../../kernel/queue/consumer.ts'
 import type { QueuedJob, WorkQueue } from '../../../kernel/ports.ts'
 import { queueOutbox } from './queue.sql.ts'
 
@@ -181,6 +181,17 @@ export async function cancelJob(tx: DbOrTx, queue: { name: string }, key: string
   return removed.length > 0
 }
 
+/**
+ * Marks the jobs of `queue` under `key` that gave up as `retried`: an admin tried their work again (a failed
+ * background data task's Retry), so they no longer count against their feature's or plugin's health. How many.
+ */
+export async function markJobsRetried(tx: DbOrTx, queue: { name: string }, key: string): Promise<number> {
+  const marked = await tx.update(queueOutbox).set({ outcome: 'retried' })
+    .where(and(eq(queueOutbox.queue, queue.name), eq(queueOutbox.key, key), eq(queueOutbox.outcome, 'gave-up')))
+    .returning({ id: queueOutbox.id })
+  return marked.length
+}
+
 /** Whether a job of `queue` under `key` has not finished: waiting, sent or running. */
 export async function jobUnfinished(tx: DbOrTx, queue: { name: string }, key: string): Promise<boolean> {
   const [row] = await tx.select({ id: queueOutbox.id }).from(queueOutbox)
@@ -279,8 +290,9 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
     try {
       await inJobOf(row.queue, 'job', row.causedBy, row.traceParent, attempt, id => definition.handle(withRequestId(ctx, id), row.payload as never, { attempt, last, signal: new AbortController().signal }))
     } catch (error) {
-      // An open breaker (decision 0019 point 13.8) is waited for, as the consumer does: never given up.
-      if (!last || openBreakerIn(error)) continue
+      // An open breaker (decision 0019 point 13.8), or a job left to another container (decision 0002 point 6.1), is waited
+      // for, as the consumer does: never given up.
+      if (!last || openBreakerIn(error) || error instanceof QueueHandBack) continue
       await inJobOf(row.queue, 'job give-up', row.causedBy, row.traceParent, attempt, id => definition.giveUp(withRequestId(ctx, id), row.payload as never, error))
       await finish(ctx.db, row.id, { gaveUp: true, attempts: attempt, error })
       continue

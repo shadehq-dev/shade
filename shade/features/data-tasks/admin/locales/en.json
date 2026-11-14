@@ -1,0 +1,36 @@
+{
+  "dataTasks": {
+    "title": "Background tasks",
+    "description": "Work on stored data that an update or a plugin needs done once, such as filling in a new field. SHADE does it in small steps in the background, so the instance stays available.",
+    "none": "No background tasks.",
+    "version": "version {version}",
+    "states": {
+      "pending": "Waiting",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "paused": "Paused"
+    },
+    "processed": "Nothing done yet. | 1 row done. | {processed} rows done.",
+    "processedOf": "{processed} of {total} rows done ({percent} %).",
+    "finishedAt": "Finished on {at}.",
+    "progressLabel": "Progress of {task}",
+    "failedTitle": "Stopped after {attempts} tries",
+    "retryingTitle": "Try {attempts} failed; it is tried again",
+    "pause": "Pause",
+    "pauseTask": "Pause {task}",
+    "resume": "Resume",
+    "resumeTask": "Resume {task}",
+    "retry": "Retry",
+    "retryTask": "Retry {task}",
+    "pauseFailed": "Could not pause the task",
+    "resumeFailed": "Could not resume the task",
+    "retryFailed": "Could not retry the task",
+    "errors": {
+      "notFound": "There is no such background task",
+      "pause": "Only a waiting or running task can be paused",
+      "resume": "Only a paused task can be resumed",
+      "retry": "Only a failed task can be retried"
+    }
+  }
+}

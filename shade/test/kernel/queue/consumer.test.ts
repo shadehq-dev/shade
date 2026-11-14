@@ -3,7 +3,7 @@ import { setFeatureSwitch } from '../../../kernel/features.ts'
 import { setMaintenance } from '../../../kernel/maintenance.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { QueuedJob } from '../../../kernel/ports.ts'
-import { QUEUE_POLL_MS, QUEUE_POSTPONE_MAX_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue } from '../../../kernel/queue/consumer.ts'
+import { QUEUE_POLL_MS, QUEUE_POSTPONE_MAX_MS, QUEUE_VISIBILITY_MS, QueueConsumer, QueueHandBack, retryDelay, type ConsumedQueue } from '../../../kernel/queue/consumer.ts'
 import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
 
 /*
@@ -182,6 +182,37 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     await clock.advance(QUEUE_POLL_MS * 20)
     expect(tries.at(-1)).toBe(2)
     expect(gaveUp).toHaveLength(1)
+    await consumer.stop()
+  })
+
+  it('gives a job its handler hands back to the queue after the delay asked, as often as it takes, its try never counted (decision 0002 point 6.1)', async () => {
+    const tries: number[] = []
+    const gaveUp: unknown[] = []
+    let handBack = true
+    const { clock, ports, settled, queue, consumer } = setup({
+      retries: 1,
+      handle: async (job) => {
+        tries.push(job.attempt)
+        if (handBack) throw new QueueHandBack(10_000, 'Another container has the newer version')
+      },
+      giveUp: async (_job, error) => void gaveUp.push(error)
+    })
+    await ports.queue.add('test.jobs', { n: 1 })
+    consumer.start([queue])
+    await clock.advance(0)
+    expect(tries).toEqual([1])
+    // Not again before the delay, then once per delay, many more times than its retries.
+    await clock.advance(5_000)
+    expect(tries).toEqual([1])
+    for (let i = 0; i < 5; i++) await clock.advance(10_000)
+    expect(tries).toEqual([1, 1, 1, 1, 1, 1])
+    expect(gaveUp).toEqual([])
+    expect(settled).toEqual([])
+    handBack = false
+    await clock.advance(10_000)
+    expect(tries.at(-1)).toBe(1)
+    expect(settled).toHaveLength(1)
+    expect(gaveUp).toEqual([])
     await consumer.stop()
   })
 

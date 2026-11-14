@@ -18,6 +18,8 @@ import type { QueuedJob, WorkQueue } from '../ports.ts'
  * - A job that meets an outside service's open breaker (decision 0019 point 13.8) is put back until the breaker's next
  *   try without counting a try (`postpone`), and its queue's `giveUp` does not run. After `QUEUE_POSTPONE_MAX_MS` of
  *   that, its tries count again, so a host gone for good still ends in `giveUp`.
+ * - A handler that throws `QueueHandBack` leaves its job to another container (decision 0002 point 6.1): it goes back to
+ *   its queue after the delay asked, its try not counted.
  * - Stopping (decision 0002 point 15.3) stops claiming and waits `stopWaitMs` for the jobs under way; a job not done by
  *   then has its signal aborted and is given back to its queue at once (`release`), its try not counted.
  * - A job claimed and never acked (its worker died) comes back after `QUEUE_VISIBILITY_MS`, so handlers are
@@ -91,7 +93,7 @@ export const retryDelay = (backoffMs: number, attempt: number, random: () => num
 const CONSUMED = new Set<string>()
 const jobsTotal = metrics.counter({
   name: 'shade_queue_jobs_total',
-  help: 'Queued jobs by queue and how a try ended: done, retried (back in the queue), postponed (an open breaker, not counted), gave_up (out of tries) or released (given back at a stop, not counted).',
+  help: 'Queued jobs by queue and how a try ended: done, retried (back in the queue), postponed (an open breaker, not counted), gave_up (out of tries) or released (given back at a stop or left to another container, not counted).',
   labels: { queue: CONSUMED, outcome: ['done', 'retried', 'postponed', 'gave_up', 'released'] }
 })
 
@@ -99,6 +101,19 @@ const jobsTotal = metrics.counter({
 class QueueStopped extends Error {
   constructor() {
     super('Its worker stopped before it was done')
+  }
+}
+
+/**
+ * What a handler throws to leave its job to another container, without a failure (decision 0002 point 6.1): a
+ * container whose image has an older version of the work, or work another container holds now. The job goes back to
+ * its queue after `delayMs`, its try not counted, as often as it takes; its queue's `giveUp` never runs for it.
+ */
+export class QueueHandBack extends Error {
+  readonly delayMs: number
+  constructor(delayMs: number, message: string) {
+    super(message)
+    this.delayMs = delayMs
   }
 }
 
@@ -210,6 +225,14 @@ export class QueueConsumer {
         // Its worker stops (decision 0002 point 15.3): back to the queue at once for another worker, the try not counted.
         await this.#options.queue.release(queue.name, job)
         jobsTotal.inc({ queue: queue.name, outcome: 'released' })
+        return
+      }
+      if (failure?.error instanceof QueueHandBack) {
+        // Left to another container (decision 0002 point 6.1): back after its delay, the try not counted.
+        const delay = Math.max(1_000, failure.error.delayMs)
+        await this.#options.queue.release(queue.name, job, delay)
+        jobsTotal.inc({ queue: queue.name, outcome: 'released' })
+        this.#claimAfter(queue.name, delay)
         return
       }
       let gaveUp = false

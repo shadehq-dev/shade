@@ -336,6 +336,8 @@ async function reloadCard(card: Card) {
         <FeatureSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
         <!-- Building the search index again (decision 0005 point 12.4); admins only, while search is on. -->
         <SearchIndexCard v-if="can('settings.update') && !offFeatures.includes('search')" id="search-index" class="scroll-mt-4" />
+        <!-- The background data tasks, with Pause, Resume and Retry (decision 0002 point 6.1); admins only. -->
+        <DataTasksCard v-if="can('features.manage')" id="data-tasks" class="scroll-mt-4" />
         <!-- Saved on its own: maintenance mode (decision 0002 point 16); admins only. -->
         <MaintenanceSwitch v-if="can('maintenance.manage')" id="maintenance" class="scroll-mt-4" />
         <!-- What this instance uses of the operator's limits (decision 0002 point 17); anyone who may read the settings. -->

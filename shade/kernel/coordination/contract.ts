@@ -267,6 +267,19 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 0, claimed: 1 })
     }))
 
+    it('gives a released job back after a delay when asked, its attempt and dedupe key kept (decision 0002 point 6.1)', run(async ({ ports: { queue }, wait }) => {
+      const id = await queue.add('q', { n: 1 }, { dedupeKey: 'task-1' })
+      const [job] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      await queue.release('q', job!, TTL)
+      expect(await queue.add('q', { n: 2 }, { dedupeKey: 'task-1' })).toBe(id)
+      expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 1, claimed: 0 })
+      expect(await queue.claim('q', 'c2', { max: 1, visibilityMs: 60_000 })).toEqual([])
+      await wait(TTL * 1.5)
+      const [again] = await queue.claim('q', 'c2', { max: 1, visibilityMs: 60_000 })
+      expect(again).toMatchObject({ id, attempt: 1, payload: { n: 1 }, enqueuedAt: job!.enqueuedAt })
+      expect(again!.postponedSince).toBeUndefined()
+    }))
+
     it('keeps one job per dedupe key until it is acked', run(async ({ ports: { queue } }) => {
       const id = await queue.add('q', { n: 1 }, { dedupeKey: 'order-7' })
       expect(await queue.add('q', { n: 2 }, { dedupeKey: 'order-7' })).toBe(id)
