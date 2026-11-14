@@ -1,16 +1,17 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { createUserAuth, giveUserRole, takeUserRole, type ServiceContext } from '@shadestack/core/services'
+import { giveUserRole, takeUserRole, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { assignUserRole } from '@shadestack/plugin-sdk/server'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../../src/redis/driver.ts'
+import { createApp } from '../../../src/bootstrap/app.ts'
 import { memoryRedis } from '../../testing/redis.ts'
 import { baseContext } from '../../../src/http/context.ts'
-import { testRuntime } from '../../testing/runtime.ts'
+import { testRuntimeOn } from '../../testing/app.ts'
+import { signUpUser } from '../../testing/auth.ts'
 
 /*
  * User roles (decision 0011), end to end on the real app: core's user-probe fixture (helpers read a place's
@@ -95,26 +96,17 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decis
   })
 
   function app() {
-    const runtime = testRuntime({}, { redis })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: runtime.config.userUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
-    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
+    const runtime = testRuntimeOn(test.db, { redis, site: SITE, plugins: loaded, userAuth: true })
     return Object.assign(createApp(runtime), { runtime })
   }
   /** An admin on the user's screen, through core's services. */
   const admin = (api: ReturnType<typeof app>): ServiceContext => ({ ...baseContext(api.runtime, 'admin'), actor: { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'CLI' } })
 
-  const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
-
   /** Signs a user up, confirms the address and signs them in: their id and session cookie. */
   async function signedIn(api: ReturnType<typeof app>, email: string, ip: string): Promise<{ id: string, cookie: string }> {
-    const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
-    expect((await api.request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: email.split('@')[0], email, password: 'een-lang-wachtwoord' }) })).ok).toBe(true)
-    await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
-    const signIn = await api.request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: 'een-lang-wachtwoord' }) })
-    expect(signIn.ok).toBe(true)
+    const { cookie } = await signUpUser(api.request.bind(api), test.db, email, { 'origin': SITE, 'x-forwarded-for': ip })
     const [row] = await test.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email))
-    return { id: row!.id, cookie: cookiesOf(signIn) }
+    return { id: row!.id, cookie }
   }
 
   const call = (api: ReturnType<typeof app>, method: string, path: string, cookie: string, body?: unknown) =>

@@ -1,9 +1,8 @@
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../../src/bootstrap/app.ts'
 import { testRedis, type TestRedis } from '../testing/redis.ts'
-import { testRuntime } from '../testing/runtime.ts'
+import { testApp } from '../testing/app.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
   let test: TestDatabase
@@ -21,9 +20,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
 
   /** The real app, on the test database (the user accounts use it) and the instance's Redis (the rate limits). */
   function app() {
-    const runtime = testRuntime({}, { redis: redis.connect() })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
-    return createApp(runtime)
+    return testApp(test.db, { redis: redis.connect() })
   }
   const signIn = (api: ReturnType<typeof app>, ip: string) => api.request('/api/v1/user/auth/sign-in/email', {
     method: 'POST',

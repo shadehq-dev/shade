@@ -1,4 +1,5 @@
 import { expect, test } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 test('reads, downloads and deletes form submissions', async ({ page }) => {
   // A form, built and published through the collection API, and a visitor's submission through the public route.
@@ -148,14 +149,10 @@ test('shows an editor which plugins receive a form, and leaves connecting them a
   // An editor, who may change forms, from an address of their own (the sign-in rate limit).
   const email = `forms-editor-${stamp}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Dina Editor', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Dina Editor', role: 'editor', password })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.58' } })
   const editor = await context.newPage()
-  await editor.goto('/login')
-  await editor.getByLabel('Email').fill(email)
-  await editor.getByLabel('Password').fill(password)
-  await editor.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(editor).not.toHaveURL(/\/login/)
+  await signIn(editor, email, password)
   await editor.goto(`/form-submissions?form=${created.id}`)
   const plugins = editor.getByTestId('form-plugins')
   await expect(plugins.getByTestId('form-plugin-lead-probe')).toBeVisible()

@@ -1,5 +1,5 @@
 import { expect, test } from '../test.ts'
-import { setUpEmail } from '../helpers.ts'
+import { createTeamMember, setUpEmail, signIn } from '../helpers.ts'
 
 test('lists admins, editors and AI accounts on separate tabs', async ({ page }) => {
   await page.goto('/team')
@@ -32,7 +32,7 @@ test('creates an editor from the Editors tab', async ({ page }) => {
 
 test('deletes an editor for good', async ({ page }) => {
   const email = `leaving-${Date.now()}@shade.test`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Leaving Editor', role: 'editor', password: `pw-${crypto.randomUUID()}` } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Leaving Editor', role: 'editor', password: `pw-${crypto.randomUUID()}` })
   await page.goto('/team?role=editor')
   const row = page.getByRole('row').filter({ hasText: email })
   await row.getByRole('button', { name: 'Actions' }).click()
@@ -75,7 +75,7 @@ test('locks the role on your own row', async ({ page }) => {
 test('sets an editor password, keeps editors off the Team screen, and deactivates them', async ({ page, browser }) => {
   const email = `setpw-${Date.now()}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Password Editor', role: 'editor' } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Password Editor', role: 'editor' })
   await page.goto('/team?role=editor')
   const row = page.getByRole('row').filter({ hasText: email })
   await row.getByRole('button', { name: 'Actions' }).click()
@@ -88,11 +88,7 @@ test('sets an editor password, keeps editors off the Team screen, and deactivate
   // The editor signs in with it, and is not let onto the Team or API tokens screens.
   const editor = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const editorPage = await editor.newPage()
-  await editorPage.goto('/login')
-  await editorPage.getByLabel('Email').fill(email)
-  await editorPage.getByLabel('Password').fill(password)
-  await editorPage.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(editorPage).not.toHaveURL(/\/login/)
+  await signIn(editorPage, email, password)
   await editorPage.goto('/team')
   await expect(editorPage.getByText('You do not have access to this page.')).toBeVisible()
   await editorPage.goto('/tokens')
@@ -111,7 +107,7 @@ test('sets an editor password, keeps editors off the Team screen, and deactivate
 test('says when someone else changed the team member meanwhile, and saves only what changed (concurrency pass CP1)', async ({ page }) => {
   const stamp = Date.now()
   const email = `botsing-${stamp}@shade.test`
-  const created = await (await page.request.post('/api/team', { data: { email, name: `Botsing ${stamp}`, role: 'editor', password: `pw-${crypto.randomUUID()}` } })).json() as { id: string }
+  const created = await createTeamMember(page.request, { email, name: `Botsing ${stamp}`, role: 'editor', password: `pw-${crypto.randomUUID()}` })
   await page.goto('/team?role=editor')
   await page.getByRole('row').filter({ hasText: email }).getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()

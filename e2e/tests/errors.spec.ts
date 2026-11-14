@@ -1,5 +1,6 @@
 import { expectAccessible } from '../a11y.ts'
 import { expect, test, type APIRequestContext } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 /** The site's origin, from the Site URL setting: the only origin the site error endpoint takes reports from. */
 async function siteOrigin(request: APIRequestContext): Promise<string> {
@@ -55,14 +56,11 @@ test('editors never see the error log, and a failed sign-in is audited', async (
   const stamp = Date.now()
   const email = `ed-errors-${stamp}@voorbeeld.test`
   const password = `errors-test-password-${stamp}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Ed Errors', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Ed Errors', role: 'editor', password })
 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.54' } })
   const ed = await context.newPage()
-  await ed.goto('/login')
-  await ed.getByLabel('Email').fill(email)
-  await ed.getByLabel('Password').fill(`${password}-wrong`)
-  await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await signIn(ed, email, `${password}-wrong`, { stays: true })
   await expect(ed.getByText(/Invalid email or password/).first()).toBeVisible()
   await ed.getByLabel('Password').fill(password)
   await ed.getByRole('button', { name: 'Sign in', exact: true }).click()

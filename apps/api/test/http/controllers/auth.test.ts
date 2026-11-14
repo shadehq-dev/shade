@@ -6,6 +6,7 @@ import { onError } from '../../../src/http/errors.ts'
 import type { Runtime } from '../../../src/bootstrap/runtime.ts'
 import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { memoryRedis } from '../../testing/redis.ts'
+import { postJson } from '../../testing/http.ts'
 import { routes } from '../../../src/http/router.ts'
 import * as auth from '../../../src/http/controllers/auth.ts'
 
@@ -47,7 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)('passkey sign-in', () => {
   }
 
   const post = (api: Hono<AppEnv>, path: string, ip = '203.0.113.7') =>
-    api.request(`/api/auth${path}`, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip } })
+    postJson(api, `/api/auth${path}`, '{}', { 'x-forwarded-for': ip })
 
   it('rate limits signing in with a passkey like signing in with a password', async () => {
     const api = app()
@@ -117,7 +118,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password and code sign-in', () => {
   }
 
   const post = (api: Hono<AppEnv>, path: string, body: unknown, ip = '203.0.113.7') =>
-    api.request(`/api/auth${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', 'x-forwarded-for': ip } })
+    postJson(api, `/api/auth${path}`, body, { 'x-forwarded-for': ip })
 
   it('allows ten password attempts per IP in fifteen minutes, then refuses without trying the password', async () => {
     const api = app()

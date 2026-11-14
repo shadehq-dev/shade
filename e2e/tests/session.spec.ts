@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
  * What happens to an open screen when the session ends or maintenance starts (review P3): the draft stays, the person
@@ -19,14 +20,10 @@ async function openChangedPost(page: Page, stamp: number) {
 async function signedInEditor(page: Page, browser: Browser, stamp: number, address: string) {
   const email = `session-editor-${stamp}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Ed Session', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Ed Session', role: 'editor', password })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': address } })
   const editor = await context.newPage()
-  await editor.goto('/login')
-  await editor.getByLabel('Email').fill(email)
-  await editor.getByLabel('Password').fill(password)
-  await editor.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(editor).not.toHaveURL(/\/login/)
+  await signIn(editor, email, password)
   return { editor, context }
 }
 

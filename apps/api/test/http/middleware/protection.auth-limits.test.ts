@@ -4,6 +4,7 @@ import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
+import { postJson } from '../../testing/http.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /*
@@ -64,23 +65,11 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
   }
   type Api = ReturnType<typeof app>
 
-  const editorLogin = async (api: Api, ip: string, email: string) => api.request('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password: 'a wrong password' }),
-    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }
-  })
+  const editorLogin = async (api: Api, ip: string, email: string) => postJson(api, '/api/auth/login', { email, password: 'a wrong password' }, { 'x-forwarded-for': ip })
   /** Another account each time, so only the per-address budget is at stake (the per-account ones are tested below). */
   let account = 0
-  const userPost = async (api: Api, path: string, ip: string) => api.request(`/api/v1/user/auth${path}`, {
-    method: 'POST',
-    body: JSON.stringify({ email: `nobody-${++account}@example.test`, password: 'not-the-password', name: 'Nobody' }),
-    headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
-  })
-  const editorPost = async (api: Api, path: string, ip: string) => api.request(`/api/auth${path}`, {
-    method: 'POST',
-    body: '{}',
-    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }
-  })
+  const userPost = async (api: Api, path: string, ip: string) => postJson(api, `/api/v1/user/auth${path}`, { email: `nobody-${++account}@example.test`, password: 'not-the-password', name: 'Nobody' }, { 'origin': SITE, 'x-forwarded-for': ip })
+  const editorPost = async (api: Api, path: string, ip: string) => postJson(api, `/api/auth${path}`, '{}', { 'x-forwarded-for': ip })
 
   /** Ten different IPv6 addresses inside one /64. */
   const sameNetwork = (prefix: string) => Array.from({ length: 10 }, (_, i) => `${prefix}:${(i * 4099 + 1).toString(16)}:0:${i}:1`)
@@ -173,11 +162,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
     /** A fresh /64 for every attempt: the per-address budget never runs out (a /48 holds 65,536 of them). */
     let network = 0
     const fresh = () => `2001:db8:${(++network).toString(16)}:${network.toString(16)}::1`
-    const userFor = (api: Api, path: string, email: string, ip = fresh()) => api.request(`/api/v1/user/auth${path}`, {
-      method: 'POST',
-      body: JSON.stringify({ email, password: 'not-the-password', name: 'Nobody', redirectTo: `${SITE}/account` }),
-      headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
-    })
+    const userFor = (api: Api, path: string, email: string, ip = fresh()) => postJson(api, `/api/v1/user/auth${path}`, { email, password: 'not-the-password', name: 'Nobody', redirectTo: `${SITE}/account` }, { 'origin': SITE, 'x-forwarded-for': ip })
 
     it('limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in', async () => {
       const api = app()

@@ -32,3 +32,32 @@ export async function withHiddenEnglish(request: APIRequestContext) {
   const others = [...languages.others, { code: 'en', visible: false }]
   expect((await request.patch('/api/settings', { data: { languages: { default: languages.default, others } } })).ok()).toBe(true)
 }
+
+/** What `POST /api/team` takes; without a password the member is invited by email instead. */
+export interface TeamMemberInput {
+  email: string
+  name: string
+  role: 'admin' | 'editor' | 'ai'
+  password?: string
+  customRole?: string
+}
+
+/** A team member made over the API as whoever `request` is signed in as (an admin): their id. */
+export async function createTeamMember(request: APIRequestContext, member: TeamMemberInput) {
+  const response = await request.post('/api/team', { data: member })
+  expect(response.ok(), await response.text()).toBe(true)
+  return await response.json() as { id: string }
+}
+
+/**
+ * Signs in on the login screen and waits until it is left. `stays` is for a sign-in that is not over at the screen
+ * (a second factor to give, a refusal to read): the form is only sent. `at` is the admin's address, for a page whose
+ * base URL is another (a site's tests).
+ */
+export async function signIn(page: Page, email: string, password: string, options: { stays?: boolean, at?: string } = {}) {
+  await page.goto(`${options.at ?? ''}/login`)
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  if (!options.stays) await expect(page).not.toHaveURL(/\/login/)
+}

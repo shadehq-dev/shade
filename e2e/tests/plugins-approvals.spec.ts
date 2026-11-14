@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '../test.ts'
-import { toasts } from '../helpers.ts'
+import { createTeamMember, signIn, toasts } from '../helpers.ts'
 
 /*
  * The approval flow (decision 0007 point 6; plugin platform design §2.3): the test instance has approvals switched on
@@ -28,7 +28,7 @@ test('approves a server package nobody signed after signing in again with a pass
   // A fresh admin, signed in in a browser of their own with a passkey authenticator.
   const email = `approver-${randomUUID().slice(0, 8)}@shade.test`
   const password = `pw-${randomUUID()}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Approval Admin', role: 'admin', password } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Approval Admin', role: 'admin', password })
   const context = await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })
   const admin = await context.newPage()
   const cdp = await context.newCDPSession(admin)
@@ -37,11 +37,7 @@ test('approves a server package nobody signed after signing in again with a pass
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true }
   })
   try {
-    await admin.goto('/login')
-    await admin.getByLabel('Email').fill(email)
-    await admin.getByLabel('Password').fill(password)
-    await admin.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(admin).not.toHaveURL(/\/login/)
+    await signIn(admin, email, password)
 
     // The trust card says approvals are on.
     await admin.goto('/plugins')

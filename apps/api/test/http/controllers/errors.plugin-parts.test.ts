@@ -10,6 +10,7 @@ import slotProbe from '../../../../../shade/test/testing/fixtures/plugins/slot-p
 import { createApp } from '../../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { memoryRedis } from '../../testing/redis.ts'
+import { postJson } from '../../testing/http.ts'
 import type { AppEnv } from '../../../src/http/env.ts'
 import { onError } from '../../../src/http/errors.ts'
 import * as errors from '../../../src/http/controllers/errors.ts'
@@ -53,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('reports of plugins’ admin parts', () => {
       .post('/api/errors/plugin-parts', errors.reportLimit, errors.partLimit, errors.reportPart)
   }
   const post = (api: Hono<AppEnv>, data: unknown) =>
-    api.request('/api/errors/plugin-parts', { method: 'POST', body: typeof data === 'string' ? data : JSON.stringify(data), headers: { 'content-type': 'application/json' } })
+    postJson(api, '/api/errors/plugin-parts', data)
 
   it('records a part an installed plugin has, as that plugin’s error, and answers 204', async () => {
     expect((await post(app(), report)).status).toBe(204)

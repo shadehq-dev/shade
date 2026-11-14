@@ -12,9 +12,7 @@ import {
   createTeamMember,
   createUserAuth,
   listAudit,
-  noopHooks,
   submitForReview,
-  SYSTEM_ACTOR_ID,
   type ServiceContext
 } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
@@ -31,6 +29,7 @@ import { memoryRedis } from '../testing/redis.ts'
 import { apiDocument } from '../../src/http/openapi.ts'
 import { ACCESS, ACTORS, type Actor } from './access-table.ts'
 import { ADMIN, concrete, fixtures, IN_A_MONTH, INPUT, MIDDLEWARE, onCollection, passed, PASSWORD, PIXEL, SITE, WEBHOOK_HEADER, WEBHOOK_SECRET, accessProbe, sandboxProbe, type Variant } from './access-fixtures.ts'
+import { signInTeam, signUpUser, systemContext } from '../testing/auth.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
@@ -105,7 +104,7 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
         server = serve({ fetch: api.fetch, port: 0, hostname: '127.0.0.1' }, info => resolve(`http://127.0.0.1:${info.port}`))
       })
 
-      system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+      system = systemContext(test.db)
       // A custom role that may read media and the posts, nothing else (decision 0006).
       await createCustomRole(system, { key: 'media-reader', name: 'Media reader', actions: ['media.read', `collections.${POSTS}.read`] })
       const admin = await createTeamMember(system, { email: 'admin@example.test', name: 'Admin', role: 'admin', password: PASSWORD })
@@ -160,23 +159,8 @@ export function accessSweep(part: number, parts = ACCESS_PARTS): void {
     let address = 0
     /** An address of its own for every request: 2001:db8:<n>::1, each in a /64 of its own. */
     const nextAddress = () => `2001:db8:${(++address).toString(16)}::1`
-    const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
-
-    async function signIn(email: string): Promise<string> {
-      const response = await request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress() }, body: JSON.stringify({ email, password: PASSWORD }) })
-      expect(response.status, `signing in ${email}`).toBe(200)
-      return cookiesOf(response)
-    }
-
-    async function userSignIn(email: string): Promise<string> {
-      const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': nextAddress() }
-      const body = JSON.stringify({ name: 'Visitor', email, password: PASSWORD })
-      expect((await request('/api/v1/user/auth/sign-up/email', { method: 'POST', headers, body })).ok).toBe(true)
-      await test.db.update(tables.users).set({ emailVerified: true }).where(eq(tables.users.email, email))
-      const response = await request('/api/v1/user/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) })
-      expect(response.ok).toBe(true)
-      return cookiesOf(response)
-    }
+    const signIn = (email: string) => signInTeam(request, email, { 'origin': ADMIN, 'x-forwarded-for': nextAddress() })
+    const userSignIn = async (email: string) => (await signUpUser(request, test.db, email, { 'origin': SITE, 'x-forwarded-for': nextAddress() }, 'Visitor')).cookie
 
     let seeded = 0
     /** A post of its own, saved by the system, for a row made for one call. */

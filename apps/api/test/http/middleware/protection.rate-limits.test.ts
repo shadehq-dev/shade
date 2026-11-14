@@ -11,6 +11,7 @@ import { onError, resetUnavailableReports } from '../../../src/http/errors.ts'
 import { rateLimit } from '../../../src/http/middleware/protection.ts'
 import { createRedisPorts, type RedisPorts } from '../../../src/redis/driver.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
+import { postJson } from '../../testing/http.ts'
 
 /*
  * Rate limits count in Redis (decision 0003 point 3; plugin platform design §7.1 item 13): every limit on the counters
@@ -245,11 +246,11 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits on Valkey, shared by the contai
     it('refuses signing in with 503 before Better Auth sees it, for the team and for users, recorded in the error log', async () => {
       resetUnavailableReports()
       const api = container(down)
-      const team = await api.request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'ann@example.test', password: 'a password' }), headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.20' } })
+      const team = await postJson(api, '/api/auth/login', { email: 'ann@example.test', password: 'a password' }, { 'x-forwarded-for': '203.0.113.20' })
       expect(team.status).toBe(503)
       expect(await team.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Requests cannot be counted just now. Try again shortly.' } })
       expect(team.headers.get('retry-after')).toBe('5')
-      const user = await api.request('/api/v1/user/auth/sign-in/email', { method: 'POST', body: JSON.stringify({ email: 'nobody@example.test', password: 'not-the-password' }), headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.20' } })
+      const user = await postJson(api, '/api/v1/user/auth/sign-in/email', { email: 'nobody@example.test', password: 'not-the-password' }, { 'origin': SITE, 'x-forwarded-for': '203.0.113.20' })
       expect(user.status).toBe(503)
       expect(reached).toEqual([])
       // The instance's admins see it: the first 503 of a few seconds goes to the error log (decision 0019).

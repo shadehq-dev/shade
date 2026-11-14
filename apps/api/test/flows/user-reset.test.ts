@@ -7,6 +7,8 @@ import { createApp } from '../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { baseContext } from '../../src/http/context.ts'
+import { signInTeam, TEST_PASSWORD as PASSWORD } from '../testing/auth.ts'
+import { postJson } from '../testing/http.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
@@ -18,7 +20,6 @@ import { testRuntime } from '../testing/runtime.ts'
 
 const SITE = 'https://www.example.test'
 const ADMIN = 'http://localhost:3000'
-const PASSWORD = 'een-lang-wachtwoord'
 /** An email as the email driver gets it. */
 type Sent = { to: string[], subject: string, text?: string }
 
@@ -59,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () =
   let ip = 0
   const userHeaders = (extra: Record<string, string> = {}) => ({ 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}`, ...extra })
   const userPost = (api: Api, path: string, body: unknown) =>
-    api.request(`/api/v1/user${path}`, { method: 'POST', body: JSON.stringify(body), headers: userHeaders() })
+    postJson(api, `/api/v1/user${path}`, body, userHeaders())
   const userGet = (api: Api, path: string) => api.request(`/api/v1/user${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}` } })
 
   /** A user with a confirmed address and PASSWORD. */
@@ -117,10 +118,8 @@ describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () =
     /** Signs an editor of `role` in through the admin's API; their session cookie. */
     async function editor({ api, runtime }: App, role: 'admin' | 'editor', email: string) {
       const system = { ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin' as const, name: 'CLI' } }
-      await createTeamMember(system, { email, name: role, role, password: 'a long enough password' })
-      const signedIn = await api.request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password: 'a long enough password' }), headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': '198.51.100.1' } })
-      expect(signedIn.status).toBe(200)
-      return signedIn.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
+      await createTeamMember(system, { email, name: role, role, password: PASSWORD })
+      return signInTeam(api.request.bind(api), email, { 'origin': ADMIN, 'x-forwarded-for': '198.51.100.1' })
     }
     const passwordLink = (api: Api, id: string, cookie: string) =>
       api.request(`/api/users/${id}/password-link`, { method: 'POST', headers: { origin: ADMIN, cookie } })

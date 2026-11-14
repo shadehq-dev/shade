@@ -1,4 +1,5 @@
 import { expect, test } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 // The site settings (decision 0005). The theme, the build hook and the Preview address are the website plugin's
 // (decision 0013): its own browser tests have them.
@@ -16,14 +17,10 @@ test('saves the site name, and keeps editors to the public settings', async ({ p
 
   const email = `settings-editor-${Date.now()}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
-  expect((await request.post('/api/team', { data: { email, name: 'Settings Editor', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(request, { email, name: 'Settings Editor', role: 'editor', password })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const editor = await context.newPage()
-  await editor.goto('/login')
-  await editor.getByLabel('Email').fill(email)
-  await editor.getByLabel('Password').fill(password)
-  await editor.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(editor).not.toHaveURL(/\/login/)
+  await signIn(editor, email, password)
   // Editors get "View on site": the public settings are theirs to read (decision 15).
   expect((await editor.request.get('/api/settings/public')).ok()).toBe(true)
   expect((await editor.request.get('/api/settings')).status()).toBe(403)

@@ -8,6 +8,8 @@ import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { memoryRedis } from '../../testing/redis.ts'
 import { baseContext } from '../../../src/http/context.ts'
 import { resetUnavailableReports } from '../../../src/http/errors.ts'
+import { TEST_PASSWORD as PASSWORD } from '../../testing/auth.ts'
+import { postJson } from '../../testing/http.ts'
 import { testRuntime } from '../../testing/runtime.ts'
 
 /**
@@ -35,7 +37,6 @@ function releaseHashes() {
   for (const run of scryptControl.waiting.splice(0)) run()
 }
 
-const PASSWORD = 'a long enough password'
 const SITE = 'https://www.example.test'
 
 describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be checked', () => {
@@ -67,11 +68,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     await createTeamMember({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, { email: 'ann@example.com', name: 'Ann', role: 'editor', password: PASSWORD })
     return createApp(runtime)
   }
-  const login = (api: Awaited<ReturnType<typeof app>>, password: string) => api.request('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email: 'ann@example.com', password }),
-    headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7' }
-  })
+  const login = (api: Awaited<ReturnType<typeof app>>, password: string) => postJson(api, '/api/auth/login', { email: 'ann@example.com', password }, { 'x-forwarded-for': '203.0.113.7' })
   /** A user with a confirmed address and PASSWORD, and user accounts on. */
   async function visitor() {
     await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
@@ -79,11 +76,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     await test.db.insert(tables.userAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
   }
   // Each from an address of its own: the visitor sign-in budget is per IP.
-  const userLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => api.request('/api/v1/user/auth/sign-in/email', {
-    method: 'POST',
-    body: JSON.stringify({ email: 'vera@example.com', password }),
-    headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
-  })
+  const userLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => postJson(api, '/api/v1/user/auth/sign-in/email', { email: 'vera@example.com', password }, { 'origin': SITE, 'x-forwarded-for': ip })
   const failedSignIns = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'team.login-failed'))
 
   it('answers a server error recorded in the error log, not "wrong password"', async () => {

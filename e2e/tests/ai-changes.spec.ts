@@ -1,5 +1,5 @@
 import { expect, test } from '../test.ts'
-import { toasts } from '../helpers.ts'
+import { createTeamMember, toasts } from '../helpers.ts'
 import { headingOf, headingTree } from '../content.ts'
 
 test('reviews a change an AI client made over MCP, and reverts it', async ({ page }) => {
@@ -9,7 +9,7 @@ test('reviews a change an AI client made over MCP, and reverts it', async ({ pag
     data: { data: { title: `AI review ${stamp}`, slug: `ai-review-${stamp}`, content: headingTree('Welkom') } }
   })
   const { id: pageId, meta } = await created.json() as { id: string, meta: { latestVersionId: string } }
-  const ai = await (await page.request.post('/api/team', { data: { email: `bot-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' } })).json() as { id: string }
+  const ai = await createTeamMember(page.request, { email: `bot-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' })
   const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', userId: ai.id } })).json() as { raw: string }
 
   // The AI changes the heading through MCP: a new draft version, nothing published.
@@ -47,7 +47,7 @@ test('offers no revert for an AI change a person edited after it', async ({ page
     data: { data: { title: `AI superseded ${stamp}`, slug: `ai-superseded-${stamp}`, content: headingTree('Welkom') } }
   })
   const { id: pageId, meta } = await created.json() as { id: string, meta: { latestVersionId: string } }
-  const ai = await (await page.request.post('/api/team', { data: { email: `bot-s-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' } })).json() as { id: string }
+  const ai = await createTeamMember(page.request, { email: `bot-s-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' })
   const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', userId: ai.id } })).json() as { raw: string }
   const call = await page.request.post('/api/mcp', {
     headers: { authorization: `Bearer ${raw}`, accept: 'application/json, text/event-stream' },

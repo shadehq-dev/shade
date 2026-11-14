@@ -17,3 +17,27 @@ export function testDatabase(): { globalSetup: string[], env: Record<string, str
     env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl(), SHADE_TEST_SLOT: String(testSlot()) }
   }
 }
+
+/**
+ * The vitest settings every plugin's service tests share, in its vitest.config.ts:
+ *
+ *   import { pluginTestConfig } from '@shadestack/plugin-sdk/test-database'
+ *   import { defineConfig } from 'vitest/config'
+ *   export default defineConfig(pluginTestConfig())
+ *
+ * The tests are `test/**\/*.test.ts` and run on {@link testDatabase}'s server. The module cache is the plugin's own:
+ * Vitest's default sits at the workspace root, shared with the site and the other plugins, and every run clears it when
+ * the lockfile changes, so runs in parallel removed it under each other.
+ */
+export function pluginTestConfig() {
+  return {
+    test: {
+      fsModuleCachePath: 'node_modules/.vitest-cache',
+      include: ['test/**/*.test.ts'],
+      exclude: ['node_modules/**', 'dist/**'],
+      hookTimeout: 30_000,
+      testTimeout: 30_000,
+      ...testDatabase()
+    }
+  }
+}

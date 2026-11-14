@@ -1,5 +1,6 @@
 import { expect, test } from '../test.ts'
 import { expectAccessible } from '../a11y.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 /*
  * Maintenance mode (decision 0002 point 16): an admin switches it on in Settings with a message, after a question. Admins keep
@@ -10,7 +11,7 @@ test('closes the instance from Settings: admins work under the banner, an editor
   const stamp = Date.now()
   const email = `ed-maintenance-${stamp}@voorbeeld.test`
   const password = `maintenance-test-password-${stamp}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Ed Maintenance', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Ed Maintenance', role: 'editor', password })
   const message = 'We zijn om 12:00 terug.'
 
   try {
@@ -53,10 +54,7 @@ test('closes the instance from Settings: admins work under the banner, an editor
     // An editor signs in and gets "back soon" with the message, also when they try again.
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.92' } })
     const ed = await context.newPage()
-    await ed.goto('/login')
-    await ed.getByLabel('Email').fill(email)
-    await ed.getByLabel('Password').fill(password)
-    await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await signIn(ed, email, password, { stays: true })
     await expect(ed).toHaveURL(/\/maintenance$/)
     const screen = ed.getByTestId('maintenance-screen')
     await expect(screen.getByRole('heading', { name: 'Back soon' })).toBeVisible()

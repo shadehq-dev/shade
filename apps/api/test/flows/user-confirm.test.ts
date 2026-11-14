@@ -7,6 +7,8 @@ import { createApp } from '../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { baseContext } from '../../src/http/context.ts'
+import { testApp } from '../testing/app.ts'
+import { cookieOf, postJson } from '../testing/http.ts'
 import { testRuntime } from '../testing/runtime.ts'
 
 /*
@@ -37,11 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
 
   /** The real app on the test database; the users' emails are kept here instead of sent. */
   function app() {
-    const runtime = testRuntime({}, { redis })
-    const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE })
-    Object.defineProperty(runtime, 'userAuth', { value: userAuth })
-    return createApp(runtime)
+    return testApp(test.db, { redis, site: SITE, userAuth: { sendMail: mail => void mails.push(mail) } })
   }
   type Api = ReturnType<typeof app>
 
@@ -63,10 +61,9 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
   /** A fresh address per request unless one is given, so the per-IP limits stay out of the way. */
   const headers = (extra: Record<string, string> = {}) => ({ 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}`, ...extra })
   const post = (api: Api, path: string, body: unknown, extra: Record<string, string> = {}) =>
-    api.request(`/api/v1/user${path}`, { method: 'POST', body: JSON.stringify(body), headers: headers(extra) })
+    postJson(api, `/api/v1/user${path}`, body, headers(extra))
   const get = (api: Api, path: string, extra: Record<string, string> = {}) =>
     api.request(`/api/v1/user${path}`, { headers: { 'origin': SITE, 'x-forwarded-for': `203.0.113.${++ip % 250}`, ...extra } })
-  const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
   const tokenOf = (mail: UserMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('confirm')!
 
   it('gives a stranger who signed up with someone else’s address nothing, even when the link is opened', async () => {
@@ -87,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
     const signIn = await post(api, '/auth/sign-in/email', { email: 'ann@example.test', password: 'het-wachtwoord-van-een-ander' })
     expect(signIn.status).toBe(403)
     expect(signIn.headers.getSetCookie()).toEqual([])
-    expect((await get(api, '/account/data', { cookie: cookiesOf(signIn) })).status).toBe(401)
+    expect((await get(api, '/account/data', { cookie: cookieOf(signIn) })).status).toBe(401)
     // And without the token (it is in Ann's inbox) there is nothing to confirm with.
     expect((await post(api, '/account/confirm', { token: 'a.guessed.token', password: 'het-wachtwoord-van-een-ander' })).status).toBe(422)
   })
@@ -106,8 +103,8 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
     expect(confirmed.status).toBe(200)
     expect(await confirmed.json()).toEqual({ ok: true })
     expect(confirmed.headers.get('access-control-allow-credentials')).toBe('true')
-    expect(cookiesOf(confirmed)).toMatch(/^shade_user\.session_token=/)
-    const data = await get(api, '/account/data', { cookie: cookiesOf(confirmed) })
+    expect(cookieOf(confirmed)).toMatch(/^shade_user\.session_token=/)
+    const data = await get(api, '/account/data', { cookie: cookieOf(confirmed) })
     expect(data.status).toBe(200)
     expect(await data.json()).toMatchObject({ email: 'ann@example.test' })
   })
@@ -138,7 +135,7 @@ describe.skipIf(!TEST_DATABASE_URL)('confirming a user’s address', () => {
     expect(confirmed.status).toBe(200)
     const [after] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.test'))
     expect(after!.emailVerified).toBe(true)
-    expect((await get(api, '/account/data', { cookie: cookiesOf(confirmed) })).status).toBe(200)
+    expect((await get(api, '/account/data', { cookie: cookieOf(confirmed) })).status).toBe(200)
     expect((await post(api, '/auth/sign-in/email', { email: 'ann@example.test', password: 'een-lang-wachtwoord' })).status).toBe(200)
     const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'users.confirm'))
     expect(entry).toMatchObject({ targetId: after!.id, via: 'api', actorId: null })

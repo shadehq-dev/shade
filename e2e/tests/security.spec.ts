@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '../test.ts'
+import { createTeamMember, signIn } from '../helpers.ts'
 
 /** RFC 6238 code (SHA-1, 6 digits, 30 s) for a base32 secret, like an authenticator app. */
 function totp(secret: string, at = Date.now()): string {
@@ -20,23 +21,14 @@ const SIGNED_OUT = { cookies: [], origins: [] }
 async function newEditor(page: Page, browser: Browser) {
   const email = `editor-${randomUUID().slice(0, 8)}@shade.test`
   const password = `pw-${randomUUID()}`
-  const response = await page.request.post('/api/team', { data: { email, name: 'Security Editor', role: 'editor', password } })
-  expect(response.ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Security Editor', role: 'editor', password })
   const context = await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })
   return { email, password, context, page: await context.newPage() }
-}
-
-async function signIn(page: Page, email: string, password: string) {
-  await page.goto('/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 
 test('two-factor: set up with a QR code, then asked for at sign-in', async ({ page, browser }) => {
   const editor = await newEditor(page, browser)
   await signIn(editor.page, editor.email, editor.password)
-  await expect(editor.page).not.toHaveURL(/\/login/)
 
   await editor.page.goto('/account')
   await editor.page.getByRole('button', { name: 'Turn on' }).click()
@@ -51,7 +43,7 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   // A new browser: the password is not enough any more.
   const fresh = await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })
   const second = await fresh.newPage()
-  await signIn(second, editor.email, editor.password)
+  await signIn(second, editor.email, editor.password, { stays: true })
   await expect(second.getByLabel('Code', { exact: true })).toBeVisible()
   await second.getByLabel('Code', { exact: true }).fill('000000')
   await second.getByRole('button', { name: 'Verify' }).click()
@@ -71,7 +63,6 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   await expect(page.getByText(/two-factor/i).first()).toBeVisible()
   const third = await (await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })).newPage()
   await signIn(third, editor.email, editor.password)
-  await expect(third).not.toHaveURL(/\/login/)
   await expect(third.getByLabel('Code', { exact: true })).toHaveCount(0)
   await third.context().close()
   await editor.context.close()
@@ -87,7 +78,6 @@ test('passkeys: add one on the account page, then sign in with it', async ({ pag
   })
 
   await signIn(editor.page, editor.email, editor.password)
-  await expect(editor.page).not.toHaveURL(/\/login/)
   await editor.page.goto('/account')
   await editor.page.getByPlaceholder('Name, for example "Work laptop"').fill('Test key')
   // The password first: a session alone does not add a passkey (review F2).

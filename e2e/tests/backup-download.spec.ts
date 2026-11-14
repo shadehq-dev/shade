@@ -1,5 +1,5 @@
 import { expectAccessible } from '../a11y.ts'
-import { setUpEmail, tearDownEmail } from '../helpers.ts'
+import { createTeamMember, setUpEmail, signIn, tearDownEmail } from '../helpers.ts'
 import { expect, test } from '../test.ts'
 
 /*
@@ -97,14 +97,10 @@ test('the server refuses downloads without a bucket, and to anyone but admins', 
   const stamp = Date.now()
   const email = `ed-download-${stamp}@voorbeeld.test`
   const password = `download-test-password-${stamp}`
-  expect((await page.request.post('/api/team', { data: { email, name: 'Ed Download', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(page.request, { email, name: 'Ed Download', role: 'editor', password })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.95' } })
   const ed = await context.newPage()
-  await ed.goto('/login')
-  await ed.getByLabel('Email').fill(email)
-  await ed.getByLabel('Password').fill(password)
-  await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(ed).not.toHaveURL(/\/login/)
+  await signIn(ed, email, password)
   expect((await ed.request.get('/api/backups/downloads')).status()).toBe(403)
   expect((await ed.request.get('/api/backups/download/factors')).status()).toBe(403)
   await context.close()
