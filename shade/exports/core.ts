@@ -195,6 +195,7 @@ export { cancelNotification, notify, notifyQueue, sendDueNotifications } from '.
 export * from '../features/data/server/sources.ts'
 export * from '../features/email/server/email.ts'
 export { checkEmailEvents, emailEventsQueue, handleEmailWebhook } from '../features/email/server/events.ts'
+export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../features/email/server/templates.ts'
 export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../features/email/server/suppressions.ts'
 export * from '../features/payments/server/payments.ts'
 export * from '../features/calendars/server/calendars.ts'

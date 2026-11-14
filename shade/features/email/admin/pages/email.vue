@@ -152,6 +152,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
           />
         </template>
       </UDashboardNavbar>
+      <EmailTabs />
     </template>
 
     <template #body>

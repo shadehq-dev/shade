@@ -35,6 +35,7 @@ export type { ProcessStatusName, ProcessStatusView } from '../features/plugin-ma
 export * from '../features/data/shared/sources.ts'
 export * from '../features/paths/shared/paths.ts'
 export * from '../features/email/shared/email.ts'
+export * from '../features/email/shared/templates.ts'
 export * from '../features/payments/shared/payments.ts'
 export * from '../features/calendars/shared/calendars.ts'
 export * from '../features/search/shared/index.ts'

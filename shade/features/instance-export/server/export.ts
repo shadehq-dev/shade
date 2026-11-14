@@ -8,7 +8,7 @@ import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
+import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { exportedPlugins, type ExportedPlugin } from '../../plugin-manager/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { activeAdmins, confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type TeamAuth } from '../../team/server/index.ts'
@@ -247,7 +247,8 @@ instance comes back from its encrypted backup, not from this file.
   \`media/files/<id>/<filename>\`: each original. Smaller versions are left out: they can be made again.
 - \`forms/<form id>.ndjson\` and \`forms/<form id>.csv\`: each form's submissions, as NDJSON and as a spreadsheet.
 - \`team.ndjson\` and \`users.ndjson\`: name, email address, roles, created and last seen.
-- \`settings.json\`: the site's settings and those of email, payments and user accounts.
+- \`settings.json\`: the site's settings and those of email, payments and user accounts, and the wording admins gave
+  SHADE's emails (\`emailTemplates\`).
 - \`plugins/<plugin>/\`: each plugin's data, in its own shape or as its settings and its tables.
 
 NDJSON is JSON with one value a line. Every time is in UTC.
@@ -264,34 +265,24 @@ Docs: https://docs.shadehq.dev/guide/users-and-security/exporting
 
 const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`
 
-const WORDS = {
-  en: {
-    subject: (site: string) => `${site}: the instance was exported`,
-    body: (who: string, parts: InstanceExportParts, size: string) => [
-      `${who} exported this instance from the admin: ${size}, with ${parts.entries} entries, ${parts.media} media items, ${parts.submissions} form submissions, ${parts.teamMembers} team members and ${parts.users} users.`,
-      '',
-      'The file is not encrypted and holds personal data. If nobody expected this export, look at the audit log and change that admin\'s password.'
-    ]
-  },
-  nl: {
-    subject: (site: string) => `${site}: de omgeving is geëxporteerd`,
-    body: (who: string, parts: InstanceExportParts, size: string) => [
-      `${who} heeft deze omgeving geëxporteerd uit de admin: ${size}, met ${parts.entries} items, ${parts.media} media, ${parts.submissions} formulierinzendingen, ${parts.teamMembers} teamleden en ${parts.users} gebruikers.`,
-      '',
-      'Het bestand is niet versleuteld en bevat persoonsgegevens. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.'
-    ]
-  }
-} as const
-
-/** Tells every active admin, in their own admin language (decision 0003 point 11.6). Never throws. */
+/** Tells every active admin, in their own admin language, in the wording an admin may edit (decision 0010 point 30; 0003 point 11.6). Never throws. */
 async function emailAdmins(ctx: ServiceContext, parts: InstanceExportParts, bytes: number): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
     const admins = (await activeAdmins(ctx.db)).map(admin => admin.email)
     const { siteName } = await readSiteSettings(ctx.db)
     for (const { language, to } of await languageGroups(ctx.db, admins)) {
-      const words = language === 'nl' ? WORDS.nl : WORDS.en
-      await sendEmail(systemContext(ctx, 'instance-export', ctx.via), { to, subject: words.subject(siteName || 'SHADE'), text: words.body(ctx.actor?.name ?? 'An admin', parts, megabytes(bytes)).join('\n') }, { source: 'instance-export' })
+      const mail = await composeEmail(ctx.db, 'alerts.instance-exported', language, {
+        siteName: siteName || 'SHADE',
+        who: ctx.actor?.name ?? 'An admin',
+        size: megabytes(bytes),
+        entries: String(parts.entries),
+        media: String(parts.media),
+        submissions: String(parts.submissions),
+        teamMembers: String(parts.teamMembers),
+        users: String(parts.users)
+      })
+      await sendEmail(systemContext(ctx, 'instance-export', ctx.via), { to, ...mail }, { source: 'instance-export' })
     }
   } catch (error) {
     log.error('could not tell the admins about an instance export', { error })

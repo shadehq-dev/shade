@@ -339,6 +339,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/email/suppressions', email.block)
     .delete('/email/suppressions/:id', email.unblock)
     .post('/email/webhook/renew', email.renewWebhook)
+    .get('/email/templates', email.templates)
+    .post('/email/templates/:id/test', email.testTemplate)
+  // The wording of core's emails, a reset or sign-in link's among them: session only, never a token (decision 0006 point 12).
+  personal.put('/email/templates/:id/:language', email.updateTemplate)
+    .delete('/email/templates/:id/:language', email.resetTemplate)
 
   // Payments (an optional feature, decision 0004 point 20.5): not found while an admin has it switched off.
   api.group({ prefix: '/payments', middleware: [featureOn('payments')] }, group => group

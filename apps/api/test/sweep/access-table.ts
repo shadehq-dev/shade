@@ -33,6 +33,7 @@ DELETE /api/collections/:slug/:id#pages                            401       401
 DELETE /api/collections/:slug/:id/presence                         401       401  404    404    401  401   401  401       401         401 401       401        404
 DELETE /api/collections/:slug/:id/presence#pages                   401       401  404    403    401  401   401  401       401         401 401       401        404
 DELETE /api/email/suppressions/:id                                 401       401  403    403    401  401   401  401       401         401 401       403        404
+DELETE /api/email/templates/:id/:language                          401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/forms/:id/plugins/:plugin                              401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/forms/:id/submissions                                  401       401  200    403    401  401   401  401       401         401 401       403        200
 DELETE /api/forms/:id/submissions/:submission                      401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -90,6 +91,7 @@ GET /api/collections/:slug/singleton#pages                         401       401
 GET /api/email/log                                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/email/suppressions                                        401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/email/templates                                           401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors                                                    401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alert-rules                                        401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alerts                                             401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -251,6 +253,7 @@ POST /api/collections/:slug/:id/unpublish#pages                    401       401
 POST /api/collections/:slug/:id/versions/:versionId/restore        401       401  404    403    401  401   401  401       401         401 401       404        404
 POST /api/collections/:slug/:id/versions/:versionId/restore#pages  401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/email/suppressions                                       401       401  403    403    401  401   401  401       401         401 401       403        201
+POST /api/email/templates/:id/test                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/email/test                                               401       401  403    403    401  401   401  401       401         401 401       403        409
 POST /api/email/webhook/renew                                      401       401  403    403    401  401   401  401       401         401 401       403        409
 POST /api/errors/plugin-parts                                      401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -359,6 +362,7 @@ PUT /api/collections/:slug/:id                                     401       401
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
 PUT /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       401        200
+PUT /api/email/templates/:id/:language                             401       401  403    403    401  401   401  401       401         401 401       401        404
 PUT /api/errors/:id/resolved                                       401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/forms/:id/submissions/:submission/read                    401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/frontends/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404

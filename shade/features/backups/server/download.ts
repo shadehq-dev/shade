@@ -8,7 +8,7 @@ import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { tarSize, writeTar, type TarEntry } from '../../../kernel/tar.ts'
 import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
+import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { activeAdmins, confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type TeamAuth } from '../../team/server/index.ts'
 import { BackupDownloadInput, ConfirmBackupDownloadInput, type BackupDownloadFactors, type BackupManifest, type DownloadableBackup } from '../shared/backups.ts'
@@ -238,26 +238,15 @@ async function* checked(stream: AsyncIterable<Uint8Array>, part: BackupManifest[
   if (bytes !== part.bytes || hash.digest('hex') !== part.sha256) throw new Error(`${part.object} does not match its manifest: it was changed or damaged in the bucket`)
 }
 
-const WORDS = {
-  en: {
-    subject: (site: string) => `${site}: a backup was downloaded`,
-    body: (who: string, id: string, at: string) => [`${who} downloaded backup ${id} (taken ${at}) from the admin.`, '', 'The file is encrypted: it opens only with the backup key, which is not in the admin. If nobody expected this download, look at the audit log and change that admin\'s password.']
-  },
-  nl: {
-    subject: (site: string) => `${site}: er is een back-up gedownload`,
-    body: (who: string, id: string, at: string) => [`${who} heeft back-up ${id} (gemaakt ${at}) gedownload uit de admin.`, '', 'Het bestand is versleuteld: het opent alleen met de back-upsleutel, die niet in de admin staat. Verwachtte niemand deze download, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.']
-  }
-} as const
-
-/** Tells every active admin, in their own admin language (decision 0003 point 10.5). Never throws. */
+/** Tells every active admin, in their own admin language, in the wording an admin may edit (decision 0010 point 30; 0003 point 10.5). Never throws. */
 async function emailAdmins(ctx: ServiceContext, manifest: BackupManifest): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
     const admins = (await activeAdmins(ctx.db)).map(admin => admin.email)
     const { siteName } = await readSiteSettings(ctx.db)
     for (const { language, to } of await languageGroups(ctx.db, admins)) {
-      const words = language === 'nl' ? WORDS.nl : WORDS.en
-      await sendEmail(systemContext(ctx, 'backups', ctx.via), { to, subject: words.subject(siteName || 'SHADE'), text: words.body(ctx.actor?.name ?? 'An admin', manifest.id, manifest.createdAt).join('\n') }, { source: 'backups' })
+      const mail = await composeEmail(ctx.db, 'alerts.backup-downloaded', language, { siteName: siteName || 'SHADE', who: ctx.actor?.name ?? 'An admin', backup: manifest.id, takenAt: manifest.createdAt })
+      await sendEmail(systemContext(ctx, 'backups', ctx.via), { to, ...mail }, { source: 'backups' })
     }
   } catch (error) {
     log.error('could not tell the admins about a backup download', { error })

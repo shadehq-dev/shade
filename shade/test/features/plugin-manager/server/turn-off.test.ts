@@ -2,6 +2,10 @@
 import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { updateEmailSettings } from '../../../../features/email/server/email.ts'
+// The team tells email each admin's language (registered at load, as in the API).
+import '../../../../features/team/server/kept-data.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
@@ -77,6 +81,27 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
     await turnOffPlugin(admin(), 'shop', { redirectItemsTo: '/winkel' })
     // No item pages without a plugin that gives them addresses; the target still goes along.
     expect(heard).toEqual([{ by: 'listener', payload: { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: [] } }])
+  })
+
+  it('tells the other admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
+    const sent: { to: string[], subject: string, text: string }[] = []
+    const mailing: ServiceContext = Object.create(admin(), { mail: { value: { send: async (message: { to: string[], subject: string, text: string }) => void sent.push(message) } } })
+    await updateEmailSettings(mailing, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
+    await test.db.insert(tables.teamMembers).values([
+      { email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' },
+      { email: 'bob@example.org', name: 'Bob', role: 'admin', locale: 'en' }
+    ])
+    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.plugin-switched-off', language: 'nl', subject: '{plugin} staat uit', body: '{who} zette {plugin} uit.\n{redirects}\nKlaar.' })
+    try {
+      await setPluginEnabled(mailing, 'shop', { enabled: true })
+      await turnOffPlugin(mailing, 'shop', {})
+      expect(sent.find(message => message.to.includes('anna@example.org'))).toMatchObject({ subject: 'shop staat uit', text: 'CLI zette shop uit.\nKlaar.' })
+      expect(sent.find(message => message.to.includes('bob@example.org'))).toMatchObject({ subject: 'The shop plugin was switched off', text: 'CLI switched off the shop plugin.\n\n\nThe plugin\'s data is kept. You can switch it on again, export or uninstall it on the Plugins page of your SHADE admin.' })
+    } finally {
+      await test.db.delete(tables.teamMembers)
+      await test.db.delete(tables.emailTemplates)
+      await test.db.delete(tables.providerSettings)
+    }
   })
 
   it('checks the plugin guards again within the switch: business that came in while it waited still blocks (the concurrency pass)', async () => {

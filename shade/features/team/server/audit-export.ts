@@ -9,7 +9,7 @@ import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { oneTimeTickets, whenStreamEnds } from '../../../kernel/tickets.ts'
 import { earliestAuditDay, recordAudit, writeAuditExport } from '../../audit/server/index.ts'
 import { AuditExportInput, ConfirmAuditExportInput, type AuditExportFormat, type AuditExportFactors, type AuditExportQuery, type AuditExportResult } from '../../audit/shared/index.ts'
-import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
+import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import type { TeamAuth } from './auth-loader.ts'
 import { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf } from './confirm-identity.ts'
@@ -219,36 +219,23 @@ async function* checked(body: AsyncIterable<Uint8Array>, sha256: string): AsyncI
   if (hash.digest('hex') !== sha256) throw new Error('The audit log export changed while it streamed')
 }
 
-const WORDS = {
-  en: {
-    subject: (site: string) => `${site}: the audit log was exported`,
-    body: (who: string, format: string, query: AuditExportQuery, file: { entries: number, sha256: string }) => [
-      `${who} exported the audit log from the admin as ${format}: ${file.entries} entries from ${query.from} to ${query.to}.`,
-      `The file's SHA-256: ${file.sha256}`,
-      '',
-      'The file holds personal data: names and the addresses tried at failed sign-ins. If nobody expected this export, look at the audit log and change that admin\'s password.'
-    ]
-  },
-  nl: {
-    subject: (site: string) => `${site}: de auditlog is geëxporteerd`,
-    body: (who: string, format: string, query: AuditExportQuery, file: { entries: number, sha256: string }) => [
-      `${who} heeft de auditlog geëxporteerd uit de admin als ${format}: ${file.entries} regels van ${query.from} tot en met ${query.to}.`,
-      `De SHA-256 van het bestand: ${file.sha256}`,
-      '',
-      'Het bestand bevat persoonsgegevens: namen en de adressen die bij mislukte aanmeldingen zijn geprobeerd. Verwachtte niemand deze export, kijk dan in de auditlog en wijzig het wachtwoord van die beheerder.'
-    ]
-  }
-} as const
-
-/** Tells every active admin, in their own admin language (decision 0019 point 12.6). Never throws. */
+/** Tells every active admin, in their own admin language, in the wording an admin may edit (decision 0010 point 30; 0019 point 12.6). Never throws. */
 async function emailAdmins(ctx: ServiceContext, format: AuditExportFormat, query: AuditExportQuery, file: { entries: number, sha256: string }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
     const admins = (await activeAdmins(ctx.db)).map(admin => admin.email)
     const { siteName } = await readSiteSettings(ctx.db)
     for (const { language, to } of await languageGroups(ctx.db, admins)) {
-      const words = language === 'nl' ? WORDS.nl : WORDS.en
-      await sendEmail(systemContext(ctx, 'audit', ctx.via), { to, subject: words.subject(siteName || 'SHADE'), text: words.body(ctx.actor?.name ?? 'An admin', format === 'csv' ? 'CSV' : 'NDJSON', query, file).join('\n') }, { source: 'audit' })
+      const mail = await composeEmail(ctx.db, 'alerts.audit-exported', language, {
+        siteName: siteName || 'SHADE',
+        who: ctx.actor?.name ?? 'An admin',
+        format: format === 'csv' ? 'CSV' : 'NDJSON',
+        entries: String(file.entries),
+        from: query.from,
+        to: query.to,
+        sha256: file.sha256
+      })
+      await sendEmail(systemContext(ctx, 'audit', ctx.via), { to, ...mail }, { source: 'audit' })
     }
   } catch (error) {
     log.error('could not tell the admins about an audit log export', { error })

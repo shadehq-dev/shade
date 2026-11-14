@@ -42,6 +42,31 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   [--password-stdin]`, saves the SMTP settings through `updateEmailSettings` as the console, the password from stdin
   only and sealed with the API's vault (APP_SECRET). Tested in `apps/api/test/console/settings.test.ts`.
 - `ServiceContext.mail` (`shade/kernel/context.ts`) replaces the configured driver; only the tests set it today.
+- The wording of core's emails (decision 0010 point 30):
+  - `shade/features/email/shared/templates.ts`: `EMAIL_TEMPLATES` (each email's group, placeholders with their sample
+    values and the required ones: every link, and what a security notice is about, `{newEmail}`, `{who}`, `{plugin}`;
+    and its default subject and body in `en` and `nl`), `EmailTemplateId`,
+    `placeholdersIn`, `fillEmailText` / `fillEmail` (plain text, once; a line holding only an empty placeholder goes),
+    `oneLineSubject`, `sampleValues`, `emailTextIssues` (a required placeholder missing from the body, or an unknown
+    one), `UpdateEmailTemplateInput`, `ResetEmailTemplateInput`, `SendEmailTemplateTestInput`, `EmailTemplateView`.
+  - `shade/features/email/server/templates.ts`: `composeEmail(db, id, language, values)` (the edited version, else the
+    default; one that no longer fits its placeholders is passed over and logged), which every core sender calls:
+    `team/server/password-links.ts`, `users/server/users.ts` (`sendUserMail`), `forms/server/forms.ts`,
+    `errors/server/alerts.ts`, `backups/server/download.ts`, `instance-export/server/export.ts`,
+    `team/server/audit-export.ts` and `plugin-manager/server/turn-off.ts`; `listEmailTemplates`, `updateEmailTemplate`,
+    `resetEmailTemplate` (`settings.update`, `assertUnchangedSince`, audit `email.templates.update`, target
+    `email-template`) and `sendEmailTemplateTest` (the text being edited with sample values, to the actor's own address
+    only: `EditorLanguages.addressOf`, registered by the team in `team/server/kept-data.ts`); `exportedEmailTemplates(db)`
+    for the instance export's `settings.json` (`emailTemplates`, `instance-export/server/layout.ts`).
+  - `server/email.ts`: `sendSettingsTest(ctx, to, message)` (`settings.update`), shared by the test email and the test
+    of a wording.
+  - `server/email.sql.ts`: table `email_templates` (`template`, `language`, `subject`, `body`, `updated_at`; key on
+    template and language), migration `0055_email_templates`.
+  - API: `GET /api/email/templates`, `POST /api/email/templates/:id/test`, and with the session only
+    `PUT /api/email/templates/:id/:language` and `DELETE /api/email/templates/:id/:language?baseUpdatedAt=`.
+  - Admin: `admin/components/EmailTabs.vue` (Settings and Messages), `admin/pages/email/messages/index.vue` (the list,
+    grouped) and `admin/pages/email/messages/[id].vue` (editing one language at a time, the placeholders inserted at the
+    cursor, the preview, Save, Reset to default, Send test to me).
 
 **Sending from a plugin.** Declare the capability in `plugin.ts` (`capabilities: { email: {} }`, decision 0008), so
 the plugin cannot be switched on before email is set up (`sendEmail` refuses a plugin's context without it), then
@@ -80,6 +105,18 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 - `email.test.ts` also: refusals logged and the log filtered by status, with the next try; switching email off
   refused while user accounts need it; a secret that cannot be opened; the test email in Dutch.
 - `e2e/tests/email.spec.ts` also: the error as text, the named source, and the status filter.
+- `shade/test/features/email/server/templates.test.ts`: every default declares its placeholders; the required ones of
+  each email; filling is plain text
+  and once; the edited text in its language, else the default; required and unknown placeholders refused; the subject
+  on one line and plain text only; reset (and saving the default stores nothing), audited; admins only; the
+  changed-meanwhile check; the test to the admin's own address; an edit that no longer fits passed over.
+- Each sender's own test sends the edited wording in the recipient's language and the default otherwise:
+  `team/server/password-links.test.ts`, `users/server/users.test.ts` ("user emails"), `forms/server/forms.test.ts`,
+  `errors/server/alerts.test.ts`, `backups/server/download.test.ts`, `instance-export/server/export.test.ts`,
+  `team/server/audit-export.test.ts`, `plugin-manager/server/turn-off.test.ts`.
+- `shade/test/features/instance-export/server/export.test.ts`: the edited wording in `settings.json`.
+- `e2e/tests/email-messages.spec.ts` (Playwright): the Messages tab, editing, a missing link refused, inserting a
+  placeholder, the preview, saving, a test to oneself (logged), reset to default, audited.
 
 ## Behaviour in detail
 
@@ -91,7 +128,8 @@ Facts the guide used to give, kept here for developers.
   source is only a label: no source changes how an email is sent.
 - Language per recipient: `languageGroups` in `shade/features/email/server/email.ts` takes a team member's admin
   language from `team.locale` (saved when they switch, or when they first open the admin), else the site's default
-  language. User-account mails use the site's default language: Dutch if it starts with `nl`, otherwise English.
+  language. User-account mails use the language of the page the user came from (`linkLanguage`). Either way Dutch when
+  it starts with `nl`, otherwise English, in the wording an admin edited for it (decision 0010 point 30), else the default.
 - Timeouts: SMTP 10 s to connect, 10 s for the greeting, 20 s socket timeout; Brevo 15 s. Brevo is called at
   `https://api.brevo.com/v3/smtp/email`.
 - Retries (decision 0003 point 8): a failed delivery is logged `Retrying` with its error (cut to 500 characters) and the

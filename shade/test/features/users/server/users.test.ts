@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
+import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -11,7 +12,7 @@ import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
 // kv's privacy entry: what plugins keep for a user goes with their account (decision 0018).
 import '../../../../features/kv/server/manifest.ts'
 import { accountPage, confirmationLink, confirmUserAddress, createUserAuth, resetLink, type UserMail } from '../../../../features/users/server/auth-loader.ts'
-import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
+import { deleteUser, getUserAccountSettings, isUserAccountsOn, linkLanguage, listUsers, resendUserConfirmation, sendUserMail, sendUserPasswordLink, signOutUser, updateUser, updateUserAccountSettings } from '../../../../features/users/server/users.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { registerAccountData } from '../../../../features/privacy/server/privacy.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -437,6 +438,55 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
     expect(await verified('ann@example.org')).toBe(true)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'anns-eigen-wachtwoord' })).ok).toBe(true)
+  })
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('user emails', () => {
+  let test: TestDatabase
+  let sent: Parameters<EmailDriver['send']>[0][]
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+  })
+  afterAll(async () => {
+    await test.drop()
+  })
+
+  const ctx = (): ServiceContext => ({
+    db: test.db,
+    log,
+    trace,
+    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
+    via: 'admin',
+    get files(): never {
+      throw new Error('unused')
+    },
+    rebuild: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks,
+    mail: { send: async message => void sent.push(message) }
+  })
+
+  it('sends the wording an admin edited in the language of the page, else the default (decision 0010 point 30)', async () => {
+    sent = []
+    await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
+    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } })
+    await test.db.insert(tables.emailTemplates).values([
+      { template: 'users.confirm', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Hoi {name}, bevestig: {link}' },
+      { template: 'users.account-exists', language: 'nl', subject: 'Al een account', body: 'Kies een wachtwoord: {link}' },
+      { template: 'users.password-reset', language: 'en', subject: 'Reset for {name}', body: 'Choose one: {link}' }
+    ])
+    await sendUserMail(ctx(), { kind: 'verify', to: 'ann@example.org', name: 'Ann', url: `${SITE}/account#confirm=x` })
+    await sendUserMail(ctx(), { kind: 'verify', to: 'ann@example.org', name: 'Ann', url: `${SITE}/en/account#confirm=x` })
+    await sendUserMail(ctx(), { kind: 'exists', to: 'ann@example.org', name: 'Ann', url: `${SITE}/account#reset=y` })
+    await sendUserMail(ctx(), { kind: 'reset', to: 'ann@example.org', name: 'Ann', url: `${SITE}/en/account#reset=z` })
+    await sendUserMail(ctx(), { kind: 'reset', to: 'ann@example.org', name: 'Ann', url: `${SITE}/account#reset=z` })
+    expect(sent.map(message => [message.subject, message.text.split('\n')[0]])).toEqual([
+      ['Welkom bij Voorbeeld', `Hoi Ann, bevestig: ${SITE}/account#confirm=x`],
+      ['Confirm your email address for Voorbeeld', 'Dear Ann,'],
+      ['Al een account', `Kies een wachtwoord: ${SITE}/account#reset=y`],
+      ['Reset for Ann', `Choose one: ${SITE}/en/account#reset=z`],
+      ['Nieuw wachtwoord voor Voorbeeld', 'Beste Ann,']
+    ])
   })
 })
 

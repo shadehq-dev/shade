@@ -10,7 +10,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import type { BackgroundSchedule } from '../../../kernel/plugins/loader.ts'
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { countAuditEntries, findAuditEntries, findAuditSubjects, recordAudit, type AuditDistinct, type AuditFilter } from '../../audit/server/index.ts'
-import { isEmailConfigured, languageGroups, sendEmail, watchedSuppressionsSince } from '../../email/server/index.ts'
+import { composeEmail, isEmailConfigured, languageGroups, sendEmail, watchedSuppressionsSince } from '../../email/server/index.ts'
 import { limitsToAlert } from '../../limits/server/index.ts'
 import type { LimitName } from '../../limits/shared/index.ts'
 import { readCoreSettings, updateCoreSettings, writeCoreSettings } from '../../providers/server/index.ts'
@@ -308,9 +308,7 @@ const WORDS = {
       'outside-service': 'An outside service keeps failing'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
-    switchedOffBy: (rule: string, by: string) => `${rule}: switched off by ${by}`,
-    subject: (site: string, title: string) => `${site}: ${title}`,
-    footer: 'You get at most one email per kind of alert per hour. Every alert is listed under Errors in your SHADE admin; switch alerts on or off under Settings.'
+    switchedOffBy: (rule: string, by: string) => `${rule}: switched off by ${by}`
   },
   nl: {
     titles: {
@@ -332,9 +330,7 @@ const WORDS = {
       'outside-service': 'Een externe dienst blijft falen'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',
-    switchedOffBy: (rule: string, by: string) => `${rule}: uitgezet door ${by}`,
-    subject: (site: string, title: string) => `${site}: ${title}`,
-    footer: 'Je krijgt hooguit één e-mail per soort melding per uur. Alle meldingen staan onder Fouten in je SHADE-beheer; zet ze aan of uit onder Instellingen.'
+    switchedOffBy: (rule: string, by: string) => `${rule}: uitgezet door ${by}`
   }
 }
 
@@ -353,7 +349,9 @@ async function emailAdmins(ctx: ServiceContext, what: string, compose: (words: W
     for (const { language, to } of await languageGroups(ctx.db, admins)) {
       const words = WORDS[language]
       const { title, items } = compose(words)
-      await sendEmail(systemContext(ctx, 'alerts', ctx.via), { to, subject: words.subject(siteName || 'SHADE', title), text: [title, '', ...items.map(item => `- ${item}`), '', words.footer].join('\n') }, { source: 'alerts' })
+      // The wording an admin may edit (decision 0010 point 30); the title and the items stay SHADE's.
+      const mail = await composeEmail(ctx.db, 'alerts.security', language, { siteName: siteName || 'SHADE', title, items: items.map(item => `- ${item}`).join('\n') })
+      await sendEmail(systemContext(ctx, 'alerts', ctx.via), { to, ...mail }, { source: 'alerts' })
     }
     return true
   } catch (error) {
