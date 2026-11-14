@@ -1,3 +1,4 @@
+import type { ServiceContext } from '../../../kernel/context.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { isCapabilityNeeded } from '../../../kernel/plugins/switch.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
@@ -24,6 +25,11 @@ export interface ProviderSetup {
   enabled?: (db: DbOrTx) => Promise<boolean>
   /** Providers that must be ready before it can be switched on, and that may not stop working while it is on. */
   dependsOn?: readonly string[]
+  /**
+   * Saves settings as a content export holds them (decision 0003 point 11.12), through the provider's own update
+   * service and its rules, its secrets left as they are. Without it, the import leaves the provider's settings alone.
+   */
+  importSettings?: (ctx: ServiceContext, settings: Record<string, unknown>) => Promise<unknown>
 }
 
 export interface ProviderStatus {

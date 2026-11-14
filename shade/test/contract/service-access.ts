@@ -161,6 +161,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   instanceExportPasskeyOptions: checks({}),
   confirmInstanceExport: checks({}, {}),
   startInstanceExport: checks({}, {}, { ip: null }),
+  startContentExport: checks(),
+  importContent: checks({ paths: [], size: () => 0, read: async () => new Uint8Array() }),
   listAuditActions: checks(),
   listAutomationActions: checks(),
   listCustomRoles: checks(),
@@ -289,6 +291,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   updateUserAccountSettings: checks(),
   updateWebhookEndpoint: checks(),
   uploadMedia: checks(),
+  importMedia: checks({ id: ID, filename: 'a.png', type: 'image/png', createdAt: '2026-11-14T00:00:00.000Z', alt: {} }, new Uint8Array(), 'nl'),
 
   // The signed-in editor's own account, or what they see filtered by their rights.
   aboutShade: signedIn({ notice: null, thirdParty: null }),
@@ -488,6 +491,11 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   searchPublished: checks({ q: 'x' }),
   rebuildSearchIndex: checks(),
   searchRebuildStatus: checks(),
+  listDataTasks: checks(),
+  pauseDataTask: checks('core:x'),
+  resumeDataTask: checks('core:x'),
+  retryDataTask: checks('core:x'),
+  queueDataTasks: open(`${CORE_WORK}: the worker queues the background data tasks it has not run, or has at a lower version, when it starts (decision 0002 point 6.1)`),
   relayOutbox: internal(`${CORE_WORK}: the worker's relay sends the outbox's jobs to the queue (decision 0010 point 19)`),
   featureErrorHours: internal('the errors of the schedules and jobs of each feature, for their measured health, read by the health service after its own check (decision 0004 point 20.6)'),
   featureHealthSchedule: internal(`${CORE_WORK}: the features' health round as a schedule on the worker (decision 0004 point 20.6)`),

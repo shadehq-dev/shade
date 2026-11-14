@@ -1,0 +1,89 @@
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { loadPlugins } from '../../../../exports/plugins.ts'
+import * as tables from '../../../../exports/tables.ts'
+import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
+import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
+import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
+import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
+import { dataTaskIds, queueDataTasks } from '../../../../features/data-tasks/server/index.ts'
+import '../../../../features/data-tasks/server/manifest.ts'
+import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
+import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fixtures/data-tasks.ts'
+
+/*
+ * A trusted plugin's background data tasks (decision 0002 point 6.1): the manifest part `dataTasks`, checked when the plugin
+ * loads, run as the plugin's own actor and forgotten when it is uninstalled.
+ */
+
+const run = async () => ({ cursor: null, done: true, processed: 0 })
+const plugin = (dataTasks: unknown): ShadePlugin => ({ name: 'shop', version: '1.0.0', description: 'A shop', dataTasks } as unknown as ShadePlugin)
+
+describe('the manifest part dataTasks', () => {
+  it('takes tasks by short name, each with a whole version from 1, its run and an optional pause', () => {
+    expect(() => validatePlugin(plugin({ prices: { version: 1, run, pauseMs: 0 } }))).not.toThrow()
+    expect(() => validatePlugin(plugin([{ version: 1, run }]))).toThrow('dataTasks must be { <name>: { version, run } }')
+    expect(() => validatePlugin(plugin({ Prices: { version: 1, run } }))).toThrow('data task "Prices" must be a short key')
+    expect(() => validatePlugin(plugin({ prices: { version: 0, run } }))).toThrow('data task "prices" must be { version, run(ctx, { cursor, signal }) }, its version a whole number from 1')
+    expect(() => validatePlugin(plugin({ prices: { version: 1.5, run } }))).toThrow('its version a whole number from 1')
+    expect(() => validatePlugin(plugin({ prices: { version: 1 } }))).toThrow('its version a whole number from 1')
+    expect(() => validatePlugin(plugin({ prices: { version: 1, run, pauseMs: 120_000 } }))).toThrow('data task "prices" has a pauseMs that is not a whole number from 0 to 60000')
+    expect(() => validatePlugin(plugin({ prices: { version: 1, run, batch: 10 } }))).toThrow('data task "prices" has keys SHADE does not know: batch')
+  })
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s data tasks (decision 0002 point 6.1)', () => {
+  let test: TestDatabase
+  const actors: (string | undefined)[] = []
+  const shop = definePlugin({
+    name: 'shop',
+    version: '1.0.0',
+    description: 'Fills its prices in the background',
+    dataTasks: { prices: fillTask(10, { afterWrite: ctx => void actors.push(ctx.actor?.name) }) }
+  })
+  beforeAll(async () => {
+    test = await createTestDatabase()
+    await createProbeRows(test.db, 15)
+    await loadPlugins([shop], { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch(['shop'], ['shop'])
+  })
+  afterAll(async () => {
+    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    setPluginSwitch([], [])
+    await test.drop()
+  })
+  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', hooks: noopHooks } as unknown as ServiceContext, 'queue')
+
+  it('queues the task at start, runs it batch by batch as the plugin, and forgets it when the plugin is uninstalled', async () => {
+    expect(dataTaskIds()).toContain('shop:prices')
+    expect(await queueDataTasks(ctx())).toEqual(['shop:prices'])
+    for (let round = 0; round < 5; round++) await runQueuedJobs(ctx(), 1, new Date(Date.now() + 3600_000))
+    const [row] = await test.db.select().from(tables.dataTasks).where(eq(tables.dataTasks.id, 'shop:prices'))
+    expect(row).toMatchObject({ state: 'done', processed: 15, total: 15 })
+    expect(actors).toEqual(['plugin:shop', 'plugin:shop'])
+    expect(await probeRowsFilled(test.db)).toEqual({ filled: 15, twice: 0 })
+
+    // While the plugin is off its task waits, however often it is claimed: no try is counted and nothing fails.
+    setPluginSwitch(['shop'], [])
+    expect(await queueDataTasks(ctx())).toEqual([])
+    const off = definePlugin({ name: 'shop', version: '1.0.0', description: 'Again', dataTasks: { prices: fillTask(10, {}, 2) } })
+    await loadPlugins([off], { db: test.db, migrate: false, pluginsDir: '.' })
+    expect(await queueDataTasks(ctx())).toEqual(['shop:prices'])
+    for (let attempt = 1; attempt <= 8; attempt++) await runQueuedJobs(ctx(), attempt, new Date(Date.now() + 3600_000))
+    const [waiting] = await test.db.select().from(tables.dataTasks).where(eq(tables.dataTasks.id, 'shop:prices'))
+    expect(waiting).toMatchObject({ version: 2, state: 'pending', processed: 0, attempts: 0, lastError: null })
+    setPluginSwitch(['shop'], ['shop'])
+    for (let round = 0; round < 5; round++) await runQueuedJobs(ctx(), 1, new Date(Date.now() + 3600_000))
+    const [done] = await test.db.select().from(tables.dataTasks).where(eq(tables.dataTasks.id, 'shop:prices'))
+    expect(done).toMatchObject({ version: 2, state: 'done', processed: 15 })
+
+    const owned = pluginOwnedData().find(data => data.key === 'data-tasks')!
+    expect(await owned.forget(test.db, 'shop')).toEqual({ dataTasks: 1 })
+    // Loaded again without it, the catalog no longer has its task.
+    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    expect(dataTaskIds()).not.toContain('shop:prices')
+  })
+})

@@ -1,7 +1,7 @@
 # 0003 — Postgres holds every record, Redis only work in flight: the queue, backups and exports
 
 **Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Built, except point
-11.7 (importing an export) and point 11's Part 2 (importing from WordPress, points 11.8 to 11.11). Consolidates the two
+11.7 (importing an instance's export) and point 11's Part 2 (importing from WordPress, points 11.8 to 11.11). Consolidates the two
 stores every instance has and what goes in each: old 0043 (point 7, Postgres the only database), and the places where
 processes shared state: old 0011 and old 0036 (the plugin switch and custom roles re-read), old 0049 (the Site URL),
 old 0034 (the sandbox reload), old 0026 and old 0035 (jobs on the single-runner lock), old 0054 (the alerts job), old
@@ -472,6 +472,45 @@ redirects checked, 10 seconds, 5 MB).
         collection rights apply. A table maps WordPress ids to entries, so a second run updates instead of duplicating.
         Action `wordpress-import.run`, admin only by default, audited per run.
 
+    *Part 3: a content export, without people* (14 November 2026, for Shade Desk's pull)
+    12. **The content and settings, from the console, and back.** A developer's machine needs a client's content and
+        settings, never its people, and Shade Desk reaches an instance as an operator: through console commands, never a
+        route of its own (the management agreement of 14 November 2026). The instance export can't serve it: it needs
+        an admin to sign in again in a browser, and it holds the team, users and form submissions.
+        - `node console/export.mjs --content --out <file>` (or `--out -` for stdout, the log on stderr, as
+          `docker exec … > content.tar` needs: the API's `/tmp` is small) writes the same format, `shade-export/1`,
+          from the same allow-lists and in one snapshot, with `scope: "content"` in `manifest.json` (the admin's
+          download says `"instance"`). It holds `collections/` (forms' definitions are the `forms` collection), `media/`,
+          `settings.json` (with the wording admins gave core's emails, [0010](0010-services-shade-gives-plugins.md) point 30) and, of
+          each plugin, `plugins/<name>/settings.json` without its secret settings. Never
+          `team.ndjson`, `users.ndjson`, `forms/` (submissions), plugins' tables, kv or private files (they may hold
+          people: a later manifest part may let a plugin name what holds none), nor any secret the instance export
+          leaves out. `writeExport` takes the scope; `startContentExport` is the service.
+        - The console only: `startContentExport` refuses any `via` but `cli`, and needs `instance.export`. Whoever runs
+          the console has the server's environment already, so it asks no second sign-in and sends no email; it is
+          audited `instance.export` with `scope: "content"`, its size and its counts.
+        - The console loads the installed plugins as the API does, without migrating, serving or starting them (an
+          untrusted plugin's manifest only, its code refused), and refuses while a plugin cannot be loaded or is
+          switched on but not installed: its collections would be missing.
+        - `node console/import.mjs --content <file>` loads a content export into an empty instance (no entries in
+          any collection, no media) with the same plugins installed: point 7 for content exports only (`importContent`,
+          action `instance.import`, the admin role only, never a custom role's, a token's, a plugin's or MCP's; the
+          console only). Nothing is written until the whole file was checked: every file's size and SHA-256 against
+          the manifest, no file it does not list, the export's plugins installed, each collection's fields equal to its
+          schema file, no media without their original. Then one transaction: the media through the media service
+          (`importMedia`: every upload check, metadata stripped and variants made again, ids, names and times kept),
+          the site's settings, each provider's settings through its own update service (`importSettings` on its
+          registration; the providers' too, Dimitri's choice of 14 November 2026), the wording of core's emails
+          (`updateEmailTemplate`), the entries, and each plugin's
+          settings through `updatePluginSettings`. A setting its own service refuses (user accounts while email lacks
+          its secret) is left as it is and named; secrets are never in the file. The entries keep their ids, status
+          and times, the published version and the draft as two versions (`importEntryShell`, then
+          `importEntryContent`: two passes, since relations are foreign keys and entries point at each other); items
+          of lists get new ids, as every version's items do. Audited `instance.import` as a whole, with no hook per
+          entry; the public paths are worked out after it commits (`followPublicPaths`). Plugins are not switched on:
+          the command names those the export says were on. Media files a failed import stored stay in storage: start
+          again from an emptied instance. Point 7 for an instance's export stays to be built.
+
 12. **Rotating `APP_SECRET`.** (built 14 November 2026) An operator replaces `APP_SECRET` without losing what was sealed
     with it: the new one in `APP_SECRET`, the old one in `APP_SECRET_PREVIOUS`, a restart, `rotate-secrets`, then the
     old one removed. The operations guide has the steps (shade-docs `content/2.run/`, "Rotating APP_SECRET").
@@ -670,10 +709,12 @@ redirects checked, 10 seconds, 5 MB).
 | A changed or forged file given to `restore --from` (point 10.7) | Each part's hash and every encrypted frame checked with the instance's key before the database is touched; a file not made with that key does not open | `restore.test.ts`: "refuses a file that is no tar, one cut short, and a changed part, before the database is touched", "checks and restores from the file with no bucket at all, as from the bucket" |
 | A stolen admin session exports everyone's data (point 11.5) | Sign in again (password and second factor, five-minute ticket); no tokens; admins only; audited and emailed to all admins; five a day | `shade/test/features/instance-export/server/export.test.ts`: "stays with the admin role: never a custom role's, a plugin's, an automation token's or MCP's", "asks for a second factor that is set up and the right password, and takes a ticket only once, in its session", "runs five times a day at most; one that stops part way counts and frees the lease", "refuses until email is set up, so every admin is always told"; `e2e/tests/instance-export.spec.ts`; the access sweep (`apps/api/test/sweep/access-table.ts`) |
 | Secrets or password hashes in the export (point 11.3) | An allow-list of columns per kind; plugin settings marked secret stripped by core | `export.test.ts`: "streams a .tar whose files match the manifest, holds the content and no secret, and is audited before the first byte" (a fixture with known secrets, searched for in the export) |
+| People or secrets in a content export (point 11.12) | The instance export's allow-lists; the content scope writes no team, users, submissions or plugin data; console only | `shade/test/features/instance-export/server/content.test.ts`: "holds the content and settings, and no person or secret" (people and secrets seeded and searched for byte for byte), "is the console's only"; `apps/api/test/console/export.test.ts` |
 | A plugin's export writing outside its folder (point 11.4) | Relative paths of plain parts, each once, checked against the first pass | `export.test.ts`: "refuses a path outside the plugin's folder or written twice, and a file that differs the second time" |
 | An export left on a laptop (point 11.6) | Not encrypted by design; the screen and the email say so; the encrypted backup stays the way to keep a copy | none |
 | An erased person coming back through an import (point 11.7) | The import lists erasures made after the export, as restore does | To be built |
-| A changed export file given to the import (point 11.7) | Every file's SHA-256 against the manifest before anything is written; an empty instance only | To be built |
+| A changed export file given to the import (point 11.7) | Every file's SHA-256 against the manifest before anything is written; an empty instance only | For a content export (point 11.12): `shade/test/features/instance-export/server/import.test.ts`, "refuses a file that differs from its manifest, or holds more, before anything is written", "loads into an empty instance only, from the console only, as an admin"; an instance's export: to be built |
+| A content export carrying content that harms (an SVG with script, a disguised file, entries the checks refuse) (point 11.12) | Its media through every check of an upload; every entry through its collection's schema, json checks and reference checks; settings through their own services | `import.test.ts`, "gives the same entries, media and settings…"; the media and entries tests of `uploadMedia` and the save checks |
 | Scripts or event attributes in imported HTML (point 11.10) | Parsed into tree nodes and rich text through allow-lists; `validateTree` refuses `script`, `on*`, `javascript:` and `srcdoc`; no `embed` nodes | `packages/tree/test/validate.test.ts`, `packages/tree/test/validate.rules.test.ts`, `packages/tree/test/urls.test.ts`; the importer's own to be built |
 | A hostile WordPress site answering the REST API (huge or malformed JSON, redirects elsewhere) (point 11.9) | `pluginFetch`'s size cap and redirect checks; each item checked against a schema before it is used | To be built |
 | The application password leaking (point 11.9) | A secret setting sealed with the vault, sent only to the site's origin over https, never in the audit or error log; the admin is told to revoke it after the move | To be built |

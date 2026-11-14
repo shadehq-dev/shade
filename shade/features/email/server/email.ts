@@ -85,7 +85,7 @@ export async function renewEmailWebhook(ctx: ServiceContext): Promise<EmailSetti
   return { ...view, webhook: { set: true, address: webhookAddress(ctx, token), eventLately: view.webhook?.eventLately ?? false } }
 }
 
-registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured })
+registerProviderSetup({ name: PROVIDER, configured: isEmailConfigured, importSettings: (ctx, settings) => updateEmailSettings(ctx, settings as z.input<typeof UpdateEmailSettingsInput>) })
 
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`

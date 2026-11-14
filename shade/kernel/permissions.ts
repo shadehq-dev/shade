@@ -78,6 +78,7 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'email.send',
   'backups.download',
   'instance.export',
+  'instance.import',
   'settings.read',
   'settings.update',
   'private.read',
@@ -109,7 +110,7 @@ export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 
  * custom role whatever the stored role lists (a role saved before an action became admin-only keeps it in its row),
  * and the role service refuses them when a role is written. `email.send` is held by core's own work and admins only.
  */
-export const ADMIN_ONLY_ACTIONS: readonly CoreAction[] = ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'email.send']
+export const ADMIN_ONLY_ACTIONS: readonly CoreAction[] = ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'instance.import', 'email.send']
 
 /** Namespaces that stay with admins whole: the team, roles, tokens, the audit and error logs, plugins, features, maintenance and services. */
 export const ADMIN_ONLY_PREFIXES: readonly string[] = ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'services.', 'roles.']
@@ -132,7 +133,7 @@ export function isForbiddenToPlugins(action: string): boolean {
  * one (`assertInPerson`). Steps that need the password again run on a session only, so a token never reaches them.
  */
 export const AUTOMATION_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'tokens.', 'services.', 'maintenance.']
-export const AUTOMATION_FORBIDDEN_ACTIONS: readonly CoreAction[] = ['users.roles', 'errors.manage', 'backups.download', 'audit.export', 'instance.export']
+export const AUTOMATION_FORBIDDEN_ACTIONS: readonly CoreAction[] = ['users.roles', 'errors.manage', 'backups.download', 'audit.export', 'instance.export', 'instance.import']
 
 /** True for an action no automation token may hold (decision 0006 point 12). */
 export function isForbiddenToAutomation(action: string): boolean {

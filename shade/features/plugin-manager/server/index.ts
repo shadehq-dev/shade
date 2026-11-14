@@ -4,3 +4,5 @@ export { settingsSchema } from './settings-schema.ts'
 export { exportedPlugins, pluginOwnedRows, pluginSettingsWithoutSecrets, pluginTables, type ExportedPlugin } from './export-data.ts'
 // Rotating APP_SECRET (decision 0003 point 12): `rotate-secrets` and the admin's status.
 export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from './secrets-rotation.ts'
+// What a content export's import saves of each plugin (decision 0003 point 11.12).
+export { updatePluginSettings } from './plugins.ts'

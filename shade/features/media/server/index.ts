@@ -1,7 +1,7 @@
 // Media's front door for other parts' server code (decision 0004). Grows as parts move off its internals.
 export { getPublicMedia, publicMediaById } from './public.ts'
 // The library's own services, for the plugin SDK's content services (decision 0008): permission-checked and audited.
-export { findMediaTypes, getMedia, listMedia, updateMedia, uploadMedia, type UploadedFile } from './media.ts'
+export { findMediaTypes, getMedia, importMedia, listMedia, updateMedia, uploadMedia, type UploadedFile } from './media.ts'
 // Its part of the trash (decision 0005 point 14): the Trash screen and retention's `trash` kind are entries'.
 export { purgeExpiredMedia, purgeMedia, restoreMedia, trashedMedia, type TrashedMedia } from './trash.ts'
 export { mediaBriefsOf, type MediaBrief } from './directory.ts'

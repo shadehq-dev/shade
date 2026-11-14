@@ -2,7 +2,7 @@
 export { setEditorLanguages, type EditorLanguages, type EmailLanguage } from './editors.ts'
 export { isEmailConfigured, languageGroups, sendEmail, sendEmailInLanguages } from './email.ts'
 export { handleEmailWebhook } from './events.ts'
-export { composeEmail, exportedEmailTemplates } from './templates.ts'
+export { composeEmail, exportedEmailTemplates, updateEmailTemplate } from './templates.ts'
 export { registerAddressWatcher, watchedSuppressionsSince, type AddressWatcher } from './suppressions.ts'
 // A message's shape, for parts that send through email (notify).
 export { EmailMessage, EmailSubject } from '../shared/email.ts'

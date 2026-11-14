@@ -33,6 +33,7 @@ export const FEATURE_SPECS = {
   'consent': ['privacy'],
   'dashboard': ['dashboard'],
   'data': ['entries', 'lists', 'render-dom'],
+  'data-tasks': ['data-tasks'],
   'email': ['email', 'email-bounces', 'email-messages'],
   'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules'],
   'errors': ['errors', 'outside-services'],
@@ -63,7 +64,7 @@ export const FEATURE_SPECS = {
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists'],
-  'dashboard': ['dashboard'], 'email': ['email', 'email-bounces', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
+  'dashboard': ['dashboard'], 'data-tasks': ['data-tasks'], 'email': ['email', 'email-bounces', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'forms': ['forms'], 'frontends': ['frontends'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
   'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],

@@ -4,6 +4,7 @@ import * as about from '../http/controllers/about.ts'
 import * as ai from '../http/controllers/ai.ts'
 import * as auth from '../http/controllers/auth.ts'
 import * as collections from '../http/controllers/collections.ts'
+import * as dataTasks from '../http/controllers/data-tasks.ts'
 import * as email from '../http/controllers/email.ts'
 import * as errors from '../http/controllers/errors.ts'
 import * as forms from '../http/controllers/forms.ts'
@@ -294,6 +295,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   // The core features' health and pausing (decision 0004 point 20.6).
   api.get('/features/health', featureHealth.index)
+  // The background data tasks (decision 0002 point 6.1): their progress on Settings, with Pause, Resume and Retry.
+  api.get('/data-tasks', dataTasks.index)
+    .post('/data-tasks/:id/pause', dataTasks.pause)
+    .post('/data-tasks/:id/resume', dataTasks.resume)
+    .post('/data-tasks/:id/retry', dataTasks.retry)
 
   // The outside services SHADE stopped calling for a while, and "Try now" (decision 0019 point 13.10).
   api.get('/outside-services', outsideServices.index)
