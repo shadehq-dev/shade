@@ -10,6 +10,10 @@ import type { DashboardModuleDefinition } from '~/composables/useDashboardModule
 defineProps<{ items: { entry: DashboardModule, definition: DashboardModuleDefinition }[] }>()
 const { t, te } = useI18n()
 const span = { small: 'lg:col-span-4', medium: 'lg:col-span-6', wide: 'lg:col-span-12' } as const
+// The title keeps its own height and the content starts under it; a card stretched to its row's height grows at the
+// bottom, not in a band between the two (Nuxt UI's card shares the height between them). The content takes the rest (a plugin's
+// widget, inside its scope's `display: contents`, by `flex-1` on its own root), so it can keep its link at the foot.
+const card = { container: 'lg:flex [&>:last-child]:flex-1', wrapper: 'flex-none' }
 const label = (text: string) => (te(text) ? t(text) : text)
 </script>
 
@@ -28,6 +32,7 @@ const label = (text: string) => (te(text) ? t(text) : text)
         :title="label(definition.label)"
         variant="subtle"
         class="h-full"
+        :ui="card"
       >
         <component :is="definition.component" />
       </UPageCard>
@@ -36,6 +41,7 @@ const label = (text: string) => (te(text) ? t(text) : text)
         :title="label(definition.label)"
         variant="subtle"
         class="h-full"
+        :ui="card"
         :data-testid="`widget-${definition.part.plugin}-${definition.part.id}`"
       >
         <PluginPart :part="definition.part" :attrs="{ settings: entry.settings ?? {} }" />

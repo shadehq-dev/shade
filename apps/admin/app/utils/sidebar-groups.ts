@@ -1,0 +1,19 @@
+import type { NavigationMenuItem } from '@nuxt/ui'
+
+/**
+ * The main sidebar's groups, tidied (dashboard polish, 2026-11-14):
+ * - one group per name: a plugin whose group has a collection group's name (a shop's orders, beside its products and
+ *   categories) puts its pages in that group, after the collections, instead of a second group of the same name;
+ * - a group of one entry is that entry (its name once, not twice over). `onSelect` is what choosing it does (the
+ *   phone's menu closes).
+ */
+export function arrangeSidebarGroups(collections: NavigationMenuItem[], plugins: NavigationMenuItem[], onSelect?: () => void) {
+  const joined = new Set<NavigationMenuItem>()
+  const merged = collections.map((group) => {
+    const same = plugins.filter(plugin => plugin.label === group.label)
+    for (const plugin of same) joined.add(plugin)
+    return same.length ? { ...group, children: [...(group.children ?? []), ...same.flatMap(plugin => plugin.children ?? [])] } : group
+  })
+  const single = (items: NavigationMenuItem[]) => items.map(item => (item.children?.length === 1 ? { ...item.children[0]!, ...(onSelect ? { onSelect } : {}) } : item))
+  return { content: single(merged), plugins: single(plugins.filter(plugin => !joined.has(plugin))) }
+}
