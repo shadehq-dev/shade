@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, publishSelection, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
+import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, publishSelection, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
  * The release of the SDK and the framework packages (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
@@ -337,4 +337,54 @@ describe('licences (decision 0020)', () => {
       expect({ name: result.name, sources }).toEqual({ name: result.name, sources: [] })
     }
   }, 600_000)
+})
+
+describe('the contracts before a release (decisions 0004 point 15 and 0009 point 6)', () => {
+  const contracts = mkdtempSync(join(tmpdir(), 'shade-release-contracts-'))
+  afterAll(() => rmSync(contracts, { recursive: true, force: true }))
+  const SDK = '@x/sdk/server'
+  const sdk = (names: Record<string, { since: string, kind: string }>, date: string | null) => ({ entries: { [SDK]: names }, releases: { '0.1.0': { date, notes: [] } } })
+  const api = (operations: Record<string, { auth: string }>) => ({ $comment: '', notes: {}, schemes: {}, operations })
+  const site = { 'GET /api/v1/content/site': { auth: 'readToken' } }
+  function at(sdkContract: unknown, apiContract: unknown) {
+    const folder = mkdtempSync(join(contracts, 'repo-'))
+    mkdirSync(join(folder, 'shade/plugin-sdk'), { recursive: true })
+    writeFileSync(join(folder, 'shade/plugin-sdk/contract.json'), json(sdkContract))
+    writeFileSync(join(folder, 'api-contract.json'), json(apiContract))
+    return folder
+  }
+  /** The files of tag `v0.1.0`, as `git show` would give them; `shown` records what was asked. */
+  const tagged = (files: Record<string, unknown>, shown: string[] = []) => (_repo: string, ref: string, path: string) => {
+    shown.push(`${ref}:${path}`)
+    return path in files ? json(files[path]) : null
+  }
+  const apiMatches = () => null
+
+  it('before the first release: only the snapshot against the routes, no tag read', () => {
+    const shown: string[] = []
+    expect(releaseContractProblems(at(sdk({ a: { since: '0.1.0', kind: 'value' } }, null), api(site)), { show: tagged({}, shown), checkApi: apiMatches })).toEqual([])
+    expect(shown).toEqual([])
+    expect(releaseContractProblems(at(sdk({}, null), api(site)), { show: tagged({}), checkApi: () => 'GET /api/v1/content/site: added' }))
+      .toEqual(['api-contract.json does not match the routes: GET /api/v1/content/site: added'])
+  })
+
+  it('after a release: the SDK contract and the API snapshot against the release tag\'s', () => {
+    const released = { 'shade/plugin-sdk/contract.json': sdk({ a: { since: '0.1.0', kind: 'value' } }, '2026-12-01'), 'api-contract.json': api(site) }
+    const shown: string[] = []
+    // Unchanged, or only added to.
+    expect(releaseContractProblems(at(sdk({ a: { since: '0.1.0', kind: 'value' }, b: { since: '0.2.0', kind: 'value' } }, '2026-12-01'), api({ ...site, 'GET /api/v1/content/media': { auth: 'readToken' } })), { show: tagged(released, shown), checkApi: apiMatches })).toEqual([])
+    expect(shown).toEqual(['v0.1.0:shade/plugin-sdk/contract.json', 'v0.1.0:api-contract.json'])
+    // A name dropped from the SDK's contract, and a route dropped from the snapshot.
+    const problems = releaseContractProblems(at(sdk({}, '2026-12-01'), api({})), { show: tagged(released), checkApi: apiMatches })
+    expect(problems).toHaveLength(2)
+    expect(problems[0]).toContain(`${SDK}: a was in SHADE 0.1.0's contract and is gone from contract.json`)
+    expect(problems[1]).toMatch(/breaking changes since SHADE 0\.1\.0:\n {2}- GET \/api\/v1\/content\/site: removed\n[\s\S]*\/api\/v2/)
+  })
+
+  it('refuses to release when the release tag is not there to compare with', () => {
+    expect(releaseContractProblems(at(sdk({}, '2026-12-01'), api(site)), { show: tagged({}), checkApi: apiMatches })).toEqual([
+      'SHADE 0.1.0 is released, but v0.1.0:shade/plugin-sdk/contract.json is not here to compare with: fetch the tags (git fetch --tags)',
+      'SHADE 0.1.0 is released, but v0.1.0:api-contract.json is not here to compare with: fetch the tags (git fetch --tags)'
+    ])
+  })
 })

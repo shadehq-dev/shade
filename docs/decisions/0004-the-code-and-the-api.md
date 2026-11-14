@@ -209,6 +209,28 @@ What changed against the old records:
     changes with the admin. The content API was renamed from `/api/v1/public` to `/api/v1/content` because "public"
     also named the container role that serves visitors, while this API needs a token and runs on the `admin` container
     role. The SDK, the site, the frontend packages, the plugins' site parts and the payment webhook all use v1.
+
+    The promise is checked, not left to review (as built, 14 November 2026). `api-contract.json`, at the root of the
+    SHADE repository, is a snapshot of what clients of v1 rely on, taken from the OpenAPI document of core's routes
+    (point 16; `/api/v1/content`, `/api/v1/user` and `/api/v1/data`): per operation its auth, parameters, request body
+    and described answer, as JSON Schema without summaries, descriptions or tags, keys sorted so a diff reads well
+    (`apps/api/src/http/api-contract.ts`). `apps/api/test/http/api-contract.test.ts`, in the normal suite, builds
+    today's document and fails while it differs from the snapshot:
+    - a breaking change fails with a message saying it comes as `/api/v2`. Breaking is: a route or method removed; a
+      required request field or parameter added, or an optional one made required; a request field removed or its
+      type narrowed (another type, a tighter limit, a pattern or format added, fewer values); a response field
+      removed, made optional or its type changed; an enum value removed; auth tightened, or a security scheme removed
+      or changed;
+    - an additive change fails too, until `pnpm api:contract` writes the snapshot, so every change shows in review.
+      A change no rule names is recorded as additive, never passed unseen.
+
+    Before SHADE's first release, as with the SDK's names ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)
+    point 6), a breaking change may go into the snapshot deliberately: `pnpm api:contract --breaking "<release note>"`
+    keeps the note under SHADE's version in the snapshot, and it goes into the changelog. From the first release (a
+    version with a date in the SDK contract's `releases`) the script refuses `--breaking`, and `pnpm release:packages`
+    checks that the snapshot matches the routes and compares it with the release tag's (`v<version>`), stopping on
+    any breaking change. Plugins' routes are each plugin's own and are not in the snapshot; neither is the admin API
+    (`/api/…` without a version), which is internal to the admin.
 16. **The OpenAPI 3.1 document** is served at `/api/v1/openapi.json` by every container role, without a token. It is
     built from the routes themselves: each described route carries `doc({ summary, query, body })` with the Zod schemas
     its controller parses with, turned into JSON Schema by Zod (`z.toJSONSchema`). A `RouteGroup` records its described
@@ -613,3 +635,5 @@ What changed against the old records:
 - 11 November 2026: the content API's search route (point 15; [0005](0005-collections-fields-languages-and-media.md)
   point 12), and search became an optional feature (point 20.5).
 - 13 November 2026: 0029 and 0032 folded in (points 19 and 20); statuses and paths checked against the code.
+- 14 November 2026: the promise of point 15 checked: the snapshot `api-contract.json`, `pnpm api:contract` and the
+  comparison with the last release's in the release script (as built, points 15 and 16).

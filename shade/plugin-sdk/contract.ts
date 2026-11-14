@@ -132,6 +132,30 @@ export function contractProblems(contract: SdkContract, actual: ActualNames, ver
   return problems
 }
 
+/** The last SHADE version released: the newest with a `date` in `releases`; null before the first release. */
+export function lastRelease(contract: SdkContract = SDK_CONTRACT): string | null {
+  const released = Object.entries(contract.releases).filter(([version, release]) => release.date && parseVersion(version)).map(([version]) => version)
+  return released.sort(compareVersions).pop() ?? null
+}
+
+/**
+ * Where `current` drops what the `released` contract (the last release's, from its tag) promised: a name that is no
+ * longer listed at all, or listed with another kind or `since`. `contractProblems` judges the names that are listed,
+ * deprecated or removed; this catches a name taken out of the code and the contract together, which it cannot see.
+ */
+export function releasedContractProblems(released: SdkContract, current: SdkContract): string[] {
+  const version = lastRelease(released) ?? 'the last release'
+  const problems: string[] = []
+  for (const [entry, names] of Object.entries(released.entries)) {
+    for (const [name, promised] of Object.entries(names)) {
+      const now = current.entries[entry]?.[name]
+      if (!now) problems.push(`${entry}: ${name} was in SHADE ${version}'s contract and is gone from contract.json: keep it, deprecated or removed (decision 0009)`)
+      else if (now.kind !== promised.kind || now.since !== promised.since) problems.push(`${entry}: ${name} was a ${promised.kind} since ${promised.since} in SHADE ${version}'s contract, now a ${now.kind} since ${now.since}`)
+    }
+  }
+  return problems.sort()
+}
+
 /** A plugin's use of a deprecated name. */
 export interface DeprecatedUse {
   entry: string
