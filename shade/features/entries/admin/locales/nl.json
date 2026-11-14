@@ -16,6 +16,8 @@
       "singletonGet": "{item} is één item: gebruik getSingleton",
       "notSingleton": "{items} is geen los item",
       "singletonSave": "{item} is één item: sla het in plaats daarvan op",
+      "presenceUnavailable": "Wie dit ook open heeft, is nu niet beschikbaar",
+      "presenceInPerson": "Wie een item ook open heeft, is alleen voor teamleden in de beheeromgeving",
       "changedElsewhere": "Iemand anders heeft deze {item} gewijzigd. Laad opnieuw om die wijzigingen te zien.",
       "liveWhenSaved": "{items} staan live zodra ze zijn opgeslagen",
       "cannotUnpublish": "{items} kunnen niet offline gehaald worden",
@@ -105,6 +107,12 @@
           "restoreFailed": "Eén item kon niet worden teruggezet"
         }
       }
+    },
+    "presence": {
+      "label": "Ook open bij: {names}",
+      "savedBy": "{name} heeft een nieuwere versie opgeslagen",
+      "savedBySomeone": "Iemand anders heeft een nieuwere versie opgeslagen",
+      "savedDescription": "Laad opnieuw om die te zien. Je wijzigingen die nog niet zijn opgeslagen, gaan dan verloren."
     },
     "edit": {
       "fallbackTitle": "Item",

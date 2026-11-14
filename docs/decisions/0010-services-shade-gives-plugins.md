@@ -395,7 +395,16 @@ them services), and a plugin calls one small interface.
     - The `live` capability is the routes with `live`. It is for both kinds of plugin: an untrusted plugin's public
       `GET` route may say `live: 'order:{id}'` (never cached) and it sends updates through the bridge (`live.send`),
       rate limited per plugin ([0008](0008-one-capabilities-declaration.md) point 12).
-    - (to be built) Live updates on team members' screens, with their first user.
+    - Live updates on team members' screens (built 14 November 2026, the entry editor's "who else has this open"
+      first): the admin's editor listens to a server-sent stream of its own at the same origin, with the session
+      cookie (`/api/collections/<slug>/<id>/presence`), on a team topic between containers (`team:entries:<slug>:<id>`).
+      An open, visible editor sends a heartbeat every 10 seconds; the member is kept in Redis for 20 seconds, so a
+      closed tab is gone within that. A member joining or leaving, and every save of the entry, is announced; the
+      stream reads again what its member may see, shows the others by name and says who saved. Only team members in
+      person through the admin, never a token, a plugin or a visitor, and only on collections they may read, checked on
+      every heartbeat and read, and on the stream with the session on every message and every 10 seconds. Heartbeats
+      are rate limited per account; it follows this feature's switch. Locking an entry is not part of it: a save over a
+      change made meanwhile is refused as before.
     - Two-way connections with visitors (WebSockets, for trusted plugins) are
       [0011](0011-visitors-routes-and-groups.md) point 21, under the same capability.
 25. **Notifications** (`notify`, `features/notify`; built 31 October 2026, the appointments plugin's booking reminders

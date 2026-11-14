@@ -134,6 +134,8 @@ export {
   type EntryListOptions,
   type PublishedEntryListOptions
 } from '../features/entries/server/collections.ts'
+// Who else has an entry open (decision 0010 point 24): the admin's editors, on team members' screens.
+export { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS, type PresentMember } from '../features/entries/server/presence.ts'
 // The trash (decision 0005 point 14): deleting above moves an entry there.
 export { emptyTrash, listTrash, purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
 export * from '../features/publishing/server/schedules.ts'

@@ -16,6 +16,8 @@
       "singletonGet": "{item} is a single entry: use getSingleton",
       "notSingleton": "{items} is not a single entry",
       "singletonSave": "{item} is a single entry: save it instead",
+      "presenceUnavailable": "Who else has this open is not available just now",
+      "presenceInPerson": "Who else has an entry open is for team members in the admin",
       "changedElsewhere": "This {item} was changed by someone else. Reload to see their changes.",
       "liveWhenSaved": "{items} are live as soon as they are saved",
       "cannotUnpublish": "{items} cannot be unpublished",
@@ -105,6 +107,12 @@
           "restoreFailed": "Could not restore one item"
         }
       }
+    },
+    "presence": {
+      "label": "Also open: {names}",
+      "savedBy": "{name} saved a newer version",
+      "savedBySomeone": "Someone else saved a newer version",
+      "savedDescription": "Reload to see it. Your unsaved changes are then lost."
     },
     "edit": {
       "fallbackTitle": "Entry",

@@ -93,6 +93,11 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   purgeMedia: checks(ID),
   restoreEntry: checks(FORMS, ID),
   restoreMedia: checks(ID),
+  // Who else has an entry open (decision 0010 point 24): the collection's read action, for team members in person.
+  entryPresence: checks(FORMS, ID),
+  entrySavedBy: checks(FORMS, ID),
+  heartbeatEntry: checks(FORMS, ID),
+  leaveEntry: checks(FORMS, ID),
   deletePluginBackup: checks(),
   deleteRelease: checks(),
   deleteTeamMember: checks(),

@@ -349,8 +349,11 @@ export interface ShadeChannels {
   queue: true
 }
 
-/** The channels of messages between containers: a named one, a plugin's live topic or a plugin's socket topic. */
-export type ShadeChannel = keyof ShadeChannels | `live:${string}` | `socket:${string}`
+/**
+ * The channels of messages between containers: a named one, a plugin's live topic, a plugin's socket topic, or a topic
+ * of team members' screens (`team:<topic>`, decision 0010 point 24: who has an entry open, `entries:<slug>:<id>`).
+ */
+export type ShadeChannel = keyof ShadeChannels | `live:${string}` | `socket:${string}` | `team:${string}`
 
 /**
  * A message between containers: it says "re-read", never the truth. Only a socket topic's message (decision 0011 point 21
