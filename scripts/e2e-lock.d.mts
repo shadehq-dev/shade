@@ -14,3 +14,7 @@ export function isRunning(pid: number): boolean
 export function describeOwner(owner: E2eLockOwner): string
 /** Takes the lock, waiting while a running process holds it; gives back its release. */
 export function acquireE2eLock(options: { file?: string, owner: E2eLockOwner, onWait?: (holder: E2eLockOwner) => void, pollMs?: number, maxWaitMs?: number }): Promise<() => void>
+/** The variable that tells a lock holder's commands that the lock is held (scripts/locked.mjs). */
+export const LOCK_HELD: string
+/** Whether a parent of this process holds the lock. */
+export function heldByParent(env?: Record<string, string | undefined>, file?: string): boolean
