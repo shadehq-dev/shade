@@ -9,6 +9,7 @@ import { MEDIA_TILE_SIZES, MEDIA_VIEWS, readMediaPreference, writeMediaPreferenc
 definePageMeta({ can: 'media.read' })
 
 const { t } = useI18n()
+const toast = useToast()
 
 useSeoMeta({ title: () => t('media.title') })
 
@@ -110,9 +111,19 @@ function onUpdated(media: Media) {
   data.value = { ...data.value, items: data.value.items.map(item => (item.id === media.id ? media : item)) }
 }
 
+const undoToast = useUndoToast()
+/** A deleted item went to the trash (decision 0005 point 14): Undo puts it back. */
 async function onDeleted(id: string) {
   selected.value = null
   forget(id)
+  undoToast(t('media.detail.deleted'), async () => {
+    try {
+      await $fetch(`/api/trash/media/${id}/restore`, { method: 'POST' })
+      await refresh()
+    } catch (error) {
+      toast.add({ title: t('media.detail.restoreFailed'), description: apiErrorMessage(error), color: 'error' })
+    }
+  })
   await refresh()
 }
 /** A file's kind for the list: PDF, the font format (WOFF2), MP4, WEBM, MP3 or WebVTT; the same word in every language. */

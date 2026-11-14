@@ -15,7 +15,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   the plugin loader: `registerCollectionTables` in `server/model.ts`).
 - **Service:** `shade/features/entries/server/collections.ts` (its exports include the two read modules' functions):
   - Admin: `listEntries`, `getEntry`, `getSingleton`, `createEntry`, `saveEntry`, `publishEntry`,
-    `unpublishEntry`, `deleteEntry`, `restoreEntryVersion`; the history is read in `versions.ts`
+    `unpublishEntry`, `deleteEntry` (to the trash, `trash.ts`), `restoreEntryVersion`; the history is read in `versions.ts`
     (`listEntryVersions`, `getEntryVersion`).
   - Public: `listPublicEntries`, `getPublicEntry` (`published.ts`, which also has `populate`, the relations `depth`).
   - Shared by the three: `entry-rows.ts` (permission check, route id → key, an entry from its row, the language to
@@ -67,8 +67,9 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   the website plugin's `server/read.ts` (`getPublicPage`).
 - **MCP:** `shade/features/ai/server/mcp/collection-tools.ts` provides `list_collections`, `list_entries`,
   `get_entry`, `create_draft_entry` and `update_draft_entry`.
-- **Hooks:** `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`, `onEntryDelete` (run after commit).
-- **Audit actions:** `collections.<slug>.create|update|restore|publish|unpublish|delete`.
+- **Hooks:** `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`, `onEntryDelete` (run after commit; `onEntryDelete` when
+  an entry goes to the trash, below).
+- **Audit actions:** `collections.<slug>.create|update|restore|publish|unpublish`, and the trash's (below).
 - **An instance's export** (decision 0003 point 11): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests
@@ -272,6 +273,54 @@ blocks are gone since editor plan C9), in page order. The default language's tex
 are marked, with a count at the top. Edits go through the editor like any other, so they autosave and can be undone.
 - `shade/test/features/entries/server/translations.test.ts` also: a removed language's text comes back with the
   language, after an edit in the default language.
+
+## The trash
+
+What [Trash](https://docs.shadehq.dev/guide/content/trash) in the docs is made of in the code, and its tests (decision 0005
+point 14).
+
+### Code
+
+- **Table:** `server/trash.sql.ts`, `entry_trash (collection, entry_id, title, deleted_at, deleted_by)` (migration 0051):
+  an entry is in the trash while it has a row here; its own rows stay in its collection's tables.
+- **Reads:** `entry-rows.ts`: `notTrashed(model)` (and `notInTrash(collection, id)`, the plugin SDK's) is in every read
+  of a collection but the trash's own (lists, gets, versions, `entryBriefs`, `readPublished` for collections without
+  drafts, `readSearchSource` and `entryIdsPage`, `exportEntriesPage`, `lockLatestVersion`); `lockRow` locks the row and
+  then reads the trash in a statement of its own (`trashedIds`, the SDK's `trashedEntryIds`), so a trash that committed
+  while it waited is seen. `refs.ts`: a reference to a trashed entry is missing (`existing`), `findReferrers` leaves
+  out referrers in the trash unless `{ trashed: true }` (then named "(in the trash)"), and the media users it answers
+  are marked `trashed`.
+- **Service:** `server/trash.ts`: `deleteEntry` (moves to the trash: unpublishes, keeps the title, rebuilds when live;
+  `entry.deleted` and `onEntryDelete` after commit), `restoreEntry` (back as a draft; refused while it uses something in
+  the trash; `entry.saved` and `onEntrySave`), `purgeEntry` (deletes forever; refused while anything uses it),
+  `listTrash` (entries and media together, newest first, `type`, only what the actor may delete, with `purgeAt`) and
+  `emptyTrash` (deletes forever up to 500 of what the actor may delete; what is still used stays). Media's own part is
+  in `features/media/server/trash.ts`.
+- **Unique values:** `collections.ts` writes the row in a savepoint, so a unique violation can still ask whether the
+  value's holder is in the trash (`uniqueConflictIn`, `entries.errors.uniqueInTrash`).
+- **Retention:** the kind `trash` (30 days, at least 1), registered in `trash.ts`: expired entries first, again while
+  a pass deletes something (one used only by another expired one goes once that one has), each in a savepoint; then
+  media's `purgeExpiredMedia`. A collection not loaded keeps its trash. A plugin's entries in the trash are forgotten
+  with it on uninstall (`registerPluginOwnedData`, key `trash`).
+- **Audit actions:** `collections.<slug>.trash`, `collections.<slug>.untrash`, `collections.<slug>.purge`.
+- **Admin API** (`apps/api/src/http/controllers/trash.ts`, under `/api/trash`): `GET` (`type`, `page`, `perPage`),
+  `DELETE` (empty), `POST /entries/:slug/:id/restore`, `DELETE /entries/:slug/:id`, `POST /media/:id/restore`,
+  `DELETE /media/:id`.
+- **Admin screens:** `admin/pages/trash.vue` (Content › Trash, `admin/nav.ts`); Undo in the toast after a delete in
+  `pages/collections/[slug]/[id].vue` and the list's bulk delete (`useUndoToast`).
+
+### Tests
+
+- `shade/test/features/entries/server/trash.test.ts` (Postgres): off every read and back as a draft with its versions,
+  events and audit; a trashed slug named on a clash; what uses what (trash, restore, delete forever, a save's link); an
+  entry without drafts back live; media used by a trashed entry; who may do what and what they see; retention's period.
+- `collections.test.ts`: "refuses a link to a page whose delete is under way, rather than linking to a page in the trash
+  (concurrency pass)".
+- `shade/test/features/forms/server/deliveries.test.ts`: a form's plugin connections kept in the trash, gone with it.
+- `apps/api/test/sweep/access-table.ts`: the `/api/trash` routes.
+- `e2e/tests/trash.spec.ts`: Undo after deleting a post and a media item; Restore, Delete forever and Empty trash.
+- The website plugin: `test/server/parts.test.ts`, `components.test.ts`, `items.test.ts` and `styles.test.ts` (a
+  default part, the canvas's host page, a template and local styles while in the trash).
 
 ## Behaviour in detail
 

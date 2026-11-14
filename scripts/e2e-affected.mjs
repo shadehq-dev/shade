@@ -33,7 +33,7 @@ export const FEATURE_SPECS = {
   'dashboard': ['dashboard'],
   'data': ['entries', 'lists', 'render-dom'],
   'email': ['email', 'email-bounces'],
-  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search'],
+  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash'],
   'errors': ['errors', 'outside-services'],
   'files': ['plugins-processes'],
   'forms': ['forms'],
@@ -41,7 +41,7 @@ export const FEATURE_SPECS = {
   'kv': ['plugins-untrusted'],
   'limits': ['usage'],
   'live': ['user-routes'],
-  'media': ['media'],
+  'media': ['media', 'trash'],
   'notify': ['user-routes'],
   'paths': ['entries', 'frontends'],
   'payments': ['payments'],
@@ -51,7 +51,7 @@ export const FEATURE_SPECS = {
   'providers': ['email', 'payments', 'settings'],
   'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history'],
   'queue': ['webhooks', 'forms'],
-  'retention': ['retention'],
+  'retention': ['retention', 'trash'],
   'search': ['search'],
   'services': ['services'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
@@ -68,7 +68,7 @@ export const CONTROLLER_FEATURES = {
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'privacy': ['privacy'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles'], 'schedules': ['scheduled-publishing'],
-  'services': ['services'], 'settings': ['settings'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
+  'services': ['services'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 
 /**

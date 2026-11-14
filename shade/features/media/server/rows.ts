@@ -1,0 +1,62 @@
+import { and, eq, isNotNull, isNull } from 'drizzle-orm'
+import type { ServiceContext } from '../../../kernel/context.ts'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { notFound } from '../../../kernel/errors.ts'
+import { normalizeUuid } from '../../../kernel/service-helpers.ts'
+import { findMediaUsers } from '../../usage/server/index.ts'
+import type { MediaUsage } from '../shared/media.ts'
+import { pluginMediaUsers } from './manifest.ts'
+import { media as mediaTable, mediaOrphans } from './media.sql.ts'
+
+/*
+ * What the library's services (media.ts) and its trash (trash.ts) read and do alike: an item's row, where it is used,
+ * and deleting its stored files.
+ */
+
+export type MediaRow = typeof mediaTable.$inferSelect
+
+/**
+ * The item of `id` in the library, locked `FOR UPDATE` with `lock`; NOT_FOUND when there is none or it is in the trash
+ * (decision 0005 point 14). The lock is the one a save's `FOR KEY SHARE` waits for (`mediaBriefsOf`).
+ */
+export async function findRow(db: DbOrTx, id: string, lock = false, place: 'library' | 'trash' = 'library'): Promise<MediaRow> {
+  const key = normalizeUuid(id)
+  if (!key) throw notFound({ key: 'media.errors.notFound' }, 'Media item not found')
+  const query = db.select().from(mediaTable).where(and(eq(mediaTable.id, key), place === 'library' ? isNull(mediaTable.deletedAt) : isNotNull(mediaTable.deletedAt)))
+  const [row] = lock ? await query.for('update') : await query
+  if (!row) throw notFound({ key: 'media.errors.notFound' }, 'Media item not found')
+  return row
+}
+
+/**
+ * Deletes stored files; one the storage would not delete is remembered in `media_orphans` and retried by the
+ * `media.orphans` job (decision 0005 point 8), so no file is left in the bucket with nothing pointing at it.
+ */
+export async function deleteOrRemember(ctx: ServiceContext, keys: readonly string[]): Promise<void> {
+  const results = await Promise.allSettled(keys.map(key => ctx.files.delete(key)))
+  const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
+  if (failed.length) await ctx.db.insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
+}
+
+/**
+ * Every place a media item is used: entries (working copy or published), the default social image, and plugins' own uses
+ * (a theme's fonts). Entries in the trash only with `trashed` (deleting forever: their rows still hold it), each marked.
+ */
+export async function usageOf(db: DbOrTx, id: string, options: { trashed?: boolean } = {}): Promise<MediaUsage[]> {
+  const usage: MediaUsage[] = (await findMediaUsers(db, id)).filter(user => options.trashed || !user.trashed).map(user => ({
+    kind: user.kind ?? 'entry',
+    collection: user.collection,
+    id: user.id,
+    title: user.title,
+    in: user.in,
+    locations: user.locations,
+    ...(user.trashed ? { trashed: true as const } : {})
+  })).sort((a, b) => Number(a.kind !== 'entry') - Number(b.kind !== 'entry'))
+  // Where plugins use it beyond their collections' fields (decision 0013): the website plugin's theme fonts.
+  for (const [plugin, find] of pluginMediaUsers()) {
+    for (const use of await find(db, id)) {
+      usage.push({ kind: 'plugin', collection: null, id: plugin, title: use.title, in: use.live === false ? ['latest'] : ['latest', 'published'], locations: use.locations })
+    }
+  }
+  return usage
+}

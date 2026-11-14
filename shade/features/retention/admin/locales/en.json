@@ -23,6 +23,8 @@
       "expiredTokensHelp": "Counted from the day the token expired; until then it is listed as expired.",
       "versions": "Old versions of pages and entries",
       "versionsHelp": "Counted from when the version was saved. The latest and the published version are always kept.",
+      "trash": "Trash",
+      "trashHelp": "Counted from when an entry or a media item was deleted. Until then it can be restored from the Trash.",
       "pluginBackups": "Backups of uninstalled plugins",
       "pluginBackupsHelp": "Counted from the uninstall. Until then the plugin's data can be restored or downloaded.",
       "payments": "Payments",

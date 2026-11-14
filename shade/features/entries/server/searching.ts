@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, type SQL } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { idColumn, keyOf, readEntry, SINGLETON_ID } from './entry-rows.ts'
+import { idColumn, keyOf, notTrashed, readEntry, SINGLETON_ID } from './entry-rows.ts'
 import { readPublished } from './published.ts'
 import { resolveModel } from './model.ts'
 import type { Data } from './mapping.ts'
@@ -76,6 +76,6 @@ export async function entryIdsPage(db: DbOrTx, slug: string, after: string | nul
     return rows.map(row => String(row.id))
   }
   const conditions: SQL[] = after === null ? [] : [gt(idColumn(model), after)]
-  const rows = await db.select({ id: idColumn(model) }).from(model.main.table).where(and(...conditions)).orderBy(asc(idColumn(model))).limit(limit)
+  const rows = await db.select({ id: idColumn(model) }).from(model.main.table).where(and(...conditions, notTrashed(model))).orderBy(asc(idColumn(model))).limit(limit)
   return rows.map(row => String(row.id))
 }

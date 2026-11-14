@@ -8,6 +8,7 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import { fieldType } from '../../../fields/index.ts'
 import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fields/server/index.ts'
 import { childTable, column, resolveModel, type Model, type Side } from './model.ts'
+import { trashedIds } from './entry-rows.ts'
 import { mimeAccepted } from '../../media/shared/index.ts'
 import { entryLinks } from './outside.ts'
 import { mediaBriefsOf } from '../../media/server/index.ts'
@@ -56,15 +57,16 @@ function collect(field: FieldDescriptor, value: unknown, path: string): Referenc
 const unique = <T>(values: T[]) => [...new Set(values)]
 
 /**
- * Ids of `ids` that exist in `table`. In a save's transaction the entries found are held (`FOR KEY SHARE`, as media's
- * `mediaBriefsOf`) until it commits: a delete under way is waited for and then found gone, and a later delete waits
- * and then sees the new link.
+ * Ids of `ids` that are entries of `model` outside the trash. In a save's transaction the entries found are held (`FOR
+ * KEY SHARE`, as media's `mediaBriefsOf`) until it commits: a delete or a trash under way is waited for and then found
+ * gone (the trash is read after the lock), and a later one waits and then sees the new link.
  */
-async function existing(db: DbOrTx, table: PgTable, ids: string[]): Promise<Set<string>> {
+async function existing(db: DbOrTx, model: Model, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set()
-  const id = column(table, 'id')
-  const rows = await db.select({ id }).from(table).where(inArray(id, ids)).for('key share') as { id: string }[]
-  return new Set(rows.map(row => row.id))
+  const id = column(model.main.table, 'id')
+  const rows = await db.select({ id }).from(model.main.table).where(inArray(id, ids)).for('key share') as { id: string }[]
+  const trashed = await trashedIds(db, model.slug, rows.map(row => String(row.id)))
+  return new Set(rows.map(row => row.id).filter(found => !trashed.has(String(found))))
 }
 
 /**
@@ -90,7 +92,7 @@ export async function missingReferenceIssues(db: DbOrTx, refs: References): Prom
   for (const slug of unique(refs.entries.map(ref => ref.collection))) {
     const target = resolveModel(slug)
     const wanted = refs.entries.filter(ref => ref.collection === slug)
-    const found = await existing(db, target.main.table, unique(wanted.map(ref => ref.id)))
+    const found = await existing(db, target, unique(wanted.map(ref => ref.id)))
     for (const ref of wanted) if (!found.has(ref.id)) issues.push({ path: `data.${ref.path}`, message: `No ${target.config.labels.singular.toLowerCase()} with this id` })
   }
 
@@ -101,7 +103,7 @@ export async function missingReferenceIssues(db: DbOrTx, refs: References): Prom
       for (const ref of wanted) issues.push({ path: `data.${ref.path}`, message: `Entries of "${slug}" have no address to link to` })
       continue
     }
-    const found = await existing(db, resolveModel(slug).main.table, unique(wanted.map(ref => ref.id)))
+    const found = await existing(db, resolveModel(slug), unique(wanted.map(ref => ref.id)))
     for (const ref of wanted) if (!found.has(ref.id)) issues.push({ path: `data.${ref.path}`, message: 'The linked page no longer exists', key: 'entries.errors.linkGone' })
   }
   return issues
@@ -161,10 +163,11 @@ async function rootIds(db: DbOrTx, referrer: Referrer, condition: SQL): Promise<
 
 /**
  * Entries (working copies and published versions) of any registered collection that refer to entry `id` of
- * `targetSlug` — relations, page links and page links inside trees. The entry itself is excluded.
+ * `targetSlug` — relations, page links and page links inside trees. The entry itself is excluded, and so are entries
+ * in the trash unless `trashed` (deleting forever: their rows still hold the reference), named "(in the trash)".
  * Returns readable labels such as `Page "About us"` or `Navigation`, for a CONFLICT message.
  */
-export async function findReferrers(db: DbOrTx, targetSlug: string, id: string): Promise<string[]> {
+export async function findReferrers(db: DbOrTx, targetSlug: string, id: string, options: { trashed?: boolean } = {}): Promise<string[]> {
   const labels: string[] = []
   for (const config of listCollections()) {
     const model = resolveModel(config.slug)
@@ -184,6 +187,8 @@ export async function findReferrers(db: DbOrTx, targetSlug: string, id: string):
         for (const entryId of ids) if (!(config.slug === targetSlug && entryId === id)) entryIds.add(entryId)
       }
     }
+    const trashed = model.singleton ? new Set<string>() : await trashedIds(db, config.slug, [...entryIds])
+    if (!options.trashed) for (const trashedId of trashed) entryIds.delete(trashedId)
     if (!entryIds.size) continue
     if (model.singleton) {
       labels.push(config.labels.singular)
@@ -192,7 +197,7 @@ export async function findReferrers(db: DbOrTx, targetSlug: string, id: string):
     const title = model.titleField ? column(model.main.table, columnName(model.titleField)) : null
     const idColumn = column(model.main.table, 'id')
     const rows = await db.select({ id: idColumn, ...(title ? { title } : {}) }).from(model.main.table).where(inArray(idColumn, [...entryIds])) as { id: string, title?: string | null }[]
-    for (const row of rows) labels.push(`${config.labels.singular} "${row.title || 'Untitled'}"`)
+    for (const row of rows) labels.push(`${config.labels.singular} "${row.title || 'Untitled'}"${trashed.has(String(row.id)) ? ' (in the trash)' : ''}`)
   }
   return labels
 }
@@ -228,6 +233,7 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
       }
     }
     if (!hits.size) continue
+    const trashed = model.singleton ? new Set<string>() : await trashedIds(db, config.slug, [...hits.keys()])
     const titles = new Map<string, string>()
     if (!model.singleton && model.titleField) {
       const title = column(model.main.table, columnName(model.titleField))
@@ -241,7 +247,8 @@ async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
         id: entryId,
         title: model.singleton ? config.labels.singular : titles.get(entryId) ?? 'Untitled',
         in: (['latest', 'published'] as const).filter(state => hit.in.has(state)),
-        locations: [...hit.locations]
+        locations: [...hit.locations],
+        ...(trashed.has(entryId) ? { trashed: true } : {})
       })
     }
   }

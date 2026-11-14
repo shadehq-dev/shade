@@ -16,6 +16,7 @@ import { refreshPluginSwitch } from '../../../../features/plugin-manager/server/
 import { setPluginEnabled, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { clearCollections } from '../../../../features/entries/shared/index.ts'
 import { createEntry, deleteEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
+import { purgeEntry } from '../../../../features/entries/server/trash.ts'
 import type { PluginFormSubmission } from '../../../../features/forms/shared/forms.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { connectFormPlugin, disconnectFormPlugin, formDeliveries, FORM_DELIVERY_RETRIES, listFormPlugins, resendFormSubmission, SUBMISSION_HANDLER_TIMEOUT_MS } from '../../../../features/forms/server/deliveries.ts'
@@ -505,13 +506,16 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
     }
   })
 
-  it('forgets the connections with the form, and the deliveries with the submission', async () => {
+  it('forgets the connections with the form once it is deleted forever, and the deliveries with the submission', async () => {
     const id = await form()
     await connectFormPlugin(ctx(), id, { plugin: 'leads' })
     await submit(id)
     await test.db.delete(tables.formSubmissions)
     expect(await deliveries()).toEqual([])
+    // In the trash it keeps them, so a restored form is connected as it was (decision 0005 point 14).
     await deleteEntry(ctx(), 'forms', id)
+    expect(await test.db.select().from(tables.formPluginConnections).where(and(eq(tables.formPluginConnections.formId, id)))).toHaveLength(1)
+    await purgeEntry(ctx(), 'forms', id)
     expect(await test.db.select().from(tables.formPluginConnections).where(and(eq(tables.formPluginConnections.formId, id)))).toEqual([])
   })
 

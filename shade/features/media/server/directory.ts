@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm'
+import { and, inArray, isNull } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { media } from './media.sql.ts'
 
@@ -22,6 +22,6 @@ export async function mediaBriefsOf(db: DbOrTx, ids: readonly string[]): Promise
   if (!wanted.length) return new Map()
   // In a save's transaction the items found are held (`FOR KEY SHARE`) until it commits: a delete waits for it, then
   // sees the new use. Field columns have their foreign key; trees, JSON and plugins' references have only this.
-  const rows = await db.select({ id: media.id, filename: media.filename, mime: media.mime, alt: media.alt }).from(media).where(inArray(media.id, wanted)).for('key share')
+  const rows = await db.select({ id: media.id, filename: media.filename, mime: media.mime, alt: media.alt }).from(media).where(and(inArray(media.id, wanted), isNull(media.deletedAt))).for('key share')
   return new Map(rows.map(row => [row.id, row]))
 }

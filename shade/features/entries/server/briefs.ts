@@ -1,7 +1,7 @@
-import { inArray } from 'drizzle-orm'
+import { and, inArray } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { columnName } from '../shared/index.ts'
-import { idColumn } from './entry-rows.ts'
+import { idColumn, notTrashed } from './entry-rows.ts'
 import { column, resolveModel } from './model.ts'
 
 /*
@@ -28,7 +28,7 @@ export async function entryBriefs(db: DbOrTx, slug: string, ids?: readonly strin
   const table = model.main.table
   const id = idColumn(model)
   const title = model.titleField ? column(table, columnName(model.titleField)) : null
-  const query = db.select({ id, title: title ?? id, publishedVersionId: column(table, 'published_version_id') }).from(table)
-  const rows = await (ids ? query.where(inArray(id, [...ids])) : query) as { id: string | number, title: string | null, publishedVersionId: string | null }[]
+  const query = db.select({ id, title: title ?? id, publishedVersionId: column(table, 'published_version_id') }).from(table).$dynamic()
+  const rows = await query.where(and(ids ? inArray(id, [...ids]) : undefined, notTrashed(model))) as { id: string | number, title: string | null, publishedVersionId: string | null }[]
   return rows.map(row => ({ id: String(row.id), title: title ? row.title : null, publishedVersionId: row.publishedVersionId }))
 }

@@ -17,6 +17,7 @@ const route = useRoute()
 const { bySlug } = useCollections()
 const can = useCan()
 const toast = useToast()
+const undoToast = useUndoToast()
 const confirm = useConfirm()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
@@ -201,17 +202,29 @@ const bulkDone = (kind: BulkKind, count: number) => {
   return kind === 'publish' ? t('entries.list.bulk.publish.done', params) : kind === 'unpublish' ? t('entries.list.bulk.unpublish.done', params) : t('entries.list.bulk.delete.done', params)
 }
 
-async function bulk(kind: BulkKind, items: Entry[], action: (entry: Entry) => Promise<unknown>) {
-  let done = 0
+/** Runs `action` on each item; with `undo`, the toast of what was done has Undo, which runs it on those. */
+async function bulk(kind: BulkKind, items: Entry[], action: (entry: Entry) => Promise<unknown>, undo?: (entry: Entry) => Promise<unknown>) {
+  const done: Entry[] = []
   for (const item of items) {
     try {
       await action(item)
-      done++
+      done.push(item)
     } catch (error) {
       toast.add({ title: bulkFailed(kind), description: apiErrorMessage(error), color: 'error' })
     }
   }
-  if (done) toast.add({ title: bulkDone(kind, done), color: done === items.length ? 'success' : 'warning' })
+  if (done.length && undo) {
+    undoToast(bulkDone(kind, done.length), async () => {
+      try {
+        for (const item of done) await undo(item)
+      } catch (error) {
+        toast.add({ title: t('entries.list.bulk.delete.restoreFailed'), description: apiErrorMessage(error), color: 'error' })
+      }
+      await refresh()
+    })
+  } else if (done.length) {
+    toast.add({ title: bulkDone(kind, done.length), color: done.length === items.length ? 'success' : 'warning' })
+  }
   rowSelection.value = {}
   await refresh()
 }
@@ -244,15 +257,9 @@ const bulkActions = computed<DropdownMenuItem[]>(() => [
     icon: 'i-lucide-trash',
     color: 'error',
     disabled: !verb('delete'),
+    // They go to the trash at once (decision 0005 point 14): Undo in the toast puts them back.
     onSelect: async () => {
-      const items = selected.value
-      const ok = await confirm({
-        title: t('entries.list.bulk.delete.confirm', { label: label(items.length) }),
-        description: t('entries.list.bulk.delete.description'),
-        confirmLabel: t('common.actions.delete'),
-        danger: true
-      })
-      if (ok) await bulk('delete', items, entry => $fetch<unknown>(entryUrl(entry.id), { method: 'DELETE' }))
+      await bulk('delete', selected.value, entry => $fetch<unknown>(entryUrl(entry.id), { method: 'DELETE' }), entry => $fetch<unknown>(`/api/trash/entries/${slug.value}/${entry.id}/restore`, { method: 'POST' }))
     }
   }
 ])

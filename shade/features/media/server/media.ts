@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { ALLOWED_IMAGE_MIME, CropMediaInput, MAX_SVG_BYTES, SVG_MIME, type SvgRefusal, IMAGE_VARIANT_WIDTHS, maxUploadBytes, MediaListQuery, mimeAccepted, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media.ts'
 import type { Paginated } from '../../../kernel/common.ts'
-import { and, asc, count, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -14,11 +14,10 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import type { FilesDriver } from './files/index.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
-import { findMediaUsers } from '../../usage/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import './hooks.ts'
-import { pluginMediaUsers } from './manifest.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
+import { deleteOrRemember, findRow, usageOf, type MediaRow } from './rows.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What media count toward the storage limit (decision 0002 point 17).
 import './limit-counts.ts'
@@ -30,8 +29,6 @@ export interface UploadedFile {
   claimedMime?: string
   data: Uint8Array
 }
-
-type MediaRow = typeof mediaTable.$inferSelect
 
 /** Routes pass the query already parsed (`missingAlt` a boolean); MCP and tests may pass the raw string. */
 /** The library's orders: newest (default) or oldest first, name A–Z or Z–A, largest or smallest first. */
@@ -91,50 +88,12 @@ async function withTranslations(db: DbOrTx, storage: FilesDriver, rows: MediaRow
   return rows.map(row => toMedia(storage, row, translations.get(row.id)))
 }
 
-async function findRow(db: DbOrTx, id: string, lock = false): Promise<MediaRow> {
-  const key = normalizeUuid(id)
-  if (!key) throw notFound({ key: 'media.errors.notFound' }, 'Media item not found')
-  const query = db.select().from(mediaTable).where(eq(mediaTable.id, key))
-  const [row] = lock ? await query.for('update') : await query
-  if (!row) throw notFound({ key: 'media.errors.notFound' }, 'Media item not found')
-  return row
-}
-
 /** Display name: no folders, no control characters, at most 200 characters, never empty. */
 function sanitizeFilename(filename: string): string {
   const base = filename.split(/[\\/]/).pop() ?? ''
   // eslint-disable-next-line no-control-regex
   const clean = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
   return clean || 'image'
-}
-
-/**
- * Deletes stored files; one the storage would not delete is remembered in `media_orphans` and retried by the
- * `media.orphans` job (decision 0005 point 8), so no file is left in the bucket with nothing pointing at it.
- */
-async function deleteOrRemember(ctx: ServiceContext, keys: readonly string[]): Promise<void> {
-  const results = await Promise.allSettled(keys.map(key => ctx.files.delete(key)))
-  const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
-  if (failed.length) await ctx.db.insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
-}
-
-/** Every place a media item is used: entries (working copy or published), the default social image, and plugins' own uses (a theme's fonts). */
-async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
-  const usage: MediaUsage[] = (await findMediaUsers(db, id)).map(user => ({
-    kind: user.kind ?? 'entry',
-    collection: user.collection,
-    id: user.id,
-    title: user.title,
-    in: user.in,
-    locations: user.locations
-  })).sort((a, b) => Number(a.kind !== 'entry') - Number(b.kind !== 'entry'))
-  // Where plugins use it beyond their collections' fields (decision 0013): the website plugin's theme fonts.
-  for (const [plugin, find] of pluginMediaUsers()) {
-    for (const use of await find(db, id)) {
-      usage.push({ kind: 'plugin', collection: null, id: plugin, title: use.title, in: use.live === false ? ['latest'] : ['latest', 'published'], locations: use.locations })
-    }
-  }
-  return usage
 }
 
 /**
@@ -148,7 +107,7 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
 export async function listMedia(ctx: ServiceContext, query: z.input<typeof ParsedMediaListQuery>): Promise<Paginated<Media>> {
   assertCan(ctx.actor, 'media.read')
   const parsed = parseInput(ParsedMediaListQuery, query)
-  const conditions: (SQL | undefined)[] = []
+  const conditions: (SQL | undefined)[] = [isNull(mediaTable.deletedAt)]
   if (parsed.search) {
     const pattern = likePattern(parsed.search)
     conditions.push(or(ilike(mediaTable.filename, pattern), ilike(mediaTable.alt, pattern)))
@@ -196,7 +155,7 @@ export async function findMediaTypes(db: DbOrTx, ids: readonly string[]): Promis
   }
   const found = new Map<string, string>()
   if (!given.size) return found
-  const rows = await db.select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(inArray(mediaTable.id, [...given.keys()]))
+  const rows = await db.select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(and(inArray(mediaTable.id, [...given.keys()]), isNull(mediaTable.deletedAt)))
   for (const row of rows) {
     for (const id of given.get(row.id) ?? []) found.set(id, row.mime)
   }
@@ -645,37 +604,6 @@ export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<Me
   assertCan(ctx.actor, 'media.read')
   const row = await findRow(ctx.db, id)
   return usageOf(ctx.db, row.id)
-}
-
-/**
- * Deletes a media item and its stored files.
- * - Permission: `media.delete`. NOT_FOUND.
- * - CONFLICT when `getMediaUsage` is non-empty (list where it is used). Old, non-latest,
- *   non-published versions do not count — their reference becomes null (`on delete set null`).
- * - Delete the row in a transaction, then the original and every variant from storage after commit
- *   (a failed file delete never leaves a broken reference: the file is kept in `media_orphans` and retried by the
- *   `media.orphans` job).
- * - Audit `media.delete` with filename in meta.
- */
-export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void> {
-  assertCan(ctx.actor, 'media.delete')
-  const row = await ctx.db.transaction(async (tx) => {
-    const current = await findRow(tx, id, true)
-    const usage = await usageOf(tx, current.id)
-    if (usage.length) {
-      throw conflict({ key: 'media.errors.stillUsed', params: { file: current.filename, pages: usage.map(use => use.title).join(', ') } }, `"${current.filename}" is still used in ${usage.map(use => use.title).join(', ')}. Remove it there first.`)
-    }
-    await tx.delete(mediaTable).where(eq(mediaTable.id, current.id))
-    await recordAudit(tx, ctx, {
-      action: 'media.delete',
-      targetType: 'media',
-      targetId: current.id,
-      summary: `Deleted "${current.filename}"`,
-      meta: { filename: current.filename }
-    })
-    return current
-  })
-  await deleteOrRemember(ctx, [row.storageKey, ...row.variants.map(variant => variant.storageKey)])
 }
 
 /**

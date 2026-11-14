@@ -23,6 +23,7 @@ const { bySlug } = useCollections()
 const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
+const undoToast = useUndoToast()
 const router = useRouter()
 const { languages, load: loadLanguages, nameOf } = useLanguages()
 
@@ -286,18 +287,22 @@ async function unpublish() {
   }
 }
 
+/** Moves the entry to the trash at once: it loses nothing, and Undo in the toast puts it back (decision 0005 point 14). */
 async function remove() {
-  const ok = await confirm({
-    title: t('entries.edit.deleteConfirm', { title: title.value }),
-    description: t('entries.edit.deleteDescription'),
-    confirmLabel: t('common.actions.delete'),
-    danger: true
-  })
-  if (!ok) return
   try {
+    const restorePath = `/api/trash/entries/${slug}/${entry.value?.id ?? id.value}/restore`
+    const editorPath = route.fullPath
     await $fetch(entryPath.value, { method: 'DELETE' })
     dirty.value = false
-    toast.add({ title: t('entries.edit.deleted'), color: 'success' })
+    // It went to the trash (decision 0005 point 14): Undo puts it back and opens it again.
+    undoToast(t('entries.edit.deleted'), async () => {
+      try {
+        await $fetch(restorePath, { method: 'POST' })
+        await navigateTo(editorPath)
+      } catch (error) {
+        toast.add({ title: t('entries.edit.restoreFailed'), description: apiErrorMessage(error), color: 'error' })
+      }
+    })
     await navigateTo(`/collections/${slug}`)
   } catch (error) {
     toast.add({ title: t('entries.edit.deleteFailed'), description: apiErrorMessage(error), color: 'error' })

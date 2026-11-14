@@ -23,6 +23,8 @@
       "expiredTokensHelp": "Geteld vanaf de dag dat de token verliep; tot dan staat hij als verlopen in de lijst.",
       "versions": "Oude versies van pagina's en items",
       "versionsHelp": "Geteld vanaf het moment dat de versie werd opgeslagen. De nieuwste en de gepubliceerde versie blijven altijd bewaard.",
+      "trash": "Prullenbak",
+      "trashHelp": "Gerekend vanaf het moment dat een item of mediabestand werd verwijderd. Tot dan kan het vanuit de prullenbak worden teruggezet.",
       "pluginBackups": "Back-ups van verwijderde plugins",
       "pluginBackupsHelp": "Gerekend vanaf het verwijderen. Tot dan kunnen de gegevens van de plugin worden teruggezet of gedownload.",
       "payments": "Betalingen",

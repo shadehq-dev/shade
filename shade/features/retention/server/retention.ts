@@ -109,6 +109,16 @@ function daysOf(target: RetentionTarget, stored: Record<string, number>): number
   return Math.max(days, target.minDays)
 }
 
+/**
+ * The period of one kind in days (its default when none is stored), for a part that shows when its data goes (the trash).
+ * No permission check: the period is no secret, and the caller checked its own. Throws for a kind not registered.
+ */
+export async function retentionDays(db: DbOrTx, key: string): Promise<number> {
+  const target = targets.get(key)
+  if (!target) throw new Error(`No retention for "${key}"`)
+  return daysOf(target, await storedDays(db))
+}
+
 /** The periods per kind of data. Permission `settings.read`. */
 export async function getRetention(ctx: ServiceContext): Promise<RetentionOverview> {
   assertCan(ctx.actor, 'settings.read')

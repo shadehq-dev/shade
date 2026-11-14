@@ -20,7 +20,6 @@ const can = useCan()
 /** What a replacement may be: a file of the same kind (an image for an image, a video for a video, a PDF for a PDF). */
 const replaceAccept = (mime: string) => uploadAccept([/^(image|video|audio)\//.test(mime) ? `${mime.split('/')[0]}/*` : mime])
 const toast = useToast()
-const confirm = useConfirm()
 const { user } = useSession()
 /** AI accounts may only change alt text. */
 const altOnly = computed(() => user.value?.role === 'ai')
@@ -140,16 +139,10 @@ async function replace(files: FileList | null) {
 async function remove() {
   const media = props.media
   if (!media) return
-  const ok = await confirm({
-    title: t('media.detail.deleteConfirm.title', { name: media.filename }),
-    description: t('media.detail.deleteConfirm.description'),
-    confirmLabel: t('common.actions.delete'),
-    danger: true
-  })
-  if (!ok) return
+  // To the trash at once: it loses nothing, and Undo in the toast puts it back (decision 0005 point 14).
   try {
     await $fetch(`/api/media/${media.id}`, { method: 'DELETE' })
-    toast.add({ title: t('media.detail.deleted'), color: 'success' })
+    // The library says so, with Undo: it went to the trash (decision 0005 point 14).
     emit('deleted', media.id)
   } catch (error) {
     toast.add({ title: t('media.detail.deleteFailed'), description: apiErrorMessage(error), color: 'error' })

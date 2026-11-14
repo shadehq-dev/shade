@@ -74,16 +74,13 @@
       },
       "saved": "Opgeslagen",
       "saveFailed": "Opslaan mislukt",
-      "deleted": "Verwijderd",
+      "deleted": "Naar de prullenbak verplaatst",
       "deleteFailed": "Verwijderen mislukt",
-      "deleteConfirm": {
-        "title": "\"{name}\" verwijderen?",
-        "description": "Het bestand en alle formaten worden verwijderd. Dit kan niet ongedaan worden gemaakt."
-      },
       "openDocument": "Document openen",
       "replace": "Bestand vervangen",
       "replaced": "Bestand vervangen: alles wat het gebruikt, toont het nieuwe",
-      "replaceFailed": "Kon het bestand niet vervangen"
+      "replaceFailed": "Kon het bestand niet vervangen",
+      "restoreFailed": "Terugzetten is mislukt"
     },
     "focal": {
       "label": "Focuspunt",

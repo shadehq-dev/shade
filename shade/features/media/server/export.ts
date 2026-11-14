@@ -1,11 +1,11 @@
-import { asc, gt, inArray } from 'drizzle-orm'
+import { and, asc, gt, inArray, isNull } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { toIso } from '../../../kernel/service-helpers.ts'
 import { media, mediaLocales } from './media.sql.ts'
 
 /*
  * The media library in an instance's export (decision 0003 point 11.2), a page at a time: each original's details, with
- * the key the caller reads the file by. An allow-list: the variants are left out (they can be made again, point 3),
+ * the key the caller reads the file by; what is in the trash is left out (decision 0005 point 14). An allow-list: the variants are left out (they can be made again, point 3),
  * and a column added later is out until someone adds it here. No permission check: the export checked
  * `instance.export` and reads in its snapshot.
  */
@@ -31,7 +31,7 @@ export async function* exportedMedia(db: DbOrTx, defaultLanguage: string): Async
   for (;;) {
     const cursor: string | null = after
     const rows = await db.select({ id: media.id, filename: media.filename, storageKey: media.storageKey, mime: media.mime, size: media.size, width: media.width, height: media.height, alt: media.alt, createdAt: media.createdAt })
-      .from(media).where(cursor === null ? undefined : gt(media.id, cursor)).orderBy(asc(media.id)).limit(PAGE)
+      .from(media).where(and(cursor === null ? undefined : gt(media.id, cursor), isNull(media.deletedAt))).orderBy(asc(media.id)).limit(PAGE)
     const locales = rows.length ? await db.select({ parentId: mediaLocales.parentId, locale: mediaLocales.locale, alt: mediaLocales.alt }).from(mediaLocales).where(inArray(mediaLocales.parentId, rows.map(row => row.id))) : []
     const translated = new Map<string, Record<string, string>>()
     for (const row of locales) translated.set(row.parentId, { ...translated.get(row.parentId), [row.locale]: row.alt })

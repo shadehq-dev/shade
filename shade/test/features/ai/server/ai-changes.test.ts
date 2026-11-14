@@ -4,7 +4,8 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { createEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { createEntry, deleteEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
+import { restoreEntry } from '../../../../features/entries/server/trash.ts'
 import { createTeamMember, updateTeamMember } from '../../../../features/team/server/team.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { listAiChanges, pendingAiChanges, revertAiChange } from '../../../../features/ai/server/ai-changes.ts'
@@ -129,6 +130,15 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
     expect(first.total).toBe(3)
     expect(next.total).toBe(3)
     expect([...first.items, ...next.items].map(change => change.entryId)).toEqual([second.id, post.id, page.id])
+  })
+
+  it('leaves out the changes to an entry in the trash, until it is restored (decision 0005 point 14)', async () => {
+    const post = await createEntry(asAi(), POSTS, { data: { title: 'Weg', slug: 'weg' } })
+    await deleteEntry(admin(), POSTS, post.id)
+    expect((await listAiChanges(admin(), { pendingOnly: true })).items).toEqual([])
+    expect(await pendingAiChanges(admin())).toEqual([])
+    await restoreEntry(admin(), POSTS, post.id)
+    expect((await listAiChanges(admin(), { pendingOnly: true })).items.map(change => change.entryId)).toEqual([post.id])
   })
 
   it('gives the review queue every pending AI change, oldest first, however many wait', async () => {

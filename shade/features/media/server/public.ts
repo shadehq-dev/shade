@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { INVALID_INPUT, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
@@ -15,7 +15,7 @@ import { media as mediaTable, mediaLocales } from './media.sql.ts'
 async function mediaById(ctx: ServiceContext, ids: string[], locale: string | undefined): Promise<Record<string, PublishedMedia>> {
   const keys = [...new Set(ids.map(id => normalizeUuid(id)).filter((id): id is string => !!id))].slice(0, 500)
   if (!keys.length) return {}
-  const rows = await ctx.db.select().from(mediaTable).where(inArray(mediaTable.id, keys))
+  const rows = await ctx.db.select().from(mediaTable).where(and(inArray(mediaTable.id, keys), isNull(mediaTable.deletedAt)))
   const alts = locale
     ? await ctx.db.select().from(mediaLocales).where(and(inArray(mediaLocales.parentId, keys), eq(mediaLocales.locale, locale)))
     : []

@@ -6,7 +6,7 @@ import { and, count, eq, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
-import { normalizeUuid, pageOf } from '../../../kernel/service-helpers.ts'
+import { pageOf } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping.ts'
 import { hasTranslatable } from '../../../fields/index.ts'
@@ -20,15 +20,15 @@ import { orderSql, whereSql } from './filters.ts'
 import { searchCondition } from './search-registry.ts'
 import { holdDefaultLanguage, readLanguages } from '../../settings/server/index.ts'
 import { altTextIssues } from './alt-text.ts'
-import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
+import { collectReferences, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
-import { emitCoreEvent, type CoreEventName, type CoreEvents } from '../../../kernel/events.ts'
-import { recordError } from '../../errors/server/index.ts'
-import { can, idColumn, keyOf, languageOf, lockRow, readEntries, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
+import { announce, rebuildReason, userIdOf } from './announce.ts'
+import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
 import { listVersions, readVersion, readVersionIn } from './versions.ts'
 import { populate } from './published.ts'
+import { trash } from './trash.ts'
 import './events.ts'
 import './hooks.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
@@ -37,6 +37,7 @@ import './kept-data.ts'
 // The read side lives in versions.ts and published.ts; these are part of this service's front door.
 export { compareEntryVersions, getEntryVersion, listEntryVersions } from './versions.ts'
 export { getPublicEntry, listPublicEntries, type PublishedEntryListOptions } from './published.ts'
+export { deleteEntry } from './trash.ts'
 
 /*
  * Generic entry service for every collection (shade-docs: content/4.developers/2.collections.md).
@@ -83,19 +84,46 @@ function stable(value: unknown): string {
 export async function lockLatestVersion(tx: DbOrTx, slug: string, id: string): Promise<string | null> {
   const model = resolveModel(slug)
   if (!model.drafts) return null
-  const rows = await tx.select().from(model.main.table).where(eq(idColumn(model), keyOf(model, id))).for('share') as Row[]
+  const rows = await tx.select().from(model.main.table).where(and(eq(idColumn(model), keyOf(model, id)), notTrashed(model))).for('share') as Row[]
   return (rows[0]?.latestVersionId as string | null | undefined) ?? null
+}
+
+/** The field of a unique violation (`fieldOf`: the constraint is a field's own, or its translation's), or null when `error` is none. */
+function uniqueViolation(model: Model, error: unknown): { field: Model['fields'][number] | undefined, own: boolean } | null {
+  for (let e: unknown = error; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
+    const pg = e as { code?: string, constraint_name?: string }
+    if (pg.code !== '23505') continue
+    const own = model.fields.find(f => pg.constraint_name === `${columnName(model.slug)}_${columnName(f.name)}_unique`)
+    return { field: own ?? model.fields.find(f => pg.constraint_name === `${columnName(model.slug)}_locales_locale_${columnName(f.name)}_unique`), own: !!own }
+  }
+  return null
 }
 
 /** CONFLICT for a unique violation, naming the field when the constraint is known. */
 function uniqueConflict(model: Model, error: unknown): never | void {
-  for (let e: unknown = error; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
-    const pg = e as { code?: string, constraint_name?: string }
-    if (pg.code !== '23505') continue
-    const field = model.fields.find(f => pg.constraint_name === `${columnName(model.slug)}_${columnName(f.name)}_unique`
-      || pg.constraint_name === `${columnName(model.slug)}_locales_locale_${columnName(f.name)}_unique`)
-    throw conflict(field ? `Another ${model.config.labels.singular.toLowerCase()} already uses this ${field.label.toLowerCase()}` : 'This value must be unique')
+  const violation = uniqueViolation(model, error)
+  if (!violation) return
+  const { field } = violation
+  throw conflict(field ? `Another ${model.config.labels.singular.toLowerCase()} already uses this ${field.label.toLowerCase()}` : 'This value must be unique')
+}
+
+/**
+ * CONFLICT naming the trash when the entry holding the value of a field's own unique violation is in the trash (decision
+ * 0005 point 14: a trashed entry keeps its values, so restoring it never clashes); `uniqueConflict`'s otherwise.
+ */
+async function uniqueConflictIn(tx: DbOrTx, model: Model, data: Data, error: unknown): Promise<void> {
+  const violation = uniqueViolation(model, error)
+  if (!violation) return
+  const { field, own } = violation
+  const value = field ? data[field.name] : undefined
+  if (field && own && value !== null && value !== undefined) {
+    const holders = await tx.select({ id: idColumn(model) }).from(model.main.table).where(eq(column(model.main.table, columnName(field.name)), value)) as { id: Key }[]
+    if ((await trashedIds(tx, model.slug, holders.map(holder => String(holder.id)))).size) {
+      const item = model.config.labels.singular.toLowerCase()
+      throw conflict({ key: 'entries.errors.uniqueInTrash', params: { item, field: field.label.toLowerCase() } }, `A ${item} in the trash already uses this ${field.label.toLowerCase()}. Restore it or delete it forever first.`)
+    }
   }
+  uniqueConflict(model, error)
 }
 
 /** Inserts a snapshot of `data` (+ child tables) with every language's text, and returns its id. */
@@ -108,9 +136,6 @@ async function insertSnapshot(tx: DbOrTx, model: Model, key: Key, data: Data, tr
   if (Object.keys(translations).length) await writeTranslations(tx, versions, model.fields, row!.id, translations, ids)
   return row!.id
 }
-
-/** A real user id for `*_by` columns (the CLI's system actor has no row). */
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && normalizeUuid(ctx.actor.id) !== '00000000-0000-0000-0000-000000000000' ? ctx.actor.id : null)
 
 /** Writes the working copy (insert or update) and its child tables; with drafts also a snapshot. Returns the version id. */
 async function writeEntry(
@@ -125,16 +150,20 @@ async function writeEntry(
 ): Promise<{ key: Key, versionId: string | null }> {
   const userId = userIdOf(ctx)
   const columns = toColumns(model.fields, data)
+  const fresh = key === null || (model.singleton && !(await lockRow(tx, model, key)))
   try {
-    if (key === null || (model.singleton && !(await lockRow(tx, model, key)))) {
+    // In a savepoint: after a unique violation the transaction can still ask whether the trash holds the value.
+    key = await tx.transaction(async (savepoint) => {
+      if (!fresh) {
+        await savepoint.update(model.main.table).set({ ...columns, updatedBy: userId } as never).where(eq(idColumn(model), key!))
+        return key!
+      }
       const values = { ...columns, createdBy: userId, updatedBy: userId, ...(model.singleton ? { id: SINGLETON_ID } : {}) }
-      const [row] = await tx.insert(model.main.table).values(values as never).returning({ id: idColumn(model) }) as { id: Key }[]
-      key = row!.id
-    } else {
-      await tx.update(model.main.table).set({ ...columns, updatedBy: userId } as never).where(eq(idColumn(model), key))
-    }
+      const [row] = await savepoint.insert(model.main.table).values(values as never).returning({ id: idColumn(model) }) as { id: Key }[]
+      return row!.id
+    })
   } catch (error) {
-    uniqueConflict(model, error)
+    await uniqueConflictIn(tx, model, data, error)
     throw error
   }
   const ids: ItemIds = await writeLists(tx, model.main, model.fields, key, data)
@@ -152,18 +181,6 @@ async function writeEntry(
 
 /** Default data of a new entry (every field's default). */
 const defaultData = (model: Model): Data => buildEntrySchema(model.config, 'draft').parse({}) as Data
-
-/**
- * Tells the parts above (search, moved addresses) after a change committed. A listener that fails is logged, and the
- * others still run: the change went through, so the caller is never answered with an error and never tries again.
- */
-async function announce<K extends CoreEventName>(ctx: ServiceContext, name: K, payload: CoreEvents[K]): Promise<void> {
-  await emitCoreEvent(ctx, name, payload, async (error) => {
-    await recordError(ctx, { source: 'hook', scope: name, error }).catch(() => null)
-  })
-}
-
-const rebuildReason = (model: Model, verb: string, title: string) => `${verb} ${model.config.labels.singular.toLowerCase()} "${title}"`
 
 // ─── admin API ────────────────────────────────────────────────────────────────────────────────────
 
@@ -188,7 +205,7 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
   if (model.singleton) throw validation({ key: 'entries.errors.singletonGet', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: use getSingleton`)
   const table = model.main.table
   const found = await searchCondition(ctx.db, model, model, table, parsed.search, { scope: 'working', language: (await readLanguages(ctx.db)).default })
-  const conditions: (SQL | undefined)[] = [whereSql(model, table, parsed.where), found.condition]
+  const conditions: (SQL | undefined)[] = [whereSql(model, table, parsed.where), found.condition, notTrashed(model)]
   if (parsed.status !== 'any') {
     if (!model.drafts) {
       if (parsed.status === 'draft') return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
@@ -445,7 +462,7 @@ export async function publishEntry(ctx: ServiceContext, slug: string, id: string
  */
 async function versionToPublish(ctx: ServiceContext, db: DbOrTx, model: Model, key: Key, requested: string | undefined, lock: boolean): Promise<{ versionId: string, data: Data }> {
   const versions = model.versions!
-  const row = lock ? await lockRow(db, model, key) : (await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[])[0]
+  const row = lock ? await lockRow(db, model, key) : (await db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[])[0]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   const versionId = requested?.toLowerCase() ?? (row.latestVersionId as string | null)
   if (!versionId) throw validation({ key: 'common.errors.nothingToPublish' }, 'Nothing to publish yet: save first')
@@ -575,51 +592,6 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
 }
 
 /**
- * Deletes an entry with its children and versions (cascade).
- * - Permission: delete. CONFLICT when other entries reference it (relations, page links, links inside a
- *   trees — in working copies or published versions), listing them.
- * - Singletons cannot be deleted (VALIDATION). Asks for a rebuild if it was published (or is live without drafts).
- */
-export async function deleteEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
-  const model = resolveModel(slug)
-  can(ctx, model, 'delete')
-  return remove(ctx, model, id, true)
-}
-
-async function remove(ctx: ServiceContext, model: Model, id: string, hooks: boolean): Promise<void> {
-  const slug = model.slug
-  if (model.singleton) throw validation({ key: 'entries.errors.cannotDelete', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} cannot be deleted`)
-  const key = keyOf(model, id)
-
-  let wasLive = false
-  let title = ''
-  let last: Data = {}
-  await ctx.db.transaction(async (tx) => {
-    const row = await lockRow(tx, model, key)
-    if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-    const referrers = await findReferrers(tx, slug, String(key))
-    if (referrers.length) {
-      throw conflict({ key: 'entries.errors.stillUsed', params: { item: model.config.labels.singular.toLowerCase(), referrers: referrers.join(', ') } }, `This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
-    }
-    const [data] = await loadData(tx, model.main, model.fields, [row])
-    last = data!
-    title = titleOf(model, data!)
-    wasLive = model.drafts ? !!row.publishedVersionId : true
-    await tx.delete(model.main.table).where(eq(idColumn(model), key))
-    await recordAudit(tx, ctx, {
-      action: `collections.${slug}.delete`,
-      targetType: slug,
-      targetId: String(key),
-      summary: `Deleted ${model.config.labels.singular.toLowerCase()} "${title}"`,
-      meta: { title }
-    })
-  })
-  if (wasLive && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'delete', title), ctx.actor?.id)
-  await announce(ctx, 'entry.deleted', { collection: slug, id: String(key), data: last })
-  if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
-}
-
-/**
  * Copies an old snapshot into the working copy and a new snapshot (history is never rewritten).
  * Permission: update. Same CONFLICT guard as `saveEntry`. Re-validated (`'draft'`, the current field
  * definitions); missing relation targets → VALIDATION.
@@ -664,7 +636,7 @@ export const uncheckedEntries = {
   save: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>) => save(ctx, resolveModel(slug), id, input, false),
   publish: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>) => publish(ctx, resolveModel(slug), id, input, false),
   unpublish: (ctx: ServiceContext, slug: string, id: string) => unpublish(ctx, resolveModel(slug), id, false),
-  remove: (ctx: ServiceContext, slug: string, id: string) => remove(ctx, resolveModel(slug), id, false),
+  remove: (ctx: ServiceContext, slug: string, id: string) => trash(ctx, resolveModel(slug), id, false),
   listVersions: (ctx: ServiceContext, slug: string, id: string, query: z.input<typeof ListQuery>) => listVersions(ctx, resolveModel(slug), id, query),
   getVersion: (ctx: ServiceContext, slug: string, id: string, versionId: string) => {
     const model = resolveModel(slug)
