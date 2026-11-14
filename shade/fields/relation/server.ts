@@ -11,5 +11,7 @@ export const relationServer: ServerFieldType<RelationField> = {
       found.entries.push({ collection: field.to, id, path: field.many ? `${path}.${index}` : path })
     }
   },
-  referrer: (field, target) => !field.many && field.to === target ? { suffix: 'id' } : null
+  referrer: (field, target) => !field.many && field.to === target ? { suffix: 'id' } : null,
+  // One entry's id, or its slug, which the import looks up; many only through JSON.
+  fromText: field => field.many ? null : text => text.trim()
 }

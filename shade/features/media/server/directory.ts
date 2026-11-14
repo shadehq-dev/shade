@@ -25,3 +25,16 @@ export async function mediaBriefsOf(db: DbOrTx, ids: readonly string[]): Promise
   const rows = await db.select({ id: media.id, filename: media.filename, mime: media.mime, alt: media.alt }).from(media).where(and(inArray(media.id, wanted), isNull(media.deletedAt))).for('key share')
   return new Map(rows.map(row => [row.id, row]))
 }
+
+/**
+ * The files of the library (not in the trash) named each of `names` (their file name as uploaded, sanitised), by name:
+ * for an import that names a file instead of giving its id (decision 0005 point 15). A name may have several files.
+ */
+export async function mediaIdsByFilename(db: DbOrTx, names: readonly string[]): Promise<Map<string, string[]>> {
+  const wanted = [...new Set(names)]
+  const found = new Map<string, string[]>()
+  if (!wanted.length) return found
+  const rows = await db.select({ id: media.id, filename: media.filename }).from(media).where(and(inArray(media.filename, wanted), isNull(media.deletedAt)))
+  for (const row of rows) found.set(row.filename, [...found.get(row.filename) ?? [], row.id])
+  return found
+}

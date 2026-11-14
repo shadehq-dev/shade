@@ -1,5 +1,6 @@
-import type { ServerFieldType } from '../server-types.ts'
+import { textAsWritten, type ServerFieldType } from '../server-types.ts'
 
 export const emailServer: ServerFieldType = {
-  filter: () => ({ type: 'text' })
+  filter: () => ({ type: 'text' }),
+  fromText: textAsWritten
 }

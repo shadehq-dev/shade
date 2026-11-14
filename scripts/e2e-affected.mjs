@@ -35,7 +35,7 @@ export const FEATURE_SPECS = {
   'data': ['entries', 'lists', 'render-dom'],
   'data-tasks': ['data-tasks'],
   'email': ['email', 'email-bounces', 'email-messages'],
-  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits'],
+  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits', 'entry-imports'],
   'errors': ['errors', 'outside-services'],
   'files': ['plugins-processes'],
   'forms': ['forms'],
@@ -64,7 +64,7 @@ export const FEATURE_SPECS = {
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists', 'entry-limits'],
-  'dashboard': ['dashboard'], 'data-tasks': ['data-tasks'], 'email': ['email', 'email-bounces', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
+  'dashboard': ['dashboard'], 'data-tasks': ['data-tasks'], 'email': ['email', 'email-bounces', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
   'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],

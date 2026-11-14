@@ -8,5 +8,7 @@ export const dateServer: ServerFieldType<DateField> = {
     const value = row[prop()]
     return value instanceof Date ? value.toISOString() : value ?? null
   },
-  filter: field => ({ type: field.time ? 'datetime' : 'date' })
+  filter: field => ({ type: field.time ? 'datetime' : 'date' }),
+  // As the API takes it: `2026-11-14`, or an ISO date and time with its offset.
+  fromText: () => text => text.trim()
 }

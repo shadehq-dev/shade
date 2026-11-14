@@ -408,6 +408,55 @@ published test vectors, the same on every S3-compatible service.
       it loses nothing, and the toast right after has Undo. The API: `/api/trash` (list, empty), `/api/trash/entries/:slug/:id` and
       `/api/trash/media/:id` (restore, delete forever).
 
+15. **Importing entries into one collection** (Dimitri, 14 November 2026; kernel additions KA13). A team member
+    imports a CSV or JSON file into one collection: each row becomes a new draft, or a new draft version of the entry it
+    names. Nothing is published or deleted, and a dry run comes first. This is not the instance import of
+    [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11.7, which fills an empty instance.
+    - 15.1. **The file.** CSV in the dialect SHADE's own exports write (UTF-8, an optional byte order mark, a header
+      row, commas, RFC 4180 quotes with newlines in cells, CRLF or LF, and the `'` before a value a spreadsheet would
+      take for a formula taken off again), or JSON, an array of objects. At most 5 MB and 5,000 rows; the route has its
+      own body limit (5 MB and 64 KB for the form) instead of the default one. Columns map to the collection's
+      top-level fields by name; a column that names no field, or in CSV a field one cell can't hold (groups,
+      repeaters, many relations, emails, rich text, links, json), is reported and ignored. Each field type says how a
+      cell's text becomes its value (`fromText` on its server part): numbers with a dot for decimals, money in euros
+      (cents in JSON, as in the API), yes or no as `true`/`false`, `yes`/`no`, `ja`/`nee` or `1`/`0`, dates as the API
+      takes them; an empty cell is no value. A relation names its entry by id or by its collection's slug, a file or
+      image by id or by its file name; one not found, or found twice, is the row's error.
+    - 15.2. **Which entry, which language.** A row updates the entry its `id` column names (one that doesn't exist, or
+      is in the trash, is an error), else the one whose slug field holds its slug (in the row's language first, then
+      the default one), which then stays as it is; otherwise it is a new entry. An update keeps what the row leaves out.
+      The language is a `locale` column, else the one chosen for the whole file, else the default; a row in another
+      language is that language's text of an existing entry, so it must find one, and takes only fields with text per
+      language.
+    - 15.3. **The dry run** (`checkEntryImport`, `POST /api/collections/:slug/imports/check`) checks every row as the
+      save would (`checkEntryWrite`): the action, the data, the field rules of the member's role (decision
+      [0006](0006-accounts-roles-and-permissions.md) point 16), its entry limit for an update (point 17), the owner's save
+      checks, references and unique values,
+      with point 14.4's message for a value an entry in the trash keeps. It adds what only the whole file can break:
+      a unique value twice in it, and the entries limit ([0002](0002-an-instance-anywhere-docker-runs.md) point 17)
+      for its new entries. It answers per row: a new draft, an update of which entry, or each error with its field.
+      Nothing is written.
+    - 15.4. **The run** (`startEntryImport`, `POST /api/collections/:slug/imports`) checks the file again. Rows with
+      errors refuse it, unless the member chose to skip them (off by default): they are then kept as skipped, with
+      why. The rows to save wait on a row of `entry_imports` (migration 0058), and the queue `entries.import` saves them
+      100 per job, each through `createEntry` or `saveEntry`, as the member who started it with their role as it is
+      when the row runs: permissions, field rules, versions (note "Imported") and the audit log are a save's, never the
+      system's. A member no longer active stops the import. A row that fails is recorded with why and the rest goes
+      on. Each row's progress is kept as soon as it is saved, under a claim of the import rather than a lock, so a
+      worker that stops redoes at most that one row. KA11's background data tasks don't fit: they are registered in
+      code, one per release, not started by a member with a file. Starting is audited as `collections.<slug>.import`.
+    - 15.5. **Who.** Read on the collection, and create or update: per row, a new entry needs create and an update
+      update. Singletons and collections without drafts (where every save is live) are refused. A session only, never
+      a token. The result (`GET …/imports/:id`) and the CSV of the rows that were skipped or failed, with their errors
+      (`GET …/imports/:id/problems.csv`, SHADE's CSV dialect), are for the member who started it and for admins: they
+      hold what was in the file. An import is deleted 30 days after it ended, through retention (the kind
+      `entry-imports`, set by admins like the others, [0018](0018-privacy-and-the-european-market.md)); one still running
+      stays.
+    - 15.6. **The admin.** An Import action on a collection's list (for members with create or update) opens a dialog:
+      the file, the language of its rows, Check, the table of what each row does, "Skip the rows with errors", then
+      Import. The result screen follows the worker every 2 seconds and lists the rows that were not imported, with the
+      CSV to download.
+
 ## Rejected alternatives
 - **One `entries` table with a JSON blob per row.** Simple, but unstructured: no typed columns, indexes, foreign keys or
   join tables, hard to query and relate.
@@ -537,3 +586,4 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - 13 November 2026: an upload's time limit grows with its size (point 13.2; codebase review F7).
 - 13 November 2026: 0036 and 0037 folded in (points 12 and 13); statuses and paths checked against the code.
 - 14 November 2026: a trash for entries and media (point 14; kernel additions KA1).
+- 14 November 2026: importing entries into one collection (point 15; kernel additions KA13).

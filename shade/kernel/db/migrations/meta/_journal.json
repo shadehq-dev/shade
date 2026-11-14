@@ -407,6 +407,13 @@
       "when": 1794691506605,
       "tag": "0057_team_groups_and_entry_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1794695169392,
+      "tag": "0058_entry_imports",
+      "breakpoints": true
     }
   ]
 }

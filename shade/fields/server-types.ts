@@ -45,4 +45,13 @@ export interface ServerFieldType<F extends FieldDescriptor = FieldDescriptor> {
    * holding the id, or a JSON column searched for it (`json`).
    */
   referrer?: (field: F, target: string) => { suffix?: string, json?: boolean } | null
+  /**
+   * How a CSV cell's text becomes this field's value, for an import (decision 0005 point 15); the field's schema checks
+   * what it gives, so text it can't read is given back as it is. An empty cell is no value (null) before this is asked.
+   * Absent, or null for this field: it takes no CSV cell, only a JSON value (nested fields, lists, rich text, links).
+   */
+  fromText?: (field: F) => ((text: string) => unknown) | null
 }
+
+/** `fromText` of the fields whose value is the text as written. */
+export const textAsWritten = () => (text: string): unknown => text
