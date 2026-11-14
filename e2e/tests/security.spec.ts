@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '../test.ts'
 import { createTeamMember, signIn } from '../helpers.ts'
+import { expectAccessible } from '../a11y.ts'
 
 /** RFC 6238 code (SHA-1, 6 digits, 30 s) for a base32 secret, like an authenticator app. */
 function totp(secret: string, at = Date.now()): string {
@@ -35,6 +36,8 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   await editor.page.getByLabel('Your password').fill(editor.password)
   await editor.page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(editor.page.getByLabel('QR code for your authenticator app')).toBeVisible()
+  // Setting two-factor up meets WCAG 2.1 AA (decision 0016 point 10), the QR code showing.
+  await expectAccessible(editor.page)
   const secret = (await editor.page.locator('code').first().textContent())!.trim()
   await editor.page.getByLabel('Code from the app').fill(totp(secret))
   await editor.page.getByRole('button', { name: 'Turn on' }).click()
@@ -45,9 +48,12 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   const second = await fresh.newPage()
   await signIn(second, editor.email, editor.password, { stays: true })
   await expect(second.getByLabel('Code', { exact: true })).toBeVisible()
+  // Asking for the code, and saying it was wrong, meet WCAG 2.1 AA too.
+  await expectAccessible(second)
   await second.getByLabel('Code', { exact: true }).fill('000000')
   await second.getByRole('button', { name: 'Verify' }).click()
   await expect(second.getByText('Invalid code')).toBeVisible()
+  await expectAccessible(second)
   await second.getByLabel('Code', { exact: true }).fill(totp(secret, Date.now() + 30_000))
   await second.getByRole('button', { name: 'Verify' }).click()
   await expect(second).not.toHaveURL(/\/login/)
@@ -59,6 +65,9 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   const row = page.getByRole('row').filter({ hasText: editor.email })
   await row.getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Reset two-factor' }).click()
+  // A confirming dialog, open over the Team screen, meets WCAG 2.1 AA.
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expectAccessible(page)
   await page.getByRole('dialog').getByRole('button', { name: 'Reset two-factor' }).click()
   await expect(page.getByText(/two-factor/i).first()).toBeVisible()
   const third = await (await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })).newPage()

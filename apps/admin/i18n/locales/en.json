@@ -71,6 +71,7 @@
     "technicalDetails": "Technical details"
   },
   "app": {
+    "skipToContent": "Skip to content",
     "userMenu": {
       "account": "Account",
       "appearance": "Appearance",

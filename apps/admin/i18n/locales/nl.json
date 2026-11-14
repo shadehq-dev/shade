@@ -71,6 +71,7 @@
     "technicalDetails": "Technische details"
   },
   "app": {
+    "skipToContent": "Naar de inhoud",
     "userMenu": {
       "account": "Account",
       "appearance": "Weergave",
