@@ -249,6 +249,9 @@ export { getPluginSettings } from '../features/plugin-manager/server/plugins.ts'
 export { hasCapability } from '../features/plugin-manager/server/capabilities.ts'
 // The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forUser(id)` for a user's keys.
 export { pluginKv } from '../features/kv/server/kv.ts'
+// The plugin's own cache (decision 0003 point 3): `pluginCache(ctx)` in Redis, its values tagged with what they depend on,
+// content tags cleared by SHADE when that content changes.
+export { pluginCache, type CacheOptions, type CacheTag, type CacheValue, type PluginCache } from '../features/cache/server/index.ts'
 // The plugin's own private files (decision 0010 point 21): `pluginFiles(ctx)`, in Postgres, never served by SHADE.
 export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.

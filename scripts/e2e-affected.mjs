@@ -28,6 +28,7 @@ export const FEATURE_SPECS = {
   'ai': ['ai-changes'],
   'audit': ['audit', 'audit-export'],
   'backups': ['backups', 'backup-download', 'maintenance'],
+  'cache': [],
   'calendars': [],
   'consent': ['privacy'],
   'dashboard': ['dashboard'],

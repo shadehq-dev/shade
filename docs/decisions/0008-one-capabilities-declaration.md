@@ -76,6 +76,7 @@ reasons (point 12).
    | `http` | routes anyone can call; routes for users too, with `users` | both (untrusted: public and session routes only) | each route, its auth and its rate limit, and a public `GET` route's cache (`cache: { maxAgeSeconds, staleWhileRevalidateSeconds? }`, in its line: `GET /card.svg (public, cached 300 s, stale 60 s)`) | `publicRoutes` |
    | `schedule` | timed work, by interval or cron expression ([0010](0010-services-shade-gives-plugins.md) points 14 and 17) | trusted (untrusted: to be built, point 11) | each schedule; its interval, or a cron expression with its time zone (the site's when none is given) | `jobs` |
    | `kv` | its own key-value storage with atomic counters, in Postgres; keys for one user, found, exported and erased with their account ([0010](0010-services-shade-gives-plugins.md) point 18) | both (untrusted: nothing about a person) | `maxKeys` (default 10 000, at most 100 000), `maxValueBytes` (default 256 KB, at most 1 MB), and what it keeps (`data`) | untrusted plugins' kv, the bridge's `kv.*` (was `storage.*`) |
+   | `cache` | its own cache of values it can rebuild, in Redis, cleared when the content they depend on changes ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3) | trusted (untrusted keep kv with `ttlMs`) | `maxKeys` (default 1000, at most 10 000), `maxValueBytes` (default 64 KB, at most 1 MB) | — |
    | `queue` | a job queue with retries and dead letters, for its `jobs` ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8) | trusted | each queue's `retries`, `backoffMs`, `concurrency` and `timeoutMs`; `data` | — |
    | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`, [0010](0010-services-shade-gives-plugins.md) point 16); the worker runs what the signed declaration says | trusted | each process's mode (`singleton` or `per-instance`), `memoryMb` (default 64) and `maxRestarts` (default 10) | `services` (supervised services) |
    | `network` | call these hosts over https (point 3) | both | the host names (`*.example.com` for trusted plugins only); `fromSettings`, settings whose address it may call (trusted only) | `network:request` and `network.hosts` (untrusted) |
@@ -444,3 +445,5 @@ reasons (point 12).
   `capabilitiesFromAbilities` removed (points 1 and 2).
 - 11 November 2026: `connections` added, and `live` covers a trusted plugin's sockets (point 1).
 - 13 November 2026: 0023 and 0028 folded in (points 11 and 12); statuses and paths checked against the code.
+- 14 November 2026: `cache` added, for trusted plugins (point 1; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+  point 3).

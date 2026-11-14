@@ -9,6 +9,7 @@ import { assertUnchangedSince, conflict, fromZodError, notFound, parseInput } fr
 import { log } from '../../../kernel/log.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
+import { clearContentTags } from '../../cache/server/index.ts'
 import { settings as settingsTable } from './settings.sql.ts'
 
 const ROW_ID = 1
@@ -162,6 +163,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   })
   if (changed.length) {
     ctx.rebuild.request('update site settings', ctx.actor?.id)
+    await clearContentTags(ctx, ['site'])
     // Every container reads the Site URL again (CORS, user sign-in, the admin's frames; decision 0003 point 3), and
     // the time zone (the plugins' cron schedules without one of their own run in it; decision 0010 point 17).
     if (changed.some(path => ['siteUrl', 'timeZone'].some(key => path === key || path.startsWith(`${key}.`)))) announce(ctx, 'site', 'settings')

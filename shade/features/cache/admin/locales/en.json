@@ -1,0 +1,11 @@
+{
+  "cache": {
+    "errors": {
+      "json": "A cached value is something JSON can hold",
+      "contentTag": "A content tag is media, site, collection: followed by a collection's slug, or entry: followed by its slug, a colon and the entry's id",
+      "contentTagsCore": "Content tags are cleared by SHADE when that content changes",
+      "pluginsOwn": "The cache is a plugin's own: use the context SHADE gave the plugin's code",
+      "ttl": "ttlMs is a whole number of milliseconds, from 1000 (a second) to a day"
+    }
+  }
+}

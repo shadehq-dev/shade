@@ -334,6 +334,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   withProcessConnections: open(`${PLUGIN_CONTEXT}; sets ctx.connections on a process's own context only, where each open checks the plugin's connections capability (decision 0010 point 28)`),
   pluginFetch: open(`${PLUGIN_CONTEXT}; refuses any other context, then checks the plugin's network capability and every address (decision 0008 point 3)`),
   runThreadTask: open(`${PLUGIN_CONTEXT}; runs only that plugin's own task from its manifest, with nothing of SHADE's in the thread (decision 0010 point 26)`),
+  pluginCache: open(`${PLUGIN_CONTEXT}; the first call checks the plugin's cache capability, and reaches only its own keys and tags (decision 0003 point 3)`),
   pluginKv: open(`${PLUGIN_CONTEXT}; each call checks the plugin's kv capability first (decision 0010 point 18)`),
   pluginFiles: open(`${PLUGIN_CONTEXT}; each call checks the plugin's files capability first, and reaches only its own files (decision 0010 point 21)`),
   notify: open(`${PLUGIN_CONTEXT}; it checks the plugin's notify capability first (decision 0010 point 25)`),

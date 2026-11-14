@@ -7,6 +7,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 
 ## Code
 
+- **The plugins' cache** (`../cache/README.md`): an upload, update, replace, crop, trash or restore clears its `media` tag
+  after it committed.
 - **Feature folder** `shade/features/media/`:
   - `shared/media.ts`: accepted types (images, PDF, WOFF2, video, audio, captions; `uploadAccept` for a file input),
     size limits (`maxUploadBytes`, `MAX_SVG_BYTES`), variant widths, the SVG policy (`SVG_CSP`) and

@@ -68,6 +68,16 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityWords('kv', { data: none, maxKeys: 500 })).toEqual(['at most 500 keys', 'values of at most 256 KB'])
   })
 
+  it('gives the cache to trusted plugins only, with its quotas (decision 0003 point 3)', () => {
+    expect(validateCapabilities({ cache: required({ maxKeys: 10_000, maxValueBytes: 1024 * 1024 }) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['cache'] })
+    expect(validateCapabilities({ cache: required() }, 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires the cache capability, which needs a trusted plugin'])
+    expect(capabilityDeclarationProblems({ cache: { maxKeys: 10_001 } })[0]).toMatch(/^capabilities.cache.maxKeys/)
+    expect(capabilityDeclarationProblems({ cache: { maxValueBytes: 1024 * 1024 + 1 } })[0]).toMatch(/^capabilities.cache.maxValueBytes/)
+    expect(capabilityDeclarationProblems({ cache: { data: { purpose: 'labels.cache', personal: 'none' } } })[0]).toMatch(/^capabilities.cache: Unrecognized key/)
+    expect(capabilityWords('cache', {})).toEqual(['at most 1000 values', 'values of at most 64 KB'])
+    expect(asksForMore({ cache: required({ maxKeys: 1000 }) }, { cache: required({ maxKeys: 2000 }) })).toEqual(['cache: maxKeys 1000 → 2000'])
+  })
+
   it('refuses a capability or parameter this SHADE does not know', () => {
     expect(capabilityDeclarationProblems({ telepathy: {} })).toEqual(['capabilities.telepathy is not a capability this SHADE knows'])
     expect(capabilityDeclarationProblems({ network: { hosts: ['api.example.com'], port: 443 } })[0]).toMatch(/^capabilities\.network: Unrecognized key/)

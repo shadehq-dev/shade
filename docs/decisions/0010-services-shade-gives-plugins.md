@@ -295,6 +295,9 @@ them services), and a plugin calls one small interface.
       `kv.purge` on the worker container role, every 15 minutes.
     - Uninstalling a trusted plugin backs its keys up with its data, then deletes them; removing an untrusted one
       deletes them (its export saves them first).
+    - kv is not a cache: what a trusted plugin can rebuild goes in its cache in Redis (`pluginCache`, the `cache`
+      capability, built 14 November 2026), cleared when the content it depends on changes
+      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3).
 19. **A job queue with retries** (`queue`, `features/queue`; built 31 October 2026, form deliveries first): a job is
     written in the transaction of the change that asks for it (`queue_outbox`), so no job is lost with Redis. The
     worker's relay sends it to the queue (Redis) under its outbox id when the commit announces it on the `queue`
@@ -857,3 +860,5 @@ them services), and a plugin calls one small interface.
   0043).
 - 12 November 2026: a WebSocket's held messages pause its socket (point 28.3).
 - 13 November 2026: 0025, 0030 and 0043 folded in (points 27 to 29); statuses and paths checked against the code.
+- 14 November 2026: the plugins' cache, beside kv (point 18; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
+  point 3).

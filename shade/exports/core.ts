@@ -52,8 +52,10 @@ export type { ErrorReporter, PreviewTokenClaims, PreviewTokens, ReportedError, T
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState, ConnectionStatus } from '../kernel/ports.ts'
 export { CONNECTION_MAX_PER_PLUGIN, ConnectionLimitError, ConnectionManager, freeConnectionSlot, localConnectionLimiter, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionManagerOptions, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
 export { pluginConnections, withProcessConnections, type PluginConnections } from '../features/plugin-manager/server/connections.ts'
-export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
+export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CacheGroup, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
 // Circuit breakers for outside services (decision 0019 point 13).
+// The plugins' cache (decision 0003 point 3): a content clear a container owes is made good by its follower.
+export { settleContentClears } from '../features/cache/server/index.ts'
 export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, CORE_BREAKER_OWNERS, listBreakers, resetBreaker, breakerUnavailable, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases.ts'

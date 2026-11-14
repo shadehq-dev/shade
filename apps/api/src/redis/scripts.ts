@@ -206,3 +206,23 @@ b.u = tonumber(ARGV[1])
 redis.call('SET', KEYS[1], cjson.encode(b), 'PX', tonumber(ARGV[2]))
 return 1
 `
+
+/**
+ * Sets a cache value in a group (decision 0003 point 3, a plugin's cache): the value with its expiry, its key in the
+ * group by write time (Redis's clock), and past the group's limit the oldest written values dropped. The group lives as
+ * long as its longest-lived value. KEYS[1] the value, KEYS[2] the group; ARGV[1] the value, ARGV[2] its time to live
+ * in ms, ARGV[3] the group's limit.
+ */
+export const CACHE_SET: string = `
+local ttl = tonumber(ARGV[2])
+redis.call('SET', KEYS[1], ARGV[1], 'PX', ttl)
+local time = redis.call('TIME')
+redis.call('ZADD', KEYS[2], tonumber(time[1]) * 1000000 + tonumber(time[2]), KEYS[1])
+local extra = redis.call('ZCARD', KEYS[2]) - tonumber(ARGV[3])
+if extra > 0 then
+  for _, dropped in ipairs(redis.call('ZRANGE', KEYS[2], 0, extra - 1)) do redis.call('DEL', dropped) end
+  redis.call('ZREMRANGEBYRANK', KEYS[2], 0, extra - 1)
+end
+if redis.call('PTTL', KEYS[2]) < ttl then redis.call('PEXPIRE', KEYS[2], ttl) end
+return 1
+`

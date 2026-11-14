@@ -11,6 +11,7 @@ code it describes.
   reads as `DEFAULT_SETTINGS`) and
   `shared/settings.ts` (`SiteSettings`: the site's name, Site URL, time zone, SEO defaults, languages and what differs per
   language; `PublishedSettings`, without the SEO defaults and translations; `UpdateSiteSettingsInput`; `settingsIn`).
+- **The plugins' cache** (`../cache/README.md`): a change clears its `site` tag after it committed.
 - **Services**: `server/settings.ts`. `getSettings` (`settings.read`), `getPublicSettings` (the name, URL and languages
   for every team member with `content.read`), `updateSettings` (`settings.update`: a partial update, `defaultSeo` with
   any of its fields, merged onto the current values and checked as a whole, audited as `settings.update` with the changed paths, a rebuild requested after

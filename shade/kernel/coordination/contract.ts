@@ -448,5 +448,24 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(taken.filter(Boolean)).toEqual([{ session: 's1', hash: 'h' }])
       expect(await cache.get('ticket')).toBeNull()
     }))
+
+    it('keeps at most a group\'s limit of values, dropping the oldest written', run(async ({ ports: { cache } }) => {
+      const group = { name: 'plugin:shop', limit: 2 }
+      await cache.set('plugin:shop:a', 1, 60_000, { group })
+      await cache.set('plugin:shop:b', 2, 60_000, { group })
+      // Written again: now the newest.
+      await cache.set('plugin:shop:a', 3, 60_000, { group })
+      await cache.set('plugin:shop:c', 4, 60_000, { group })
+      await cache.set('other', 'kept', 60_000)
+      expect(await cache.get('plugin:shop:b')).toBeNull()
+      expect(await cache.get('plugin:shop:a')).toBe(3)
+      expect(await cache.get('plugin:shop:c')).toBe(4)
+      // A value deleted from its group gives its place back.
+      await cache.delete('plugin:shop:a', { group: group.name })
+      await cache.set('plugin:shop:d', 5, 60_000, { group })
+      expect(await cache.get('plugin:shop:c')).toBe(4)
+      expect(await cache.get('plugin:shop:d')).toBe(5)
+      expect(await cache.get('other')).toBe('kept')
+    }))
   })
 }
