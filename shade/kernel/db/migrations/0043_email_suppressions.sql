@@ -1,3 +1,6 @@
+-- Bounces and complaints for SHADE's email (decision 0010 point 29): `email_suppressions` holds one row per address
+-- SHADE does not send to (the reason, where it came from, a short code, the soft-bounce count and until when, first
+-- and last time), and `email_log.provider_message_id` ties a report to the message it is about.
 CREATE TABLE "email_suppressions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"address" text NOT NULL,

@@ -1,3 +1,5 @@
+-- Private files of trusted plugins (decision 0010 point 21): `plugin_files` holds each file's key, content type, size
+-- and bytes, in Postgres and never served.
 CREATE TABLE "plugin_files" (
 	"plugin" text NOT NULL,
 	"key" text NOT NULL,

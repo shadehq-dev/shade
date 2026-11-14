@@ -1,3 +1,5 @@
+-- Maintenance mode (decision 0002 point 16): `maintenance` is one row, whether it is on, the admin's message of at most
+-- 200 characters, since when and by whom; every container follows it.
 CREATE TABLE "maintenance" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"on" boolean DEFAULT false NOT NULL,

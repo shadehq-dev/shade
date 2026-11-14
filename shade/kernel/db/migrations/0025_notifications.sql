@@ -1,3 +1,5 @@
+-- Notifications plugins send at a set time (decision 0010 point 25): `notifications` holds a message planned for later,
+-- whom it is for, what it says, when, and how it went.
 CREATE TYPE "public"."notification_status" AS ENUM('scheduled', 'sent', 'failed', 'cancelled', 'skipped');--> statement-breakpoint
 CREATE TABLE "notifications" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

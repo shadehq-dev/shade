@@ -36,6 +36,8 @@
     "openapi:export": "pnpm --filter @shadestack/api openapi:export",
     "api:contract": "pnpm --filter @shadestack/api api:contract",
     "architecture:baseline": "node scripts/architecture/baseline.ts",
+    "docs:links": "node scripts/doc-links.mjs",
+    "migrations:notes": "node scripts/migration-notes.mjs",
     "advisories:better-auth": "node scripts/better-auth-advisories.mjs",
     "sdk:changelog": "pnpm --filter @shadestack/plugin-sdk changelog",
     "release:packages": "node scripts/release-packages.mjs",

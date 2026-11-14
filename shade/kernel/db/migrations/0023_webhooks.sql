@@ -1,3 +1,6 @@
+-- Outgoing signed webhooks (decision 0010 point 20): `webhook_endpoints` (an address, its events, its sealed signing
+-- secret, whether it is on) and `webhook_deliveries` (each event sent to an address: what it carried, its tries and
+-- how the last went). Plugins send the events; admins choose where on the Webhooks screen.
 CREATE TABLE "webhook_deliveries" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"endpoint_id" uuid NOT NULL,
