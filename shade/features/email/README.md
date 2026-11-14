@@ -35,6 +35,9 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   - `POST /api/email/test`
   - `GET /api/email/log?page=&perPage=`
 - Audit: `settings.update` on target `service`/`email` when settings are saved.
+- Console: `apps/api/src/console/settings.ts`, `settings email smtp --host … --port … --from-name … --from-address …
+  [--password-stdin]`, saves the SMTP settings through `updateEmailSettings` as the console, the password from stdin
+  only and sealed with the API's vault (APP_SECRET). Tested in `apps/api/test/console/settings.test.ts`.
 - `ServiceContext.mail` (`shade/kernel/context.ts`) replaces the configured driver; only the tests set it today.
 
 **Sending from a plugin.** Declare the capability in `plugin.ts` (`capabilities: { email: {} }`, decision 0008), so
