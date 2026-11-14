@@ -134,6 +134,9 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   `e2e/tests/team-account.spec.ts`: changing your own name (the user menu follows at once); an email change refused with a wrong password, then sent;
   an invalid confirmation link. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page; an admin
   resetting someone's two-factor on the Team screen, after which the password is enough.
+  `shade/test/features/team/server/team.test.ts`: the account steps' password checks (`countPasswordCheck`,
+  `server/passwords.ts`: allowing a passkey, two-factor on and off, changing the password or the email) counted per
+  member, five in 15 minutes, every try; a wrong one audited as `team.login-failed` (method `password-check`).
   `shade/test/features/team/admin/composables/usePasskeys.test.ts`: a failed passkey ceremony is a failure whose
   Better Auth text is only its details; the screens show their own translated text (and a failed list as an error with
   a retry).

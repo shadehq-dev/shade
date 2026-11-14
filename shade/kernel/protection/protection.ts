@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
 import { and, eq, lt } from 'drizzle-orm'
 import type { DbOrTx } from '../db/index.ts'
 import { serviceUnavailable } from '../errors.ts'
@@ -138,9 +138,16 @@ export function verifyHmacSignature(secret: string, rawBody: string, signature: 
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
-/** A stable, non-reversible client key for rate limits: HMAC of the IP (or token) with the app secret. */
+/** The last secret's client key, derived once: the API asks on every request, always with the same secret. */
+let derived: { secret: string, key: Buffer } | null = null
+
+/**
+ * A stable, non-reversible client key for rate limits: HMAC of the IP (or token) with a key derived from the app secret
+ * for this purpose only (HKDF, as the vault derives its own: kernel/vault.ts).
+ */
 export function clientKey(secret: string, value: string): string {
-  return createHmac('sha256', secret).update(value).digest('base64url').slice(0, 32)
+  if (derived?.secret !== secret) derived = { secret, key: Buffer.from(hkdfSync('sha256', secret, 'shade', 'shade:client-key', 32)) }
+  return createHmac('sha256', derived.key).update(value).digest('base64url').slice(0, 32)
 }
 
 /** Deletes the stored keys older than `before` (retention's period, `request-protection`); returns how many. */

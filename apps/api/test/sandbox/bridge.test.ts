@@ -35,7 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     '/silent': () => new Response(new ReadableStream({ start() {} })),
     '/down': () => new Response('busy', { status: 503 })
   }
-  let resolveTo: (host: string) => string[] = () => ['203.0.113.10']
+  let resolveTo: (host: string) => string[] = () => ['8.8.8.8']
   /** The instance's counters, the call limit's (in memory unless a case says otherwise). */
   let counters: Counters | undefined
 
@@ -55,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
   beforeEach(async () => {
     useBreakers(null)
     sent.length = 0
-    resolveTo = () => ['203.0.113.10']
+    resolveTo = () => ['8.8.8.8']
     counters = memoryCoordination().counters
     await test.db.delete(tables.pluginRefusals)
   })
@@ -123,7 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
   })
 
   it('refuses a declared host whose DNS answer points inside, in IPv4 or IPv6, mapped forms included', async () => {
-    for (const inside of [['127.0.0.1'], ['10.0.0.5'], ['169.254.169.254'], ['::1'], ['::ffff:127.0.0.1'], ['::ffff:7f00:1'], ['fd00:ec2::254'], ['203.0.113.10', '192.168.1.1']]) {
+    for (const inside of [['127.0.0.1'], ['10.0.0.5'], ['169.254.169.254'], ['::1'], ['::ffff:127.0.0.1'], ['::ffff:7f00:1'], ['fd00:ec2::254'], ['8.8.8.8', '192.168.1.1']]) {
       resolveTo = () => inside
       const answer = await egress('https://api.example.test/ok')
       expect(answer.status, inside.join()).toBe(403)
@@ -140,7 +140,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     for (const to of ['https://evil.example.test/', 'http://api.example.test/ok', 'https://127.0.0.1/', 'https://[::ffff:169.254.169.254]/latest', 'https://2130706433/']) {
       expect((await egress(via(to))).status, to).toBe(403)
     }
-    resolveTo = host => (host === 'other.example.test' ? ['10.1.2.3'] : ['203.0.113.10'])
+    resolveTo = host => (host === 'other.example.test' ? ['10.1.2.3'] : ['8.8.8.8'])
     expect((await egress(via('https://other.example.test/ok'))).status).toBe(403)
     expect(await refusals()).toBe(6)
   })

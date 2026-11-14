@@ -48,6 +48,11 @@ export interface ServiceContext {
   plugin?: string
   /** Delivers email instead of the configured driver (tests, local development). */
   mail?: EmailDriver
+  /**
+   * The SMTP host may be an address inside the server's own network (`SHADE_SMTP_ALLOW_INTERNAL`): a relay of the
+   * instance's own, or a mail catcher in development. Without it such a host is refused before SHADE connects.
+   */
+  internalSmtp?: boolean
   /** Takes payments instead of the configured provider (tests, local development). */
   payments?: PaymentProvider
   /** Where the API answers (`SHADE_API_URL`), for links providers call back (payment webhooks) and scripts frontends load. */

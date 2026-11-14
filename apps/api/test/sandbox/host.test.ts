@@ -92,7 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
         return new Response('fine', { status: 200, headers: { 'content-type': 'text/plain' } })
       },
       // The plugin's host, resolved to a public address (no lookup in tests); the egress checks every address.
-      resolve: async () => ['203.0.113.10'],
+      resolve: async () => ['8.8.8.8'],
       sampler: pid => usage.get(pid) ?? null,
       // Rounds are run by hand below.
       watchIntervalMs: 3_600_000,

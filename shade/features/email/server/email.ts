@@ -331,7 +331,11 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
   }
 })
 
-/** Sends a test email to check the settings. Permission: `settings.update`. Errors come back readable. */
+/**
+ * Sends a test email to check the settings. Permission: `settings.update`. A failure to send comes back as a plain
+ * "could not connect to the mail server" (CONFLICT); what the server or the connection said is logged and kept in the
+ * email log, never sent to the browser (security review S7).
+ */
 export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof SendTestEmailInput>): Promise<{ ok: true }> {
   assertCan(ctx.actor, 'settings.update')
   const { to } = parseInput(SendTestEmailInput, input)
@@ -343,7 +347,10 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
     const result = await sendEmail(systemContext(ctx, 'test', ctx.via), { to: [to], ...words }, { source: 'test', retry: false })
     if (result.suppressed.length) throw conflict({ key: 'email.errors.testBlocked' }, 'That address is blocked: unblock it under Blocked addresses to send to it')
   } catch (error) {
-    if (error instanceof Error && error.name !== 'ShadeError') throw conflict({ key: 'email.errors.sendingFailed', params: { reason: error.message } }, `Sending failed: ${error.message}`)
+    if (error instanceof Error && error.name !== 'ShadeError') {
+      log.warn(`test email could not be sent: ${reasonOf(error)}`)
+      throw conflict({ key: 'email.errors.mailServerUnreachable' }, 'Could not connect to the mail server')
+    }
     throw error
   }
   return { ok: true }

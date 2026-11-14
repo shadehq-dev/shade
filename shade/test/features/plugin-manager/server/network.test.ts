@@ -25,7 +25,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * stub, and checked addresses dial the local server.
  */
 
-const PUBLIC = '203.0.113.10'
+const PUBLIC = '8.8.8.8'
 
 describe('the network rules for one address (decision 0008 point 3)', () => {
   const rules = { hosts: ['api.example.test', '*.cdn.example.test'], origins: ['https://hooks.example.test:8443', 'http://shade-site:8081'] }

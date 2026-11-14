@@ -24,7 +24,9 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - **Turn-off and uninstall:** `shade/features/plugin-manager/server/turn-off.ts`: `getPluginImpact`, `turnOffPlugin`,
   `exportPluginData`, `uninstallPlugin`, `listPluginBackups`, `getPluginBackup`, `deletePluginBackup`. `uninstallPlugin`
   also removes the plugin's form connections and failed deliveries in its transaction (`forgetFormPlugin`, the forms
-  part's front door; `meta.formConnections`, `meta.failedDeliveries` in its audit entry).
+  part's front door; `meta.formConnections`, `meta.failedDeliveries` in its audit entry). Exporting a plugin's data
+  and uninstalling or removing a plugin (trusted or untrusted) take a session only, never a token (the `personal`
+  group of `apps/api/src/routes/api.ts`, decision 0006 point 12).
 - **Shared types and inputs:** `shade/features/plugin-manager/shared/plugins.ts` (`PluginInfo`, `PluginImpact`,
   `TurnOffPluginInput`, `UpdatePluginSettingsInput`, `UninstallPluginInput`).
 - **Tables:** `shade/features/plugin-manager/server/plugins.sql.ts`: `plugins` (name, enabled, settings, secrets) and

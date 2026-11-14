@@ -100,7 +100,7 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
   it('fails a frontend’s build on a redirect, telling the admin where it points and to update the address, in the error log too', async () => {
     await createFrontend(as('admin'), { name: 'Moved', address: 'https://moved.example.org', buildHookUrl: 'https://deploy.example.test/hook/secret-token' })
     const send = async () => new Response(null, { status: 301, headers: { location: 'https://api.vercel.com/v1/integrations/deploy/prj_secret?token=abc' } })
-    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['203.0.113.10'] }, onError: () => {} })
+    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['8.8.8.8'] }, onError: () => {} })
     trigger.request('Published a page', null)
     await trigger.flush()
 
@@ -147,7 +147,7 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
       called.push(url.href)
       return new Response('', { status: url.pathname === '/ok' ? 200 : 500, statusText: url.pathname === '/ok' ? 'OK' : 'Internal Server Error' })
     }
-    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['203.0.113.10'] }, onError: () => {} })
+    const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['8.8.8.8'] }, onError: () => {} })
     trigger.request('Published a page', null)
     await trigger.flush()
 
@@ -177,7 +177,7 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     registerRebuildTarget('off-builder', async () => void called.push('off-builder'))
     const errors: unknown[] = []
     try {
-      const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['203.0.113.10'] }, onError: error => void errors.push(error) })
+      const trigger = createRebuildTrigger({ db: test.db, debounceMs: 10, network: { send, resolve: async () => ['8.8.8.8'] }, onError: error => void errors.push(error) })
       trigger.request('Published a page', '11111111-1111-4111-8111-111111111111')
       trigger.request('Published a post', null)
       trigger.request('Published a page', null)

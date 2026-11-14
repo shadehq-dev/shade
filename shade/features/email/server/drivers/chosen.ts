@@ -35,5 +35,5 @@ export async function driverFor(ctx: ServiceContext, settings: EmailSettings): P
     if (!secrets.brevoApiKey) throw conflict({ key: 'email.errors.noBrevoKey' }, 'Email is not set up: the Brevo API key is missing')
     return createBrevoDriver({ apiKey: secrets.brevoApiKey })
   }
-  return createSmtpDriver({ ...settings.smtp, password: secrets.smtpPassword ?? null })
+  return createSmtpDriver({ ...settings.smtp, password: secrets.smtpPassword ?? null, internal: ctx.internalSmtp === true })
 }

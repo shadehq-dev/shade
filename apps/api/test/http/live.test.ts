@@ -45,6 +45,16 @@ const live = definePlugin({
         answer: z.object({}),
         live: () => 'raw',
         handler: async () => new Response(JSON.stringify({ status: 'raw' }), { headers: { 'content-type': 'application/json' } })
+      },
+      // A refusal answered as a Response, as an untrusted plugin's route refuses (security review S8).
+      {
+        method: 'GET',
+        path: '/refused',
+        auth: 'public',
+        rateLimit: { limit: 100, windowMs: 60_000, key: 'ip' },
+        answer: z.object({}),
+        live: () => 'refused',
+        handler: async () => new Response(JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Not yours' } }), { status: 403, headers: { 'content-type': 'application/json' } })
       }
     ]
   }
@@ -125,6 +135,11 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
     const { api } = app()
     expect((await stream(api, '/note?id=gone')).status).toBe(404)
     expect((await stream(api, '/mine')).status).toBe(401)
+    // A refusal the route answers as a Response of its own is passed on, with no stream (security review S8).
+    const refused = await stream(api, '/refused')
+    expect(refused.status).toBe(403)
+    expect(refused.headers.get('content-type')).not.toContain('text/event-stream')
+    expect(await refused.json()).toEqual({ error: { code: 'FORBIDDEN', message: 'Not yours' } })
   })
 
   it('answers as usual while the optional live capability is off, and keeps how many streams one address opens in check', async () => {

@@ -279,7 +279,8 @@ is preparation. Several instances stay one client's; one instance never holds se
       - **A token per service**, of kind `service` ([0006](0006-accounts-roles-and-permissions.md)), limited to the
         actions it declared and never one that stays with admins, accepted on the content and data APIs only (never
         MCP), and audited as `service:<name>`. It belongs to the approving admin and stops working when that admin's
-        account does; revoking the service deletes it.
+        account does: when it is deactivated or removed. Demoting that admin to another role does not stop it, since the
+        token acts as the service with its declared actions, never with its owner's; revoking the service deletes it.
       - **A new token at every start.** SHADE keeps only a token's hash, so it can hand the raw token over only when
         it makes one. Every **Start** issues a new token and sends it in the body of the host's start request; the
         host keeps it in its state (mode 0600, in a folder of mode 0700), so restarts of the service and of the host

@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { pluginOfContext } from '../../../kernel/context.ts'
 import { unauthorized } from '../../../kernel/errors.ts'
@@ -9,14 +9,17 @@ import { PreviewTokenPayload } from '../shared/index.ts'
 /** Preview links are valid for 10 minutes. */
 export const PREVIEW_TOKEN_TTL_SECONDS = 10 * 60
 
-const sign = (secret: string, data: string) => createHmac('sha256', secret).update(data).digest('base64url')
+/** The key preview tokens are signed with: derived from the secret for this purpose only (HKDF, as kernel/vault.ts does). */
+const keyOf = (secret: string) => Buffer.from(hkdfSync('sha256', secret, 'shade', 'shade:preview-tokens', 32))
+const sign = (secret: string, data: string) => createHmac('sha256', keyOf(secret)).update(data).digest('base64url')
 
 /**
  * Signs a preview token for one version of a plugin's record (decision 0013).
  *
- * Format: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(secret, that first part))`,
+ * Format: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(key, that first part))`,
  * payload = `{ plugin, subject, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
- * `secret` is the app secret (APP_SECRET), passed in by the caller — core never reads env.
+ * `secret` is the app secret (APP_SECRET), passed in by the caller — core never reads env; the key is derived from it
+ * (HKDF, purpose `shade:preview-tokens`), never the secret as is.
  * Throws if the secret is shorter than 32 characters (misconfiguration).
  *
  * @param now Current time, injectable for tests.

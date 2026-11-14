@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { judgeSmtp, permanentRefusal } from '../../../../../features/email/server/drivers/smtp.ts'
+import { createServer, type AddressInfo, type Server } from 'node:net'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { useBreakers } from '../../../../../kernel/breaker.ts'
+import { OutboundRefusal } from '../../../../../kernel/outbound.ts'
+import { createSmtpDriver, judgeSmtp, permanentRefusal } from '../../../../../features/email/server/drivers/smtp.ts'
 
 /* A mail server's answer while sending (decision 0010 point 29.1): only a 5xx to a recipient is a hard bounce. */
 describe('permanentRefusal', () => {
@@ -34,5 +37,53 @@ describe('judgeSmtp (decision 0019 point 13)', () => {
     expect(judgeSmtp({ error: Object.assign(new Error('Mailbox unavailable'), { code: 'EENVELOPE', responseCode: 550 }) })).toEqual({ kind: 'answer' })
     expect(judgeSmtp({ error: Object.assign(new Error('Invalid login'), { code: 'EAUTH', responseCode: 535 }) })).toEqual({ kind: 'answer' })
     expect(judgeSmtp({ result: { messageId: '<a@b>' } })).toEqual({ kind: 'answer' })
+  })
+})
+
+/*
+ * The SMTP host is checked as every call out is (kernel/outbound.ts, security review S7): resolved once, every address
+ * public unless the operator allows an internal relay (`SHADE_SMTP_ALLOW_INTERNAL`), and the connection goes to the
+ * address that was checked. A local TCP server stands in for the mail server; names resolve through a stub.
+ */
+describe('createSmtpDriver', () => {
+  let server: Server
+  let port = 0
+  let connections = 0
+  beforeAll(async () => {
+    server = createServer((socket) => {
+      connections++
+      socket.end('554 no mail here\r\n')
+    })
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    port = (server.address() as AddressInfo).port
+  })
+  afterAll(async () => {
+    await new Promise(resolve => server.close(resolve))
+  })
+  beforeEach(() => {
+    useBreakers(null)
+    connections = 0
+  })
+  const message = { to: ['ann@example.org'], subject: 'Test', text: 'Test', from: { name: 'Voorbeeld', address: 'info@example.org' } }
+  const driver = (internal: boolean, addresses: string[]) =>
+    createSmtpDriver({ host: 'smtp.example.test', port, secure: false, username: '', password: null, internal }, { resolve: async () => addresses })
+
+  it('refuses a host inside the server\'s own network before it connects', async () => {
+    for (const inside of [['127.0.0.1'], ['10.0.0.5'], ['169.254.169.254'], ['::1'], ['8.8.8.8', '192.168.1.1']]) {
+      await expect(driver(false, inside).send(message), inside.join()).rejects.toBeInstanceOf(OutboundRefusal)
+    }
+    await expect(createSmtpDriver({ host: '127.0.0.1', port, secure: false, username: '', password: null, internal: false }).send(message)).rejects.toBeInstanceOf(OutboundRefusal)
+    expect(connections).toBe(0)
+  })
+
+  it('connects to the checked address of an internal host when the operator allows one', async () => {
+    const sent = driver(true, ['127.0.0.1']).send(message)
+    await expect(sent).rejects.not.toBeInstanceOf(OutboundRefusal)
+    // The name resolves nowhere but through the stub: the connection went to the address that was checked.
+    expect(connections).toBe(1)
+  })
+
+  it('never counts a refused host against the mail server\'s breaker', () => {
+    expect(judgeSmtp({ error: new OutboundRefusal('internal', 'smtp://smtp.example.test') })).toEqual({ kind: 'neither' })
   })
 })

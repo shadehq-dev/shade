@@ -88,7 +88,7 @@ GET /api/errors/alerts                                             401       401
 GET /api/features/health                                           401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/forms/:id/plugins                                         401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/forms/:id/submissions                                     401       401  200    403    401  401   401  401       401         401 401       403        200
-GET /api/forms/:id/submissions.csv                                 401       401  200    403    401  401   401  401       401         401 401       403        200
+GET /api/forms/:id/submissions.csv                                 401       401  200    403    401  401   401  401       401         401 401       401        200
 GET /api/forms/submission-forms                                    401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/forms/submissions/unread-count                            401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/frontends                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
@@ -110,7 +110,7 @@ GET /api/plugins/approvals                                         401       401
 GET /api/plugins/approvals/:name                                   401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/plugins/capabilities/:name                                401       401  403    403    401  401   401  401       401         401 401       404        404
 GET /api/plugins/catalog                                           401       401  403    403    401  401   401  401       401         401 401       200        200
-GET /api/plugins/catalog/:name/export                              401       401  403    403    401  401   401  401       401         401 401       403        404
+GET /api/plugins/catalog/:name/export                              401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/plugins/catalog/:name/impact                              401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/plugins/catalog/backups                                   401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/plugins/catalog/backups/:id                               401       401  403    403    401  401   401  401       401         401 401       403        404
@@ -124,7 +124,7 @@ GET /api/plugins/packages/admin                                    401       401
 GET /api/plugins/processes                                         401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/plugins/sandbox-probe/open                                404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/plugins/trust                                             401       401  403    403    401  401   401  401       401         401 401       200        200
-GET /api/plugins/uploads/:name/export                              401       401  403    403    401  401   401  401       401         401 401       403        404
+GET /api/plugins/uploads/:name/export                              401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/plugins/uploads/:name/pages/:slug                         401       401  403    403    401  401   401  401       401         401 401       403        404
 GET /api/plugins/uploads/pages                                     401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/plugins/uploads/settings                                  401       401  403    403    401  401   401  401       401         401 401       200        200
@@ -257,7 +257,7 @@ POST /api/plugins/approvals/:name/discard                          401       401
 POST /api/plugins/approvals/reauthenticate                         401       401  403    403    401  401   401  401       401         401 401       401        403
 POST /api/plugins/approvals/reauthenticate/options                 401       401  403    403    401  401   401  401       401         401 401       401        200
 POST /api/plugins/catalog/:name/turn-off                           401       401  403    403    401  401   401  401       401         401 401       403        404
-POST /api/plugins/catalog/:name/uninstall                          401       401  403    403    401  401   401  401       401         401 401       403        404
+POST /api/plugins/catalog/:name/uninstall                          401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/plugins/content-probe/posts                              404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/content-probe/posts/:id/publish                  404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/packages                                         401       401  403    403    401  401   401  401       401         401 401       401        422
@@ -268,7 +268,7 @@ POST /api/plugins/sandbox-probe/editors                            401       401
 POST /api/plugins/slot-probe/check                                 401       401  403    403    401  401   401  401       401         401 401       403        200
 POST /api/plugins/slot-probe/echo                                  401       401  403    403    401  401   401  401       401         401 401       403        422
 POST /api/plugins/uploads                                          401       401  403    403    401  401   401  401       401         401 401       401        422
-POST /api/plugins/uploads/:name/remove                             401       401  403    403    401  401   401  401       401         401 401       403        404
+POST /api/plugins/uploads/:name/remove                             401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/plugins/uploads/check                                    401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/plugins/user-probe/notes                                 404       404  404    404    404  404   404  404       404         404 404       404        404
 POST /api/plugins/user-probe/roles                                 404       404  404    404    404  404   404  404       404         404 404       404        404
@@ -335,7 +335,7 @@ PUT /api/account/profile                                           401       401
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404        404
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
-PUT /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       403        200
+PUT /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 PUT /api/errors/:id/resolved                                       401       401  403    403    401  401   401  401       401         401 401       403        404
 PUT /api/forms/:id/submissions/:submission/read                    401       401  404    403    401  401   401  401       401         401 401       403        404
 PUT /api/frontends/:id                                             401       401  403    403    401  401   401  401       401         401 401       403        404

@@ -117,7 +117,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect(sent).toEqual([{ to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org', from: { name: 'Voorbeeld', address: 'info@example.org' } }])
 
     failWith = 'Connection refused'
-    await expect(sendTestEmail(context(), { to: 'admin@example.org' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Sending failed: Connection refused' })
+    await expect(sendTestEmail(context(), { to: 'admin@example.org' })).rejects.toMatchObject({ code: 'CONFLICT', key: 'email.errors.mailServerUnreachable', message: 'Could not connect to the mail server' })
 
     const log = await listEmailLog(context(), {})
     expect(log.items).toMatchObject([

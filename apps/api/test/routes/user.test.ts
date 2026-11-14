@@ -63,4 +63,25 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
     expect((await preflight('https://app.example.test')).headers.get('access-control-allow-origin')).toBe('https://app.example.test')
     expect((await preflight('https://evil.example')).headers.get('access-control-allow-origin')).toBeNull()
   })
+
+  it('sends the user accounts\' cookies to the Site URL\'s origin only, never another frontend (decision 0006 point 3; security review S6)', async () => {
+    await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
+    const preflight = (origin: string, path: string) => app().request(path, {
+      method: 'OPTIONS',
+      headers: { 'origin': origin, 'access-control-request-method': 'GET', 'x-forwarded-for': '203.0.113.21' }
+    })
+    for (const path of ['/api/v1/user/account/data', '/api/v1/user/auth/get-session']) {
+      const site = await preflight('https://www.example.test', path)
+      expect(site.headers.get('access-control-allow-origin'), path).toBe('https://www.example.test')
+      expect(site.headers.get('access-control-allow-credentials'), path).toBe('true')
+      expect((await preflight('https://app.example.test', path)).headers.get('access-control-allow-origin'), path).toBeNull()
+    }
+    const read = await app().request('/api/v1/user/account/data', { headers: { 'origin': 'https://app.example.test', 'x-forwarded-for': '203.0.113.22' } })
+    expect(read.headers.get('access-control-allow-origin')).toBeNull()
+  })
+
+  it('refuses a read of a user\'s own data from another site (security review S6)', async () => {
+    const res = await app().request('/api/v1/user/account/data', { headers: { 'sec-fetch-site': 'cross-site', 'x-forwarded-for': '203.0.113.23' } })
+    expect(res.status).toBe(403)
+  })
 })

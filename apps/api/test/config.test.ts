@@ -47,6 +47,12 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     for (const off of ['false', '0', '']) expect(loadConfig({ ...BASE, ...redis, SHADE_PLUGIN_APPROVAL: off }).pluginApprovals, off).toBe(false)
   })
 
+  it('reads SHADE_SMTP_ALLOW_INTERNAL as off by default: an SMTP host inside the network is refused (security review S7)', () => {
+    const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+    expect(loadConfig({ ...BASE, ...redis }).SHADE_SMTP_ALLOW_INTERNAL).toBe(false)
+    expect(loadConfig({ ...BASE, ...redis, SHADE_SMTP_ALLOW_INTERNAL: 'true' }).SHADE_SMTP_ALLOW_INTERNAL).toBe(true)
+  })
+
   it('reads the OpenTelemetry exporter only from the standard names, and is off without an endpoint (decision 0019 point 11.3)', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     expect(loadConfig({ ...BASE, ...redis }).telemetry).toBeNull()

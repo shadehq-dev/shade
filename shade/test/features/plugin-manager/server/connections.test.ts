@@ -24,7 +24,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * names, each refusal counted for the plugin. The transports themselves are tested in `kernel/connections.test.ts`.
  */
 
-const PUBLIC = '203.0.113.10'
+const PUBLIC = '8.8.8.8'
 
 describe('the connections rules for one address (decision 0010 point 28.2)', () => {
   const hosts = ['wss://feed.example.test', 'https://*.events.example.test']

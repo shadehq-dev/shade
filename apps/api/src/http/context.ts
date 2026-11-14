@@ -24,6 +24,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     adminUrl: runtime.config.adminUrl,
     userUrl: runtime.config.userUrl,
     providerUrls: { mollie: runtime.config.MOLLIE_API_URL },
+    internalSmtp: runtime.config.SHADE_SMTP_ALLOW_INTERNAL,
     trustedPluginKeys: runtime.config.trustedPluginKeys,
     previews: runtime.previews,
     errorReporter: runtime.errorReporter,

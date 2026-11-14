@@ -63,7 +63,7 @@
     },
     "secretUnreadable": "Vul het geheim opnieuw in",
     "errors": {
-      "sendingFailed": "Versturen mislukt: {reason}",
+      "mailServerUnreachable": "Kan geen verbinding maken met de mailserver",
       "sourceNotAllowed": "De e-mail van een plugin is van de plugin zelf: laat de bron weg, SHADE noemt de plugin",
       "linkNotAllowed": "Linkmail is voor de inlog- en herstellinks die SHADE zelf stuurt, nooit voor een plugin",
       "notSetUp": "E-mail is niet ingesteld",
