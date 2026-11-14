@@ -43,7 +43,7 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
 - Side containers: not part of a backup (decision 0003 point 9, step 3): their volumes are the operator's to back up.
 - Database user: `deploy/compose.yml` makes the role `shade` (no superuser, no CREATEDB) with an init script; `test/scripts/deploy-template.test.ts` holds it.
 - Shared: `shared/backups.ts`: the manifest's schema (`BackupManifest`), `BackupKeep` with its defaults, the status types.
-- Node parts and settings (in the API): `apps/api/src/bootstrap/backups.ts` (`streamOf` for `pg_dump` and `tar` as child processes, `pgEnvironment`,
+- Node parts and settings (in the API): `apps/api/src/bootstrap/backups.ts` (`streamOf` for `pg_dump` and `tar` as child processes, `pgDumpArgs` and `pgRestoreArgs`, `pgEnvironment`,
   `appliedMigrations`, `backupOptionsFor`) and `SHADE_BACKUP_*` in `apps/api/src/config.ts`. The image carries `pg_dump` (`apps/api/Dockerfile`).
 - Metrics: `shade_backup_runs_total`, `shade_backup_last_success_timestamp_seconds`, `shade_backup_last_bytes`, `shade_backup_last_duration_seconds`.
   Audit action: `backups.run`.
@@ -64,5 +64,6 @@ three steps are built (backups, restore, the weekly rehearsal, the backup before
   `apps/api/test/bootstrap/backups.test.ts` (child streams in and out, `PG*` variables, the schedules, the snapshot id check), `backups.migrations.test.ts` and `backups.migrate.test.ts` (the backup before migrations: named, skipped, failing).
 - `shade/test/features/backups/server/manual.test.ts`: Back up now (the request, its refusals and audit, the job under the lease); `backup.test.ts` also covers the media keys part.
 - `e2e/tests/backups.spec.ts`: the Backups card and Back up now (written, run by the reviewer).
+- `apps/api/test/console/restore-drill.test.ts` (the restore drill, Postgres): a seeded instance on a database owned by a role made as the deployment template makes `shade` (no superuser, no CREATEDB), backed up by `runBackup` with the real `pg_dump` and the media volume's `tar`, restored by the restore command with the real `pg_restore` and `tar -x` into a new, empty database and media folder, then the API on what came back: the admin signs in, the instance is closed until they open it, the upload is served, the form's submission, the read token and the stored secret (with the same `APP_SECRET`) are there. `pg_dump` and `pg_restore` from the path, else from the test Postgres container (`docker exec`); skipped without either. The same drill with the official plugins, by hand: shade-workspace plans/restore-drill-2026-11-14.md.
 - The S3 client's multipart upload and listing: `shade/test/features/media/server/files/s3.test.ts`; by hand against a real bucket: `pnpm s3:check`.
-- Not run: `pg_dump` and `pg_restore` against a real database (also as the template's non-superuser role), the init script in a Postgres container, the image build, and `pnpm s3:check` against AWS, R2 and RustFS.
+- Not run: the init script in a Postgres container, the image build, and `pnpm s3:check` against AWS, R2 and RustFS. `pg_dump` and `pg_restore` against a real database, as a non-superuser role, run in the restore drill.

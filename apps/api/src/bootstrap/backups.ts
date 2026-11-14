@@ -109,6 +109,19 @@ export async function appliedMigrations(tx: DbOrTx, migrationsDir: string) {
   return { core: (await readJournal(migrationsDir)).filter(entry => core.has(entry.when)).map(entry => entry.tag), plugins }
 }
 
+/** What `pg_dump` is run with: the custom format, joined to the backup's snapshot (the database comes from `PGDATABASE`). */
+export function pgDumpArgs(snapshot: string): string[] {
+  return ['--format=custom', '--no-password', `--snapshot=${snapshot}`]
+}
+
+/**
+ * What `pg_restore` is run with, reading the dump from its input. No owners or privileges: the database's own user owns
+ * what comes back. Stops at the first error, so a half restore is never a good one.
+ */
+export function pgRestoreArgs(database: string): string[] {
+  return ['--no-owner', '--no-privileges', '--no-password', '--exit-on-error', '--dbname', database]
+}
+
 /** The engine's settings from the configuration: the dump, the media tar and where they go. */
 export function backupOptionsFor(config: Config): Omit<BackupOptions, 'db' | 'signal'> | null {
   const backups = config.backups
@@ -133,7 +146,7 @@ export function backupOptionsFor(config: Config): Omit<BackupOptions, 'db' | 'si
     dump: (snapshot) => {
       // The id comes from Postgres, and is checked all the same: it goes on a command line.
       if (!/^[0-9A-F-]+$/.test(snapshot)) throw new Error('Postgres gave a snapshot id that is not one')
-      return streamOf(backups.pgDump, ['--format=custom', '--no-password', `--snapshot=${snapshot}`], pgEnvironment(config.DATABASE_URL))
+      return streamOf(backups.pgDump, pgDumpArgs(snapshot), pgEnvironment(config.DATABASE_URL))
     },
     ...(local ? { media: () => streamOf('tar', ['-c', '-C', config.STORAGE_LOCAL_ROOT, '.'], { PATH: process.env.PATH ?? '' }) } : {}),
     migrations: tx => appliedMigrations(tx, config.MIGRATIONS_DIR)
@@ -149,8 +162,7 @@ export function restoreSourceFor(config: Config): RestoreSource | null {
 /** What restoring the database part into `databaseUrl` runs: `pg_restore` reading the dump from its input. */
 export function restoreDatabaseInto(config: Config, databaseUrl: string) {
   const program = config.backups?.pgRestore ?? 'pg_restore'
-  // No owners or privileges: the database's own user owns what comes back. Stops at the first error, so a half restore is never a good one.
-  return (stream: AsyncIterable<Uint8Array>) => pipeInto(program, ['--no-owner', '--no-privileges', '--no-password', '--exit-on-error', '--dbname', pgEnvironment(databaseUrl).PGDATABASE ?? ''], pgEnvironment(databaseUrl), stream)
+  return (stream: AsyncIterable<Uint8Array>) => pipeInto(program, pgRestoreArgs(pgEnvironment(databaseUrl).PGDATABASE ?? ''), pgEnvironment(databaseUrl), stream)
 }
 
 /** What restoring the media tar into the local volume runs. */
