@@ -10,7 +10,8 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, listEntries, listPublicEntries, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { fingerprintOf, indexEntry, queueRebuilds, searchPublished } from '../../../../features/search/server/index.ts'
 import { queryOf } from '../../../../features/search/server/query.ts'
-import { rebuildPage } from '../../../../features/search/server/indexer.ts'
+import { REBUILD_PAGE, rebuildPage } from '../../../../features/search/server/indexer.ts'
+import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { resolveModel } from '../../../../features/entries/server/index.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { loadEntryProbe, MENU, PAGES, POSTS, probeCollections, probePosts, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -267,6 +268,20 @@ describe.skipIf(!TEST_DATABASE_URL)('search (decision 0005 point 12)', () => {
     const model = resolveModel(POSTS)
     expect(fingerprintOf(model, ['nl'])).not.toBe(fingerprintOf(model, ['nl', 'en']))
     expect(fingerprintOf(model, ['nl'])).toBe(fingerprintOf(model, ['nl']))
+  })
+
+  it('builds a collection through the worker\'s jobs, a page at a time, each page queuing the next', async () => {
+    const entries = []
+    for (let index = 0; index <= REBUILD_PAGE; index++) entries.push(await post(`Bericht ${index}`))
+    await test.db.delete(tables.queueOutbox)
+    expect(await queueRebuilds(admin())).toContain(POSTS)
+    // The first page, then the rest: the next page replaces the page that ran, under the collection's key.
+    expect(await runQueuedJobs(admin())).toEqual(['search.rebuild'])
+    expect(new Set((await documents()).map(row => row.entryId)).size).toBe(REBUILD_PAGE)
+    expect(await runQueuedJobs(admin())).toEqual(['search.rebuild'])
+    expect(await runQueuedJobs(admin())).toEqual([])
+    expect(new Set((await documents()).filter(row => row.collection === POSTS).map(row => row.entryId))).toEqual(new Set(entries.map(entry => entry.id)))
+    expect(await queueRebuilds(admin())).not.toContain(POSTS)
   })
 
   it('lists with its own text filter while the feature is off, and with the index when it is on', async () => {

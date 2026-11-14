@@ -58,6 +58,8 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
   paused features, retention, request ids and spans.
 - `shade/test/features/queue/server/plugin-jobs.test.ts` (Postgres): plugins' jobs, their health count and what
   uninstalling removes.
+- `shade/test/features/queue/server/manifest.test.ts`: the queue capability's words and what asks again on an update;
+  the manifest part `jobs` refused when it is no list or the capability names a job it does not have.
 - `shade/test/kernel/queue/consumer.test.ts`: retries, postponing, timeouts, concurrency, maintenance, acking only
   after the record, a job that stopped its worker, metrics.
 - `shade/kernel/coordination/contract.ts`: the queue port's contract (dedupe, delay, retry, postpone, a claim that ran

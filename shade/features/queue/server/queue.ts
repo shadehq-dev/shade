@@ -265,6 +265,9 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
     const definition = queues.get(row.queue)
     if (!definition || (definition.feature && !isFeatureOn(definition.feature))) continue
     ran.push(row.queue)
+    // Sent, as the relay marks it: a job its handler queues again under its own key then gets a row of its own, as on
+    // the worker, instead of taking this one's data and being finished with it.
+    if (!row.sentAt) await ctx.db.update(queueOutbox).set({ sentAt: now }).where(eq(queueOutbox.id, row.id))
     const last = attempt > definition.retries
     try {
       await inJobOf(row.queue, 'job', row.causedBy, row.traceParent, attempt, id => definition.handle(withRequestId(ctx, id), row.payload as never, { attempt, last, signal: new AbortController().signal }))

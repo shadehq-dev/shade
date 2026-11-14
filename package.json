@@ -21,6 +21,7 @@
     "test:affected": "node scripts/test-affected.mjs",
     "test:frameworks": "node scripts/framework-matrix.mjs",
     "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
     "test:e2e": "node scripts/e2e-build.mjs && pnpm --filter @shadestack/e2e e2e",
     "test:e2e:run": "pnpm --filter @shadestack/e2e e2e",
     "db:generate": "pnpm --filter @shadestack/core db:generate",
@@ -47,6 +48,7 @@
     "@opentelemetry/api": "1.10.0",
     "@types/node": "^26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitest/coverage-v8": "5.1.0",
     "eslint": "^10.14.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.0"

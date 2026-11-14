@@ -54,6 +54,10 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 
 ## Tests
 
+- `shade/test/features/email/server/drivers/chosen.test.ts` (Postgres): the stored settings (none when they no longer
+  check out), when email is set up, the context's driver in tests, Brevo refused without its key.
+- `shade/test/features/email/server/events.test.ts`: also the hourly run, tried again next hour when Brevo asks to
+  wait.
 - Decision 0019 point 13: `shade/test/features/email/server/email.test.ts` (a queued email waits, its try not counted, while
   the provider's breaker is open), `shade/test/features/email/server/drivers/smtp.test.ts` (`judgeSmtp`).
 

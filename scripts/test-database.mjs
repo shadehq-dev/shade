@@ -4,6 +4,7 @@
 // database, so tests cannot touch what you work on.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 
@@ -13,20 +14,20 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 export const TEST_CONTAINER_URL = 'postgres://shade:shade@localhost:5433/shade'
 
 /** The configured server, if any: SHADE_TEST_DATABASE_URL in the environment, else in SHADE's .env. */
-export function configuredTestDatabaseUrl() {
-  if (process.env.SHADE_TEST_DATABASE_URL) return process.env.SHADE_TEST_DATABASE_URL
-  const file = `${root}.env`
+export function configuredTestDatabaseUrl(env = process.env, checkout = root) {
+  if (env.SHADE_TEST_DATABASE_URL) return env.SHADE_TEST_DATABASE_URL
+  const file = join(checkout, '.env')
   return existsSync(file) ? parseEnv(readFileSync(file, 'utf8')).SHADE_TEST_DATABASE_URL || undefined : undefined
 }
 
 /** The server to use: the configured one, else the test container's address. */
-export function testDatabaseUrl() {
-  return configuredTestDatabaseUrl() ?? TEST_CONTAINER_URL
+export function testDatabaseUrl(env = process.env, checkout = root) {
+  return configuredTestDatabaseUrl(env, checkout) ?? TEST_CONTAINER_URL
 }
 
 /** Starts the test container unless another server is configured; waits until it accepts connections. */
-export function ensureTestDatabase() {
-  if (configuredTestDatabaseUrl()) return
+export function ensureTestDatabase(env = process.env, checkout = root) {
+  if (configuredTestDatabaseUrl(env, checkout)) return
   // Always the compose project `shade`: a worktree's folder has another name, and would otherwise start a second
   // container on the same port instead of using the one that runs. `--no-recreate`: a checkout whose compose file
   // differs never replaces the running container, which holds every other checkout's test databases.
