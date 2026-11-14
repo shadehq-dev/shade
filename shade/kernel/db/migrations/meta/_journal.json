@@ -365,6 +365,13 @@
       "when": 1794658935119,
       "tag": "0051_entries_and_media_trash",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1794665861128,
+      "tag": "0052_team_custom_role_field_rules",
+      "breakpoints": true
     }
   ]
 }

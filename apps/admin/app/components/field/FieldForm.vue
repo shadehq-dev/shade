@@ -7,7 +7,8 @@ import { fieldShown, type FieldDescriptor, type ValidationIssue } from '@shadest
  * a plugin's page or settings section builds its forms from SHADE's field editors instead of copying them.
  * Stateless: receives the values, emits new ones. The server's VALIDATION issues appear next to their fields
  * (`issuePrefix` is stripped from their paths: `data` for an entry's); a field with `showIf` shows only while its
- * sibling has that value. Wrap it in a `UForm` (or a `form`) for submitting.
+ * sibling has that value. Wrap it in a `UForm` (or a `form`) for submitting. `access`: the team member's field rules
+ * (decision 0006 point 16), by top-level field: a hidden field is left out, a read-only one shown disabled.
  */
 const props = withDefaults(defineProps<{
   fields: readonly FieldDescriptor[]
@@ -17,7 +18,9 @@ const props = withDefaults(defineProps<{
   issuePrefix?: string
   /** Editing another language than the default (see FieldRenderer). */
   translating?: ReturnType<typeof useFieldTranslating>['value']
-}>(), { disabled: false, issues: () => [], issuePrefix: '', translating: null })
+  /** The team member's field rules, by top-level field name: `read` or `hidden`; a field not listed is editable. */
+  access?: Readonly<Record<string, 'read' | 'hidden'>>
+}>(), { disabled: false, issues: () => [], issuePrefix: '', translating: null, access: () => ({}) })
 
 const emit = defineEmits<{
   'update:modelValue': [value: Record<string, unknown>]
@@ -33,9 +36,10 @@ function update(name: string, value: unknown) {
 <template>
   <fieldset :disabled="disabled" class="flex flex-col gap-4">
     <FieldRenderer
-      v-for="field in fields.filter(candidate => fieldShown(candidate, modelValue))"
+      v-for="field in fields.filter(candidate => access[candidate.name] !== 'hidden' && fieldShown(candidate, modelValue))"
       :key="field.name"
       :field="field"
+      :read-only="access[field.name] === 'read'"
       :model-value="modelValue[field.name]"
       @update:model-value="update(field.name, $event)"
     />

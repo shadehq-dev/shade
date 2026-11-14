@@ -20,6 +20,7 @@ import { searchCondition } from './search-registry.ts'
 import { loadData, type Data, type Row } from './mapping.ts'
 import { column, resolveModel, type Model, type Side } from './model.ts'
 import { entryLinks } from './outside.ts'
+import { fieldGuardOf, withoutHidden } from './field-rules.ts'
 import { collectReferences, findEntryLinks } from './refs.ts'
 import { applyTranslation, loadTranslations } from './translations.ts'
 
@@ -51,7 +52,8 @@ function relationSlots(fields: readonly FieldDescriptor[], data: Data, out: Slot
  * One query per target collection and level. `published`: published snapshots only (unpublished targets
  * become null / are left out of lists); otherwise working copies.
  * Each target is checked on its own: a collection the actor may not read (role, custom role, a data token's grants),
- * or for `published` one without `publicApi`, keeps its plain ids. Published targets get only their `publicApi.fields`,
+ * or for `published` one without `publicApi`, keeps its plain ids; working copies come without the fields the actor's role
+ * hides (decision 0006 point 16). Published targets get only their `publicApi.fields`,
  * in `locale` when one is asked for (the content API's language), falling back where a text is missing.
  */
 export async function populate(ctx: ServiceContext, fields: readonly FieldDescriptor[], datas: Data[], depth: number, published: boolean, locale?: string): Promise<void> {
@@ -69,6 +71,11 @@ export async function populate(ctx: ServiceContext, fields: readonly FieldDescri
           .map(entry => ({ id: entry.id, data: entry.data }))
     const allowed = published && target.config.publicApi && target.config.publicApi.fields ? new Set<string>(target.config.publicApi.fields) : null
     if (allowed) for (const item of loaded) item.data = Object.fromEntries(Object.entries(item.data).filter(([key]) => allowed.has(key)))
+    // The admin's reads: the related entries without the fields the actor's role hides (decision 0006 point 16).
+    if (!published) {
+      const guard = fieldGuardOf(ctx, target)
+      for (const item of loaded) item.data = withoutHidden(guard, item.data)
+    }
     await populate(ctx, target.fields, loaded.map(item => item.data), depth - 1, published, locale)
     const byId = new Map(loaded.map(item => [item.id, { id: item.id, collection: to, data: item.data }]))
     for (const slot of mine) {

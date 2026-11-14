@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FieldRules } from '../../../../kernel/permissions'
 import type { CustomRole } from '../../shared/roles'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -11,6 +12,9 @@ definePageMeta({ can: 'team.manage' })
  *
  * Plugin roles: a plugin's own roles show as "<Plugin>: <Role>". Their required actions are locked, only the plugin's
  * own actions are offered, and whose members their holders manage is shown, fixed by the plugin.
+ *
+ * Field rules (decision 0006 point 16): each collection the role may read expands to its fields, each Edit, Read only
+ * or Hidden. A plugin's role holds no collection's actions, so it has none.
  */
 const { t, te } = useI18n()
 const roleName = useRoleName()
@@ -25,7 +29,7 @@ const { data: assignable } = await useFetch<string[]>('/api/roles/actions', { de
 
 const editing = ref<CustomRole | null>(null)
 const open = ref(false)
-const state = reactive({ key: '', name: '', description: '', actions: [] as string[] })
+const state = reactive({ key: '', name: '', description: '', actions: [] as string[], fieldRules: {} as FieldRules })
 /** A plugin role's name and description as the dialog first showed them: unchanged, they are saved as the plugin's keys. */
 const shown = reactive({ name: '', description: '' })
 const keyTouched = ref(false)
@@ -35,7 +39,7 @@ const conflict = ref(false)
 function startNew() {
   conflict.value = false
   editing.value = null
-  Object.assign(state, { key: '', name: '', description: '', actions: [] })
+  Object.assign(state, { key: '', name: '', description: '', actions: [], fieldRules: {} })
   keyTouched.value = false
   open.value = true
 }
@@ -44,7 +48,7 @@ function startEdit(role: CustomRole) {
   conflict.value = false
   editing.value = role
   Object.assign(shown, { name: text(role.name), description: text(role.description) })
-  Object.assign(state, { key: role.key, name: shown.name, description: shown.description, actions: [...role.actions] })
+  Object.assign(state, { key: role.key, name: shown.name, description: shown.description, actions: [...role.actions], fieldRules: structuredClone(toRaw(role.fieldRules)) })
   open.value = true
 }
 
@@ -53,6 +57,12 @@ const offered = computed(() => {
   const plugin = editing.value?.plugin
   return plugin ? assignable.value.filter(action => action.startsWith(`${plugin}.`)) : assignable.value
 })
+/** The collections whose fields may get rules: those the role may read (none for a plugin's role). */
+const { all: collections } = useCollections()
+const readable = computed(() => editing.value?.plugin ? [] : collections.filter(collection => state.actions.includes(`collections.${collection.slug}.read`)))
+/** The rules of the collections the role may read: those of a collection it no longer reads go with the save. */
+const keptRules = (): FieldRules => Object.fromEntries(Object.entries(state.fieldRules).filter(([slug]) => readable.value.some(collection => collection.slug === slug)))
+
 /** The names of the roles a plugin role's holders manage. */
 const managedNames = (role: CustomRole) => role.manages.map(key => roles.value.find(other => other.key === key)).filter(other => !!other).map(other => roleName(other!)).join(', ')
 
@@ -68,7 +78,8 @@ const { busy: saving, run: save } = useApiAction(async () => {
   const body = {
     name: plugin && state.name === shown.name ? editing.value!.name : state.name,
     description: plugin && state.description === shown.description ? editing.value!.description : state.description,
-    actions: state.actions
+    actions: state.actions,
+    ...(plugin ? {} : { fieldRules: keptRules() })
   }
   if (editing.value) {
     try {
@@ -192,6 +203,15 @@ async function remove(role: CustomRole) {
               <p class="text-xs text-dimmed">
                 {{ editing?.plugin ? t('team.customRoles.pluginOnly') : t('team.customRoles.adminOnly') }}
               </p>
+            </div>
+            <div v-if="readable.length" class="flex flex-col gap-3" data-testid="role-fields">
+              <p class="font-medium text-highlighted">
+                {{ t('team.customRoles.fields') }}
+              </p>
+              <p class="text-xs text-dimmed">
+                {{ t('team.customRoles.fieldsIntro') }}
+              </p>
+              <FieldRulesPicker v-model="state.fieldRules" :collections="readable" />
             </div>
           </div>
         </template>

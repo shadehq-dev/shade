@@ -5,7 +5,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import type { Action } from '../../../../kernel/actions.ts'
-import { can, registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
+import { can, fieldRulesOf, registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 // Collections with a site's pages and posts (decision 0013: no longer built in): the entry-probe fixture's.
@@ -162,6 +162,33 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     expect((await updateTeamMember(admin(), eva.id, { role: 'admin' })).customRole).toBeNull()
   })
 
+  it('keeps field rules per collection, which reach the permission check, the session and the audit (decision 0006 point 16)', async () => {
+    const rules = { 'entry-probe-posts': { excerpt: 'hidden', date: 'read', title: 'edit' } } as const
+    const created = await createCustomRole(admin(), { ...blogEditor, fieldRules: rules })
+    // `edit` is the collection's own permission: never stored.
+    expect(created.fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } })
+    const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
+    expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({ excerpt: 'hidden', date: 'read' })
+    const eva = await createTeamMember(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor' })
+    expect((await getCurrentTeamMember(context({ ...actor, id: eva.id }))).customRole?.fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } })
+
+    const changed = await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-posts': { excerpt: 'read' }, 'entry-probe-pages': {} } })
+    expect(changed.fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'read' } })
+    expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({ excerpt: 'read' })
+    const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
+    expect(audit?.meta).toEqual({ added: [], removed: [], fieldRules: { 'entry-probe-posts': { excerpt: 'read' } } })
+    // Left out, the rules stay as they are; an empty object takes them all off.
+    expect((await updateCustomRole(admin(), 'blog-editor', blogEditor)).fieldRules).toEqual({ 'entry-probe-posts': { excerpt: 'read' } })
+    expect((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: {} })).fieldRules).toEqual({})
+    expect(fieldRulesOf(actor, 'entry-probe-posts')).toEqual({})
+
+    // Only top-level fields of registered collections.
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { nope: { title: 'read' } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'fieldRules' }] })
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-pages': { 'seo.title': 'hidden' } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // A collection's title field may be read only, never hidden.
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-posts': { title: 'hidden' } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'fieldRules', message: expect.stringContaining('title field') }] })
+  })
+
   it('refuses admins\' actions, unknown actions and keys, roles for non-editors, and deleting a role in use', async () => {
     await expect(createCustomRole(admin(), { ...blogEditor, actions: ['team.manage'] })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createCustomRole(admin(), { ...blogEditor, actions: ['pages.fly'] })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -258,6 +285,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin roles', () => {
       await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund', action] }), action).rejects.toMatchObject({ code: 'VALIDATION' })
     }
     expect(await roleOf('my-shop.manager')).toMatchObject({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] })
+    // It holds no collection's actions, so no field rules either (decision 0006 point 16).
+    await expect(updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', actions: ['my-shop.orders.read', 'my-shop.orders.refund'], fieldRules: { 'entry-probe-posts': { excerpt: 'hidden' } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'fieldRules' }] })
     // Only a plugin makes its roles: an admin can't make one in its name.
     await expect(createCustomRole(admin(), { key: 'my-shop.boss', name: 'Boss', description: '', actions: [] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })

@@ -259,17 +259,34 @@ export interface KeptCustomRole {
   actions: string[]
   plugin?: string
   manages?: string[]
+  /** Its field rules (decision 0006 point 16), only when it has some. */
+  fieldRules?: FieldRules
 }
 
+/**
+ * What a team member may do with one field of a collection's entries (decision 0006 point 16): change it (`edit`), only
+ * see it (`read`) or not see it at all (`hidden`). Set per top-level field; the fields inside a group, repeater or blocks
+ * field follow it.
+ */
+export type FieldAccess = 'edit' | 'read' | 'hidden'
+/** A field rule as kept: `edit` is the collection's own permission, so it is never stored. */
+export type FieldRule = Exclude<FieldAccess, 'edit'>
+/** A custom role's field rules: per collection slug, its top-level fields that are read only or hidden. */
+export type FieldRules = Record<string, Record<string, FieldRule>>
+
+const customFieldRules = new Map<string, FieldRules>()
+
 /** Replaces the custom roles. Actions that are not registered (a removed plugin) are simply never granted. */
-export function setCustomRoles(roles: readonly { key: string, name?: string, actions: readonly string[], plugin?: string | null, manages?: readonly string[] }[]): void {
+export function setCustomRoles(roles: readonly { key: string, name?: string, actions: readonly string[], plugin?: string | null, manages?: readonly string[], fieldRules?: FieldRules | null }[]): void {
   customGrants.clear()
   customNames.clear()
   customPlugins.clear()
+  customFieldRules.clear()
   for (const role of roles) {
     customGrants.set(role.key, new Set(role.actions))
     customNames.set(role.key, role.name ?? role.key)
     if (role.plugin) customPlugins.set(role.key, { plugin: role.plugin, manages: [...role.manages ?? []] })
+    if (role.fieldRules && Object.keys(role.fieldRules).length) customFieldRules.set(role.key, role.fieldRules)
   }
 }
 
@@ -278,7 +295,48 @@ export function customRoleOf(key: string): KeptCustomRole | null {
   const actions = customGrants.get(key)
   if (!actions) return null
   const plugin = customPlugins.get(key)
-  return { key, name: customNames.get(key) ?? key, actions: [...actions], ...(plugin ? { plugin: plugin.plugin, manages: [...plugin.manages] } : {}) }
+  const fieldRules = customFieldRules.get(key)
+  return { key, name: customNames.get(key) ?? key, actions: [...actions], ...(plugin ? { plugin: plugin.plugin, manages: [...plugin.manages] } : {}), ...(fieldRules ? { fieldRules } : {}) }
+}
+
+const NO_FIELD_RULES: Readonly<Record<string, FieldRule>> = Object.freeze({})
+
+/**
+ * The fields of `collection` the actor may only read or may not see (decision 0006 point 16), by top-level field name;
+ * a field not listed follows the collection's own permission. Only an editor with a custom role has any, and every token
+ * of theirs (read, data, automation) the same, since a token acts within its owner's role. Admins, editors with the
+ * defaults, AI team members, plugins, services and core's own work have none.
+ */
+export function fieldRulesOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, collection: string): Readonly<Record<string, FieldRule>> {
+  if (!actor?.customRole || actor.role !== 'editor') return NO_FIELD_RULES
+  return customFieldRules.get(actor.customRole)?.[collection] ?? NO_FIELD_RULES
+}
+
+/** Each registered collection's top-level field names (`registerCollectionActions`), for checking field rules. */
+const collectionFields = new Map<string, readonly string[]>()
+/** Each registered collection's title field: its `titleField`, else its first text field, as the entries take it. */
+const collectionTitles = new Map<string, string>()
+
+/**
+ * What is wrong with a custom role's field rules, or null: each names a registered collection and one of its top-level
+ * fields, and never hides the collection's title field, which shows in pickers, the trash and the audit log (it may
+ * be read only).
+ */
+export function fieldRuleProblem(rules: Readonly<FieldRules>): string | null {
+  for (const [collection, fields] of Object.entries(rules)) {
+    const known = collectionFields.get(collection)
+    if (!known) return `"${collection}" is not a collection`
+    const unknown = Object.keys(fields).filter(field => !known.includes(field))
+    if (unknown.length) return `Not a field of ${collection}: ${unknown.join(', ')}`
+    const title = collectionTitles.get(collection)
+    if (title && fields[title] === 'hidden') return `"${title}" is the title field of ${collection}: it can be read only, not hidden`
+  }
+  return null
+}
+
+/** A collection's title field, as field rules see it (`registerCollectionActions`), or null when it has none. */
+export function titleFieldOf(collection: string): string | null {
+  return collectionTitles.get(collection) ?? null
 }
 
 const GRANT_WRITE_VERBS = new Set(['read', 'create', 'update', 'delete', 'publish'])
@@ -378,6 +436,9 @@ export function resetPermissions(): void {
   customGrants.clear()
   customNames.clear()
   customPlugins.clear()
+  customFieldRules.clear()
+  collectionFields.clear()
+  collectionTitles.clear()
   pluginGrants.clear()
 }
 
@@ -387,12 +448,16 @@ export function resetPermissions(): void {
  * get nothing here — their access goes through the collection's `ai` option and MCP (read and drafts only).
  */
 export function registerCollectionActions(
-  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, linkable?: boolean }[]
+  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, linkable?: boolean, titleField?: string, fields?: readonly { name: string, kind: string }[] }[]
 ): void {
   // The site's pages (entries with an address of their own) are never a data token's (decision 0006).
   for (const collection of collections) {
     if (collection.linkable) pageCollections.add(collection.slug)
     else pageCollections.delete(collection.slug)
+    collectionFields.set(collection.slug, (collection.fields ?? []).map(field => field.name))
+    const title = collection.titleField ?? collection.fields?.find(field => field.kind === 'text')?.name
+    if (title) collectionTitles.set(collection.slug, title)
+    else collectionTitles.delete(collection.slug)
   }
   const verbs = ['read', 'create', 'update', 'publish', 'delete'] as const
   const actions: string[] = []

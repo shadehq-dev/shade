@@ -33,7 +33,7 @@ export const FEATURE_SPECS = {
   'dashboard': ['dashboard'],
   'data': ['entries', 'lists', 'render-dom'],
   'email': ['email', 'email-bounces'],
-  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence'],
+  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules'],
   'errors': ['errors', 'outside-services'],
   'files': ['plugins-processes'],
   'forms': ['forms'],
@@ -67,7 +67,7 @@ export const CONTROLLER_FEATURES = {
   'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'privacy': ['privacy'],
-  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles'], 'schedules': ['scheduled-publishing'],
+  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules'], 'schedules': ['scheduled-publishing'],
   'services': ['services'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 

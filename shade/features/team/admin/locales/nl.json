@@ -277,7 +277,17 @@
       "requiredAction": "Altijd: de plugin heeft dit nodig",
       "manages": "Teamleden met deze rol beheren: {roles}",
       "managesFixed": "Teamleden met deze rol nodigen de teamleden van deze rollen uit, verwijderen ze en geven ze een andere van deze rollen op het scherm Team: {roles}. De plugin bepaalt dit.",
-      "pluginOnly": "Een rol van een plugin heeft alleen de eigen acties van die plugin."
+      "pluginOnly": "Een rol van een plugin heeft alleen de eigen acties van die plugin.",
+      "fields": "Velden",
+      "fieldsIntro": "Per collectie die deze rol mag bekijken kan elk veld alleen-lezen of verborgen zijn. Een veld op Bewerken volgt de eigen acties van de collectie.",
+      "fieldsOf": "{collection}: velden",
+      "titleNotHidden": "De titel kan niet verborgen worden: die staat in lijsten, kiezers en het auditlog",
+      "fieldsChanged": "{count} veld ingesteld | {count} velden ingesteld",
+      "access": {
+        "edit": "Bewerken",
+        "read": "Alleen lezen",
+        "hidden": "Verborgen"
+      }
     },
     "errors": {
       "roleTaken": "Er bestaat al een rol \"{key}\"",

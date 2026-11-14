@@ -1,7 +1,7 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
 import { CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, can, customRoleOf, fieldRuleProblem, fieldRulesOf, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
 import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
 import { ShadeError } from '../../kernel/errors.ts'
@@ -252,5 +252,40 @@ describe('custom roles (decision 0006)', () => {
   it('cannot be given email.send, which only the system and admins hold', () => {
     expect(isAssignable('email.send')).toBe(false)
     expect(can(actor('admin'), 'email.send')).toBe(true)
+  })
+})
+
+describe('field rules of custom roles (decision 0006 point 16)', () => {
+  afterEach(() => resetPermissions())
+  const rules = { 'entry-probe-posts': { excerpt: 'hidden', date: 'read' } } as const
+
+  it('apply to an editor with the role and to every token of theirs, and to nobody else', () => {
+    setCustomRoles([{ key: 'writer', actions: ['collections.entry-probe-posts.read'], fieldRules: rules }])
+    const editor: Actor = { ...actor('editor'), customRole: 'writer' }
+    expect(fieldRulesOf(editor, 'entry-probe-posts')).toEqual({ excerpt: 'hidden', date: 'read' })
+    const tokens: Actor[] = [{ ...editor, readOnly: true }, { ...editor, grants: { 'entry-probe-posts': 'write' } }, { ...editor, automation: ['collections.entry-probe-posts.read'] }]
+    for (const token of tokens) expect(fieldRulesOf(token, 'entry-probe-posts')).toEqual({ excerpt: 'hidden', date: 'read' })
+    expect(fieldRulesOf(editor, 'entry-probe-pages')).toEqual({})
+    expect(fieldRulesOf(actor('admin'), 'entry-probe-posts')).toEqual({})
+    expect(fieldRulesOf(actor('editor'), 'entry-probe-posts')).toEqual({})
+    expect(fieldRulesOf({ ...actor('ai'), customRole: 'writer' }, 'entry-probe-posts')).toEqual({})
+    expect(fieldRulesOf(null, 'entry-probe-posts')).toEqual({})
+    expect(customRoleOf('writer')?.fieldRules).toEqual(rules)
+  })
+
+  it('name a registered collection and one of its top-level fields', () => {
+    registerCollectionActions(probeCollections)
+    expect(fieldRuleProblem(rules)).toBeNull()
+    expect(fieldRuleProblem({ nope: { title: 'read' } })).toContain('"nope" is not a collection')
+    expect(fieldRuleProblem({ 'entry-probe-pages': { 'seo.title': 'hidden' } })).toContain('Not a field of entry-probe-pages: seo.title')
+  })
+
+  it('never hide a collection\'s title field: it shows in pickers, the trash and the audit log, so it may only be read only', () => {
+    registerCollectionActions(probeCollections)
+    expect(fieldRuleProblem({ 'entry-probe-posts': { title: 'hidden' } })).toContain('title field')
+    expect(fieldRuleProblem({ 'entry-probe-posts': { title: 'read' } })).toBeNull()
+    // Without a titleField of its own, a collection's title is its first text field: the menu's `note`.
+    expect(fieldRuleProblem({ 'entry-probe-menu': { note: 'hidden' } })).toContain('title field')
+    expect(fieldRuleProblem({ 'entry-probe-menu': { align: 'hidden' } })).toBeNull()
   })
 })

@@ -2,7 +2,7 @@ import { buildEntrySchema, columnName } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveEntryInput, type Entry } from '../shared/entries.ts'
 import type { ListQuery, Paginated } from '../../../kernel/common.ts'
-import { and, count, eq, type SQL } from 'drizzle-orm'
+import { and, count, eq, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -16,7 +16,8 @@ import { entryAiVersions } from './ai-versions.sql.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What entries count toward the entries limit (decision 0002 point 17).
 import './limit-counts.ts'
-import { orderSql, whereSql } from './filters.ts'
+import { orderSql, searchSql, whereSql } from './filters.ts'
+import { fieldGuardOf, fillLocked, keepLocked, keptAs, keptTranslations, shown, visibleModel, type FieldGuard } from './field-rules.ts'
 import { searchCondition } from './search-registry.ts'
 import { holdDefaultLanguage, readLanguages } from '../../settings/server/index.ts'
 import { altTextIssues } from './alt-text.ts'
@@ -24,7 +25,7 @@ import { collectReferences, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
 import { announce, rebuildReason, userIdOf } from './announce.ts'
-import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
+import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, stable, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
 import { listVersions, readVersion, readVersionIn } from './versions.ts'
 import { populate } from './published.ts'
@@ -64,15 +65,6 @@ export { deleteEntry } from './trash.ts'
  */
 const ParsedEntryListQuery = EntryListQuery.extend({ where: EntryFilter.optional() })
 export type EntryListOptions = z.input<typeof ParsedEntryListQuery>
-
-/** JSON with sorted keys: equal data → equal strings. */
-function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`
-  }
-  return JSON.stringify(value ?? null)
-}
 
 /**
  * The latest version of an entry, its row locked `FOR SHARE` in `tx` until that commits: for what keeps a version to
@@ -204,8 +196,14 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
   const parsed = parseInput(ParsedEntryListQuery, query)
   if (model.singleton) throw validation({ key: 'entries.errors.singletonGet', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: use getSingleton`)
   const table = model.main.table
-  const found = await searchCondition(ctx.db, model, model, table, parsed.search, { scope: 'working', language: (await readLanguages(ctx.db)).default })
-  const conditions: (SQL | undefined)[] = [whereSql(model, table, parsed.where), found.condition, notTrashed(model)]
+  // What the actor's role hides is never filtered, sorted or searched on (decision 0006 point 16): the search index
+  // holds every field, so such a list searches with its own text filter, over the fields the actor sees.
+  const guard = fieldGuardOf(ctx, model)
+  const visible = visibleModel(guard, model)
+  const found = guard.hidden.size
+    ? { condition: parsed.search ? searchSql(visible, table, parsed.search) ?? sql`false` : undefined, order: undefined }
+    : await searchCondition(ctx.db, model, model, table, parsed.search, { scope: 'working', language: (await readLanguages(ctx.db)).default })
+  const conditions: (SQL | undefined)[] = [whereSql(visible, table, parsed.where), found.condition, notTrashed(model)]
   if (parsed.status !== 'any') {
     if (!model.drafts) {
       if (parsed.status === 'draft') return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
@@ -215,14 +213,17 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
   }
   const where = and(...conditions)
   // A search without a sort lists the best match first.
-  const order = found.order && !parsed.sort ? [found.order] : orderSql(model, table, table, parsed.sort ?? model.config.admin?.defaultSort ?? '-updatedAt', idColumn(model))
+  // A default sort on a hidden field gives way to the last saved first.
+  const defaultSort = model.config.admin?.defaultSort
+  const sortable = defaultSort && !guard.hidden.has(defaultSort.replace(/^-/, '').split('.')[0]!) ? defaultSort : undefined
+  const order = found.order && !parsed.sort ? [found.order] : orderSql(visible, table, table, parsed.sort ?? sortable ?? '-updatedAt', idColumn(model))
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
     ctx.db.select().from(table).where(where).orderBy(...order).limit(limit).offset(offset) as Promise<Row[]>,
     ctx.db.select({ value: count() }).from(table).where(where)
   ])
-  const items = await readEntries(ctx.db, model, rows)
-  await populate(ctx, model.fields, items.map(item => item.data), parsed.depth, false)
+  const items = (await readEntries(ctx.db, model, rows)).map(entry => shown(guard, entry))
+  await populate(ctx, visible.fields, items.map(item => item.data), parsed.depth, false)
   return { items, total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
@@ -234,9 +235,11 @@ export async function getEntry(ctx: ServiceContext, slug: string, id: string, op
 }
 
 async function readOne(ctx: ServiceContext, model: Model, id: string, options: { depth?: number, locale?: string } = {}): Promise<Entry> {
-  const entry = await readEntry(ctx.db, model, keyOf(model, id), await languageOf(ctx.db, options.locale))
-  if (!entry) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-  await populate(ctx, model.fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
+  const found = await readEntry(ctx.db, model, keyOf(model, id), await languageOf(ctx.db, options.locale))
+  if (!found) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+  const guard = fieldGuardOf(ctx, model)
+  const entry = shown(guard, found)
+  await populate(ctx, visibleModel(guard, model).fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
   return withLanguageMeta(entry)
 }
 
@@ -252,10 +255,11 @@ export async function getSingleton(ctx: ServiceContext, slug: string, options: {
 
 async function readSingleton(ctx: ServiceContext, model: Model, options: { locale?: string } = {}): Promise<Entry> {
   if (!model.singleton) throw validation({ key: 'entries.errors.notSingleton', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} is not a single entry`)
+  const guard = fieldGuardOf(ctx, model)
   const entry = await readEntry(ctx.db, model, SINGLETON_ID, await languageOf(ctx.db, options.locale))
-  if (entry) return withLanguageMeta(entry)
+  if (entry) return withLanguageMeta(shown(guard, entry))
   const now = new Date()
-  return toEntry(model, { id: SINGLETON_ID, status: 'draft', createdAt: now, updatedAt: now }, defaultData(model))
+  return shown(guard, toEntry(model, { id: SINGLETON_ID, status: 'draft', createdAt: now, updatedAt: now }, defaultData(model)))
 }
 
 /**
@@ -275,7 +279,11 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
   if (model.singleton) throw validation({ key: 'entries.errors.singletonSave', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: save it instead`)
-  const data = await validateData(ctx, ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { storedData: async () => undefined })
+  // A field the actor's role locks starts as its default (decision 0006 point 16); sent otherwise, the create is refused.
+  const guard = fieldGuardOf(ctx, model)
+  const defaults = guard.locked.size ? defaultData(model) : {}
+  const validated = await validateData(ctx, ctx.db, model, fillLocked(guard, raw, defaults), model.drafts ? 'draft' : 'publish', { storedData: async () => undefined })
+  const data = keepLocked(guard, raw, validated, defaults)
 
   const entry = await ctx.db.transaction(async (tx) => {
     // Its text is in the default language: that doesn't change until this entry is stored (or not).
@@ -298,7 +306,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   await announce(ctx, 'entry.saved', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
   if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
-  return entry
+  return shown(guard, entry)
 }
 
 /**
@@ -321,10 +329,16 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
   const { data: raw, baseVersionId, baseUpdatedAt, note, locale: requested } = parseInput(SaveEntryInput, input)
   const base = { versionId: baseVersionId, updatedAt: baseUpdatedAt }
   const locale = await languageOf(ctx.db, requested)
-  if (locale) return saveLanguage(ctx, model, key, locale, raw, base, note ?? null, hooks)
+  const guard = fieldGuardOf(ctx, model)
+  if (locale) return saveLanguage(ctx, model, key, locale, raw, base, note ?? null, hooks, guard)
   const stored = async () => (await readEntry(ctx.db, model, key))?.data
-  const data = await validateData(ctx, ctx.db, model, raw, model.drafts ? 'draft' : 'publish', { entryId: String(key), storedData: stored })
-  return saveData(ctx, model, key, data, base, note ?? null, 'update', {}, hooks)
+  // The fields the actor's role locks keep what they hold (decision 0006 point 16): left out, they are filled in from the
+  // entry as stored; sent changed (or sent at all, when hidden), the save is refused. The write takes them again from
+  // the row it locks.
+  const kept = guard.locked.size ? (await stored()) ?? defaultData(model) : {}
+  const validated = await validateData(ctx, ctx.db, model, fillLocked(guard, raw, kept), model.drafts ? 'draft' : 'publish', { entryId: String(key), storedData: stored })
+  const data = keepLocked(guard, raw, validated, kept)
+  return shown(guard, await saveData(ctx, model, key, data, base, note ?? null, 'update', {}, hooks, guard))
 }
 
 /** What the editor started from: the latest version with drafts, the last save's time without (concurrency pass CP1). */
@@ -353,7 +367,7 @@ function assertBase(model: Model, row: Row | undefined, base: Base): void {
  * only). Same guard as a save; the entry's structure and default-language text stay as they are; a new snapshot holds
  * every language. Unchanged → no snapshot.
  */
-async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, base: Base, note: string | null, hooks: boolean): Promise<Entry> {
+async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, base: Base, note: string | null, hooks: boolean, guard: FieldGuard): Promise<Entry> {
   const parsed = translationSchema(model.fields, 'draft').safeParse(raw)
   if (!parsed.success) throw validation(INVALID_INPUT, 'Invalid input', underData(parsed.error))
   let changed = false
@@ -363,7 +377,8 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     assertBase(model, row, base)
     const [data] = await loadData(tx, model.main, model.fields, [row])
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
-    const translation = cleanTranslation(model.fields, data!, parsed.data as Data)
+    // The fields the actor's role locks keep this language's text as it is (decision 0006 point 16).
+    const translation = keepLocked(guard, raw, cleanTranslation(model.fields, data!, parsed.data as Data), translations![locale] ?? {})
     const lineIssues = lineCountIssues(model.fields, data!, translation)
     if (lineIssues.length) throw validation(INVALID_INPUT, 'Invalid input', lineIssues.map(issue => ({ ...issue, path: `data.${issue.path}` })))
     if (stable(translation) !== stable(translations![locale] ?? {})) {
@@ -390,7 +405,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
   if (changed && hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry: withLanguageMeta(entry) })
   // Without drafts the translation is public at once, as a save is.
   if (changed && !model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
-  return withLanguageMeta(entry)
+  return withLanguageMeta(shown(guard, entry))
 }
 
 /** Shared by `saveEntry` and `restoreEntryVersion`: guard, compare, write, audit, hook. */
@@ -404,6 +419,8 @@ async function saveData(
   verb: 'update' | 'restore',
   auditMeta: Record<string, unknown>,
   hooks: boolean,
+  /** The fields the actor's role locks (decision 0006 point 16): written as the locked row holds them. */
+  guard: FieldGuard,
   /** Restores: every language's text of the restored snapshot. */
   translations?: Translations
 ): Promise<Entry> {
@@ -413,9 +430,12 @@ async function saveData(
     if (!row && !model.singleton) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     assertBase(model, row, base)
     if (row) {
-      // Nothing to save when the data, and on a restore every language's text, are as they are now.
       const [current] = await loadData(tx, model.main, model.fields, [row])
-      const sameText = !translations || stable((await loadTranslations(tx, model.main, model.fields, [row]))[0] ?? {}) === stable(translations)
+      const currentText = translations || guard.locked.size ? (await loadTranslations(tx, model.main, model.fields, [row]))[0] ?? {} : {}
+      data = keptAs(guard, data, current!)
+      if (translations) translations = keptTranslations(guard, translations, currentText)
+      // Nothing to save when the data, and on a restore every language's text, are as they are now.
+      const sameText = !translations || stable(currentText) === stable(translations)
       if (stable(current) === stable(data) && sameText) return toEntry(model, row, current!)
     }
     await assertSaveChecks(ctx, tx, model, row ? key : null, data)
@@ -547,7 +567,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
   // Publishing and redirects follow (an item page whose slug changed redirects from its old address, decision 0013).
   await announce(ctx, 'entry.published', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
-  return entry
+  return shown(fieldGuardOf(ctx, model), entry)
 }
 
 /** Takes an entry off the public API. Permission: publish. Idempotent (no audit, no rebuild when not published). */
@@ -588,7 +608,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
     await announce(ctx, 'entry.unpublished', { collection: slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntryUnpublish', { collection: slug, entry })
   }
-  return entry
+  return shown(fieldGuardOf(ctx, model), entry)
 }
 
 /**
@@ -612,10 +632,14 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
   const key = keyOf(model, id)
   const version = await readVersion(ctx.db, model, key, versionId)
   const stored = async () => (await readEntry(ctx.db, model, key))?.data
-  const data = await validateData(ctx, ctx.db, model, version.data, 'draft', { entryId: String(key), storedData: stored })
+  // The fields the actor's role locks keep what they hold now, in every language (decision 0006 point 16); the rest is
+  // restored.
+  const guard = fieldGuardOf(ctx, model)
+  const restored = guard.locked.size ? keptAs(guard, version.data, (await stored()) ?? defaultData(model)) : version.data
+  const data = await validateData(ctx, ctx.db, model, restored, 'draft', { entryId: String(key), storedData: stored })
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
-  return saveData(ctx, model, key, data, { versionId: input.baseVersionId }, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)
+  return shown(guard, await saveData(ctx, model, key, data, { versionId: input.baseVersionId }, note, 'restore', { restoredFrom: version.id }, hooks, guard, version.translations))
 }
 
 // ─── for facades ─────────────────────────────────────────────────────────────────────────────────
