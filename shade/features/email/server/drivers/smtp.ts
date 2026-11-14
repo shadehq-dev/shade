@@ -1,5 +1,7 @@
+import { isIP } from 'node:net'
 import { createTransport } from 'nodemailer'
 import { throughBreaker, type BreakerJudgement } from '../../../../kernel/breaker.ts'
+import { checkedAddress, OutboundRefusal, type OutboundSeams } from '../../../../kernel/outbound.ts'
 import { EmailRejectedError } from '../../../../kernel/ports.ts'
 import type { EmailDriver } from './types.ts'
 
@@ -10,13 +12,26 @@ export interface SmtpOptions {
   secure: boolean
   username: string
   password: string | null
+  /** The host may be an address inside the server's own network (`SHADE_SMTP_ALLOW_INTERNAL`: a relay of the instance's own, a mail catcher). */
+  internal: boolean
 }
 
-/** SMTP through nodemailer (decision 0010): any provider the client already has. */
-export function createSmtpDriver(options: SmtpOptions): EmailDriver {
-  const transport = createTransport({
-    host: options.host,
+/** How long resolving the host may take. */
+const RESOLVE_TIMEOUT_MS = 10_000
+
+/**
+ * SMTP through nodemailer (decision 0010): any provider the client already has. Before each send the host is resolved
+ * once and checked as every call out is (`checkedAddress`, kernel/outbound.ts; security review S7): an address inside the
+ * server's own network is refused (`OutboundRefusal`) unless `internal`, and the connection goes to the address that was
+ * checked, so DNS rebinding can't swap it; TLS still checks the certificate against the host's name. `seams` stand in
+ * for the resolver in tests.
+ */
+export function createSmtpDriver(options: SmtpOptions, seams: Pick<OutboundSeams, 'resolve'> = {}): EmailDriver {
+  const transportTo = (address: string) => createTransport({
+    host: address,
     port: options.port,
+    // The host's name for TLS (SNI and the certificate), unless it was an address itself.
+    ...(isIP(options.host) ? {} : { servername: options.host }),
     secure: options.secure,
     requireTLS: !options.secure,
     ...(options.username ? { auth: { user: options.username, pass: options.password ?? '' } } : {}),
@@ -28,14 +43,17 @@ export function createSmtpDriver(options: SmtpOptions): EmailDriver {
     async send(message) {
       let info
       try {
-        info = await throughBreaker('email', `${options.host}:${options.port}`, () => transport.sendMail({
-          from: { name: message.from.name, address: message.from.address },
-          to: message.to,
-          subject: message.subject,
-          text: message.text,
-          ...(message.replyTo ? { replyTo: message.replyTo } : {}),
-          ...(message.attachments?.length ? { attachments: message.attachments.map(file => ({ filename: file.filename, contentType: file.contentType, content: file.content, encoding: 'base64' })) } : {})
-        }), { timeoutMs: 30_000, judge: judgeSmtp })
+        info = await throughBreaker('email', `${options.host}:${options.port}`, async () => {
+          const address = await checkedAddress(new URL(`smtp://${options.host}:${options.port}`), options.internal, seams, AbortSignal.timeout(RESOLVE_TIMEOUT_MS))
+          return transportTo(address).sendMail({
+            from: { name: message.from.name, address: message.from.address },
+            to: message.to,
+            subject: message.subject,
+            text: message.text,
+            ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+            ...(message.attachments?.length ? { attachments: message.attachments.map(file => ({ filename: file.filename, contentType: file.contentType, content: file.content, encoding: 'base64' })) } : {})
+          })
+        }, { timeoutMs: 30_000, judge: judgeSmtp })
       } catch (error) {
         // Every recipient refused with a permanent answer while sending (decision 0010 point 29): hard bounces. A 4xx, a time-out, a
         // connection error or a 5xx to the sender or the message (MAIL FROM, DATA) stays a delivery failure, tried again.
@@ -56,11 +74,14 @@ interface SmtpError { code?: unknown, responseCode?: unknown, command?: unknown,
 const UNREACHABLE = new Set(['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND'])
 
 /**
- * How a send went, for the `email` breaker (decision 0019 point 13.4): no connection, a time-out or a 421 ("service not
- * available") is a failure; any other answer, a refused recipient or a wrong password among them, is the server up.
+ * How a send went, for the `email` breaker (decision 0019 point 13.4): no connection (a host not found among them), a
+ * time-out or a 421 ("service not available") is a failure; any other answer, a refused recipient or a wrong password
+ * among them, is the server up; a host the rules refused is neither.
  */
 export function judgeSmtp(outcome: { result: unknown } | { error: unknown }): BreakerJudgement {
   if (!('error' in outcome)) return { kind: 'answer' }
+  // A host the rules refuse was never called: the server is neither up nor down.
+  if (outcome.error instanceof OutboundRefusal) return { kind: 'neither' }
   const found = (outcome.error ?? {}) as SmtpError
   if (found.responseCode === 421) return { kind: 'failure', note: '421' }
   if (typeof found.code === 'string' && UNREACHABLE.has(found.code)) return { kind: 'failure', note: found.code === 'ETIMEDOUT' ? 'timeout' : 'connection' }

@@ -19,7 +19,7 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { forgetPasswordLinks, sendInvitation } from './password-links.ts'
-import { credential, setPasswordOf } from './passwords.ts'
+import { countPasswordCheck, credential, passwordCheckFailed, setPasswordOf } from './passwords.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import { apiTokens, authAccounts, authSessions, authTwoFactors, authVerifications } from './team.sql.ts'
@@ -193,24 +193,34 @@ async function signInFailed(ctx: ServiceContext, attempt: { email: string | null
   })
 }
 
-/** A wrong password is a field error; anything else (no or stale session) means signing in again. */
-const passwordError = (error: AuthRefusal) => (error.body as { code?: string } | undefined)?.code === 'INVALID_PASSWORD'
-  ? validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'Password is incorrect', key: 'team.errors.passwordWrong' }])
-  : unauthorized()
+/** Better Auth's answer to a wrong password. */
+const isWrongPassword = (error: AuthRefusal) => (error.body as { code?: string } | undefined)?.code === 'INVALID_PASSWORD'
+
+/**
+ * A wrong password is a field error, audited as a failed sign-in (`passwordCheckFailed`); anything else (no or stale
+ * session) means signing in again.
+ */
+async function passwordError(ctx: ServiceContext, memberId: string, error: AuthRefusal) {
+  if (!isWrongPassword(error)) return unauthorized()
+  await passwordCheckFailed(ctx, memberId)
+  return validation(INVALID_INPUT, 'Invalid input', [{ path: 'password', message: 'Password is incorrect', key: 'team.errors.passwordWrong' }])
+}
 
 /**
  * Lets this session add a passkey for the next five minutes, confirmed with the password (review F2). A passkey signs
  * in without the password or a code, so a session alone, a stolen cookie, is not enough to add one; this asks what
- * turning two-factor on asks. VALIDATION on `password` when it is wrong; UNAUTHORIZED without the member's session.
+ * turning two-factor on asks. VALIDATION on `password` when it is wrong; UNAUTHORIZED without the member's session;
+ * RATE_LIMITED past `PASSWORD_CHECKS` (security review S1).
  */
 export async function allowPasskeyAddition(ctx: ServiceContext, auth: TeamAuth, input: PasswordConfirmInput, headers: Headers): Promise<{ ok: true }> {
   assertInPerson(ctx.actor)
   const { password } = parseInput(PasswordConfirmInput, input)
   const sessionId = await currentSessionId(ctx, auth, headers)
+  await countPasswordCheck(ctx, ctx.actor.id)
   try {
     await auth.api.verifyPassword({ body: { password }, headers })
   } catch (error) {
-    if (isAuthRefusal(error)) throw passwordError(error)
+    if (isAuthRefusal(error)) throw await passwordError(ctx, ctx.actor.id, error)
     throw error
   }
   await ctx.db.transaction(async (tx) => {
@@ -237,17 +247,19 @@ export async function assertPasskeyAdditionAllowed(db: DbOrTx, auth: TeamAuth, h
 
 /**
  * Starts two-factor for the signed-in editor, confirmed with their password: returns the `otpauth://` link (shown as
- * a QR code) and backup codes. Two-factor is on only after `confirmTwoFactor` with a code from the app.
+ * a QR code) and backup codes. Two-factor is on only after `confirmTwoFactor` with a code from the app. RATE_LIMITED past
+ * `PASSWORD_CHECKS` (security review S1).
  */
 export async function startTwoFactor(ctx: ServiceContext, auth: TeamAuth, input: PasswordConfirmInput, headers: Headers): Promise<TwoFactorSetup> {
   assertInPerson(ctx.actor)
   const { password } = parseInput(PasswordConfirmInput, input)
+  await countPasswordCheck(ctx, ctx.actor.id)
   try {
     const setup = await auth.api.enableTwoFactor({ body: { password }, headers })
     if (setup.method !== 'totp') throw new Error('Expected an authenticator app setup')
     return { totpURI: setup.totpURI, backupCodes: setup.backupCodes }
   } catch (error) {
-    if (isAuthRefusal(error)) throw passwordError(error)
+    if (isAuthRefusal(error)) throw await passwordError(ctx, ctx.actor.id, error)
     throw error
   }
 }
@@ -268,15 +280,16 @@ export async function confirmTwoFactor(ctx: ServiceContext, auth: TeamAuth, inpu
   return { value: await loadTeamMember(ctx, actor.id), headers: result.headers }
 }
 
-/** Turns two-factor off for the signed-in editor, confirmed with their password. Audits `team.security`. */
+/** Turns two-factor off for the signed-in editor, confirmed with their password. Audits `team.security`; RATE_LIMITED past `PASSWORD_CHECKS`. */
 export async function disableTwoFactor(ctx: ServiceContext, auth: TeamAuth, input: PasswordConfirmInput, headers: Headers): Promise<TeamMember> {
   assertInPerson(ctx.actor)
   const actor = ctx.actor
   const { password } = parseInput(PasswordConfirmInput, input)
+  await countPasswordCheck(ctx, actor.id)
   try {
     await auth.api.disableTwoFactor({ body: { password }, headers })
   } catch (error) {
-    if (isAuthRefusal(error)) throw passwordError(error)
+    if (isAuthRefusal(error)) throw await passwordError(ctx, actor.id, error)
     throw error
   }
   await recordAudit(ctx.db, ctx, { action: 'team.security', targetType: 'team-member', targetId: actor.id, summary: 'Turned off two-factor' })
@@ -687,7 +700,8 @@ export async function deleteTeamMember(ctx: ServiceContext, id: string): Promise
  * Changes a password.
  * - Own password (`userId` omitted or equal to the actor): requires a correct `currentPassword`
  *   (VALIDATION on `currentPassword` otherwise). No action permission needed. Better Auth revokes the caller's
- *   other sessions and issues a fresh one for this browser; the returned headers carry its cookie.
+ *   other sessions and issues a fresh one for this browser; the returned headers carry its cookie. RATE_LIMITED past
+ *   `PASSWORD_CHECKS` (security review S1); a wrong one is audited as a failed sign-in.
  * - Another user's password: permission `team.manage`; `currentPassword` not required. All of their sessions end.
  * - Target must not be an ai user (VALIDATION).
  * - Audits `team.password` without secrets.
@@ -714,12 +728,14 @@ export async function changePassword(
   let issued: Headers | null = null
   if (self) {
     if (!currentPassword) throw wrongCurrent()
+    await countPasswordCheck(ctx, actor.id)
     try {
       const result = await auth.api.changePassword({ body: { currentPassword, newPassword, revokeOtherSessions: true }, headers, returnHeaders: true })
       issued = result.headers
     } catch (error) {
-      if (isAuthRefusal(error)) throw wrongCurrent()
-      throw error
+      if (!isAuthRefusal(error)) throw error
+      if (isWrongPassword(error)) await passwordCheckFailed(ctx, actor.id)
+      throw wrongCurrent()
     }
   } else {
     await ctx.db.transaction(async (tx) => {

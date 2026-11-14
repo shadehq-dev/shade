@@ -218,6 +218,12 @@ const Env = z.object({
    * https: or tel: addresses (or plain email addresses), comma-separated. Empty: RG Digital's.
    */
   SHADE_SECURITY_CONTACT: z.string().max(1000).default(''),
+  /**
+   * Lets the email settings' SMTP host be an address inside the server's own network (a relay of the instance's own, a
+   * mail catcher in development): off by default, when such a host is refused before SHADE connects (security review S7).
+   * Read only from the environment, so no admin can point email inside the network.
+   */
+  SHADE_SMTP_ALLOW_INTERNAL: bool.default(false),
 
   /**
    * The instance's Redis (decision 0003 point 2), required: `redis://` or `rediss://`, with its password

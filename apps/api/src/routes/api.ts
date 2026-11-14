@@ -51,8 +51,9 @@ import { routes } from '../http/router.ts'
  *
  * Two kinds of group (decision 0006 point 12): `api` also takes an automation token (`Authorization: Bearer`), which
  * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
- * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's services, and
- * plugin packages and approvals (code that runs trusted). A new route joins the group it belongs to. A group of an optional
+ * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's services,
+ * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data, a form's submissions as CSV:
+ * no bulk export for a token), removing a plugin, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
  * core feature (payments, forms, webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
  */
 export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
@@ -209,10 +210,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/settings', untrustedPlugins.settings)
     .put('/settings', untrustedPlugins.updateSettings)
     .get('/pages', untrustedPlugins.pages)
-    .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
-    .get('/:name/export', untrustedPlugins.exportData)
     .get('/:name/pages/:slug', untrustedPlugins.page)
     .put('/:name/pages/:slug', untrustedPlugins.savePage))
+  // Removing one and exporting its data: session only, never a token (decision 0006 point 12).
+  personal.group({ prefix: '/plugins/uploads' }, group => group
+    .post('/:name/remove', reloadsSandbox(c => `removing ${c.req.param('name')}`), untrustedPlugins.remove)
+    .get('/:name/export', untrustedPlugins.exportData))
 
   // Server packages (decision 0007), the restart they need and their compiled admin files (roadmap 15.3).
   personal.group({ prefix: '/plugins/packages' }, group => group
@@ -283,12 +286,15 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/:name/enabled', reloadsSandbox(c => `switching ${c.req.param('name')}`), pluginCatalog.setEnabled)
     .put('/:name/settings', pluginCatalog.updateSettings)
     .get('/:name/impact', pluginCatalog.impact)
-    .post('/:name/turn-off', reloadsSandbox(c => `turning ${c.req.param('name')} off`), pluginCatalog.turnOff)
+    .post('/:name/turn-off', reloadsSandbox(c => `turning ${c.req.param('name')} off`), pluginCatalog.turnOff))
+  // Exporting a plugin's data and uninstalling it: session only, never a token (decision 0006 point 12).
+  personal.group({ prefix: '/plugins/catalog' }, group => group
     .get('/:name/export', pluginCatalog.exportData)
     .post('/:name/uninstall', pluginCatalog.uninstall))
 
+  // Changing the email settings decides where password links go: session only, never a token (decision 0006 point 12).
+  personal.put('/email/settings', email.updateSettings)
   api.get('/email/settings', email.settings)
-    .put('/email/settings', email.updateSettings)
     .post('/email/test', email.test)
     .get('/email/log', email.log)
     .get('/email/suppressions', email.suppressions)
@@ -323,13 +329,15 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id/submissions', forms.destroyAll)
     .put('/:id/submissions/:submission/read', forms.mark)
     .get('/:id/submissions', forms.submissions)
-    .get('/:id/submissions.csv', forms.exportCsv)
     .delete('/:id/submissions/:submission', forms.destroy)
     // The plugins a form's submissions go to (decision 0010).
     .post('/:id/submissions/:submission/resend', forms.resend)
     .get('/:id/plugins', forms.plugins)
     .post('/:id/plugins', forms.connect)
     .delete('/:id/plugins/:plugin', forms.disconnect))
+  // A form's submissions as CSV: a bulk export, session only (decision 0006 point 12).
+  personal.group({ prefix: '/forms', middleware: [featureOn('forms')] }, group => group
+    .get('/:id/submissions.csv', forms.exportCsv))
 
   // Outgoing webhooks (decision 0010 point 20): the addresses events go to, and each one's delivery log.
   api.group({ prefix: '/webhooks', middleware: [featureOn('webhooks')] }, group => group

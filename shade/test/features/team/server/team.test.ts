@@ -8,11 +8,13 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { verifyPassword } from '../../../../features/team/server/crypto.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
+import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { assertInPerson, can, isForbiddenToAutomation } from '../../../../kernel/permissions.ts'
 import { requestEmailChange } from '../../../../features/team/server/password-links.ts'
 import { currentSessionId } from '../../../../features/team/server/confirm-identity.ts'
 import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import {
+  allowPasskeyAddition,
   changePassword,
   createApiToken,
   createTeamMember,
@@ -27,6 +29,7 @@ import {
   resolveSession,
   revokeApiToken,
   signIn as signInUser,
+  startTwoFactor,
   signOut,
   updateOwnProfile,
   updateTeamMember
@@ -45,9 +48,12 @@ const DAY = 24 * 60 * 60 * 1000
 describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
   let test: TestDatabase
   let auth: TeamAuth
+  /** The rate limits' counters (the password checks on the account steps count on them). */
+  let ports: ReturnType<typeof memoryCoordination>
 
   beforeEach(async () => {
     test = await createTestDatabase()
+    ports = memoryCoordination()
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
   })
   afterEach(async () => {
@@ -66,7 +72,8 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     get rebuild(): never {
       throw new Error('unused')
     },
-    hooks: noopHooks
+    hooks: noopHooks,
+    counters: ports.counters
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'cli')
   const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })
@@ -277,6 +284,30 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     const token = await createApiToken(system(), { name: 'claude', kind: 'mcp', userId: ed.id })
     await updateTeamMember(system(), ed.id, { role: 'editor' })
     expect(await resolveApiToken(anonymous(), token.raw, 'mcp')).toBeNull()
+  })
+
+  it('counts the password checks of the account steps per member, 5 in 15 minutes, and audits a wrong password as a failed sign-in (security review S1)', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const { cookie } = await signIn('ann@example.com')
+    const wrong = { password: 'wrong password' }
+    await expectCode(allowPasskeyAddition(as(ann), auth, wrong, cookie), 'VALIDATION')
+    await expectCode(startTwoFactor(as(ann), auth, wrong, cookie), 'VALIDATION')
+    await expectCode(disableTwoFactor(as(ann), auth, wrong, cookie), 'VALIDATION')
+    await expectCode(changePassword(as(ann), auth, { currentPassword: 'wrong password', newPassword: 'another long password' }, cookie), 'VALIDATION')
+    await expectCode(requestEmailChange(as(ann), { email: 'ann.new@example.com', currentPassword: 'wrong password' }), 'VALIDATION')
+    // Every try counts, as when signing in again: the sixth waits, with the right password too.
+    await expectCode(startTwoFactor(as(ann), auth, { password: PASSWORD }, cookie), 'RATE_LIMITED')
+    await expectCode(changePassword(as(ann), auth, { currentPassword: PASSWORD, newPassword: 'another long password' }, cookie), 'RATE_LIMITED')
+
+    // Each wrong password is a failed sign-in, by the member, with their address.
+    const failed = await listAudit(as(ann), { action: 'team.login-failed' })
+    expect(failed.total).toBe(5)
+    expect(failed.items[0]).toMatchObject({ actorId: ann.id, meta: { email: 'ann@example.com', method: 'password-check' } })
+
+    // Another member counts on their own.
+    const bea = await create('bea@example.com', 'editor')
+    const beaSession = await signIn('bea@example.com')
+    expect((await startTwoFactor(as(bea), auth, { password: PASSWORD }, beaSession.cookie)).totpURI).toMatch(/^otpauth:/)
   })
 
   it('changes your own password, ends your other sessions and keeps you signed in', async () => {

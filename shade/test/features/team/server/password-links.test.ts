@@ -4,6 +4,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
+import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
@@ -21,6 +22,8 @@ const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
+  /** The rate limits' counters (the password checks on the account steps count on them). */
+  let ports: ReturnType<typeof memoryCoordination>
 
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -30,6 +33,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
   })
   beforeEach(async () => {
     sent = []
+    ports = memoryCoordination()
     for (const table of [tables.authVerifications, tables.authSessions, tables.authAccounts, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.db.delete(table)
   })
 
@@ -44,6 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     },
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
+    counters: ports.counters,
     vault,
     adminUrl: 'https://admin.example.org',
     mail: { send: async message => void sent.push(message) }

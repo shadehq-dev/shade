@@ -15,6 +15,7 @@ import * as users from '../http/controllers/users.ts'
 import type { AppEnv } from '../http/env.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { featureOn } from '../http/middleware/features.ts'
+import { originGuard, siteRule } from '../http/middleware/origin.ts'
 import { refuseVisitors } from '../http/middleware/maintenance.ts'
 import { countRequests } from '../http/middleware/usage.ts'
 import { rateLimit } from '../http/middleware/protection.ts'
@@ -26,8 +27,8 @@ const PREFIX = '/api/v1/user'
 /**
  * Visitor-facing routes (public role), under their own prefix so a proxy can send them to the public role by path.
  * Browsers on the site call them cross-origin: CORS allows the site's origin only. User accounts and the plugins'
- * user routes (`auth: 'user'`, decision 0011) send the session cookie (CORS with credentials, the plugins'
- * routes for the site's own origin only). The plugins' public routes take credentialed calls from the site's origin
+ * user routes (`auth: 'user'`, decision 0011) send the session cookie (CORS with credentials, for the Site URL's
+ * origin only: never another frontend's, decision 0006 point 3). The plugins' public routes take credentialed calls from the site's origin
  * too, since a page's route call sends the cookie whatever the route (decision 0014) and a public route never reads
  * it; other frontends call them without (decision 0011 point 8). Every other route here works without credentials. Each route has its
  * own rate limit.
@@ -45,7 +46,8 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
   const siteOnly = async (requested: string, c: Context<AppEnv>): Promise<string | null> =>
     requested === await c.var.runtime.siteOrigin().catch(() => null) ? requested : null
   const visitor = cors({ origin, allowMethods: ['GET', 'POST'], maxAge: 600 })
-  const account = cors({ origin, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
+  // User accounts are the site's (decision 0006 point 3): their cookies go to the Site URL's origin only.
+  const account = cors({ origin: siteOnly, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
   // A plugin's user routes, and its public routes from the site's own origin: with credentials, every method.
   const pluginRoutes = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
 
@@ -87,8 +89,8 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.reportLimit, rateLimit(LIMITS.siteErrors), errors.report)
     // Confirming an address with the link's token and the account's password (decision 0006): 10 per IP a minute.
     .post('/account/confirm', doc({ summary: 'Confirms a user\'s address with the token from the email and the account\'s password, and signs in', body: ConfirmUserAddressInput }), rateLimit(LIMITS.userConfirm), users.confirm)
-    // A user's own data (GDPR articles 15 and 20).
-    .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), rateLimit(LIMITS.userData), privacy.ownData)
+    // A user's own data (GDPR articles 15 and 20): never read from another site (`siteRule`).
+    .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), originGuard(siteRule), rateLimit(LIMITS.userData), privacy.ownData)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
     // call Mollie endlessly.
     .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), featureOn('payments'), rateLimit(LIMITS.paymentsWebhook), payments.webhook)

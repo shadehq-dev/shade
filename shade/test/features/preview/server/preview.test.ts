@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
@@ -30,6 +31,14 @@ describe('preview tokens', () => {
     expect(verifyPreviewToken(SECRET, `${body}`, now)).toBeNull()
     expect(verifyPreviewToken(SECRET, 'not a token', now)).toBeNull()
     expect(() => signPreviewToken('short', { plugin: 'pages-probe', subject: PAGE, versionId: VERSION })).toThrow()
+  })
+
+  it('signs with a key of their own derived from the secret, never with the secret as is (security review S12)', () => {
+    const { token } = signPreviewToken(SECRET, { plugin: 'pages-probe', subject: PAGE, versionId: VERSION }, now)
+    const [body, signature] = token.split('.')
+    expect(signature).not.toBe(createHmac('sha256', SECRET).update(body!).digest('base64url'))
+    // A token signed with the secret itself is not one.
+    expect(verifyPreviewToken(SECRET, `${body}.${createHmac('sha256', SECRET).update(body!).digest('base64url')}`, now)).toBeNull()
   })
 
   // Decision 0013, threat model: preview tokens used by another plugin.

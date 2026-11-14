@@ -10,7 +10,7 @@ import { isEmailConfigured, sendEmail } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth.ts'
 import { verifyPassword } from './crypto.ts'
-import { setPasswordOf } from './passwords.ts'
+import { countPasswordCheck, passwordCheckFailed, setPasswordOf } from './passwords.ts'
 import { authAccounts, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { assertManages, scopeMeta, teamScopeOf } from './scope.ts'
@@ -170,8 +170,8 @@ export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPas
 /**
  * Asks to change the signed-in user's own email (decision 17): checks the current password, then emails a link to
  * the new address (valid for a day, once) and a notice to the old one. The email changes only when the link is used
- * (`confirmEmailChange`). VALIDATION for a wrong password or the same address; CONFLICT when the address is taken or
- * email is not set up. Audited as `team.update`.
+ * (`confirmEmailChange`). VALIDATION for a wrong password (audited as a failed sign-in) or the same address; CONFLICT when
+ * the address is taken or email is not set up; RATE_LIMITED past `PASSWORD_CHECKS` (security review S1). Audited as `team.update`.
  */
 export async function requestEmailChange(ctx: ServiceContext, input: RequestEmailChangeInput): Promise<{ ok: true }> {
   assertInPerson(ctx.actor)
@@ -179,9 +179,11 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   const userId = normalizeUuid(ctx.actor.id)
   const [user] = userId ? await ctx.db.select().from(teamMembers).where(eq(teamMembers.id, userId)) : []
   if (!user || !user.active || user.role === 'ai') throw notFound({ key: 'team.errors.memberNotFound' }, 'Team member not found')
+  await countPasswordCheck(ctx, user.id)
   const [account] = await ctx.db.select({ password: authAccounts.password }).from(authAccounts)
     .where(and(eq(authAccounts.userId, user.id), eq(authAccounts.providerId, 'credential')))
   if (!account?.password || !await verifyPassword(currentPassword, account.password)) {
+    await passwordCheckFailed(ctx, user.id)
     throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect', key: 'team.errors.currentPasswordWrong' }])
   }
   if (email === user.email) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'email', message: 'This is already your email address', key: 'team.errors.sameEmail' }])

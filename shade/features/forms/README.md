@@ -70,7 +70,8 @@ What [Forms (the form builder)](https://docs.shadehq.dev/guide/services/forms) i
 - API routes:
   - `POST /api/v1/user/forms/:id/submit` (public, rate limit 5 per 10 min per IP), in `apps/api/src/routes/user.ts` (`http/controllers/forms.ts`).
   - `GET /api/forms/:id/submissions`, `GET /api/forms/:id/submissions.csv`,
-    `DELETE /api/forms/:id/submissions/:submission`, in `apps/api/src/http/controllers/forms.ts`.
+    `DELETE /api/forms/:id/submissions/:submission`, in `apps/api/src/http/controllers/forms.ts`. The CSV is a bulk
+    export: session only, never a token (the `personal` group of `routes/api.ts`, decision 0006 point 12).
   - `GET /api/forms/:id/plugins`, `POST /api/forms/:id/plugins` (`{ plugin }`), `DELETE /api/forms/:id/plugins/:plugin`
     and `POST /api/forms/:id/submissions/:submission/resend` (`{ plugin }`), the plugins of a form (decision 0010).
   - Building forms uses the generic collection routes (`/api/collections/forms…`), see

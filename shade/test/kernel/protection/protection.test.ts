@@ -4,7 +4,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { Counters } from '../../../kernel/ports.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { abandonIdempotent, finishIdempotent, hitRateLimit, IDEMPOTENCY_STALE_MS, IDEMPOTENCY_TTL_MS, purgeIdempotencyKeys, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection.ts'
+import { abandonIdempotent, clientKey, finishIdempotent, hitRateLimit, IDEMPOTENCY_STALE_MS, IDEMPOTENCY_TTL_MS, purgeIdempotencyKeys, RATE_LIMIT_UNAVAILABLE, startIdempotent, verifyHmacSignature } from '../../../kernel/protection/protection.ts'
 
 describe('verifyHmacSignature', () => {
   const body = '{"id":"tr_123"}'
@@ -22,6 +22,16 @@ describe('verifyHmacSignature', () => {
     expect(verifyHmacSignature('other', body, hex)).toBe(false)
     expect(verifyHmacSignature('secret', body, 'nope')).toBe(false)
     expect(verifyHmacSignature('', body, createHmac('sha256', '').update(body).digest('hex'))).toBe(false)
+  })
+})
+
+describe('clientKey', () => {
+  it('is stable, short, and keyed with its own key derived from the secret, never the secret as is (security review S12)', () => {
+    const secret = 'a-secret-that-is-long-enough-for-the-app'
+    expect(clientKey(secret, '203.0.113.7')).toBe(clientKey(secret, '203.0.113.7'))
+    expect(clientKey(secret, '203.0.113.7')).not.toBe(clientKey(secret, '203.0.113.8'))
+    expect(clientKey(secret, '203.0.113.7')).toHaveLength(32)
+    expect(clientKey(secret, '203.0.113.7')).not.toBe(createHmac('sha256', secret).update('203.0.113.7').digest('base64url').slice(0, 32))
   })
 })
 

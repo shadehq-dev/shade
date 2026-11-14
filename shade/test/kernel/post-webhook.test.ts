@@ -20,7 +20,7 @@ const postWebhook = (url: string, options: Omit<Parameters<typeof post>[1], 'red
  * the local server. Nothing here leaves the machine.
  */
 
-const PUBLIC = '203.0.113.10'
+const PUBLIC = '8.8.8.8'
 const CONTAINER = '172.18.0.4'
 const INTERNAL = 'The webhook points into the server’s own network, which is not allowed here'
 const HTTPS = 'The webhook address must start with https://'
@@ -163,6 +163,6 @@ describe('postWebhook', () => {
 describe('isInternalAddress', () => {
   it('knows private, loopback, link-local and mapped addresses', () => {
     for (const ip of ['10.1.2.3', '172.20.0.1', '192.168.1.1', '127.0.0.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1']) expect(isInternalAddress(ip), ip).toBe(true)
-    for (const ip of ['203.0.113.10', '8.8.8.8', '2001:db8::1']) expect(isInternalAddress(ip), ip).toBe(false)
+    for (const ip of ['8.8.8.8', '1.1.1.1', '2001:db8::1']) expect(isInternalAddress(ip), ip).toBe(false)
   })
 })

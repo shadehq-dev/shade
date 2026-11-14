@@ -21,11 +21,11 @@ type OutboundVerdict = Awaited<ReturnType<ConnectionManagerOptions['authorize']>
 
 /*
  * Long-lived connections (decision 0010 point 28). A local https server with its own certificate stands in for the internet, as in
- * `outbound.test.ts`: names resolve through a stub to public addresses (TEST-NET-3) and `dial` sends the connection for a
+ * `outbound.test.ts`: names resolve through a stub to a public address and `dial` sends the connection for a
  * checked address to the local server. The server speaks WebSocket by hand, so what it sees is what the client sent.
  */
 
-const PUBLIC = '203.0.113.10'
+const PUBLIC = '8.8.8.8'
 const allowAll = async (url: URL): Promise<OutboundVerdict> => (url.port === '' ? { allow: true } : { allow: false, reason: 'port' })
 const FAST = { idleMs: 60_000, pingMs: 60_000, backlogGraceMs: 200, stableMs: 60_000, closeGraceMs: 100, connectMs: 2000, backoff: { firstMs: 10, maxMs: 20, jitter: 0 } }
 

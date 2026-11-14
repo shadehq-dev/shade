@@ -120,8 +120,9 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const run = async () => {
       const result = await route.handler(forPlugin(ctx, match.plugin), request)
       // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's);
-      // a page asking a live route for its updates listens instead (an untrusted plugin's routes answer a Response).
-      const listening = route.live && wantsLiveUpdates(c) && isFeatureOn('live')
+      // a page asking a live route for its updates listens instead (an untrusted plugin's routes answer a Response), unless
+      // that Response is a refusal: it is passed on, with no stream (security review S8).
+      const listening = route.live && wantsLiveUpdates(c) && isFeatureOn('live') && (!(result instanceof Response) || result.ok)
       if (result instanceof Response && !listening) return new Response(result.body, result)
       // A route that says what it answers sends only what fits (decision 0014): pages keep the answer as that type.
       const answer = route.answer && !(result instanceof Response) ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null

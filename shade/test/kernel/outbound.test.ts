@@ -11,12 +11,12 @@ import { guardedFetch, OutboundFailure, OutboundRefusal, type OutboundOptions, t
 
 /*
  * One way out for plugins (decision 0008 point 3): the rules `pluginFetch` and the sandbox's `/egress` share. A local
- * https server with its own certificate stands in for the internet: names resolve through a stub to public addresses
- * (TEST-NET-3), and `dial` sends the connection for a checked address to the local server. Nothing here leaves the
+ * https server with its own certificate stands in for the internet: names resolve through a stub to a public address,
+ * and `dial` sends the connection for a checked address to the local server. Nothing here leaves the
  * machine.
  */
 
-const PUBLIC = '203.0.113.10'
+const PUBLIC = '8.8.8.8'
 /** Any https host on the default port: the policy under test is the kernel's, not a plugin's declaration. */
 const anyHttps: OutboundPolicy = { check: url => (url.protocol === 'https:' ? { allow: true } : { allow: false, reason: 'scheme' }) }
 /** Only api.example.test. */
@@ -49,6 +49,8 @@ describe('isInternalAddress', () => {
       '::', '::1', '::127.0.0.1', '::ffff:127.0.0.1', '::ffff:7f00:1', '::FFFF:10.0.0.1', '::ffff:0:a9fe:a9fe', '64:ff9b::7f00:1',
       '64:ff9b::10.0.0.1', '64:ff9b:1::1', '2002:7f00:1::', '2002:a9fe:a9fe::1', 'fd00:ec2::254', 'fc00::1', 'fe80::1', 'fe80::1%eth0',
       'fec0::1', 'ff02::1', '100::1', '2001::1',
+      // The documentation ranges (TEST-NET-1, -2 and -3) and the old 6to4 relay anycast.
+      '192.0.2.1', '198.51.100.7', '203.0.113.10', '192.88.99.1', '::ffff:203.0.113.10',
       // Not an IP address at all: fails closed.
       'localhost', '127.1', '2130706433', '0177.0.0.1', ''
     ]

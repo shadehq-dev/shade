@@ -23,7 +23,10 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
 - `shade/features/email/server/drivers/`: `types.ts` (`EmailDriver.send(message)`), `smtp.ts` (nodemailer),
   `brevo.ts` (fetch). Both send through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `email`: Brevo's host, or the SMTP
   server's `host:port` (`judgeSmtp`: no connection, a time-out or a 421 is a failure; a refused recipient or a wrong
-  password is the server up). While it is open a first send fails at once and is queued as before; the queue's job
+  password is the server up; a host the rules refused is neither). Before each SMTP send the host is resolved once and
+  checked with `checkedAddress` (`shade/kernel/outbound.ts`, security review S7): an address inside the server's own
+  network is refused unless `ctx.internalSmtp` (`SHADE_SMTP_ALLOW_INTERNAL`, read in apps/api's config), and the
+  connection goes to the checked address with the host's name for TLS. While it is open a first send fails at once and is queued as before; the queue's job
   (`email.send`) throws the open failure without counting the try on its log entry, and the consumer waits.
 - `shade/features/email/server/email.sql.ts`: table `email_log` (id, to, subject, source, status, error,
   created_at; index on created_at).
@@ -67,7 +70,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
   - Postgres integration: settings stored with the secret sealed (not in the row in the clear); configured state for
     SMTP and Brevo (Brevo needs its key); editors refused (FORBIDDEN); an invalid sender refused (VALIDATION);
     `sendEmail` refused before setup (CONFLICT); mail sent with the configured sender and reply-to; a failed test
-    email returns "Sending failed: …"; the log lists both attempts newest first, without the body; attachments sent,
+    email returns "Could not connect to the mail server" (the reason only in the log); the log lists both attempts newest first, without the body; attachments sent,
     kept while a message waits to be tried again, and odd ones refused.
   - A try that failed late, after another try sent the email, does not overwrite the sent entry.
 - `e2e/tests/email.spec.ts` (Playwright): fills the SMTP settings and saves, the badge turns to **Ready**, the
@@ -95,7 +98,10 @@ Facts the guide used to give, kept here for developers.
   message waits as a job of the `email.send` queue on the worker container role: five more tries, 1 minute apart and
   doubling, to an hour; after the sixth attempt `Failed`. The message (personal data) is only in the job, cleared once
   it is finished; an entry erased meanwhile is not sent. Column `email_log.attempts`. The test email is sent with
-  `sendEmail(…, { retry: false })` and fails at once with "Sending failed: …".
+  `sendEmail(…, { retry: false })` and fails at once with "Could not connect to the mail server" (CONFLICT,
+  `email.errors.mailServerUnreachable`); the reason is logged and kept in the email log, never sent to the browser.
+- `shade/test/features/email/server/drivers/smtp.test.ts`: an SMTP host inside the network refused before connecting,
+  an internal one allowed with `internal` and connected to at its checked address, a refusal not counted by the breaker.
 - `sendEmail` refuses with CONFLICT ("Email is not set up") when email is not configured, after logging the mail as
   Failed with that reason; a mail refused as invalid is logged Failed before the error is thrown.
 - The Email screen's Ready badge opens the stored secret the driver needs to check it (after a change of `APP_SECRET`

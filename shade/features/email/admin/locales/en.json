@@ -63,7 +63,7 @@
     },
     "secretUnreadable": "Enter the secret again",
     "errors": {
-      "sendingFailed": "Sending failed: {reason}",
+      "mailServerUnreachable": "Could not connect to the mail server",
       "sourceNotAllowed": "A plugin's email is its own: leave out the source, SHADE names the plugin",
       "linkNotAllowed": "Link mail is for the sign-in and reset links SHADE sends itself, never for a plugin",
       "notSetUp": "Email is not set up",

@@ -67,7 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     await loadPlugins([shop, quiet], { db: undefined as never, migrate: false })
     test = await createTestDatabase()
     setWebhookSeams({
-      resolve: async host => (host === 'inside.example' ? ['10.0.0.5'] : ['203.0.113.10']),
+      resolve: async host => (host === 'inside.example' ? ['10.0.0.5'] : ['8.8.8.8']),
       send: async (url: URL, request: OutboundRequest) => {
         const status = answer
         received.push({ url: url.toString(), headers: Object.fromEntries(request.headers.entries()), body: new TextDecoder().decode(request.body ?? new Uint8Array()), address: request.address })
@@ -223,7 +223,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     const [queued] = await test.db.select().from(tables.webhookDeliveries)
     // The host failed five times for other deliveries: its breaker is open.
     answer = 503
-    for (let i = 0; i < 5; i++) await postWebhook('https://hooks.example/other', { owner: 'webhooks', redirectMessage: webhookRedirectMessage, resolve: async () => ['203.0.113.10'], send: async () => new Response('', { status: 503 }) })
+    for (let i = 0; i < 5; i++) await postWebhook('https://hooks.example/other', { owner: 'webhooks', redirectMessage: webhookRedirectMessage, resolve: async () => ['8.8.8.8'], send: async () => new Response('', { status: 503 }) })
     const open = await webhookQueue.handle(ctx(null), { deliveryId: queued!.id }, { attempt: 1, last: true, signal: new AbortController().signal }).catch((error: unknown) => error)
     expect(open).toMatchObject({ name: 'OutboundFailure', reason: 'open', target: 'hooks.example' })
     expect(received).toEqual([])
