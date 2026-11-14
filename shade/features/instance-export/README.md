@@ -5,7 +5,8 @@ code it describes.
 
 What [Exporting an instance](https://docs.shadehq.dev/guide/users-and-security/exporting) in the docs is made of in the
 code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postgres-holds-records-redis-holds-work-in-flight.md), Part 1
-(points 1 to 6); importing an export (point 7) and the WordPress importer (Part 2) are not built.
+(points 1 to 6), and the content export without people (point 12); importing an export (point 7, and point 12's
+import) and the WordPress importer (Part 2) are not built.
 
 ## Code
 
@@ -24,9 +25,14 @@ code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postg
     original's existence only), `streamExport` (the second pass as tar entries through SHADE's tar writer,
     `kernel/tar.ts`: the README, every file checked against the first pass, then `manifest.json` with the hashes
     taken on the way). The writer pushes, the tar pulls; a push waits until its body was taken.
+  - `server/content.ts` — `startContentExport`, point 12: the console's `export --content`. The same snapshot, layout
+    (`writeExport` with `scope: 'content'`: no `forms/`, `team.ndjson` or `users.ndjson`, and of each plugin only
+    `settings.json` without secrets), measuring and streaming; `via: 'cli'` only; audited `instance.export` with
+    `scope: 'content'`; its own README (`contentExportReadme`). `manifestFor` (in `export.ts`) makes both exports'
+    `manifest.json`, with its `scope`.
   - `server/manifest.ts` — the manifest part `export(ctx, write)` (trusted plugins only), `PluginExportWrite` and
     `PluginExportBody` (in the plugin SDK).
-  - `shared/instance-export.ts` — `ConfirmInstanceExportInput`, `InstanceExportInput`, `InstanceExportFactors`,
+  - `shared/instance-export.ts` — `ConfirmInstanceExportInput`, `InstanceExportInput`, `InstanceExportFactors`, `InstanceExportScope`,
     `InstanceExportManifest`, `InstanceExportFile` and `INSTANCE_EXPORT_FORMAT` (`shade-export/1`).
   - What each kind holds is an allow-list kept by its owner, behind its front door: `exportEntriesPage` and
     `collectionSchemaOf` (`entries/server/export-rows.ts`), `exportedMedia` (`media/server/export.ts`),
@@ -37,6 +43,9 @@ code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postg
     a plugin's (`PLUGIN_FORBIDDEN_ACTIONS`), an automation token's (`AUTOMATION_FORBIDDEN_ACTIONS`) or MCP's.
   - Admin: `admin/components/InstanceExportCard.vue` on the Settings screen (under Backups), and
     `InstanceExportModal.vue`: the warning, signing in again, then a form post the browser saves as it streams.
+- **Console:** `apps/api/src/console/export.ts` (`export --content --out <file>|-`), with
+  `apps/api/src/console/plugins.ts` (`loadConsolePlugins`: the installed plugins without starting them; it names those
+  that could not be loaded or are on but not installed, and the command refuses then).
 - **API:** `apps/api/src/http/controllers/instance-export.ts`: `GET /api/instance/export/factors`,
   `POST /api/instance/export/options` (a passkey challenge), `POST /api/instance/export/confirm` (a ticket) and
   `POST /api/instance/export` (a form field `ticket`; the `.tar` with its exact `content-length`), session only.
@@ -50,6 +59,11 @@ code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postg
   visitor IP hash anywhere in it; the audit entry with its parts and the IP only hashed, before the first byte; one
   export at a time; a missing original listed instead of failing; five a day, a stopped one counted; a plugin's own
   files, the default for an untrusted one, paths refused, a file that differs the second time refused; safe names.
+- `shade/test/features/instance-export/server/content.test.ts` (Postgres) — a content export: the files and their
+  hashes, an entry with its draft, the settings and a plugin's settings without their secrets, the audit entry; the team,
+  users, a submission, a token, a password hash, provider and plugin secrets and a visitor IP hash seeded and found
+  nowhere in it; refused from anywhere but the console and to an editor.
+- `apps/api/test/console/export.test.ts` — the command's arguments, its refusal while a plugin is missing, its output.
 - `e2e/tests/instance-export.spec.ts` — the card and the dialog (warning, a wrong code, the form post that saves the
   file); the server refusing an admin without a second factor, a made-up ticket, and an editor.
 - The access sweep (`apps/api/test/sweep/access-table.ts`) — the four routes for every kind of caller.

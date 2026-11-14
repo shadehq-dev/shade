@@ -9,6 +9,7 @@ import { listProviders, readProviderSettings } from '../../providers/server/inde
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { exportedTeamMembers } from '../../team/server/index.ts'
 import { exportedUsers } from '../../users/server/index.ts'
+import type { InstanceExportScope } from '../shared/instance-export.ts'
 import type { PluginExportBody } from './manifest.ts'
 
 /*
@@ -16,7 +17,8 @@ import type { PluginExportBody } from './manifest.ts'
  * sink, in a fixed order, reading only through `ctx.db` (the export's snapshot): run twice, it writes the same files,
  * which is how the export is measured first and streamed after. Each kind's fields are an allow-list kept by the part
  * that owns it (`exportedTeamMembers`, `exportedUsers`, `exportedMedia`, `exportEntriesPage`, `exportedSubmissions`);
- * settings come through their own schemas and without secrets (point 3).
+ * settings come through their own schemas and without secrets (point 3). A content export (`scope: 'content'`, point
+ * 11.12) writes no person: no team, users or form submissions, and of each plugin only its settings without secrets.
  */
 
 /** Where the export's files go: written now, or (a media original) read only when streamed. */
@@ -63,8 +65,11 @@ export function mediaFileName(filename: string): string {
   return base.join('') + extension
 }
 
-/** Writes every file of the export but its README and manifest, in their order. */
-export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins: readonly ExportedPlugin[]): Promise<void> {
+/**
+ * Writes every file of the export but its README and manifest, in their order. `scope: 'content'` leaves out every
+ * file that holds people (`forms/`, `team.ndjson`, `users.ndjson`) and plugins' data, keeping their settings.
+ */
+export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins: readonly ExportedPlugin[], scope: InstanceExportScope = 'instance'): Promise<void> {
   const db = ctx.db
   const site = await readSiteSettings(db)
 
@@ -83,14 +88,16 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
     })
   }
 
-  // forms/: each form's submissions, as NDJSON and as the CSV its screen gives.
-  for (const form of await formsWithSubmissions(db)) {
-    await sink.write(`forms/${form.id}.ndjson`, ndjson(exportedSubmissions(db, form.id)))
-    await sink.write(`forms/${form.id}.csv`, formSubmissionsCsv(db, form.id))
-  }
+  if (scope === 'instance') {
+    // forms/: each form's submissions, as NDJSON and as the CSV its screen gives.
+    for (const form of await formsWithSubmissions(db)) {
+      await sink.write(`forms/${form.id}.ndjson`, ndjson(exportedSubmissions(db, form.id)))
+      await sink.write(`forms/${form.id}.csv`, formSubmissionsCsv(db, form.id))
+    }
 
-  await sink.write('team.ndjson', ndjson(exportedTeamMembers(db)))
-  await sink.write('users.ndjson', ndjson(exportedUsers(db)))
+    await sink.write('team.ndjson', ndjson(exportedTeamMembers(db)))
+    await sink.write('users.ndjson', ndjson(exportedUsers(db)))
+  }
 
   // settings.json: the site's and each provider's, never a secret (they are stored apart), and the wording admins gave
   // core's emails (decision 0010 point 30).
@@ -98,9 +105,13 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
   for (const provider of [...listProviders()].sort((a, b) => a.name.localeCompare(b.name))) providers[provider.name] = (await readProviderSettings(db, provider.name)).settings
   await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(db) }))
 
-  // plugins/<name>/: the plugin's own files (trusted, with `export`), or SHADE's default.
+  // plugins/<name>/: the plugin's own files (trusted, with `export`), or SHADE's default; a content export only its settings.
   for (const { plugin, untrusted } of plugins) {
     const folder = `plugins/${plugin.name}`
+    if (scope === 'content') {
+      await sink.write(`${folder}/settings.json`, prettyJson(await pluginSettingsWithoutSecrets(db, plugin)))
+      continue
+    }
     if (plugin.export && !untrusted) {
       const written = new Set<string>()
       await plugin.export(asPlugin(ctx, plugin.name), async (path, body) => {
