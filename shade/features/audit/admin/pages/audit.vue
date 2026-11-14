@@ -24,15 +24,6 @@ const actorId = ref('all')
 const action = ref('all')
 const from = ref('')
 const to = ref('')
-const filtered = computed(() => !!(search.value || via.value !== 'all' || actorId.value !== 'all' || action.value !== 'all' || from.value || to.value))
-function clearFilters() {
-  search.value = ''
-  via.value = 'all'
-  actorId.value = 'all'
-  action.value = 'all'
-  from.value = ''
-  to.value = ''
-}
 const { list, page, error, refresh } = useApiList<AuditEntry>('/api/audit', {
   query: () => ({
     search: search.value,
@@ -51,6 +42,14 @@ const { data: actions } = await useFetch<string[]>('/api/audit/actions', { defau
 const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(user => ({ label: user.name, value: user.id }))])
 const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: nameOf(value).label, value })).sort((a, b) => a.label.localeCompare(b.label))])
 const viaItems = computed(() => (['all', 'admin', 'api', 'mcp', 'cli'] as const).map(value => ({ label: t(`audit.via.${value}`), value })))
+/** The filters that are on, each a chip that takes it off (ListFilters). */
+const activeFilters = computed<{ label: string, clear: () => void }[]>(() => [
+  ...(actorId.value !== 'all' ? [{ label: `${t('audit.filters.person')}: ${personItems.value.find(item => item.value === actorId.value)?.label ?? actorId.value}`, clear: () => (actorId.value = 'all') }] : []),
+  ...(action.value !== 'all' ? [{ label: `${t('audit.action')}: ${nameOf(action.value).label}`, clear: () => (action.value = 'all') }] : []),
+  ...(via.value !== 'all' ? [{ label: `${t('audit.columns.via')}: ${t(`audit.via.${via.value}`)}`, clear: () => (via.value = 'all') }] : []),
+  ...(from.value ? [{ label: `${t('audit.filters.from')}: ${formatDay(from.value)}`, clear: () => (from.value = '') }] : []),
+  ...(to.value ? [{ label: `${t('audit.filters.to')}: ${formatDay(to.value)}`, clear: () => (to.value = '') }] : [])
+])
 // Exporting (decision 0019 point 12): the dialog takes the screen's filters as they are now.
 const exporting = ref(false)
 const exportFilters = computed(() => ({
@@ -122,44 +121,39 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
 
     <template #body>
       <div class="flex flex-col gap-2">
-        <div class="flex flex-wrap gap-2">
-          <UInput
-            v-model="search"
-            icon="i-lucide-search"
-            :placeholder="t('audit.search')"
-            :aria-label="t('audit.search')"
-            class="max-w-sm flex-1"
-          />
+        <ListFilters v-model:search="search" :search-placeholder="t('audit.search')" :active="activeFilters">
           <!-- Visible labels, like the dates': a select's name must hold the value it shows (WCAG 2.5.3). -->
-          <UFormField :label="t('audit.filters.person')" class="flex items-center gap-2">
-            <USelect v-model="actorId" :items="personItems" class="w-full sm:w-48" />
+          <UFormField :label="t('audit.filters.person')">
+            <USelect v-model="actorId" :items="personItems" class="w-full" />
           </UFormField>
-          <UFormField :label="t('audit.action')" class="flex items-center gap-2">
+          <UFormField :label="t('audit.action')">
             <USelectMenu
               v-model="action"
               :items="actionItems"
               value-key="value"
-              class="w-full sm:w-64"
+              class="w-full"
             />
           </UFormField>
-          <UFormField :label="t('audit.columns.via')" class="flex items-center gap-2">
-            <USelect v-model="via" :items="viaItems" class="w-full sm:w-48" />
+          <UFormField :label="t('audit.columns.via')">
+            <USelect v-model="via" :items="viaItems" class="w-full" />
           </UFormField>
-          <UFormField :label="t('audit.filters.from')" class="flex items-center gap-2">
-            <UInput v-model="from" type="date" :max="to || undefined" />
+          <UFormField :label="t('audit.filters.from')">
+            <UInput
+              v-model="from"
+              type="date"
+              :max="to || undefined"
+              class="w-full"
+            />
           </UFormField>
-          <UFormField :label="t('audit.filters.to')" class="flex items-center gap-2">
-            <UInput v-model="to" type="date" :min="from || undefined" />
+          <UFormField :label="t('audit.filters.to')">
+            <UInput
+              v-model="to"
+              type="date"
+              :min="from || undefined"
+              class="w-full"
+            />
           </UFormField>
-          <UButton
-            v-if="filtered"
-            :label="t('audit.filters.clear')"
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-x"
-            @click="clearFilters"
-          />
-        </div>
+        </ListFilters>
         <p class="text-xs text-muted">
           {{ t('audit.filters.englishNote') }}
         </p>

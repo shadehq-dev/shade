@@ -37,8 +37,10 @@ test('an admin exports the audit log with the screen\'s filters after signing in
   await page.route('**/api/audit/export/result', route => route.fulfill({ json: { filename: 'audit-log-2026-10-01-to-2026-10-31.csv', entries: 0, bytes: FILE.length, sha256: SHA256 } }))
 
   await page.goto('/audit')
-  await page.getByLabel('From').fill('2026-10-01')
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
+  await page.getByLabel('From', { exact: true }).fill('2026-10-01')
   await page.getByLabel('Up to and including').fill('2026-10-31')
+  await page.getByRole('button', { name: 'Done' }).click()
   await page.getByTestId('audit-export-open').click()
   const dialog = page.getByTestId('audit-export')
   await expect(page.getByTestId('audit-export-from')).toHaveValue('2026-10-01')

@@ -40,14 +40,15 @@ test('an admin reads the site\'s errors, resolves one, and sees it open again wh
   await page.keyboard.press('Escape')
   await expect(row).toHaveCount(0)
 
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await page.getByRole('combobox', { name: 'Status' }).click()
   await page.getByRole('option', { name: 'Resolved' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
   await expect(row.getByText('Resolved', { exact: true })).toBeVisible()
 
-  // The same error again: back among the open ones.
+  // The same error again: back among the open ones, by taking the Status filter's chip off.
   expect((await reportFromSite(page.request, origin, message)).status()).toBe(204)
-  await page.getByRole('combobox', { name: 'Status' }).click()
-  await page.getByRole('option', { name: 'Open' }).click()
+  await page.getByRole('button', { name: 'Remove the filter: Status: Resolved' }).click()
   await expect(row.getByText('Happened again')).toBeVisible()
   await expect(row.getByRole('cell', { name: '2', exact: true })).toBeVisible()
 })

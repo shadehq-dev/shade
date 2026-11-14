@@ -62,7 +62,11 @@
       "noAccess": "You do not have access to this list.",
       "noMatches": "Nothing matches “{query}”",
       "clearSearch": "Clear the search",
-      "clearFilters": "Clear the filters"
+      "clearFilters": "Clear the filters",
+      "filters": "Filters",
+      "filtersOn": "Filters ({count} on)",
+      "removeFilter": "Remove the filter: {filter}",
+      "done": "Done"
     },
     "validation": {
       "required": "Required",

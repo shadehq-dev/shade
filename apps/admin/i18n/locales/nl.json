@@ -62,7 +62,11 @@
       "noAccess": "Je hebt geen toegang tot deze lijst.",
       "noMatches": "Niets gevonden voor “{query}”",
       "clearSearch": "Zoekopdracht wissen",
-      "clearFilters": "Filters wissen"
+      "clearFilters": "Filters wissen",
+      "filters": "Filters",
+      "filtersOn": "Filters ({count} aan)",
+      "removeFilter": "Filter weghalen: {filter}",
+      "done": "Klaar"
     },
     "validation": {
       "required": "Verplicht",
