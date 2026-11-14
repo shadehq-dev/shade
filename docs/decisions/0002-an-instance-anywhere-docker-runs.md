@@ -187,6 +187,52 @@ is preparation. Several instances stay one client's; one instance never holds se
    live, a release that converts stored data in place, renames, or moves tables between owners needs its own answer in
    its record: a rollback script, or two releases. Such a release says so in its release notes, and the operator
    switches maintenance on before pulling it (point 16.6).
+   6.1 **Background data tasks: the "copy" of expand and contract** (14 November 2026; shade-workspace:
+   plans/kernel-additions-2026-11-14.md, KA11). A release that changes how data is stored adds the new column or table
+   (expand), copies the data in the background while the old image and the new one both still work, switches reads, and
+   removes the old a release later (contract), so it needs no maintenance mode. The copy is a background data task
+   (`shade/features/data-tasks/README.md`):
+   - **A task** has an id (`core:<name>` for core's, `<plugin>:<name>` for a trusted plugin's), a whole-number `version`
+     and a `run(ctx, { cursor, signal })` that does one batch and answers `{ cursor, done, processed, total? }`; the
+     cursor is any JSON value, null for the first batch. Core registers its tasks in code (`registerDataTask`, beside the
+     migration a task follows); a trusted plugin declares them in the manifest part `dataTasks` (`{ <name>: { version,
+     run, pauseMs? } }`, in the SDK's contract), and an untrusted plugin with tasks is refused. They need no capability:
+     a trusted plugin can already write its own data.
+   - **Stored** in Postgres, one row per task in `data_tasks` (migration 0056): its version, state (`pending`,
+     `running`, `done`, `failed` or `paused`), cursor, batches done, processed and total, the failed tries of the batch
+     under way with the last error, and when it started and finished. A done task keeps its row, so the same version
+     never runs twice.
+   - **Queued at start.** The worker, once the migrations are in and the plugins loaded, queues every task the database
+     has not seen and every one whose registered version is higher than the stored one, which starts again from the
+     beginning (`queueDataTasks`; an upsert, so two workers starting at once queue it once). An older image beside a
+     newer one leaves a higher stored version alone.
+   - **A batch per job.** Each batch is a job of core's queue `data-tasks.run` (one at a time per worker), and runs in one
+     transaction with the task's row locked: what it writes and the cursor it reached are kept together or not at all.
+     A worker that dies mid-batch loses only that batch, and the job's next try (or the relay's resend) starts it again
+     from the last cursor. The lock keeps one batch of a task at a time across containers: a copy of the job that finds
+     the row locked, or a container whose image has an older version of the task (a rolling update), hands the job back
+     to the queue for 15 seconds, its try not counted (`QueueHandBack`, the queue port's `release` with a delay), as
+     often as it takes, so a long rolling update never ends with the task failed; a copy for a batch already done is
+     skipped. The next batch is queued in the same
+     transaction, `pauseMs` later (1 second by default, then sent at the relay's next round, within 5 seconds), so a
+     task never keeps real work waiting.
+   - **Stopping** (point 15.3): the batch's `signal` aborts, the batch rolls back whatever it did, and the queue gives the
+     job back without counting the try; it goes on from the same cursor.
+   - **Failing**: a batch that throws, or answers something else than a batch, is tried again with backoff (4 more
+     tries, from 30 seconds), its error and try shown meanwhile; past them the task is `failed` with its last error.
+     A plugin's task waits while the plugin is off, handed back the same way without a try counted, and goes on once
+     it is switched on. Uninstalling a plugin forgets its tasks' rows.
+   - **On Settings** (Background tasks, admins only, `features.manage`, as the features' switches beside it): each
+     task's state, processed of total, and its last error, with Pause (its waiting batch is taken back; a batch running
+     now ends first), Resume, and Retry for a failed one, each audited (`data-tasks.pause`, `data-tasks.resume`,
+     `data-tasks.retry`). A failed task's batch counts as a job that gave up of the required feature `data-tasks`, so it
+     shows among the features that need attention on the Plugins page and raises the `feature-health` alert
+     ([0004](0004-the-code-and-the-api.md) point 20.6), until an admin retries it: Retry marks that job `retried`
+     (`markJobsRetried`), so it no longer counts.
+   - **Before the contract step.** No task is marked as needed by a later release: a contracting release's notes say
+     which tasks must be done first, and the release docs say to check that Settings, Background tasks shows them done
+     before pulling it. Core ships no task yet: the first expanding release brings the first, and core's tests use an
+     example in their fixtures.
 7. **Installed plugins update on their own** (old 0044 point 7). A new plugin version is installed on the instances that
    use it without a new image, in the same waves as SHADE's updates. Installs, updates and removals take effect after a
    restart the admin asks for: every process that started before the request stops gracefully (point 15.3) and the
@@ -821,3 +867,4 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_SERVICES_DOCKER_TEST
   again under its lock, an alert level is raised once a day (points 17.6 and 17.7).
 - 13 November 2026: 0024, 0034, 0041, 0045 and 0048 folded in (points 14 to 18); statuses and paths checked against the
   code.
+- 14 November 2026: background data tasks, the copy step of expand and contract, accepted and built (point 6.1; KA11).

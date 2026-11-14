@@ -89,7 +89,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     // switched on: routes for users (decision 0011); slot-probe,
     // in every place of the admin (decision 0009), and process-probe, with processes on the worker (decision 0010
     // point 16), both switched off: their specs switch them on, so no other screen has them.
-    await installE2ePlugins(db, plugins, { enabled: name => !e2ePluginFolders().length && name !== 'slot-probe' && name !== 'process-probe' })
+    await installE2ePlugins(db, plugins, { enabled: name => !e2ePluginFolders().length && name !== 'slot-probe' && name !== 'process-probe' && name !== 'backfill-probe' })
     await createTeamMember(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',
@@ -108,7 +108,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/test/testing/fixtures/plugins/entry-probe`, `${root}shade/test/testing/fixtures/plugins/user-probe`, `${root}shade/test/testing/fixtures/plugins/lead-probe`, `${root}shade/test/testing/fixtures/plugins/slot-probe`, `${root}shade/test/testing/fixtures/plugins/process-probe`])
+  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/test/testing/fixtures/plugins/entry-probe`, `${root}shade/test/testing/fixtures/plugins/user-probe`, `${root}shade/test/testing/fixtures/plugins/lead-probe`, `${root}shade/test/testing/fixtures/plugins/slot-probe`, `${root}shade/test/testing/fixtures/plugins/process-probe`, `${root}shade/test/testing/fixtures/plugins/backfill-probe`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 
