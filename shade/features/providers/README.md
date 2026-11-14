@@ -11,7 +11,8 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
 
 - **The registry**: `server/registry.ts`, on the kernel's `createRegistry` (a name registered again replaces it). Each
   provider registers itself when its part loads (`registerProviderSetup`:
-  its `name`, whether it is `configured` and `enabled`, and the providers it `dependsOn`): `email`
+  its `name`, whether it is `configured` and `enabled`, the providers it `dependsOn`, and `importSettings`, its own
+  update service for a content export's import, decision 0003 point 11.12): `email`
   (`features/email/server/email.ts`), `payments` (`features/payments/server/payments.ts`) and `user-accounts`, which
   depends on email (`features/users/server/users.ts`).
 - **What others ask**: `providerStatus` (configured, on, ready; an unknown name is none of these), `readyProviders` (the

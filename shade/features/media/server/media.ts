@@ -257,10 +257,10 @@ function checkedSvg(filename: string, data: Uint8Array): { width: number, height
  * kept); no variants (documents are linked, fonts used by the theme, SVGs drawn by the browser at any size, video and
  * audio played as they are), and dimensions and alt text for SVGs only. Same storage keys, audit and hook as images.
  */
-async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<ServiceContext['actor']> }, file: UploadedFile, filename: string, mime: keyof typeof FILE_KINDS = 'application/pdf', size = { width: 0, height: 0 }): Promise<Media> {
+async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<ServiceContext['actor']> }, file: UploadedFile, filename: string, mime: keyof typeof FILE_KINDS = 'application/pdf', size = { width: 0, height: 0 }, kept?: KeptMedia): Promise<Media> {
   const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
-  const id = randomUUID()
-  const now = new Date()
+  const id = kept?.id ?? randomUUID()
+  const now = kept?.createdAt ?? new Date()
   const storageKey = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${id}.${FILE_KINDS[mime]}`
   await ctx.files.put(storageKey, file.data, { contentType: mime })
   let row: MediaRow
@@ -301,6 +301,17 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
  * - Audit `media.upload`. After commit run the `onMediaUpload` hook.
  */
 export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Promise<Media> {
+  return storeUpload(ctx, file)
+}
+
+/** An imported item's own id and time (`importMedia`); an upload gets new ones. */
+interface KeptMedia {
+  id: string
+  createdAt: Date
+}
+
+/** `uploadMedia`, keeping an imported item's id and time when given. */
+async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptMedia): Promise<Media> {
   assertCan(ctx.actor, 'media.upload')
   const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
   const filename = sanitizeFilename(file.filename)
@@ -308,12 +319,12 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   const playable = sniffPlayable(file.data)
   const max = maxUploadBytes(playable ?? '')
   if (file.data.byteLength > max) throw tooLarge(filename, max)
-  if (playable) return uploadDocument(ctx as never, file, filename, playable)
+  if (playable) return uploadDocument(ctx as never, file, filename, playable, undefined, kept)
   // An SVG (any XML) never reaches the image library: it is checked, then kept as it is.
-  if (looksLikeXml(file.data)) return uploadDocument(ctx as never, file, filename, SVG_MIME, checkedSvg(filename, file.data))
+  if (looksLikeXml(file.data)) return uploadDocument(ctx as never, file, filename, SVG_MIME, checkedSvg(filename, file.data), kept)
   const sniffed = await readImageInfo(file.data)
-  if (!sniffed && isPdf(file.data)) return uploadDocument(ctx as never, file, filename)
-  if (!sniffed && isWoff2(file.data)) return uploadDocument(ctx as never, file, filename, 'font/woff2')
+  if (!sniffed && isPdf(file.data)) return uploadDocument(ctx as never, file, filename, undefined, undefined, kept)
+  if (!sniffed && isWoff2(file.data)) return uploadDocument(ctx as never, file, filename, 'font/woff2', undefined, kept)
   if (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime)) {
     throw validation({ key: 'media.errors.unsupportedType', params: { file: filename, types: UPLOAD_TYPES } }, `Unsupported file type for "${filename}": use ${UPLOAD_TYPES}`)
   }
@@ -323,8 +334,8 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   const info = (await readImageInfo(data)) ?? sniffed
   const generated = await createVariants(data, info, IMAGE_VARIANT_WIDTHS)
 
-  const id = randomUUID()
-  const now = new Date()
+  const id = kept?.id ?? randomUUID()
+  const now = kept?.createdAt ?? new Date()
   const folder = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`
   const storageKey = `${folder}/${id}.${EXTENSION[info.mime]}`
   const variants: MediaVariant[] = generated.map(variant => ({
@@ -381,6 +392,31 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   await clearContentTags(ctx, ['media'])
   await ctx.hooks.run(ctx, 'onMediaUpload', { media })
   return media
+}
+
+/**
+ * Loads an item of a content export's media library (decision 0003 point 11.12): its original through every check of an
+ * upload (`uploadMedia`: its type sniffed, an SVG checked, an image's metadata stripped and its variants made again), with
+ * its id, name and time kept, then its alt text in the default language and the others. Returns the item as stored, before its alt text.
+ * - Permission: `media.upload`. VALIDATION when the file is not what the item says (another type), or for what an
+ *   upload refuses.
+ */
+export async function importMedia(ctx: ServiceContext, item: { id: string, filename: string, type: string, createdAt: string, alt: Record<string, string> }, data: Uint8Array, defaultLanguage: string): Promise<Media> {
+  assertCan(ctx.actor, 'media.upload')
+  const id = normalizeUuid(item.id)
+  if (!id) throw validation(INVALID_INPUT, `"${item.id}" is not a media id`)
+  const stored = await storeUpload(ctx, { filename: item.filename, data }, { id, createdAt: new Date(item.createdAt) })
+  if (stored.mime !== item.type) throw validation(INVALID_INPUT, `The file of "${item.filename}" is ${stored.mime}, not ${item.type}`)
+  const alt = Object.entries(item.alt)
+  if (alt.length) {
+    await ctx.db.transaction(async (tx) => {
+      for (const [locale, text] of alt) {
+        if (locale === defaultLanguage) await tx.update(mediaTable).set({ alt: text }).where(eq(mediaTable.id, id))
+        else if (text) await tx.insert(mediaLocales).values({ parentId: id, locale, alt: text })
+      }
+    })
+  }
+  return stored
 }
 
 /**

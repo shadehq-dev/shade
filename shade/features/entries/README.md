@@ -71,6 +71,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   an entry goes to the trash, below).
 - **Audit actions:** `collections.<slug>.create|update|restore|publish|unpublish`, and the trash's (below).
 - **An instance's export** (decision 0003 point 11): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **A content export's import** (decision 0003 point 11.12): `server/import-rows.ts`, `importEntryShell` (pass 1: the row with its id and times, relations empty) and `importEntryContent` (pass 2: the working copy whole, every language, and with drafts the published version and the draft as versions, status and times as exported), in the import's transaction. Each checks the collection's `create` and runs the schema, json checks and reference checks of a save; no audit entry or hook per entry. Tested in `shade/test/features/instance-export/server/import.test.ts`.
 
 ### Tests
 

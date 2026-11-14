@@ -162,6 +162,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   confirmInstanceExport: checks({}, {}),
   startInstanceExport: checks({}, {}, { ip: null }),
   startContentExport: checks(),
+  importContent: checks({ paths: [], size: () => 0, read: async () => new Uint8Array() }),
   listAuditActions: checks(),
   listAutomationActions: checks(),
   listCustomRoles: checks(),
@@ -290,6 +291,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   updateUserAccountSettings: checks(),
   updateWebhookEndpoint: checks(),
   uploadMedia: checks(),
+  importMedia: checks({ id: ID, filename: 'a.png', type: 'image/png', createdAt: '2026-11-14T00:00:00.000Z', alt: {} }, new Uint8Array(), 'nl'),
 
   // The signed-in editor's own account, or what they see filtered by their rights.
   aboutShade: signedIn({ notice: null, thirdParty: null }),

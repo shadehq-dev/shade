@@ -242,7 +242,7 @@ describe('custom roles (decision 0006)', () => {
 
   it('never grant an action that stays with admins, whatever the stored role lists', () => {
     // A role saved before an action became admin-only, or written past the role service, still lists it.
-    const adminOnly: Action[] = ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'plugins.manage']
+    const adminOnly: Action[] = ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'instance.import', 'email.send', 'team.manage', 'tokens.manage', 'audit.read', 'plugins.manage']
     setCustomRoles([{ key: 'old', actions: [...adminOnly, 'media.read'] }])
     const editor: Actor = { ...actor('editor'), customRole: 'old' }
     for (const action of adminOnly) expect(can(editor, action), action).toBe(false)

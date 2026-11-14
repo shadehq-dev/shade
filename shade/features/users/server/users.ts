@@ -47,7 +47,7 @@ export async function assertUserAuthRequest(db: DbOrTx, request: { action: strin
 }
 
 // Users confirm their address by email: accounts need email, and email stays while they are on.
-registerProviderSetup({ name: PROVIDER, enabled: isUserAccountsOn, dependsOn: ['email'] })
+registerProviderSetup({ name: PROVIDER, enabled: isUserAccountsOn, dependsOn: ['email'], importSettings: (ctx, settings) => updateUserAccountSettings(ctx, settings as z.input<typeof UserAccountSettings>) })
 
 /** Whether accounts are on and email is ready. Permission `settings.read`. */
 export async function getUserAccountSettings(ctx: ServiceContext): Promise<UserAccountSettingsView> {

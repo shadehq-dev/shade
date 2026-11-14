@@ -1,8 +1,7 @@
 # 0003 — Postgres holds every record, Redis only work in flight: the queue, backups and exports
 
 **Status: Accepted** (21 October 2026; written 20 October 2026, names revised 21 October 2026). Built, except point
-11.7 (importing an export), point 11's Part 2 (importing from WordPress, points 11.8 to 11.11) and the import of a
-content export (point 11.12). Consolidates the two
+11.7 (importing an instance's export) and point 11's Part 2 (importing from WordPress, points 11.8 to 11.11). Consolidates the two
 stores every instance has and what goes in each: old 0043 (point 7, Postgres the only database), and the places where
 processes shared state: old 0011 and old 0036 (the plugin switch and custom roles re-read), old 0049 (the Site URL),
 old 0034 (the sandbox reload), old 0026 and old 0035 (jobs on the single-runner lock), old 0054 (the alerts job), old
@@ -493,11 +492,24 @@ redirects checked, 10 seconds, 5 MB).
         - The console loads the installed plugins as the API does, without migrating, serving or starting them (an
           untrusted plugin's manifest only, its code refused), and refuses while a plugin cannot be loaded or is
           switched on but not installed: its collections would be missing.
-        - (to be built) `node console/import.mjs --content <file>` loads a content export into an empty instance with
-          the same plugins: the hashes checked against the manifest and the collections' fields against the schema
-          files before anything is written, ids kept, media through the media service again, and the settings, the
-          providers' too, through their own services. It is point 7 for content exports only; point 7 for an instance's
-          export stays to be built.
+        - `node console/import.mjs --content <file>` loads a content export into an empty instance (no entries in
+          any collection, no media) with the same plugins installed: point 7 for content exports only (`importContent`,
+          action `instance.import`, the admin role only, never a custom role's, a token's, a plugin's or MCP's; the
+          console only). Nothing is written until the whole file was checked: every file's size and SHA-256 against
+          the manifest, no file it does not list, the export's plugins installed, each collection's fields equal to its
+          schema file, no media without their original. Then one transaction: the media through the media service
+          (`importMedia`: every upload check, metadata stripped and variants made again, ids, names and times kept),
+          the site's settings, each provider's settings through its own update service (`importSettings` on its
+          registration; the providers' too, Dimitri's choice of 14 November 2026), the wording of core's emails
+          (`updateEmailTemplate`), the entries, and each plugin's
+          settings through `updatePluginSettings`. A setting its own service refuses (user accounts while email lacks
+          its secret) is left as it is and named; secrets are never in the file. The entries keep their ids, status
+          and times, the published version and the draft as two versions (`importEntryShell`, then
+          `importEntryContent`: two passes, since relations are foreign keys and entries point at each other); items
+          of lists get new ids, as every version's items do. Audited `instance.import` as a whole, with no hook per
+          entry; the public paths are worked out after it commits (`followPublicPaths`). Plugins are not switched on:
+          the command names those the export says were on. Media files a failed import stored stay in storage: start
+          again from an emptied instance. Point 7 for an instance's export stays to be built.
 
 12. **Rotating `APP_SECRET`.** (built 14 November 2026) An operator replaces `APP_SECRET` without losing what was sealed
     with it: the new one in `APP_SECRET`, the old one in `APP_SECRET_PREVIOUS`, a restart, `rotate-secrets`, then the
@@ -701,7 +713,8 @@ redirects checked, 10 seconds, 5 MB).
 | A plugin's export writing outside its folder (point 11.4) | Relative paths of plain parts, each once, checked against the first pass | `export.test.ts`: "refuses a path outside the plugin's folder or written twice, and a file that differs the second time" |
 | An export left on a laptop (point 11.6) | Not encrypted by design; the screen and the email say so; the encrypted backup stays the way to keep a copy | none |
 | An erased person coming back through an import (point 11.7) | The import lists erasures made after the export, as restore does | To be built |
-| A changed export file given to the import (point 11.7) | Every file's SHA-256 against the manifest before anything is written; an empty instance only | To be built |
+| A changed export file given to the import (point 11.7) | Every file's SHA-256 against the manifest before anything is written; an empty instance only | For a content export (point 11.12): `shade/test/features/instance-export/server/import.test.ts`, "refuses a file that differs from its manifest, or holds more, before anything is written", "loads into an empty instance only, from the console only, as an admin"; an instance's export: to be built |
+| A content export carrying content that harms (an SVG with script, a disguised file, entries the checks refuse) (point 11.12) | Its media through every check of an upload; every entry through its collection's schema, json checks and reference checks; settings through their own services | `import.test.ts`, "gives the same entries, media and settings…"; the media and entries tests of `uploadMedia` and the save checks |
 | Scripts or event attributes in imported HTML (point 11.10) | Parsed into tree nodes and rich text through allow-lists; `validateTree` refuses `script`, `on*`, `javascript:` and `srcdoc`; no `embed` nodes | `packages/tree/test/validate.test.ts`, `packages/tree/test/validate.rules.test.ts`, `packages/tree/test/urls.test.ts`; the importer's own to be built |
 | A hostile WordPress site answering the REST API (huge or malformed JSON, redirects elsewhere) (point 11.9) | `pluginFetch`'s size cap and redirect checks; each item checked against a schema before it is used | To be built |
 | The application password leaking (point 11.9) | A secret setting sealed with the vault, sent only to the site's origin over https, never in the audit or error log; the admin is told to revoke it after the move | To be built |

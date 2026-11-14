@@ -119,7 +119,7 @@ async function uniqueConflictIn(tx: DbOrTx, model: Model, data: Data, error: unk
 }
 
 /** Inserts a snapshot of `data` (+ child tables) with every language's text, and returns its id. */
-async function insertSnapshot(tx: DbOrTx, model: Model, key: Key, data: Data, translations: Translations, note: string | null, authorId: string | null): Promise<string> {
+export async function insertSnapshot(tx: DbOrTx, model: Model, key: Key, data: Data, translations: Translations, note: string | null, authorId: string | null): Promise<string> {
   const versions = model.versions!
   const [row] = await tx.insert(versions.table)
     .values({ ...toColumns(model.fields, data), parentId: key, versionNote: note, versionAuthorId: authorId } as never)
