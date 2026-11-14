@@ -55,8 +55,16 @@ export function useDashboardModules() {
   ])
   const byId = computed(() => new Map(modules.value.map(module => [module.id, module])))
 
-  /** The built-in layout (no default or own one stored): every module in the default layout, at its default size. */
-  const builtIn = computed<DashboardModule[]>(() => modules.value.filter(module => module.inDefault).map(module => ({ module: module.id, size: module.size })))
+  /**
+   * The built-in layout (no default or own one stored): every module in the default layout, at its default size; the
+   * greeting first, then the small ones, the medium and the wide, so the rows fill up (three small in a row, two medium).
+   */
+  const rank = { small: 0, medium: 1, wide: 2 } as const
+  const builtIn = computed<DashboardModule[]>(() => modules.value
+    .filter(module => module.inDefault)
+    .map((module, index) => ({ module, index }))
+    .sort((a, b) => Number(!a.module.bare) - Number(!b.module.bare) || rank[a.module.size] - rank[b.module.size] || a.index - b.index)
+    .map(({ module }) => ({ module: module.id, size: module.size })))
 
   /** What a layout shows: its modules this editor has, each at a size it allows. */
   const resolve = (layout: readonly DashboardModule[]) => layout.flatMap((entry) => {

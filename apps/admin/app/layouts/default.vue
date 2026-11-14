@@ -141,14 +141,19 @@ const pluginGroups = computed<NavigationMenuItem[]>(() => {
   })
 })
 
+/** One group per name, and a group of one entry as that entry (arrangeSidebarGroups). */
+const arranged = computed(() => arrangeSidebarGroups(visible(collectionLinks.value), pluginGroups.value, () => {
+  open.value = false
+}))
+
 const inbox = computed(() => visible(sidebarEntriesOf('work', 'inbox')))
 const workLinks = computed<NavigationMenuItem[]>(() => {
-  const content = [...visible(collectionLinks.value), ...visible(sidebarEntriesOf('work', 'content'))]
+  const content = [...arranged.value.content, ...visible(sidebarEntriesOf('work', 'content'))]
   return [
     ...visible([dashboard()]),
     ...(inbox.value.length ? [label(t('app.nav.inbox')), ...inbox.value] : []),
     ...(content.length ? [label(t('app.nav.content')), ...content] : []),
-    ...pluginGroups.value
+    ...arranged.value.plugins
   ]
 })
 
