@@ -1,0 +1,26 @@
+{
+  "name": "@shadestack/starter-astro",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "A starting point for an Astro site on SHADE: pages written by hand on the read client, and the visual editor's routes for a site whose pages are made in SHADE.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.11",
+    "@shadestack/astro": "workspace:*",
+    "@shadestack/client": "workspace:*",
+    "@shadestack/interactions": "workspace:*",
+    "@shadestack/render": "workspace:*",
+    "@shadestack/tree": "workspace:*",
+    "astro": "^7.4.6"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}

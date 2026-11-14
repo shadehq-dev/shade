@@ -1,0 +1,32 @@
+{
+  "name": "@shadestack/starter-sveltekit",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
+  "description": "A starting point for a SvelteKit site on SHADE: pages written by hand on the read client, and the visual editor's routes for a site whose pages are made in SHADE.",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "svelte-kit sync && tsc --noEmit"
+  },
+  "dependencies": {
+    "@shadestack/client": "workspace:*",
+    "@shadestack/interactions": "workspace:*",
+    "@shadestack/render": "workspace:*",
+    "@shadestack/sveltekit": "workspace:*",
+    "@shadestack/tree": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^6.0.0",
+    "@sveltejs/kit": "3.1.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@types/node": "^26.6.6",
+    "svelte": "^5.57.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vite": "^8.3.5"
+  }
+}

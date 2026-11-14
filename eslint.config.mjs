@@ -85,7 +85,9 @@ export default createConfigForNuxt({
 }).append(
   {
     ignores: ['apps/admin/**', '**/.astro/**', '**/dist/**', '**/.output/**', '**/node_modules/**',
-      'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**']
+      'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**',
+      // What the starters' frameworks generate and build (starters/).
+      'starters/next/.next/**', 'starters/next/next-env.d.ts', 'starters/nuxt/.nuxt/**', 'starters/sveltekit/.svelte-kit/**', 'starters/sveltekit/build/**']
   },
   {
     plugins: { shade: { rules: { ...pluginNamesPlugin.rules, ...importExtensionsPlugin.rules } } },
@@ -100,6 +102,10 @@ export default createConfigForNuxt({
     files: ['**/*.ts', '**/*.tsx'],
     rules: { 'shade/import-extensions': 'error' }
   },
+  // A SvelteKit route's types are `./$types`, a module SvelteKit generates beside the route, never a file there.
+  { files: ['starters/sveltekit/src/routes/**'], rules: { 'shade/import-extensions': 'off' } },
+  // A Nuxt page is named by its path (`index.vue`, `[...slug].vue`), as Nuxt's own lint config allows.
+  { files: ['starters/nuxt/app/pages/**/*.vue'], rules: { 'vue/multi-word-component-names': 'off' } },
   // Everywhere first; the groups below each repeat it with their own patterns.
   { rules: restrict() },
   {
@@ -157,7 +163,7 @@ export default createConfigForNuxt({
   // client and the shapes it reads (`sdk`, `schema`), never the plugin SDK or the test instance: that is all the
   // frontend kit may depend on once it has its own repository (decision 0020 point 5.4).
   {
-    files: ['packages/**'],
+    files: ['packages/**', 'starters/**'],
     rules: restrict({
       regex: '^(@shadestack/(core(?!/(schema|sdk)$)|plugin-sdk|e2e)($|/.*)|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
       message: 'Sites read content through the sdk over HTTP: of core, only @shadestack/core/sdk and /schema, never the database or the plugin SDK (AGENTS.md, decision 0020 point 5).'

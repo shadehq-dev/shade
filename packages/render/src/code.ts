@@ -1,4 +1,4 @@
-import Prism from 'prismjs'
+import Prism from './prism.ts'
 import 'prismjs/components/prism-typescript.js'
 import 'prismjs/components/prism-json.js'
 import 'prismjs/components/prism-bash.js'

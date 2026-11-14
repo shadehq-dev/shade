@@ -20,6 +20,7 @@
     "test:scripts": "node scripts/test-package.mjs",
     "test:affected": "node scripts/locked.mjs node scripts/test-affected.mjs",
     "test:frameworks": "node scripts/framework-matrix.mjs",
+    "test:starters": "node scripts/locked.mjs node scripts/starters.mjs",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "test:e2e": "node scripts/e2e-build.mjs && pnpm --filter @shadestack/e2e e2e",

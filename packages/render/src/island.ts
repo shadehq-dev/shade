@@ -254,7 +254,9 @@ let pagefind: Promise<Pagefind> | null = null
  */
 export async function searchPagefind(query: string): Promise<SearchResult[]> {
   const address = '/pagefind/pagefind.js'
-  pagefind ??= import(/* @vite-ignore */ address) as Promise<Pagefind>
+  // The site's own file, loaded by the browser: no bundler may resolve it (Vite's comment, and webpack's, which
+  // Turbopack reads too: a Next.js build otherwise stops on a module it can't find).
+  pagefind ??= import(/* @vite-ignore */ /* webpackIgnore: true */ address) as Promise<Pagefind>
   const found = await (await pagefind).search(query)
   const results = await Promise.all((found?.results ?? []).slice(0, SEARCH_RESULTS).map(result => result.data()))
   return results.map(result => ({ title: plainText(result.meta?.title ?? ''), url: result.url, excerpt: plainText(result.excerpt) }))

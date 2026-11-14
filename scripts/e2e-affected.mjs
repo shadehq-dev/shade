@@ -87,8 +87,10 @@ const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'ren
 const NONE = [
   /\.md$/,
   /^docs\//,
+  // The template sites, built by `pnpm test:starters`; no browser test uses them.
+  /^starters\//,
   /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
-  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|release-packages|security-scan|framework-matrix|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected)/,
+  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|release-packages|security-scan|framework-matrix|starters|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected)/,
   /^dependency-audit\.json$/, /^\.github\//, /^LICENSE|^NOTICE|^TRADEMARKS/
 ]
 

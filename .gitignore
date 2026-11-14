@@ -16,6 +16,12 @@ dist
 # Site parts of server packages, fetched by @shadestack/astro before each build (a site's .shade folder).
 .shade/
 
+# The starters' other frameworks (starters/)
+.next
+next-env.d.ts
+.svelte-kit
+starters/sveltekit/build
+
 # Misc
 # Claude Code's local files (launch configurations, permissions, worktrees)
 .claude/
