@@ -31,6 +31,11 @@ const sourceItems = computed(() => [
   ...(['api', 'hook', 'job', 'sandbox', 'site'] as const).map(value => ({ label: t(`errors.sources.${value}`), value }))
 ])
 const sourceLabel = (value: string) => (value.startsWith('plugin:') ? t('errors.sources.plugin', { name: value.slice('plugin:'.length) }) : t(`errors.sources.${value}`))
+/** The filters that are on, each a chip that takes it off (ListFilters); Open is where the screen starts. */
+const activeFilters = computed<{ label: string, clear: () => void }[]>(() => [
+  ...(status.value !== 'open' ? [{ label: `${t('errors.status')}: ${t(`errors.statuses.${status.value}`)}`, clear: () => (status.value = 'open') }] : []),
+  ...(source.value !== 'all' ? [{ label: `${t('errors.source')}: ${sourceLabel(source.value)}`, clear: () => (source.value = 'all') }] : [])
+])
 
 const mayChange = computed(() => can('errors.manage'))
 const changing = ref<string | null>(null)
@@ -153,22 +158,15 @@ onBeforeUnmount(() => clearInterval(timer))
           <p class="text-sm text-muted">
             {{ t('errors.intro') }}
           </p>
-          <div class="flex flex-wrap gap-2">
-            <UInput
-              v-model="search"
-              icon="i-lucide-search"
-              :placeholder="t('errors.search')"
-              :aria-label="t('errors.search')"
-              class="max-w-sm flex-1"
-            />
+          <ListFilters v-model:search="search" :search-placeholder="t('errors.search')" :active="activeFilters">
             <!-- Visible labels: a select's name must hold the value it shows (WCAG 2.5.3). -->
-            <UFormField :label="t('errors.status')" class="flex items-center gap-2">
-              <USelect v-model="status" :items="statusItems" class="w-full sm:w-40" />
+            <UFormField :label="t('errors.status')">
+              <USelect v-model="status" :items="statusItems" class="w-full" />
             </UFormField>
-            <UFormField :label="t('errors.source')" class="flex items-center gap-2">
-              <USelect v-model="source" :items="sourceItems" class="w-full sm:w-48" />
+            <UFormField :label="t('errors.source')">
+              <USelect v-model="source" :items="sourceItems" class="w-full" />
             </UFormField>
-          </div>
+          </ListFilters>
           <ListError v-if="error" :error="error" @retry="refresh()" />
           <template v-else>
             <UTable :data="list.items" :columns="columns" data-testid="error-groups">
