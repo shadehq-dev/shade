@@ -2,7 +2,9 @@ import { expect, test } from '../test.ts'
 
 test('sets up email, and a failed test shows in the log', async ({ page }) => {
   await page.goto('/email')
-  await expect(page.getByText('Not set up', { exact: true })).toBeVisible()
+  // Other specs on the same worker (email-bounces, email-messages) may have set email up already, so this saves its own
+  // settings whatever the screen showed first.
+  await expect(page.getByLabel('Sender name')).toBeVisible()
 
   await page.getByLabel('Sender name').fill('Voorbeeld')
   await page.getByLabel('Sender address').fill('info@voorbeeld.test')
@@ -18,7 +20,7 @@ test('sets up email, and a failed test shows in the log', async ({ page }) => {
   await page.getByLabel('Send a test to').fill('admin@voorbeeld.test')
   await page.getByRole('button', { name: 'Send test' }).click()
   await expect(page.getByText('The test email could not be sent').first()).toBeVisible({ timeout: 30_000 })
-  const row = page.getByRole('row', { name: /SHADE test email/ })
+  const row = page.getByRole('row', { name: /SHADE test email admin@voorbeeld.test/ })
   await expect(row).toContainText('Failed')
   // What went wrong is shown as text, and the source is named.
   await expect(row).toContainText('Test email')
@@ -27,10 +29,10 @@ test('sets up email, and a failed test shows in the log', async ({ page }) => {
   // The log filters by status.
   await page.getByRole('combobox', { name: 'Status' }).click()
   await page.getByRole('option', { name: 'Sent' }).click()
-  await expect(page.getByRole('row', { name: /SHADE test email/ })).toHaveCount(0)
+  await expect(page.getByRole('row', { name: /SHADE test email admin@voorbeeld.test/ })).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Status' }).click()
   await page.getByRole('option', { name: 'Failed' }).click()
-  await expect(page.getByRole('row', { name: /SHADE test email/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /SHADE test email admin@voorbeeld.test/ })).toBeVisible()
 })
 
 test('says the settings could not be loaded instead of "not set up", and loads them again (codebase review F9)', async ({ page }) => {
