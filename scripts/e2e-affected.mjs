@@ -105,7 +105,7 @@ const FULL = [
   [/^apps\/admin\//, 'the admin\'s shell'],
   [/^e2e\/(?!tests\/[^/]+\.spec\.ts$)/, 'the e2e harness'],
   [/^scripts\/test-/, 'the test database, Redis or slot the harness uses'],
-  [/^scripts\/e2e-(build|lock|shard)\./, 'the harness\'s build, lock or shards'],
+  [/^scripts\/(e2e-(build|lock|shard)|locked)\./, 'the harness\'s build, lock or shards'],
   [/(^|\/)package\.json$|^pnpm-(lock|workspace)\.yaml$|^tsconfig[^/]*\.json$|^vitest\.config\.ts$|^eslint\.config\.mjs$/, 'dependencies or build configuration'],
   [/^deploy\/|^docker-compose\.yml$|Dockerfile$/, 'the images or the deploy files']
 ]
