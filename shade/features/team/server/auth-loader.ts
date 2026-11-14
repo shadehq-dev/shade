@@ -1,5 +1,5 @@
 import type { AuthRefusal, TeamAuth } from './auth.ts'
-import type { TeamAuthOptions } from './auth-common.ts'
+import type { TeamAuthKeys, TeamAuthOptions } from './auth-common.ts'
 
 /*
  * The team's Better Auth (auth.ts), loaded when an instance is first made: Better Auth and its passkey plugin take about
@@ -30,4 +30,12 @@ export function isAuthRefusal(error: unknown): error is AuthRefusal {
 /** Runs `verify` (Better Auth's passkey verification) as a confirmation for `userId`: true when it confirmed them. */
 export async function confirmWithPasskey(userId: string, verify: () => Promise<unknown>): Promise<boolean> {
   return (await load()).confirmWithPasskey(userId, verify)
+}
+
+/**
+ * A two-factor value Better Auth encrypted, encrypted again with APP_SECRET (decision 0003 point 12; auth.ts): as it is
+ * when it already is. Throws when no key opens it.
+ */
+export async function reencryptTwoFactorValue(value: string, keys: TeamAuthKeys): Promise<string> {
+  return (await load()).reencryptTwoFactorValue(value, keys)
 }

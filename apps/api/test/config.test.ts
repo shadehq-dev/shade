@@ -176,3 +176,21 @@ describe('usage limits (decision 0002 point 17)', () => {
     }
   })
 })
+
+describe('rotating APP_SECRET (decision 0003 point 12)', () => {
+  const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
+
+  it('reads the previous secrets, newest first, for reading only; none by default', () => {
+    expect(loadConfig({ ...BASE, ...redis }).APP_SECRET_PREVIOUS).toEqual([])
+    expect(loadConfig({ ...BASE, ...redis, APP_SECRET_PREVIOUS: '' }).APP_SECRET_PREVIOUS).toEqual([])
+    expect(loadConfig({ ...BASE, ...redis, APP_SECRET_PREVIOUS: ` ${'y'.repeat(32)} , ${'z'.repeat(40)}` }).APP_SECRET_PREVIOUS).toEqual(['y'.repeat(32), 'z'.repeat(40)])
+  })
+
+  it('refuses a previous secret that is too short or is APP_SECRET itself, without repeating it', () => {
+    for (const value of ['short', `${'y'.repeat(32)},short`, 'x'.repeat(32)]) {
+      const said = refusal({ ...BASE, ...redis, APP_SECRET_PREVIOUS: value }).join('\n')
+      expect(said, value).toContain('APP_SECRET_PREVIOUS')
+      expect(said).not.toContain(value)
+    }
+  })
+})

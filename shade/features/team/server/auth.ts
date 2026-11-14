@@ -3,6 +3,7 @@ import { passkey } from '@better-auth/passkey'
 import { betterAuth, type Auth, type BetterAuthOptions, type BetterAuthPlugin } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { symmetricDecrypt, symmetricEncrypt, type SecretConfig } from 'better-auth/crypto'
 import { twoFactor } from 'better-auth/plugins'
 import { eq, sql } from 'drizzle-orm'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -12,7 +13,7 @@ import { endPasskeyAddition } from './passkey-addition.ts'
 import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications } from './team.sql.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
-import { SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthOptions } from './auth-common.ts'
+import { SESSION_TTL_SECONDS, SESSION_UPDATE_AGE_SECONDS, teamAuthSecrets, TRUST_BROWSER_SECONDS, TWO_FACTOR_PENDING_SECONDS, type TeamAuthKeys, type TeamAuthOptions } from './auth-common.ts'
 
 /**
  * A passkey assertion checked to confirm who is already signed in (`confirmIdentity`, the plugin approval flow of
@@ -95,11 +96,14 @@ export function teamBetterAuth(options: TeamAuthOptions): Auth<TeamAuthConfig> {
     await audit(userId, 'team.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
   }
 
+  // APP_SECRET signs the session cookie; it and APP_SECRET_PREVIOUS open two-factor secrets (decision 0003 point 12).
+  const { secrets, legacy } = teamAuthSecrets({ current: options.secret, previous: options.previousSecrets ?? [] })
   return betterAuth<TeamAuthConfig>({
     appName: 'SHADE',
     baseURL: options.baseURL,
     basePath: '/api/auth',
-    secret: options.secret,
+    secrets,
+    secret: legacy,
     telemetry: { enabled: false },
     database: drizzleAdapter(db, {
       provider: 'pg',
@@ -224,3 +228,33 @@ export type TeamAuth = ReturnType<typeof teamBetterAuth>
  */
 export type AuthRefusal = APIError
 export const isAuthRefusal = (error: unknown): error is AuthRefusal => error instanceof APIError
+
+/** Better Auth's secret configuration for `keys`, as the team's Better Auth builds it from its `secrets`. */
+export function secretConfig(keys: TeamAuthKeys): SecretConfig {
+  const { secrets, legacy } = teamAuthSecrets(keys)
+  return { keys: new Map(secrets.map(secret => [secret.version, secret.value])), currentVersion: secrets[0]!.version, legacySecret: legacy }
+}
+
+/**
+ * A two-factor value (secret or backup codes) encrypted again with APP_SECRET (decision 0003 point 12): as it is when
+ * it already is; one with a version opened by its secret, a bare one (from before versions) by any of them.
+ */
+export async function reencryptTwoFactorValue(value: string, keys: TeamAuthKeys): Promise<string> {
+  const config = secretConfig(keys)
+  if (value.startsWith(`$ba$${config.currentVersion}$`)) return value
+  let plain: string | undefined
+  if (value.startsWith('$ba$')) {
+    plain = await symmetricDecrypt({ key: config, data: value })
+  } else {
+    for (const secret of [keys.current, ...keys.previous]) {
+      try {
+        plain = await symmetricDecrypt({ key: secret, data: value })
+        break
+      } catch {
+        // Not this secret: the next one.
+      }
+    }
+    if (plain === undefined) throw new Error('No APP_SECRET opens this two-factor value')
+  }
+  return symmetricEncrypt({ key: config, data: plain })
+}

@@ -11,3 +11,6 @@ export { activeAdmins, apiTokenPrefixes, teamMemberNames, teamMembersOf, type Te
 export { exportedTeamMembers, type ExportedTeamMember } from './export.ts'
 // Plugin roles: a removed plugin's roles go, their members deactivated.
 export { customRolesChanged, removePluginRoles } from './roles.ts'
+// Rotating APP_SECRET (decision 0003 point 12): two-factor secrets counted and encrypted again.
+export { countOldTwoFactorSecrets, resealTwoFactorSecrets } from './secrets-rotation.ts'
+export type { TeamAuthKeys } from './auth-common.ts'

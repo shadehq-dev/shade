@@ -15,6 +15,7 @@
     "create-member": "node --env-file-if-exists=../../.env src/console/create-member.ts",
     "create-token": "node --env-file-if-exists=../../.env src/console/create-token.ts",
     "settings": "node --env-file-if-exists=../../.env src/console/settings.ts",
+    "rotate-secrets": "node --env-file-if-exists=../../.env src/console/rotate-secrets.ts",
     "env:new": "node src/console/new-env-file.ts",
     "openapi:export": "node src/console/openapi.ts",
     "collections:generate": "node src/console/generate-collections.ts",

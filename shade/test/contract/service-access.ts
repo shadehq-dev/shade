@@ -56,6 +56,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   backupDownloadPasskeyOptions: checks({}),
   confirmBackupDownload: checks({}, null, 'backup-x', {}),
   listDownloadableBackups: checks(null),
+  rotateSecrets: checks({ keys: { current: 'x'.repeat(32), previous: [] }, plugins: [] }),
+  secretsRotationStatus: checks({ current: 'x'.repeat(32), previous: [] }),
   startBackupDownload: checks({}, null, 'backup-x', {}, { ip: null }),
   getBackupOverview: checks({ enabled: true, rehearsalEnabled: false, defaults: { cron: '0 3 * * *', keep: { daily: 7, weekly: 4, monthly: 6 } } }),
   getBackupStatus: checks(true),

@@ -111,6 +111,7 @@ export {
   type HealthCheckHost
 } from '../features/plugin-manager/server/health.ts'
 export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/plugin-manager/server/feature-health.ts'
+export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/plugin-manager/server/outside-services.ts'
 export type { FeatureHealth, HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health.ts'

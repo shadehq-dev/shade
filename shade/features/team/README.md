@@ -98,6 +98,12 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   so core's rules hold: an MCP token for an AI account only, an automation token with the member's own actions. The token
   is shown once, so it goes only where it is sent: a new file readable by its owner (`--out`, never over a file) or stdout
   (`--stdout`). Both commands act through `consoleContext` (`apps/api/src/console/context.ts`), audited via `cli`.
+- **Rotating `APP_SECRET`** (decision 0003 point 12): the team's Better Auth gets versioned secrets
+  (`teamAuthSecrets` in `server/auth-common.ts`: `APP_SECRET` and `APP_SECRET_PREVIOUS`, each under its key id as a
+  number), so two-factor secrets and backup codes encrypted with a previous secret still open; sessions are signed with
+  `APP_SECRET` alone, so a new one signs everyone out. `server/secrets-rotation.ts`: `countOldTwoFactorSecrets` and
+  `resealTwoFactorSecrets` (batches, a row written only if unchanged), the encryption itself `reencryptTwoFactorValue`
+  in `auth.ts` (loaded on first use). Tested in `shade/test/features/team/server/secrets-rotation.test.ts` (Postgres).
 - **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests

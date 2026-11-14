@@ -57,6 +57,12 @@ and the image had no `pg_dump`. A backup nobody has restored is a hope. And only
 out: the admins of a hosted instance had neither the console nor the bucket's keys, while a copy of their own is what a
 client wants before a big change, for their records, or when they leave.
 
+Rotating `APP_SECRET` (point 12). `APP_SECRET` seals the secrets SHADE stores (`shade/kernel/vault.ts`: AES-256-GCM
+under a key derived per purpose with HKDF), signs sessions, preview tokens and keyed hashes, and encrypts the team's
+two-factor secrets through Better Auth. A changed `APP_SECRET` made every stored secret unreadable ("they have to be
+entered again"), and trusted plugins seal values in their own tables too (the planned fleet plugin's status tokens). A
+leaked secret could not be replaced without losing them.
+
 Exports (point 11). A client who leaves gets "a dump of their database" ([0001](0001-what-shade-is.md) point 7). Since
 points 9 and 10 that is an encrypted backup, opened only with `SHADE_BACKUP_KEY` and only by SHADE's restore command. It
 brings an instance back; it does not let a client, a spreadsheet or another system read their content. Before point 11
@@ -312,8 +318,9 @@ redirects checked, 10 seconds, 5 MB).
       the newest backup that opens, each part checked against the manifest while it is written and still encrypted,
       with a `README.md` on restoring it; a folder that is not empty is refused, and a failed copy removes what it
       wrote. It prints where the key is and says to hand `SHADE_BACKUP_KEY` and `APP_SECRET` over apart from the
-      folder, printing them only with `--show-secrets`. A client's admins can also download any good backup themselves
-      (point 10); the operator still hands over the key.
+      folder, printing them only with `--show-secrets` (and `APP_SECRET_PREVIOUS` when it is set, for backups taken
+      before the last rotation, point 12.2). A client's admins can also download any good backup themselves (point
+      10); the operator still hands over the key.
 
    The image carries `postgresql-client-18` (build argument `POSTGRES_CLIENT_MAJOR`) from PostgreSQL's own apt
    repository, its key checked against the published fingerprint. The deploy template connects SHADE as the role
@@ -465,6 +472,80 @@ redirects checked, 10 seconds, 5 MB).
         collection rights apply. A table maps WordPress ids to entries, so a second run updates instead of duplicating.
         Action `wordpress-import.run`, admin only by default, audited per run.
 
+12. **Rotating `APP_SECRET`.** (built 14 November 2026) An operator replaces `APP_SECRET` without losing what was sealed
+    with it: the new one in `APP_SECRET`, the old one in `APP_SECRET_PREVIOUS`, a restart, `rotate-secrets`, then the
+    old one removed. The operations guide has the steps (shade-docs `content/2.run/`, "Rotating APP_SECRET").
+    1. **Keys.** `APP_SECRET` is the current key; `APP_SECRET_PREVIOUS` holds the earlier ones, newest first,
+       comma-separated, each at least 32 characters and never `APP_SECRET` itself (refused at start, without repeating
+       them). They only open and verify; nothing is sealed or signed with them. Each secret has a key id, 8 hex
+       characters of HKDF-SHA-256 over it for the purpose `shade:key-id` alone (`secretKeyId`), which names it and
+       reveals nothing of it. A value is sealed as `v2.<key id>.<iv>.<tag>.<data>`, and the vault opens it with the key
+       its id names. A `v1` value (`v1.<iv>.<tag>.<data>`, sealed before key ids) still opens: the vault tries its keys
+       in order, current first. That is acceptable because GCM authenticates, so a wrong key fails rather than giving
+       wrong text, and there are one to a few keys; `rotate-secrets` turns every `v1` value into `v2`. The vault
+       (`ctx.vault`) gains `keyId`, `isCurrent(value)` (from the prefix, without opening it), `reseal(value)` (the
+       value sealed with the current key, the same string when it already is) and `hashMatches(value, hash)` (a keyed
+       hash checked, in constant time, against the current and the previous keys).
+    2. **What depends on `APP_SECRET`, and what a rotation does to each:**
+       - **Sealed with the vault** (`plugins.secrets`, untrusted plugins' too; `provider_settings.secrets`: SMTP
+         passwords, payment and other providers' keys; `webhook_endpoints.secret_sealed`): opened with the previous
+         key until `rotate-secrets` seals them again. Webhook receivers notice nothing: the signing secret is the same.
+       - **Trusted plugins' own sealed values** (`ctx.vault.seal` in their tables): the same, sealed again by their
+         `onSecretsRotated` (point 12.3).
+       - **The team's two-factor secrets and backup codes** (`auth_two_factors`, Better Auth's encryption): the team's
+         Better Auth gets versioned secrets (`secrets`, each secret's version its key id as a number, current first;
+         `teamAuthSecrets`), so a value names the secret that encrypted it and codes keep working during the rotation.
+         Values from before versions (bare hex) open with the oldest secret given; `rotate-secrets` encrypts all of
+         them again with `APP_SECRET`.
+       - **Sessions** of the team and of users, the "trust this browser" and pending two-factor cookies: Better Auth
+         signs its cookies with the current secret alone, so **everyone signs in again once**. Chosen as the simpler
+         way (keeping old sessions would mean replacing Better Auth's cookie handling) and documented.
+       - **Users' confirmation links** (a JWT signed with the users' key, derived from `APP_SECRET`): one sent in the
+         hour before the change no longer works; the user asks for a new one. Password reset links are random tokens
+         in the database and keep working.
+       - **Preview tokens** (`shade:preview-tokens`): read with the previous keys too, so a preview open during the
+         change works for its 10 minutes.
+       - **Keyed hashes** (`vault.hash`): the appointments plugin's cancel and confirm links check with `hashMatches`,
+         so links in emails already sent keep working while the old key is in `APP_SECRET_PREVIOUS`. Stored IP hashes
+         (sign-ins, form submissions, downloads, exports, orders and bookings) and the analytics plugin's daily visitor
+         hash are one-way and stay as they are: the same address hashes differently before and after, and a returning
+         visitor counts twice on the day of the change.
+       - **The client key of rate limits** (`shade:client-key`): counters start over once.
+       - **Not affected**: API and service tokens and approval tickets (SHA-256 without a key), backups
+         (`SHADE_BACKUP_KEY`, point 9.3). A backup taken before the change holds values sealed with the old key: it is
+         restored with the old secret in `APP_SECRET_PREVIOUS`, then `rotate-secrets`. So the old secret is kept, apart
+         from the backups as `APP_SECRET` is, for as long as such backups are (6 months by default, point 9.4).
+         `restore.mjs handover --show-secrets` prints `APP_SECRET_PREVIOUS` too when it is set, with a line saying so
+         (point 9.9).
+       - **A plugin's uninstall backup** (`plugin_backups`, [0007](0007-trusted-and-untrusted-plugins.md) point 8) is
+         not sealed again: it holds the plugin's tables as JSON, so values the plugin sealed there keep the
+         key they had. A known limit: restoring one taken before a rotation needs the old secret in
+         `APP_SECRET_PREVIOUS`, then `rotate-secrets`.
+    3. **`rotate-secrets`** (`apps/api/src/console/rotate-secrets.ts`, `node console/rotate-secrets.mjs
+       [--batch-size <n>]`, `rotateSecrets` in `features/plugin-manager/server/secrets-rotation.ts`): seals core's
+       stores again in batches (100 rows by default) by key, writing a row only if it still holds what was read (a row
+       saved meanwhile is skipped: what was saved is current already, and a second run takes the rest), then runs each
+       trusted plugin's `onSecretsRotated(ctx)` as the plugin, whether it is on or off. A value no key opens is left
+       and counted (it has to be entered again); a plugin that throws is reported and the others still run. It is
+       idempotent: a second run seals nothing again. It acts as the system (`system: rotate-secrets`), audited as
+       `secrets.rotate` with the counts, and can run while the instance serves. A run that leaves nothing records the
+       key id it finished with in core's own state (`provider_settings`, row `secrets-rotation`). Exit code 0 when
+       everything is sealed with `APP_SECRET`, 2 when something is left (keep `APP_SECRET_PREVIOUS`), 1 when refused or failed. It loads the
+       trusted plugins without migrating, so it is built with the server and shares its modules.
+    4. **Plugins re-seal through a hook.** The manifest part `onSecretsRotated(ctx)` (trusted plugins; SDK contract,
+       release note) seals again what a plugin keeps in its own tables, with `ctx.vault.isCurrent` and
+       `ctx.vault.reseal`, and resolves to how many it sealed. Previous keys alone would keep those values readable,
+       but the old key could then never go; core cannot find them itself, since it never knows a plugin's tables
+       ([0007](0007-trusted-and-untrusted-plugins.md) point 3).
+    5. **Status.** `GET /api/health/secrets` (`errors.read`, as the backups' status) answers how many previous secrets
+       are set, how many of core's stored values are not yet sealed with `APP_SECRET`, and whether `rotate-secrets`
+       has finished with the current key (`finished`: its last run that left nothing was with it). Plugins' own tables
+       are not counted, so `finished` is what covers them. Settings shows a warning while `APP_SECRET_PREVIOUS` is set,
+       until it is removed: the count while there is one, else, until `rotate-secrets` has finished, that it is still
+       to run, else that the old secret can go.
+    6. **No background job.** The values are few (settings, providers, addresses, team members): the console command
+       is enough.
+
 ## Rejected alternatives
 - **Redis optional.** Every plugin and capability using it would need a Postgres fallback, tested both ways. Requiring
   it costs one small container per instance.
@@ -537,6 +618,12 @@ redirects checked, 10 seconds, 5 MB).
   [0007](0007-trusted-and-untrusted-plugins.md) point 3 forbids.
 - **Keeping WordPress HTML as an `embed` or as HTML in rich text** (point 11.10): it brings scripts, inline styles and
   broken markup past every check; parsing into nodes keeps the gate in one place.
+- **Trying every key for every value** (point 12.1): a key id says which key sealed a value, so nothing is tried in
+  vain and the status counts what is left without opening anything. Kept only for `v1` values.
+- **Keeping sessions through a rotation** (point 12.2): Better Auth verifies its signed cookies with one secret; keeping
+  them would mean handling its cookies ourselves, for a step taken rarely. Everyone signs in again instead.
+- **A manifest part listing a plugin's sealed columns** (point 12.4): core would read and write a plugin's tables by
+  name, for columns of any shape (a value, a map, JSON); the hook keeps that in the plugin.
 - **The WXR file first** (point 11.9): it needs no credential, but reading it needs an XML parser, a new dependency, and
   parsing XML safely (external entities, entity bombs) is a risk of its own. Kept for later, for sites without the REST
   API.
@@ -593,6 +680,8 @@ redirects checked, 10 seconds, 5 MB).
 | SSRF through media URLs (point 11.9) | Only the origin of the site setting, through `pluginFetch`: public addresses, pinned, redirects checked hop by hop | `shade/test/kernel/outbound.test.ts`, `shade/test/features/plugin-manager/server/network.test.ts` |
 | A harmful media file (SVG with script, a disguised type) (point 11.10) | `uploadMedia` sniffs the type, checks SVG and applies the size limits | `shade/test/features/media/server/media.test.ts`, `shade/test/features/media/server/svg.test.ts`, `shade/test/features/media/server/sniff.test.ts` |
 | Imported redirects sending visitors elsewhere (point 11.10) | Redirects made only from old permalinks to paths on the site | To be built |
+| A replaced `APP_SECRET` still opening what is stored, because old values are never sealed again (point 12) | `rotate-secrets` seals everything again with the current key, plugins' own values through `onSecretsRotated`; Settings warns while `APP_SECRET_PREVIOUS` is set | `shade/test/features/plugin-manager/server/secrets-rotation.test.ts`: "seals core's stores and the plugins' own values again, once, and audits it as the system"; `shade/test/features/team/server/secrets-rotation.test.ts`: "keeps asking for and accepting the code with the old secret in APP_SECRET_PREVIOUS, until it is sealed again"; `e2e/tests/health.spec.ts`: "warns on Settings while APP_SECRET_PREVIOUS is set, with what is left to seal again" |
+| A value opened with the wrong key during a rotation | Each `v2` value names its key; GCM refuses any other; a value no key opens is left and counted, never replaced | `shade/test/kernel/vault.test.ts`: "opens what a previous key sealed, v2 by its key id and v1 by trying the keys in order", "seals again with the current key only what an older key sealed, and says which are current without opening them" |
 
 ## Consequences
 - Every instance runs one more container; the budget in [0002](0002-an-instance-anywhere-docker-runs.md) has it. The
@@ -621,8 +710,12 @@ redirects checked, 10 seconds, 5 MB).
   official plugin, the `import` half of the manifest part `export`, a console command and a server entry in the website
   plugin. No new dependency: the tar writer is SHADE's own and the REST API answers JSON; reading WXR files later needs
   an XML parser, asked for then.
+- `APP_SECRET` can be replaced (point 12): one more variable (`APP_SECRET_PREVIOUS`), one more console command
+  (`rotate-secrets`), a manifest part (`onSecretsRotated`) and four methods on the vault. Replacing it signs everyone out
+  once, and the old secret is kept as long as backups taken before the change are. No new dependency.
 
 ## Revisit when
+- Better Auth verifies signed cookies with more than one secret: then sessions could survive a rotation (point 12.2).
 - A plugin needs data outside Postgres: then a data source ([0005](0005-collections-fields-languages-and-media.md)), not
   a second database.
 - Redis's memory shows in the small-server budget.
@@ -672,3 +765,5 @@ redirects checked, 10 seconds, 5 MB).
 - 13 November 2026: 0026, 0035, 0040 and 0044 folded in (points 8 to 11); statuses and paths checked against the code.
 - 14 November 2026: the plugins' cache built on the cache port, cleared by content events through tag versions, with
   the `cache` capability (point 3).
+- 14 November 2026: rotating `APP_SECRET` accepted and built (point 12): previous secrets for reading, key ids in sealed
+  values, `rotate-secrets` with the plugins' `onSecretsRotated`, and the status on Settings.

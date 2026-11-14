@@ -343,6 +343,8 @@ async function reloadCard(card: Card) {
       </DefineSite>
 
       <AdminPage width="narrow">
+        <!-- While APP_SECRET is rotated: what is left to seal again (decision 0003 point 12); admins only. -->
+        <SecretsRotationAlert v-if="can('errors.read')" class="mb-6" />
         <ReuseSite />
       </AdminPage>
     </template>
