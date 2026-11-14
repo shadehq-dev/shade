@@ -4,20 +4,24 @@
  * the built API (`pnpm --filter @shadestack/api build`). Started by Playwright's `webServer` (playwright.config.ts),
  * which passes the test admin's credentials in E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD.
  *
- * The database is `<E2E_DATABASE_URL's database>_e2e` on the same server, dropped and recreated on every run.
+ * The database is `<E2E_DATABASE_URL's database>_e2e` on the same server, replaced on every run by a copy of the slot's
+ * migrated template (kernel/db/testing.ts, shared with the unit tests): only the first server after a change of the
+ * migrations migrates. The seed below is made per server: it holds this run's admin password and plugin signing key.
  */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createTeamMember, log, trace, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
-import { createDb, runMigrations } from '@shadestack/core/db'
+import { createDb } from '@shadestack/core/db'
+import { copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { startFakeHost } from './fake-host.ts'
 import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys.ts'
 import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins.ts'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
+import { testSlot } from '../scripts/test-slot.mjs'
 import { e2eDatabaseName, e2ePort, e2eRedisPrefix } from './servers.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -44,18 +48,9 @@ function required(name: string): string {
   return value
 }
 
+/** This server's database, a fresh copy of the migrated template. */
 async function prepareDatabase(serverUrl: string): Promise<string> {
-  const url = new URL(serverUrl)
-  const name = e2eDatabaseName(url.pathname.slice(1), index)
-  const server = createDb(serverUrl, { max: 1 })
-  try {
-    await server.$client.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
-    await server.$client.unsafe(`CREATE DATABASE "${name}"`)
-  } finally {
-    await server.$client.end()
-  }
-  url.pathname = `/${name}`
-  return url.toString()
+  return copyOfTemplate(serverUrl, e2eDatabaseName(new URL(serverUrl).pathname.slice(1), index), testSlot())
 }
 
 async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise<void> {
@@ -78,7 +73,6 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     trace
   }
   try {
-    await runMigrations(db, `${root}shade/kernel/db/migrations`)
     // A trusted plugin's server package (decision 0007), switched on: the API loads it at start, from the
     // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
@@ -109,7 +103,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
 
 async function main(): Promise<void> {
   if (!existsSync(serverEntry)) {
-    throw new Error('The API is not built: run `pnpm --filter @shadestack/admin build && pnpm --filter @shadestack/api build` first (pnpm test:e2e does)')
+    throw new Error('The API is not built: run `node scripts/e2e-build.mjs` in SHADE first (pnpm test:e2e does)')
   }
   const databaseUrl = await prepareDatabase(
     testServer()
@@ -144,7 +138,7 @@ async function main(): Promise<void> {
       APP_SECRET: randomBytes(48).toString('base64'),
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: uploads,
-      // Core migrations already ran in seed(); this applies the plugins' own migrations on start.
+      // Core's migrations are in the template the database was copied from; this applies the plugins' own on start.
       MIGRATE_ON_START: 'true',
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
       SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, trustedKey].filter(Boolean).join(','),

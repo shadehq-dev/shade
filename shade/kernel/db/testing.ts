@@ -25,7 +25,8 @@ import { runMigrations } from './migrate.ts'
  *
  * Fast enough to make one per test: the migrations run once, into a template database named after them
  * (`shade_test_template_<hash>`), and every test database is a copy of it (Postgres copies files, about ten times
- * faster than migrating). Changing a migration makes a new template; older templates are dropped.
+ * faster than migrating). Changing a migration makes a new template; older templates are dropped. The browser tests'
+ * servers start from a copy of the same template (`copyOfTemplate`).
  */
 export const TEST_DATABASE_URL = process.env.SHADE_TEST_DATABASE_URL
 
@@ -39,67 +40,100 @@ const migrationsFolder = fileURLToPath(new URL('./migrations', import.meta.url))
 // Per test slot (SHADE_TEST_SLOT, set by vitest.config.ts from scripts/test-slot.mjs): a checkout replaces only its own
 // old templates, never one another checkout is copying from.
 const SLOT = Number(process.env.SHADE_TEST_SLOT || 0)
-const TEMPLATE_PREFIX = `shade_test_template_${SLOT ? `s${SLOT}_` : ''}`
-const OWN_TEMPLATE = new RegExp(`^${TEMPLATE_PREFIX}[0-9a-f]{16}$`)
 /** Serialises template creation across test processes (any constant both sides agree on). */
 const TEMPLATE_LOCK = 48_210_731
 
-/** The template's name: a hash of every migration file and the journal, so it follows the migrations. */
-function templateName(): string {
+/** What a slot's templates are called before their hash: `shade_test_template_` in slot 0, `shade_test_template_s3_` in 3. */
+export const templatePrefix = (slot: number): string => `shade_test_template_${slot ? `s${slot}_` : ''}`
+
+/**
+ * The template's name: `prefix` and a hash of every migration file and the journal in `folder`, so it follows the
+ * migrations: a changed or added migration, or a changed journal, makes another name, so a new template.
+ */
+export function templateName(prefix = templatePrefix(SLOT), folder = migrationsFolder): string {
   const hash = createHash('sha256')
-  const files = [join('meta', '_journal.json'), ...readdirSync(migrationsFolder).filter(file => file.endsWith('.sql')).sort()]
-  for (const file of files) hash.update(file).update(readFileSync(join(migrationsFolder, file)))
-  return `${TEMPLATE_PREFIX}${hash.digest('hex').slice(0, 16)}`
+  const files = [join('meta', '_journal.json'), ...readdirSync(folder).filter(file => file.endsWith('.sql')).sort()]
+  for (const file of files) hash.update(file).update(readFileSync(join(folder, file)))
+  return `${prefix}${hash.digest('hex').slice(0, 16)}`
 }
 
-const databaseUrl = (name: string) => {
-  const url = new URL(TEST_DATABASE_URL!)
+const databaseUrl = (server: string, name: string) => {
+  const url = new URL(server)
   url.pathname = `/${name}`
   return url.toString()
 }
 
-let template: Promise<string> | undefined
+/** The templates this process made or found, by server and name. */
+const templates = new Map<string, Promise<string>>()
 
-/** The migrated template, made once per server and migrations (other processes wait on the lock), then reused. */
-function migratedTemplate(): Promise<string> {
-  template ??= (async () => {
-    const name = templateName()
-    const admin = postgres(TEST_DATABASE_URL!, { max: 1, onnotice: () => {} })
-    try {
-      await admin`select pg_advisory_lock(${TEMPLATE_LOCK})`
-      try {
-        const [exists] = await admin`select 1 from pg_database where datname = ${name}`
-        if (!exists) {
-          for (const old of await admin`select datname from pg_database where datname like ${`${TEMPLATE_PREFIX}%`}`) {
-            if (!OWN_TEMPLATE.test(old.datname as string)) continue
-            await admin.unsafe(`DROP DATABASE IF EXISTS ${old.datname as string} WITH (FORCE)`)
-          }
-          // Migrated under another name first, so no copy is ever made of a half-migrated template.
-          const building = `${name}_building`
-          await admin.unsafe(`DROP DATABASE IF EXISTS ${building} WITH (FORCE)`)
-          await admin.unsafe(`CREATE DATABASE ${building}`)
-          const db = createDb(databaseUrl(building), { max: 1 })
-          try {
-            await runMigrations(db, migrationsFolder)
-          } finally {
-            await db.$client.end()
-          }
-          await admin.unsafe(`ALTER DATABASE ${building} RENAME TO ${name}`)
-        }
-      } finally {
-        await admin`select pg_advisory_unlock(${TEMPLATE_LOCK})`
-      }
-      return name
-    } finally {
-      await admin.end()
-    }
-  })()
+/**
+ * The migrated template on `server`, made once per server and migrations (other processes wait on the lock), then
+ * reused; returns its name. A slot's unit tests and browser tests' servers share it.
+ */
+function migratedTemplate(server: string, prefix: string): Promise<string> {
+  const name = templateName(prefix)
+  const key = `${server} ${name}`
+  let template = templates.get(key)
+  if (!template) {
+    template = makeTemplate(server, name, prefix)
+    templates.set(key, template)
+  }
   return template
+}
+
+async function makeTemplate(server: string, name: string, prefix: string): Promise<string> {
+  const own = new RegExp(`^${prefix}[0-9a-f]{16}$`)
+  const admin = postgres(server, { max: 1, onnotice: () => {} })
+  try {
+    await admin`select pg_advisory_lock(${TEMPLATE_LOCK})`
+    try {
+      const [exists] = await admin`select 1 from pg_database where datname = ${name}`
+      if (!exists) {
+        for (const old of await admin`select datname from pg_database where datname like ${`${prefix}%`}`) {
+          if (!own.test(old.datname as string)) continue
+          await admin.unsafe(`DROP DATABASE IF EXISTS ${old.datname as string} WITH (FORCE)`)
+        }
+        // Migrated under another name first, so no copy is ever made of a half-migrated template.
+        const building = `${name}_building`
+        await admin.unsafe(`DROP DATABASE IF EXISTS ${building} WITH (FORCE)`)
+        await admin.unsafe(`CREATE DATABASE ${building}`)
+        const db = createDb(databaseUrl(server, building), { max: 1 })
+        try {
+          await runMigrations(db, migrationsFolder)
+        } finally {
+          await db.$client.end()
+        }
+        await admin.unsafe(`ALTER DATABASE ${building} RENAME TO ${name}`)
+      }
+    } finally {
+      await admin`select pg_advisory_unlock(${TEMPLATE_LOCK})`
+    }
+    return name
+  } finally {
+    await admin.end()
+  }
+}
+
+/**
+ * Database `name` on `server` as a fresh copy of slot `slot`'s migrated template (made first when needed), replacing a
+ * database of that name; returns its address. The browser tests' servers start from it instead of migrating
+ * (e2e/server.ts, e2e/site-server.ts), so only the first server after a change of the migrations migrates.
+ */
+export async function copyOfTemplate(server: string, name: string, slot: number): Promise<string> {
+  const source = await migratedTemplate(server, templatePrefix(slot))
+  const admin = postgres(server, { max: 1, onnotice: () => {} })
+  try {
+    await admin.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
+    await admin.unsafe(`CREATE DATABASE "${name}" TEMPLATE ${source}`)
+  } finally {
+    await admin.end()
+  }
+  return databaseUrl(server, name)
 }
 
 export async function createTestDatabase(): Promise<TestDatabase> {
   if (!TEST_DATABASE_URL) throw new Error('SHADE_TEST_DATABASE_URL is not set')
-  const source = await migratedTemplate()
+  const source = await migratedTemplate(TEST_DATABASE_URL, templatePrefix(SLOT))
   const name = `shade_test_${randomBytes(6).toString('hex')}`
   const admin = postgres(TEST_DATABASE_URL, { max: 1, onnotice: () => {} })
   try {
@@ -108,7 +142,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     await admin.end()
   }
 
-  const db = createDb(databaseUrl(name), { max: 10 })
+  const db = createDb(databaseUrl(TEST_DATABASE_URL, name), { max: 10 })
 
   return {
     db,

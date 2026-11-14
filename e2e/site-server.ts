@@ -1,7 +1,8 @@
 /**
  * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
- * 1. A fresh database `<db>_site` with an admin, a read token, the site's settings in Dutch and English, an image, a
- *    price list, two forms, a server package, and a visitor. The pages, their
+ * 1. A fresh database `<db>_site` (a copy of the slot's migrated template, kernel/db/testing.ts) with an admin, a read
+ *    token, the site's settings in Dutch and English, an image, a price list, two forms, a server package, and a
+ *    visitor. The pages, their
  *    navigation and footer, the theme and the redirects are a plugin's (decision 0013): the website plugin's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).
  * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
@@ -36,7 +37,8 @@ import {
   type ServiceContext
 } from '@shadestack/core/services'
 import { builtinCollections, registerCollections } from '@shadestack/core/collections'
-import { createDb, runMigrations, type Database } from '@shadestack/core/db'
+import { createDb, type Database } from '@shadestack/core/db'
+import { copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys.ts'
@@ -46,7 +48,7 @@ import { startFakeMollie } from './fake-mollie.ts'
 import { startSiteImages } from './site-images.ts'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { ensureTestRedis, testRedisUrl } from '../scripts/test-redis.mjs'
-import { nameSuffix, portOffset } from '../scripts/test-slot.mjs'
+import { nameSuffix, portOffset, testSlot } from '../scripts/test-slot.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 /** The Postgres server of the run: E2E_DATABASE_URL, else the tests' server (the test container, started if needed). */
@@ -80,18 +82,9 @@ process.on('SIGTERM', stop)
 process.on('SIGINT', stop)
 process.on('exit', stop)
 
+/** The site's database, a fresh copy of the slot's migrated template (kernel/db/testing.ts). */
 async function prepareDatabase(serverUrl: string): Promise<string> {
-  const url = new URL(serverUrl)
-  const name = `${url.pathname.slice(1) || 'shade'}_site${nameSuffix()}`
-  const server = createDb(serverUrl, { max: 1 })
-  try {
-    await server.$client.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
-    await server.$client.unsafe(`CREATE DATABASE "${name}"`)
-  } finally {
-    await server.$client.end()
-  }
-  url.pathname = `/${name}`
-  return url.toString()
+  return copyOfTemplate(serverUrl, `${new URL(serverUrl).pathname.slice(1) || 'shade'}_site${nameSuffix()}`, testSlot())
 }
 
 /** The context the seeds run in: an admin, the site's uploads, and the API's own vault. */
@@ -120,7 +113,6 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
   const db = createDb(databaseUrl, { max: 1 })
   const ctx = seedContext(db)
   try {
-    await runMigrations(db, `${root}shade/kernel/db/migrations`)
     const password = randomBytes(18).toString('base64url')
     const admin = await createTeamMember(ctx, { email: 'site@shade.test', name: 'Site Admin', role: 'admin', password })
     await updateSettings(ctx, {
@@ -206,7 +198,7 @@ async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  if (!existsSync(serverEntry)) throw new Error('The API is not built: run `pnpm --filter @shadestack/admin build && pnpm --filter @shadestack/api build` first')
+  if (!existsSync(serverEntry)) throw new Error('The API is not built: run `node scripts/e2e-build.mjs` in SHADE first')
   if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
   const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })

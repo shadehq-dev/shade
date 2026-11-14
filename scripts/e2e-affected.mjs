@@ -12,8 +12,16 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildForE2e } from './e2e-build.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+
+/*
+ * The lists below are kept by hand: which specs a feature's or a controller's change needs is a judgement the code
+ * doesn't hold (a spec visits screens; it imports no feature). test/scripts/e2e-affected.test.ts fails instead when a
+ * feature or controller is placed nowhere, a listed spec doesn't exist, or a spec is reached from nothing and isn't in
+ * FULL_SUITE_SPECS.
+ */
 
 /** The specs of a core feature (`shade/features/<name>/`), where their names don't say it. Absent: `<name>.spec.ts`. */
 export const FEATURE_SPECS = {
@@ -63,6 +71,15 @@ export const CONTROLLER_FEATURES = {
   'services': ['services'], 'settings': ['settings'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 
+/**
+ * The API's controllers every spec stands on (signing in, the team, users, the admin's files, icons, live updates, the
+ * content API): changed, the full suite runs.
+ */
+export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'users']
+
+/** Specs no feature or controller above leads to: what every spec stands on reaches them, so the full suite runs them. */
+export const FULL_SUITE_SPECS = ['login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'tokens', 'user-roles', 'users', 'zz-a11y']
+
 /** What the renderers' specs cover, for a change in the frontend packages. */
 const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'render-preview', 'interactions', 'slots']
 
@@ -88,6 +105,7 @@ const FULL = [
   [/^apps\/admin\//, 'the admin\'s shell'],
   [/^e2e\/(?!tests\/[^/]+\.spec\.ts$)/, 'the e2e harness'],
   [/^scripts\/test-/, 'the test database, Redis or slot the harness uses'],
+  [/^scripts\/e2e-(build|lock|shard)\./, 'the harness\'s build, lock or shards'],
   [/(^|\/)package\.json$|^pnpm-(lock|workspace)\.yaml$|^tsconfig[^/]*\.json$|^vitest\.config\.ts$|^eslint\.config\.mjs$/, 'dependencies or build configuration'],
   [/^deploy\/|^docker-compose\.yml$|Dockerfile$/, 'the images or the deploy files']
 ]
@@ -135,6 +153,7 @@ export function e2eScope(changed, specs) {
     const controller = /^apps\/api\/src\/http\/controllers\/([^/]+)\.ts$/.exec(file)?.[1]
     if (controller) {
       if (Object.hasOwn(CONTROLLER_FEATURES, controller)) CONTROLLER_FEATURES[controller].forEach(name => picked.add(name))
+      else if (FULL_CONTROLLERS.includes(controller)) reasons.add(`${file}: a controller every spec stands on`)
       else reasons.add(`${file}: the controller "${controller}" has no specs listed (CONTROLLER_FEATURES)`)
       continue
     }
@@ -193,13 +212,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     else console.info(`No browser tests: nothing the specs exercise changed since ${base}.`)
     if (scope.site) console.info('The site reads what changed: run its browser tests too (pnpm test:e2e in site/).')
     if (!dry && (scope.full || scope.specs.length)) {
-      for (const filter of ['@shadestack/admin', '@shadestack/api']) {
-        const built = pnpm(['--filter', filter, 'build'])
-        if (built.status !== 0) {
-          process.exitCode = built.status ?? 1
-          throw new Error(`${filter} did not build`)
-        }
-      }
+      // The admin and the API, each built only when what it is built from changed (e2e-build.mjs).
+      buildForE2e()
       const files = scope.full ? [] : scope.specs.map(name => `tests/${name}.spec.ts`)
       process.exitCode = pnpm(['--filter', '@shadestack/e2e', 'e2e', ...files]).status ?? 1
     }

@@ -10,6 +10,7 @@
 import { fileURLToPath } from 'node:url'
 import { testDatabaseUrl } from '../../scripts/test-database.mjs'
 import { testSlot } from '../../scripts/test-slot.mjs'
+import { testWorkers } from '../../scripts/test-workers.mjs'
 
 export function testDatabase(): { globalSetup: string[], env: Record<string, string> } {
   return {
@@ -27,7 +28,8 @@ export function testDatabase(): { globalSetup: string[], env: Record<string, str
  *
  * The tests are `test/**\/*.test.ts` and run on {@link testDatabase}'s server. The module cache is the plugin's own:
  * Vitest's default sits at the workspace root, shared with the site and the other plugins, and every run clears it when
- * the lockfile changes, so runs in parallel removed it under each other.
+ * the lockfile changes, so runs in parallel removed it under each other. Test files run on about half the
+ * cores at once, so Docker and a second session keep room; SHADE_TEST_WORKERS sets how many (scripts/test-workers.mjs).
  */
 export function pluginTestConfig() {
   return {
@@ -37,6 +39,7 @@ export function pluginTestConfig() {
       exclude: ['node_modules/**', 'dist/**'],
       hookTimeout: 30_000,
       testTimeout: 30_000,
+      maxWorkers: testWorkers(),
       ...testDatabase()
     }
   }

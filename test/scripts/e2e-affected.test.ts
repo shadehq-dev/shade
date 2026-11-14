@@ -1,11 +1,13 @@
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS } from '../../scripts/e2e-affected.mjs'
+import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FULL_CONTROLLERS, FULL_SUITE_SPECS } from '../../scripts/e2e-affected.mjs'
 
 const SPECS = readdirSync(fileURLToPath(new URL('../../e2e/tests', import.meta.url)))
   .filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
 const FEATURES = readdirSync(fileURLToPath(new URL('../../shade/features', import.meta.url)))
+const CONTROLLERS = readdirSync(fileURLToPath(new URL('../../apps/api/src/http/controllers', import.meta.url)))
+  .filter(name => name.endsWith('.ts')).map(name => name.slice(0, -'.ts'.length))
 
 describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('runs none for docs, unit tests and scripts the harness does not use', () => {
@@ -54,6 +56,29 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
       const scope = e2eScope([`shade/features/${feature}/server/x.ts`], SPECS)
       expect(scope.full ? scope.reasons[0] : 'ok', feature).not.toContain('has no specs listed')
     }
+  })
+
+  it('places every controller: its specs are listed, or it is one every spec stands on', () => {
+    for (const controller of CONTROLLERS) {
+      const scope = e2eScope([`apps/api/src/http/controllers/${controller}.ts`], SPECS)
+      expect(scope.full ? scope.reasons[0] : 'ok', controller).not.toContain('has no specs listed')
+    }
+    for (const controller of FULL_CONTROLLERS) {
+      expect(CONTROLLERS, controller).toContain(controller)
+      expect(e2eScope([`apps/api/src/http/controllers/${controller}.ts`], SPECS).reasons[0]).toContain('every spec stands on')
+    }
+  })
+
+  it('reaches every spec from what it tests, or lists it among those only the full suite runs', () => {
+    const reached = new Set<string>()
+    const paths = [
+      ...FEATURES.map(feature => `shade/features/${feature}/server/x.ts`),
+      ...CONTROLLERS.map(controller => `apps/api/src/http/controllers/${controller}.ts`),
+      'shade/fields/text/shared.ts', 'packages/render/src/x.ts'
+    ]
+    for (const path of paths) e2eScope([path], SPECS).specs.forEach(spec => reached.add(spec))
+    // A new spec goes in a feature's or controller's list, or here when only what every spec stands on reaches it.
+    expect(SPECS.filter(spec => !reached.has(spec)).sort()).toEqual([...FULL_SUITE_SPECS].sort())
   })
 
   it('reads its arguments: origin/main and a real run unless told otherwise', () => {

@@ -4,7 +4,8 @@ name: CI
 # - a pull request: the typecheck and tests of only the packages it changed and of those that depend on them
 #   (`pnpm test:affected`, pnpm's own filter; a change at the root runs everything), lint, the security checks and the
 #   image;
-# - a push to main and every night: the full typecheck and suite, and the browser tests by area, side by side;
+# - a push to main and every night: the full typecheck and suite, and the browser tests by area (the admin's in two
+#   shards), side by side, on an admin and API built once;
 # - every night, and by hand with a framework: the framework adapters against their framework's current major and its
 #   next one (`pnpm test:frameworks`, decision 0009 point 7);
 # - weekly, and by hand without a framework: Better Auth's security advisories (decision 0006).
@@ -85,16 +86,51 @@ jobs:
         if: github.event_name != 'pull_request'
         run: pnpm test
 
-  e2e:
-    name: Browser tests (${{ matrix.area }})
+  e2e-build:
+    name: Build for the browser tests
     if: github.event_name == 'push' || github.event.schedule == '41 2 * * *'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The admin and the API once per run, with their record (scripts/e2e-build.mjs): the browser test jobs take
+      # them from here, and their `pnpm test:e2e` then skips the build, since nothing they are built from changed.
+      - run: node scripts/e2e-build.mjs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-build
+          path: |
+            apps/admin/.output
+            apps/api/dist
+          include-hidden-files: true
+          retention-days: 1
+
+  e2e:
+    name: Browser tests (${{ matrix.area }} ${{ matrix.shard }})
+    needs: e2e-build
+    runs-on: ubuntu-latest
     timeout-minutes: 35
-    # By area, side by side (E2E_AREA, e2e/playwright.config.ts): every spec is in exactly one.
+    # By area, side by side (E2E_AREA, e2e/playwright.config.ts): every spec is in exactly one. The admin area, the
+    # largest, in two shards (E2E_SHARD, Playwright's --shard through e2e/run.ts); a local run is never sharded.
     strategy:
       fail-fast: false
       matrix:
-        area: [admin, plugins, render]
+        include:
+          - { area: admin, shard: 1/2 }
+          - { area: admin, shard: 2/2 }
+          - { area: plugins, shard: 1/1 }
+          - { area: render, shard: 1/1 }
     # The browser tests' databases are made on the same test server (docker compose `postgres-test`).
     steps:
       - uses: actions/checkout@v7
@@ -108,6 +144,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The build job's admin and API (the common folder of their paths is apps/).
+      - uses: actions/download-artifact@v7
+        with:
+          name: e2e-build
+          path: apps
+
       - run: pnpm --filter @shadestack/e2e exec playwright install --with-deps chromium
 
       # Two servers with their browsers at once: three overload the runner's four cores, and tests time out.
@@ -115,11 +157,12 @@ jobs:
         env:
           E2E_WORKERS: '2'
           E2E_AREA: ${{ matrix.area }}
+          E2E_SHARD: ${{ matrix.shard }}
 
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report-${{ matrix.area }}
+          name: playwright-report-${{ matrix.area }}-${{ strategy.job-index }}
           path: |
             e2e/playwright-report
             e2e/test-results
@@ -184,7 +227,7 @@ jobs:
       - run: pnpm --filter @shadestack/e2e exec playwright install --with-deps chromium
 
       # The browser tests run against the built admin and API, as `pnpm test:e2e` builds them.
-      - run: pnpm --filter @shadestack/admin build && pnpm --filter @shadestack/api build
+      - run: node scripts/e2e-build.mjs
 
       # The adapter's typecheck and tests (with the conformance suite), then the render bundles' browser tests.
       - run: pnpm test:frameworks "$FRAMEWORK" "$LINE" --e2e

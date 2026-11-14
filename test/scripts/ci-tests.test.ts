@@ -32,11 +32,33 @@ describe('what CI tests when', () => {
     expect(steps('check')[0]).toMatch(/fetch-depth: \$\{\{ github\.event_name == 'pull_request' && '0' \|\| '1' \}\}/)
   })
 
-  it('runs the browser tests on main and at night, by every area the Playwright configuration knows', () => {
-    expect(job('e2e')).toMatch(/if: github\.event_name == 'push' \|\| github\.event\.schedule == '41 2 \* \* \*'/)
-    expect(job('e2e')).toMatch(/area: \[admin, plugins, render\]/)
+  it('runs the browser tests on main and at night, by every area the Playwright configuration knows, each in all its shards', () => {
+    // The browser test jobs need the build job, so they run when it does.
+    expect(job('e2e-build')).toMatch(/if: github\.event_name == 'push' \|\| github\.event\.schedule == '41 2 \* \* \*'/)
+    expect(job('e2e')).toMatch(/needs: e2e-build/)
+    const shards = new Map<string, string[]>()
+    for (const [, area, shard] of job('e2e').matchAll(/- \{ area: ([a-z]+), shard: (\d+\/\d+) \}/g)) shards.set(area!, [...shards.get(area!) ?? [], shard!])
+    expect([...shards.keys()].sort()).toEqual(['admin', 'plugins', 'render'])
+    // Shards 1/n to n/n, each once.
+    for (const [area, list] of shards) {
+      const count = Number(list[0]!.split('/')[1])
+      expect(list, area).toEqual(Array.from({ length: count }, (_, index) => `${index + 1}/${count}`))
+    }
     for (const area of ['render', 'plugins']) expect(playwright).toMatch(new RegExp(`^  ${area}: /`, 'm'))
     expect(stepRunning('e2e', 'pnpm test:e2e')).toMatch(/E2E_AREA: \$\{\{ matrix\.area \}\}/)
+    expect(stepRunning('e2e', 'pnpm test:e2e')).toMatch(/E2E_SHARD: \$\{\{ matrix\.shard \}\}/)
+  })
+
+  it('builds the admin and the API once per run, and the browser test jobs use that build', () => {
+    expect(stepRunning('e2e-build', 'node scripts/e2e-build.mjs')).toBeDefined()
+    const upload = steps('e2e-build').find(step => step.startsWith('uses: actions/upload-artifact@'))
+    // The admin's record is in a hidden folder (apps/admin/.output): without it the jobs would build again.
+    expect(upload).toMatch(/name: e2e-build[\s\S]*apps\/admin\/\.output[\s\S]*apps\/api\/dist[\s\S]*include-hidden-files: true/)
+    const download = steps('e2e').findIndex(step => step.startsWith('uses: actions/download-artifact@'))
+    expect(steps('e2e')[download]).toMatch(/name: e2e-build\n\s+path: apps\n/)
+    expect(download).toBeLessThan(steps('e2e').findIndex(step => step.includes('run: pnpm test:e2e')))
+    // No build outside the script, which keeps the record.
+    expect(workflow).not.toContain('pnpm --filter @shadestack/admin build')
   })
 
   it('runs the framework lines at night and by hand, each with its render bundles\' browser tests, the version through the environment', () => {
