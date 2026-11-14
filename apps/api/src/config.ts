@@ -510,6 +510,15 @@ export function readDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | 
   return parsed.success ? parsed.data : null
 }
 
+/**
+ * APP_SECRET alone, checked as the API checks it, for console commands that store secrets the API must read back
+ * (`settings`): sealed with the same key. Null when unset or too short.
+ */
+export function readAppSecret(env: NodeJS.ProcessEnv = process.env): string | null {
+  const parsed = Env.shape.APP_SECRET.safeParse(env.APP_SECRET)
+  return parsed.success ? parsed.data : null
+}
+
 /** REDIS_URL alone, checked as the API checks it, for console commands that announce a change (maintenance); null when unset or invalid. */
 export function readRedisUrl(env: NodeJS.ProcessEnv = process.env): string | null {
   const parsed = Env.shape.REDIS_URL.safeParse(env.REDIS_URL)

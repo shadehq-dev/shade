@@ -3,7 +3,8 @@
 // installed next to it in the image.
 //   node scripts/build.mjs   → dist/server.mjs, dist/task-thread.mjs (thread tasks, decision 0010 point 26), dist/process-thread.mjs
 //                               (plugins' processes, decision 0010 point 16), dist/console/create-admin.mjs,
-//                               dist/console/new-env-file.mjs, dist/console/restore.mjs, dist/console/maintenance.mjs, and SHADE's licence beside them (decision 0020): LICENSE,
+//                               dist/console/new-env-file.mjs, dist/console/restore.mjs, dist/console/maintenance.mjs,
+//                               dist/console/create-member.mjs, dist/console/create-token.mjs, dist/console/settings.mjs, and SHADE's licence beside them (decision 0020): LICENSE,
 //                               NOTICE, the admin template's MIT notice (apps/admin/LICENSE, as NOTICE names it) and
 //                               third-party-licences.json, which the About screen reads (src/http/controllers/about.ts)
 // Server packages (decision 0007) run on the API's own SDK, zod and drizzle: the server is built together with
@@ -48,7 +49,7 @@ export async function buildApi({ outdir = `${root}dist`, extraEntries = {} } = {
     entryPoints: { 'server': `${root}src/server.ts`, 'task-thread': `${root}src/threads/task-thread.ts`, 'process-thread': `${root}src/threads/process-thread.ts`, ...sharedModules(), ...extraEntries },
     outdir
   })
-  await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts`, 'restore': `${root}src/console/restore.ts`, 'maintenance': `${root}src/console/maintenance.ts` }, outdir: `${outdir}/console` })
+  await build({ ...common, entryPoints: { 'create-admin': `${root}src/console/create-admin.ts`, 'new-env-file': `${root}src/console/new-env-file.ts`, 'restore': `${root}src/console/restore.ts`, 'maintenance': `${root}src/console/maintenance.ts`, 'create-member': `${root}src/console/create-member.ts`, 'create-token': `${root}src/console/create-token.ts`, 'settings': `${root}src/console/settings.ts` }, outdir: `${outdir}/console` })
 }
 
 /**

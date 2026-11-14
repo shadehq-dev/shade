@@ -83,6 +83,14 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   (then `--email` and `--name` are required, as without a terminal); there is deliberately no `--password` flag. It
   calls `createTeamMember` as the system actor via `cli`, so validation and the audit entry are the same as in the admin. It
   can also add further admins. See [Setting up an instance (Coolify)](https://docs.shadehq.dev/getting-started/deployment).
+- **Members and tokens from a script**: `apps/api/src/console/create-member.ts` and `create-token.ts` (`pnpm create-member`,
+  `pnpm create-token`; `node console/create-member.mjs` and `create-token.mjs` in the production container), for setting an
+  instance up without the admin. `create-member --role admin|editor|ai` takes the same password rules as `create-admin`
+  (stdin or the terminal; an AI account has none). `create-token --kind build|read|mcp|data|automation` calls `createApiToken`
+  as the console for the member named by `--email`, or, for an automation token, as that member (decision 0006 point 12),
+  so core's rules hold: an MCP token for an AI account only, an automation token with the member's own actions. The token
+  is shown once, so it goes only where it is sent: a new file readable by its owner (`--out`, never over a file) or stdout
+  (`--stdout`). Both commands act through `consoleContext` (`apps/api/src/console/context.ts`), audited via `cli`.
 - **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests
@@ -114,6 +122,9 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
 - Plugin switch: each plugin's `test/server/turn-off.test.ts` (in its own repository) and `shade/test/features/plugin-manager/server/plugins.test.ts`.
 - `apps/api/test/console/create-admin.test.ts`: argument parsing (what may be asked for), the answers' rules, the
   database's description and reading the piped password.
+- `apps/api/test/console/create-member.test.ts` and `create-token.test.ts`: argument parsing, and against a test database
+  the member or token made and audited via `cli`, core's rules kept (an MCP token for an AI account only, an automation
+  token's actions), the token written to a new file or printed only when asked, never over a file.
 - `shade/test/features/team/server/password-links.test.ts` also: inviting on create (refused without email, with a
   password or for AI users); own name, and own email confirmed from the new address; no resetting your own
   two-factor.

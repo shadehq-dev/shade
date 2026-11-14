@@ -21,11 +21,12 @@ import { createInterface as createPrompt } from 'node:readline/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import type * as z from 'zod'
-import { createTeamMember, isShadeError, log, trace, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, isShadeError } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
 import { CreateTeamMemberInput, Password } from '@shadestack/core/schema'
 import { readDatabaseUrl } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
+import { consoleContext } from './context.ts'
 
 const USAGE = 'usage: create-admin [--email you@example.com] [--name "Your Name"] [--password-stdin]'
 
@@ -157,10 +158,6 @@ export function describeDatabase(url: string): string {
   }
 }
 
-const unavailable = (what: string) => () => {
-  throw new Error(`${what} is not available in create-admin`)
-}
-
 /** Runs the command; returns the exit code. */
 export async function main(argv: string[]): Promise<number> {
   // SHADE_ENV_FILE on a self-hosted server, the repository's .env in development (env-file.ts). Read first, so
@@ -191,20 +188,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   const db = createDb(url, { max: 1 })
-  const ctx: ServiceContext = {
-    db,
-    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
-    via: 'cli',
-    get files(): never {
-      return unavailable('Storage')()
-    },
-    get rebuild(): never {
-      return unavailable('Rebuild')()
-    },
-    hooks: noopHooks,
-    log,
-    trace
-  }
+  const ctx = consoleContext(db, 'create-admin')
   try {
     const user = await createTeamMember(ctx, { email, name, role: 'admin', password })
     console.log(`Created admin ${user.email} (${user.id}). Sign in with this email and password.`)
