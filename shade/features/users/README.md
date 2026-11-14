@@ -170,6 +170,8 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   `apps/api/test/plugins/plugin-modules.test.ts` (a server package's `import()` of it fails), `shade/test/features/errors/server/alerts.test.ts`, and the browser
   test `e2e/tests/user-roles.spec.ts` (the Roles dialog, the route following at once).
 
+- `shade/test/features/users/server/export.test.ts` (Postgres): users in the instance export: name, address, roles
+  and last activity, never a password or session, every user page after page.
 - `shade/test/features/users/server/users.test.ts` (Postgres integration):
   - sign-up sends a confirmation email whose link is the page signed up on, without a query, with `#confirm=` only
     in its fragment (checked to fail with `?confirm=`); an unconfirmed

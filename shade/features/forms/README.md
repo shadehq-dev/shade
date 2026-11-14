@@ -88,6 +88,8 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 
 ## Tests
 
+- `shade/test/features/forms/server/email-watch.test.ts` (Postgres): a blocked address a form notifies names the form
+  in the `email-suppressed` alert, however the list is written, past the first page of forms.
 - Decision 0019 point 13: `shade/test/features/forms/server/deliveries.test.ts` (a delivery waits while the plugin meets an
   open breaker).
 

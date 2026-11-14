@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
@@ -11,7 +11,7 @@ import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createBrevoDriver } from '../../../../features/email/server/drivers/brevo.ts'
 import { getEmailSettings, renewEmailWebhook, sendEmail, updateEmailSettings } from '../../../../features/email/server/email.ts'
-import { checkEmailEvents, handleEmailWebhook } from '../../../../features/email/server/events.ts'
+import { checkEmailEvents, EMAIL_EVENTS_SCHEDULE, handleEmailWebhook } from '../../../../features/email/server/events.ts'
 import { suppressedAmong } from '../../../../features/email/server/suppressions.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { holdLock } from '../../../testing/locks.ts'
@@ -85,6 +85,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the webhook, its confirmation and the hourl
   /** What Brevo says happened. */
   let confirmed: EmailEvent[]
   let limited: number
+  /** What Brevo's events call fails with, if anything. */
+  let failing: Error | null
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
   const mail: EmailDriver = {
@@ -97,7 +99,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the webhook, its confirmation and the hourl
       }
       return confirmed.some(found => found.address === event.address && found.kind === event.kind)
     },
-    recentEvents: async () => confirmed
+    recentEvents: async () => {
+      if (failing) throw failing
+      return confirmed
+    }
   }
   const context = (): ServiceContext => ({
     db: test.db, log, trace, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin',
@@ -114,6 +119,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the webhook, its confirmation and the hourl
     ports = memoryCoordination(manualClock(Date.now()))
     confirmed = []
     limited = 0
+    failing = null
     const view = await updateEmailSettings(context(), { driver: 'brevo', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: '', port: 587, secure: false, username: '' }, brevoApiKey: 'xkeysib' })
     token = view.webhook!.address!.split('/').at(-1)!
   })
@@ -193,5 +199,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the webhook, its confirmation and the hourl
     confirmed = [...[1, 2, 3].map((): EmailEvent => ({ kind: 'soft', address: 'full@example.org' })), { kind: 'hard', address: 'missed@example.org' }]
     expect(await checkEmailEvents(context())).toBe(4)
     expect([...await suppressedAmong(test.db, ['full@example.org', 'missed@example.org'])].sort()).toEqual(['full@example.org', 'missed@example.org'])
+  })
+
+  it('tries the hourly run again next hour when Brevo asks to wait, and fails it for anything else', async () => {
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
+    try {
+      failing = new EmailRateLimitedError(60_000)
+      await expect(EMAIL_EVENTS_SCHEDULE.run(context())).resolves.toBeUndefined()
+      expect(warn).toHaveBeenCalledWith('Brevo asked to wait; the bounces are read again next hour')
+      failing = new Error('Brevo is down')
+      await expect(EMAIL_EVENTS_SCHEDULE.run(context())).rejects.toThrow('Brevo is down')
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

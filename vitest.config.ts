@@ -44,6 +44,16 @@ export default defineConfig({
   test: {
     // About half the cores, so Docker and a second session keep room; SHADE_TEST_WORKERS sets it (scripts/test-workers.mjs).
     maxWorkers: testWorkers(),
+    // `pnpm coverage`: what the tests run of core, the plugin SDK, the API and the packages, reported in coverage/
+    // (a summary in the terminal, the details in coverage/index.html). Reported, not enforced: no thresholds. The admin's
+    // screens are left out: the browser tests cover them.
+    coverage: {
+      provider: 'v8',
+      include: ['shade/**/*.ts', 'apps/api/src/**/*.ts', 'packages/*/src/**/*.{ts,tsx}'],
+      exclude: ['**/test/**', '**/node_modules/**', '**/*.d.ts', '**/*.config.ts', '**/admin/**'],
+      reporter: ['text-summary', 'html', 'json-summary'],
+      reportsDirectory: 'coverage'
+    },
     projects: [{
       test: {
         name: 'unit',
