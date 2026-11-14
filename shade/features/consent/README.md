@@ -19,6 +19,9 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
 
 ## Tests
 
+- `shade/test/features/consent/shared/consent.test.ts`: Dutch texts on Dutch pages (any region or case), English on
+  every other; a category needs a lowercase key and both languages; a form's consent text is trimmed and at most 300
+  characters.
 - `packages/astro/test/site/consent-store.test.ts`: a choice is kept; a new category asks again; broken data
   is ignored; grants for categories that are gone are dropped.
 - `shade/test/kernel/plugins/loader.test.ts`: invalid and duplicate categories are refused; the site gets the

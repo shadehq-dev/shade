@@ -34,7 +34,9 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 
 - `test/features/search/server/search.test.ts` (Postgres): stems, ranking and highlights; quotes, `or` and `-word`;
   accents; drafts and the published version; a field the public API hides; collections the caller may read; limits and
-  the cursor; the job per entry and the rebuild; the feature off.
+  the cursor; the job per entry and the rebuild, also through the queue's jobs, a page at a time; the feature off.
+- `test/features/search/server/search-text.test.ts`: a json field's text from its plugin's `searchText`, none from a
+  plugin that is off or a check without one, and a failing one left out and logged.
 - `test/features/search/server/text.test.ts`: weights, groups and repeaters, public fields, json text, control
   characters, the language configurations and the highlights' ranges.
 - `test/kernel/plugins/search-text-task.test.ts`: a plugin's `searchText` in the manifest and as a thread task.
