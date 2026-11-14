@@ -9,7 +9,7 @@ import { assertCan, can } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { columnName, listCollections } from '../../entries/shared/index.ts'
 import { getEntry, restoreEntryVersion } from '../../entries/server/index.ts'
-import { column, resolveModel, writtenByAi, type Model } from '../../entries/server/index.ts'
+import { column, notInTrash, resolveModel, writtenByAi, type Model } from '../../entries/server/index.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
 import { registerPendingAiChanges } from '../../publishing/server/index.ts'
 
@@ -53,7 +53,8 @@ function partsOf(model: Model) {
 /** One collection's AI changes matching `conditions`, oldest or newest first, at most `limit` (none: all of them). */
 async function aiChangesIn(ctx: ServiceContext, model: Model, conditions: SQL[], order: 'oldest' | 'newest', limit?: number): Promise<{ items: AiChange[], total: number }> {
   const parts = partsOf(model)
-  const where = and(writtenByAi(model.slug, parts.id), ...conditions)
+  // An entry in the trash has nothing to review until it is restored (decision 0005 point 14).
+  const where = and(writtenByAi(model.slug, parts.id), notInTrash(model.slug, parts.mainId), ...conditions)
   const query = ctx.db
     .select({
       versionId: parts.id,

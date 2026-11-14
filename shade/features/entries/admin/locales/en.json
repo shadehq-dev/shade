@@ -42,7 +42,9 @@
       "fileTypeNotAllowed": "This type of file is not allowed here",
       "linkGone": "The linked page no longer exists",
       "imageGone": "This image no longer exists in the media library",
-      "whereJson": "`where` must be JSON like {'{'}\"field\":{'{'}\"eq\":\"value\"{'}'}{'}'}"
+      "whereJson": "`where` must be JSON like {'{'}\"field\":{'{'}\"eq\":\"value\"{'}'}{'}'}",
+      "uniqueInTrash": "A {item} in the trash already uses this {field}. Restore it or delete it forever first.",
+      "usesTrashed": "This {item} uses something that is in the trash. Restore that first."
     },
     "values": {
       "yes": "Yes",
@@ -98,10 +100,9 @@
           "failed": "Could not unpublish one item"
         },
         "delete": {
-          "confirm": "Delete {label}?",
-          "description": "Items that are still referenced elsewhere cannot be deleted; each one is reported. This cannot be undone.",
-          "done": "Deleted {label}",
-          "failed": "Could not delete one item"
+          "done": "Moved {label} to the trash",
+          "failed": "Could not delete one item",
+          "restoreFailed": "Could not restore one item"
         }
       }
     },
@@ -121,9 +122,7 @@
       "unpublishConfirm": "Unpublish this {name}?",
       "unpublished": "Unpublished",
       "unpublishFailed": "Could not unpublish",
-      "deleteConfirm": "Delete \"{title}\"?",
-      "deleteDescription": "The entry and its whole history are deleted. This cannot be undone.",
-      "deleted": "Deleted",
+      "deleted": "Moved to the trash",
       "deleteFailed": "Could not delete",
       "conflict": {
         "title": "Someone else saved this entry",
@@ -140,7 +139,8 @@
       "missingDescription": "They show the {language} text on the site until you translate them.",
       "restoreUnsaved": "Your unsaved changes are replaced by the restored version. Save first to keep them in the history.",
       "restoreAnyway": "Restore anyway",
-      "needsAttention": "{count} field needs attention | {count} fields need attention"
+      "needsAttention": "{count} field needs attention | {count} fields need attention",
+      "restoreFailed": "Could not restore"
     },
     "history": {
       "title": "Version history",
@@ -181,6 +181,47 @@
     "tree": {
       "summary": "{count} part, built in the visual editor | {count} parts, built in the visual editor",
       "empty": "Nothing yet. Build this in the visual editor."
+    },
+    "trash": {
+      "title": "Trash",
+      "intro": "Deleted entries and media wait here until the date shown, when they are deleted for good. Restore puts an item back as it was; an entry comes back as a draft.",
+      "filters": {
+        "all": "Everything",
+        "entry": "Entries",
+        "media": "Media",
+        "label": "Type"
+      },
+      "columns": {
+        "item": "Item",
+        "type": "Type",
+        "deletedBy": "Deleted by",
+        "deletedAt": "Deleted",
+        "purgeAt": "Deleted for good"
+      },
+      "media": "Media",
+      "unknown": "Someone",
+      "empty": "The trash is empty",
+      "actions": {
+        "restore": "Restore",
+        "purge": "Delete forever",
+        "empty": "Empty trash",
+        "label": "Actions for {title}"
+      },
+      "restored": "Restored \"{title}\"",
+      "restoreFailed": "Could not restore",
+      "purgeConfirm": {
+        "title": "Delete \"{title}\" forever?",
+        "description": "It is removed with its whole history and cannot be restored. This cannot be undone."
+      },
+      "purged": "Deleted \"{title}\" forever",
+      "purgeFailed": "Could not delete",
+      "emptyConfirm": {
+        "title": "Empty the trash?",
+        "description": "Everything in it that you may delete is deleted for good. This cannot be undone."
+      },
+      "emptied": "Deleted {count} item forever | Deleted {count} items forever",
+      "emptiedKept": "Deleted {count} item forever; {kept} stay (still used, or more than one go) | Deleted {count} items forever; {kept} stay (still used, or more than one go)",
+      "emptyFailed": "Could not empty the trash"
     }
   }
 }

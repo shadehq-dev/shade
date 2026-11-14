@@ -35,6 +35,7 @@ import * as schedules from '../http/controllers/schedules.ts'
 import * as services from '../http/controllers/services.ts'
 import * as settings from '../http/controllers/settings.ts'
 import * as team from '../http/controllers/team.ts'
+import * as trash from '../http/controllers/trash.ts'
 import * as users from '../http/controllers/users.ts'
 import { reloadsSandbox } from '../http/middleware/sandbox.ts'
 import type { AppEnv } from '../http/env.ts'
@@ -202,6 +203,15 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/versions/:versionId', collections.version)
     .get('/:id/versions/:versionId/changes', collections.versionChanges)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
+
+  // The trash (decision 0005 point 14): deleting an entry or a media item above moves it here.
+  api.group({ prefix: '/trash' }, group => group
+    .get('', trash.index)
+    .delete('', trash.empty)
+    .post('/entries/:slug/:id/restore', trash.restoreEntryAction)
+    .delete('/entries/:slug/:id', trash.purgeEntryAction)
+    .post('/media/:id/restore', trash.restoreMediaAction)
+    .delete('/media/:id', trash.purgeMediaAction))
 
   // Managing plugins (cleanup step 7b): the areas under `/api/plugins`, whose names no plugin may take
   // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).

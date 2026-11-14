@@ -39,7 +39,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     expect(e2eScope(['shade/features/brand-new/server/x.ts'], SPECS)).toMatchObject({ full: true, reasons: [expect.stringContaining('has no specs listed')] })
     expect(e2eScope(['apps/api/src/http/controllers/brand-new.ts'], SPECS)).toMatchObject({ full: true })
     expect(e2eScope(['somewhere/else.ts'], SPECS)).toMatchObject({ full: true, reasons: [expect.stringContaining('no rule places it')] })
-    expect(e2eScope(['shade/features/media/server/x.ts'], ['dashboard'])).toMatchObject({ full: true, reasons: [expect.stringContaining('media.spec.ts')] })
+    expect(e2eScope(['shade/features/media/server/x.ts'], ['dashboard'])).toMatchObject({ full: true, reasons: [expect.stringContaining('media.spec.ts'), expect.stringContaining('trash.spec.ts')] })
   })
 
   it('says when the site\'s browser tests must run too', () => {

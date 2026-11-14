@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, inArray, type SQL } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { getCollection } from '../shared/index.ts'
-import { idColumn, SINGLETON_ID, toEntry } from './entry-rows.ts'
+import { idColumn, notTrashed, SINGLETON_ID, toEntry } from './entry-rows.ts'
 import { loadData, type Data, type Row } from './mapping.ts'
 import { column, resolveModel } from './model.ts'
 import { loadTranslations, type Translations } from './translations.ts'
@@ -43,7 +43,7 @@ export async function exportEntriesPage(db: DbOrTx, slug: string, after: string 
   const id = idColumn(model)
   const where: SQL | undefined = model.singleton
     ? eq(id, SINGLETON_ID)
-    : and(...(after === null ? [] : [gt(id, after)]))
+    : and(...(after === null ? [] : [gt(id, after)]), notTrashed(model))
   if (model.singleton && after !== null) return []
   const rows = await db.select().from(model.main.table).where(where).orderBy(asc(id)).limit(limit) as Row[]
   if (!rows.length) return []

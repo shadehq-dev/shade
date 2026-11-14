@@ -118,7 +118,8 @@
         "plugins": "Plugins",
         "records": "Records"
       },
-      "reviewQueue": "Review queues"
+      "reviewQueue": "Review queues",
+      "trash": "Trash"
     },
     "dashboard": {
       "title": "Dashboard",

@@ -14,7 +14,7 @@ import { hasTranslatable } from '../../../fields/index.ts'
 import type { PublishedMedia } from '../../media/shared/index.ts'
 import { getPublicMedia } from '../../media/server/index.ts'
 import { publicLanguage, readLanguages } from '../../settings/server/index.ts'
-import { can, idColumn, readEntries, SINGLETON_ID } from './entry-rows.ts'
+import { can, idColumn, notTrashed, readEntries, SINGLETON_ID } from './entry-rows.ts'
 import { orderSql, whereSql } from './filters.ts'
 import { searchCondition } from './search-registry.ts'
 import { loadData, type Data, type Row } from './mapping.ts'
@@ -111,7 +111,7 @@ export async function readPublished(
 ): Promise<PublishedRow[]> {
   const main = model.main.table
   if (!model.versions) {
-    let query = db.select().from(main).where(condition).orderBy(...order).$dynamic()
+    let query = db.select().from(main).where(and(condition, notTrashed(model))).orderBy(...order).$dynamic()
     if (page) query = query.limit(page.limit).offset(page.offset)
     const rows = await query as Row[]
     const data = await loadData(db, model.main, model.fields, rows)
@@ -142,7 +142,7 @@ async function countPublished(db: DbOrTx, model: Model, condition: SQL | undefin
   const main = model.main.table
   const query = model.versions
     ? db.select({ value: count() }).from(model.versions.table).innerJoin(main, eq(column(main, 'published_version_id'), column(model.versions.table, 'id'))).where(condition)
-    : db.select({ value: count() }).from(main).where(condition)
+    : db.select({ value: count() }).from(main).where(and(condition, notTrashed(model)))
   const [total] = await query
   return total?.value ?? 0
 }

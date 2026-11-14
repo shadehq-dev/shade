@@ -16,3 +16,7 @@ export { registerEntrySearch, type EntrySearchRequest, type EntrySearcher } from
 // What an instance's export reads of each collection (decision 0003 point 11).
 export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './export-rows.ts'
 export { registerKeptVersions, type KeptVersions } from './kept-data.ts'
+// The trash (decision 0005 point 14).
+export { emptyTrash, listTrash, purgeEntry, restoreEntry } from './trash.ts'
+// For a plugin's own reads of its collections' tables: what is in the trash is left out, or named.
+export { notInTrash, trashedIds as trashedEntryIds } from './entry-rows.ts'

@@ -10,7 +10,7 @@ import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts
 import { readLanguages } from '../../settings/server/index.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
 import { diffEntryData } from './diff.ts'
-import { can, idColumn, inLanguage, keyOf, languageOf, type Key } from './entry-rows.ts'
+import { can, idColumn, inLanguage, keyOf, languageOf, notTrashed, type Key } from './entry-rows.ts'
 import { loadData, type Row } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { loadTranslations, type Translations } from './translations.ts'
@@ -35,7 +35,7 @@ export async function listEntryVersions(
 export async function listVersions(ctx: ServiceContext, model: Model, id: string, query: z.input<typeof ListQuery>): Promise<Paginated<EntryVersionSummary>> {
   const key = keyOf(model, id)
   const parsed = parseInput(ListQuery, query)
-  const [row] = await ctx.db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
+  const [row] = await ctx.db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   if (!model.versions) return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
 

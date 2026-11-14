@@ -170,8 +170,9 @@ published test vectors, the same on every S3-compatible service.
 8. **Media.**
    - Uploads are typed by their content, not by what they claim; image metadata is stripped and variants made; PDFs are
      documents (no variants, no alt text needed); WOFF2 web fonts are kept for plugins that use them. Files are replaced
-     and cropped in place (same id, alt text and focal point). A used item cannot be deleted; an unused one goes with
-     every stored file, and files the storage would not delete are remembered and deleted later.
+     and cropped in place (same id, alt text and focal point). A used item cannot be deleted; an unused one goes to the trash
+     (point 14), and deleted forever it goes with every stored file; files the storage would not delete are remembered
+     and deleted later.
    - Video (MP4, WebM), audio (MP3) and captions (WebVTT) are media too, for the website's `video`, `audio`, `source`
      and `track`. Each is recognised by its signature, never by what it claims: MP4 an `ftyp` box at offset 4 with a
      video brand (not audio-only `M4A ` or QuickTime), WebM an EBML header whose DocType is `webm`, MP3 an ID3 tag or a
@@ -370,6 +371,38 @@ published test vectors, the same on every S3-compatible service.
         entities decoded), for backup retention. `getStream(key)` reads an object as a stream. A request may set its
         own time limit: a part of an upload gets 5 minutes and a stream being read 6 hours.
 
+14. **A trash for entries and media** (Dimitri, 14 November 2026). Deleting an entry or a media item moves it to the
+    trash instead of removing it: restored, it is back as it was; deleted forever, it is gone; retention empties the
+    trash after its period (`trash`, 30 days by default, set by admins under Retention like the other periods,
+    [0018](0018-privacy-and-the-european-market.md)).
+    - 14.1. **Where it is kept.** Media keeps it on its own row (`media.deleted_at`, `deleted_by`). A collection's
+      tables are its own, a plugin's in the plugin's migrations, so entries keep it in one table of their own,
+      `entry_trash (collection, entry_id, title, deleted_at, deleted_by)`, as reviews and releases key their items; the
+      entry's rows, versions and translations stay where they are.
+    - 14.2. **Gone for every read but the trash's.** Lists, gets, saves, publishes (a schedule or a release then fails
+      on it as on a deleted entry), versions, relation pickers, references (a reference to it is missing), the search
+      index, the instance's export, the content API and the public media reads. Its files stay stored and count toward
+      the limits until it is deleted forever. A plugin that reads its collections' tables itself uses `notInTrash` or
+      `trashedEntryIds` (plugin SDK).
+    - 14.3. **What uses what.** Trashing is refused while something outside the trash uses the item, as deleting was.
+      An entry in the trash doesn't keep what it uses out of the trash, but its rows still hold it: deleting that
+      forever waits until the entry is gone (named "in the trash"), and restoring the entry waits until what it uses
+      is back.
+    - 14.4. **Published state and addresses.** Trashing unpublishes and asks for a rebuild when it was live; restoring
+      gives a draft with every version (a collection without drafts is live again). A trashed entry keeps its unique
+      values (slugs, a plugin's one default or one template): another that takes one is refused, naming the trash.
+    - 14.5. **Events.** Trashing fires what deleting fired: `entry.deleted` (paths forget its addresses, reviews are
+      withdrawn, search drops it) and the hook `onEntryDelete`. Restoring fires `entry.saved` and `onEntrySave`.
+      Deleting forever fires nothing: every listener acted at the trash, and media has no delete hooks.
+    - 14.6. **Permissions and audit.** The collection's `delete` action, or `media.delete`, for trashing, restoring and
+      deleting forever; the Trash lists only what the team member may delete. Audited as `collections.<slug>.trash`,
+      `.untrash` and `.purge`, and `media.trash`, `media.untrash` and `media.purge` (`collections.<slug>.restore` is
+      restoring a version).
+    - 14.7. **The admin.** One Trash screen under Content lists entries and media together, newest first, with a filter
+      by type, Restore, Delete forever and Empty trash (both confirmed). Deleting an entry or a media item asks nothing:
+      it loses nothing, and the toast right after has Undo. The API: `/api/trash` (list, empty), `/api/trash/entries/:slug/:id` and
+      `/api/trash/media/:id` (restore, delete forever).
+
 ## Rejected alternatives
 - **One `entries` table with a JSON blob per row.** Simple, but unstructured: no typed columns, indexes, foreign keys or
   join tables, hard to query and relate.
@@ -381,6 +414,10 @@ published test vectors, the same on every S3-compatible service.
 - **Custom queries or code from team members in data sources.** Parameters, filters and bindings only, all validated.
 - **Media and settings importing entries** to ask what refers to them: against the layers. The usage registry
   answers instead.
+- **A `deleted_at` column on every collection's table** (point 14): every plugin's migrations would carry it, and the
+  generator with them. One table of entries keeps it once.
+- **Renaming a trashed entry's slug** to free it (point 14): restoring could then clash or need a new address; a slug
+  kept until the entry is deleted forever restores safely.
 - **A second database for a plugin's or a client's data.** Loses transactions, foreign keys, privacy and retention
   queries and the single backup ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
 - **Keeping `ILIKE` for search** (point 12): no stemming, no ranking, no other languages, and a full table read per
@@ -418,7 +455,8 @@ published test vectors, the same on every S3-compatible service.
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/test/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
 | A page or script uploaded as a video, audio or captions, or a huge file | Signatures checked, never the claimed type; captions served as `text/vtt` with `nosniff` and `default-src 'none'`; 100 MB for video and audio, 20 MB for the rest | `shade/test/features/media/server/sniff.test.ts`: "knows WebVTT: UTF-8 text starting with WEBVTT, after an optional byte order mark"; `media.test.ts`: "keeps video, audio and captions as uploaded, by their signature, with a larger limit for video and audio"; `apps/api/test/http/middleware/uploads.test.ts`: "serves a video for the browser's player, and captions as text/vtt that never runs as a page" |
-| Deleting media that is still used | Usage from the usage registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
+| Deleting media that is still used | Usage from the usage registry guards deletes; entries in the trash guard deleting forever | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `trash.test.ts`: "keeps media used by an entry in the trash from being deleted forever, and lists the trash newest first by type"; `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
+| An item in the trash still reached: on the site, by a reference, or deleted forever while something uses it (point 14) | Trashing unpublishes; every read leaves it out; a reference to it is missing; a lock on the row, then the trash read in a statement of its own, so a save under way either commits first and is seen or finds it gone; deleting forever counts users in the trash too | `shade/test/features/entries/server/trash.test.ts`: "moves a deleted page to the trash: off every read, unpublished with a rebuild, and back as a draft with its versions", "refuses to trash what live entries use, and to delete forever what anything uses, the trash included"; `collections.test.ts`: "refuses a link to a page whose delete is under way, rather than linking to a page in the trash (concurrency pass)" |
 | Changing the default language under existing content | Settings refuse it once there is content | `shade/test/features/settings/server/settings.languages.test.ts`: "fixes the default language once there is content" |
 | A translation changing structure, or two entries with one slug in a language | Other languages write translatable text only; translated slugs unique per language | `shade/test/features/entries/server/translations.test.ts`: "only changes translatable text and refuses anything else", "keeps translated slugs unique per language" |
 | A json field's value that no plugin checked: its plugin removed or switched off, or a check that gives no answer | Refused with the field's path, never stored unchecked | `shade/test/features/entries/server/field-checks.test.ts`: "refuses a field whose check no plugin registers", "refuses a field whose check is a plugin's that is switched off" |
@@ -493,3 +531,4 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - 11 November 2026: multipart upload, listing and streamed reads in the S3 client, with backups (point 13.6).
 - 13 November 2026: an upload's time limit grows with its size (point 13.2; codebase review F7).
 - 13 November 2026: 0036 and 0037 folded in (points 12 and 13); statuses and paths checked against the code.
+- 14 November 2026: a trash for entries and media (point 14; kernel additions KA1).

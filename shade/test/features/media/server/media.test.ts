@@ -14,7 +14,8 @@ import { createLocalFiles } from '../../../../features/media/server/files/index.
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { mediaBriefsOf } from '../../../../features/media/server/directory.ts'
 import { getPublicMedia } from '../../../../features/media/server/public.ts'
-import { deleteMedia, deleteOrphanedFiles, findMediaTypes, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
+import { deleteMedia, purgeMedia } from '../../../../features/media/server/trash.ts'
+import { deleteOrphanedFiles, findMediaTypes, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../../../features/entries/server/index.ts'
 import { updateSettings } from '../../../../features/settings/server/settings.ts'
@@ -105,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(await files()).toBe(0)
   })
 
-  it('refuses an upload past the storage limit and keeps what is there; deleting makes room (decision 0002 point 17)', async () => {
+  it('refuses an upload past the storage limit and keeps what is there; deleting forever makes room, the trash does not (decision 0002 point 17)', async () => {
     const pdf = new Uint8Array(await readFile(new URL('../../../../../e2e/fixtures/prijslijst.pdf', import.meta.url)))
     // A document of 600 KB: the PDF with room after it.
     const big = new Uint8Array(600 * 1024)
@@ -117,6 +118,8 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
       expect(error).toMatchObject({ key: 'limits.errors.storage' })
       expect(await files()).toBe(1)
       await deleteMedia(admin(), first.id)
+      await expectCode(uploadMedia(admin(), { filename: 'twee.pdf', data: big }), 'CONFLICT')
+      await purgeMedia(admin(), first.id)
       await uploadMedia(admin(), { filename: 'twee.pdf', data: big })
     } finally {
       setLimits()
@@ -363,13 +366,17 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(await getMediaUsage(admin(), media.id)).toContainEqual({ kind: 'entry', collection: PAGES, id: other.id, title: 'Home', in: ['latest'], locations: ['content'] })
   })
 
-  it('deletes the row and every stored file once unused', async () => {
+  it('moves an unused item to the trash with its files, and deleting it forever removes the row and every file (decision 0005 point 14)', async () => {
     const media = await uploadMedia(admin(), { filename: 'a.jpg', data: await photo(400, 200) })
-    expect(await files()).toBeGreaterThan(1)
+    const stored = await files()
+    expect(stored).toBeGreaterThan(1)
     await deleteMedia(admin(), media.id)
-    expect(await files()).toBe(0)
+    expect(await files()).toBe(stored)
     await expectCode(getMedia(admin(), media.id), 'NOT_FOUND')
     await expectCode(deleteMedia(admin(), media.id), 'NOT_FOUND')
+    await purgeMedia(admin(), media.id)
+    expect(await files()).toBe(0)
+    await expectCode(purgeMedia(admin(), media.id), 'NOT_FOUND')
     await expectCode(getMedia(admin(), 'not-a-uuid'), 'NOT_FOUND')
   })
 
@@ -390,7 +397,8 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     const media = await uploadMedia(admin(), { filename: 'weg.jpg', data: await photo(300, 200) })
     const racing = whileStoring(admin(), () => deleteMedia(admin(), media.id))
     await expectCode(replaceMedia(racing, media.id, { filename: 'nieuw.jpg', data: await photo(400, 200) }), 'NOT_FOUND')
-    expect(await files()).toBe(0)
+    // Only the files of the item in the trash: none of the new ones.
+    expect(await files()).toBe(1 + media.variants.length)
     expect(await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'media.update'))).toEqual([])
   })
 
@@ -468,6 +476,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     const withFlaky = () => Object.create(admin(), { files: { value: flaky } }) as ServiceContext
 
     await deleteMedia(withFlaky(), media.id)
+    await purgeMedia(withFlaky(), media.id)
     const keys = [media.storageKey, ...media.variants.map(variant => variant.storageKey)]
     expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
     expect(await storage.exists(media.storageKey)).toBe(true)

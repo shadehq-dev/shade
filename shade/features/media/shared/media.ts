@@ -170,7 +170,9 @@ export const MediaUsage = z.object({
   /** Which versions reference it. */
   in: z.array(z.enum(['latest', 'published'])),
   /** Where inside the content, e.g. `hero.image`, `seo.image`. */
-  locations: z.array(z.string())
+  locations: z.array(z.string()),
+  /** The entry is in the trash (decision 0005 point 14): only when deleting forever is refused. */
+  trashed: z.literal(true).optional()
 })
 export type MediaUsage = z.infer<typeof MediaUsage>
 

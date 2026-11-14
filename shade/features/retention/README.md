@@ -10,8 +10,9 @@ What [Data retention](https://docs.shadehq.dev/guide/users-and-security/retentio
 - Service: `shade/features/retention/server/retention.ts`: `registerRetention`, `getRetention`, `updateRetention`,
   `previewPurge`, `purgeExpired`, `RETENTION_SCHEDULE`, and the kinds of the audit log and the kernel's request
   protection. Every other part registers its kinds in its own `server/kept-data.ts` (cleanup step 5): email, forms,
-  users (tokens, team members' sign-ins), visitors (their sign-ins), payments, entries (old versions), the
-  plugin manager (backups); plugins through their manifest's `retention`. Stored in `provider_settings` row `retention`
+  users (tokens, team members' sign-ins), visitors (their sign-ins), payments, entries (old versions; and the
+  trash, `trash`, 30 days, in `entries/server/trash.ts`, which deletes expired entries and then media), the plugin
+  manager (backups); plugins through their manifest's `retention`. Stored in `provider_settings` row `retention`
   (`{ days: { <key>: n } }`).
 - Plugins: the manifest's `retention` field (`shade/kernel/plugins/define.ts`), registered by the loader with
   the plugin's name as key prefix. A kind has `key`, `label` (admin translation key), optional `help`,
@@ -35,6 +36,8 @@ What [Data retention](https://docs.shadehq.dev/guide/users-and-security/retentio
   minimum, unknown and fixed kinds; old rows deleted and new ones kept for every core kind, with audit entries;
   a changed period applies; a failing kind doesn't stop the others; uninstall backups, paid and
   unpaid payments and request protection, counted first by the preview without deleting anything.
+- `shade/test/features/entries/server/trash.test.ts`: the `trash` kind after its period, an admin's period, and what
+  something in the trash still uses kept.
 - The appointments and commerce service tests each check their kind (appointments a year after they ended, never
   upcoming ones; orders after seven years with their lines; orders
 never paid after 90 days, never a paid or pending one).

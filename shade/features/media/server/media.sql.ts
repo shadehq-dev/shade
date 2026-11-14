@@ -1,5 +1,5 @@
 import type { FocalPoint, MediaVariant } from '../shared/media.ts'
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../team/server/index.ts'
 
@@ -17,10 +17,14 @@ export const media = pgTable('media', {
   focal: jsonb('focal').$type<FocalPoint>(),
   variants: jsonb('variants').$type<MediaVariant[]>().notNull().default([]),
   createdBy: uuid('created_by').references(() => teamMembers.id, { onDelete: 'set null' }),
-  createdAt: createdAt()
+  createdAt: createdAt(),
+  /** When it went to the trash (decision 0005 point 14); null while it is in the library. */
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  deletedBy: uuid('deleted_by').references(() => teamMembers.id, { onDelete: 'set null' })
 }, t => [
   index('media_created_at_idx').on(t.createdAt),
-  index('media_mime_idx').on(t.mime)
+  index('media_mime_idx').on(t.mime),
+  index('media_deleted_at_idx').on(t.deletedAt)
 ])
 
 /** Alt text in the site's other languages (decision 0005); the default language is `media.alt`. */

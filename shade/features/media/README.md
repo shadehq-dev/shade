@@ -17,8 +17,16 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `server/directory.ts`: `mediaBriefsOf(db, ids)` (name, type and alt text by id, for the entries' checks; decision 0004 point 20.2).
   - `server/media.ts`: `listMedia`, `getMedia`, `uploadMedia` (images and, via `uploadDocument`, PDFs, fonts, video,
     audio, captions and checked SVGs, refused by key `media.errors.svg.<reason>` with the name and line),
-    `updateMedia`, `getMediaUsage`, `deleteMedia`; `findMediaTypes(db, ids)` (each file's type, without permission:
+    `updateMedia`, `getMediaUsage`; `findMediaTypes(db, ids)` (each file's type, without permission:
     for a plugin's json field check, which holds for whoever saves; the website plugin's images).
+  - `server/trash.ts`: the library's part of the trash (decision 0005 point 14): `deleteMedia` (to the trash: the row
+    locked `FOR UPDATE`, refused while something outside the trash uses it, files kept), `restoreMedia`, `purgeMedia`
+    (refused while anything uses it, entries in the trash included; then its files), `trashedMedia` (for the Trash
+    screen, entries' `listTrash`) and `purgeExpiredMedia` (retention's `trash` kind: files through `media_orphans`).
+    `server/rows.ts` holds what both read: `findRow` (the library's or the trash's), `usageOf` (`{ trashed }`) and
+    `deleteOrRemember`. Every read but the trash's leaves trashed items out: `listMedia`, `getMedia`, `findMediaTypes`,
+    `mediaBriefsOf` (so a reference to one is missing), the public reads and the export; `mediaStorageKeys` and the
+    storage count keep them.
   - `server/images.ts`: sharp (`readImageInfo`, `stripMetadata`, `createVariants`); never given an SVG.
   - `server/sniff.ts`: video (MP4, WebM), audio (MP3) and captions (WebVTT) by their signature (`sniffPlayable`),
     checked before anything else: kept as uploaded, metadata and all (decision 0005, 7 November 2026).
@@ -28,7 +36,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     in `apps/api/src/bootstrap/files.ts`, used by `runtime.ts`; config in
     `apps/api/src/config.ts`.
   - `server/media.sql.ts`: tables `media` (file name, storage key, mime, size, width, height, alt, focal,
-    variants as jsonb, created by/at) and `media_locales` (alt text per language, deleted with the item).
+    variants as jsonb, created by/at, `deleted_at`/`deleted_by` while in the trash, migration 0051) and `media_locales` (alt text per language, deleted with the item).
   - `admin/`: `pages/media.vue`, `components/MediaDetailSlideover.vue`, `MediaFocalPointPicker.vue`,
     `MediaPicker.vue`, `MediaThumb.vue` (the preview per kind in the grid, list, picker and details: image on a
     checkerboard, a video's frame or player, a font's sample, an icon), `composables/useMedia.ts` (cache, per-file upload, `thumbnailUrl`),
@@ -52,7 +60,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   - `GET /api/v1/content/media?ids=…&locale=…` (read token, max 100 ids; `getPublicMedia` in
     `shade/features/publishing/server/public.ts`)
   - `GET /uploads/*` (local driver only; `apps/api/src/http/middleware/uploads.ts`; SVGs with `SVG_CSP`)
-- **Audit** actions `media.upload`, `media.update` (with alt before/after), `media.delete`. **Hook**
+- **Audit** actions `media.upload`, `media.update` (with alt before/after), `media.trash`, `media.untrash`,
+  `media.purge`. **Hook**
   `onMediaUpload` runs after an upload is committed. Updates may call `ctx.rebuild.request`.
 - **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.
 - **Site build**: `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
@@ -67,7 +76,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - `shade/test/features/media/server/media.test.ts` (Postgres integration): upload with sniffed type, stripped metadata
   and variants; refusal of disallowed files whatever they claim; PDFs as documents; list filters; AI may only
   change alt text; alt text per language; usage (fields, trees, settings, published-only), delete guard and
-  rebuild on live changes; delete removes every stored file; a replace racing a delete or another replace, a replace
+  rebuild on live changes; delete moves to the trash with the files, and deleting forever removes every stored file,
+  and only that makes room under the storage limit; a replace racing a delete or another replace, a replace
   whose old files the storage keeps (in `media_orphans`), a replace past the storage limit, the half of an odd-width
   image, an animated WebP refused, public media by an upper-case id, a cleaned rename, and a delete waiting for a save
   that holds the item.
@@ -154,7 +164,8 @@ Facts the guide used to give, kept here for developers.
   with dimensions 0 × 0. A font the theme uses is a usage at location `webFonts.<family>`; usage locations are field
   paths (`seo.image`, `content`).
 - Delete: an item in use → CONFLICT; "used" covers image/file fields and trees of any collection's working copy or
-  published version, the default social image in settings, and theme web fonts. The database row goes first, then the
+  published version, the default social image in settings, and theme web fonts. It goes to the trash; deleted forever
+  (an entry in the trash using it → CONFLICT, named "(in the trash)"), the database row goes first, then the
   original and all variants are removed from storage; a file the storage would not delete is remembered in
   `media_orphans` and retried hourly by the core job `media.orphans` (`deleteOrphanedFiles`).
 - SVG check details (`checkSvg`): XML parse against an allow-list; refuses `<script>` and event attributes (`onload`,

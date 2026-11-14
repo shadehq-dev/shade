@@ -74,16 +74,13 @@
       },
       "saved": "Saved",
       "saveFailed": "Could not save",
-      "deleted": "Deleted",
+      "deleted": "Moved to the trash",
       "deleteFailed": "Could not delete",
-      "deleteConfirm": {
-        "title": "Delete \"{name}\"?",
-        "description": "The file and all its sizes are removed. This cannot be undone."
-      },
       "openDocument": "Open the document",
       "replace": "Replace file",
       "replaced": "File replaced: everything that uses it shows the new one",
-      "replaceFailed": "Could not replace the file"
+      "replaceFailed": "Could not replace the file",
+      "restoreFailed": "Could not restore"
     },
     "focal": {
       "label": "Focal point",

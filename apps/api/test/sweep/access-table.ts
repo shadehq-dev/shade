@@ -46,6 +46,9 @@ DELETE /api/releases/:id/items/:itemId                             401       401
 DELETE /api/roles/:key                                             401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/team/:id                                               401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/tokens/:id                                             401       401  403    403    401  401   401  401       401         401 401       401        404
+DELETE /api/trash                                                  401       401  200    200    401  401   401  401       401         401 401       200        200
+DELETE /api/trash/entries/:slug/:id                                401       401  404    403    401  401   401  401       401         401 401       403        404
+DELETE /api/trash/media/:id                                        401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/users/:id                                              401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/users/:id/roles/:membership                            401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/v1/data/collections/:slug/:id                          401       401  401    401    401  401   404  403       403         401 401       401        401
@@ -160,6 +163,7 @@ GET /api/team                                                      401       401
 GET /api/team/roles                                                401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/tokens                                                    401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/tokens/actions                                            401       401  403    403    401  401   401  401       401         401 401       401        200
+GET /api/trash                                                     401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/users                                                     401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/users/:id/roles                                           401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/users/roles                                               401       401  403    403    401  401   401  401       401         401 401       401        200
@@ -303,6 +307,8 @@ POST /api/team                                                     401       401
 POST /api/team/:id/invite                                          401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/team/:id/reset-two-factor                                401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/tokens                                                   401       401  403    403    401  401   401  401       401         401 401       401        201
+POST /api/trash/entries/:slug/:id/restore                          401       401  404    403    401  401   401  401       401         401 401       403        404
+POST /api/trash/media/:id/restore                                  401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/users/:id/password-link                                  401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/users/:id/resend-confirmation                            401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/users/:id/roles                                          401       401  403    403    401  401   401  401       401         401 401       401        422

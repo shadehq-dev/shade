@@ -222,6 +222,9 @@ export { listPublicEntries } from '../features/entries/server/collections.ts'
  * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
  */
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server/index.ts'
+// The trash (decision 0005 point 14): deleting an entry moves it there. A plugin that reads its collections' tables itself
+// leaves out what is in the trash with `notInTrash`, or names it with `trashedEntryIds`.
+export { notInTrash, trashedEntryIds } from '../features/entries/server/index.ts'
 export type { Entry } from '../features/entries/shared/entries.ts'
 export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server/index.ts'
 // The type of each media library file, read with the database alone, for a json field's check (a page's images).

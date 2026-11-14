@@ -23,6 +23,11 @@ export interface MediaUser {
   in: ('latest' | 'published')[]
   /** Field paths holding the reference. */
   locations: string[]
+  /**
+   * The entry is in the trash (decision 0005 point 14): it doesn't keep the item out of the trash, but does keep it from
+   * being deleted forever.
+   */
+  trashed?: true
 }
 
 const mediaUsers = createRegistry<(db: DbOrTx, mediaId: string) => Promise<MediaUser[]>>('media users answer')

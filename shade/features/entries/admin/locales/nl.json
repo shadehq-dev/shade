@@ -42,7 +42,9 @@
       "fileTypeNotAllowed": "Dit soort bestand is hier niet toegestaan",
       "linkGone": "De gekoppelde pagina bestaat niet meer",
       "imageGone": "Deze afbeelding staat niet meer in de mediabibliotheek",
-      "whereJson": "`where` moet JSON zijn zoals {'{'}\"field\":{'{'}\"eq\":\"value\"{'}'}{'}'}"
+      "whereJson": "`where` moet JSON zijn zoals {'{'}\"field\":{'{'}\"eq\":\"value\"{'}'}{'}'}",
+      "uniqueInTrash": "Een {item} in de prullenbak gebruikt dit {field} al. Zet die terug of verwijder hem eerst definitief.",
+      "usesTrashed": "Deze {item} gebruikt iets dat in de prullenbak staat. Zet dat eerst terug."
     },
     "values": {
       "yes": "Ja",
@@ -98,10 +100,9 @@
           "failed": "Eén item kon niet offline worden gehaald"
         },
         "delete": {
-          "confirm": "{label} verwijderen?",
-          "description": "Items waar elders nog naar verwezen wordt, kunnen niet worden verwijderd; elk daarvan wordt gemeld. Dit kan niet ongedaan worden gemaakt.",
-          "done": "{label} verwijderd",
-          "failed": "Eén item kon niet worden verwijderd"
+          "done": "{label} naar de prullenbak verplaatst",
+          "failed": "Eén item kon niet worden verwijderd",
+          "restoreFailed": "Eén item kon niet worden teruggezet"
         }
       }
     },
@@ -121,9 +122,7 @@
       "unpublishConfirm": "Dit item ({name}) offline halen?",
       "unpublished": "Offline gehaald",
       "unpublishFailed": "Offline halen is mislukt",
-      "deleteConfirm": "\"{title}\" verwijderen?",
-      "deleteDescription": "Het item en de hele geschiedenis ervan worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
-      "deleted": "Verwijderd",
+      "deleted": "Naar de prullenbak verplaatst",
       "deleteFailed": "Verwijderen is mislukt",
       "conflict": {
         "title": "Iemand anders heeft dit item opgeslagen",
@@ -140,7 +139,8 @@
       "missingDescription": "Op de site staat daar de tekst in het {language} tot je ze vertaalt.",
       "restoreUnsaved": "Je niet-opgeslagen wijzigingen worden vervangen door de teruggezette versie. Sla eerst op om ze in de geschiedenis te houden.",
       "restoreAnyway": "Toch terugzetten",
-      "needsAttention": "{count} veld vraagt aandacht | {count} velden vragen aandacht"
+      "needsAttention": "{count} veld vraagt aandacht | {count} velden vragen aandacht",
+      "restoreFailed": "Terugzetten is mislukt"
     },
     "history": {
       "title": "Versiegeschiedenis",
@@ -181,6 +181,47 @@
     "tree": {
       "summary": "{count} onderdeel, gebouwd in de visuele editor | {count} onderdelen, gebouwd in de visuele editor",
       "empty": "Nog leeg. Bouw dit in de visuele editor."
+    },
+    "trash": {
+      "title": "Prullenbak",
+      "intro": "Verwijderde items en media blijven hier tot de getoonde datum en worden dan definitief verwijderd. Terugzetten zet een item terug zoals het was; een item komt terug als concept.",
+      "filters": {
+        "all": "Alles",
+        "entry": "Items",
+        "media": "Media",
+        "label": "Soort"
+      },
+      "columns": {
+        "item": "Item",
+        "type": "Soort",
+        "deletedBy": "Verwijderd door",
+        "deletedAt": "Verwijderd",
+        "purgeAt": "Definitief weg"
+      },
+      "media": "Media",
+      "unknown": "Iemand",
+      "empty": "De prullenbak is leeg",
+      "actions": {
+        "restore": "Terugzetten",
+        "purge": "Definitief verwijderen",
+        "empty": "Prullenbak legen",
+        "label": "Acties voor {title}"
+      },
+      "restored": "\"{title}\" teruggezet",
+      "restoreFailed": "Terugzetten is mislukt",
+      "purgeConfirm": {
+        "title": "\"{title}\" definitief verwijderen?",
+        "description": "Het wordt met de hele geschiedenis verwijderd en kan niet worden teruggezet. Dit kan niet ongedaan worden gemaakt."
+      },
+      "purged": "\"{title}\" definitief verwijderd",
+      "purgeFailed": "Verwijderen is mislukt",
+      "emptyConfirm": {
+        "title": "Prullenbak legen?",
+        "description": "Alles erin dat jij mag verwijderen, wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt."
+      },
+      "emptied": "{count} item definitief verwijderd | {count} items definitief verwijderd",
+      "emptiedKept": "{count} item definitief verwijderd; {kept} blijven staan (nog in gebruik, of meer dan in één keer kan) | {count} items definitief verwijderd; {kept} blijven staan (nog in gebruik, of meer dan in één keer kan)",
+      "emptyFailed": "Legen van de prullenbak is mislukt"
     }
   }
 }

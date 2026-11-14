@@ -295,11 +295,11 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(hooks).toContain('onEntryDelete')
   })
 
-  it('refuses a link to a page whose delete is under way, rather than linking to a deleted page (concurrency pass)', async () => {
+  it('refuses a link to a page whose delete is under way, rather than linking to a page in the trash (concurrency pass)', async () => {
     const target = await createPage('Target', 'target')
-    // The delete found no referrers and is held just before it deletes; the menu's save links to the page meanwhile.
+    // The delete found no referrers and is held just before it moves the page to the trash; the menu's save links to the page meanwhile.
     const held = hold()
-    const deleting = deleteEntry(contextBeforeQuery(admin(), 'delete', entryProbePages, held.wait), PAGES, target.id)
+    const deleting = deleteEntry(contextBeforeQuery(admin(), 'insert', tables.entryTrash, held.wait), PAGES, target.id)
     await held.reached
     const saving = saveEntry(admin(), MENU, '1', { data: { button: { kind: 'entry', collection: PAGES, id: target.id, newTab: false } }, baseVersionId: null })
     await waitingOrSettled(test.db, saving)

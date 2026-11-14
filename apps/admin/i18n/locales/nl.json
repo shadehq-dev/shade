@@ -118,7 +118,8 @@
         "plugins": "Plug-ins",
         "records": "Registers"
       },
-      "reviewQueue": "Wachtrijen"
+      "reviewQueue": "Wachtrijen",
+      "trash": "Prullenbak"
     },
     "dashboard": {
       "title": "Dashboard",

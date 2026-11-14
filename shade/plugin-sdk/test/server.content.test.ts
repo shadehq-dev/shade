@@ -150,7 +150,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     await unpublishEntry(asWriter(), POSTS, saved.id)
     await deleteEntry(asWriter(), POSTS, saved.id)
     const entries = await audit()
-    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.entry-probe-posts.create', 'collections.entry-probe-posts.delete', 'collections.entry-probe-posts.publish', 'collections.entry-probe-posts.unpublish', 'collections.entry-probe-posts.update'].sort())
+    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.entry-probe-posts.create', 'collections.entry-probe-posts.publish', 'collections.entry-probe-posts.trash', 'collections.entry-probe-posts.unpublish', 'collections.entry-probe-posts.update'].sort())
     expect(entries.every(entry => entry.actorId === null && entry.actorName === 'plugin:sdk-writer' && entry.actorPlugin === 'sdk-writer')).toBe(true)
     // Core validates what a plugin writes as it does an editor's.
     await expect(createEntry(asWriter(), POSTS, { data: { title: 'x'.repeat(201), slug: 'too-long' } })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -187,7 +187,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     await unpublishEntry(asPublisher(), PAGES, page.id)
     await deleteEntry(asPublisher(), PAGES, page.id)
     const entries = await audit()
-    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.entry-probe-pages.create', 'collections.entry-probe-pages.delete', 'collections.entry-probe-pages.publish', 'collections.entry-probe-pages.unpublish'])
+    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.entry-probe-pages.create', 'collections.entry-probe-pages.publish', 'collections.entry-probe-pages.trash', 'collections.entry-probe-pages.unpublish'])
     expect(entries.every(entry => entry.actorName === 'plugin:sdk-publisher' && entry.actorPlugin === 'sdk-publisher')).toBe(true)
   })
 

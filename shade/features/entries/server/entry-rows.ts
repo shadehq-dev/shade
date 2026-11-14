@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import type { Action } from '../../../kernel/actions.ts'
@@ -10,6 +10,7 @@ import { readLanguages } from '../../settings/server/index.ts'
 import { loadData, type Data, type Row } from './mapping.ts'
 import { column, type Model } from './model.ts'
 import { applyTranslation, loadTranslations, type Translations } from './translations.ts'
+import { entryTrash } from './trash.sql.ts'
 
 /*
  * What every entry service reads the same way (collections.ts, versions.ts, published.ts): the permission check, the
@@ -33,6 +34,33 @@ export function keyOf(model: Model, id: string): Key {
 }
 
 export const idColumn = (model: Model) => column(model.main.table, 'id')
+
+/**
+ * Leaves out the entries of `collection` in the trash (decision 0005 point 14), `id` being the column of their ids: for a
+ * query on a collection's tables of its own (a plugin's read of its own collection's rows).
+ */
+export function notInTrash(collection: string, id: SQLWrapper): SQL {
+  return sql`not exists (select 1 from ${entryTrash} where ${entryTrash.collection} = ${collection} and ${entryTrash.entryId} = ${id}::text)`
+}
+
+/**
+ * Leaves out the entries in the trash: every read of a collection but the trash's own. None for a singleton, which is
+ * never trashed.
+ */
+export function notTrashed(model: Model): SQL | undefined {
+  return model.singleton ? undefined : notInTrash(model.slug, idColumn(model))
+}
+
+/**
+ * The ids among `ids` of entries of `slug` in the trash, read in a statement of its own: after a lock on the rows was
+ * waited for, it sees a trash that committed meanwhile (a condition in the locking statement would not).
+ */
+export async function trashedIds(db: DbOrTx, slug: string, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set()
+  const rows = await db.select({ id: entryTrash.entryId }).from(entryTrash).where(and(eq(entryTrash.collection, slug), inArray(entryTrash.entryId, [...ids])))
+  return new Set(rows.map(row => row.id))
+}
+
 export function toEntry(model: Model, row: Row, data: Data): Entry {
   const latest = model.drafts ? (row.latestVersionId as string | null) ?? null : null
   const published = model.drafts ? (row.publishedVersionId as string | null) ?? null : null
@@ -60,7 +88,7 @@ export async function readEntries(db: DbOrTx, model: Model, rows: Row[]): Promis
 }
 
 export async function readEntry(db: DbOrTx, model: Model, key: Key, locale?: string): Promise<Entry | null> {
-  const rows = await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
+  const rows = await db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]
   if (!rows[0]) return null
   const entry = (await readEntries(db, model, rows))[0]!
   if (!locale) return entry
@@ -92,7 +120,18 @@ export function withLanguageMeta(entry: Entry & { locale?: string, missing?: str
   return locale ? { ...rest, meta: { ...rest.meta, locale, missing } } : rest
 }
 
+/**
+ * The entry's main row, locked `FOR UPDATE` until `tx` commits; undefined when there is none or it is in the trash. The
+ * trash is read after the lock, in a statement of its own, so a trash that committed while this waited is seen.
+ */
 export async function lockRow(tx: DbOrTx, model: Model, key: Key): Promise<Row | undefined> {
+  const row = await lockAnyRow(tx, model, key)
+  if (!row || model.singleton) return row
+  return (await trashedIds(tx, model.slug, [String(key)])).size ? undefined : row
+}
+
+/** The entry's main row locked as `lockRow` locks it, in the trash or not: the trash's own reads. */
+export async function lockAnyRow(tx: DbOrTx, model: Model, key: Key): Promise<Row | undefined> {
   const rows = await tx.select().from(model.main.table).where(eq(idColumn(model), key)).for('update') as Row[]
   return rows[0]
 }

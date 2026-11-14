@@ -12,10 +12,10 @@ part reads them all without importing the answering one. This part owns no table
 - `server/usage.ts`, on the kernel's `createRegistry` (`kernel/registry.ts`); registering a name again replaces its
   answer (a module evaluated again in development).
 - **Media users**: `registerMediaUsers` and `findMediaUsers` (every answer, in registration order; `MediaUser`: an entry
-  in its working copy, its published version or both, or the site's settings). Answered by the entries
+  in its working copy, its published version or both, marked `trashed` when it is in the trash, or the site's settings). Answered by the entries
   (`features/entries/server/refs.ts`, every collection, plugins' own included) and the site settings' default social
-  image (`features/settings/server/settings.ts`); asked by the media library before it shows or deletes an item
-  (`features/media/server/media.ts`).
+  image (`features/settings/server/settings.ts`); asked by the media library before it shows, trashes or deletes an item
+  (`features/media/server/rows.ts`).
 - **Content checks**: `registerContentCheck` and `hasContent` (whether any check finds stored content). Answered by the
   entries (`features/entries/server/model.ts`); asked by the site settings before the default language changes.
 - `usageSources`: the names of the registered answers, so a test can check that SHADE's own are there once it has
