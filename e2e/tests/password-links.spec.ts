@@ -1,5 +1,6 @@
 import { expect, test } from '../test.ts'
 import { createTeamMember, setUpEmail } from '../helpers.ts'
+import { expectAccessible } from '../a11y.ts'
 
 /** These pages are for people who can't sign in: a browser without the admin session. */
 const SIGNED_OUT = { cookies: [], origins: [] }
@@ -14,12 +15,15 @@ test('a signed-out editor asks for a reset link; a bad link is refused', async (
   await page.getByRole('button', { name: 'Send the link' }).click()
   // The same answer whether the account exists or not.
   await expect(page.getByRole('status')).toContainText('If an account has this address')
+  // Both pages meet WCAG 2.1 AA (decision 0016 point 10), with their answers showing.
+  await expectAccessible(page)
 
   await page.goto('/reset-password?token=not-a-real-token-but-long-enough')
   await page.getByLabel('New password').fill('een-nieuw-wachtwoord')
   await page.getByLabel('Repeat the password').fill('een-nieuw-wachtwoord')
   await page.getByRole('button', { name: 'Save the password' }).click()
   await expect(page.getByText('This link is invalid or has expired')).toBeVisible()
+  await expectAccessible(page)
   await context.close()
 })
 

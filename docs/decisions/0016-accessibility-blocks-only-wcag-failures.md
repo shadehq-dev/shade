@@ -201,7 +201,10 @@ What changed from the old records:
     widgets pass axe too ([0017](0017-frontends-and-the-rendering-core.md)). When these checks were added they found and
     fixed: Nuxt UI's 500 shades too light for text (light mode now uses darker shades for primary, the status colours
     and muted text), unnamed table row checkboxes and row-action buttons (`ariaLabel` through `h()` never became
-    `aria-label`), unnamed filter selects, and an email log scroll area the keyboard couldn't reach.
+    `aria-label`), unnamed filter selects, and an email log scroll area the keyboard couldn't reach. The accessibility
+    review of 14 November 2026 added sign-in, two-factor, the password pages, a plugin's settings, the search palette,
+    the phone sidebar, dark mode and the plugins' cart, order and booking states; it found the two-factor QR code
+    labelled without a role, and gave the admin a skip link, and a `main` landmark.
 
 ## Rejected alternatives
 - **Blocking on rules stricter than WCAG** (old 0065's one `h1`, labelled navigations, a focus style wherever a hover
@@ -256,7 +259,7 @@ the publish API directly, and in-process code that hands the checker a crafted t
 | Burying errors in a flood of issues, or a huge answer | At most `maxIssues` of each severity, the last saying how many more; errors past the cap still block | `packages/a11y/test/check.test.ts`: "lists at most maxIssues of each, and still blocks publishing past them" |
 | Markup or a huge text in a message, carried into the editor or the AI's context | Messages quote a team member's text on one line, cut at 40 characters, as plain text | `packages/a11y/test/check.test.ts`: "quotes an editor's text on one line and cut short, as plain text" |
 | A renderer drifting from what the checker read (classes on another element, an unset `alt` written as text) | The renderers' contract fixture, checked by the checker and run by every renderer's conformance suite | `packages/a11y/test/contract/contract.test.ts` (each case of `renderer-contract.json`); `packages/render/test/conformance/conformance.test.ts` (the "accessibility contract: …" fixtures), run by the Astro, Next, Nuxt and SvelteKit packages' `tree` tests |
-| SHADE's own admin screens or site failing WCAG 2.1 AA | axe in the browser tests, failing on any violation | `e2e/tests/zz-a11y.spec.ts` ("… meets WCAG 2.1 AA" per screen, "an entry with a tree meets WCAG 2.1 AA in its editor"); shade-site's `e2e/a11y.spec.ts` ("… meets WCAG 2.1 AA" per page, "the phone menu, opened, meets WCAG 2.1 AA", "the consent banner meets WCAG 2.1 AA", "the header dropdown, opened, meets WCAG 2.1 AA"); `e2e/tests/render-dom.spec.ts`: "the widgets pass axe (WCAG 2.1 AA)" |
+| SHADE's own admin screens or site failing WCAG 2.1 AA | axe in the browser tests, failing on any violation | `e2e/tests/zz-a11y.spec.ts` ("… meets WCAG 2.1 AA" per screen and "… in dark mode", "an entry with a tree meets WCAG 2.1 AA in its editor", "the search palette, open, …", "a skip link, first on every screen, …"); `e2e/tests/login.spec.ts`, `security.spec.ts` (two-factor) and `password-links.spec.ts`; shade-site's `e2e/a11y.spec.ts` ("… meets WCAG 2.1 AA" per page, "the phone menu, opened, meets WCAG 2.1 AA", "the consent banner meets WCAG 2.1 AA", "the header dropdown, opened, meets WCAG 2.1 AA"); `e2e/tests/render-dom.spec.ts`: "the widgets pass axe (WCAG 2.1 AA)" |
 
 Not covered here: what a binding gives when the page renders (taken to show something; the rendering core may check
 names and alt texts again), raw HTML embeds and code components (a warning, and git review), the text over a background

@@ -221,8 +221,14 @@ onMounted(async () => {
           {{ t('team.security.scanHelp') }}
         </p>
         <div class="flex flex-wrap items-start gap-4">
-          <!-- eslint-disable-next-line vue/no-v-html -->
-          <div class="size-44 rounded-md bg-white p-2 text-black" :aria-label="t('team.security.qrLabel')" v-html="qr" />
+          <!-- eslint-disable vue/no-v-html -- the QR code is SVG this screen made itself -->
+          <div
+            class="size-44 rounded-md bg-white p-2 text-black"
+            role="img"
+            :aria-label="t('team.security.qrLabel')"
+            v-html="qr"
+          />
+          <!-- eslint-enable vue/no-v-html -->
           <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
             <p class="text-muted">
               {{ t('team.security.manualKey') }}

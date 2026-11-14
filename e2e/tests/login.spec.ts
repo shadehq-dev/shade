@@ -1,5 +1,6 @@
 import { expect, test } from '../test.ts'
 import { signIn } from '../helpers.ts'
+import { expectAccessible } from '../a11y.ts'
 
 test.describe('login', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -12,6 +13,8 @@ test.describe('login', () => {
     const logo = page.getByRole('img', { name: 'SHADE' })
     await expect(logo).toHaveAttribute('src', /^\/brand\/shade-logo-(ink|white)\.svg$/)
     await expect.poll(() => logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    // The sign-in screen meets WCAG 2.1 AA (decision 0016 point 10).
+    await expectAccessible(page)
   })
 
   test('says nothing about a field only focused, and asks for what is missing in plain words on submit', async ({ page }) => {
@@ -26,6 +29,8 @@ test.describe('login', () => {
     await expect(page.getByText('Required')).toHaveCount(2)
     await expect(page.getByText(/expected string|received undefined/)).toHaveCount(0)
     await expect(page).toHaveURL(/\/login/)
+    // With what is missing said beside each field, still WCAG 2.1 AA.
+    await expectAccessible(page)
 
     // Typing a wrong address, then leaving the field, is still checked at once; emptying it again asks for it.
     await email.fill('not-an-address')
@@ -40,5 +45,6 @@ test.describe('login', () => {
     await signIn(page, process.env.E2E_ADMIN_EMAIL!, 'not-the-password', { stays: true })
     await expect(page.getByText('Invalid email or password')).toBeVisible()
     await expect(page).toHaveURL(/\/login/)
+    await expectAccessible(page)
   })
 })

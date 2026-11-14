@@ -101,6 +101,12 @@ watch(() => route.path, (to, from) => {
 })
 useEventListener(window, 'focus', () => void loadBadges())
 useIntervalFn(() => void loadBadges(), 60_000)
+/** The skip link: focus to the screen's content, without the hash in the address (screens use it for their own places). */
+const main = useTemplateRef<HTMLElement>('main')
+function skipToContent() {
+  main.value?.focus()
+}
+
 const textOf = (text: string) => (te(text) ? t(text) : text)
 const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
   label: textOf(entry.label),
@@ -243,6 +249,12 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
 <template>
   <UDashboardGroup unit="rem">
+    <!-- First on every screen: the keyboard past the sidebar, to the content (WCAG 2.4.1). Shown when it has focus. -->
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-default focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-primary"
+      @click.prevent="skipToContent"
+    >{{ t('app.skipToContent') }}</a>
     <UDashboardSidebar
       id="default"
       v-model:open="open"
@@ -322,9 +334,17 @@ const groups = computed<CommandPaletteGroup[]>(() => [
     <!-- A usage limit at 80% or 100% (decision 0002 point 17): said to those who may read the settings. -->
     <LimitsBanner />
 
-    <!-- A plugin's page is the plugin's own markup (decision 0009): its package's stylesheet applies there only. -->
-    <PluginScope :plugin="pagePlugin">
-      <slot />
-    </PluginScope>
+    <!-- The screen's content: the page's main landmark, where the skip link goes. -->
+    <main
+      id="main"
+      ref="main"
+      tabindex="-1"
+      class="flex min-w-0 flex-1 focus:outline-none"
+    >
+      <!-- A plugin's page is the plugin's own markup (decision 0009): its package's stylesheet applies there only. -->
+      <PluginScope :plugin="pagePlugin">
+        <slot />
+      </PluginScope>
+    </main>
   </UDashboardGroup>
 </template>
