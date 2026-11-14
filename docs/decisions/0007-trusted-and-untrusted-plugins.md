@@ -297,6 +297,10 @@ What changed against the old records:
    SHADE enforces its rules on every call through it; a trusted plugin that calls Node's `fetch` or `node:https`
    itself is not stopped. `shade-plugin build` warns its author, and the approval checks show an admin the calls of
    the global `fetch` and the network modules a package imports. That is a convention made visible, not a wall.
+   Middleware is the same: the manifest has no part for it (`server` takes only routes, under the plugin's own prefix),
+   and the loader refuses a key it doesn't know, so no plugin adds checks or changes to core's requests through SHADE.
+   A trusted plugin could still patch the API's process from its own code; that freedom is kept on purpose (14
+   November 2026).
 
 **Prior art: Cloudflare's EmDash** (MIT, Astro-based, 1.0 in September 2026), which also runs on Node without
 Cloudflare's services: native plugins in the main process with full access, shipped with a redeploy; sandboxed plugins
@@ -316,6 +320,9 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
 - **Isolating plugins with a Postgres role and schema each, a Node permission-model process, and admin screens in a
   sandboxed iframe** (the first sketch). Large, and `workerd` gives a stronger boundary for what untrusted plugins need;
   trusted plugins need full use of core's services.
+- **Trusted plugins out of the API's process too**, so their code could not patch it (looked at again on 14 November
+  2026). It would cost them direct use of the database and core's services and the speed of a call in the same
+  process; the freedom of in-process plugins is worth more, and signing or approving stays the defence (point 9).
 - **cgroups or a container per untrusted plugin.** They need privileges a hosted container doesn't have; a process per
   plugin with a heap cap and a watchdog does without. A plugin needing a container of its own declares a side container
   ([0002](0002-an-instance-anywhere-docker-runs.md)).
@@ -410,3 +417,5 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 - 13 November 2026: statuses and paths checked against the code: what untrusted plugins do not get points to 0008
   points 11 and 12; uninstall and removal name what core keeps for a plugin (point 8); the fixtures' and the access
   sweep's paths.
+- 14 November 2026: point 9 says plugins add no middleware, and that trusted plugins keep the freedom of the API's
+  process; running them out of process too joins the rejected alternatives.
