@@ -256,6 +256,17 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       expect(retried).toMatchObject({ id, attempt: 2, postponedSince: since })
     }))
 
+    it('gives a released job back at once, its attempt and dedupe key kept (decision 0002 point 15.3)', run(async ({ ports: { queue } }) => {
+      const id = await queue.add('q', { n: 1 }, { dedupeKey: 'order-8' })
+      const [job] = await queue.claim('q', 'c1', { max: 1, visibilityMs: 60_000 })
+      await queue.release('q', job!)
+      expect(await queue.add('q', { n: 2 }, { dedupeKey: 'order-8' })).toBe(id)
+      const [again] = await queue.claim('q', 'c2', { max: 1, visibilityMs: 60_000 })
+      expect(again).toMatchObject({ id, attempt: 1, payload: { n: 1 }, enqueuedAt: job!.enqueuedAt })
+      expect(again!.postponedSince).toBeUndefined()
+      expect(await queue.depth('q')).toEqual({ ready: 0, delayed: 0, claimed: 1 })
+    }))
+
     it('keeps one job per dedupe key until it is acked', run(async ({ ports: { queue } }) => {
       const id = await queue.add('q', { n: 1 }, { dedupeKey: 'order-7' })
       expect(await queue.add('q', { n: 2 }, { dedupeKey: 'order-7' })).toBe(id)

@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import type { DashboardModule, FieldDescriptor, PluginWidgetSize } from '@shadestack/core/schema'
+import DashboardEditedLately from '~/components/dashboard/DashboardEditedLately.vue'
 import DashboardGreeting from '~/components/dashboard/DashboardGreeting.vue'
 import DashboardReviews from '~/components/dashboard/DashboardReviews.vue'
 import DashboardWaiting from '~/components/dashboard/DashboardWaiting.vue'
@@ -38,7 +39,9 @@ export function useDashboardModules() {
       : []),
     ...(can('content.read')
       ? [{ id: 'core:reviews', label: 'app.dashboard.modules.reviews.label', description: 'app.dashboard.modules.reviews.description', size: 'medium' as const, sizes: ['small' as const, 'medium' as const, 'wide' as const], inDefault: false, settings: [], component: DashboardReviews }]
-      : [])
+      : []),
+    // Every team member may open some entries; the server lists only those they may read.
+    { id: 'core:edited-lately', label: 'app.dashboard.modules.editedLately.label', description: 'app.dashboard.modules.editedLately.description', size: 'medium', sizes: ['medium', 'wide'], inDefault: true, settings: [], component: DashboardEditedLately }
   ]
   const modules = computed<DashboardModuleDefinition[]>(() => [
     ...core,

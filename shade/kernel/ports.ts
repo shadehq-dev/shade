@@ -326,6 +326,11 @@ export interface WorkQueue {
    * did not count. Sets `postponedSince` the first time.
    */
   postpone(queue: string, job: QueuedJob, delayMs: number): Promise<void>
+  /**
+   * Back in the queue at once with the same attempt (decision 0002 point 15.3): its worker stopped before the job was
+   * done, so the try did not count.
+   */
+  release(queue: string, job: QueuedJob): Promise<void>
   depth(queue: string): Promise<{ ready: number, delayed: number, claimed: number }>
 }
 

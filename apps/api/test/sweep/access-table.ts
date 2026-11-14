@@ -143,6 +143,7 @@ GET /api/releases                                                  401       401
 GET /api/releases/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/releases/for                                              401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/releases/for#pages                                        401       401  200    403    401  401   401  401       401         401 401       403        200
+GET /api/dashboard/edited-lately                                   401       401  200    200    401  401   401  401       401         401 401       403        200
 GET /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
 GET /api/retention                                                 401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/retention/preview                                         401       401  403    403    401  401   401  401       401         401 401       403        200
@@ -154,6 +155,7 @@ GET /api/roles                                                     401       401
 GET /api/roles/actions                                             401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/schedules                                                 401       401  200    200    401  401   401  401       401         401 401       200        200
 GET /api/schedules#pages                                           401       401  200    403    401  401   401  401       401         401 401       403        200
+GET /api/search/rebuild                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/services                                                  401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/services/:name/logs                                       401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/services/:name/metrics                                    401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -302,6 +304,7 @@ POST /api/schedules                                                401       401
 POST /api/schedules#pages                                          401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/schedules/:id/cancel                                     401       401  404    404    401  401   401  401       401         401 401       404        404
 POST /api/schedules/:id/cancel#real                                401       401  200    403    401  401   401  401       401         401 401       403        200
+POST /api/search/rebuild                                           401       401  403    403    401  401   401  401       401         401 401       403        200
 POST /api/services                                                 401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/services/:name/approve                                   401       401  403    403    401  401   401  401       401         401 401       401        422
 POST /api/services/:name/revoke                                    401       401  403    403    401  401   401  401       401         401 401       401        404

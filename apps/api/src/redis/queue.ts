@@ -123,6 +123,10 @@ export function createQueue(client: Redis, key: KeyOf): WorkQueue {
     async postpone(name, job, delayMs) {
       await settleLater(name, { ...job, postponedSince: job.postponedSince ?? Date.now() }, delayMs)
     },
+    async release(name, job) {
+      // Due at once: the next claim moves it onto the stream as a fresh entry, so its try is not counted twice.
+      await settleLater(name, job, 0)
+    },
     async depth(name) {
       const keys = queueKeys(name)
       const [length, pending, delayed] = await Promise.all([

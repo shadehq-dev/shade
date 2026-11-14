@@ -152,6 +152,13 @@
           "failed": "The review queue could not be loaded.",
           "someone": "Someone",
           "open": "Open the reviews"
+        },
+        "editedLately": {
+          "label": "Edited lately",
+          "description": "The ten entries changed last, by anyone, with who changed them and when.",
+          "none": "Nothing was changed yet.",
+          "failed": "The entries changed lately could not be loaded.",
+          "someone": "Someone"
         }
       },
       "customize": {

@@ -8,6 +8,7 @@ export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, ge
 export { column, resolveModel } from './model.ts'
 export { writtenByAi } from './ai-versions.ts'
 export { entryBriefs, type EntryBrief } from './briefs.ts'
+export { recentEntries, type RecentEntry } from './recent.ts'
 export { titleOf } from './title.ts'
 export { applyTranslation } from './translations.ts'
 export type { Model } from './model.ts'

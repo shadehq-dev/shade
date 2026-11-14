@@ -152,6 +152,13 @@
           "failed": "De reviewwachtrij kon niet worden geladen.",
           "someone": "Iemand",
           "open": "Naar de reviews"
+        },
+        "editedLately": {
+          "label": "Laatst bewerkt",
+          "description": "De tien items die het laatst zijn gewijzigd, door wie dan ook, met wie ze wijzigde en wanneer.",
+          "none": "Er is nog niets gewijzigd.",
+          "failed": "De laatst gewijzigde items konden niet worden geladen.",
+          "someone": "Iemand"
         }
       },
       "customize": {

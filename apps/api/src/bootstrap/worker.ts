@@ -213,8 +213,8 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     unregisterProcesses?.()
     beating = false
     clock.clearTimeout(heartbeatTimer)
-    // Runs in progress get the stop deadline less five seconds, processes their stop timeout (at most 30), jobs theirs
-    // (at most 15); bootstrap/shutdown.ts gives up at the deadline.
+    // Runs in progress get the stop deadline less five seconds, processes their stop timeout (at most 30), jobs the
+    // deadline less five seconds too (then they go back to their queue); bootstrap/shutdown.ts gives up at the deadline.
     await Promise.all([scheduler.stop(), processes?.stop(), queues()])
   }
 }
@@ -233,6 +233,8 @@ export async function startQueues(runtime: Runtime, options: { holder: string, c
     queue,
     consumer: options.holder,
     clock,
+    // Jobs not done by the stop deadline less five seconds go back to their queue at once (decision 0002 point 15.3).
+    stopWaitMs: Math.max(1000, runtime.config.SHADE_STOP_GRACE_MS - 5000),
     onSettled: async (job, outcome) => {
       await settleJob(runtime.db, job, outcome)
       // A plugin's job that gave up goes to the error log as the plugin's (decision 0003 point 8), beside its health card's count.

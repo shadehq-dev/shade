@@ -20,7 +20,13 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
   one never writes back what an unpublish took out; `rebuildPage` builds a collection a
   page at a time, `fingerprintOf` is what rows were built under) and `server/jobs.ts` (the queues `search.index` and
   `search.rebuild`, the listeners of the core events `entry.saved`, `entry.published`, `entry.unpublished` and
-  `entry.deleted`, and the schedule `search.reconcile`, which queues the build of a collection that needs one).
+  `entry.deleted`, and the schedule `search.reconcile`, which queues the build of a collection that needs one; each
+  chain of `search.rebuild` carries when it began, `startedAt`).
+- Rebuilding from Settings: `server/rebuild.ts`: `rebuildSearchIndex` (admins only, `settings.update`; queues a build of
+  every collection beside the chains under way, audited as `search.rebuild`) and `searchRebuildStatus` (whether a build
+  is under way and how many entries it indexed, `SearchRebuildStatus`); `GET` and `POST /api/search/rebuild`
+  (`apps/api/src/http/controllers/search.ts`, while the feature is on); the card `admin/components/SearchIndexCard.vue`
+  on the Settings screen, which polls every 2 seconds while a build runs; texts in `admin/locales`.
 - Searching: `server/query.ts`: `searchPublished` (the content API's route) and the searcher the entries' lists use
   (`registerEntrySearch` in `features/entries/server/search-registry.ts`; a list uses its own text filter while the
   feature is off). Schemas in `shared/search.ts`.
@@ -40,4 +46,7 @@ What [Search](https://docs.shadehq.dev/guide/content/search) in the docs is made
 - `test/features/search/server/text.test.ts`: weights, groups and repeaters, public fields, json text, control
   characters, the language configurations and the highlights' ranges.
 - `test/kernel/plugins/search-text-task.test.ts`: a plugin's `searchText` in the manifest and as a thread task.
-- `e2e/tests/search.spec.ts`: the admin's list search and the site's search with a read token.
+- `test/features/search/server/rebuild.test.ts` (Postgres): a build of every collection from Settings, its count until
+  it is done, a second ask beside the chains under way, the audit entry, admins only.
+- `e2e/tests/search.spec.ts`: the admin's list search and the site's search with a read token; the Settings card's
+  rebuild with its progress, and the card gone with the feature off.

@@ -35,7 +35,7 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     `findReferrers` finds them by the entry's id (link columns `<name>_entry_id`, json fields by text).
   - Helpers: `model.ts` (resolved tables), `mapping.ts` (row ↔ data), `filters.ts` (where/sort → SQL, and the plain text filter a list uses while the search feature is off), `search-registry.ts` (a list's `search` asks the search part's index, decision 0005 point 12; the search registers itself here) and `searching.ts` (what the index reads: `readSearchSource`, `entryIdsPage`),
     `refs.ts` (references, referrers), `alt-text.ts` (the alt text rule for publishing), `title.ts` (`titleOf`), `translations.ts`.
-- **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so forms read their forms without the table).
+- **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so forms read their forms without the table); `recentEntries(ctx, limit)` (`server/recent.ts`: the entries changed last across the collections the actor may read, never one in the trash, their title only; the dashboard's "Edited lately").
   `writtenByAi(collection, versionId)` (`server/ai-versions.ts`): the condition "an AI account wrote this version", from
   `entry_ai_versions` (`ai-versions.sql.ts`), which `writeEntry` fills when the author's role is `ai` and the versions
   purge (`kept-data.ts`) empties of versions that are gone; the AI changes list and revert ask it (migration 0048).

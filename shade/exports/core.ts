@@ -201,7 +201,7 @@ export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMembership
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // The search index and the content API's search (decision 0005 point 12).
-export { fingerprintOf, indexEntry, indexQueue, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, searchPublished } from '../features/search/server/index.ts'
+export { fingerprintOf, indexEntry, indexQueue, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
 
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
@@ -216,6 +216,7 @@ export { liveChannel, matchSocket, sendLiveUpdate, sendSocketMessage, socketChan
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer.ts'
 export * from '../features/retention/server/retention.ts'
 export * from '../features/dashboard/server/dashboard.ts'
+export { editedLately } from '../features/dashboard/server/edited-lately.ts'
 export * from '../features/consent/server/consent.ts'
 export * from '../features/privacy/server/privacy.ts'
 export * from '../features/errors/server/errors.ts'

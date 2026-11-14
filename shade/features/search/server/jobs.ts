@@ -2,7 +2,7 @@ import { onCoreEvent } from '../../../kernel/events.ts'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { resolveModel } from '../../entries/server/index.ts'
+import { resolveModel, type Model } from '../../entries/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../queue/server/index.ts'
@@ -30,13 +30,22 @@ export const indexQueue = defineQueue<{ collection: string, id: string }>({
   giveUp: (ctx, { collection, id }, error) => failure(ctx, `The search could not index ${collection} ${id}`, error)
 })
 
+/** One page of a collection's build. */
+export interface RebuildJob {
+  collection: string
+  /** Where the last page ended; null for the first. */
+  after: string | null
+  /** When the build began (ISO), carried from page to page: what Settings counts the entries indexed from. */
+  startedAt?: string
+}
+
 /** Builds a collection's rows, a page of entries at a time (`after`: where the last page ended). */
-export const rebuildQueue = defineQueue<{ collection: string, after: string | null }>({
+export const rebuildQueue = defineQueue<RebuildJob>({
   name: 'search.rebuild',
   ...SETTINGS,
-  handle: async (ctx, { collection, after }) => {
+  handle: async (ctx, { collection, after, startedAt }) => {
     const next = await rebuildPage(ctx, collection, after)
-    if (next !== null) await enqueue(ctx.db, rebuildQueue, { collection, after: next }, { key: `rebuild:${collection}` })
+    if (next !== null) await enqueue(ctx.db, rebuildQueue, { collection, after: next, ...(startedAt ? { startedAt } : {}) }, { key: `rebuild:${collection}` })
   },
   giveUp: (ctx, { collection }, error) => failure(ctx, `The search could not build the index of ${collection}`, error)
 })
@@ -60,6 +69,18 @@ onCoreEvent('entry.deleted', 'search.index', (ctx, { collection, id }) => queueI
  */
 export async function queueRebuilds(ctx: ServiceContext): Promise<string[]> {
   const languages = await siteLanguages(ctx.db)
+  const queued = await queueBuilds(ctx.db, async model => needsRebuild(ctx.db, model, languages))
+  if (queued.length) announceJobs(ctx)
+  return queued
+}
+
+/**
+ * Queues the build of each loaded collection `wanted` picks, unless one is under way; the collections queued. One chain
+ * of jobs per collection: the next page replaces the page that ran, under the same key, so a second chain would be
+ * cut off by the first one's next page. The caller announces the jobs after its commit (`announceJobs`).
+ */
+export async function queueBuilds(db: DbOrTx, wanted: (model: Model) => Promise<boolean>): Promise<string[]> {
+  const startedAt = new Date().toISOString()
   const queued: string[] = []
   for (const { slug } of listCollections()) {
     let model
@@ -68,12 +89,10 @@ export async function queueRebuilds(ctx: ServiceContext): Promise<string[]> {
     } catch {
       continue
     }
-    // One chain of jobs per collection: the next page replaces the page that ran, under the same key.
-    if (await jobUnfinished(ctx.db, rebuildQueue, `rebuild:${slug}`) || !await needsRebuild(ctx.db, model, languages)) continue
-    await enqueue(ctx.db, rebuildQueue, { collection: slug, after: null }, { key: `rebuild:${slug}` })
+    if (await jobUnfinished(db, rebuildQueue, `rebuild:${slug}`) || !await wanted(model)) continue
+    await enqueue(db, rebuildQueue, { collection: slug, after: null, startedAt }, { key: `rebuild:${slug}` })
     queued.push(slug)
   }
-  if (queued.length) announceJobs(ctx)
   return queued
 }
 
