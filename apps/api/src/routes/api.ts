@@ -239,6 +239,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/:id', collections.destroy)
     .post('/:id/publish', collections.publish)
     .post('/:id/unpublish', collections.unpublish)
+    .post('/:id/translations/done', collections.translationDone)
     .get('/:id/versions', collections.versions)
     .get('/:id/versions/:versionId', collections.version)
     .get('/:id/versions/:versionId/changes', collections.versionChanges)

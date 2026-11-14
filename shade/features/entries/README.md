@@ -243,6 +243,13 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
     `slug`, `path`).
   - The SDK (`shade/sdk/index.ts`) passes `locale` on `site`, `page`, `media`, `data` and collection reads.
 - **Hooks**: `onEntrySave` also runs after a language save, with the entry in that language.
+- **Out-of-date translations** (decision 0005 point 7.1): `shade/features/entries/server/translation-state.ts`
+  (`textsOf`, `outdatedAfter`, `trackOutdated`, called by `saveLanguage` and `saveData` in the save's transaction;
+  `outdatedIn` for `meta.outdated`, `outdatedLanguages` for a list's `meta.outdatedLanguages`; `markTranslationDone`;
+  `forgetOutdated` when an entry is deleted forever) and its table `translation-state.sql.ts`
+  (`entry_outdated_translations`, migration 0058). API: `POST /api/collections/:slug/:id/translations/done`.
+  Admin: the entry editor's warning and `markDone`, `FieldRenderer.vue` (Out of date, the new default-language text
+  through `plainText` in `shared/translation.ts`, Mark as done) and the list's language badges.
 
 ### Tests
 
@@ -253,7 +260,14 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
   `missing`; translated slugs unique per language; only translatable text accepted (and page versions in a language); repeater translations follow their items on
   reorder and disappear with them; snapshots hold every language and restores bring them back.
 - `shade/test/features/entries/shared/translation.test.ts` (unit): `toTranslation` sends translatable text only,
-  leaves untouched fallbacks out, and skips unsaved repeater items.
+  leaves untouched fallbacks out, and skips unsaved repeater items; `plainText` of text and rich text.
+- `shade/test/features/entries/server/translation-state.test.ts` (Postgres): a changed default-language text leaves
+  each language that translated it out of date (and the list says which); other changes don't; saving the
+  translation changed clears only that field; Mark as done (audited, refused for the default language, a field that
+  isn't translatable or without the update action); repeater items followed through a reorder and forgotten with the
+  item; restores; the trash and deleting forever.
+- `e2e/tests/translation-state.spec.ts` (Playwright): the list's badge, the editor's warning and new text, Mark as
+  done, and a changed translation clearing the field.
 - The website plugin's (`shade-plugin-website`) `test/server/read.test.ts`: pages in every visible language with translated slugs; a page resolved
   in a language (text, SEO, alt, links, alternates); site data per language without hidden languages; public entries
   by translated slug; previews of hidden languages.

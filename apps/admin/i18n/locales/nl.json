@@ -269,6 +269,9 @@
       "sameInEveryLanguage": "Hetzelfde in elke taal. Wijzig dit in het {language}.",
       "notTranslated": "Nog niet vertaald: toont de tekst in het {language}",
       "readOnly": "Alleen lezen: je rol kan dit veld zien maar niet wijzigen",
+      "outdated": "Verouderd",
+      "newSourceText": "Nieuwe tekst in het {language}:",
+      "markDone": "Als klaar markeren",
       "select": {
         "clear": "Keuze wissen"
       },

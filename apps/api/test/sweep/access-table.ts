@@ -260,6 +260,8 @@ POST /api/collections/:slug/:id/publish                            401       401
 POST /api/collections/:slug/:id/publish#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/unpublish                          401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/unpublish#pages                    401       401  404    403    401  401   401  401       401         401 401       403        404
+POST /api/collections/:slug/:id/translations/done                  401       401  404    403    401  401   401  401       401         401 401       404        404
+POST /api/collections/:slug/:id/translations/done#pages            401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/data-tasks/:id/pause                                     401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/data-tasks/:id/resume                                    401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/data-tasks/:id/retry                                     401       401  403    403    401  401   401  401       401         401 401       403        404

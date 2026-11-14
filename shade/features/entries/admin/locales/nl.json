@@ -45,6 +45,8 @@
       "linkGone": "De gekoppelde pagina bestaat niet meer",
       "imageGone": "Deze afbeelding staat niet meer in de mediabibliotheek",
       "whereJson": "`where` moet JSON zijn zoals {'{'}\"field\":{'{'}\"eq\":\"value\"{'}'}{'}'}",
+      "notOtherLanguage": "Kies een van de andere talen van de site",
+      "notTranslatable": "Geen vertaalbaar veld van deze {item}",
       "fieldReadOnly": "Je rol mag dit veld lezen, niet wijzigen",
       "fieldHidden": "Je rol mag dit veld niet zien of wijzigen",
       "uniqueInTrash": "Een {item} in de prullenbak gebruikt dit {field} al. Zet die terug of verwijder hem eerst definitief.",
@@ -114,7 +116,8 @@
         },
         "refused": "{count} item niet gewijzigd | {count} items niet gewijzigd"
       },
-      "limited": "Alleen bekijken"
+      "limited": "Alleen bekijken",
+      "outdated": "Verouderd in het {language}"
     },
     "presence": {
       "label": "Ook open bij: {names}",
@@ -153,6 +156,10 @@
       "hiddenLanguage": "{language} (verborgen)",
       "missingTitle": "Alle tekst is vertaald naar het {language} | 1 tekst is nog niet vertaald naar het {language} | {count} teksten zijn nog niet vertaald naar het {language}",
       "missingDescription": "Op de site staat daar de tekst in het {language} tot je ze vertaalt.",
+      "outdatedTitle": "Geen tekst in het {language} is verouderd | 1 tekst in het {language} is verouderd | {count} teksten in het {language} zijn verouderd",
+      "outdatedDescription": "De tekst in het {language} is gewijzigd nadat hij vertaald is. Werk de vertaling bij, of markeer hem als klaar als hij nog klopt.",
+      "markedDone": "Gemarkeerd als klaar",
+      "markDoneFailed": "Kon dit niet als klaar markeren",
       "restoreUnsaved": "Je niet-opgeslagen wijzigingen worden vervangen door de teruggezette versie. Sla eerst op om ze in de geschiedenis te houden.",
       "restoreAnyway": "Toch terugzetten",
       "needsAttention": "{count} veld vraagt aandacht | {count} velden vragen aandacht",
