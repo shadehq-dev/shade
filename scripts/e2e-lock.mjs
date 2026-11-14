@@ -1,5 +1,6 @@
-// One browser test run at a time on this machine (`pnpm test:e2e`, `pnpm test:e2e:run`, `pnpm test:e2e:affected`, the
-// plugins' `pnpm test:e2e` and the site's all run Playwright through e2e/run.ts, which takes this lock first). Test
+// One check at a time on this machine: browser tests (`pnpm test:e2e`, `pnpm test:e2e:run`, `pnpm test:e2e:affected`,
+// the plugins' `pnpm test:e2e` and the site's all run Playwright through e2e/run.ts, which takes this lock first) and
+// `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm test:affected` (through scripts/locked.mjs). Test
 // slots keep the runs' ports, databases and containers apart (scripts/test-slot.mjs), but not the machine: two runs at
 // once share its cores, and the browser tests' time limits then fail tests that are fine. A run waits while another
 // holds the lock, a lock whose process has ended is removed, and the lock file says who holds it.
@@ -10,6 +11,18 @@ import { join } from 'node:path'
 
 /** The machine's lock: in the temporary folder, so every checkout of this user on this machine finds the same one. */
 export const E2E_LOCK = join(tmpdir(), 'shade-e2e.lock')
+
+/**
+ * Set for the commands a lock holder runs (scripts/locked.mjs) to its pid: `pnpm test:affected` runs `pnpm test`, and
+ * the lock is not taken twice by one run.
+ */
+export const LOCK_HELD = 'SHADE_TEST_LOCK_HELD'
+
+/** Whether a parent of this process holds the lock: LOCK_HELD names the pid written in it. */
+export function heldByParent(env = process.env, file = E2E_LOCK) {
+  const pid = Number(env[LOCK_HELD])
+  return Number.isInteger(pid) && pid > 0 && ownerIn(file)?.owner?.pid === pid
+}
 
 /** How long a run waits for the lock at most: longer than the full suite takes. */
 const MAX_WAIT_MS = 3 * 60 * 60 * 1000

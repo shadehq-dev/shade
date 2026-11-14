@@ -6,12 +6,13 @@
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { acquireE2eLock } from '../scripts/e2e-lock.mjs'
+import { acquireE2eLock, heldByParent } from '../scripts/e2e-lock.mjs'
 import { playwrightArgs } from '../scripts/e2e-shard.mjs'
 
 const args = playwrightArgs(process.argv.slice(2))
 const playwright = createRequire(join(process.cwd(), 'package.json')).resolve('@playwright/test/cli')
-const release = await acquireE2eLock({ owner: { pid: process.pid, checkout: process.cwd(), startedAt: new Date().toISOString(), command: `playwright ${args.join(' ')}` } })
+// Under a check that holds the lock already (scripts/locked.mjs), it is not taken twice.
+const release = heldByParent() ? () => {} : await acquireE2eLock({ owner: { pid: process.pid, checkout: process.cwd(), startedAt: new Date().toISOString(), command: `playwright ${args.join(' ')}` } })
 const child = spawn(process.execPath, [playwright, ...args], { stdio: 'inherit' })
 // Ctrl+C reaches Playwright too: it stops its servers and browsers, then this lets go of the lock.
 process.on('SIGINT', () => {})

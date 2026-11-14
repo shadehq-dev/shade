@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { acquireE2eLock, type E2eLockOwner } from '../../scripts/e2e-lock.mjs'
+import { acquireE2eLock, type E2eLockOwner, heldByParent, LOCK_HELD } from '../../scripts/e2e-lock.mjs'
 
 const lockFile = () => join(mkdtempSync(join(tmpdir(), 'shade-e2e-lock-')), 'e2e.lock')
 const owner = (pid: number, checkout = 'C:/wt-other/shade/e2e'): E2eLockOwner => ({ pid, checkout, startedAt: '2026-11-13T20:00:00.000Z', command: 'playwright test' })
@@ -56,5 +56,19 @@ describe('the browser tests\' lock', () => {
     await acquireE2eLock({ file, owner: owner(process.pid) })
     await expect(acquireE2eLock({ file, owner: owner(process.pid, 'C:/wt-t1/shade/e2e'), pollMs: 5, maxWaitMs: 30, onWait: () => {} }))
       .rejects.toThrow(new RegExp(`process ${process.pid}.*wt-other`))
+  })
+})
+
+describe('a check run under a lock its parent holds (scripts/locked.mjs)', () => {
+  it('counts as held only while the lock names that parent', async () => {
+    const file = lockFile()
+    expect(heldByParent({ [LOCK_HELD]: String(process.pid) }, file)).toBe(false)
+    const release = await acquireE2eLock({ file, owner: owner(process.pid) })
+    expect(heldByParent({ [LOCK_HELD]: String(process.pid) }, file)).toBe(true)
+    expect(heldByParent({ [LOCK_HELD]: String(endedPid()) }, file)).toBe(false)
+    expect(heldByParent({}, file)).toBe(false)
+    expect(heldByParent({ [LOCK_HELD]: 'yes' }, file)).toBe(false)
+    release()
+    expect(heldByParent({ [LOCK_HELD]: String(process.pid) }, file)).toBe(false)
   })
 })
