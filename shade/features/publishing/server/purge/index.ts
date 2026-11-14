@@ -1,0 +1,12 @@
+import type { PurgeDriverName } from '../../shared/purge-targets.ts'
+import { cloudflare } from './cloudflare.ts'
+import type { PurgeDriver } from './send.ts'
+import { webhook } from './webhook.ts'
+
+/*
+ * The purge drivers in core (decision 0017 point 11.5), as email and payments have theirs: Cloudflare and the purge
+ * webhook first (Dimitri, 14 November 2026). Fastly and Netlify come when a client needs them.
+ */
+export const PURGE_DRIVERS: Readonly<Record<PurgeDriverName, PurgeDriver>> = { cloudflare, webhook }
+
+export type { PurgeCredentials, PurgeDriver, PurgeRequest, PurgeResult } from './send.ts'

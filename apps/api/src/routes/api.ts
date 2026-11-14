@@ -29,6 +29,7 @@ import * as instanceExport from '../http/controllers/instance-export.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
 import * as frontends from '../http/controllers/frontends.ts'
+import * as purgeTargets from '../http/controllers/purge-targets.ts'
 import * as releases from '../http/controllers/releases.ts'
 import * as reviews from '../http/controllers/reviews.ts'
 import * as roles from '../http/controllers/roles.ts'
@@ -41,10 +42,12 @@ import * as trash from '../http/controllers/trash.ts'
 import * as users from '../http/controllers/users.ts'
 import { reloadsSandbox } from '../http/middleware/sandbox.ts'
 import type { AppEnv } from '../http/env.ts'
-import { withSession } from '../http/middleware/auth.ts'
+import { withSession, withToken } from '../http/middleware/auth.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { featureOn } from '../http/middleware/features.ts'
 import { sameOrigin } from '../http/middleware/origin.ts'
+import { LIMITS } from '../http/limits.ts'
+import { rateLimit } from '../http/middleware/protection.ts'
 import { routes } from '../http/router.ts'
 
 /**
@@ -151,6 +154,16 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/frontends', frontends.store)
     .put('/frontends/:id', frontends.update)
     .delete('/frontends/:id', frontends.destroy)
+  // Purging the caches in front of what SHADE serves (decision 0017 point 11): admins add, test and remove targets;
+  // Clear cache now for those who may rebuild.
+  api.get('/purge-targets', purgeTargets.index)
+    .post('/purge-targets', purgeTargets.store)
+    .post('/purge-targets/clear', purgeTargets.clear)
+    .post('/purge-targets/:id/test', purgeTargets.test)
+    .delete('/purge-targets/:id', purgeTargets.destroy)
+  // A frontend's builder reports a build with a build token (decision 0017 point 11.2), as the website's builder does.
+  routes(app, { prefix: '/api/frontends', middleware: [limit, browser, withToken('read'), rateLimit(LIMITS.buildReport)] })
+    .post('/:id/builds/report', purgeTargets.report)
 
   // Releases (decision 0012).
   api.get('/releases', releases.index)

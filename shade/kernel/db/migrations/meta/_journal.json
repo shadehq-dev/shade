@@ -372,6 +372,13 @@
       "when": 1794665861128,
       "tag": "0052_team_custom_role_field_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1794672780946,
+      "tag": "0053_publishing_purge_targets",
+      "breakpoints": true
     }
   ]
 }

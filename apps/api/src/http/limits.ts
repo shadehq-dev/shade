@@ -58,6 +58,8 @@ export const LIMITS = {
   entryPresence: { limit: 30, windowMs: MINUTE, name: 'entries.presence' },
   /** The content API's search, per token (routes/content.ts; decision 0005 point 12.5). */
   contentSearch: { limit: 120, windowMs: MINUTE, key: 'token', name: 'content.search' },
+  /** A core frontend's builder reporting a build, per token (routes/api.ts; decision 0017 point 11.2), as the website's. */
+  buildReport: { limit: 30, windowMs: MINUTE, key: 'token', name: 'frontends.build-report' },
   /** MCP, per token (routes/mcp.ts). */
   mcp: { limit: 120, windowMs: MINUTE, key: 'token', name: 'mcp' }
 } as const

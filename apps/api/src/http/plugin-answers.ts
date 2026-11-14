@@ -1,4 +1,5 @@
 import type { PluginRouteAuthKind, PluginRouteCache } from '@shadestack/core/plugins'
+import { ROUTES_CACHE_TAG } from '@shadestack/core/schema'
 
 /*
  * The headers SHADE itself sets on every plugin route's answer (decision 0010 point 22; plugin platform design §4.9),
@@ -32,9 +33,10 @@ export const SVG_ANSWER_CSP = 'default-src \'none\'; style-src \'unsafe-inline\'
 /**
  * Headers that tell a cache how long to keep an answer besides `Cache-Control`: `Expires` and `Pragma`, the CDNs'
  * own (`CDN-Cache-Control`, `Cloudflare-CDN-Cache-Control`, `Vercel-CDN-Cache-Control`, `Surrogate-Control`) and
- * nginx's `X-Accel-Expires`. A plugin's answer never keeps them: the route's `cache` alone decides.
+ * nginx's `X-Accel-Expires`, and the CDNs' tags (`Cache-Tag`, `Surrogate-Key`), which a plugin could use to dodge or force
+ * a purge (decision 0017 point 11.4). A plugin's answer never keeps them: the route's `cache` alone decides.
  */
-const OTHER_CACHE_HEADER = /^(expires|pragma|surrogate-control|x-accel-expires|(.+-)?cdn-cache-control)$/i
+const OTHER_CACHE_HEADER = /^(expires|pragma|surrogate-control|surrogate-key|cache-tag|x-accel-expires|(.+-)?cdn-cache-control)$/i
 
 /** The media type of a Content-Type header, lowercase: `image/svg+xml` for `Image/SVG+xml; charset=utf-8`. */
 export const mediaTypeOf = (contentType: string | null): string => (contentType ?? '').split(';')[0]!.trim().toLowerCase()
@@ -64,6 +66,9 @@ const validSeconds = (value: unknown): value is number => typeof value === 'numb
 /**
  * Sets the answer's final cache and security headers in place:
  * - `Cache-Control` from the route (`pluginCacheControl`), the plugin's own and every other cache header dropped;
+ * - on a cacheable answer, the tag `shade-routes` in `Cache-Tag` (Cloudflare) and `Surrogate-Key` (Fastly, Varnish, a
+ *   purge webhook's proxy), which a purge target in front of the API purges after each publish (decision 0017 point
+ *   11.3): each CDN reads its own header;
  * - `X-Content-Type-Options: nosniff`, so a browser never reads an answer as another type than it says;
  * - `Content-Security-Policy`, in place of whatever policy the handler sent: `SVG_ANSWER_CSP` for an SVG
  *   (`image/svg+xml`), the API's own policy, which loads and runs nothing, for every other answer.
@@ -71,7 +76,12 @@ const validSeconds = (value: unknown): value is number => typeof value === 'numb
 export function finishPluginAnswer(answer: PluginAnswer, request: { method: string }, response: { status: number, headers: Headers }): void {
   const { headers } = response
   for (const name of [...headers.keys()]) if (OTHER_CACHE_HEADER.test(name)) headers.delete(name)
-  headers.set('cache-control', pluginCacheControl(answer, request, response))
+  const cacheControl = pluginCacheControl(answer, request, response)
+  headers.set('cache-control', cacheControl)
+  if (cacheControl !== 'no-store') {
+    headers.set('cache-tag', ROUTES_CACHE_TAG)
+    headers.set('surrogate-key', ROUTES_CACHE_TAG)
+  }
   headers.set('x-content-type-options', 'nosniff')
   headers.set('content-security-policy', mediaTypeOf(headers.get('content-type')) === 'image/svg+xml' ? SVG_ANSWER_CSP : API_ANSWER_CSP)
 }

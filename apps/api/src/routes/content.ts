@@ -28,7 +28,7 @@ const listSearchLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
  */
 export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
   // Every request counts toward the monthly API requests (decision 0002 point 17), before its token is read.
-  const middleware = [countRequests(), defaultBodyLimit(config), withToken('read')]
+  const middleware = [countRequests(), privateNoStore, defaultBodyLimit(config), withToken('read')]
   define(routes(app, { prefix: '/api/v1/content', middleware, ...(document ? { document: { routes: document, tag: 'Content', auth: 'readToken' } } : {}) }))
   // The plugins' read models are described as the plugins loaded at start declare them (whether on or off).
   if (document) {
@@ -36,6 +36,16 @@ export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
       document.push({ method: 'GET', path: `/api/v1/content${pluginReadPath(plugin, route.path)}`, tag: 'Content', auth: 'readToken', doc: { summary: route.summary, ...(route.query ? { query: route.query } : {}) } })
     }
   }
+}
+
+/**
+ * The content API is build traffic behind a token (decision 0017 point 11.4): its answers are never kept by a shared
+ * cache (`private, no-store`), so a CDN in front of the API never hands one to anyone else. A plugin's read model sets
+ * its own `no-store`, kept as it is.
+ */
+const privateNoStore: MiddlewareHandler<AppEnv> = async (c, next) => {
+  await next()
+  if (!c.res.headers.has('cache-control')) c.res.headers.set('cache-control', 'private, no-store')
 }
 
 function define(group: RouteGroup): void {

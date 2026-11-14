@@ -18,6 +18,7 @@ import { clearContentTags } from '../../cache/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import './hooks.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
+import { mediaFilesDeleted } from './deleted-files.ts'
 import { deleteOrRemember, findRow, usageOf, type MediaRow } from './rows.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What media count toward the storage limit (decision 0002 point 17).
@@ -618,17 +619,19 @@ export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<Me
 export async function deleteOrphanedFiles(ctx: ServiceContext): Promise<{ deleted: number, failed: number }> {
   const rows = await ctx.db.select().from(mediaOrphans).limit(500)
   const storage = ctx.files
-  let deleted = 0
+  const gone: string[] = []
   for (const row of rows) {
     try {
       await storage.delete(row.storageKey)
       await ctx.db.delete(mediaOrphans).where(eq(mediaOrphans.storageKey, row.storageKey))
-      deleted++
+      gone.push(row.storageKey)
     } catch {
       await ctx.db.update(mediaOrphans).set({ attempts: row.attempts + 1 }).where(eq(mediaOrphans.storageKey, row.storageKey))
     }
   }
-  return { deleted, failed: rows.length - deleted }
+  // A CDN in front of the files purges their addresses (decision 0017 point 11.3): retention's trash ends here.
+  await mediaFilesDeleted(ctx, gone)
+  return { deleted: gone.length, failed: rows.length - gone.length }
 }
 
 /** The job that removes left-behind files: hourly, on the worker container role only, with the other core jobs. */

@@ -320,6 +320,8 @@ async function reloadCard(card: Card) {
 
         <!-- Saved on its own: other sites showing this content (decision 0017). -->
         <FrontendsCard id="frontends" class="scroll-mt-4" />
+        <!-- Saved on its own: the caches in front of the site, the frontends, the API and media (decision 0017 point 11); admins only. -->
+        <PurgeTargetsCard v-if="can('settings.update')" id="purge" class="scroll-mt-4" />
 
         <!-- Saved on its own: how long personal data is kept (decision 0018). -->
         <RetentionSettings id="retention" class="scroll-mt-4" />

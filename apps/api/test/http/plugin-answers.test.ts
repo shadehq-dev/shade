@@ -100,6 +100,24 @@ describe('plugin routes\' cache headers (plugin platform, decision 0010 point 22
     expect((await api.request('/api/v1/user/probe/nothing-here')).headers.get('cache-control')).toBe('no-store')
   })
 
+  it('tags a cacheable answer shade-routes for the CDN to purge, and drops the plugin’s own tags (decision 0017 point 11)', async () => {
+    const tagged = { 'cache-tag': 'never-purge-me', 'surrogate-key': 'never-purge-me' }
+    const api = app({
+      'GET /probe/cached': { method: 'GET', path: '/cached', auth: 'public', cache, handler: answer('{}', { headers: tagged }) },
+      'GET /probe/plain': { method: 'GET', path: '/plain', auth: 'public', handler: answer('{}', { headers: tagged }) }
+    })
+    const cached = await api.request('/api/v1/user/probe/cached')
+    expect(cached.headers.get('cache-control')).toBe('public, max-age=300, stale-while-revalidate=60')
+    // Cloudflare reads Cache-Tag, Fastly and Varnish Surrogate-Key: the same tag in both, SHADE's own.
+    expect(cached.headers.get('cache-tag')).toBe('shade-routes')
+    expect(cached.headers.get('surrogate-key')).toBe('shade-routes')
+    // Not cacheable: no tag at all, the plugin's dropped too.
+    const plain = await api.request('/api/v1/user/probe/plain')
+    expect(plain.headers.get('cache-control')).toBe('no-store')
+    expect(plain.headers.get('cache-tag')).toBeNull()
+    expect(plain.headers.get('surrogate-key')).toBeNull()
+  })
+
   it('never caches an error, an answer other than 200, an answer that sets a cookie, or a route that is not GET', async () => {
     const api = app({
       'GET /probe/missing': { method: 'GET', path: '/missing', auth: 'public', cache, handler: answer('{}', { status: 404 }) },

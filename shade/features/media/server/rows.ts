@@ -5,6 +5,7 @@ import { notFound } from '../../../kernel/errors.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { findMediaUsers } from '../../usage/server/index.ts'
 import type { MediaUsage } from '../shared/media.ts'
+import { mediaFilesDeleted } from './deleted-files.ts'
 import { pluginMediaUsers } from './manifest.ts'
 import { media as mediaTable, mediaOrphans } from './media.sql.ts'
 
@@ -30,12 +31,14 @@ export async function findRow(db: DbOrTx, id: string, lock = false, place: 'libr
 
 /**
  * Deletes stored files; one the storage would not delete is remembered in `media_orphans` and retried by the
- * `media.orphans` job (decision 0005 point 8), so no file is left in the bucket with nothing pointing at it.
+ * `media.orphans` job (decision 0005 point 8), so no file is left in the bucket with nothing pointing at it. The
+ * addresses of the files deleted go to `mediaFilesDeleted` (a CDN in front of them is purged, decision 0017 point 11.3).
  */
 export async function deleteOrRemember(ctx: ServiceContext, keys: readonly string[]): Promise<void> {
   const results = await Promise.allSettled(keys.map(key => ctx.files.delete(key)))
   const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
   if (failed.length) await ctx.db.insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
+  await mediaFilesDeleted(ctx, keys.filter((_, index) => results[index]!.status === 'fulfilled'))
 }
 
 /**

@@ -137,6 +137,9 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/frontends': { body: { name: 'Sweep', address: 'https://sweep.example.test' } },
   // Not the POST's frontend: the parts run in any order, so the answer must not depend on whether it exists yet.
   'PUT /api/frontends/:id': { body: { name: 'Sweep edited', address: 'https://sweep-edited.example.test' } },
+  'POST /api/frontends/:id/builds/report': { body: { ok: true } },
+  // A purge webhook: adding one calls nothing.
+  'POST /api/purge-targets': { body: { name: 'Sweep cache', fronts: 'api', driver: 'webhook', url: 'https://purge.example.test/purge' } },
   'POST /api/media': { file: true },
   'POST /api/media/:id/crop': { body: { x: 0, y: 0, width: 1, height: 1 } },
   'POST /api/media/:id/replace': { file: true },

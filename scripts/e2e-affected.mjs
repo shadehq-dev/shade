@@ -50,7 +50,7 @@ export const FEATURE_SPECS = {
   'preview': ['frontends'],
   'privacy': ['privacy'],
   'providers': ['email', 'payments', 'settings'],
-  'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history'],
+  'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets'],
   'queue': ['webhooks', 'forms'],
   'retention': ['retention', 'trash'],
   'search': ['search'],
@@ -67,7 +67,7 @@ export const CONTROLLER_FEATURES = {
   'forms': ['forms'], 'frontends': ['frontends'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
   'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
-  'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'privacy': ['privacy'],
+  'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules'], 'schedules': ['scheduled-publishing'], 'search': ['search'],
   'services': ['services'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
