@@ -5,7 +5,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import type { Action } from '../../../../kernel/actions.ts'
-import { can, fieldRulesOf, registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
+import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 // Collections with a site's pages and posts (decision 0013: no longer built in): the entry-probe fixture's.
@@ -187,6 +187,29 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-pages': { 'seo.title': 'hidden' } } })).rejects.toMatchObject({ code: 'VALIDATION' })
     // A collection's title field may be read only, never hidden.
     await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, fieldRules: { 'entry-probe-posts': { title: 'hidden' } } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'fieldRules', message: expect.stringContaining('title field') }] })
+  })
+
+  it('keeps entry limits per collection, which reach the permission check and the audit (decision 0006 point 17)', async () => {
+    const created = await createCustomRole(admin(), { ...blogEditor, entryLimits: { 'entry-probe-posts': 'own', 'entry-probe-pages': 'all' } })
+    // `all` is every entry: never stored.
+    expect(created.entryLimits).toEqual({ 'entry-probe-posts': 'own' })
+    const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
+    expect(entryLimitOf(actor, 'entry-probe-posts')).toBe('own')
+    const audit = async (action: string) => (await test.db.select().from(tables.auditLog)).find(entry => entry.action === action)?.meta
+    expect(await audit('roles.create')).toMatchObject({ entryLimits: { 'entry-probe-posts': 'own' } })
+
+    expect((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, entryLimits: { 'entry-probe-posts': 'group' } })).entryLimits).toEqual({ 'entry-probe-posts': 'group' })
+    expect(entryLimitOf(actor, 'entry-probe-posts')).toBe('group')
+    expect(await audit('roles.update')).toEqual({ added: [], removed: [], entryLimits: { 'entry-probe-posts': 'group' } })
+    // Left out, the limits stay; an empty object takes them all off.
+    expect((await updateCustomRole(admin(), 'blog-editor', blogEditor)).entryLimits).toEqual({ 'entry-probe-posts': 'group' })
+    expect((await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, entryLimits: {} })).entryLimits).toEqual({})
+    expect(entryLimitOf(actor, 'entry-probe-posts')).toBeNull()
+
+    // Only registered collections of more than one entry.
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, entryLimits: { nope: 'own' } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'entryLimits' }] })
+    await expect(updateCustomRole(admin(), 'blog-editor', { ...blogEditor, entryLimits: { 'entry-probe-menu': 'own' } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'entryLimits', message: expect.stringContaining('single entry') }] })
+    await expect(createCustomRole(admin(), { ...blogEditor, key: 'other', entryLimits: { 'entry-probe-posts': 'mine' as never } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('refuses admins\' actions, unknown actions and keys, roles for non-editors, and deleting a role in use', async () => {

@@ -141,6 +141,8 @@ export {
 export { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS, type PresentMember } from '../features/entries/server/presence.ts'
 // The trash (decision 0005 point 14): deleting above moves an entry there.
 export { emptyTrash, listTrash, purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
+// Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
+export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
 export * from '../features/publishing/server/schedules.ts'
 export * from '../features/publishing/server/reviews.ts'
 export * from '../features/publishing/server/releases.ts'
@@ -161,6 +163,7 @@ export { aboutShade, type AboutFiles } from '../features/settings/server/about.t
 export * from '../features/team/server/team.ts'
 export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type TokenCall, type TokenRequestLog } from '../features/team/server/token-requests.ts'
 export * from '../features/team/server/roles.ts'
+export { createTeamGroup, deleteTeamGroup, listTeamGroups, updateTeamGroup } from '../features/team/server/groups.ts'
 export * from '../features/team/server/password-links.ts'
 export { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, startAuditExport, AUDIT_EXPORTS_PER_DAY, AUDIT_EXPORT_TICKET_TTL_MS, type AuditExport, type ExportIdentity } from '../features/team/server/audit-export.ts'
 export * from '../features/media/server/files/index.ts'

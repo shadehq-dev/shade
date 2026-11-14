@@ -35,7 +35,7 @@ export const FEATURE_SPECS = {
   'data': ['entries', 'lists', 'render-dom'],
   'data-tasks': ['data-tasks'],
   'email': ['email', 'email-bounces', 'email-messages'],
-  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules'],
+  'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits'],
   'errors': ['errors', 'outside-services'],
   'files': ['plugins-processes'],
   'forms': ['forms'],
@@ -63,13 +63,13 @@ export const FEATURE_SPECS = {
 
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
-  'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists'],
+  'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists', 'entry-limits'],
   'dashboard': ['dashboard'], 'data-tasks': ['data-tasks'], 'email': ['email', 'email-bounces', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
-  'forms': ['forms'], 'frontends': ['frontends'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
+  'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
   'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
-  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules'], 'schedules': ['scheduled-publishing'], 'search': ['search'],
+  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'],
   'services': ['services'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 

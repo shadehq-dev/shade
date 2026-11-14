@@ -20,6 +20,8 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  *   one of them saves (`useEntryPresence`), before a save of this editor would meet the conflict.
  * - Field rules of the member's custom role (decision 0006 point 16): hidden fields are not shown, read-only ones are
  *   disabled; a save sends neither, and the server keeps them as stored.
+ * - Entry limits of the member's custom role (decision 0006 point 17): an entry outside them (`meta.limited`) is shown
+ *   to view, with a note, and nothing that changes it is offered. Admins see and change the entry's groups.
  */
 const { t } = useI18n()
 const route = useRoute()
@@ -88,7 +90,8 @@ async function switchLanguage(code: string) {
 
 useSeoMeta({ title: () => isNew.value ? t('entries.list.new', { name: collection.value?.labels.singular }) : collection.value?.labels.singular ?? t('entries.edit.fallbackTitle') })
 
-const verb = (v: 'update' | 'publish' | 'delete' | 'create') => can(`collections.${slug}.${v}` as never)
+/** Whether the member may do this with the entry: the collection's action, and for a change its entry limit too. */
+const verb = (v: 'update' | 'publish' | 'delete' | 'create') => can(`collections.${slug}.${v}` as never) && (v === 'create' || !entry.value?.meta.limited)
 
 const entryPath = computed(() => `/api/collections/${slug}/${entry.value?.id ?? (isSingleton.value ? '1' : id.value)}`)
 const titleField = computed(() => collection.value?.titleField ?? collection.value?.fields.find(field => field.kind === 'text')?.name)
@@ -566,6 +569,14 @@ watch([headerWidth, buttonsWidth, title], async () => {
           />
           <ReviewStatus v-if="drafts && entry && !isNew" :id="entry.id" :collection="slug" />
           <UAlert
+            v-if="entry?.meta.limited"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-lock"
+            :description="t('entries.edit.limited', { item: collection?.labels.singular.toLowerCase(), items: collection?.labels.plural.toLowerCase() })"
+            data-testid="entry-limited"
+          />
+          <UAlert
             v-if="translating && missing.size"
             color="warning"
             variant="subtle"
@@ -583,6 +594,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
             :disabled="!verb(isNew ? 'create' : 'update')"
             @update:model-value="onChange"
           />
+          <EntryGroups v-if="entry && !isNew && !isSingleton && can('team.manage')" :collection="slug" :entry-id="entry.id" />
         </div>
         <PluginPanels
           v-if="entry && !isNew && panels.length"

@@ -9,7 +9,7 @@ import { reasonOf } from './failure-reason.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { getEntry, lockLatestVersion, publishEntry, unpublishEntry } from '../../entries/server/index.ts'
+import { assertMayChangeEntry, getEntry, lockLatestVersion, publishEntry, unpublishEntry } from '../../entries/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
 import { zonedInstant } from '../../../kernel/time.ts'
 import { getRelease, lockOpen, publishRelease } from './releases.ts'
@@ -63,10 +63,17 @@ async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: 
   if (!collection) throw notFound({ key: 'publishing.errors.collectionNotFound' }, 'Collection not found')
   if (collection.drafts === false) throw validation({ key: 'publishing.errors.liveNoSchedule' }, 'Entries of this collection are live when saved: there is nothing to schedule')
   assertCan(ctx.actor, actionFor(target, 'publish'))
+  // Scheduling is publishing: within the actor's entry limit (decision 0006 point 17).
+  await assertMayChangeEntry(ctx, target.collection, target.id, 'publish')
   const entry = await getEntry(ctx, target.collection, target.id)
   if (action !== 'publish') return null
   if (!entry.meta.latestVersionId) throw validation({ key: 'common.errors.nothingToPublish' }, 'Nothing to publish yet: save first')
   return entry.meta.latestVersionId
+}
+
+/** An entry gone since it was scheduled: its schedule may still be canceled. */
+const goneIsFine = (error: unknown) => {
+  if (!isShadeError(error) || error.code !== 'NOT_FOUND') throw error
 }
 
 async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
@@ -171,6 +178,7 @@ export async function cancelSchedule(ctx: ServiceContext, id: string): Promise<S
   if (!row) throw notFound({ key: 'publishing.errors.scheduleNotFound' }, 'Schedule not found')
   const target = targetOf(row)
   assertCan(ctx.actor, actionFor(target, 'publish'))
+  if (target.type === 'entry') await assertMayChangeEntry(ctx, target.collection, target.id, 'publish').catch(goneIsFine)
   if (row.status !== 'pending') throw conflict({ key: 'publishing.errors.scheduleDone' }, 'This schedule already ran or was canceled')
   const updated = await ctx.db.transaction(async (tx) => {
     const [changed] = await tx.update(t).set({ status: 'canceled', error: 'Canceled', ranAt: new Date() }).where(and(eq(t.id, id), eq(t.status, 'pending'))).returning()

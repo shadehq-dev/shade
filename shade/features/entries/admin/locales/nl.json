@@ -48,7 +48,10 @@
       "fieldReadOnly": "Je rol mag dit veld lezen, niet wijzigen",
       "fieldHidden": "Je rol mag dit veld niet zien of wijzigen",
       "uniqueInTrash": "Een {item} in de prullenbak gebruikt dit {field} al. Zet die terug of verwijder hem eerst definitief.",
-      "usesTrashed": "Deze {item} gebruikt iets dat in de prullenbak staat. Zet dat eerst terug."
+      "usesTrashed": "Deze {item} gebruikt iets dat in de prullenbak staat. Zet dat eerst terug.",
+      "onlyOwn": "Je rol mag alleen de {items} wijzigen die je zelf maakte",
+      "onlyGroup": "Je rol mag alleen de {items} van je groepen wijzigen, en je eigen",
+      "singletonGroups": "{item} is één enkel item: het hoort bij geen groep"
     },
     "values": {
       "yes": "Ja",
@@ -96,19 +99,21 @@
       "bulk": {
         "publish": {
           "done": "{label} gepubliceerd",
-          "failed": "Eén item kon niet worden gepubliceerd"
+          "failed": "Niet elk item is gepubliceerd"
         },
         "unpublish": {
           "confirm": "{label} offline halen?",
           "done": "{label} offline gehaald",
-          "failed": "Eén item kon niet offline worden gehaald"
+          "failed": "Niet elk item is offline gehaald"
         },
         "delete": {
           "done": "{label} naar de prullenbak verplaatst",
-          "failed": "Eén item kon niet worden verwijderd",
+          "failed": "Niet elk item is verwijderd",
           "restoreFailed": "Eén item kon niet worden teruggezet"
-        }
-      }
+        },
+        "refused": "{count} item niet gewijzigd | {count} items niet gewijzigd"
+      },
+      "limited": "Alleen bekijken"
     },
     "presence": {
       "label": "Ook open bij: {names}",
@@ -150,7 +155,12 @@
       "restoreUnsaved": "Je niet-opgeslagen wijzigingen worden vervangen door de teruggezette versie. Sla eerst op om ze in de geschiedenis te houden.",
       "restoreAnyway": "Toch terugzetten",
       "needsAttention": "{count} veld vraagt aandacht | {count} velden vragen aandacht",
-      "restoreFailed": "Terugzetten is mislukt"
+      "restoreFailed": "Terugzetten is mislukt",
+      "limited": "Je kunt deze {item} bekijken, niet wijzigen: je rol wijzigt alleen je eigen {items} of die van je groepen.",
+      "groups": "Groepen",
+      "groupsHelp": "Teamleden van wie de rol beperkt is tot de items van hun groepen, mogen dit wijzigen als ze een van deze groepen delen.",
+      "groupsSaved": "Groepen opgeslagen",
+      "groupsFailed": "Kon de groepen niet opslaan"
     },
     "history": {
       "title": "Versiegeschiedenis",
@@ -231,7 +241,8 @@
       },
       "emptied": "{count} item definitief verwijderd | {count} items definitief verwijderd",
       "emptiedKept": "{count} item definitief verwijderd; {kept} blijven staan (nog in gebruik, of meer dan in één keer kan) | {count} items definitief verwijderd; {kept} blijven staan (nog in gebruik, of meer dan in één keer kan)",
-      "emptyFailed": "Legen van de prullenbak is mislukt"
+      "emptyFailed": "Legen van de prullenbak is mislukt",
+      "limited": "Niet aan jou om terug te zetten of te verwijderen"
     }
   }
 }

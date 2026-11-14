@@ -4,7 +4,7 @@ import '../../exports/core.ts'
 
 describe('what core keeps for a plugin (review foundation 1)', () => {
   it('is registered by the features that keep it, for uninstall to back up and forget', () => {
-    expect(pluginOwnedData().map(data => data.key).sort()).toEqual(['calendars', 'data-tasks', 'files', 'forms', 'jobs', 'kv', 'notifications', 'trash', 'user-roles'])
+    expect(pluginOwnedData().map(data => data.key).sort()).toEqual(['calendars', 'data-tasks', 'entry-groups', 'files', 'forms', 'jobs', 'kv', 'notifications', 'trash', 'user-roles'])
     // Everything with rows worth keeping is backed up before it is forgotten; jobs not finished are work in flight and a
     // task's progress is the instance's, not records.
     expect(pluginOwnedData().filter(data => !data.backup).map(data => data.key).sort()).toEqual(['data-tasks', 'forms', 'jobs'])

@@ -1,6 +1,6 @@
 import { boolean, jsonb, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { TeamRole, Via } from '../actor.ts'
-import type { FieldRules } from '../permissions.ts'
+import type { EntryLimits, FieldRules } from '../permissions.ts'
 import { createdAt, enumValues, id, updatedAt } from '../db/columns.ts'
 
 /*
@@ -42,6 +42,12 @@ export const customRoles = pgTable('custom_roles', {
    * field not listed follows the collection's own permission. Always `{}` for a plugin's role.
    */
   fieldRules: jsonb('field_rules').$type<FieldRules>().notNull().default({}),
+  /**
+   * Its entry limits (decision 0006 point 17): per collection slug, `group` (entries sharing a group with the member, and
+   * their own) or `own` (only those they created) for editing, deleting and publishing; a collection not listed is
+   * unlimited. Always `{}` for a plugin's role.
+   */
+  entryLimits: jsonb('entry_limits').$type<EntryLimits>().notNull().default({}),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })

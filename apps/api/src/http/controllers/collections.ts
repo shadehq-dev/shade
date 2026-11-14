@@ -3,6 +3,7 @@ import {
   createEntry,
   deleteEntry,
   getEntry,
+  getEntryGroups,
   getEntryVersion,
   getSingleton,
   listEntries,
@@ -10,9 +11,10 @@ import {
   publishEntry,
   restoreEntryVersion,
   saveEntry,
+  setEntryGroups,
   unpublishEntry
 } from '@shadestack/core/services'
-import { CreateEntryInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput } from '@shadestack/core/schema'
+import { CreateEntryInput, EntryGroupsInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
@@ -53,3 +55,6 @@ export const restoreVersion = async (c: Ctx) =>
 /** What changed from `since` to this version, field by field (with `locale`: read in that language). */
 export const versionChanges = async (c: Ctx) =>
   c.json(await compareEntryVersions(c.var.ctx, param(c, 'slug'), param(c, 'id'), param(c, 'versionId'), query(c, Compare)))
+/** The team groups an entry belongs to, and setting them (decision 0006 point 17): admins only, session only. */
+export const groups = async (c: Ctx) => c.json(await getEntryGroups(c.var.ctx, param(c, 'slug'), param(c, 'id')))
+export const setGroups = async (c: Ctx) => c.json(await setEntryGroups(c.var.ctx, param(c, 'slug'), param(c, 'id'), await body(c, EntryGroupsInput)))

@@ -8,7 +8,7 @@ import { conflict, notFound, parseInput, validation } from '../../../kernel/erro
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { assertCan, can, assertSignedIn } from '../../../kernel/permissions.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { getEntry, lockLatestVersion, precheckPublish, publishEntryPrechecked, resolveModel, titleOf } from '../../entries/server/index.ts'
+import { assertMayChangeEntry, getEntry, lockLatestVersion, precheckPublish, publishEntryPrechecked, resolveModel, titleOf } from '../../entries/server/index.ts'
 import { getCollection, listCollections } from '../../entries/shared/index.ts'
 import type { AiChange } from '../shared/ai-changes.ts'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews.ts'
@@ -71,6 +71,8 @@ async function requestOf(ctx: ServiceContext, row: Row, names: ReadonlyMap<strin
 export async function submitForReview(ctx: ServiceContext, input: z.input<typeof SubmitReviewInput>): Promise<ReviewRequest> {
   const { collection, id, note } = parseInput(SubmitReviewInput, input)
   assertCan(ctx.actor, actionOn(collection, 'update'))
+  // Submitting is a change of the entry: within the actor's entry limit (decision 0006 point 17).
+  await assertMayChangeEntry(ctx, collection, id, 'update')
   const state = await stateOf(ctx, collection, id)
   if (!state.latest) throw validation({ key: 'publishing.errors.saveFirst' }, 'Save the page or entry first')
   if (state.latest === state.published) throw conflict({ key: 'publishing.errors.nothingNewToReview' }, 'Nothing new to review: the latest version is already live')
@@ -165,6 +167,8 @@ export async function approveReview(ctx: ServiceContext, id: string, input: z.in
   const { comment } = parseInput(ApproveReviewInput, input)
   const row = await pendingRow(ctx, id)
   assertCan(ctx.actor, actionOn(row.collection, 'publish'))
+  // Approving is publishing: within the reviewer's entry limit (decision 0006 point 17).
+  await assertMayChangeEntry(ctx, row.collection, row.entryId, 'publish')
   const publishing = { versionId: row.versionId, note: 'Approved review' }
   // The slow checks (the website's accessibility check) before the transaction, as a release's.
   const prechecked = await precheckPublish(ctx, row.collection, row.entryId, publishing)
@@ -192,6 +196,7 @@ export async function sendBackReview(ctx: ServiceContext, id: string, input: z.i
   const { comment } = parseInput(SendBackReviewInput, input)
   const row = await pendingRow(ctx, id)
   assertCan(ctx.actor, actionOn(row.collection, 'publish'))
+  await assertMayChangeEntry(ctx, row.collection, row.entryId, 'publish')
   const [updated] = await ctx.db.transaction(async (tx) => {
     const changed = await tx.update(reviewRequests).set({ status: 'sent-back', comment, reviewedBy: teamMemberIdOf(ctx), decidedAt: new Date() })
       .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
@@ -207,7 +212,10 @@ export async function withdrawReview(ctx: ServiceContext, id: string): Promise<R
   // Nobody signed in is refused before the request is looked up (decision 0019).
   assertSignedIn(ctx.actor)
   const row = await pendingRow(ctx, id)
-  if (!(ctx.actor && row.submittedBy === ctx.actor.id)) assertCan(ctx.actor, actionOn(row.collection, 'publish'))
+  if (!(ctx.actor && row.submittedBy === ctx.actor.id)) {
+    assertCan(ctx.actor, actionOn(row.collection, 'publish'))
+    await assertMayChangeEntry(ctx, row.collection, row.entryId, 'publish')
+  }
   const [updated] = await ctx.db.transaction(async (tx) => {
     const changed = await tx.update(reviewRequests).set({ status: 'withdrawn', decidedAt: new Date() })
       .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()

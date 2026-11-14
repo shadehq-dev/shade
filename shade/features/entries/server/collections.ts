@@ -30,6 +30,7 @@ import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData
 import { listVersions, readVersion, readVersionIn } from './versions.ts'
 import { populate } from './published.ts'
 import { trash } from './trash.ts'
+import { assertWithinLimit, copyCreatorGroups, markLimited } from './entry-groups.ts'
 import './events.ts'
 import './hooks.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
@@ -222,7 +223,8 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
     ctx.db.select().from(table).where(where).orderBy(...order).limit(limit).offset(offset) as Promise<Row[]>,
     ctx.db.select({ value: count() }).from(table).where(where)
   ])
-  const items = (await readEntries(ctx.db, model, rows)).map(entry => shown(guard, entry))
+  // The entries the actor's role may view but not change are marked (decision 0006 point 17).
+  const items = (await markLimited(ctx, ctx.db, model, await readEntries(ctx.db, model, rows))).map(entry => shown(guard, entry))
   await populate(ctx, visible.fields, items.map(item => item.data), parsed.depth, false)
   return { items, total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -238,7 +240,7 @@ async function readOne(ctx: ServiceContext, model: Model, id: string, options: {
   const found = await readEntry(ctx.db, model, keyOf(model, id), await languageOf(ctx.db, options.locale))
   if (!found) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   const guard = fieldGuardOf(ctx, model)
-  const entry = shown(guard, found)
+  const entry = shown(guard, (await markLimited(ctx, ctx.db, model, [found]))[0]!)
   await populate(ctx, visibleModel(guard, model).fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
   return withLanguageMeta(entry)
 }
@@ -294,6 +296,8 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     await assertSaveChecks(ctx, tx, model, null, data)
     await assertReferencesExist(tx, model, data)
     const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
+    // It belongs to its creator's groups, as they are now (decision 0006 point 17).
+    await copyCreatorGroups(tx, ctx, model, key)
     await recordAudit(tx, ctx, {
       action: `collections.${slug}.create`,
       targetType: slug,
@@ -374,6 +378,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
     if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+    await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'update')
     assertBase(model, row, base)
     const [data] = await loadData(tx, model.main, model.fields, [row])
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
@@ -428,6 +433,8 @@ async function saveData(
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
     if (!row && !model.singleton) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+    // Saving and restoring a version are edits: within the actor's entry limit (decision 0006 point 17).
+    if (row) await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'update')
     assertBase(model, row, base)
     if (row) {
       const [current] = await loadData(tx, model.main, model.fields, [row])
@@ -484,6 +491,8 @@ async function versionToPublish(ctx: ServiceContext, db: DbOrTx, model: Model, k
   const versions = model.versions!
   const row = lock ? await lockRow(db, model, key) : (await db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[])[0]
   if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+  // Publishing (its prechecks too, a review's approval, a release's or a schedule's publish) is within the actor's entry limit.
+  await assertWithinLimit(ctx, db, model, key, row.createdBy as string | null, 'publish')
   const versionId = requested?.toLowerCase() ?? (row.latestVersionId as string | null)
   if (!versionId) throw validation({ key: 'common.errors.nothingToPublish' }, 'Nothing to publish yet: save first')
   const versionRows = await db.select().from(versions.table)
@@ -586,6 +595,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
     if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+    await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'publish')
     if (row.publishedVersionId) {
       await tx.update(model.main.table)
         .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: userIdOf(ctx) } as never)

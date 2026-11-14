@@ -344,6 +344,43 @@ do to entries, in the code, and its tests.
 - `e2e/tests/field-rules.spec.ts`: the Roles screen sets a field Hidden and another Read only; a member with the role
   doesn't see the first, sees the second disabled, saves, and the API refuses changing the read-only one.
 
+## Entry groups and entry limits
+
+What team groups and a custom role's entry limits (decision 0006 point 17;
+[Which entries](https://docs.shadehq.dev/guide/users-and-security/users#which-entries) in the docs) do to entries, in
+the code, and its tests.
+
+### Code
+
+- `server/entry-groups.sql.ts`: `entry_groups (collection, entry_id, group_id)`, one table for every collection (a
+  plugin's too), cascading with the group, keyed as the trash keys its entries.
+- `server/entry-groups.ts`: `copyCreatorGroups` (a create, in its transaction: the creator's groups as they are, for
+  the team member behind the actor or the token; none for the system, a plugin or a service), `assertWithinLimit`
+  (FORBIDDEN `entries.errors.onlyOwn` / `onlyGroup` for an entry outside the actor's limit, on the row the caller
+  locked, through the kernel's `canOnEntry`), `limitedIds` and `markLimited` (`meta.limited` on lists and entries),
+  `assertMayChangeEntry` (for publishing's schedules and reviews, through the front door), `getEntryGroups` and
+  `setEntryGroups` (`team.manage`, audited `collections.<slug>.groups`; `GET`/`PUT /api/collections/:slug/:id/groups`,
+  session only), `forgetEntryGroups` (deleting forever) and the plugin-owned data `entry-groups`.
+- Checked in `collections.ts` (save, a language's save, restore, publish with its prechecks, unpublish) and `trash.ts`
+  (trash, restore, delete forever; `listTrash` marks `limited`, `emptyTrash` keeps what is refused). Singletons have
+  neither groups nor limits.
+- Admin: the list shows a lock (`entry-limited`) and counts a bulk action's refusals in one message; the editor shows a
+  note and offers no change (`verb` in `[id].vue`); `admin/components/EntryGroups.vue` for admins; the Trash screen
+  turns a limited entry's actions off.
+
+### Tests
+
+- `shade/test/features/entries/server/entry-limits.test.ts` (Postgres): groups copied on create (tokens too, never
+  the system or a plugin, and only the groups the creator is in then); own, group and all for saving, publishing,
+  unpublishing, deleting and restoring from the trash, restoring a version and deleting forever; `meta.limited` in
+  lists and entries; a bulk publish with mixed results; tokens; admins, plain editors and the AI unaffected; schedules
+  and reviews; an admin changing an entry's groups; a deleted group; an entry deleted forever.
+- `shade/test/kernel/permissions.test.ts`, "entry limits of custom roles": `canOnEntry`, `entryLimitOf`,
+  `entryLimitProblem`.
+- `e2e/tests/entry-limits.spec.ts`: an admin makes a group and a role limited to "Their group’s entries" and puts a
+  post in the group; a member of another group views it, locked, and the API refuses a save; a member of the group
+  saves it.
+
 ## The trash
 
 What [Trash](https://docs.shadehq.dev/guide/content/trash) in the docs is made of in the code, and its tests (decision 0005

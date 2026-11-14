@@ -1,7 +1,7 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
 import { CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, can, customRoleOf, fieldRuleProblem, fieldRulesOf, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, can, canOnEntry, customRoleOf, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
 import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
 import { ShadeError } from '../../kernel/errors.ts'
@@ -287,5 +287,64 @@ describe('field rules of custom roles (decision 0006 point 16)', () => {
     // Without a titleField of its own, a collection's title is its first text field: the menu's `note`.
     expect(fieldRuleProblem({ 'entry-probe-menu': { note: 'hidden' } })).toContain('title field')
     expect(fieldRuleProblem({ 'entry-probe-menu': { align: 'hidden' } })).toBeNull()
+  })
+})
+
+describe('entry limits of custom roles (decision 0006 point 17)', () => {
+  afterEach(() => resetPermissions())
+  const posts = (...verbs: string[]) => verbs.map(verb => `collections.entry-probe-posts.${verb}`)
+  const member = '11111111-1111-4111-8111-111111111111'
+  const other = '22222222-2222-4222-8222-222222222222'
+  const editor = (role: string): Actor => ({ ...actor('editor'), id: member, customRole: role })
+  const update = 'collections.entry-probe-posts.update' as Action
+
+  it('limit editing, deleting and publishing to their own entries, or their groups\' (and their own), never viewing or creating', () => {
+    registerCollectionActions(probeCollections)
+    setCustomRoles([
+      { key: 'own', actions: posts('read', 'create', 'update', 'delete', 'publish'), entryLimits: { 'entry-probe-posts': 'own' } },
+      { key: 'group', actions: posts('read', 'create', 'update', 'delete', 'publish'), entryLimits: { 'entry-probe-posts': 'group' } },
+      { key: 'all', actions: posts('read', 'create', 'update', 'delete', 'publish') }
+    ])
+    const mine = { createdBy: member, groups: [] }
+    const theirs = { createdBy: other, groups: ['g1'] }
+    const elsewhere = { createdBy: other, groups: ['g2'] }
+    for (const verb of ['update', 'delete', 'publish']) {
+      const action = `collections.entry-probe-posts.${verb}` as Action
+      expect(canOnEntry(editor('own'), action, mine, ['g1']), verb).toBe(true)
+      expect(canOnEntry(editor('own'), action, theirs, ['g1']), verb).toBe(false)
+      expect(canOnEntry(editor('group'), action, theirs, ['g1']), verb).toBe(true)
+      expect(canOnEntry(editor('group'), action, mine, ['g1']), verb).toBe(true)
+      expect(canOnEntry(editor('group'), action, elsewhere, ['g1']), verb).toBe(false)
+      expect(canOnEntry(editor('all'), action, elsewhere, []), verb).toBe(true)
+    }
+    for (const verb of ['read', 'create']) expect(canOnEntry(editor('own'), `collections.entry-probe-posts.${verb}` as Action, theirs, []), verb).toBe(true)
+    // Without the action itself, the entry changes nothing.
+    expect(canOnEntry({ ...actor('editor'), customRole: 'none' }, update, mine, [])).toBe(false)
+  })
+
+  it('apply to an editor with the role and every token of theirs, and to nobody else', () => {
+    registerCollectionActions(probeCollections)
+    setCustomRoles([{ key: 'own', actions: posts('read', 'update'), entryLimits: { 'entry-probe-posts': 'own' } }])
+    const holder = editor('own')
+    expect(entryLimitOf(holder, 'entry-probe-posts')).toBe('own')
+    for (const token of [{ ...holder, grants: { 'entry-probe-posts': 'write' as const } }, { ...holder, automation: posts('update') }]) {
+      expect(entryLimitOf(token, 'entry-probe-posts')).toBe('own')
+      expect(canOnEntry(token, update, { createdBy: other, groups: [] }, [])).toBe(false)
+    }
+    expect(entryLimitOf(holder, 'entry-probe-pages')).toBeNull()
+    expect(entryLimitOf({ ...actor('admin'), customRole: 'own' }, 'entry-probe-posts')).toBeNull()
+    expect(entryLimitOf({ ...actor('ai'), customRole: 'own' }, 'entry-probe-posts')).toBeNull()
+    expect(entryLimitOf(actor('editor'), 'entry-probe-posts')).toBeNull()
+    expect(entryLimitOf(pluginActor('entry-probe'), 'entry-probe-posts')).toBeNull()
+    expect(entryLimitOf(systemActor('x'), 'entry-probe-posts')).toBeNull()
+    expect(customRoleOf('own')?.entryLimits).toEqual({ 'entry-probe-posts': 'own' })
+  })
+
+  it('name a registered collection of more than one entry', () => {
+    registerCollectionActions(probeCollections)
+    expect(entryLimitProblem({ 'entry-probe-posts': 'group' })).toBeNull()
+    expect(entryLimitProblem({ nope: 'own' })).toContain('"nope" is not a collection')
+    // A singleton has one entry, which nobody owns: it has no limit.
+    expect(entryLimitProblem({ 'entry-probe-menu': 'own' })).toContain('single entry')
   })
 })
