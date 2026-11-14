@@ -152,6 +152,13 @@
           "failed": "De reviewwachtrij kon niet worden geladen.",
           "someone": "Iemand",
           "open": "Naar de reviews"
+        },
+        "editedLately": {
+          "label": "Laatst bewerkt",
+          "description": "De tien items die het laatst zijn gewijzigd, door wie dan ook, met wie ze wijzigde en wanneer.",
+          "none": "Er is nog niets gewijzigd.",
+          "failed": "De laatst gewijzigde items konden niet worden geladen.",
+          "someone": "Iemand"
         }
       },
       "customize": {
@@ -416,6 +423,8 @@
       "backupUrl": "SHADE_BACKUP_URL is s3://BUCKET of s3://BUCKET/VOORVOEGSEL",
       "backupKey": "SHADE_BACKUP_KEY is verplicht bij SHADE_BACKUP_URL: 32 willekeurige bytes in base64 (openssl rand -base64 32)",
       "backupKeyUnused": "SHADE_BACKUP_KEY is ingesteld zonder SHADE_BACKUP_URL: stel de bestemming in om back-ups te maken, of laat de sleutel weg",
+      "appSecretPrevious": "Elk geheim in APP_SECRET_PREVIOUS moet minstens 32 tekens lang zijn",
+      "appSecretPreviousCurrent": "APP_SECRET_PREVIOUS bevat APP_SECRET zelf: noem alleen de geheimen ervoor",
       "otlpHeaders": "OTEL_EXPORTER_OTLP_HEADERS bestaat uit naam=waarde-paren gescheiden door komma's, zoals authorization=Bearer%20abc",
       "errorReportingDsn": "SHADE_ERROR_REPORTING_DSN is geen Sentry-DSN: het ziet eruit als https://SLEUTEL{'@'}HOST/PROJECT",
       "metricsPort": "SHADE_METRICS_PORT is een poortnummer van 1 tot en met 65535",

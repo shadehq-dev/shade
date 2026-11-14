@@ -28,11 +28,12 @@ export const FEATURE_SPECS = {
   'ai': ['ai-changes'],
   'audit': ['audit', 'audit-export'],
   'backups': ['backups', 'backup-download', 'maintenance'],
+  'cache': [],
   'calendars': [],
   'consent': ['privacy'],
   'dashboard': ['dashboard'],
   'data': ['entries', 'lists', 'render-dom'],
-  'email': ['email', 'email-bounces'],
+  'email': ['email', 'email-bounces', 'email-messages'],
   'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules'],
   'errors': ['errors', 'outside-services'],
   'files': ['plugins-processes'],
@@ -49,7 +50,7 @@ export const FEATURE_SPECS = {
   'preview': ['frontends'],
   'privacy': ['privacy'],
   'providers': ['email', 'payments', 'settings'],
-  'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history'],
+  'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets'],
   'queue': ['webhooks', 'forms'],
   'retention': ['retention', 'trash'],
   'search': ['search'],
@@ -62,12 +63,12 @@ export const FEATURE_SPECS = {
 /** The API's controllers named after a spec or a feature above (`apps/api/src/http/controllers/<name>.ts`). */
 export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists'],
-  'dashboard': ['dashboard'], 'email': ['email', 'email-bounces'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
+  'dashboard': ['dashboard'], 'email': ['email', 'email-bounces', 'email-messages'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'forms': ['forms'], 'frontends': ['frontends'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
   'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
-  'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'privacy': ['privacy'],
-  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules'], 'schedules': ['scheduled-publishing'],
+  'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
+  'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules'], 'schedules': ['scheduled-publishing'], 'search': ['search'],
   'services': ['services'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 
@@ -78,7 +79,7 @@ export const CONTROLLER_FEATURES = {
 export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'users']
 
 /** Specs no feature or controller above leads to: what every spec stands on reaches them, so the full suite runs them. */
-export const FULL_SUITE_SPECS = ['login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'tokens', 'user-roles', 'users', 'zz-a11y']
+export const FULL_SUITE_SPECS = ['login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'token-calls', 'tokens', 'user-roles', 'users', 'zz-a11y']
 
 /** What the renderers' specs cover, for a change in the frontend packages. */
 const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'render-preview', 'interactions', 'slots']

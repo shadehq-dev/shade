@@ -1,5 +1,5 @@
-import { blockEmailAddress, getEmailSettings, handleEmailWebhook, listEmailLog, listEmailSuppressions, renewEmailWebhook, sendTestEmail, unblockEmailAddress, updateEmailSettings } from '@shadestack/core/services'
-import { BlockEmailAddressInput, EmailLogQuery, EmailSuppressionQuery, SendTestEmailInput, UpdateEmailSettingsInput } from '@shadestack/core/schema'
+import { blockEmailAddress, getEmailSettings, handleEmailWebhook, listEmailLog, listEmailSuppressions, listEmailTemplates, renewEmailWebhook, resetEmailTemplate, sendEmailTemplateTest, sendTestEmail, unblockEmailAddress, updateEmailSettings, updateEmailTemplate } from '@shadestack/core/services'
+import { BlockEmailAddressInput, EmailLogQuery, EmailSuppressionQuery, ResetEmailTemplateInput, SendEmailTemplateTestInput, SendTestEmailInput, UpdateEmailSettingsInput, UpdateEmailTemplateInput } from '@shadestack/core/schema'
 import { baseContext } from '../context.ts'
 import type { Ctx } from '../env.ts'
 import { body, param, query } from '../input.ts'
@@ -19,6 +19,15 @@ export async function unblock(c: Ctx) {
 }
 /** A new webhook address for Brevo, shown in this answer only. */
 export const renewWebhook = async (c: Ctx) => c.json(await renewEmailWebhook(c.var.ctx))
+
+/**
+ * The wording of core's emails (decision 0010 point 30): the list, saving and resetting one language of an email, and a test
+ * of the text being edited to the admin's own address; `settings.update`, audited.
+ */
+export const templates = async (c: Ctx) => c.json({ items: await listEmailTemplates(c.var.ctx) })
+export const updateTemplate = async (c: Ctx) => c.json(await updateEmailTemplate(c.var.ctx, param(c, 'id'), param(c, 'language'), await body(c, UpdateEmailTemplateInput)))
+export const resetTemplate = async (c: Ctx) => c.json(await resetEmailTemplate(c.var.ctx, param(c, 'id'), param(c, 'language'), query(c, ResetEmailTemplateInput)))
+export const testTemplate = async (c: Ctx) => c.json(await sendEmailTemplateTest(c.var.ctx, param(c, 'id'), await body(c, SendEmailTemplateTestInput)))
 
 /**
  * Brevo's webhook (routes/user.ts; decision 0010 point 29): a hint only, confirmed with Brevo before anything changes. A wrong

@@ -148,6 +148,7 @@ services:
       DATABASE_URL: postgres://shade:${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/shade
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
+      APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
       SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
       SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
       SHADE_USER_URL: ${SHADE_USER_URL:-}
@@ -178,6 +179,7 @@ services:
       DATABASE_URL: postgres://shade:${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/shade
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
+      APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
       SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
       SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
       SHADE_USER_URL: ${SHADE_USER_URL:-}
@@ -207,6 +209,7 @@ services:
       DATABASE_URL: postgres://shade:${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/shade
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
+      APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
       SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
       SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
       SHADE_USER_URL: ${SHADE_USER_URL:-}

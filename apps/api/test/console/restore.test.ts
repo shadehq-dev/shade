@@ -232,6 +232,25 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0003 point 9.
       expect(await runRestore(['list', '--show-secrets'], run.real)).toBe(1)
     })
 
+    // Rotating APP_SECRET (decision 0003 point 12): backups taken before the last rotation hold values sealed with the old one.
+    it('prints APP_SECRET_PREVIOUS too with --show-secrets, when it is set, and says what it is for', async () => {
+      const without = deps(await backedUp(), other)
+      expect(await runRestore(['handover', folder, '--show-secrets'], without.real)).toBe(0)
+      expect(without.out.join('\n')).not.toContain('APP_SECRET_PREVIOUS')
+      await rm(folder, { recursive: true, force: true })
+      const run = deps(await backedUp(), other)
+      run.real.secrets = { ...run.real.secrets, appSecretPrevious: 'PREVIOUSVALUE' }
+      expect(await runRestore(['handover', folder, '--show-secrets'], run.real)).toBe(0)
+      const at = run.out.indexOf('APP_SECRET_PREVIOUS=PREVIOUSVALUE')
+      expect(at).toBeGreaterThan(run.out.indexOf('APP_SECRET=APPSECRETVALUE'))
+      expect(run.out[at + 1]).toBe('APP_SECRET_PREVIOUS opens what backups taken before APP_SECRET was last changed hold: set it beside APP_SECRET when restoring one, then run node console/rotate-secrets.mjs.')
+      // Without --show-secrets, never.
+      await rm(folder, { recursive: true, force: true })
+      const before = run.out.length
+      expect(await runRestore(['handover', folder], run.real)).toBe(0)
+      expect(run.out.slice(before).join('\n')).not.toContain('PREVIOUSVALUE')
+    })
+
     it('refuses a folder that is not empty, and leaves nothing behind when a part is damaged', async () => {
       const bucket = await backedUp()
       const run = deps(bucket, other)

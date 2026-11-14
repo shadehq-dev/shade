@@ -131,6 +131,20 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect((await test.db.select().from(tables.apiTokens)).map(row => row.name).sort()).toEqual(['forever', 'just-expired'])
   })
 
+  it('deletes a token\'s calls 30 days after they were made, at least 7, following the admin\'s period (KA9)', async () => {
+    expect((await getRetention(ctx())).kinds.find(kind => kind.key === 'token-requests')).toMatchObject({ days: 30, defaultDays: 30, minDays: 7, fixed: false })
+    const [user] = await test.db.insert(tables.teamMembers).values({ email: 'calls@example.org', name: 'Calls', role: 'editor' }).returning()
+    const [token] = await test.db.insert(tables.apiTokens).values({ userId: user!.id, name: 'calls', tokenHash: 'calls', prefix: 'calls', kind: 'read' }).returning()
+    const call = (at: Date) => ({ tokenId: token!.id, at, method: 'GET', route: '/api/v1/content/collections', status: 200, durationMs: 5, clientKey: null })
+    await test.db.insert(tables.apiTokenRequests).values([call(daysAgo(31)), call(daysAgo(20)), call(daysAgo(1))])
+    expect(await previewPurge(ctx(), NOW)).toMatchObject({ 'token-requests': 1 })
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'token-requests': 1 })
+    await updateRetention(ctx(), { days: { 'token-requests': 7 } })
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'token-requests': 1 })
+    expect((await test.db.select().from(tables.apiTokenRequests)).map(row => row.at)).toEqual([daysAgo(1)])
+    await updateRetention(ctx(), { days: { 'token-requests': 30 } })
+  })
+
   it('deletes sign-ins a day after they expired, editors’ and visitors’ (architecture review, bug 8)', async () => {
     const [user] = await test.db.insert(tables.teamMembers).values({ email: 'sessions@example.org', name: 'Sessions', role: 'editor' }).returning()
     const [visitor] = await test.db.insert(tables.users).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()

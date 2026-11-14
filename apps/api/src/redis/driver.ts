@@ -16,7 +16,8 @@ import { createQueue } from './queue.ts'
  *
  * Keys are `<prefix><area>:…`, the prefix `shade:` (`REDIS_PREFIX`; tests give each case its own): `lease:<name>` (and
  * `lease:<name>:token`, the fencing token), `once:<name>` (done once: `once:schedule:<schedule>:<due time>`),
- * `queue:<queue>` (a stream, with `:delayed`, `:claimed` and `:dedupe:<key>`), `counter:<key>`, `cache:<key>`,
+ * `queue:<queue>` (a stream, with `:delayed`, `:claimed` and `:dedupe:<key>`), `counter:<key>`, `cache:<key>` (and
+ * `cache-group:<name>`, a group of cache keys by write time),
  * `breaker:<owner>:<host>` and `breaker-group:<owner>` (decision 0019 point 13);
  * messages go on the channels `<prefix>msg:<channel>`.
  *

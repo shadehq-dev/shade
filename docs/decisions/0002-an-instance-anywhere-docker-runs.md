@@ -1,8 +1,8 @@
 # 0002 — An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run
 
 **Status: Accepted** (21 October 2026). Built, except side containers (point 9), update waves and the release script
-(points 5 and 8), CI's migration run (point 6), read replicas (point 13), the liveness check of a stuck event loop and
-two steps of graceful shutdown (points 15.1 and 15.3), and several instances of one client (point 18, when a client
+(points 5 and 8), read replicas (point 13), the liveness check of a stuck event loop (point 15.1), thread tasks given
+the shutdown's deadline (point 15.3), and several instances of one client (point 18, when a client
 asks); the host of point 14 is built but not yet released. Consolidates what an instance is and how it runs and is
 updated: old records 0005 (one server per client, the small-server budget), old 0017 (one image for every client), old
 0043 (points 5 and 7), old 0044 (point 7), old 0002, old 0010 and old 0033 (the container roles), old 0001 and old 0010
@@ -169,7 +169,12 @@ is preparation. Several instances stay one client's; one instance never holds se
    - a database backup is taken before migrations run; the last few are kept;
    - releases only add tables and columns; removals come a release later, so the previous image still runs on the new
      database and rolling back is safe;
-   - (to be built) CI runs every migration against a full instance with all official plugins on and realistic content;
+   - every migration runs against a full instance with all official plugins on and realistic content
+     (shade-workspace: `pnpm migrations:check`, `scripts/migration-check/`, in the workspace's CI): from an empty
+     database, core's migrations, then each official plugin installed as a signed package and switched on, the API
+     started (it applies the plugins' migrations), the site tests' content in (`e2e/site-content.ts` and each
+     plugin's `e2e/site-seed.ts`), every migration found in its history table, and a few reads; core's own from an
+     empty database run before every database test too (`kernel/db/testing.ts`'s template);
    - only the `admin` container role (or `all`) migrates on start (`MIGRATE_ON_START`); the others wait for it
      (point 15.2).
 
@@ -363,9 +368,9 @@ is preparation. Several instances stay one client's; one instance never holds se
       4. in parallel the role's work stops: the heartbeat, the scheduler (runs in progress get the deadline less 5
          seconds, then are aborted and rolled back), the queue consumer (it stops claiming and waits for its jobs) and
          the processes (each its stop timeout, at most 30 seconds), leases given back as each run or process ends
-         (`shade/kernel/coordination/leases.ts`). (to be built) A queued job not done by the deadline is given back to
-         its queue at once, the try not counted; today it comes back when its claim runs out (`QUEUE_VISIBILITY_MS`,
-         60 seconds);
+         (`shade/kernel/coordination/leases.ts`). A queued job not done by the deadline less 5 seconds has its signal
+         aborted and is given back to its queue at once, the try not counted (`QueueConsumer.stop`, the queue port's
+         `release`), rather than waiting for its claim to run out (`QUEUE_VISIBILITY_MS`, 60 seconds);
       5. (to be built) thread tasks in flight get the deadline, then their thread is terminated and the caller gets
          `UNAVAILABLE`; today they end with the process;
       6. last, the runtime closes (followers, sandbox, a pending rebuild fired, Redis, the database) and the process
@@ -696,7 +701,7 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_SERVICES_DOCKER_TEST
 | A plugin's process running on the `admin` or `public` container role, beside the team's or visitors' requests | Only the worker container role (and `all`) starts the supervisor | `apps/api/test/bootstrap/processes.test.ts`: "never runs a process on the admin or public container role (decision 0002 point 3)" |
 | A singleton process running on two workers at once | A Redis lease per process; a lost renewal stops it at once; a new worker waits in standby | `shade/test/kernel/processes/supervisor.test.ts`: "runs a singleton process on one worker only", "stops a singleton at once when its lease is lost", "lets a new worker wait while the old one still holds the lease (blue-green), and take over when it releases" |
 | A side container started without an operator's approval | The adapter starts nothing without an approval recorded for that instance; the default adapter refuses | To be built |
-| A rollback breaking on a newer database | Releases only add tables and columns; a backup before migrations | To be built: CI's migration run against a full instance (old 0017's registry pipeline was never built) |
+| A rollback breaking on a newer database | Releases only add tables and columns; a backup before migrations | shade-workspace: `pnpm migrations:check` (point 6), in the workspace's CI (old 0017's registry pipeline was never built) |
 | A rename losing a custom role's actions | Renames are hand-written migrations; stored action names migrated with a test | `shade/test/migrations/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing" |
 | One client's data reaching another | One database, one Redis and one set of secrets per instance; nothing shared | By construction; no test |
 | A service calling SHADE beyond what it declared (point 14) | A token per service (kind `service`), limited to its declared actions and never one that stays with admins, on the content and data APIs only (never MCP), audited as `service:<name>`; it stops with its approving admin's account and goes when the service is revoked | `shade/test/features/services/server/services.test.ts`: "checks a declaration: its shape, its ports and the actions it uses, each problem by itself", "gives an approved service a token, shown once, that does exactly what it declared, as service:<name>", "ends the token when the admin who approved it is deactivated, as every token of theirs", "revokes a service with its token: its next call is refused, and it may wait for approval again"; `e2e/tests/services.spec.ts`: "approves a service after signing in again with a passkey, starts it with its token through the host, and revokes it (decision 0002 point 14)" |

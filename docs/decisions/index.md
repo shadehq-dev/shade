@@ -75,7 +75,7 @@ with "(to be built)" or "(when a client asks)".
 | --- | --- | --- |
 | [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Built |
 | [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except side containers and untrusted plugins' schedules |
-| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except comparing the contract with the last release, and one dashboard module |
+| [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except one dashboard module |
 | [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
 
 ### Frontends and the website editor
@@ -86,7 +86,7 @@ with "(to be built)" or "(when a client asks)".
 | [0014](0014-pages-are-a-typed-node-tree.md) | Pages are a typed node tree; expressions are data, never code | Built |
 | [0015](0015-styles-and-interactions.md) | Styles and interactions are typed data, compiled once | Built, except copying a page |
 | [0016](0016-accessibility-blocks-only-wcag-failures.md) | Accessibility is checked on the tree; only WCAG failures block publishing | Built, except warnings for content that starts hidden |
-| [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, and their caches | Built, except purging caches on publish and forms from the forms plugin |
+| [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, and their caches | Built, except the Fastly and Netlify purge drivers and forms from the forms plugin |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Built, except canvas helpers for frameworks other than Astro |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Built |
 
@@ -104,7 +104,7 @@ Decided, and waiting for what each names:
 - **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).
 - **With its first user**: side containers ([0002](0002-an-instance-anywhere-docker-runs.md) point 9, [0008](0008-one-capabilities-declaration.md) point 1),
   schedules for untrusted plugins ([0008](0008-one-capabilities-declaration.md) point 11), the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9),
-  purging caches on publish ([0017](0017-frontends-and-the-rendering-core.md) point 11), a plugin's user profile table and default roles
+  the Fastly and Netlify purge drivers ([0017](0017-frontends-and-the-rendering-core.md) point 11), a plugin's user profile table and default roles
   ([0011](0011-visitors-routes-and-groups.md) points 6 and 11), the islands' sockets ([0011](0011-visitors-routes-and-groups.md) point 21.6).
 - **When a client asks**: importing an export and importing from WordPress ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 11.7 to
   11.11), one client on several instances ([0002](0002-an-instance-anywhere-docker-runs.md) point 18), read replicas

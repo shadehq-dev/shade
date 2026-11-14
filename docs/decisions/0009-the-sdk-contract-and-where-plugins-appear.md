@@ -1,7 +1,7 @@
 # 0009 — The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard
 
-**Status: Accepted** (21 October 2026). Built, except comparing the contract with the last release's, which waits for
-the first release (point 6), and a core dashboard module of what was edited lately (point 22.1). Consolidates the old
+**Status: Accepted** (21 October 2026). Built; comparing the contract with the last release's runs in the release
+script, a no-op until the first release (point 6). Consolidates the old
 records 0031 (points 1, 4 and its consequences), old 0050, old 0056 and old 0057, with the SDK's parts of old 0044
 (point 5), old 0047, old 0053, old 0055, old 0059 and old 0070. On 13 November 2026 it took in 0038 (point 22), which
 was a record of its own.
@@ -99,8 +99,14 @@ where plugins add modules.
      (`deprecatedHostNamesIn`).
 
    Types and namespace imports are invisible to the API; the `@deprecated` tag covers them when the plugin is
-   type-checked. The Plugins screen does not show deprecation warnings yet (see Revisit when). Comparing with the last
-   release tag's contract is to be built with the first release.
+   type-checked. The Plugins screen does not show deprecation warnings yet (see Revisit when).
+
+   The release script compares the contract with the last release's (as built, 14 November 2026):
+   `pnpm release:packages` takes the newest version with a `date` in `releases` and reads `contract.json` from its tag
+   (`v<version>`, `git show`); a name that release listed must still be listed, with the same kind and `since`
+   (`releasedContractProblems`), so a name taken out of the code and the contract together, which `sdk.test.ts` cannot
+   see, stops the release. A missing tag stops it too. Before the first release no version has a date, and the
+   comparison is a no-op. The same run compares the API's snapshot ([0004](0004-the-code-and-the-api.md) point 15).
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
    (`@shadestack/client`, `astro`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`) carry SHADE's
    version and move with it (`compat.test.ts` and the release script check it). The framework adapters and the website
@@ -297,7 +303,11 @@ where plugins add modules.
        are, [0007](0007-trusted-and-untrusted-plugins.md)). Core's modules are the greeting with quick actions
        (`core:greeting`), what waits for you (`core:waiting`, in the default layout) and what waits for review
        (`core:reviews`, added from the list), each only for a team member who may open what it shows
-       (`useDashboardModules`); they take no settings. A core module of what was edited lately is to be built.
+       (`useDashboardModules`); they take no settings. **Edited lately** (`core:edited-lately`, in the default layout,
+       medium or wide): the ten entries changed last, everyone's, each with who changed it and when, linked to its
+       editor; only those of the collections the viewer may read (`collections.<slug>.read`), never one in the trash,
+       and only their title, which field rules never hide (`editedLately`, `GET /api/dashboard/edited-lately`, a
+       team member's only; the entries' `recentEntries`).
     2. **A layout is a list of modules**, each with its size and settings: at most 24, in order, on a 12-column grid.
        Sizes: `small` (4 columns), `medium` (6) and `wide` (12); on narrow screens every module takes the full width. A
        module's settings are checked against its fields when the layout is saved: none on a core module; an installed
@@ -465,3 +475,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
   (point 22; was 0038): `admin.widgets` became the modules, `large` became `wide`.
 - 13 November 2026: 0038 folded in (point 22); statuses and paths checked against the code: the template's SDK range
   from npm and the website plugin's release job are built.
+- 14 November 2026: the SDK contract compared with the last release's in the release script, a no-op before the first
+  release (point 6).

@@ -3,6 +3,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import type { AppEnv } from '../http/env.ts'
 import { maintenanceGate } from '../http/middleware/maintenance.ts'
 import { requestLog } from '../http/middleware/request-log.ts'
+import { recordTokenRequests } from '../http/middleware/token-requests.ts'
 import { onError } from '../http/errors.ts'
 import { finishPluginAnswer } from '../http/plugin-answers.ts'
 import { apiRoutes } from '../routes/api.ts'
@@ -51,6 +52,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     c.set('runtime', runtime)
     await next()
   })
+  // Each call of an API token, once answered, for its recent calls (decision 0006 point 12).
+  app.use(recordTokenRequests())
   // The server listens before start-up is done, so `/health` can say not ready (decision 0002 point 15.2): nothing else is served yet.
   app.use(async (c, next) => {
     if (!runtime.lifecycle.starting || c.req.path === '/health' || c.req.path === '/health/live') return next()

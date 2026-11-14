@@ -10,6 +10,7 @@ const { nameOf, reload: reloadLanguages } = useLanguages()
 useSeoMeta({ title: () => t('settings.settings.title') })
 
 const can = useCan()
+const { offFeatures } = usePluginSwitch()
 const readonly = computed(() => !can('settings.update'))
 const toast = useToast()
 const form = useTemplateRef('form')
@@ -319,6 +320,8 @@ async function reloadCard(card: Card) {
 
         <!-- Saved on its own: other sites showing this content (decision 0017). -->
         <FrontendsCard id="frontends" class="scroll-mt-4" />
+        <!-- Saved on its own: the caches in front of the site, the frontends, the API and media (decision 0017 point 11); admins only. -->
+        <PurgeTargetsCard v-if="can('settings.update')" id="purge" class="scroll-mt-4" />
 
         <!-- Saved on its own: how long personal data is kept (decision 0018). -->
         <RetentionSettings id="retention" class="scroll-mt-4" />
@@ -331,6 +334,8 @@ async function reloadCard(card: Card) {
         <InstanceExportCard v-if="can('instance.export')" id="export" class="scroll-mt-4" />
         <!-- Saved on its own: which optional features are on (decision 0004 point 20.5); admins only. -->
         <FeatureSwitches v-if="can('features.manage')" id="features" class="scroll-mt-4" />
+        <!-- Building the search index again (decision 0005 point 12.4); admins only, while search is on. -->
+        <SearchIndexCard v-if="can('settings.update') && !offFeatures.includes('search')" id="search-index" class="scroll-mt-4" />
         <!-- Saved on its own: maintenance mode (decision 0002 point 16); admins only. -->
         <MaintenanceSwitch v-if="can('maintenance.manage')" id="maintenance" class="scroll-mt-4" />
         <!-- What this instance uses of the operator's limits (decision 0002 point 17); anyone who may read the settings. -->
@@ -338,6 +343,8 @@ async function reloadCard(card: Card) {
       </DefineSite>
 
       <AdminPage width="narrow">
+        <!-- While APP_SECRET is rotated: what is left to seal again (decision 0003 point 12); admins only. -->
+        <SecretsRotationAlert v-if="can('errors.read')" class="mb-6" />
         <ReuseSite />
       </AdminPage>
     </template>

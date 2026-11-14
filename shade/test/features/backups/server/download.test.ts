@@ -1,7 +1,9 @@
+import { eq } from 'drizzle-orm'
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
+import * as tables from '../../../../exports/tables.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
@@ -62,6 +64,8 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0003 point 1
   let annCookie: Headers
   let annApp: { totpURI: string }
   let bucket: ReturnType<typeof fakeTarget>
+  /** What was emailed: the admins are told of every download. */
+  let sent: { to: string[], subject: string, text: string }[] = []
   const key = randomBytes(32)
   const vault = createVault('v'.repeat(32))
 
@@ -79,7 +83,10 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0003 point 1
     counters: ports.counters,
     leases: ports.leases,
     vault,
-    mail: { send: async () => ({}) }
+    mail: { send: async (message) => {
+      sent.push(message)
+      return {}
+    } }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (member: TeamMember) => context({ id: member.id, role: member.role, name: member.name })
@@ -103,6 +110,7 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0003 point 1
     clock = manualClock(Date.now())
     ports = memoryCoordination(clock)
     bucket = fakeTarget()
+    sent = []
     await setUpEmail(test.db, system())
     ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const cookie = await signInAs('ann@example.com')
@@ -164,6 +172,17 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0003 point 1
 
     // The ticket is used up.
     await expect(download(manifest.id, ticket)).rejects.toMatchObject({ code: 'FORBIDDEN', key: 'backups.errors.confirmationLapsed' })
+  })
+
+  it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
+    await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
+    await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
+    await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
+    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.backup-downloaded', language: 'nl', subject: 'Back-up {backup} door {who}', body: '{who} nam {backup} mee ({takenAt}).' })
+    const manifest = await backUp('2026-11-11T03:00:00Z')
+    await download(manifest.id, await ticketFor(manifest.id))
+    expect(sent.find(message => message.to.includes('ann@example.com'))).toMatchObject({ subject: `Back-up ${manifest.id} door Ann`, text: `Ann nam ${manifest.id} mee (${manifest.createdAt}).` })
+    expect(sent.find(message => message.to.includes('bob@example.com'))!.subject).toBe('My site: a backup was downloaded')
   })
 
   it('takes a ticket only for its backup, and ends the stream with an error when a part does not match its manifest', async () => {

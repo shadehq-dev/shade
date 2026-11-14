@@ -98,6 +98,12 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   so core's rules hold: an MCP token for an AI account only, an automation token with the member's own actions. The token
   is shown once, so it goes only where it is sent: a new file readable by its owner (`--out`, never over a file) or stdout
   (`--stdout`). Both commands act through `consoleContext` (`apps/api/src/console/context.ts`), audited via `cli`.
+- **Rotating `APP_SECRET`** (decision 0003 point 12): the team's Better Auth gets versioned secrets
+  (`teamAuthSecrets` in `server/auth-common.ts`: `APP_SECRET` and `APP_SECRET_PREVIOUS`, each under its key id as a
+  number), so two-factor secrets and backup codes encrypted with a previous secret still open; sessions are signed with
+  `APP_SECRET` alone, so a new one signs everyone out. `server/secrets-rotation.ts`: `countOldTwoFactorSecrets` and
+  `resealTwoFactorSecrets` (batches, a row written only if unchanged), the encryption itself `reencryptTwoFactorValue`
+  in `auth.ts` (loaded on first use). Tested in `shade/test/features/team/server/secrets-rotation.test.ts` (Postgres).
 - **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedTeamMembers(db)` (an allow-list: never a password, session, passkey, two-factor secret or token). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 
 ### Tests
@@ -299,6 +305,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   - `GET /api/tokens` — the list.
   - `POST /api/tokens` — create; 201 with `{ token, raw }`.
   - `GET /api/tokens/actions` — the actions the caller may give an automation token.
+  - `GET /api/tokens/:id/requests` — a token's recent calls (below).
   - `DELETE /api/tokens/:id` — revoke; 204.
 - **Token authentication** (`apps/api/src/http/middleware/auth.ts`): `contextFromToken(c, kind)` and the middleware
   `withToken(kind)`. Each route group in `apps/api/src/routes/` brings its own authentication (decision 0004):
@@ -332,6 +339,29 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
     refuses a request with both; the plugins' session routes take it too (`controllers/plugins.ts`);
   - admin: the kind *Automation*, the `ActionPicker` component (shared with the Roles screen; it names actions with
     the shell's `useActionLabel`, never by their ids) and the action count in the list, each action's name on hover.
+- **Recent calls** (decision 0006 point 12; KA9): `server/token-requests.ts` and the table `api_token_requests`
+  (`team.sql.ts`, migration 0054: `token_id` on delete cascade, `at`, `method`, `route`, `status`, `duration_ms`,
+  `client_key`; indexes on (`token_id`, `at`) and `at`).
+  - `resolveApiTokenUse(ctx, raw, kind)` (`team.ts`) is `resolveApiToken` with the token's id; `contextFromToken` sets
+    it as `apiTokenId` on the request, and `recordTokenRequests` (`apps/api/src/http/middleware/token-requests.ts`,
+    after the runtime in `bootstrap/app.ts`) hands each answered call to the runtime's `tokenRequests`: the route's
+    pattern (`routeOf`, shared with the request log), never the path or the query; the client as `clientKey` (keyed
+    HMAC), never the IP. A failure there is logged, never answered. Calls a token was refused on (401) are no
+    token's and are not recorded; nor are those a rate limit refused before the token was read.
+  - `createTokenRequestLog({ db })` (the runtime's `tokenRequests`, one per process): an in-memory buffer written in one
+    insert every 5 seconds or at 200 calls, and at shutdown (`runtime.close`); one batch at a time; at most 2,000 wait,
+    more are dropped with a warning; a failed batch is logged and dropped. Not the queue: a job per call would cost
+    more than the insert it saves, and a lost batch of a log is acceptable.
+  - `writeTokenRequests(db, calls, kept)` leaves out calls of a token revoked meanwhile and keeps each token's newest
+    `TOKEN_REQUESTS_KEPT` (10,000), so a busy token can't fill the database within its retention period.
+  - `listTokenRequests(ctx, id, query)` — `tokens.read`; newest first, paged (`TokenRequestsQuery`: `page`, `perPage`
+    up to 100, `status` `2xx`/`4xx`/`5xx`), never the client key; NOT_FOUND for an unknown token.
+    `GET /api/tokens/:id/requests` (session only).
+  - Retention: the kind `token-requests` (`kept-data.ts`), 30 days by default, at least 7 (`purgeTokenRequests`). Not in
+    the instance export (API tokens are left out, decision 0003 point 11.3) nor in a person's own export: tokens are the
+    team's.
+  - Admin: **Recent calls** on each row of the tokens screen opens `admin/components/TokenRecentCalls.vue` in a
+    slideover (texts under `team.tokens.calls.*`).
 - **Site**: `SHADE_API_TOKEN` (a build token) in `.env.example`, `site/astro.config.mjs`, `site/src/lib/shade.ts`.
 - **Data tokens** (decision 0017):
   - kind `data` and `TokenGrants` (collection slug → `read` | `write`) in `shared/auth.ts`; `api_tokens.grants`. `createApiToken` requires grants for data tokens (existing collections, not
@@ -368,6 +398,13 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
 - `shade/test/kernel/permissions.test.ts`: `build.report` only for a build token (not a read token, not a session,
   never beyond the owner's role); a data token's grants (read, write, other collections, other actions, within
   the owner's role).
+- `shade/test/features/team/server/token-requests.test.ts` (Postgres): the fields written and a revoked token's calls
+  skipped; the cap per token; batching by time and by count; the shutdown flush; a failed write logged with the next
+  batch still written; the bounded buffer; the list (newest first, status classes, pages, admins only, unknown token).
+  `apps/api/test/http/middleware/token-requests.test.ts`: a call handed over with the route's pattern and the hashed
+  client, never the IP, path or query; a failed call's status and an automation token's call; nothing without a
+  token; a request that never fails when recording does. `shade/test/features/retention/server/retention.test.ts`:
+  the `token-requests` kind. `e2e/tests/token-calls.spec.ts`: the Recent calls slideover, its filter and axe.
 - `apps/api/test/routes/data.test.ts` (Postgres): creating, publishing and reading posts with data tokens; another
   collection, writing with a read grant, no token and the admin API refused; grants required and checked on
   creation; the routes in the OpenAPI document.

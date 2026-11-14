@@ -191,7 +191,27 @@
       "automationActsAs": "Altijd jij: een automatiseringstoken werkt namens het teamlid dat het maakt.",
       "automationExpiry": "Een automatiseringstoken verloopt altijd.",
       "actionCount": "{count} actie | {count} acties",
-      "automationInfo": "Met automatiseringstokens gebruiken je eigen vertrouwde scripts, zoals een contentimport, de admin-API namens jou, met alleen de acties die je kiest."
+      "automationInfo": "Met automatiseringstokens gebruiken je eigen vertrouwde scripts, zoals een contentimport, de admin-API namens jou, met alleen de acties die je kiest.",
+      "calls": {
+        "open": "Recente aanroepen",
+        "title": "Recente aanroepen: {name}",
+        "info": "Elke aanroep met deze token: wanneer, de route, de status en hoe lang het duurde, nieuwste eerst. Bewaard voor de periode onder Bewaartermijnen, hoogstens 10.000 per token. Wie aanriep wordt alleen als hash bewaard.",
+        "empty": "Nog geen aanroepen",
+        "milliseconds": "{ms} ms",
+        "statuses": {
+          "all": "Alle",
+          "2xx": "Gelukt (2xx)",
+          "4xx": "Geweigerd (4xx)",
+          "5xx": "Mislukt (5xx)"
+        },
+        "columns": {
+          "when": "Wanneer",
+          "method": "Methode",
+          "route": "Route",
+          "status": "Status",
+          "duration": "Duur"
+        }
+      }
     },
     "security": {
       "title": "Beveiliging",

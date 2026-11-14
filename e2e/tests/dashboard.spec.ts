@@ -97,3 +97,34 @@ test('a layout that could not be loaded says so, and Customize waits until it ha
   await expect(page.getByTestId('dashboard-modules')).toBeVisible()
   await expect(page.getByTestId('dashboard-customize')).toBeEnabled()
 })
+
+test('core module "Edited lately": in the built-in layout, the entry changed last first, linked, with who and when (decision 0009 point 22.1)', async ({ page }) => {
+  await page.request.delete('/api/dashboard/layout?scope=own')
+  await page.request.delete('/api/dashboard/layout?scope=default')
+  const stamp = Date.now()
+  const created = await (await page.request.post('/api/collections/forms', { data: { data: {
+    title: `Lately ${stamp}`,
+    fields: [{ label: 'Naam', type: 'text', required: true }],
+    submitLabel: 'Verstuur',
+    successMessage: 'Dank je!'
+  } } })).json() as { id: string }
+  const trashed = await (await page.request.post('/api/collections/forms', { data: { data: {
+    title: `Trashed ${stamp}`,
+    fields: [{ label: 'Naam', type: 'text', required: true }],
+    submitLabel: 'Verstuur',
+    successMessage: 'Dank je!'
+  } } })).json() as { id: string }
+  expect((await page.request.delete(`/api/collections/forms/${trashed.id}`)).ok()).toBe(true)
+  const me = await (await page.request.get('/api/auth/me')).json() as { name: string }
+
+  await page.goto('/')
+  const module = page.getByTestId('dashboard-edited-lately')
+  await expect(page.getByTestId('module-core-edited-lately')).toContainText('Edited lately')
+  const first = module.getByRole('listitem').first()
+  await expect(first.getByRole('link', { name: `Lately ${stamp}` })).toHaveAttribute('href', `/collections/forms/${created.id}`)
+  await expect(first).toContainText(me.name)
+  await expect(module).not.toContainText(`Trashed ${stamp}`)
+  await expectAccessible(page)
+  await first.getByRole('link', { name: `Lately ${stamp}` }).click()
+  await expect(page).toHaveURL(new RegExp(`/collections/forms/${created.id}$`))
+})

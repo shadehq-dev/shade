@@ -132,7 +132,10 @@
       "rebuildFailed": "Build mislukt {when}",
       "noWebhook": "Geen build-hook",
       "webhookHttps": "Een build-hook begint met https://",
-      "webhookAddress": "Gebruik een adres zoals https://www.example.com"
+      "webhookAddress": "Gebruik een adres zoals https://www.example.com",
+      "built": "Gebouwd {when}",
+      "buildFailed": "Build mislukt {when}",
+      "noReport": "De builder heeft nog geen build gemeld"
     },
     "errors": {
       "alreadyInRelease": "Staat al in de release \"{release}\"",
@@ -161,7 +164,84 @@
       "timeWithinYear": "Kies een tijd binnen een jaar",
       "atMostAYear": "Hooguit een jaar vooruit",
       "scheduleNotFound": "Planning niet gevonden",
-      "scheduleDone": "Deze planning is al uitgevoerd of geannuleerd"
+      "scheduleDone": "Deze planning is al uitgevoerd of geannuleerd",
+      "zoneId": "Een zone-ID is 32 tekens, 0-9 en a-f",
+      "purgeToken": "Plak het API-token",
+      "purgeWebhookHttps": "Een purge-webhook moet met https:// beginnen",
+      "purgeFrontend": "Kies de frontend",
+      "purgeTargetNotFound": "Cache niet gevonden"
+    },
+    "purge": {
+      "title": "CDN-caches",
+      "description": "Caches vóór deze website, de andere frontends, de API of de mediabestanden, zoals Cloudflare. SHADE leegt ze na elke publicatie, zodat bezoekers een wijziging direct na de build zien in plaats van wanneer de kopie in de cache verloopt.",
+      "none": "Geen caches om te legen.",
+      "noPurgeTitle": "Na publiceren wordt geen cache geleegd",
+      "noPurge": "Deze omgeving lijkt achter een CDN te staan. Zonder cache in deze lijst zien bezoekers mogelijk oude pagina’s tot de kopie van het CDN verloopt. Voeg het CDN hier toe, zodat SHADE het na elke build leegt.",
+      "add": "Cache toevoegen",
+      "name": "Naam",
+      "frontsLabel": "Staat vóór",
+      "frontsHelp": "Waarvan de cache kopieën bewaart.",
+      "fronts": {
+        "site": "Deze website",
+        "frontend": "Een andere frontend",
+        "api": "De openbare routes van de API",
+        "media": "Mediabestanden"
+      },
+      "frontend": "Frontend",
+      "driver": "Dienst",
+      "drivers": {
+        "cloudflare": "Cloudflare",
+        "webhook": "Purge-webhook"
+      },
+      "zoneId": "Zone-ID",
+      "zoneIdHelp": "Op de overzichtspagina van de zone in Cloudflare, onder API.",
+      "token": "API-token",
+      "tokenHelp": "Een token met alleen Zone › Cache Purge, voor alleen deze zone. Het wordt versleuteld bewaard en niet meer getoond.",
+      "tokenSaved": "Token opgeslagen.",
+      "url": "Adres",
+      "urlHelp": "SHADE stuurt hier een ondertekende POST met de hosts, tags en adressen om te legen. Het moet met https:// beginnen.",
+      "secret": "Ondertekeningsgeheim",
+      "copyNow": "Kopieer het ondertekeningsgeheim nu",
+      "notShownAgain": "Het wordt niet meer getoond. Je ontvanger controleert ermee dat een purge van SHADE kwam.",
+      "copy": "Kopiëren",
+      "copied": "Gekopieerd",
+      "copyFailed": "Kopiëren lukte niet: selecteer het geheim en kopieer het zelf",
+      "done": "Klaar",
+      "saved": "Opgeslagen",
+      "saveFailed": "De cache kon niet worden opgeslagen",
+      "test": "Test-purge versturen",
+      "testOk": "{name} heeft de test-purge aangenomen",
+      "testFailed": "De test-purge van {name} is mislukt",
+      "remove": "{name} verwijderen",
+      "removeTitle": "{name} verwijderen?",
+      "removeDescription": "SHADE leegt deze cache niet meer. De kopieën blijven tot ze verlopen.",
+      "purged": "Geleegd {when}",
+      "purgeFailed": "Legen mislukt {when}",
+      "never": "Nog niet geleegd",
+      "waiting": "Legen staat klaar.",
+      "clearNow": "Cache nu legen",
+      "cleared": "Alle caches worden nu geleegd",
+      "clearFailed": "De caches konden niet worden geleegd",
+      "when": {
+        "afterReport": "Geleegd nadat de builder een gelukte build meldt. Zonder melding van de builder wordt niets geleegd.",
+        "onPublish": "Geleegd na elke publicatie.",
+        "onPublishTag": "De tag shade-routes wordt na elke publicatie geleegd.",
+        "onDelete": "Het adres van een verwijderd bestand wordt geleegd."
+      },
+      "errors": {
+        "token": "Het CDN weigerde het token. Controleer of het deze zone mag legen.",
+        "rejected": "Het CDN weigerde het verzoek. Controleer de zone-ID of het adres.",
+        "limited": "De cache vroeg SHADE te wachten. Het wordt opnieuw geprobeerd.",
+        "answered": "De cache antwoordde met een fout ({status}).",
+        "redirect": "Het adres antwoordde met een doorverwijzing, die SHADE niet volgt. Werk het adres bij.",
+        "internal": "Het adres wijst naar het eigen netwerk van de server. Dat mag niet.",
+        "unreachable": "De cache was niet bereikbaar.",
+        "timeout": "De cache antwoordde niet binnen 10 seconden.",
+        "paused": "SHADE heeft het na herhaalde fouten even gepauzeerd en probeert het later opnieuw.",
+        "secret": "Het opgeslagen token is niet meer te lezen. Verwijder de cache en voeg hem opnieuw toe."
+      },
+      "noneSet": "Er zijn geen CDN-caches ingesteld",
+      "noneSetHelp": "Er is niets geleegd. Voeg een cache toe onder Instellingen › CDN-caches."
     }
   }
 }

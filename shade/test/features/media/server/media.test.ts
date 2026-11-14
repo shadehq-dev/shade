@@ -13,6 +13,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { mediaBriefsOf } from '../../../../features/media/server/directory.ts'
+import { onMediaFilesDeleted } from '../../../../features/media/server/deleted-files.ts'
 import { getPublicMedia } from '../../../../features/media/server/public.ts'
 import { deleteMedia, purgeMedia } from '../../../../features/media/server/trash.ts'
 import { deleteOrphanedFiles, findMediaTypes, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from '../../../../features/media/server/media.ts'
@@ -487,5 +488,30 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(await deleteOrphanedFiles(withFlaky())).toEqual({ deleted: keys.length, failed: 0 })
     expect(await test.db.select().from(tables.mediaOrphans)).toEqual([])
     expect(await storage.exists(media.storageKey)).toBe(false)
+  })
+
+  it('tells who listens the addresses of the files it deleted, when it deletes them, for a CDN purge (decision 0017 point 11.3)', async () => {
+    const heard: string[] = []
+    onMediaFilesDeleted(async (_ctx, urls) => void heard.push(...urls))
+    const gone = await uploadMedia(admin(), { filename: 'weg.jpg', data: await photo(40, 40) })
+    const later = await uploadMedia(admin(), { filename: 'later.jpg', data: await photo(40, 40) })
+    const urlsOf = (media: typeof gone) => [media.storageKey, ...media.variants.map(variant => variant.storageKey)].map(key => `https://admin.example.com/uploads/${key}`)
+    await deleteMedia(admin(), gone.id)
+    expect(heard).toEqual([])
+    await purgeMedia(admin(), gone.id)
+    expect(heard.sort()).toEqual(urlsOf(gone).sort())
+
+    // Files the storage would not delete: heard once they are really gone, from the orphans' job.
+    heard.length = 0
+    const storage = admin().files
+    let down = true
+    const flaky = { ...storage, delete: async (key: string) => (down ? Promise.reject(new Error('storage unreachable')) : storage.delete(key)) }
+    const withFlaky = () => Object.create(admin(), { files: { value: flaky } }) as ServiceContext
+    await deleteMedia(withFlaky(), later.id)
+    await purgeMedia(withFlaky(), later.id)
+    expect(heard).toEqual([])
+    down = false
+    await deleteOrphanedFiles(withFlaky())
+    expect(heard.sort()).toEqual(urlsOf(later).sort())
   })
 })

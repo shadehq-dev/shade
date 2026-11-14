@@ -14,9 +14,11 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import type { FilesDriver } from './files/index.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
+import { clearContentTags } from '../../cache/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import './hooks.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
+import { mediaFilesDeleted } from './deleted-files.ts'
 import { deleteOrRemember, findRow, usageOf, type MediaRow } from './rows.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What media count toward the storage limit (decision 0002 point 17).
@@ -278,6 +280,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
     throw error
   }
   const media = toMedia(ctx.files, row)
+  await clearContentTags(ctx, ['media'])
   await ctx.hooks.run(ctx, 'onMediaUpload', { media })
   return media
 }
@@ -375,6 +378,7 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   }
 
   const media = toMedia(storage, row)
+  await clearContentTags(ctx, ['media'])
   await ctx.hooks.run(ctx, 'onMediaUpload', { media })
   return media
 }
@@ -455,6 +459,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     return after!
   })
 
+  await clearContentTags(ctx, ['media'])
   if (changedLive && (await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) {
     ctx.rebuild.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
@@ -588,6 +593,7 @@ async function swapFile(
   }
   // The old files go once the new ones are in use.
   await deleteOrRemember(ctx, [row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)])
+  await clearContentTags(ctx, ['media'])
   if ((await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) ctx.rebuild.request(file.rebuild, ctx.actor?.id)
   const [media] = await withTranslations(ctx.db, storage, [updated])
   return media!
@@ -613,17 +619,19 @@ export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<Me
 export async function deleteOrphanedFiles(ctx: ServiceContext): Promise<{ deleted: number, failed: number }> {
   const rows = await ctx.db.select().from(mediaOrphans).limit(500)
   const storage = ctx.files
-  let deleted = 0
+  const gone: string[] = []
   for (const row of rows) {
     try {
       await storage.delete(row.storageKey)
       await ctx.db.delete(mediaOrphans).where(eq(mediaOrphans.storageKey, row.storageKey))
-      deleted++
+      gone.push(row.storageKey)
     } catch {
       await ctx.db.update(mediaOrphans).set({ attempts: row.attempts + 1 }).where(eq(mediaOrphans.storageKey, row.storageKey))
     }
   }
-  return { deleted, failed: rows.length - deleted }
+  // A CDN in front of the files purges their addresses (decision 0017 point 11.3): retention's trash ends here.
+  await mediaFilesDeleted(ctx, gone)
+  return { deleted: gone.length, failed: rows.length - gone.length }
 }
 
 /** The job that removes left-behind files: hourly, on the worker container role only, with the other core jobs. */

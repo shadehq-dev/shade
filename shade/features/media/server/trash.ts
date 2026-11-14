@@ -5,6 +5,7 @@ import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { recordAudit } from '../../audit/server/index.ts'
+import { clearContentTags } from '../../cache/server/index.ts'
 import type { Media } from '../shared/media.ts'
 import { getMedia } from './media.ts'
 import { deleteOrRemember, findRow, usageOf } from './rows.ts'
@@ -45,6 +46,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
       meta: { filename: current.filename }
     })
   })
+  await clearContentTags(ctx, ['media'])
 }
 
 /** Puts a media item in the trash back in the library, as it was. Permission `media.delete`. NOT_FOUND. Audit `media.untrash`. */
@@ -61,6 +63,7 @@ export async function restoreMedia(ctx: ServiceContext, id: string): Promise<Med
       meta: { filename: current.filename }
     })
   })
+  await clearContentTags(ctx, ['media'])
   return getMedia(ctx, id)
 }
 

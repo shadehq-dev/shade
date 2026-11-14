@@ -5,6 +5,7 @@ import { registerPersonalData } from '../../privacy/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { findAuditEntries } from '../../audit/server/index.ts'
 import { apiTokens, authSessions, authVerifications } from './team.sql.ts'
+import { purgeTokenRequests } from './token-requests.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /*
@@ -49,6 +50,17 @@ registerRetention({
     .returning({ id: apiTokens.id })).length
 })
 
+// A token's recent calls (decision 0006 point 12): the route, status and duration, with the client as a keyed hash.
+// A log for spotting misuse, so a month by default and a week at least, like the error log.
+registerRetention({
+  key: 'token-requests',
+  label: 'retention.kinds.tokenRequests',
+  help: 'retention.kinds.tokenRequestsHelp',
+  defaultDays: 30,
+  minDays: 7,
+  purge: purgeTokenRequests
+})
+
 // Editors' sessions and sign-in codes (decision 0006): Better Auth refuses expired ones but never deletes them, and
 // they hold an IP address and a browser.
 registerRetention({
@@ -71,5 +83,6 @@ setEditorLanguages({
     ? (await db.select({ email: teamMembers.email, locale: teamMembers.locale }).from(teamMembers).where(inArray(teamMembers.email, [...emails])))
         .flatMap(user => (chosen(user.locale) ? [[user.email, chosen(user.locale)!] as const] : []))
     : []),
-  byId: async (db, id) => chosen((await db.select({ locale: teamMembers.locale }).from(teamMembers).where(eq(teamMembers.id, id)))[0]?.locale ?? null)
+  byId: async (db, id) => chosen((await db.select({ locale: teamMembers.locale }).from(teamMembers).where(eq(teamMembers.id, id)))[0]?.locale ?? null),
+  addressOf: async (db, id) => (await db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.id, id), eq(teamMembers.active, true))))[0]?.email ?? null
 })

@@ -68,7 +68,13 @@ const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
     'better-auth': ['Auth', 'BetterAuthOptions', 'BetterAuthPlugin', 'betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
     'better-auth/api': ['APIError', 'createAuthMiddleware'],
+    // Two-factor values encrypted again when APP_SECRET is rotated (decision 0003 point 12).
+    'better-auth/crypto': ['SecretConfig', 'symmetricDecrypt', 'symmetricEncrypt'],
     'better-auth/plugins': ['twoFactor']
+  },
+  // Its test writes values as Better Auth did before versions, and reads them back.
+  'shade/test/features/team/server/secrets-rotation.test.ts': {
+    'better-auth/crypto': ['symmetricDecrypt', 'symmetricEncrypt']
   },
   'shade/features/users/server/auth.ts': {
     'better-auth': ['betterAuth'],

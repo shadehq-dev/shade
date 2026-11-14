@@ -1,0 +1,25 @@
+import { and, eq, gt, sql } from 'drizzle-orm'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { countOldSealed, resealRows, type SealedCount, type Vault } from '../../../kernel/vault.ts'
+import { providerSettings } from './providers.sql.ts'
+
+/*
+ * The providers' sealed secrets (an SMTP password, a payment key) while APP_SECRET is rotated (decision 0003 point 12):
+ * counted and sealed again with the current key by `rotate-secrets`.
+ */
+
+/** How many providers' secrets are not sealed with the vault's current key. */
+export async function countOldProviderSecrets(db: DbOrTx, vault: Vault): Promise<number> {
+  const rows = await db.select({ key: providerSettings.name, sealed: providerSettings.secrets }).from(providerSettings)
+  return countOldSealed(vault, rows)
+}
+
+/** Seals every provider's secrets again with the vault's current key, `batchSize` rows at a time. */
+export async function resealProviderSecrets(db: DbOrTx, vault: Vault, batchSize: number): Promise<SealedCount> {
+  return resealRows(vault, batchSize,
+    (after, limit) => db.select({ key: providerSettings.name, sealed: providerSettings.secrets }).from(providerSettings)
+      .where(after === null ? undefined : gt(providerSettings.name, after)).orderBy(providerSettings.name).limit(limit),
+    async (key, before, after) => (await db.update(providerSettings).set({ secrets: after })
+      .where(and(eq(providerSettings.name, key), sql`${providerSettings.secrets} = ${JSON.stringify(before)}::jsonb`))
+      .returning({ name: providerSettings.name })).length > 0)
+}

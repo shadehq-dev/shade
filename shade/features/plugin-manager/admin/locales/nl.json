@@ -285,6 +285,7 @@
         "http": "Routes op eigen adressen: voor iedereen op internet, voor ingelogde gebruikers of in het beheer",
         "schedule": "Doet zelfstandig werk op de achtergrond, volgens een planning",
         "kv": "Eigen gegevens bewaren",
+        "cache": "Bewaart snelle kopieën van wat het leest in de cache van deze site, gewist zodra de inhoud waar ze van komen verandert",
         "queue": "Zet werk in een wachtrij op de achtergrond, dat opnieuw wordt geprobeerd als het mislukt",
         "process": "Houdt processen draaiende op de achtergrond",
         "network": "Maakt verbinding met deze internetadressen, via https",
@@ -550,6 +551,13 @@
       "errors": {
         "notOpen": "SHADE belt die dienst alweer"
       }
+    },
+    "secretsRotation": {
+      "title": "APP_SECRET wordt vervangen: de vorige staat er nog",
+      "left": "1 opgeslagen geheim is nog versleuteld met de vorige APP_SECRET. | {count} opgeslagen geheimen zijn nog versleuteld met de vorige APP_SECRET.",
+      "noneLeft": "Alle opgeslagen geheimen zijn versleuteld met de nieuwe APP_SECRET. Vraag wie deze omgeving beheert de vorige te verwijderen.",
+      "notFinished": "Alle opgeslagen geheimen die SHADE telt zijn versleuteld met de nieuwe APP_SECRET, maar rotate-secrets is er nog niet mee klaar, ook voor de eigen geheimen van plugins. Vraag wie deze omgeving beheert het te draaien.",
+      "technical": "Wie deze omgeving beheert, draait node console/rotate-secrets.mjs, haalt daarna APP_SECRET_PREVIOUS uit de omgevingsvariabelen en start de containers opnieuw. Het wisselen van APP_SECRET heeft iedereen één keer uitgelogd."
     }
   }
 }

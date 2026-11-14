@@ -249,6 +249,9 @@ export { getPluginSettings } from '../features/plugin-manager/server/plugins.ts'
 export { hasCapability } from '../features/plugin-manager/server/capabilities.ts'
 // The plugin's own kv (decision 0010 point 18): `pluginKv(ctx)`, with `forUser(id)` for a user's keys.
 export { pluginKv } from '../features/kv/server/kv.ts'
+// The plugin's own cache (decision 0003 point 3): `pluginCache(ctx)` in Redis, its values tagged with what they depend on,
+// content tags cleared by SHADE when that content changes.
+export { pluginCache, type CacheOptions, type CacheTag, type CacheValue, type PluginCache } from '../features/cache/server/index.ts'
 // The plugin's own private files (decision 0010 point 21): `pluginFiles(ctx)`, in Postgres, never served by SHADE.
 export { pluginFiles, PLUGIN_FILE_MAX_BYTES } from '../features/files/server/files.ts'
 // Notifications (decision 0010 point 25): `notify(ctx, message, { key, at })` now or at a set time; `cancelNotification`.
@@ -291,6 +294,8 @@ export type { EntryVersion, PublishedEntry } from '../features/entries/shared/en
  */
 export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api.ts'
 export { requestRebuild, type RebuildBurst, type RebuildTarget } from '../features/publishing/server/rebuild.ts'
+// After the site's builder reports a build `succeeded`: the caches in front of the site are purged (decision 0017 point 11.2).
+export { purgeSiteCaches } from '../features/publishing/server/purge-targets.ts'
 export { createPreviewToken, readPreviewToken } from '../features/preview/server/index.ts'
 export type { PreviewTokenClaims } from '../kernel/ports.ts'
 export { languagesOf, pathOf, publicAddresses, type AddressMove, type AddressSource, type ItemPaths, type PublishedAddress, type PublishedLanguages } from '../features/paths/server/index.ts'

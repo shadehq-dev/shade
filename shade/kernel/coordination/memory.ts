@@ -219,6 +219,13 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
       queue.delayed.push({ at: clock.now() + Math.max(0, delayMs), stored })
       holdDedupe(name, stored.dedupeKey)
     },
+    async release(name, job) {
+      const queue = queueOf(name)
+      const entry = queue.claimed.get(job.id)
+      if (!entry) return
+      queue.claimed.delete(job.id)
+      queue.ready.push({ job: { ...entry.stored.job, attempt: job.attempt }, dedupeKey: entry.stored.dedupeKey })
+    },
     async depth(name) {
       const queue = queueOf(name)
       return { ready: queue.ready.length, delayed: queue.delayed.length, claimed: queue.claimed.size }
@@ -262,16 +269,30 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
     }
   }
 
+  /** Each cache group's keys, in the order they were last written (as Redis's sorted set by write time). */
+  const cacheGroups = new Map<string, Map<string, number>>()
+  let writes = 0
   const cache: Cache = {
     async get<T>(key: string) {
       const found = read(`cache:${key}`)
       return found ? JSON.parse(found.value) as T : null
     },
-    async set(key, value, ttlMs) {
+    async set(key, value, ttlMs, options = {}) {
       keys.set(`cache:${key}`, { value: JSON.stringify(value ?? null), expiresAt: clock.now() + checkTtl(ttlMs) })
+      const group = options.group
+      if (!group) return
+      let members = cacheGroups.get(group.name)
+      if (!members) cacheGroups.set(group.name, members = new Map())
+      members.set(key, ++writes)
+      while (members.size > group.limit) {
+        const [oldest] = [...members.entries()].sort((a, b) => a[1] - b[1])[0]!
+        members.delete(oldest)
+        keys.delete(`cache:${oldest}`)
+      }
     },
-    async delete(key) {
+    async delete(key, options = {}) {
       keys.delete(`cache:${key}`)
+      if (options.group) cacheGroups.get(options.group)?.delete(key)
     },
     async take<T>(key: string) {
       const found = read(`cache:${key}`)
@@ -290,6 +311,7 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
     restart() {
       keys.clear()
       queues.clear()
+      cacheGroups.clear()
     },
     reconnect() {
       for (const set of subscribers.values()) {

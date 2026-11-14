@@ -1,5 +1,5 @@
 import { ApiTokenKind } from '../shared/auth.ts'
-import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgEnum, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, enumValues, id, updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
@@ -106,4 +106,24 @@ export const apiTokens = pgTable('api_tokens', {
   createdAt: createdAt()
 }, t => [
   index('api_tokens_user_id_idx').on(t.userId)
+])
+
+/**
+ * A token's recent calls (decision 0006 point 12): when, the method, the route's pattern (never the path with its ids or
+ * its query string), the status, how long it took and the client as a keyed hash (`clientKey`), never the IP. Written in
+ * batches (`createTokenRequestLog`), at most `TOKEN_REQUESTS_KEPT` per token, purged by retention (`token-requests`) and
+ * gone with the token.
+ */
+export const apiTokenRequests = pgTable('api_token_requests', {
+  id: id(),
+  tokenId: uuid('token_id').notNull().references(() => apiTokens.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true }).notNull(),
+  method: text('method').notNull(),
+  route: text('route').notNull(),
+  status: smallint('status').notNull(),
+  durationMs: integer('duration_ms').notNull(),
+  clientKey: text('client_key')
+}, t => [
+  index('api_token_requests_token_id_at_idx').on(t.tokenId, t.at),
+  index('api_token_requests_at_idx').on(t.at)
 ])

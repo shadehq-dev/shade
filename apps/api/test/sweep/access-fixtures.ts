@@ -93,7 +93,8 @@ export const PARAMS: Record<string, string> = {
   key: 'no-such-role',
   slug: POSTS,
   idOrSlug: 'no-such-entry',
-  collection: 'lucide.json'
+  collection: 'lucide.json',
+  language: 'en'
 }
 
 /** One transparent pixel, for the routes that take an uploaded file. */
@@ -127,6 +128,8 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/email/test': { body: { to: 'nobody@example.test' } },
   'POST /api/email/suppressions': { body: { address: 'sweep-blocked@example.test' } },
   'POST /api/v1/user/email/events/:token': { body: { event: 'hard_bounce', email: 'nobody@example.test' } },
+  'POST /api/email/templates/:id/test': { body: { language: 'en', subject: 'Sweep', body: 'Sweep' } },
+  'PUT /api/email/templates/:id/:language': { body: { subject: 'Sweep', body: 'Sweep' } },
   'PUT /api/email/settings': { body: { driver: 'smtp', fromName: 'Sweep', fromAddress: 'sweep@example.test', smtp: { host: '', port: 587, secure: false, username: '' } } },
   'POST /api/errors/plugin-parts': { body: { plugin: 'slot-probe', part: 'widget', id: 'sweep', message: 'Swept', path: '/' } },
   'PUT /api/errors/:id/resolved': { body: { resolved: true } },
@@ -137,6 +140,9 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/frontends': { body: { name: 'Sweep', address: 'https://sweep.example.test' } },
   // Not the POST's frontend: the parts run in any order, so the answer must not depend on whether it exists yet.
   'PUT /api/frontends/:id': { body: { name: 'Sweep edited', address: 'https://sweep-edited.example.test' } },
+  'POST /api/frontends/:id/builds/report': { body: { ok: true } },
+  // A purge webhook: adding one calls nothing.
+  'POST /api/purge-targets': { body: { name: 'Sweep cache', fronts: 'api', driver: 'webhook', url: 'https://purge.example.test/purge' } },
   'POST /api/media': { file: true },
   'POST /api/media/:id/crop': { body: { x: 0, y: 0, width: 1, height: 1 } },
   'POST /api/media/:id/replace': { file: true },

@@ -235,9 +235,25 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `requires` is left out (`importPluginPackages`); the shared-collection rule is `sharedUseProblems` in
   `kernel/plugins/requires.ts`, used by the collections feature part (refuses the set) and `withRequirementsMet` (leaves the
   plugin out). The uninstall dialog names the plugins that build on it while they are off (`PluginInfo.builtOnBy`).
+- **Rotating `APP_SECRET`** (decision 0003 point 12): `server/secrets-rotation.ts`: `rotateSecrets` (`settings.update`,
+  as the system from `apps/api/src/console/rotate-secrets.ts`; audited `secrets.rotate`) seals again, in batches, the
+  plugins' secret settings here, the providers' secrets (`resealProviderSecrets`), the webhook signing secrets
+  (`resealWebhookSecrets`) and the team's two-factor secrets (`resealTwoFactorSecrets`), then runs each trusted plugin's
+  `onSecretsRotated` as the plugin; the kernel's `resealRows` and `countOldSealed` (`kernel/vault.ts`) do the batches.
+  A run that leaves nothing records its key id (`provider_settings` row `secrets-rotation`, through `writeCoreSettings`).
+  `secretsRotationStatus` (`errors.read`, `GET /api/health/secrets`, `shared/secrets-rotation.ts`) counts what is left
+  and says whether that run was with the current key (`finished`);
+  `admin/components/SecretsRotationAlert.vue` warns on Settings while `APP_SECRET_PREVIOUS` is set (texts under
+  `pluginManager.secretsRotation`).
 
 ### Tests
 
+- Rotating `APP_SECRET` (decision 0003 point 12): `shade/test/features/plugin-manager/server/secrets-rotation.test.ts`
+  (Postgres: every store and a plugin's own table sealed again once, in batches, audited; what no key opens left and
+  counted; the status count; admins only), `shade/test/kernel/vault.test.ts` (key ids, `v1`, previous keys, `reseal`,
+  `hashMatches`, `resealRows`), `apps/api/test/console/rotate-secrets.test.ts` (the command's report and exit codes),
+  `apps/api/test/config.test.ts` (`APP_SECRET_PREVIOUS`), e2e `health.spec.ts` ("warns on Settings while
+  APP_SECRET_PREVIOUS is set, with what is left to seal again").
 - Processes (decision 0010 point 16): see [Processes: tests](https://docs.shadehq.dev/developers/processes#tests). The Plugins page's table:
   e2e `plugins-processes.spec.ts` ("shows an admin a plugin's processes with their state, restarts and last error,
   and restarts a failed one"), with the failed process's health on the card; its routes in

@@ -2,6 +2,6 @@ import { defineFeature } from '../../kernel/feature.ts'
 
 export default defineFeature({
   optional: true,
-  needs: ['entries', 'errors', 'fields', 'privacy', 'queue', 'settings'],
+  needs: ['audit', 'entries', 'errors', 'fields', 'privacy', 'queue', 'settings'],
   tables: ['searchDocuments']
 })

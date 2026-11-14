@@ -1,8 +1,8 @@
 # 0005 — Collections, field kinds, languages, media, data sources and search
 
 **Status: Accepted** (21 October 2026). Built, except the forms plugin that takes core's `forms` collection (Context),
-the website plugin's text view of a page's translations (point 7), live data sources (point 10), and in search an
-admin button to build the index again, the job written in the entry's transaction, a manifest part `search` and the
+the website plugin's text view of a page's translations (point 7), live data sources (point 10), and in search the
+job written in the entry's transaction, a manifest part `search` and the
 website plugin's `searchText` (point 12). Consolidates SHADE's data model: old records 0003 (collections as tables),
 old 0052 (field kinds), old 0015 (multi-language), old 0022 (S3 storage), old 0013 (data sources), and the parts of
 old 0058, 0010 point 29, 0044 and 0051 that are about data. On 13 November 2026 it took in 0036 (point 12) and 0037 (point 13),
@@ -294,7 +294,12 @@ published test vectors, the same on every S3-compatible service.
       fields, a `searchText`, public fields, titles or the site's languages changed; `INDEX_VERSION` for the way text is
       made). A rebuild is one chain of jobs per collection, 20 entries a page (`jobUnfinished` keeps it to one chain);
       the last page removes rows of the old fingerprint. This also filled the index of instances that had entries before
-      the migration. Searches may lag a change by seconds. (to be built) A button in the admin to build the index again.
+      the migration. Searches may lag a change by seconds. An admin builds the index of every collection again with
+      **Rebuild the search index** in Settings (`rebuildSearchIndex`, `POST /api/search/rebuild`, `settings.update`,
+      audited as `search.rebuild`; `features/search/server/rebuild.ts`): a chain for each collection, also one whose
+      rows look current, beside a chain already under way, which goes on; each chain carries when it began
+      (`startedAt`), and `GET /api/search/rebuild` says whether one is under way and how many entries were indexed
+      since the oldest began, which the card shows ("Rebuilding…") until it is done.
     - 12.5. **A search route for sites**: `GET /api/v1/content/search?q=&lang=&collections=&limit=&cursor=`
       (`apps/api/src/routes/content.ts`, in the OpenAPI document), with a read token, over the `published` rows of
       collections with a public API. `featureOn('search')`, the rate limit `content.search` (120 a minute per token,

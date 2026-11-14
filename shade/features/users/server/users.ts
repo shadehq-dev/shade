@@ -8,7 +8,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { eraseAccountData } from '../../privacy/server/index.ts'
-import { isEmailConfigured, sendEmail } from '../../email/server/index.ts'
+import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
 import { readProviderSettings, writeProviderSettings, missingDependencies, neededBy, registerProviderSetup, withProviderLock } from '../../providers/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { settingsIn } from '../../settings/shared/index.ts'
@@ -181,19 +181,6 @@ export async function deleteUser(ctx: ServiceContext, id: string): Promise<void>
   })
 }
 
-const WORDS = {
-  nl: {
-    verify: { subject: (site: string) => `Bevestig je e-mailadres voor ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Bevestig je e-mailadres om je account bij ${site} te gebruiken. Open de link en vul het wachtwoord in dat je bij het aanmaken koos:`, '', url, '', 'Heb je geen account aangemaakt? Dan kun je deze e-mail negeren: zonder deze link en het wachtwoord gebruikt niemand een account met jouw adres.'] },
-    exists: { subject: (site: string) => `Je account bij ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Iemand, waarschijnlijk jij, wilde een account bij ${site} maken met dit e-mailadres, maar er is er al een. Kies met deze link een wachtwoord om het te gebruiken:`, '', url, '', 'De link werkt een uur. Was jij het niet? Dan kun je deze e-mail negeren.'] },
-    reset: { subject: (site: string) => `Nieuw wachtwoord voor ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Kies een nieuw wachtwoord voor je account bij ${site}:`, '', url, '', 'De link werkt een uur. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.'] }
-  },
-  en: {
-    verify: { subject: (site: string) => `Confirm your email address for ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Confirm your email address to use your account at ${site}. Open the link and enter the password you chose when you created it:`, '', url, '', 'Did not create an account? Then you can ignore this email: without this link and the password, nobody uses an account with your address.'] },
-    exists: { subject: (site: string) => `Your account at ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Someone, probably you, tried to create an account at ${site} with this email address, but there is one already. Choose a password with this link to use it:`, '', url, '', 'The link works for an hour. Was it not you? Then you can ignore this email.'] },
-    reset: { subject: (site: string) => `A new password for ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Choose a new password for your account at ${site}:`, '', url, '', 'The link works for an hour. Did not ask for this? Then you can ignore this email.'] }
-  }
-}
-
 /**
  * The language a user email is written in (known issue 3.7): the language of the page the user came from. The
  * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`); a confirmation or reset
@@ -213,6 +200,9 @@ export function linkLanguage(link: string, languages: { default: string, others:
   }
 }
 
+/** The email each kind of user mail is (decision 0010 point 30: its wording an admin may edit). */
+const USER_MAILS = { verify: 'users.confirm', exists: 'users.account-exists', reset: 'users.password-reset' } as const satisfies Record<UserMail['kind'], string>
+
 /**
  * Sends a user's confirmation, reset or existing-account email, in the language of the page they came from (`linkLanguage`), through the email service. A
  * failure is logged and not passed on: Better Auth would otherwise tell the user more than it should.
@@ -221,11 +211,10 @@ export async function sendUserMail(ctx: ServiceContext, mail: UserMail): Promise
   try {
     const site = await readSiteSettings(ctx.db)
     const language = linkLanguage(mail.url, site.languages)
-    const words = language.startsWith('nl') ? WORDS.nl : WORDS.en
     const siteName = settingsIn(site, language).siteName
-    const text = words[mail.kind]
     const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
-    await sendEmail(systemContext(ctx, 'user-account', ctx.via), { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, { source: 'user-accounts', link: true })
+    const message = await composeEmail(ctx.db, USER_MAILS[mail.kind], language, { name, siteName, link: mail.url })
+    await sendEmail(systemContext(ctx, 'user-account', ctx.via), { to: [mail.to], ...message }, { source: 'user-accounts', link: true })
   } catch (error) {
     log.error(`the ${mail.kind} email could not be sent`, { error })
   }

@@ -343,8 +343,19 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
   const words = (ctx.actor ? await editorLanguages().byId(ctx.db, ctx.actor.id) : null) === 'nl'
     ? { subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' }
     : { subject: 'SHADE test email', text: 'This is a test email from your SHADE site. Email works.' }
+  await sendSettingsTest(ctx, to, words)
+  return { ok: true }
+}
+
+/**
+ * Sends a test (`source: 'test'`, never retried): a failure to send comes back as a plain "could not connect to the mail
+ * server" (CONFLICT), the reason only in the log; an address that is blocked is refused (CONFLICT). Permission
+ * `settings.update`: the test email, and a test of an email's wording (`templates.ts`).
+ */
+export async function sendSettingsTest(ctx: ServiceContext, to: string, message: { subject: string, text: string }): Promise<void> {
+  assertCan(ctx.actor, 'settings.update')
   try {
-    const result = await sendEmail(systemContext(ctx, 'test', ctx.via), { to: [to], ...words }, { source: 'test', retry: false })
+    const result = await sendEmail(systemContext(ctx, 'test', ctx.via), { to: [to], ...message }, { source: 'test', retry: false })
     if (result.suppressed.length) throw conflict({ key: 'email.errors.testBlocked' }, 'That address is blocked: unblock it under Blocked addresses to send to it')
   } catch (error) {
     if (error instanceof Error && error.name !== 'ShadeError') {
@@ -353,7 +364,6 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
     }
     throw error
   }
-  return { ok: true }
 }
 
 /** The email log, newest first: who got what. Permission: `private.read`. */

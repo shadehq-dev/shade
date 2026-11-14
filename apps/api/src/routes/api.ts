@@ -29,10 +29,12 @@ import * as instanceExport from '../http/controllers/instance-export.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
 import * as frontends from '../http/controllers/frontends.ts'
+import * as purgeTargets from '../http/controllers/purge-targets.ts'
 import * as releases from '../http/controllers/releases.ts'
 import * as reviews from '../http/controllers/reviews.ts'
 import * as roles from '../http/controllers/roles.ts'
 import * as schedules from '../http/controllers/schedules.ts'
+import * as search from '../http/controllers/search.ts'
 import * as services from '../http/controllers/services.ts'
 import * as settings from '../http/controllers/settings.ts'
 import * as team from '../http/controllers/team.ts'
@@ -40,10 +42,12 @@ import * as trash from '../http/controllers/trash.ts'
 import * as users from '../http/controllers/users.ts'
 import { reloadsSandbox } from '../http/middleware/sandbox.ts'
 import type { AppEnv } from '../http/env.ts'
-import { withSession } from '../http/middleware/auth.ts'
+import { withSession, withToken } from '../http/middleware/auth.ts'
 import { defaultBodyLimit } from '../http/middleware/body-limit.ts'
 import { featureOn } from '../http/middleware/features.ts'
 import { sameOrigin } from '../http/middleware/origin.ts'
+import { LIMITS } from '../http/limits.ts'
+import { rateLimit } from '../http/middleware/protection.ts'
 import { routes } from '../http/router.ts'
 
 /**
@@ -92,6 +96,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/team/:id/reset-two-factor', team.resetTwoFactorFor)
     .get('/tokens', team.tokens)
     .get('/tokens/actions', team.automationActions)
+    .get('/tokens/:id/requests', team.tokenRequests)
     .post('/tokens', team.storeToken)
     .delete('/tokens/:id', team.revokeToken)
 
@@ -126,6 +131,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   personal.get('/maintenance', settings.maintenance)
     .put('/maintenance', settings.switchMaintenance)
 
+  // Building the search index again (decision 0005 point 12.4): its button and progress in Settings, admins only.
+  api.group({ prefix: '/search', middleware: [featureOn('search')] }, group => group
+    .get('/rebuild', search.rebuildStatus)
+    .post('/rebuild', search.rebuild))
+
   // Scheduled publishing (decision 0012).
   api.get('/schedules', schedules.index)
     .post('/schedules', schedules.store)
@@ -145,6 +155,16 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/frontends', frontends.store)
     .put('/frontends/:id', frontends.update)
     .delete('/frontends/:id', frontends.destroy)
+  // Purging the caches in front of what SHADE serves (decision 0017 point 11): admins add, test and remove targets;
+  // Clear cache now for those who may rebuild.
+  api.get('/purge-targets', purgeTargets.index)
+    .post('/purge-targets', purgeTargets.store)
+    .post('/purge-targets/clear', purgeTargets.clear)
+    .post('/purge-targets/:id/test', purgeTargets.test)
+    .delete('/purge-targets/:id', purgeTargets.destroy)
+  // A frontend's builder reports a build with a build token (decision 0017 point 11.2), as the website's builder does.
+  routes(app, { prefix: '/api/frontends', middleware: [limit, browser, withToken('read'), rateLimit(LIMITS.buildReport)] })
+    .post('/:id/builds/report', purgeTargets.report)
 
   // Releases (decision 0012).
   api.get('/releases', releases.index)
@@ -319,6 +339,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/email/suppressions', email.block)
     .delete('/email/suppressions/:id', email.unblock)
     .post('/email/webhook/renew', email.renewWebhook)
+    .get('/email/templates', email.templates)
+    .post('/email/templates/:id/test', email.testTemplate)
+  // The wording of core's emails, a reset or sign-in link's among them: session only, never a token (decision 0006 point 12).
+  personal.put('/email/templates/:id/:language', email.updateTemplate)
+    .delete('/email/templates/:id/:language', email.resetTemplate)
 
   // Payments (an optional feature, decision 0004 point 20.5): not found while an admin has it switched off.
   api.group({ prefix: '/payments', middleware: [featureOn('payments')] }, group => group
@@ -368,7 +393,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/deliveries/:delivery/resend', webhooks.resend))
 
   // Dashboard layouts (decision 0009 point 22): the signed-in team member's own, and the instance default.
-  api.get('/dashboard/layout', dashboard.show)
+  api.get('/dashboard/edited-lately', dashboard.editedLately)
+    .get('/dashboard/layout', dashboard.show)
     .put('/dashboard/layout', dashboard.update)
     .delete('/dashboard/layout', dashboard.reset)
 
@@ -394,6 +420,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/health/worker', health.backgroundWork)
   // When the last good backup and restore rehearsal were (decision 0003 point 9.8): admins.
   api.get('/health/backups', health.backups)
+  // Whether APP_SECRET is being rotated and what is left to seal again (decision 0003 point 12): admins.
+  api.get('/health/secrets', health.secrets)
   // The Backups card on Settings: status, the runs, and the cron and retention an admin sets (decision 0003 point 9).
   api.get('/backups', backups.show)
     .patch('/backups', backups.update)

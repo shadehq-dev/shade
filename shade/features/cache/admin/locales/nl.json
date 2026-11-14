@@ -1,0 +1,11 @@
+{
+  "cache": {
+    "errors": {
+      "json": "Een waarde in de cache is iets wat JSON kan bevatten",
+      "contentTag": "Een inhoudslabel is media, site, collection: gevolgd door de slug van een collectie, of entry: gevolgd door die slug, een dubbele punt en het id van het item",
+      "contentTagsCore": "Inhoudslabels wist SHADE zelf zodra die inhoud verandert",
+      "pluginsOwn": "De cache is van een plugin zelf: gebruik de context die SHADE de code van de plugin gaf",
+      "ttl": "ttlMs is een heel aantal milliseconden, van 1000 (een seconde) tot een dag"
+    }
+  }
+}

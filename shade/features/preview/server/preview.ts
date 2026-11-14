@@ -54,12 +54,23 @@ export function verifyPreviewToken(secret: string, token: string, now: Date = ne
   }
 }
 
-/** The preview token port (`ServiceContext.previews`) for the instance's secret: the API makes one at start. */
-export function createPreviewTokens(secret: string): PreviewTokens {
-  if (secret.length < 32) throw new Error('The preview secret must be at least 32 characters')
+/**
+ * The preview token port (`ServiceContext.previews`) for the instance's secret: the API makes one at start. It signs
+ * with `secret` and also reads tokens signed with one of `previous` (APP_SECRET_PREVIOUS while APP_SECRET is rotated,
+ * decision 0003 point 12), so a preview open during the change keeps working for its 10 minutes.
+ */
+export function createPreviewTokens(secret: string, previous: readonly string[] = []): PreviewTokens {
+  const secrets = [secret, ...previous]
+  if (secrets.some(each => each.length < 32)) throw new Error('The preview secret must be at least 32 characters')
   return {
     sign: (claims, now) => signPreviewToken(secret, claims, now),
-    verify: (token, now) => verifyPreviewToken(secret, token, now)
+    verify: (token, now) => {
+      for (const each of secrets) {
+        const claims = verifyPreviewToken(each, token, now)
+        if (claims) return claims
+      }
+      return null
+    }
   }
 }
 

@@ -12,7 +12,7 @@ import { OutboundFailure } from '../../../kernel/outbound-errors.ts'
  * queue runs at most its concurrency, and stopping waits for the jobs under way.
  */
 
-function setup(overrides: Partial<ConsumedQueue> = {}) {
+function setup(overrides: Partial<ConsumedQueue> = {}, options: { stopWaitMs?: number } = {}) {
   const clock = manualClock()
   const ports = memoryCoordination(clock)
   const handled: unknown[] = []
@@ -30,7 +30,7 @@ function setup(overrides: Partial<ConsumedQueue> = {}) {
     giveUp: async () => {},
     ...overrides
   }
-  const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', clock, random: () => 0, onSettled: async job => void settled.push(job), onError: (_name, error) => void errors.push(error) })
+  const consumer = new QueueConsumer({ queue: ports.queue, consumer: 'w1', clock, random: () => 0, onSettled: async job => void settled.push(job), onError: (_name, error) => void errors.push(error), ...options })
   return { clock, ports, handled, settled, errors, queue, consumer }
 }
 
@@ -228,6 +228,35 @@ describe('the queue consumer (decision 0010 point 19)', () => {
     for (const done of release.splice(0)) done()
     await stopping
     expect(stopped).toBe(true)
+  })
+
+  it('gives a job not done by the stop deadline back to its queue at once, its signal aborted and its try not counted (decision 0002 point 15.3)', async () => {
+    let signal: AbortSignal | null = null
+    const { clock, ports, settled, errors, queue, consumer } = setup({
+      handle: async (_job, given) => {
+        signal = given
+        // A handler that ignores its signal: the job is given back all the same.
+        await new Promise(() => {})
+      },
+      giveUp: vi.fn(async () => {})
+    }, { stopWaitMs: 2000 })
+    const id = await ports.queue.add('test.jobs', { n: 1 })
+    consumer.start([queue])
+    await clock.advance(0)
+    let stopped = false
+    const stopping = consumer.stop().then(() => void (stopped = true))
+    await clock.advance(1999)
+    expect(stopped).toBe(false)
+    expect(signal!.aborted).toBe(false)
+    await clock.advance(1)
+    await stopping
+    expect(signal!.aborted).toBe(true)
+    // Back in the queue now, not once its claim runs out, with the same attempt; neither settled nor given up.
+    expect(await ports.queue.depth('test.jobs')).toEqual({ ready: 1, delayed: 0, claimed: 0 })
+    expect(await ports.queue.claim('test.jobs', 'w2', { max: 1, visibilityMs: QUEUE_VISIBILITY_MS })).toEqual([expect.objectContaining({ id, attempt: 1, payload: { n: 1 } })])
+    expect(settled).toEqual([])
+    expect(queue.giveUp).not.toHaveBeenCalled()
+    expect(errors).toEqual([])
   })
 
   it('acks a job only once it is recorded: one whose record failed comes back, never acked and forgotten', async () => {

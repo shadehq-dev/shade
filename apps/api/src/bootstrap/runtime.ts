@@ -1,6 +1,7 @@
 import {
   adminFrameOrigins,
   createRebuildTrigger,
+  createTokenRequestLog,
   createPreviewTokens,
   createTeamAuth,
   frontendOrigins,
@@ -18,6 +19,7 @@ import {
   readSiteSettings,
   type CoordinationClock,
   type RebuildTrigger,
+  type TokenRequestLog,
   type Follower,
   type TeamAuth,
   type HookRunner,
@@ -69,7 +71,7 @@ export interface Runtime {
   /** Better Auth for users (decision 0006): a separate instance, served on the public role. Created on first use. */
   readonly userAuth: Promise<UserAuth>
   readonly rebuild: RebuildTrigger
-  /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET. */
+  /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET; opens with APP_SECRET_PREVIOUS too (decision 0003 point 12). */
   readonly vault: Vault
   /**
    * Loads every plugin of the catalog on first call (see loadPlugins) and reads which are on; start-up calls it
@@ -138,7 +140,7 @@ export interface Runtime {
   readonly redis: RedisPorts
   /** What `/health` says besides its dependencies: starting, migrations, stopping (bootstrap/lifecycle.ts; decision 0002 point 15). */
   readonly lifecycle: Lifecycle
-  /** Signs and reads preview tokens with APP_SECRET (decision 0013): every request's context has it. */
+  /** Signs preview tokens with APP_SECRET and reads them with it or APP_SECRET_PREVIOUS (decisions 0013, 0003 point 12): every request's context has it. */
   readonly previews: PreviewTokens
   /** Trusted plugins' thread tasks (decision 0010 point 26), when the server knows its thread entry. */
   readonly threadTasks?: ThreadTasks
@@ -153,6 +155,11 @@ export interface Runtime {
    * `hooks: false` while the plugins load: the `onErrorReported` hook waits for them, so it would wait for itself.
    */
   reportError(report: ErrorReport, options?: { hooks?: boolean }): Promise<void>
+  /**
+   * API tokens' calls waiting to be written (decision 0006 point 12): recorded by `recordTokenRequests` as each call is
+   * answered, written in batches every few seconds, and at shutdown (`close`). Made on first use.
+   */
+  readonly tokenRequests: TokenRequestLog
   /** Flushes pending work and closes connections (graceful shutdown). */
   close(): Promise<void>
 }
@@ -177,12 +184,13 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let auth: Promise<TeamAuth> | undefined
   let userAuth: Promise<UserAuth> | undefined
   let rebuild: RebuildTrigger | undefined
+  let tokenRequests: TokenRequestLog | undefined
   let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined
   let followers: Follower[] | undefined
   let atStart: PluginsAtStart = NO_PLUGINS_AT_START
 
-  const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
+  const vault = createVault(config.APP_SECRET, 'shade:plugin-settings', config.APP_SECRET_PREVIOUS)
   // The addresses, read once and kept until a container announces a change or the 60-second safety re-read (`follow`).
   const site = keptRead(async () => new URL((await readSiteSettings(runtime.db)).siteUrl).origin)
   const timeZone = keptRead(async () => (await readSiteSettings(runtime.db)).timeZone)
@@ -193,7 +201,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   }
   /** The system's context for core's own work outside a request (rebuild targets, the admin's framed origins). */
   const system = (name: string): ServiceContext => systemContext(baseContext(runtime, 'cli'), name)
-  const previews = createPreviewTokens(config.APP_SECRET)
+  const previews = createPreviewTokens(config.APP_SECRET, config.APP_SECRET_PREVIOUS)
   // Each run reads where the trusted plugins' entries are: known once they have loaded.
   const threadTasks = options.taskThread
     ? createThreadTasks({ threadUrl: options.taskThread, workerData: () => ({ plugins: runtime.pluginEntries(), packageRoots: [config.PLUGIN_PACKAGES_DIR] }) })
@@ -221,7 +229,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       return redis
     },
     get auth() {
-      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, baseURL: config.adminUrl })
+      auth ??= createTeamAuth({ db, secret: config.APP_SECRET, previousSecrets: config.APP_SECRET_PREVIOUS, baseURL: config.adminUrl })
       return auth
     },
     get userAuth() {
@@ -242,6 +250,10 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     get rebuild() {
       rebuild ??= rebuildTriggerOrLog(() => createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system('rebuild') }))
       return rebuild
+    },
+    get tokenRequests() {
+      tokenRequests ??= createTokenRequestLog({ db })
+      return tokenRequests
     },
     plugins() {
       // The server packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
@@ -318,6 +330,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       await Promise.all((followers ?? []).map(follower => follower.stop()))
       await untrusted.close()
       if (rebuild) await rebuild.flush()
+      if (tokenRequests) await tokenRequests.flush()
       await redis?.close()
       await closeDb()
     }

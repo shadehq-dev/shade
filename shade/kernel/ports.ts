@@ -326,6 +326,11 @@ export interface WorkQueue {
    * did not count. Sets `postponedSince` the first time.
    */
   postpone(queue: string, job: QueuedJob, delayMs: number): Promise<void>
+  /**
+   * Back in the queue at once with the same attempt (decision 0002 point 15.3): its worker stopped before the job was
+   * done, so the try did not count.
+   */
+  release(queue: string, job: QueuedJob): Promise<void>
   depth(queue: string): Promise<{ ready: number, delayed: number, claimed: number }>
 }
 
@@ -382,12 +387,22 @@ export interface Counters {
   reset(key: string): Promise<void>
 }
 
+/**
+ * The values of one owner kept together (a plugin's cache, decision 0003 point 3): at most `limit` of them; past it, the
+ * oldest written is dropped, as a breaker group's least used key is.
+ */
+export interface CacheGroup {
+  name: string
+  limit: number
+}
+
 /** A cache of values that can be rebuilt. Nothing in it lives forever. */
 export interface Cache {
   get<T>(key: string): Promise<T | null>
-  /** `ttlMs` is required: nothing in Redis lives forever. */
-  set(key: string, value: unknown, ttlMs: number): Promise<void>
-  delete(key: string): Promise<void>
+  /** `ttlMs` is required: nothing in Redis lives forever. In a `group`, past its limit the oldest written value is dropped. */
+  set(key: string, value: unknown, ttlMs: number, options?: { group?: CacheGroup }): Promise<void>
+  /** Deletes the value; in its `group` (by name), which gives its place back. */
+  delete(key: string, options?: { group?: string }): Promise<void>
   /** Single use: returns the value and deletes it in one step (GETDEL), for approval tickets. */
   take<T>(key: string): Promise<T | null>
 }

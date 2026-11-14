@@ -73,7 +73,11 @@
       "neededByAccounts": "E-mail is nog nodig voor gebruikersaccounts: zet die eerst uit",
       "noSuppression": "Dat adres is niet geblokkeerd",
       "webhookBrevoOnly": "Alleen Brevo meldt bounces aan een webhook",
-      "testBlocked": "Dat adres is geblokkeerd: deblokkeer het onder Geblokkeerde adressen om ernaar te sturen"
+      "testBlocked": "Dat adres is geblokkeerd: deblokkeer het onder Geblokkeerde adressen om ernaar te sturen",
+      "placeholderMissing": "Houd de invulplek {placeholder} in de tekst: zonder werkt de e-mail niet.",
+      "placeholderUnknown": "Deze e-mail heeft geen invulplek {placeholder}.",
+      "templateNotFound": "Deze e-mail bestaat niet",
+      "noOwnAddress": "Alleen een teamlid dat met een eigen adres is ingelogd kan zichzelf een test sturen."
     },
     "webhook": {
       "title": "Bounces en klachten",
@@ -112,6 +116,136 @@
       "unblockComplaint": "Deze persoon markeerde je mail als spam. Deblokkeer alleen als die weer om mail vroeg: ongewenste mail schaadt je afzenderreputatie.",
       "unblocked": "Het adres is gedeblokkeerd",
       "unblockFailed": "Kon het adres niet deblokkeren"
+    },
+    "tabs": {
+      "settings": "Instellingen",
+      "messages": "Berichten"
+    },
+    "messages": {
+      "title": "Berichten",
+      "intro": "De tekst van de e-mails die SHADE stuurt, per taal. Alleen platte tekst. Invulplekken worden ingevuld als een e-mail verstuurd wordt; een e-mail die je niet aanpaste gebruikt de standaardtekst.",
+      "groups": {
+        "team": "Team",
+        "users": "Gebruikers",
+        "forms": "Formulieren",
+        "alerts": "Meldingen"
+      },
+      "templates": {
+        "team": {
+          "invite": {
+            "title": "Uitnodiging",
+            "description": "Een nieuw teamlid kiest met de link een wachtwoord."
+          },
+          "password-reset": {
+            "title": "Nieuw wachtwoord",
+            "description": "Een teamlid vroeg om een nieuw wachtwoord."
+          },
+          "email-change": {
+            "title": "Nieuw e-mailadres bevestigen",
+            "description": "Naar het nieuwe adres als een teamlid het zijne wijzigt."
+          },
+          "email-change-notice": {
+            "title": "E-mailadres wordt gewijzigd",
+            "description": "Naar het oude adres als een teamlid het zijne wijzigt."
+          }
+        },
+        "users": {
+          "confirm": {
+            "title": "E-mailadres bevestigen",
+            "description": "Een gebruiker die zich aanmeldde bevestigt zijn adres."
+          },
+          "account-exists": {
+            "title": "Account bestaat al",
+            "description": "Iemand meldde zich aan met een adres dat al een account heeft: de eigenaar krijgt een link om een wachtwoord te kiezen."
+          },
+          "password-reset": {
+            "title": "Nieuw wachtwoord",
+            "description": "Een gebruiker vroeg om een nieuw wachtwoord."
+          }
+        },
+        "forms": {
+          "submission": {
+            "title": "Nieuwe formulierinzending",
+            "description": "Naar de adressen die een formulier op de hoogte houdt."
+          }
+        },
+        "alerts": {
+          "security": {
+            "title": "Beveiligingsmelding",
+            "description": "Naar de beheerders als er een melding is. De titel en regels van de melding blijven die van SHADE."
+          },
+          "backup-downloaded": {
+            "title": "Back-up gedownload",
+            "description": "Naar de beheerders als iemand een back-up downloadt."
+          },
+          "instance-exported": {
+            "title": "Omgeving geëxporteerd",
+            "description": "Naar de beheerders als iemand de omgeving exporteert."
+          },
+          "audit-exported": {
+            "title": "Auditlog geëxporteerd",
+            "description": "Naar de beheerders als iemand de auditlog exporteert."
+          },
+          "plugin-switched-off": {
+            "title": "Plug-in uitgezet",
+            "description": "Naar de andere beheerders als een plug-in wordt uitgezet."
+          }
+        }
+      },
+      "languages": {
+        "en": "Engels",
+        "nl": "Nederlands"
+      },
+      "language": "Taal",
+      "editedIn": "Aangepast: {language}",
+      "edited": "Aangepast",
+      "default": "Standaardtekst",
+      "back": "Alle berichten",
+      "subject": "Onderwerp",
+      "body": "Tekst",
+      "bodyHelp": "Platte tekst. Een link op een eigen regel blijft in elk mailprogramma een link.",
+      "placeholders": "Invulplekken",
+      "placeholdersHelp": "Klik er een aan om hem in te voegen waar de cursor stond.",
+      "insert": "Voeg de invulplek {name} in",
+      "required": "Verplicht",
+      "placeholderNames": {
+        "name": "De naam van de persoon",
+        "siteName": "De naam van de site",
+        "link": "De link om te volgen",
+        "newEmail": "Het nieuwe e-mailadres",
+        "form": "De titel van het formulier",
+        "answers": "De antwoorden, elk met de vraag",
+        "title": "De titel van de melding",
+        "items": "De regels van de melding",
+        "who": "Wie het deed",
+        "backup": "De back-up",
+        "takenAt": "Wanneer de back-up gemaakt is",
+        "size": "De grootte van het bestand",
+        "entries": "Het aantal items",
+        "media": "Het aantal media",
+        "submissions": "Het aantal formulierinzendingen",
+        "teamMembers": "Het aantal teamleden",
+        "users": "Het aantal gebruikers",
+        "format": "Het formaat van het bestand",
+        "from": "De eerste dag",
+        "to": "De laatste dag",
+        "sha256": "De SHA-256 van het bestand",
+        "plugin": "De naam van de plug-in",
+        "redirects": "Waar de itempagina's naar doorverwijzen, als dat zo is"
+      },
+      "fixFirst": "Pas eerst de tekst aan: {languages}",
+      "sendTest": "Stuur mij een test",
+      "testSent": "Test met voorbeeldwaarden gestuurd naar {to}",
+      "testFailed": "De test kon niet worden verstuurd",
+      "reset": "Terug naar standaard",
+      "resetTitle": "Terug naar de standaardtekst?",
+      "resetDescription": "Het aangepaste onderwerp en de tekst in het {language} verdwijnen, en de standaardtekst wordt weer verstuurd.",
+      "resetDone": "Terug naar de standaardtekst",
+      "resetFailed": "De tekst kon niet worden teruggezet",
+      "saved": "Bericht opgeslagen",
+      "saveFailed": "Het bericht kon niet worden opgeslagen",
+      "preview": "Voorbeeld",
+      "previewHelp": "Met voorbeeldwaarden, zoals het verstuurd wordt."
     }
   }
 }

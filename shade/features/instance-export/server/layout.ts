@@ -1,4 +1,5 @@
 import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { exportedEmailTemplates } from '../../email/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { collectionSchemaOf, exportEntriesPage } from '../../entries/server/index.ts'
 import { exportedSubmissions, formSubmissionsCsv, formsWithSubmissions } from '../../forms/server/index.ts'
@@ -91,10 +92,11 @@ export async function writeExport(ctx: ServiceContext, sink: ExportSink, plugins
   await sink.write('team.ndjson', ndjson(exportedTeamMembers(db)))
   await sink.write('users.ndjson', ndjson(exportedUsers(db)))
 
-  // settings.json: the site's and each provider's, never a secret (they are stored apart).
+  // settings.json: the site's and each provider's, never a secret (they are stored apart), and the wording admins gave
+  // core's emails (decision 0010 point 30).
   const providers: Record<string, unknown> = {}
   for (const provider of [...listProviders()].sort((a, b) => a.name.localeCompare(b.name))) providers[provider.name] = (await readProviderSettings(db, provider.name)).settings
-  await sink.write('settings.json', prettyJson({ site, providers }))
+  await sink.write('settings.json', prettyJson({ site, providers, emailTemplates: await exportedEmailTemplates(db) }))
 
   // plugins/<name>/: the plugin's own files (trusted, with `export`), or SHADE's default.
   for (const { plugin, untrusted } of plugins) {

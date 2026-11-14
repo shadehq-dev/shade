@@ -32,11 +32,11 @@ export const PARTS: Record<string, Part> = {
   'kernel': { layer: 'kernel', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
 
   'audit': { layer: 'foundation', role: 'the audit log' },
-  'settings': { layer: 'foundation', uses: ['audit', 'team', 'usage'], role: 'site settings and languages' },
+  'settings': { layer: 'foundation', uses: ['audit', 'cache', 'team', 'usage'], role: 'site settings and languages' },
   'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, payments, user accounts) are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention', 'limits'], role: 'sending email and its log' },
-  'media': { layer: 'foundation', uses: ['audit', 'settings', 'team', 'usage', 'limits'], role: 'the media library' },
+  'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'usage', 'limits'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'providers'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
@@ -59,6 +59,8 @@ export const PARTS: Record<string, Part> = {
   // Private files of plugins (decision 0010 point 21): in Postgres, never served.
   'files': { layer: 'foundation', uses: ['audit', 'retention', 'limits'], role: 'the private files of plugins, in Postgres, never served (files)' },
   'kv': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'the key-value storage of plugins, with atomic counters (kv)' },
+  // The plugins' cache in Redis (decision 0003 point 3): cleared by the content events of entries, media and settings.
+  'cache': { layer: 'foundation', role: 'the cache of plugins, in Redis, cleared when content changes (cache)' },
   // Providers and people (decision 0004 point 5): calendars and payments behind their capabilities, users beside the team.
   'calendars': { layer: 'foundation', uses: ['audit', 'settings'], role: 'calendars and bookings' },
   'payments': { layer: 'foundation', uses: ['audit', 'providers', 'retention'], role: 'payments' },

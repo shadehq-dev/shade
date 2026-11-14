@@ -1,4 +1,5 @@
 import { rebuildFrontends } from './frontends.ts'
+import { purgeAfterBurst } from './purge-targets.ts'
 import type { RebuildTrigger } from '../../../kernel/ports.ts'
 import type { OutboundSeams } from '../../../kernel/outbound.ts'
 import { systemActor } from '../../../kernel/actor.ts'
@@ -40,7 +41,8 @@ export interface RebuildTriggerOptions {
  *   a minute = one rebuild.
  * - The wait is capped (`maxWaitMs`, 2 minutes after the first request of a burst) so a constant stream of
  *   edits still rebuilds.
- * - On fire: every other frontend's build hook (decision 0017), then the rebuild target of every plugin that is on
+ * - On fire: every other frontend's build hook (decision 0017), the caches it concerns queued for a purge (point
+ *   11.1), then the rebuild target of every plugin that is on
  *   (the manifest's `rebuild`, decision 0013: the website plugin calls the site's own build hook and keeps its
  *   builds), each given the burst's reasons and the first editor who asked. A target's own requests for a rebuild
  *   (`requestRebuild`, `ctx.rebuild.request`) are dropped, so rebuilds never loop.
@@ -76,6 +78,10 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
     await rebuildFrontends(db, options.network, async (name, error) => {
       await recordError(systemContext(), { source: 'api', scope: `rebuild: ${name}`.slice(0, 200), error: new Error(error) })
     })
+    // A purge is one more step of the burst (decision 0017 point 11.1): the caches in front of the API and of frontends
+    // rendered on request are purged now; a site or frontend with a builder after its `succeeded` report. Queued, so
+    // it never fails or holds up the rebuild.
+    await purgeAfterBurst(systemContext()).catch(onError)
     for (const target of rebuildTargets()) {
       const ctx = systemContext()
       try {

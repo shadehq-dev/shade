@@ -34,6 +34,7 @@
     "settings": "pnpm --filter @shadestack/api settings",
     "env:new": "pnpm --filter @shadestack/api env:new",
     "openapi:export": "pnpm --filter @shadestack/api openapi:export",
+    "api:contract": "pnpm --filter @shadestack/api api:contract",
     "architecture:baseline": "node scripts/architecture/baseline.ts",
     "advisories:better-auth": "node scripts/better-auth-advisories.mjs",
     "sdk:changelog": "pnpm --filter @shadestack/plugin-sdk changelog",

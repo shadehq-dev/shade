@@ -52,8 +52,10 @@ export type { ErrorReporter, PreviewTokenClaims, PreviewTokens, ReportedError, T
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState, ConnectionStatus } from '../kernel/ports.ts'
 export { CONNECTION_MAX_PER_PLUGIN, ConnectionLimitError, ConnectionManager, freeConnectionSlot, localConnectionLimiter, sharedConnectionLimiter, type ConnectionLimiter, type ConnectionManagerOptions, type ConnectionTimings, type WebSocketConnector, type WebSocketHandlers, type WebSocketPeer, type WebSocketRequest } from '../kernel/connections.ts'
 export { pluginConnections, withProcessConnections, type PluginConnections } from '../features/plugin-manager/server/connections.ts'
-export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
+export type { BreakerOutcome, Breakers, BreakerState, BreakerStatus, BreakerView, Cache, CacheGroup, CoordinationPorts, Counters, Lease, Leases, Messages, QueuedJob, ShadeChannel, ShadeMessage, WorkQueue } from '../kernel/ports.ts'
 // Circuit breakers for outside services (decision 0019 point 13).
+// The plugins' cache (decision 0003 point 3): a content clear a container owes is made good by its follower.
+export { settleContentClears } from '../features/cache/server/index.ts'
 export { BREAKER_FIRST_OPEN_MS, BREAKER_JITTER, BREAKER_KEEP_MS, BREAKER_MAX_OPEN_MS, BREAKER_MIN_FAILURES, BREAKER_WINDOW_MS, breakerKey, breakerPartsOf, CORE_BREAKER_OWNERS, listBreakers, resetBreaker, breakerUnavailable, forgetOpenBreakers, judgeCall, memoryBreakers, openBreakerIn, openFailure, PLUGIN_BREAKER_KEYS, retryAfterOf, throughBreaker, useBreakers, type BreakerCall, type BreakerJudgement } from '../kernel/breaker.ts'
 // The rules the Redis driver shares with the memory ports (decision 0003 point 3): leases on a store, and the checks.
 export { checkTtl, leasesOn, leaseValue, systemClock, type CoordinationClock, type LeaseStore } from '../kernel/coordination/leases.ts'
@@ -109,6 +111,7 @@ export {
   type HealthCheckHost
 } from '../features/plugin-manager/server/health.ts'
 export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/plugin-manager/server/feature-health.ts'
+export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
 export { listOutsideServices, retryOutsideService } from '../features/plugin-manager/server/outside-services.ts'
 export type { FeatureHealth, HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health.ts'
@@ -142,6 +145,7 @@ export * from '../features/publishing/server/schedules.ts'
 export * from '../features/publishing/server/reviews.ts'
 export * from '../features/publishing/server/releases.ts'
 export * from '../features/publishing/server/frontends.ts'
+export * from '../features/publishing/server/purge-targets.ts'
 export * from '../features/media/server/media.ts'
 export { deleteMedia, purgeMedia, restoreMedia } from '../features/media/server/trash.ts'
 // The media references in a tree (a json field's scanner), for the apps.
@@ -155,6 +159,7 @@ export { listFeatures, listOffFeatures, refreshFeatureSwitch, resumeFeature, set
 export { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode, switchMaintenanceAsSystem } from '../features/settings/server/maintenance.ts'
 export { aboutShade, type AboutFiles } from '../features/settings/server/about.ts'
 export * from '../features/team/server/team.ts'
+export { createTokenRequestLog, listTokenRequests, TOKEN_REQUESTS_KEPT, type TokenCall, type TokenRequestLog } from '../features/team/server/token-requests.ts'
 export * from '../features/team/server/roles.ts'
 export * from '../features/team/server/password-links.ts'
 export { auditExportFactors, auditExportPasskeyOptions, auditExportResult, confirmAuditExport, startAuditExport, AUDIT_EXPORTS_PER_DAY, AUDIT_EXPORT_TICKET_TTL_MS, type AuditExport, type ExportIdentity } from '../features/team/server/audit-export.ts'
@@ -190,6 +195,7 @@ export { cancelNotification, notify, notifyQueue, sendDueNotifications } from '.
 export * from '../features/data/server/sources.ts'
 export * from '../features/email/server/email.ts'
 export { checkEmailEvents, emailEventsQueue, handleEmailWebhook } from '../features/email/server/events.ts'
+export { composeEmail, exportedEmailTemplates, listEmailTemplates, resetEmailTemplate, sendEmailTemplateTest, updateEmailTemplate } from '../features/email/server/templates.ts'
 export { blockEmailAddress, listEmailSuppressions, recordSuppression, suppressedAmong, unblockEmailAddress } from '../features/email/server/suppressions.ts'
 export * from '../features/payments/server/payments.ts'
 export * from '../features/calendars/server/calendars.ts'
@@ -199,7 +205,7 @@ export { assignUserRoleAs, giveUserRole, listUserRoleOptions, listUserMembership
 export * from '../features/forms/server/forms.ts'
 export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from '../features/forms/server/deliveries.ts'
 // The search index and the content API's search (decision 0005 point 12).
-export { fingerprintOf, indexEntry, indexQueue, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, searchPublished } from '../features/search/server/index.ts'
+export { fingerprintOf, indexEntry, indexQueue, queueRebuilds, rebuildPage, rebuildQueue, REBUILD_PAGE, rebuildSearchIndex, searchPublished, searchRebuildStatus } from '../features/search/server/index.ts'
 
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
@@ -214,6 +220,7 @@ export { liveChannel, matchSocket, sendLiveUpdate, sendSocketMessage, socketChan
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer.ts'
 export * from '../features/retention/server/retention.ts'
 export * from '../features/dashboard/server/dashboard.ts'
+export { editedLately } from '../features/dashboard/server/edited-lately.ts'
 export * from '../features/consent/server/consent.ts'
 export * from '../features/privacy/server/privacy.ts'
 export * from '../features/errors/server/errors.ts'

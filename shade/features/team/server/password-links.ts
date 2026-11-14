@@ -6,7 +6,7 @@ import { conflict, INVALID_INPUT, notFound, parseInput, validation } from '../..
 import { assertInPerson } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { isEmailConfigured, sendEmail } from '../../email/server/index.ts'
+import { composeEmail, isEmailConfigured, sendEmail } from '../../email/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth.ts'
 import { verifyPassword } from './crypto.ts'
@@ -59,33 +59,10 @@ async function holdActiveMember(tx: DbOrTx, userId: string): Promise<boolean> {
   return !!held
 }
 
-const WORDS = {
-  nl: {
-    resetSubject: (site: string) => `Nieuw wachtwoord voor het beheer van ${site}`,
-    reset: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Kies een nieuw wachtwoord voor het beheer van ${site}:`, '', url, '', 'De link werkt een uur en één keer. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft hetzelfde.'],
-    inviteSubject: (site: string) => `Je bent uitgenodigd voor het beheer van ${site}`,
-    invite: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Je hebt een account gekregen voor het beheer van ${site}. Kies een wachtwoord om in te loggen:`, '', url, '', 'De link werkt zeven dagen en één keer.'],
-    emailSubject: (site: string) => `Bevestig je nieuwe e-mailadres voor het beheer van ${site}`,
-    email: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Bevestig dat je voortaan met dit adres inlogt op het beheer van ${site}:`, '', url, '', 'De link werkt een dag en één keer. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.'],
-    emailNoticeSubject: (site: string) => `Je e-mailadres voor het beheer van ${site} wordt gewijzigd`,
-    emailNotice: (name: string, site: string, to: string) => [`Beste ${name},`, '', `Er is gevraagd om je e-mailadres voor het beheer van ${site} te wijzigen in ${to}. Het verandert pas als dat adres het bevestigt.`, '', 'Heb je dit niet gedaan? Wijzig dan je wachtwoord en laat het een beheerder weten.']
-  },
-  en: {
-    resetSubject: (site: string) => `A new password for the admin of ${site}`,
-    reset: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Choose a new password for the admin of ${site}:`, '', url, '', 'The link works once, for an hour. Did not ask for this? Then you can ignore this email; your password stays the same.'],
-    inviteSubject: (site: string) => `You are invited to the admin of ${site}`,
-    invite: (name: string, site: string, url: string) => [`Dear ${name},`, '', `You have an account for the admin of ${site}. Choose a password to sign in:`, '', url, '', 'The link works once, for seven days.'],
-    emailSubject: (site: string) => `Confirm your new email address for the admin of ${site}`,
-    email: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Confirm that you sign in to the admin of ${site} with this address from now on:`, '', url, '', 'The link works once, for a day. Did not ask for this? Then you can ignore this email.'],
-    emailNoticeSubject: (site: string) => `Your email address for the admin of ${site} is being changed`,
-    emailNotice: (name: string, site: string, to: string) => [`Dear ${name},`, '', `Someone asked to change your email address for the admin of ${site} to ${to}. It only changes once that address confirms it.`, '', 'Was it not you? Then change your password and tell an admin.']
-  }
-}
-
+/** What an editor's email is written with: their admin language, else the site's default, and the site's name. */
 async function wordsFor(ctx: ServiceContext, locale: string | null) {
   const site = await readSiteSettings(ctx.db)
-  const language = locale ?? site.languages.default
-  return { words: language.startsWith('nl') ? WORDS.nl : WORDS.en, siteName: site.siteName }
+  return { language: locale ?? site.languages.default, siteName: site.siteName }
 }
 
 /**
@@ -100,9 +77,10 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
   const url = await issueLink(ctx, user, RESET_MS)
   // The address changed meanwhile, or they can no longer sign in: nothing goes, as for an unknown address.
   if (!url) return { ok: true }
-  const { words, siteName } = await wordsFor(ctx, user.locale)
+  const { language, siteName } = await wordsFor(ctx, user.locale)
   try {
-    await sendEmail(systemContext(ctx, 'password-reset', ctx.via), { to: [user.email], subject: words.resetSubject(siteName), text: words.reset(user.name, siteName, url).join('\n') }, { source: 'password-reset', link: true })
+    const mail = await composeEmail(ctx.db, 'team.password-reset', language, { name: user.name, siteName, link: url })
+    await sendEmail(systemContext(ctx, 'password-reset', ctx.via), { to: [user.email], ...mail }, { source: 'password-reset', link: true })
   } catch (error) {
     log.error('the password reset email could not be sent', { error })
   }
@@ -127,8 +105,9 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
   const url = await issueLink(ctx, user, INVITE_MS)
   // Changed meanwhile (another address, or no longer active): sent again, it goes to who they are now.
   if (!url) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
-  const { words, siteName } = await wordsFor(ctx, user.locale)
-  const result = await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [user.email], subject: words.inviteSubject(siteName), text: words.invite(user.name, siteName, url).join('\n') }, { source: 'invitation', link: true })
+  const { language, siteName } = await wordsFor(ctx, user.locale)
+  const mail = await composeEmail(ctx.db, 'team.invite', language, { name: user.name, siteName, link: url })
+  const result = await sendEmail(systemContext(ctx, 'invitation', ctx.via), { to: [user.email], ...mail }, { source: 'invitation', link: true })
   if (!result.sent.length) throw conflict({ key: 'team.errors.invitationNotSent' }, 'The invitation could not be sent: try again in a moment')
   await recordAudit(ctx.db, ctx, { action: 'team.manage', targetType: 'team-member', targetId: user.id, summary: `Invited ${user.email}`, ...(scope.all ? {} : { meta: scopeMeta(scope) }) })
   return { ok: true }
@@ -194,10 +173,10 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   const token = randomBytes(32).toString('base64url')
   await ctx.db.insert(authVerifications).values({ identifier: `${EMAIL_PREFIX}${hashOf(token)}`, value: JSON.stringify({ userId: user.id, email }), expiresAt: new Date(Date.now() + EMAIL_MS) })
   const url = `${(ctx.adminUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
-  const { words, siteName } = await wordsFor(ctx, user.locale)
-  await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [email], subject: words.emailSubject(siteName), text: words.email(user.name, siteName, url).join('\n') }, { source: 'email-change', link: true })
+  const { language, siteName } = await wordsFor(ctx, user.locale)
+  await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [email], ...await composeEmail(ctx.db, 'team.email-change', language, { name: user.name, siteName, link: url }) }, { source: 'email-change', link: true })
   try {
-    await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [user.email], subject: words.emailNoticeSubject(siteName), text: words.emailNotice(user.name, siteName, email).join('\n') }, { source: 'email-change' })
+    await sendEmail(systemContext(ctx, 'email-change', ctx.via), { to: [user.email], ...await composeEmail(ctx.db, 'team.email-change-notice', language, { name: user.name, siteName, newEmail: email }) }, { source: 'email-change' })
   } catch (error) {
     log.error('the email change notice could not be sent', { error })
   }

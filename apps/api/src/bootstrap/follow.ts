@@ -1,4 +1,4 @@
-import { follow, forgetOpenBreakers, loadCustomRoles, refreshFeatureSwitch, refreshMaintenance, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
+import { follow, forgetOpenBreakers, settleContentClears, loadCustomRoles, refreshFeatureSwitch, refreshMaintenance, untrustedSwitchState, type CoordinationClock, type Follower, type RereadCause } from '@shadestack/core/services'
 import { reportOnce, reportRecovered } from './capture.ts'
 import type { Runtime } from './runtime.ts'
 
@@ -96,6 +96,15 @@ export async function followChanges(runtime: Runtime, options: { clock?: Coordin
         untrustedSeen = state
         await runtime.reloadUntrustedPlugins({ action: 'the 5-second re-read of the untrusted plugins\' switch' })
       })
+    }),
+    // A content clear of the plugins' cache this container could not make while Redis was down (decision 0003 point 3):
+    // made good within 5 seconds of Redis answering again, even when nothing else here calls the cache.
+    follow({
+      messages,
+      channels: [],
+      ...timing,
+      safetyMs: UNTRUSTED_SWITCH_REREAD_MS,
+      ...guarded('cache-clears', 'could not clear the plugins\' cache after Redis was down', () => settleContentClears(runtime.redis.ports.cache))
     }),
     // The Site URL and time zone, the frontends and the admin's frames (decisions 0013, 0017): forgotten, so the next use reads
     // them again. A plugin switched on or off frames its addresses or stops.

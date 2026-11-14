@@ -451,7 +451,8 @@ deleted image or erased page left on a CDN for as long as it keeps it.
     searchable. Beside it, the content API's full-text search (`GET /api/v1/content/search`,
     [0005](0005-collections-fields-languages-and-media.md) point 12) serves every other frontend, the admin and MCP;
     Pagefind stays for static sites built with `@shadestack/astro`, since it needs no server at all.
-11. **Purging frontends' HTTP caches on publish** (to be built). Builds on point 6 (the site is static, a CDN in the
+11. **Purging frontends' HTTP caches on publish** (built 14 November 2026, as 11.9 says; the Fastly and Netlify drivers
+    and Caddy's `CDN-Cache-Control` to be built). Builds on point 6 (the site is static, a CDN in the
     client's own account is optional; other frontends and their build hooks),
     [0013](0013-website-editing-is-an-official-plugin.md) (the rebuild target and the site's builds),
     [0012](0012-drafts-schedules-reviews-and-releases.md) (scheduled publish and releases),
@@ -506,6 +507,40 @@ deleted image or erased page left on a CDN for as long as it keeps it.
       ([0019](0019-errors-alerts-and-security-testing.md)) in SHADE's words, never the CDN's answer.
     - 11.8. **Clear cache now**, beside Rebuild now, for team members with `rebuild.trigger`. It purges every target at
       once.
+    - 11.9. **As built** (14 November 2026; `features/publishing/server/purge-targets.ts`, `purge/`, the table
+      `purge_targets`):
+      - **The first drivers** are Cloudflare and the purge webhook (Dimitri). Cloudflare calls
+        `api.cloudflare.com/client/v4/zones/<zone>/purge_cache` with the target's API token (Zone › Cache Purge), one
+        kind per call (`hosts`, `tags`, `files`), at most 30 values a call, and counts only `success: true` as done.
+        "Everything on its host" is Cloudflare's purge by host, not the whole zone. The purge webhook is signed with
+        Standard Webhooks headers as outgoing webhooks are; its body is
+        `{ type: 'cache.purge', timestamp, data: { hosts, tags, urls } }`, at most 500 URLs a message; SHADE makes its
+        signing secret and shows it once, as the Webhooks screen does, so the webhook target has no token field.
+      - **What a target is in front of** (`fronts`): `site`, `frontend` (with its frontend; removed with it), `api` or
+        `media` (the files' public address). A media target purges a deleted file's address when media deletes a stored
+        file (`onMediaFilesDeleted`, media's front door): forever from the trash, by retention through the orphans job,
+        or replaced. Clear cache now purges a media target's whole host.
+      - **The site's moment**: the website plugin's report route calls `purgeSiteCaches(ctx)` (plugin SDK, server
+        entry; it needs `build.report`) after a `succeeded` report. Core's frontends report at
+        `POST /api/frontends/:id/builds/report` with a build token (`reportFrontendBuild`, 30 a minute per token), kept
+        as `last_build_*` beside `last_rebuild_*`.
+      - **The tag header**: SHADE sets both `Cache-Tag` and `Surrogate-Key` to `shade-routes` on every cacheable plugin
+        answer, so each CDN reads its own and no request needs the targets' drivers.
+      - **Merging and the limit**: what waits is kept on the target (`pending`: everything, tags, URLs; past 2,000 URLs
+        everything), with a counter so a purge clears only what it sent. One `publishing.purge` job per target, keyed by
+        its id; a first try within a minute of the last purge waits for the minute. Retries after 1, 2 and 4 minutes;
+        a breaker that is open waits without using a try.
+      - **Outcomes** are SHADE's own words (`token`, `rejected`, `limited`, `answered`, `redirect`, `internal`,
+        `unreachable`, `timeout`, `paused`, `secret`) with the status, in `last_purge_*`; after the last try the error
+        log gets `purge: <name>`. Calls go out through `guardedFetch` under publishing's breaker per host, whose
+        `outside-service` alert covers a CDN that keeps failing (0019 point 13).
+      - **Send test purge** purges the tag `shade-purge-test`, which nothing carries, at once, and keeps the outcome.
+      - **The "no purge" warning**: with no target, the settings card warns when the admin's own request came through a
+        CDN (`CF-Ray`, `CDN-Loop`, `X-Amz-Cf-Id`, `Fastly-Client-IP`, `CDN-RequestId`).
+      - **Clear cache now with no targets** queues nothing, audits nothing and answers `{ targets: 0 }`; the screens say no
+        CDN caches are set and point to Settings › CDN caches.
+      - **Not yet**: the Fastly and Netlify drivers. Caddy's `CDN-Cache-Control` for site pages with a purge target is left
+        for a site setting later (Dimitri, 14 November 2026): the site's Caddy can't know a target exists without one.
 
 ## Rejected alternatives
 - **A second framework for dynamic sites** (old 0014): every part, including each plugin's, written and kept twice.
@@ -591,14 +626,14 @@ tampering with what reaches their browser, another site's page, and anyone holdi
 | A draft from the preview route of Next, Nuxt or SvelteKit cached, indexed, framed by another site, its token sent on as a referrer, or a script that slipped into its body run | `previewHeaders` and `previewPolicyFromEnv` (`@shadestack/client/preview`) on every adapter's preview; the page's own scripts only as its framework marks them | `packages/client/test/preview.test.ts`; `packages/next/test/preview.test.ts`, `packages/nuxt/test/preview-policy.test.ts`, `packages/sveltekit/test/preview.test.ts`; `e2e/tests/render-preview.spec.ts`: "runs the page's own scripts and styles and its island, and nothing that slipped into its body", "may be framed by the admin only" |
 | An inline script on the site running without the policy's consent | The site's Content-Security-Policy hashes the inline scripts that run | `packages/astro/test/integrations/content-security.test.ts`: "hashes the inline scripts that run, not structured data or script files" |
 | CSS put into a site page or the preview some other way than the page's own (a field that slipped through as HTML) | The site's and the preview's policies name the page's `<style>` blocks and `style` attributes by hash, never `'unsafe-inline'`; the canvas's styles go into constructed sheets | `content-security.test.ts`: "hashes the page's style blocks, and allows no other inline style", "allows a page's style attributes by hash with 'unsafe-hashes', only on a page that has some", "hashes a style attribute's value as the browser reads it", "gives the preview the same policy as a header, framed only by the admin"; `packages/astro/test/site/Image.test.ts` |
-| A leaked CDN token changes the zone (point 11) | The narrowest token is asked for; sealed with the vault, masked, set by admins only, audited | To be built |
-| The CDN token or the CDN's answer in a log or the admin (point 11) | Errors in SHADE's words only; tokens redacted from log lines | To be built |
-| A purge before the build is live re-caches the old site (point 11) | Site targets purge only on a `succeeded` report | To be built |
-| A public route purging the CDN without end (point 11) | Purges ride the bursts; `requestRebuild` needs `rebuild.request`; one purge a minute per target | `shade/test/features/publishing/server/rebuild.test.ts` (the bursts and `rebuild.request`); the limit to be built |
-| A plugin tagging its answers to dodge or force purges (point 11) | The plugin's `Cache-Tag` and `Surrogate-Key` dropped; SHADE sets the tag | To be built (in `apps/api/test/http/plugin-answers.test.ts`) |
-| A content API answer cached and served to anyone (point 11) | `private, no-store` on every content API answer; the token is required | To be built |
+| A leaked CDN token changes the zone (point 11) | The narrowest token is asked for; sealed with the vault, never returned, set by admins only, audited | `shade/test/features/publishing/server/purge-targets.test.ts`: "is added and removed by admins only, the token sealed and never returned, audited as a settings change"; `e2e/tests/purge-targets.spec.ts` |
+| The CDN token or the CDN's answer in a log or the admin (point 11) | Errors in SHADE's words only; the token never in a message | `shade/test/features/publishing/server/purge-targets.test.ts`: "keeps a failure on the target in SHADE’s words and retries; after the last try it goes to the error log, never thrown at what asked" |
+| A purge before the build is live re-caches the old site (point 11) | Site targets purge only on a `succeeded` report | `shade/test/features/publishing/server/purge-targets.test.ts`: "purges with the rebuild burst only the API and frontends without a build hook; one with a builder after its report succeeded, not failed"; `plugins/website/test/server/builds.test.ts`: "purges the caches in front of the site after a build that succeeded, never after one that failed" |
+| A public route purging the CDN without end (point 11) | Purges ride the bursts; `requestRebuild` needs `rebuild.request`; one purge a minute per target | `shade/test/features/publishing/server/rebuild.test.ts` (the bursts and `rebuild.request`); `shade/test/features/publishing/server/purge-targets.test.ts`: "merges a burst of publishes into one purge, and sends at most one a minute per target" |
+| A plugin tagging its answers to dodge or force purges (point 11) | The plugin's `Cache-Tag` and `Surrogate-Key` dropped; SHADE sets the tag | `apps/api/test/http/plugin-answers.test.ts`: "tags a cacheable answer shade-routes for the CDN to purge, and drops the plugin’s own tags (decision 0017 point 11)" |
+| A content API answer cached and served to anyone (point 11) | `private, no-store` on every content API answer; the token is required | `apps/api/test/routes/content.test.ts`: "never lets a shared cache keep an answer: private, no-store, on a refusal too (decision 0017 point 11.4)" |
 | A purge webhook sent to an internal address (point 11) | The outbound rules: https, public addresses, the address pinned, no redirects | `shade/test/kernel/post-webhook.test.ts` |
-| An erased page or deleted image kept on a CDN (point 11) | Everything purged after the next build; a deleted file's address by URL; Clear cache now | To be built |
+| An erased page or deleted image kept on a CDN (point 11) | Everything purged after the next build; a deleted file's address by URL; Clear cache now | `shade/test/features/publishing/server/purge-targets.test.ts`: "purges a deleted media file’s address on the media’s targets only (erasure)", "clears every cache now for those who may rebuild, at once, audited"; `shade/test/features/media/server/media.test.ts`: "tells who listens the addresses of the files it deleted, when it deletes them, for a CDN purge (decision 0017 point 11.3)" |
 
 **Not covered here:** who may embed or change what ([0022](0022-what-each-editor-role-may-change.md)), what a trusted
 plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
@@ -678,3 +713,5 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   report their builds and are purged after them (point 11; was 0042).
 - 13 November 2026: 0042 folded in (point 11); routing with `findPage`, `renderPublishedPage` and `resolvePage` stated
   as built (point 9); statuses and paths checked against the code.
+- 14 November 2026: purging built with Cloudflare and the purge webhook, core frontends' build reports and the tag
+  header; what was chosen in 11.9 (point 11).
