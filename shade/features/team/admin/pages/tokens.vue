@@ -124,8 +124,39 @@ const kinds = computed(() => [
   { label: t('team.tokens.kinds.automation'), value: 'automation' }
 ])
 
+/** Whom a token acts as: a service's token acts as the service (decision 0002 point 14), whoever approved it. */
+function actsAs(token: ApiToken) {
+  if (token.kind === 'service') return h('span', t('team.tokens.actsAsService', { name: token.name }))
+  const owner = ownerOf(token.userId)
+  // A deactivated user's tokens are refused: say so where the token is listed.
+  return h('div', { class: 'flex items-center gap-2' }, [
+    h('span', owner?.name ?? '—'),
+    owner && !owner.active ? h(UBadge, { color: 'warning', variant: 'subtle' }, () => t('team.tokens.userInactive')) : null
+  ])
+}
+const lastUsed = (token: ApiToken) => token.lastUsedAt ? h(RelativeTime, { value: token.lastUsedAt }) : t('team.tokens.never')
+function expires(token: ApiToken) {
+  const at = token.expiresAt
+  if (!at) return t('team.tokens.never')
+  return h('div', { class: 'flex items-center gap-2' }, [
+    h('span', formatDate(at, 'date')),
+    new Date(at).getTime() < Date.now() ? h(UBadge, { color: 'error', variant: 'subtle' }, () => t('team.tokens.expired')) : null
+  ])
+}
 const columns = computed<TableColumn<ApiToken>[]>(() => [
-  { accessorKey: 'name', header: t('team.fields.name') },
+  // On a phone the name and kind stay: whom it acts as, when it was last used and when it expires go under the name.
+  {
+    accessorKey: 'name',
+    header: t('team.fields.name'),
+    cell: ({ row }) => [row.original.name, usePhone().value
+      ? h('div', { class: 'flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted' }, [
+          actsAs(row.original),
+          h('span', [`${t('team.tokens.columns.lastUsed')}: `, lastUsed(row.original)]),
+          h('span', { class: 'flex items-center gap-1' }, [`${t('team.tokens.columns.expires')}: `, expires(row.original)])
+        ])
+      : null],
+    meta: { class: { td: 'whitespace-normal sm:whitespace-nowrap' } }
+  },
   {
     accessorKey: 'kind',
     header: t('team.tokens.columns.kind'),
@@ -140,33 +171,19 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
       return grants.length ? h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { class: 'text-xs text-muted' }, grants.map(([slug, access]) => `${useCollections().bySlug.get(slug)?.labels.plural ?? slug}: ${t(`team.tokens.access.${access}`)}`).join(', '))]) : badge
     }
   },
-  { accessorKey: 'prefix', header: t('team.tokens.columns.token'), cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`) },
+  { accessorKey: 'prefix', header: t('team.tokens.columns.token'), cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`), meta: wideOnly },
   {
     accessorKey: 'userId',
     header: t('team.tokens.actsAs'),
-    cell: ({ row }) => {
-      // A service's token acts as the service (decision 0002 point 14), whoever approved it.
-      if (row.original.kind === 'service') return h('span', t('team.tokens.actsAsService', { name: row.original.name }))
-      const owner = ownerOf(row.original.userId)
-      // A deactivated user's tokens are refused: say so where the token is listed.
-      return h('div', { class: 'flex items-center gap-2' }, [
-        h('span', owner?.name ?? '—'),
-        owner && !owner.active ? h(UBadge, { color: 'warning', variant: 'subtle' }, () => t('team.tokens.userInactive')) : null
-      ])
-    }
+    cell: ({ row }) => actsAs(row.original),
+    meta: wideOnly
   },
-  { accessorKey: 'lastUsedAt', header: t('team.tokens.columns.lastUsed'), cell: ({ row }) => row.original.lastUsedAt ? h(RelativeTime, { value: row.original.lastUsedAt }) : t('team.tokens.never') },
+  { accessorKey: 'lastUsedAt', header: t('team.tokens.columns.lastUsed'), cell: ({ row }) => lastUsed(row.original), meta: wideOnly },
   {
     accessorKey: 'expiresAt',
     header: t('team.tokens.columns.expires'),
-    cell: ({ row }) => {
-      const at = row.original.expiresAt
-      if (!at) return t('team.tokens.never')
-      return h('div', { class: 'flex items-center gap-2' }, [
-        h('span', formatDate(at, 'date')),
-        new Date(at).getTime() < Date.now() ? h(UBadge, { color: 'error', variant: 'subtle' }, () => t('team.tokens.expired')) : null
-      ])
-    }
+    cell: ({ row }) => expires(row.original),
+    meta: wideOnly
   },
   {
     id: 'actions',

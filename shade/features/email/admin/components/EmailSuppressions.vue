@@ -50,11 +50,16 @@ async function unblock(entry: EmailSuppression) {
 }
 
 const UButton = resolveComponent('UButton')
+const reasonOf = (row: EmailSuppression) => t(`email.suppressions.reasons.${row.reason}`)
+const untilOf = (row: EmailSuppression) => row.until ? formatDate(row.until) : t('email.suppressions.untilLifted')
 const columns = computed<TableColumn<EmailSuppression>[]>(() => [
-  { accessorKey: 'address', header: t('email.suppressions.address') },
-  { accessorKey: 'reason', header: t('email.suppressions.reason'), cell: ({ row }) => t(`email.suppressions.reasons.${row.original.reason}`) },
-  { accessorKey: 'since', header: t('email.suppressions.since'), cell: ({ row }) => formatDate(row.original.since) },
-  { accessorKey: 'until', header: t('email.suppressions.until'), cell: ({ row }) => row.original.until ? formatDate(row.original.until) : t('email.suppressions.untilLifted') },
+  // The card is narrow at every width: the reason and the dates go under the address, not in columns of their own.
+  {
+    accessorKey: 'address',
+    header: t('email.suppressions.address'),
+    cell: ({ row }) => [row.original.address, h('span', { class: 'block text-xs text-muted' }, `${reasonOf(row.original)} · ${formatDate(row.original.since)} – ${untilOf(row.original)}`)],
+    meta: { class: { td: 'whitespace-normal [overflow-wrap:anywhere]' } }
+  },
   {
     id: 'actions',
     header: () => h('span', { class: 'sr-only' }, t('email.suppressions.actions')),

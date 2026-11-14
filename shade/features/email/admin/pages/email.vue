@@ -102,17 +102,23 @@ const statusColor = (status: EmailLogEntry['status']) => (status === 'sent' ? 's
 const pluginSource = (source: string) => `${source.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.email.source`
 const sourceLabel = (source: string) => (te(`email.log.sources.${source}`) ? t(`email.log.sources.${source}`) : te(pluginSource(source)) ? t(pluginSource(source)) : source)
 const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
-  { accessorKey: 'createdAt', header: t('email.log.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
-  { accessorKey: 'subject', header: t('email.log.subject') },
-  { accessorKey: 'to', header: t('email.log.to'), cell: ({ row }) => row.original.to.join(', ') },
-  { accessorKey: 'source', header: t('email.log.source'), cell: ({ row }) => sourceLabel(row.original.source) },
+  // On a phone the subject and status stay: to whom, when and what sent it go under the subject.
+  { accessorKey: 'createdAt', header: t('email.log.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }), meta: wideOnly },
+  {
+    accessorKey: 'subject',
+    header: t('email.log.subject'),
+    cell: ({ row }) => [row.original.subject, phoneLine([`${row.original.to.join(', ')} · `, h(RelativeTime, { value: row.original.createdAt }), ` · ${sourceLabel(row.original.source)}`], '[overflow-wrap:anywhere]')],
+    meta: { class: { td: 'whitespace-normal sm:whitespace-nowrap' } }
+  },
+  { accessorKey: 'to', header: t('email.log.to'), cell: ({ row }) => row.original.to.join(', '), meta: wideOnly },
+  { accessorKey: 'source', header: t('email.log.source'), cell: ({ row }) => sourceLabel(row.original.source), meta: wideOnly },
   {
     accessorKey: 'status',
     header: t('email.log.status'),
     // The reason is shown as text (not only a tooltip).
     cell: ({ row }) => h('div', { class: 'flex flex-col items-start gap-1' }, [
       h(UBadge, { variant: 'subtle', color: statusColor(row.original.status) }, () => t(`email.log.${row.original.status}`)),
-      row.original.error ? h('span', { 'class': 'max-w-80 text-xs whitespace-normal text-error', 'data-testid': 'email-error' }, row.original.error) : null
+      row.original.error ? h('span', { 'class': 'max-w-48 text-xs whitespace-normal text-error [overflow-wrap:anywhere]', 'data-testid': 'email-error' }, row.original.error) : null
     ])
   }
 ])

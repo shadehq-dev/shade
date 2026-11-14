@@ -189,6 +189,7 @@ function rowActions(user: TeamMember): DropdownMenuItem[] {
   ]
 }
 
+const lastLogin = (member: TeamMember) => member.lastLoginAt ? h(RelativeTime, { value: member.lastLoginAt }) : t('team.list.never')
 const columns = computed<TableColumn<TeamMember>[]>(() => [
   {
     accessorKey: 'name',
@@ -199,7 +200,9 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
         // An editor's custom role (decision 0006).
         row.original.customRole ? h(UBadge, { variant: 'subtle', color: 'info', size: 'sm' }, () => roleName(row.original.customRole!)) : null
       ]),
-      h('p', { class: 'text-muted' }, row.original.email)
+      h('p', { class: 'text-muted' }, row.original.email),
+      // On a phone the last sign-in goes under the address.
+      phoneLine([`${t('team.list.columns.lastLogin')}: `, lastLogin(row.original)])
     ])
   },
   {
@@ -212,7 +215,8 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
   {
     accessorKey: 'lastLoginAt',
     header: t('team.list.columns.lastLogin'),
-    cell: ({ row }) => (row.original.lastLoginAt ? h(RelativeTime, { value: row.original.lastLoginAt }) : t('team.list.never'))
+    cell: ({ row }) => lastLogin(row.original),
+    meta: wideOnly
   },
   ...(manage
     ? [{

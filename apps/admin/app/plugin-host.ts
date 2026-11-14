@@ -90,7 +90,10 @@ export function installPluginHost(): void {
       usePluginSwitch,
       useSession,
       useSettingsForm,
-      useUnsavedGuard
+      useUnsavedGuard,
+      phoneLine,
+      usePhone,
+      wideOnly
     }
   }
 }

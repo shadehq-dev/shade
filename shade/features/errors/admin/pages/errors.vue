@@ -72,21 +72,23 @@ const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const RelativeTime = resolveComponent('RelativeTime')
 const columns = computed<TableColumn<ErrorGroup>[]>(() => [
-  { accessorKey: 'lastSeenAt', header: t('errors.columns.lastSeen'), cell: ({ row }) => h(RelativeTime, { value: row.original.lastSeenAt }) },
-  { accessorKey: 'source', header: t('errors.columns.source'), cell: ({ row }) => h(UBadge, { variant: 'subtle', color: 'neutral' }, () => sourceLabel(row.original.source)) },
+  // On a phone the error stays: its source, when it was last seen and how often go under it.
+  { accessorKey: 'lastSeenAt', header: t('errors.columns.lastSeen'), cell: ({ row }) => h(RelativeTime, { value: row.original.lastSeenAt }), meta: wideOnly },
+  { accessorKey: 'source', header: t('errors.columns.source'), cell: ({ row }) => h(UBadge, { variant: 'subtle', color: 'neutral' }, () => sourceLabel(row.original.source)), meta: wideOnly },
   {
     accessorKey: 'message',
     header: t('errors.columns.error'),
     cell: ({ row }) => h('div', { class: 'flex max-w-xl flex-col items-start gap-1 whitespace-normal' }, [
       h('span', { class: 'font-medium text-highlighted break-all' }, `${row.original.name}: ${serverMessage(row.original.message).slice(0, 200)}`),
       row.original.path ? h('span', { class: 'font-mono text-xs text-muted break-all' }, `${row.original.method ?? ''} ${row.original.path}`.trim()) : null,
+      phoneLine([`${sourceLabel(row.original.source)} · `, h(RelativeTime, { value: row.original.lastSeenAt }), ` · ${t('errors.alerts.times', { count: row.original.count }, row.original.count)}`]),
       row.original.resolvedAt
         ? h(UBadge, { variant: 'subtle', color: 'success', size: 'sm' }, () => t('errors.resolvedBadge'))
         : row.original.reopenedAt ? h(UBadge, { variant: 'subtle', color: 'warning', size: 'sm' }, () => t('errors.happenedAgain')) : null
     ])
   },
-  { accessorKey: 'count', header: t('errors.columns.count') },
-  { id: 'daily', header: t('errors.columns.daily'), cell: ({ row }) => daily(row.original) },
+  { accessorKey: 'count', header: t('errors.columns.count'), meta: wideOnly },
+  { id: 'daily', header: t('errors.columns.daily'), cell: ({ row }) => daily(row.original), meta: wideOnly },
   {
     id: 'actions',
     header: '',

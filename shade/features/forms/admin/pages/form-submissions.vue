@@ -165,39 +165,58 @@ function replyTo(submission: FormSubmission): string | null {
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const RelativeTime = resolveComponent('RelativeTime')
-const columns = computed<TableColumn<FormSubmission>[]>(() => [
-  {
-    id: 'read',
-    header: t('forms.submissions.status'),
-    cell: ({ row }) => row.original.read ? '' : h(UBadge, { variant: 'subtle', color: 'primary' }, () => t('forms.submissions.new'))
-  },
+const unreadBadge = (submission: FormSubmission) => submission.read ? null : h(UBadge, { variant: 'subtle', color: 'primary' }, () => t('forms.submissions.new'))
+const answerOf = (submission: FormSubmission, label: string) => submission.answers.find(answer => answer.label === label)?.value ?? ''
+const consentOf = (submission: FormSubmission) => submission.consent ? `${submission.consent.text} (${formatDate(submission.consent.at)})` : ''
+/** What a submission's plugins were sent, and Send again for one that failed. */
+const deliveries = (submission: FormSubmission) => h('div', { class: 'flex flex-col items-start gap-1' }, submission.deliveries.map(delivery => h('div', { 'class': 'flex items-center gap-1', 'data-testid': `delivery-${delivery.plugin}` }, [
+  // Not delivered as an outline: the error colour on its own subtle tint is below 4.5:1 (WCAG 1.4.3).
+  h(UBadge, { variant: delivery.status === 'failed' ? 'outline' : 'subtle', color: { delivered: 'success', failed: 'error', sending: 'neutral', queued: 'neutral' }[delivery.status] }, () => `${delivery.plugin}: ${deliveryWord(delivery.status)}`),
+  delivery.status === 'failed' && managesPlugins.value && connectedNames.value.has(delivery.plugin)
+    ? h(UButton, { icon: 'i-lucide-send', color: 'neutral', variant: 'ghost', size: 'xs', label: t('forms.submissions.plugins.resend', { plugin: delivery.plugin }), onClick: () => resend(submission, delivery.plugin) })
+    : null
+])))
+/**
+ * On a phone one column holds the whole submission (there is no details view to hide answers in): new or not, when
+ * and where it was sent, every answer under its label, the consent and what its plugins were sent. From `sm` up, a
+ * column each.
+ */
+const phoneSubmission = (submission: FormSubmission) => h('div', { class: 'flex flex-col gap-1 whitespace-normal' }, [
+  h('div', { class: 'flex flex-wrap items-center gap-x-2 text-xs text-muted' }, [unreadBadge(submission), h(RelativeTime, { value: submission.createdAt }), submission.pageTitle ?? null]),
+  h('dl', { class: 'grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5' }, fieldColumns.value.filter(label => answerOf(submission, label)).flatMap(label => [
+    h('dt', { class: 'text-muted' }, label),
+    h('dd', { class: 'break-words' }, answerOf(submission, label))
+  ])),
+  submission.consent ? h('p', { class: 'text-xs text-muted' }, consentOf(submission)) : null,
+  submission.deliveries.length ? deliveries(submission) : null
+])
+/** A column each from `sm` up. */
+const wideColumns = computed<TableColumn<FormSubmission>[]>(() => [
+  { id: 'read', header: t('forms.submissions.status'), cell: ({ row }) => unreadBadge(row.original) ?? '' },
   { accessorKey: 'createdAt', header: t('forms.submissions.sent'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
   { id: 'page', header: t('forms.submissions.sentFrom'), cell: ({ row }) => row.original.pageTitle ?? '' },
   ...fieldColumns.value.map((label, index): TableColumn<FormSubmission> => ({
     id: `field-${index}`,
     header: label,
-    cell: ({ row }) => row.original.answers.find(answer => answer.label === label)?.value ?? ''
+    cell: ({ row }) => answerOf(row.original, label)
   })),
   ...(submissions.value.items.some(submission => submission.deliveries.length)
     ? [{
         id: 'plugins',
         header: t('forms.submissions.plugins.column'),
-        cell: ({ row }: { row: { original: FormSubmission } }) => h('div', { class: 'flex flex-col items-start gap-1' }, row.original.deliveries.map(delivery => h('div', { 'class': 'flex items-center gap-1', 'data-testid': `delivery-${delivery.plugin}` }, [
-          // Not delivered as an outline: the error colour on its own subtle tint is below 4.5:1 (WCAG 1.4.3).
-          h(UBadge, { variant: delivery.status === 'failed' ? 'outline' : 'subtle', color: { delivered: 'success', failed: 'error', sending: 'neutral', queued: 'neutral' }[delivery.status] }, () => `${delivery.plugin}: ${deliveryWord(delivery.status)}`),
-          delivery.status === 'failed' && managesPlugins.value && connectedNames.value.has(delivery.plugin)
-            ? h(UButton, { icon: 'i-lucide-send', color: 'neutral', variant: 'ghost', size: 'xs', label: t('forms.submissions.plugins.resend', { plugin: delivery.plugin }), onClick: () => resend(row.original, delivery.plugin) })
-            : null
-        ])))
+        cell: ({ row }: { row: { original: FormSubmission } }) => deliveries(row.original)
       }]
     : []),
   ...(submissions.value.items.some(submission => submission.consent)
     ? [{
         id: 'consent',
         header: t('forms.submissions.consent'),
-        cell: ({ row }: { row: { original: FormSubmission } }) => row.original.consent ? `${row.original.consent.text} (${formatDate(row.original.consent.at)})` : ''
+        cell: ({ row }: { row: { original: FormSubmission } }) => consentOf(row.original)
       }]
-    : []),
+    : [])
+])
+const columns = computed<TableColumn<FormSubmission>[]>(() => [
+  ...(usePhone().value ? [{ id: 'submission', header: t('forms.submissions.submission'), cell: ({ row }: { row: { original: FormSubmission } }) => phoneSubmission(row.original) }] : wideColumns.value),
   {
     id: 'actions',
     header: '',

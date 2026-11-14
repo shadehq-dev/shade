@@ -26,6 +26,7 @@
       "markFailed": "De status kon niet worden gewijzigd",
       "reply": "Beantwoorden per e-mail",
       "deletedForm": "Verwijderd formulier ({count} inzendingen)",
+      "submission": "Inzending",
       "sentFrom": "Verstuurd vanaf",
       "deleteAll": {
         "label": "Alles verwijderen",
