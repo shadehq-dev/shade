@@ -77,11 +77,21 @@ const who = (entry: AuditEntry) => entry.actorPlugin ? t('audit.plugin', { name:
 
 const UButton = resolveComponent('UButton')
 const RelativeTime = resolveComponent('RelativeTime')
+// On a phone only What stays: who and when show as a muted line under it, and where it came from is in the details.
+const wideOnly = { class: { th: 'hidden sm:table-cell', td: 'hidden sm:table-cell' } }
 const columns = computed<TableColumn<AuditEntry>[]>(() => [
-  { accessorKey: 'createdAt', header: t('audit.columns.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }) },
-  { accessorKey: 'actorName', header: t('audit.columns.who'), cell: ({ row }) => who(row.original) },
-  { accessorKey: 'via', header: t('audit.columns.via'), cell: ({ row }) => t(`audit.via.${row.original.via}`) },
-  { accessorKey: 'summary', header: t('audit.columns.what') },
+  { accessorKey: 'createdAt', header: t('audit.columns.when'), cell: ({ row }) => h(RelativeTime, { value: row.original.createdAt }), meta: wideOnly },
+  { accessorKey: 'actorName', header: t('audit.columns.who'), cell: ({ row }) => who(row.original), meta: wideOnly },
+  { accessorKey: 'via', header: t('audit.columns.via'), cell: ({ row }) => t(`audit.via.${row.original.via}`), meta: wideOnly },
+  {
+    accessorKey: 'summary',
+    header: t('audit.columns.what'),
+    cell: ({ row }) => [
+      row.original.summary,
+      h('span', { class: 'block text-xs text-muted sm:hidden' }, [`${who(row.original)} · `, h(RelativeTime, { value: row.original.createdAt })])
+    ],
+    meta: { class: { td: 'whitespace-normal sm:whitespace-nowrap' } }
+  },
   {
     id: 'details',
     header: '',

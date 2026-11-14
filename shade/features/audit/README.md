@@ -32,7 +32,8 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
     is already in `PLUGIN_FORBIDDEN_PREFIXES` and the admin-only prefixes of custom roles.
   - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`, which posts a
     form so the browser saves the file as it streams, then shows its count and SHA-256 from `POST /api/audit/export/result`
-    (`auditExportResult`, the same admin and session, five minutes).
+    (`auditExportResult`, the same admin and session, five minutes). On a phone the list keeps only What: who and when
+    show under the summary, and where it came from is in the details.
 - **API:** `GET /api/audit` and `GET /api/audit/actions` in `apps/api/src/http/controllers/team.ts` (session
   routes; admin role). Exporting: `GET /api/audit/export/factors`, `POST /api/audit/export/options` (a passkey
   challenge), `POST /api/audit/export/confirm` and `POST /api/audit/export` (the file, with `content-length`,
