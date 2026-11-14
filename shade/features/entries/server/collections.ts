@@ -1,8 +1,8 @@
 import { buildEntrySchema, columnName } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveEntryInput, type Entry } from '../shared/entries.ts'
-import type { ListQuery, Paginated } from '../../../kernel/common.ts'
-import { and, count, eq, sql, type SQL } from 'drizzle-orm'
+import type { ListQuery, Paginated, ValidationIssue } from '../../../kernel/common.ts'
+import { and, count, eq, ne, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -277,15 +277,110 @@ export async function createEntry(ctx: ServiceContext, slug: string, input: z.in
   return create(ctx, model, input, true)
 }
 
+/**
+ * What a create writes, as the actor sent it (`raw`): validated, with the fields the actor's role locks at their
+ * defaults (decision 0006 point 16; sent otherwise, VALIDATION). Singletons: VALIDATION.
+ */
+async function createdData(ctx: ServiceContext, model: Model, guard: FieldGuard, raw: unknown): Promise<Data> {
+  if (model.singleton) throw validation({ key: 'entries.errors.singletonSave', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: save it instead`)
+  // A field the actor's role locks starts as its default (decision 0006 point 16); sent otherwise, the create is refused.
+  const defaults = guard.locked.size ? defaultData(model) : {}
+  const validated = await validateData(ctx, ctx.db, model, fillLocked(guard, raw, defaults), model.drafts ? 'draft' : 'publish', { storedData: async () => undefined })
+  return keepLocked(guard, raw, validated, defaults)
+}
+
+/** What a save of `key` in the default language writes, as the actor sent it (`raw`): validated, the locked fields as stored. */
+async function savedData(ctx: ServiceContext, model: Model, guard: FieldGuard, key: Key, raw: unknown): Promise<Data> {
+  const stored = async () => (await readEntry(ctx.db, model, key))?.data
+  // The fields the actor's role locks keep what they hold (decision 0006 point 16): left out, they are filled in from the
+  // entry as stored; sent changed (or sent at all, when hidden), the save is refused. The write takes them again from
+  // the row it locks.
+  const kept = guard.locked.size ? (await stored()) ?? defaultData(model) : {}
+  const validated = await validateData(ctx, ctx.db, model, fillLocked(guard, raw, kept), model.drafts ? 'draft' : 'publish', { entryId: String(key), storedData: stored })
+  return keepLocked(guard, raw, validated, kept)
+}
+
+/**
+ * A language's text as a language save writes it (`raw`, that language's translation): checked, cleaned against the
+ * entry's `data`, the locked fields as `kept` (that language's stored text) holds them. VALIDATION otherwise.
+ */
+function languageText(model: Model, guard: FieldGuard, raw: unknown, data: Data, kept: Data): Data {
+  const parsed = translationSchema(model.fields, 'draft').safeParse(raw)
+  if (!parsed.success) throw validation(INVALID_INPUT, 'Invalid input', underData(parsed.error))
+  // The fields the actor's role locks keep this language's text as it is (decision 0006 point 16).
+  const translation = keepLocked(guard, raw, cleanTranslation(model.fields, data, parsed.data as Data), kept)
+  const lineIssues = lineCountIssues(model.fields, data, translation)
+  if (lineIssues.length) throw validation(INVALID_INPUT, 'Invalid input', lineIssues.map(issue => ({ ...issue, path: `data.${issue.path}` })))
+  return translation
+}
+
+/**
+ * The unique fields of `data` (top level, the default language) whose value another entry holds: with the trash's own
+ * message when that entry is in the trash (decision 0005 point 14). For a check that writes nothing; the write itself
+ * has the database's constraint.
+ */
+async function uniqueIssues(db: DbOrTx, model: Model, key: Key | null, data: Data): Promise<ValidationIssue[]> {
+  const issues: ValidationIssue[] = []
+  const item = model.config.labels.singular.toLowerCase()
+  for (const field of model.fields) {
+    const value = data[field.name]
+    if (!field.unique || value === null || value === undefined) continue
+    const holders = await db.select({ id: idColumn(model) }).from(model.main.table)
+      .where(and(eq(column(model.main.table, columnName(field.name)), value), key === null ? undefined : ne(idColumn(model), key))) as { id: Key }[]
+    if (!holders.length) continue
+    const params = { item, field: field.label.toLowerCase() }
+    issues.push((await trashedIds(db, model.slug, holders.map(holder => String(holder.id)))).size
+      ? { path: `data.${field.name}`, message: `A ${item} in the trash already uses this ${params.field}. Restore it or delete it forever first.`, key: 'entries.errors.uniqueInTrash', params }
+      : { path: `data.${field.name}`, message: `Another ${item} already uses this ${params.field}`, key: 'entries.errors.uniqueTaken', params })
+  }
+  return issues
+}
+
+/** What a write checks in its transaction, checked on the database as it is: save checks, references, unique values. */
+async function assertWritable(ctx: ServiceContext, model: Model, key: Key | null, data: Data): Promise<void> {
+  await assertSaveChecks(ctx, ctx.db, model, key, data)
+  await assertReferencesExist(ctx.db, model, data)
+  const issues = await uniqueIssues(ctx.db, model, key, data)
+  if (issues.length) throw validation(INVALID_INPUT, 'Invalid input', issues)
+}
+
+/**
+ * Checks a create (`id` null) or a save of entry `id` (with `locale`: that language's text) as `createEntry` and
+ * `saveEntry` would make it, writing nothing: the permission, the data, the field rules of the actor's role, the save
+ * checks, the references and the unique values. Throws what the write would refuse with (a unique value as VALIDATION
+ * on its field, not the write's CONFLICT); returns the data (or the language's text) it would write. For an import's dry
+ * run (decision 0005 point 15); limits are the caller's, which counts its creates.
+ */
+export async function checkEntryWrite(ctx: ServiceContext, slug: string, id: string | null, input: { data: unknown, locale?: string | undefined }): Promise<Data> {
+  const model = resolveModel(slug)
+  can(ctx, model, id === null ? 'create' : 'update')
+  const guard = fieldGuardOf(ctx, model)
+  if (id === null) {
+    const data = await createdData(ctx, model, guard, input.data)
+    await assertWritable(ctx, model, null, data)
+    return data
+  }
+  const key = keyOf(model, id)
+  const locale = await languageOf(ctx.db, input.locale)
+  const rows = await ctx.db.select().from(model.main.table).where(and(eq(idColumn(model), key), notTrashed(model))) as Row[]
+  if (!rows[0]) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
+  // An edit, in any language: within the actor's entry limit (decision 0006 point 17), as the save checks it.
+  await assertWithinLimit(ctx, ctx.db, model, key, rows[0].createdBy as string | null, 'update')
+  if (locale) {
+    const [data] = await loadData(ctx.db, model.main, model.fields, rows)
+    const [translations] = await loadTranslations(ctx.db, model.main, model.fields, rows)
+    return languageText(model, guard, input.data, data!, translations![locale] ?? {})
+  }
+  const data = await savedData(ctx, model, guard, key, input.data)
+  await assertWritable(ctx, model, key, data)
+  return data
+}
+
 async function create(ctx: ServiceContext, model: Model, input: z.input<typeof CreateEntryInput>, hooks: boolean): Promise<Entry> {
   const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
-  if (model.singleton) throw validation({ key: 'entries.errors.singletonSave', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} is a single entry: save it instead`)
-  // A field the actor's role locks starts as its default (decision 0006 point 16); sent otherwise, the create is refused.
   const guard = fieldGuardOf(ctx, model)
-  const defaults = guard.locked.size ? defaultData(model) : {}
-  const validated = await validateData(ctx, ctx.db, model, fillLocked(guard, raw, defaults), model.drafts ? 'draft' : 'publish', { storedData: async () => undefined })
-  const data = keepLocked(guard, raw, validated, defaults)
+  const data = await createdData(ctx, model, guard, raw)
 
   const entry = await ctx.db.transaction(async (tx) => {
     // Its text is in the default language: that doesn't change until this entry is stored (or not).
@@ -335,13 +430,7 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
   const locale = await languageOf(ctx.db, requested)
   const guard = fieldGuardOf(ctx, model)
   if (locale) return saveLanguage(ctx, model, key, locale, raw, base, note ?? null, hooks, guard)
-  const stored = async () => (await readEntry(ctx.db, model, key))?.data
-  // The fields the actor's role locks keep what they hold (decision 0006 point 16): left out, they are filled in from the
-  // entry as stored; sent changed (or sent at all, when hidden), the save is refused. The write takes them again from
-  // the row it locks.
-  const kept = guard.locked.size ? (await stored()) ?? defaultData(model) : {}
-  const validated = await validateData(ctx, ctx.db, model, fillLocked(guard, raw, kept), model.drafts ? 'draft' : 'publish', { entryId: String(key), storedData: stored })
-  const data = keepLocked(guard, raw, validated, kept)
+  const data = await savedData(ctx, model, guard, key, raw)
   return shown(guard, await saveData(ctx, model, key, data, base, note ?? null, 'update', {}, hooks, guard))
 }
 
@@ -372,8 +461,6 @@ function assertBase(model: Model, row: Row | undefined, base: Base): void {
  * every language. Unchanged → no snapshot.
  */
 async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, base: Base, note: string | null, hooks: boolean, guard: FieldGuard): Promise<Entry> {
-  const parsed = translationSchema(model.fields, 'draft').safeParse(raw)
-  if (!parsed.success) throw validation(INVALID_INPUT, 'Invalid input', underData(parsed.error))
   let changed = false
   const entry = await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
@@ -382,10 +469,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     assertBase(model, row, base)
     const [data] = await loadData(tx, model.main, model.fields, [row])
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
-    // The fields the actor's role locks keep this language's text as it is (decision 0006 point 16).
-    const translation = keepLocked(guard, raw, cleanTranslation(model.fields, data!, parsed.data as Data), translations![locale] ?? {})
-    const lineIssues = lineCountIssues(model.fields, data!, translation)
-    if (lineIssues.length) throw validation(INVALID_INPUT, 'Invalid input', lineIssues.map(issue => ({ ...issue, path: `data.${issue.path}` })))
+    const translation = languageText(model, guard, raw, data!, translations![locale] ?? {})
     if (stable(translation) !== stable(translations![locale] ?? {})) {
       const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
       if (Object.keys(translation).length) next[locale] = translation

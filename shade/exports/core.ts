@@ -143,6 +143,8 @@ export { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChanne
 export { emptyTrash, listTrash, purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
 // Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
+// Importing entries into one collection (decision 0005 point 15).
+export { checkEntryImport, entryImportProblemsCsv, getEntryImport, startEntryImport, type ImportUpload } from '../features/entries/server/import.ts'
 export * from '../features/publishing/server/schedules.ts'
 export * from '../features/publishing/server/reviews.ts'
 export * from '../features/publishing/server/releases.ts'

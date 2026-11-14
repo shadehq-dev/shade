@@ -13,6 +13,7 @@ import { fieldType, toCents } from '../../../../../../fields'
  * - Bulk publish / unpublish / delete, each respecting can(); each item is checked by the API, and those refused are
  *   counted in one message.
  * - An entry the member's role may view but not change (its entry limit, decision 0006 point 17) shows a lock.
+ * - Import (decision 0005 point 15): a CSV or JSON file checked row by row, then saved as drafts (EntryImportModal).
  */
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -38,8 +39,11 @@ const RelativeTime = resolveComponent('RelativeTime')
 
 const statusLabel = (status: Entry['meta']['status']) => status === 'published' ? t('entries.status.published') : t('entries.status.draft')
 
-const verb = (v: 'create' | 'publish' | 'delete') => can(`collections.${slug.value}.${v}` as never)
+const verb = (v: 'create' | 'update' | 'publish' | 'delete') => can(`collections.${slug.value}.${v}` as never)
 const canCreate = computed(() => verb('create'))
+/** Importing (decision 0005 point 15): new drafts need create, updates update; a collection without drafts is never imported into. */
+const canImport = computed(() => drafts.value && (verb('create') || verb('update')))
+const importing = ref(false)
 
 const titleField = computed(() => collection.value?.titleField ?? collection.value?.fields.find(f => f.kind === 'text')?.name)
 /** The member's field rules (decision 0006 point 16): a hidden field has no column, nor a filter. */
@@ -307,6 +311,15 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
         </template>
         <template #right>
           <UButton
+            v-if="canImport"
+            :label="t('entries.import.action')"
+            icon="i-lucide-file-up"
+            color="neutral"
+            variant="outline"
+            data-testid="entry-import-open"
+            @click="importing = true"
+          />
+          <UButton
             v-if="canCreate"
             :label="t('entries.list.new', { name: collection?.labels.singular.toLowerCase() })"
             icon="i-lucide-plus"
@@ -431,6 +444,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
         </template>
       </UTable>
       <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
+      <EntryImportModal v-if="importing && collection" :collection="collection" @close="importing = false" />
     </template>
   </UDashboardPanel>
 </template>

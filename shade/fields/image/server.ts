@@ -15,7 +15,9 @@ export const mediaServer: ServerFieldType = {
     const accept = field.kind === 'image' ? IMAGES : (field as FieldOf<'file'>).accept
     found.media.push({ id: (value as { mediaId: string }).mediaId, path, image: field.kind === 'image', ...(accept ? { accept } : {}) })
   },
-  referrer: (_field, target) => target === MEDIA_TARGET ? { suffix: 'id' } : null
+  referrer: (_field, target) => target === MEDIA_TARGET ? { suffix: 'id' } : null,
+  // A file's id, or its file name, which the import looks up in the media library.
+  fromText: () => text => ({ mediaId: text.trim() })
 }
 
 export const imageServer = mediaServer

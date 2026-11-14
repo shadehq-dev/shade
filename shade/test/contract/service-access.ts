@@ -105,6 +105,11 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   entrySavedBy: checks(FORMS, ID),
   heartbeatEntry: checks(FORMS, ID),
   leaveEntry: checks(FORMS, ID),
+  // Importing entries (decision 0005 point 15): the collection's read action, then create or update.
+  checkEntryImport: checks(FORMS),
+  entryImportProblemsCsv: checks(FORMS, ID),
+  getEntryImport: checks(FORMS, ID),
+  startEntryImport: checks(FORMS),
   deletePluginBackup: checks(),
   deleteRelease: checks(),
   deleteTeamMember: checks(),
