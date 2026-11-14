@@ -21,3 +21,5 @@ export { registerKeptVersions, type KeptVersions } from './kept-data.ts'
 export { emptyTrash, listTrash, purgeEntry, restoreEntry } from './trash.ts'
 // For a plugin's own reads of its collections' tables: what is in the trash is left out, or named.
 export { notInTrash, trashedIds as trashedEntryIds } from './entry-rows.ts'
+// Loading a content export's entries (decision 0003 point 11.12).
+export { importEntryContent, importEntryShell } from './import-rows.ts'

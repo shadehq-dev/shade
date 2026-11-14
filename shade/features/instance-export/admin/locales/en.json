@@ -30,7 +30,8 @@
       "emailNotSetUp": "Set up email first: every admin is emailed when the instance is exported.",
       "confirmationLapsed": "Sign in again to export: that confirmation was used or has expired.",
       "running": "Another export of this instance is running. Try again when it is done.",
-      "perDay": "An instance can be exported at most {count} times a day. Try again tomorrow."
+      "perDay": "An instance can be exported at most {count} times a day. Try again tomorrow.",
+      "notEmpty": "Not imported: this instance is not empty. Import into an empty instance."
     }
   }
 }

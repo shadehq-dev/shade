@@ -5,8 +5,8 @@ code it describes.
 
 What [Exporting an instance](https://docs.shadehq.dev/guide/users-and-security/exporting) in the docs is made of in the
 code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postgres-holds-records-redis-holds-work-in-flight.md), Part 1
-(points 1 to 6), and the content export without people (point 12); importing an export (point 7, and point 12's
-import) and the WordPress importer (Part 2) are not built.
+(points 1 to 6), and the content export without people and its import (point 12); importing an instance's export
+(point 7) and the WordPress importer (Part 2) are not built.
 
 ## Code
 
@@ -30,6 +30,12 @@ import) and the WordPress importer (Part 2) are not built.
     `settings.json` without secrets), measuring and streaming; `via: 'cli'` only; audited `instance.export` with
     `scope: 'content'`; its own README (`contentExportReadme`). `manifestFor` (in `export.ts`) makes both exports'
     `manifest.json`, with its `scope`.
+  - `server/import.ts` — `importContent`, point 12: the console's `import --content`. A `ContentImportSource` (the
+    tar's paths, sizes and bytes); every file checked against the manifest, the plugins, the collections' schema files
+    and emptiness before anything is written; then one transaction through the owners' services: `importMedia`
+    (media), `updateSettings`, each provider's `importSettings`, `updateEmailTemplate`, `importEntryShell` and `importEntryContent`
+    (entries, `entries/server/import-rows.ts`), `updatePluginSettings`; a setting its service refuses is named in
+    `settingsLeft`. Action `instance.import`; audited as a whole; `followPublicPaths` after.
   - `server/manifest.ts` — the manifest part `export(ctx, write)` (trusted plugins only), `PluginExportWrite` and
     `PluginExportBody` (in the plugin SDK).
   - `shared/instance-export.ts` — `ConfirmInstanceExportInput`, `InstanceExportInput`, `InstanceExportFactors`, `InstanceExportScope`,
@@ -43,7 +49,8 @@ import) and the WordPress importer (Part 2) are not built.
     a plugin's (`PLUGIN_FORBIDDEN_ACTIONS`), an automation token's (`AUTOMATION_FORBIDDEN_ACTIONS`) or MCP's.
   - Admin: `admin/components/InstanceExportCard.vue` on the Settings screen (under Backups), and
     `InstanceExportModal.vue`: the warning, signing in again, then a form post the browser saves as it streams.
-- **Console:** `apps/api/src/console/export.ts` (`export --content --out <file>|-`), with
+- **Console:** `apps/api/src/console/export.ts` (`export --content --out <file>|-`) and `import.ts`
+  (`import --content <file>`, read through `tarFileSource` in `tar-source.ts`), with
   `apps/api/src/console/plugins.ts` (`loadConsolePlugins`: the installed plugins without starting them; it names those
   that could not be loaded or are on but not installed, and the command refuses then).
 - **API:** `apps/api/src/http/controllers/instance-export.ts`: `GET /api/instance/export/factors`,
@@ -63,7 +70,13 @@ import) and the WordPress importer (Part 2) are not built.
   hashes, an entry with its draft, the settings and a plugin's settings without their secrets, the audit entry; the team,
   users, a submission, a token, a password hash, provider and plugin secrets and a visitor IP hash seeded and found
   nowhere in it; refused from anywhere but the console and to an editor.
-- `apps/api/test/console/export.test.ts` — the command's arguments, its refusal while a plugin is missing, its output.
+- `shade/test/features/instance-export/server/import.test.ts` (Postgres) — an export of one instance loaded into an
+  empty other, whose own export then holds the same entries (but list items' ids), media and settings: drafts,
+  another language, a relation, the singleton; a provider's settings its service refuses left and named; a changed
+  byte, an extra file and an instance's export refused before anything is written; an instance with content, a caller
+  outside the console and an editor refused.
+- `apps/api/test/console/export.test.ts` and `import.test.ts` — the commands' arguments, their refusal while a plugin
+  is missing, their output.
 - `e2e/tests/instance-export.spec.ts` — the card and the dialog (warning, a wrong code, the form post that saves the
   file); the server refusing an admin without a second factor, a made-up ticket, and an editor.
 - The access sweep (`apps/api/test/sweep/access-table.ts`) — the four routes for every kind of caller.

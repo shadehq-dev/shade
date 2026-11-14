@@ -12,6 +12,7 @@
     "create-admin": "node --env-file-if-exists=../../.env src/console/create-admin.ts",
     "restore": "node --env-file-if-exists=../../.env src/console/restore.ts",
     "export": "node --env-file-if-exists=../../.env src/console/export.ts",
+    "import": "node --env-file-if-exists=../../.env src/console/import.ts",
     "maintenance": "node --env-file-if-exists=../../.env src/console/maintenance.ts",
     "create-member": "node --env-file-if-exists=../../.env src/console/create-member.ts",
     "create-token": "node --env-file-if-exists=../../.env src/console/create-token.ts",

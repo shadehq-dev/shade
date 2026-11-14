@@ -69,6 +69,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
 - **Site build**: `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
 - Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts originals and variants toward storage; an upload, a replacement or a crop past it is refused (a replacement only for what it grows by), and the team's uploads also at the database limit (`assertTeamRoom`).
 - **An instance's export** (decision 0003 point 11): `server/export.ts`, `exportedMedia(db, defaultLanguage)`: each original's details (an allow-list: no variants, storage key or focal point) with the key its file is read by, alt text by language. No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
+- **A content export's import** (decision 0003 point 11.12): `importMedia` in `server/media.ts`, an item's original through every check of an upload (`storeUpload`, which `uploadMedia` is), its id, name and time kept, then its alt text per language. Permission `media.upload`. Tested in `shade/test/features/instance-export/server/import.test.ts`.
 
 ## Tests
 

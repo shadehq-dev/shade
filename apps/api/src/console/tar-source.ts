@@ -1,12 +1,13 @@
 import { createReadStream } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { readTarHeader, TAR_BLOCK } from '@shadestack/core/plugins'
-import type { BackupTarget } from '@shadestack/core/services'
+import type { BackupTarget, ContentImportSource } from '@shadestack/core/services'
 
 /*
  * A downloaded backup (`.tar`, decision 0003 point 10) as a read-only backup target, so the restore command reads it as it reads
  * the bucket (`restore --from <file>`): every part's hash and encrypted frame are checked by the same code. Only regular
- * files are indexed; nothing is written, and a file that is no tar is refused at its first header.
+ * files are indexed; nothing is written, and a file that is no tar is refused at its first header. A content export
+ * (decision 0003 point 11.12) is read the same way for `import --content` (`tarFileSource`).
  */
 
 interface Entry {
@@ -38,6 +39,32 @@ async function indexTar(path: string): Promise<Map<string, Entry>> {
   }
 }
 
+async function readEntry(path: string, entry: Entry): Promise<Uint8Array> {
+  const file = await open(path, 'r')
+  try {
+    const bytes = new Uint8Array(entry.size)
+    await file.read(bytes, 0, entry.size, entry.offset)
+    return bytes
+  } finally {
+    await file.close()
+  }
+}
+
+/** The `.tar` at `path` as the files of a content export, in their order, read when asked for. */
+export async function tarFileSource(path: string): Promise<ContentImportSource> {
+  const entries = await indexTar(path)
+  const entryOf = (name: string) => {
+    const entry = entries.get(name)
+    if (!entry) throw new Error(`${path} has no ${name}`)
+    return entry
+  }
+  return {
+    paths: [...entries.keys()],
+    size: name => entryOf(name).size,
+    read: name => readEntry(path, entryOf(name))
+  }
+}
+
 const readOnly = () => {
   throw new Error('A downloaded backup is read only')
 }
@@ -54,15 +81,7 @@ export async function tarFileTarget(path: string): Promise<BackupTarget> {
     delete: readOnly,
     async get(key) {
       const entry = entries.get(key)
-      if (!entry) return null
-      const file = await open(path, 'r')
-      try {
-        const bytes = new Uint8Array(entry.size)
-        await file.read(bytes, 0, entry.size, entry.offset)
-        return bytes
-      } finally {
-        await file.close()
-      }
+      return entry ? readEntry(path, entry) : null
     },
     async getStream(key) {
       const entry = entries.get(key)

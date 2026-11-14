@@ -1,0 +1,205 @@
+import { createHash } from 'node:crypto'
+import * as z from 'zod'
+import { withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { conflict, forbidden, isShadeError, validation } from '../../../kernel/errors.ts'
+import { assertCan } from '../../../kernel/permissions.ts'
+import { recordAudit } from '../../audit/server/index.ts'
+import { updateEmailTemplate } from '../../email/server/index.ts'
+import { listCollections } from '../../entries/shared/index.ts'
+import { collectionSchemaOf, entryIdsPage, importEntryContent, importEntryShell, type ExportedEntry } from '../../entries/server/index.ts'
+import { exportedMedia, importMedia } from '../../media/server/index.ts'
+import { followPublicPaths } from '../../paths/server/index.ts'
+import { exportedPlugins, updatePluginSettings } from '../../plugin-manager/server/index.ts'
+import { listProviders } from '../../providers/server/index.ts'
+import { updateSettings } from '../../settings/server/index.ts'
+import { INSTANCE_EXPORT_FORMAT } from '../shared/instance-export.ts'
+import { mediaFileName } from './layout.ts'
+
+/*
+ * Loading a content export into an empty instance (decision 0003 point 11.12): the console's `import --content`. Nothing
+ * is written until the whole file was checked: every file's size and SHA-256 against `manifest.json`, no file it does
+ * not list, the export's plugins installed here and each collection's fields as the export declares them. Then, in one
+ * transaction: the media (through the media service: checked, stripped, variants made again), the site's settings, the
+ * providers' settings, the wording of core's emails, the plugins' settings (each through its own service; one it refuses is left as it is and listed), and
+ * the entries in two passes (their relations point at each other). The public paths are worked out after it commits.
+ * A stored media file of a failed import stays in storage: start again from an emptied instance.
+ */
+
+/** What a content export's source gives: every file's path in the tar, its size, and its bytes. */
+export interface ContentImportSource {
+  paths: readonly string[]
+  size: (path: string) => number
+  read: (path: string) => Promise<Uint8Array>
+}
+
+/** What the import loaded, and the settings it left as they were, with why. */
+export interface ContentImportResult {
+  collections: number
+  entries: number
+  media: number
+  /** `<provider or plugin>: <why>` for settings their service refused: left as they were here. */
+  settingsLeft: string[]
+  /** The plugins the export says were on, by name: switching them on is left to the operator. */
+  pluginsOn: string[]
+}
+
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/)
+const ContentManifest = z.object({
+  format: z.literal(INSTANCE_EXPORT_FORMAT),
+  scope: z.literal('content'),
+  shadeVersion: z.string(),
+  address: z.string().nullable(),
+  createdAt: z.string(),
+  languages: z.object({ default: z.string(), others: z.array(z.string()) }),
+  plugins: z.array(z.object({ name: z.string(), version: z.string(), trusted: z.boolean(), enabled: z.boolean() })),
+  missingMedia: z.array(z.string()),
+  files: z.array(z.object({ path: z.string().max(300), bytes: z.number().int().nonnegative(), rows: z.number().int().nullable(), sha256: Sha256 }))
+})
+type ContentManifest = z.infer<typeof ContentManifest>
+
+const Translations = z.record(z.string(), z.record(z.string(), z.unknown()))
+const EntryLine = z.object({
+  id: z.string(),
+  status: z.enum(['draft', 'published']),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+  data: z.record(z.string(), z.unknown()),
+  translations: Translations,
+  draft: z.object({ data: z.record(z.string(), z.unknown()), translations: Translations }).optional()
+})
+const MediaLine = z.object({
+  id: z.string(),
+  filename: z.string().max(300),
+  type: z.string(),
+  size: z.number().int().nonnegative(),
+  alt: z.record(z.string(), z.string()),
+  createdAt: z.iso.datetime({ offset: true })
+})
+const SettingsFile = z.object({
+  site: z.record(z.string(), z.unknown()),
+  providers: z.record(z.string(), z.record(z.string(), z.unknown())),
+  /** The wording admins gave core's emails (decision 0010 point 30). */
+  emailTemplates: z.array(z.object({ template: z.string(), language: z.string(), subject: z.string(), body: z.string() })).default([])
+})
+
+const NOT_EMPTY = { key: 'instanceExport.errors.notEmpty' }
+const refused = (message: string) => validation({ key: 'common.errors.invalidInput' }, `Not imported: ${message}`)
+const decoder = new TextDecoder()
+const jsonOf = async (source: ContentImportSource, path: string): Promise<unknown> => JSON.parse(decoder.decode(await source.read(path)))
+async function linesOf<T>(source: ContentImportSource, path: string, schema: z.ZodType<T>): Promise<T[]> {
+  return decoder.decode(await source.read(path)).split('\n').filter(Boolean).map((line, index) => {
+    const parsed = schema.safeParse(JSON.parse(line))
+    if (!parsed.success) throw refused(`line ${index + 1} of ${path} is not what a content export holds there`)
+    return parsed.data
+  })
+}
+
+/** Every file as the manifest lists it, byte for byte, and nothing else. */
+async function checkFiles(source: ContentImportSource, manifest: ContentManifest): Promise<void> {
+  const listed = new Set(manifest.files.map(file => file.path))
+  const extra = source.paths.filter(path => path !== 'README.md' && path !== 'manifest.json' && !listed.has(path))
+  if (extra.length) throw refused(`the file holds what its manifest does not list: ${extra.slice(0, 5).join(', ')}`)
+  for (const file of manifest.files) {
+    if (!source.paths.includes(file.path)) throw refused(`${file.path} is missing`)
+    if (source.size(file.path) !== file.bytes) throw refused(`${file.path} is not the size its manifest says`)
+    if (createHash('sha256').update(await source.read(file.path)).digest('hex') !== file.sha256) throw refused(`${file.path} is not what its manifest says (SHA-256)`)
+  }
+}
+
+/** Stable JSON: equal declarations give equal text, whatever their keys' order. */
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`
+  return JSON.stringify(value ?? null)
+}
+
+/**
+ * Loads a content export into this instance (decision 0003 point 11.12).
+ * - Permission: `instance.import` (the admin role only), from the console only (`via: 'cli'`): FORBIDDEN otherwise.
+ * - VALIDATION, before anything is written, for a file that is not a content export of this format, one whose files
+ *   differ from its manifest, a plugin of the export that is not installed here, a collection whose fields differ, or
+ *   media without their original. CONFLICT unless every collection and the media library are empty.
+ * - Then, in one transaction: media, site settings, providers' settings, entries, plugins' settings; audited
+ *   `instance.import` with what it loaded and where the export came from.
+ */
+export async function importContent(ctx: ServiceContext, source: ContentImportSource): Promise<ContentImportResult> {
+  assertCan(ctx.actor, 'instance.import')
+  if (ctx.via !== 'cli') throw forbidden({ key: 'common.errors.forbidden' }, 'A content export is loaded with the console\'s import --content only')
+  if (!source.paths.includes('manifest.json')) throw refused('the file has no manifest.json: it is not an export of SHADE')
+  const parsed = ContentManifest.safeParse(await jsonOf(source, 'manifest.json'))
+  if (!parsed.success) throw refused(`its manifest.json is not a content export's (${INSTANCE_EXPORT_FORMAT}, scope "content")`)
+  const manifest = parsed.data
+  await checkFiles(source, manifest)
+  if (manifest.missingMedia.length) throw refused(`the export lists media without their original file: ${manifest.missingMedia.join(', ')}`)
+
+  const here = new Set((await exportedPlugins(ctx.db)).map(({ plugin }) => plugin.name))
+  const missing = manifest.plugins.filter(plugin => !here.has(plugin.name)).map(plugin => plugin.name)
+  if (missing.length) throw refused(`these plugins of the export are not installed here: ${missing.join(', ')}`)
+  const slugs = manifest.files.map(file => /^collections\/(.+)\.schema\.json$/.exec(file.path)?.[1]).filter((slug): slug is string => !!slug)
+  for (const slug of slugs) {
+    const ours = collectionSchemaOf(slug)
+    if (!ours) throw refused(`the collection ${slug} does not exist here`)
+    if (stable(ours) !== stable(await jsonOf(source, `collections/${slug}.schema.json`))) throw refused(`the collection ${slug} has other fields here than in the export`)
+  }
+  for (const collection of listCollections()) {
+    if ((await entryIdsPage(ctx.db, collection.slug, null, 1)).length) throw conflict(NOT_EMPTY, `Not imported: this instance is not empty (${collection.slug} has entries). Import into an empty instance.`)
+  }
+  const library = exportedMedia(ctx.db, manifest.languages.default)
+  const first = await library.next()
+  await library.return(undefined)
+  if (!first.done) throw conflict(NOT_EMPTY, 'Not imported: this instance is not empty (its media library has items). Import into an empty instance.')
+
+  const entries = new Map<string, ExportedEntry[]>()
+  for (const slug of slugs) entries.set(slug, await linesOf(source, `collections/${slug}.ndjson`, EntryLine) as ExportedEntry[])
+  const media = source.paths.includes('media/media.ndjson') ? await linesOf(source, 'media/media.ndjson', MediaLine) : []
+  const settings = SettingsFile.safeParse(await jsonOf(source, 'settings.json'))
+  if (!settings.success) throw refused('its settings.json is not what a content export holds')
+  const settingsLeft: string[] = []
+  /** A setting's own service refusing it: left as it is here, and said. */
+  const leaveIfRefused = async (name: string, save: () => Promise<unknown>) => {
+    try {
+      await save()
+    } catch (error) {
+      if (!isShadeError(error)) throw error
+      settingsLeft.push(`${name}: ${error.message}`)
+    }
+  }
+
+  const result = await ctx.db.transaction(async (tx) => {
+    const inTx = withDb(ctx, tx)
+    for (const item of media) {
+      const path = `media/files/${item.id}/${mediaFileName(item.filename)}`
+      if (!source.paths.includes(path)) throw refused(`the original of media ${item.id} is missing`)
+      await importMedia(inTx, item, await source.read(path), manifest.languages.default)
+    }
+    await updateSettings(inTx, settings.data.site as never)
+    // A provider after those it depends on (user accounts after email).
+    const providers = [...listProviders()].sort((a, b) => (a.dependsOn?.length ?? 0) - (b.dependsOn?.length ?? 0) || a.name.localeCompare(b.name))
+    for (const provider of providers) {
+      const values = settings.data.providers[provider.name]
+      if (provider.importSettings && values && Object.keys(values).length) await leaveIfRefused(provider.name, () => provider.importSettings!(inTx, values))
+    }
+    for (const { template, language, subject, body } of settings.data.emailTemplates) {
+      await leaveIfRefused(`the ${template} email (${language})`, () => updateEmailTemplate(inTx, template, language, { subject, body }))
+    }
+    for (const [slug, rows] of entries) for (const entry of rows) await importEntryShell(inTx, tx, slug, entry)
+    for (const [slug, rows] of entries) for (const entry of rows) await importEntryContent(inTx, tx, slug, entry)
+    for (const { name } of manifest.plugins) {
+      const path = `plugins/${name}/settings.json`
+      if (!source.paths.includes(path)) continue
+      const values = await jsonOf(source, path)
+      if (values && typeof values === 'object' && Object.keys(values).length) await leaveIfRefused(name, () => updatePluginSettings(inTx, name, { values: values as Record<string, unknown> }))
+    }
+    const loaded = { collections: slugs.length, entries: [...entries.values()].reduce((total, rows) => total + rows.length, 0), media: media.length }
+    await recordAudit(tx, ctx, {
+      action: 'instance.import',
+      targetType: 'instance',
+      summary: `Loaded a content export (${loaded.entries} entries, ${loaded.media} media items)`,
+      meta: { ...loaded, settingsLeft, from: manifest.address, exportedAt: manifest.createdAt, shadeVersion: manifest.shadeVersion }
+    })
+    return loaded
+  })
+  await followPublicPaths(ctx)
+  return { ...result, settingsLeft, pluginsOn: manifest.plugins.filter(plugin => plugin.enabled).map(plugin => plugin.name) }
+}

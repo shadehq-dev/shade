@@ -2,3 +2,4 @@
 export { confirmInstanceExport, instanceExportFactors, instanceExportPasskeyOptions, startInstanceExport, INSTANCE_EXPORTS_PER_DAY, INSTANCE_EXPORT_TICKET_TTL_MS, type InstanceExport, type InstanceExportIdentity, type InstanceExportParts } from './export.ts'
 export type { PluginExportBody, PluginExportWrite } from './manifest.ts'
 export { startContentExport, type ContentExportParts } from './content.ts'
+export { importContent, type ContentImportResult, type ContentImportSource } from './import.ts'

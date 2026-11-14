@@ -97,6 +97,11 @@ export const CORE_ACTIONS = [
    * never a custom role's, a token's, a plugin's or MCP's.
    */
   'instance.export',
+  /**
+   * Load a content export into an empty instance (decision 0003 point 11.12), from the console only. The admin role only:
+   * never a custom role's, a token's, a plugin's or MCP's.
+   */
+  'instance.import',
 
   'releases.read',
   /** Create releases, change what is in them, publish or schedule them (decision 0012). Publishing also needs each item's publish permission. */

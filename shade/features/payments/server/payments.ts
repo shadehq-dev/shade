@@ -95,7 +95,7 @@ export async function isPaymentsConfigured(db: DbOrTx): Promise<boolean> {
   return (await stored(db)).configured
 }
 
-registerProviderSetup({ name: PROVIDER, configured: isPaymentsConfigured })
+registerProviderSetup({ name: PROVIDER, configured: isPaymentsConfigured, importSettings: (ctx, settings) => updatePaymentSettings(ctx, settings as z.input<typeof UpdatePaymentSettingsInput>) })
 
 /** The payment settings, without the API key. Permission: `settings.read`. */
 export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSettingsView> {
