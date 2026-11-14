@@ -66,6 +66,19 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
     keeps them and `fieldRulesOf(actor, collection)` answers them for an editor with the role and their tokens. The Roles screen sets them in
     `admin/components/FieldRulesPicker.vue` for each collection the role may read; `/api/auth/me` sends them with the
     role (`TeamMember.customRole.fieldRules`). The entries apply them (`../entries/README.md`, "Field rules").
+  - entry limits (decision 0006 point 17): `custom_roles.entry_limits` (migration 0057), per collection `group` or
+    `own`; `entryLimits` in the role's inputs (`all` dropped, left out on an update: kept), checked by
+    `checkEntryLimits` (the kernel's `entryLimitProblem`: a registered collection that is no singleton; none on a
+    plugin's role); `setCustomRoles` keeps them, `entryLimitOf(actor, collection)` answers them for an editor with the
+    role and their tokens, and `canOnEntry` is `can` with the condition. The Roles screen sets them in
+    `admin/components/EntryLimitsPicker.vue` for each collection the role may edit, delete or publish. The entries
+    apply them (`../entries/README.md`, "Entry groups and entry limits").
+- **Team groups** (decision 0006 point 17): `server/groups.sql.ts` (`team_groups`, unique name;
+  `team_group_members`, cascading with the group and the member), `server/groups.ts` (`listTeamGroups`,
+  `createTeamGroup`, `updateTeamGroup` with `baseUpdatedAt`, `deleteTeamGroup`, all `team.manage` and audited
+  `groups.*`; `groupIdsOf` and `existingGroupIds` for the entries, through the front door), `shared/groups.ts`, the
+  routes `/api/team/groups` (`controllers/groups.ts`, session only) and the Team screen's Groups tab
+  (`admin/components/TeamGroups.vue`).
 - **Plugin roles** (decision 0006): a plugin's `permissions.roles` (`kernel/plugins/team-roles.ts`: `PluginTeamRole`,
   `teamRoleProblems`, checked by the loader; `teamRoleLines`, the `teamRoles` consent entry) are custom roles of the
   plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `custom_roles.plugin`, `required`,
@@ -112,7 +125,10 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   its actions (a plain editor keeps the defaults); the role reaches the session from a real sign-in; changes apply at
   once and the role is cleared for non-editors; admins' and unknown actions, taken keys, roles for AI users and
   deleting a role in use are refused; field rules kept, audited, reaching the check and the session, refused for a
-  field or collection that does not exist and on a plugin's role.
+  field or collection that does not exist and on a plugin's role; entry limits kept, audited, reaching the check,
+  refused for a collection that does not exist or a singleton.
+- `shade/test/features/team/server/groups.test.ts` (Postgres): groups made, renamed, filled and deleted, audited, a
+  member in several; unique names and real members; admins only; a deleted member leaves their groups.
 - `e2e/tests/roles.spec.ts`: the Roles screen makes "Blog editor" with the posts' actions; an editor with it signs
   in, sees Posts but not Pages, and the API refuses pages (403) and accepts a post (201).
 - `shade/test/features/team/server/roles.test.ts`, "plugin roles" (Postgres): the roles kept from the manifest, an

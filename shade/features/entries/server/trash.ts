@@ -3,7 +3,7 @@ import type { Paginated } from '../../../kernel/common.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
-import { assertSignedIn, can as allowed } from '../../../kernel/permissions.ts'
+import { assertSignedIn, can as allowed, entryLimitOf } from '../../../kernel/permissions.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import type { Action } from '../../../kernel/actions.ts'
@@ -17,10 +17,11 @@ import { TrashQuery, type EmptyTrashResult, type TrashItem } from '../shared/tra
 import { announce, rebuildReason, userIdOf } from './announce.ts'
 import { can, idColumn, keyOf, lockAnyRow, lockRow, readEntry, type Key } from './entry-rows.ts'
 import { loadData } from './mapping.ts'
-import { resolveModel, type Model } from './model.ts'
+import { column, resolveModel, type Model } from './model.ts'
 import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
 import { entryTrash } from './trash.sql.ts'
+import { assertWithinLimit, forgetEntryGroups, limitedIds } from './entry-groups.ts'
 
 /*
  * The trash (decision 0005 point 14). Deleting an entry moves it here: it is unpublished, and every read but the trash's
@@ -64,6 +65,7 @@ export async function trash(ctx: ServiceContext, model: Model, id: string, hooks
   await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
     if (!row) throw notFoundIn(model)
+    await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'delete')
     const referrers = await findReferrers(tx, slug, String(key))
     if (referrers.length) {
       throw conflict({ key: 'entries.errors.stillUsed', params: { item: model.config.labels.singular.toLowerCase(), referrers: referrers.join(', ') } }, `This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
@@ -113,6 +115,7 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
     const trashed = await lockTrashRow(tx, model, key)
     const row = await lockAnyRow(tx, model, key)
     if (!row) throw notFoundIn(model)
+    await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'delete')
     const [data] = await loadData(tx, model.main, model.fields, [row])
     if ((await missingReferenceIssues(tx, collectReferences(model.fields, data!))).length) {
       throw conflict({ key: 'entries.errors.usesTrashed', params: { item: model.config.labels.singular.toLowerCase() } }, `This ${model.config.labels.singular.toLowerCase()} uses something that is in the trash. Restore that first.`)
@@ -144,6 +147,7 @@ async function purgeIn(tx: DbOrTx, model: Model, key: Key): Promise<string> {
     throw conflict({ key: 'entries.errors.stillUsed', params: { item: model.config.labels.singular.toLowerCase(), referrers: referrers.join(', ') } }, `This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
   }
   await tx.delete(model.main.table).where(eq(idColumn(model), key))
+  await forgetEntryGroups(tx, model.slug, key)
   await tx.delete(entryTrash).where(and(eq(entryTrash.collection, model.slug), eq(entryTrash.entryId, trashed.entryId)))
   return trashed.title
 }
@@ -154,6 +158,8 @@ export async function purgeEntry(ctx: ServiceContext, slug: string, id: string):
   can(ctx, model, 'delete')
   const key = keyOf(model, id)
   await ctx.db.transaction(async (tx) => {
+    const row = await lockAnyRow(tx, model, key)
+    if (row) await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'delete')
     const title = await purgeIn(tx, model, key)
     await recordAudit(tx, ctx, {
       action: `collections.${model.slug}.purge`,
@@ -193,9 +199,11 @@ export async function listTrash(ctx: ServiceContext, query: Partial<TrashQuery>)
   ].sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime()).slice((page - 1) * perPage, wanted)
   const names = await teamMemberNames(ctx.db, merged.map(item => item.deletedBy))
   const days = await retentionDays(ctx.db, TRASH_RETENTION)
+  const limited = await limitedInTrash(ctx, merged.filter(item => item.type === 'entry'))
   return {
     items: merged.map(item => ({
       ...item,
+      ...(item.type === 'entry' && limited.has(`${item.collection}/${item.id}`) ? { limited: true as const } : {}),
       collectionLabel: item.collection ? getCollection(item.collection)?.labels.singular ?? item.collection : null,
       deletedAt: item.deletedAt.toISOString(),
       deletedBy: item.deletedBy ? names.get(item.deletedBy) ?? null : null,
@@ -205,6 +213,22 @@ export async function listTrash(ctx: ServiceContext, query: Partial<TrashQuery>)
     page,
     perPage
   }
+}
+
+/**
+ * The entries among `items` (by `<collection>/<id>`) the actor's entry limit leaves out (decision 0006 point 17): in the
+ * trash, but not theirs to restore or delete forever.
+ */
+async function limitedInTrash(ctx: ServiceContext, items: readonly { collection: string | null, id: string }[]): Promise<Set<string>> {
+  const limited = new Set<string>()
+  for (const slug of new Set(items.map(item => item.collection!))) {
+    if (!entryLimitOf(ctx.actor, slug)) continue
+    const model = resolveModel(slug)
+    const ids = items.filter(item => item.collection === slug).map(item => item.id)
+    const rows = await ctx.db.select({ id: idColumn(model), createdBy: column(model.main.table, 'created_by') }).from(model.main.table).where(inArray(idColumn(model), ids)) as { id: Key, createdBy: string | null }[]
+    for (const id of await limitedIds(ctx, ctx.db, model, rows.map(row => ({ id: String(row.id), createdBy: row.createdBy })))) limited.add(`${slug}/${id}`)
+  }
+  return limited
 }
 
 /**
@@ -232,8 +256,10 @@ export async function emptyTrash(ctx: ServiceContext): Promise<EmptyTrashResult>
         else await purgeEntry(ctx, item.collection!, item.id)
         deleted++
       } catch (error) {
-        // Still used: it stays. Gone meanwhile (deleted or restored by someone else): nothing to do.
+        // Still used: it stays. Gone meanwhile (deleted or restored by someone else): nothing to do. Outside the member's
+        // entry limit (decision 0006 point 17): it stays, kept.
         const code = (error as { code?: string }).code
+        if (code === 'FORBIDDEN') continue
         if (code === 'CONFLICT') still.push(item)
         else if (code !== 'NOT_FOUND') throw error
       }

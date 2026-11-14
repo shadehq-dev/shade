@@ -33,6 +33,7 @@ import * as frontends from '../http/controllers/frontends.ts'
 import * as purgeTargets from '../http/controllers/purge-targets.ts'
 import * as releases from '../http/controllers/releases.ts'
 import * as reviews from '../http/controllers/reviews.ts'
+import * as groups from '../http/controllers/groups.ts'
 import * as roles from '../http/controllers/roles.ts'
 import * as schedules from '../http/controllers/schedules.ts'
 import * as search from '../http/controllers/search.ts'
@@ -110,6 +111,14 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/audit/export/confirm', team.confirmExport)
     .post('/audit/export', team.exportAudit)
     .post('/audit/export/result', team.exportResult)
+
+  // Team groups (decision 0006 point 17), and the groups of an entry: admins only.
+  personal.get('/team/groups', groups.index)
+    .post('/team/groups', groups.store)
+    .patch('/team/groups/:id', groups.update)
+    .delete('/team/groups/:id', groups.destroy)
+    .get('/collections/:slug/:id/groups', collections.groups)
+    .put('/collections/:slug/:id/groups', collections.setGroups)
 
   // Custom roles (decision 0006).
   personal.get('/roles', roles.index)

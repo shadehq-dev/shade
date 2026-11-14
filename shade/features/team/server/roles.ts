@@ -5,12 +5,12 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
-import { assertCan, fieldRuleProblem, listActions, setCustomRoles, type FieldRules } from '../../../kernel/permissions.ts'
+import { assertCan, entryLimitProblem, fieldRuleProblem, listActions, setCustomRoles, type EntryLimits, type FieldRules } from '../../../kernel/permissions.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { declaredTeamRoles, teamRoleKey } from '../../../kernel/plugins/team-roles.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole, type FieldRulesInput } from '../shared/roles.ts'
+import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole, type EntryLimitsInput, type FieldRulesInput } from '../shared/roles.ts'
 import { customRoles, teamMembers } from '../../../kernel/identity/identity.sql.ts'
 import { authSessions } from './team.sql.ts'
 import { teamScopeOf } from './scope.ts'
@@ -30,7 +30,7 @@ export async function customRolesChanged(ctx: Pick<ServiceContext, 'db' | 'messa
 /** Loads every custom role into the permission check. */
 export async function loadCustomRoles(db: DbOrTx): Promise<void> {
   const rows = await db.select().from(customRoles)
-  setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, actions: row.actions, plugin: row.plugin, manages: row.manages, fieldRules: row.fieldRules })))
+  setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, actions: row.actions, plugin: row.plugin, manages: row.manages, fieldRules: row.fieldRules, entryLimits: row.entryLimits })))
 }
 
 /** The actions a custom role may hold now: every registered action except the admins' own. */
@@ -70,6 +70,22 @@ function checkFieldRules(input: z.infer<typeof FieldRulesInput>, role?: Pick<Cus
   return rules
 }
 
+/**
+ * A role's entry limits as stored (decision 0006 point 17): `all` dropped. VALIDATION for a collection that does not
+ * exist or holds a single entry, and for any limit on a plugin's role, which holds no collection's actions.
+ */
+function checkEntryLimits(input: z.infer<typeof EntryLimitsInput>, role?: Pick<CustomRoleRow, 'plugin'>): EntryLimits {
+  const limits: EntryLimits = Object.fromEntries(Object.entries(input).filter(([, limit]) => limit !== 'all')) as EntryLimits
+  const problem = role?.plugin && Object.keys(limits).length
+    ? `The ${role.plugin} plugin's role holds no collection's actions, so it has no entry limits`
+    : entryLimitProblem(limits)
+  if (problem) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'entryLimits', message: problem }])
+  return limits
+}
+
+/** Whether two sets of entry limits are the same, whatever their order. */
+const sameLimits = (a: EntryLimits, b: EntryLimits) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+
 /** Whether two sets of field rules are the same, whatever their order. */
 const sameRules = (a: FieldRules, b: FieldRules) => JSON.stringify(sortedRules(a)) === JSON.stringify(sortedRules(b))
 const sortedRules = (rules: FieldRules) => Object.keys(rules).sort().map(collection => [collection, Object.entries(rules[collection]!).sort()])
@@ -98,24 +114,25 @@ export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]
 }
 
 function toCustomRole(row: CustomRoleRow, users: number): CustomRole {
-  return { key: row.key, name: row.name, description: row.description, actions: row.actions, plugin: row.plugin, required: row.required, manages: row.manages, fieldRules: row.fieldRules, users, updatedAt: row.updatedAt.toISOString() }
+  return { key: row.key, name: row.name, description: row.description, actions: row.actions, plugin: row.plugin, required: row.required, manages: row.manages, fieldRules: row.fieldRules, entryLimits: row.entryLimits, users, updatedAt: row.updatedAt.toISOString() }
 }
 
 /**
- * Creates a custom role, with its field rules (decision 0006 point 16). Permission: `team.manage`. VALIDATION for
+ * Creates a custom role, with its field rules (decision 0006 point 16) and entry limits (point 17). Permission: `team.manage`. VALIDATION for
  * actions that are unknown or stay with admins, and for field rules naming a collection or field that does not exist;
  * CONFLICT for a key that is taken. Audit `roles.create`.
  */
 export async function createCustomRole(ctx: ServiceContext, input: z.input<typeof CreateCustomRoleInput>): Promise<CustomRole> {
   assertCan(ctx.actor, 'team.manage')
-  const { key, name, description, actions: chosen, fieldRules: chosenRules } = parseInput(CreateCustomRoleInput, input)
+  const { key, name, description, actions: chosen, fieldRules: chosenRules, entryLimits: chosenLimits } = parseInput(CreateCustomRoleInput, input)
   const actions = checkActions(chosen)
   const fieldRules = checkFieldRules(chosenRules ?? {})
+  const entryLimits = checkEntryLimits(chosenLimits ?? {})
   const created = await ctx.db.transaction(async (tx) => {
     // The key's index decides: a create of the same key at the same moment waits for this one, then finds it taken.
-    const [row] = await tx.insert(customRoles).values({ key, name, description, actions, fieldRules }).onConflictDoNothing({ target: customRoles.key }).returning()
+    const [row] = await tx.insert(customRoles).values({ key, name, description, actions, fieldRules, entryLimits }).onConflictDoNothing({ target: customRoles.key }).returning()
     if (!row) throw conflict({ key: 'team.errors.roleTaken', params: { key } }, `A role "${key}" already exists`)
-    await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { actions, ...(Object.keys(fieldRules).length ? { fieldRules } : {}) } })
+    await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { actions, ...(Object.keys(fieldRules).length ? { fieldRules } : {}), ...(Object.keys(entryLimits).length ? { entryLimits } : {}) } })
     return row
   })
   await customRolesChanged(ctx)
@@ -123,32 +140,33 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
 }
 
 /**
- * Changes a custom role's name, description, actions and field rules (left out: they stay); its users get them on their
+ * Changes a custom role's name, description, actions, field rules and entry limits (left out: they stay); its users get them on their
  * next request. Permission:
  * `team.manage`. NOT_FOUND; VALIDATION as for creating, and for a plugin's role an action that is not the plugin's
  * own or a required action left out (its `manages` stays as the plugin declared it). With `baseUpdatedAt` (the role as
  * the form read it), CONFLICT `common.errors.changedMeanwhile` when someone else saved it since, so a stale form never puts back an action
  * another admin took off (concurrency pass CP1). Audit `roles.update` with the actions added and removed, and the field rules
- * when they changed.
+ * and entry limits when they changed.
  */
 export async function updateCustomRole(ctx: ServiceContext, key: string, input: z.input<typeof UpdateCustomRoleInput>): Promise<CustomRole> {
   assertCan(ctx.actor, 'team.manage')
-  const { name, description, actions: chosen, fieldRules: chosenRules, baseUpdatedAt } = parseInput(UpdateCustomRoleInput, input)
+  const { name, description, actions: chosen, fieldRules: chosenRules, entryLimits: chosenLimits, baseUpdatedAt } = parseInput(UpdateCustomRoleInput, input)
   await ctx.db.transaction(async (tx) => {
     const [before] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
     if (!before) throw notFound({ key: 'team.errors.roleNotFound' }, 'Role not found')
     assertUnchangedSince(baseUpdatedAt, before.updatedAt)
     const actions = checkActions(chosen, before)
     const fieldRules = chosenRules === undefined ? before.fieldRules : checkFieldRules(chosenRules, before)
+    const entryLimits = chosenLimits === undefined ? before.entryLimits : checkEntryLimits(chosenLimits, before)
     // Always later than the version read, even within its millisecond: a form read before this save must not match it.
     const updatedAt = new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1))
-    await tx.update(customRoles).set({ name, description, actions, fieldRules, updatedAt }).where(eq(customRoles.key, key))
+    await tx.update(customRoles).set({ name, description, actions, fieldRules, entryLimits, updatedAt }).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, {
       action: 'roles.update',
       targetType: 'role',
       targetId: key,
       summary: `Changed the role ${name}`,
-      meta: { added: actions.filter(action => !before.actions.includes(action)), removed: before.actions.filter(action => !actions.includes(action)), ...(sameRules(fieldRules, before.fieldRules) ? {} : { fieldRules }), ...(before.plugin ? { plugin: before.plugin } : {}) }
+      meta: { added: actions.filter(action => !before.actions.includes(action)), removed: before.actions.filter(action => !actions.includes(action)), ...(sameRules(fieldRules, before.fieldRules) ? {} : { fieldRules }), ...(sameLimits(entryLimits, before.entryLimits) ? {} : { entryLimits }), ...(before.plugin ? { plugin: before.plugin } : {}) }
     })
   })
   await customRolesChanged(ctx)

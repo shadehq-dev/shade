@@ -307,6 +307,14 @@
         "edit": "Bewerken",
         "read": "Alleen lezen",
         "hidden": "Verborgen"
+      },
+      "entries": "Welke items",
+      "entriesIntro": "Per collectie kun je bewerken, verwijderen en publiceren beperken tot de items van de groepen van het teamlid (en die van henzelf), of tot alleen hun eigen items. Ze zien nog steeds elk item dat de rol mag lezen.",
+      "entriesOf": "{collection}",
+      "limit": {
+        "all": "Alle items",
+        "group": "Items van hun groep",
+        "own": "Alleen hun eigen"
       }
     },
     "errors": {
@@ -348,7 +356,27 @@
       "invitationNotSent": "De uitnodiging kon niet worden verstuurd: probeer het zo nog eens",
       "requiredActions": "De rol van de plugin heeft deze altijd: {actions}",
       "pluginRoleInstalled": "Deze rol hoort bij de plugin {plugin}: hij verdwijnt als de plugin wordt verwijderd",
-      "needsRole": "Geef dit teamlid een rol om het te heractiveren: de pluginrol is verdwenen"
+      "needsRole": "Geef dit teamlid een rol om het te heractiveren: de pluginrol is verdwenen",
+      "groupNotFound": "Groep niet gevonden",
+      "groupTaken": "Er bestaat al een groep \"{name}\""
+    },
+    "groups": {
+      "tab": "Groepen",
+      "intro": "Groepen brengen teamleden samen, bijvoorbeeld per afdeling. Een teamlid kan in meerdere groepen zitten. Een nieuw item hoort bij de groepen van wie het maakte, en een eigen rol kan zijn redacteuren beperken tot de items van hun groepen.",
+      "none": "Nog geen groepen.",
+      "new": "Nieuwe groep",
+      "editTitle": "{name} bewerken",
+      "name": "Naam",
+      "members": "Teamleden",
+      "membersHelp": "Items die zij vanaf nu maken, horen ook bij deze groep.",
+      "noMembers": "Nog geen teamleden",
+      "unknownMember": "Een voormalig teamlid",
+      "saved": "{name} is opgeslagen",
+      "saveFailed": "Kon de groep niet opslaan",
+      "deleteTitle": "{name} verwijderen?",
+      "deleteDescription": "De teamleden verlaten de groep, en geen enkel item hoort er nog bij.",
+      "deleteFailed": "Kon de groep niet verwijderen",
+      "deleted": "{name} verwijderd"
     }
   }
 }

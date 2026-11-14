@@ -48,7 +48,10 @@
       "fieldReadOnly": "Your role may read this field, not change it",
       "fieldHidden": "Your role may not see or change this field",
       "uniqueInTrash": "A {item} in the trash already uses this {field}. Restore it or delete it forever first.",
-      "usesTrashed": "This {item} uses something that is in the trash. Restore that first."
+      "usesTrashed": "This {item} uses something that is in the trash. Restore that first.",
+      "onlyOwn": "Your role may change only the {items} you created",
+      "onlyGroup": "Your role may change only the {items} of your groups, and your own",
+      "singletonGroups": "{item} is a single entry: it belongs to no group"
     },
     "values": {
       "yes": "Yes",
@@ -96,19 +99,21 @@
       "bulk": {
         "publish": {
           "done": "Published {label}",
-          "failed": "Could not publish one item"
+          "failed": "Not every item was published"
         },
         "unpublish": {
           "confirm": "Unpublish {label}?",
           "done": "Unpublished {label}",
-          "failed": "Could not unpublish one item"
+          "failed": "Not every item was unpublished"
         },
         "delete": {
           "done": "Moved {label} to the trash",
-          "failed": "Could not delete one item",
+          "failed": "Not every item was deleted",
           "restoreFailed": "Could not restore one item"
-        }
-      }
+        },
+        "refused": "{count} item not changed | {count} items not changed"
+      },
+      "limited": "View only"
     },
     "presence": {
       "label": "Also open: {names}",
@@ -150,7 +155,12 @@
       "restoreUnsaved": "Your unsaved changes are replaced by the restored version. Save first to keep them in the history.",
       "restoreAnyway": "Restore anyway",
       "needsAttention": "{count} field needs attention | {count} fields need attention",
-      "restoreFailed": "Could not restore"
+      "restoreFailed": "Could not restore",
+      "limited": "You can view this {item}, not change it: your role changes only your own or your groups’ {items}.",
+      "groups": "Groups",
+      "groupsHelp": "Team members whose role is limited to their groups’ entries may change it when they share one of these groups.",
+      "groupsSaved": "Groups saved",
+      "groupsFailed": "Could not save the groups"
     },
     "history": {
       "title": "Version history",
@@ -231,7 +241,8 @@
       },
       "emptied": "Deleted {count} item forever | Deleted {count} items forever",
       "emptiedKept": "Deleted {count} item forever; {kept} stay (still used, or more than one go) | Deleted {count} items forever; {kept} stay (still used, or more than one go)",
-      "emptyFailed": "Could not empty the trash"
+      "emptyFailed": "Could not empty the trash",
+      "limited": "Not yours to restore or delete"
     }
   }
 }

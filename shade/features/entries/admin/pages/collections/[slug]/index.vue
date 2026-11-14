@@ -10,7 +10,9 @@ import { fieldType, toCents } from '../../../../../../fields'
  * - GET /api/collections/:slug with search (full-text, decision 0005 point 12), status, `where` built from the filterable list
  *   columns (select → dropdown, toggle → yes/no), sort by clicking a column header, pagination.
  * - Cells formatted per field kind (select labels, dates, toggles, links, relations by id count).
- * - Bulk publish / unpublish / delete, each respecting can().
+ * - Bulk publish / unpublish / delete, each respecting can(); each item is checked by the API, and those refused are
+ *   counted in one message.
+ * - An entry the member's role may view but not change (its entry limit, decision 0006 point 17) shows a lock.
  */
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -31,6 +33,7 @@ useSeoMeta({ title: () => collection.value?.labels.plural ?? t('entries.list.fal
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
+const UIcon = resolveComponent('UIcon')
 const RelativeTime = resolveComponent('RelativeTime')
 
 const statusLabel = (status: Entry['meta']['status']) => status === 'published' ? t('entries.status.published') : t('entries.status.draft')
@@ -138,12 +141,18 @@ const columns = computed<TableColumn<Entry>[]>(() => [
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllPageRowsSelected(!!value),
       'aria-label': t('entries.list.selectAll')
     }),
-    cell: ({ row }) => h(UCheckbox, {
-      'modelValue': row.getIsSelected(),
-      'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
-      'aria-label': t('entries.list.selectRow'),
-      'onClick': (event: Event) => event.stopPropagation()
-    })
+    cell: ({ row }) => h('div', { class: 'flex items-center gap-1.5' }, [
+      h(UCheckbox, {
+        'modelValue': row.getIsSelected(),
+        'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
+        'aria-label': t('entries.list.selectRow'),
+        'onClick': (event: Event) => event.stopPropagation()
+      }),
+      // Viewed, not changed: the role's entry limit leaves it out (decision 0006 point 17).
+      row.original.meta.limited
+        ? h(UIcon, { 'name': 'i-lucide-lock', 'class': 'size-4 text-dimmed', 'role': 'img', 'aria-label': t('entries.list.limited'), 'title': t('entries.list.limited'), 'data-testid': 'entry-limited' })
+        : null
+    ])
   },
   ...listColumns.value.map((name): TableColumn<Entry> => {
     if (name === 'status') {
@@ -205,16 +214,24 @@ const bulkDone = (kind: BulkKind, count: number) => {
   return kind === 'publish' ? t('entries.list.bulk.publish.done', params) : kind === 'unpublish' ? t('entries.list.bulk.unpublish.done', params) : t('entries.list.bulk.delete.done', params)
 }
 
-/** Runs `action` on each item; with `undo`, the toast of what was done has Undo, which runs it on those. */
+/**
+ * Runs `action` on each item, each checked by the API on its own; those refused are counted in one message, with the
+ * first reason. With `undo`, the toast of what was done has Undo, which runs it on those.
+ */
 async function bulk(kind: BulkKind, items: Entry[], action: (entry: Entry) => Promise<unknown>, undo?: (entry: Entry) => Promise<unknown>) {
   const done: Entry[] = []
+  const refused: unknown[] = []
   for (const item of items) {
     try {
       await action(item)
       done.push(item)
     } catch (error) {
-      toast.add({ title: bulkFailed(kind), description: apiErrorMessage(error), color: 'error' })
+      refused.push(error)
     }
+  }
+  if (refused.length) {
+    const count = t('entries.list.bulk.refused', { count: refused.length }, refused.length)
+    toast.add({ title: bulkFailed(kind), description: `${count}: ${apiErrorMessage(refused[0])}`, color: 'error' })
   }
   if (done.length && undo) {
     undoToast(bulkDone(kind, done.length), async () => {

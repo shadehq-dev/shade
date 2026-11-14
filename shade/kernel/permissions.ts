@@ -262,6 +262,8 @@ export interface KeptCustomRole {
   manages?: string[]
   /** Its field rules (decision 0006 point 16), only when it has some. */
   fieldRules?: FieldRules
+  /** Its entry limits (decision 0006 point 17), only when it has some. */
+  entryLimits?: EntryLimits
 }
 
 /**
@@ -277,17 +279,32 @@ export type FieldRules = Record<string, Record<string, FieldRule>>
 
 const customFieldRules = new Map<string, FieldRules>()
 
+/**
+ * Which entries of a collection a team member may change (decision 0006 point 17): those sharing a group with them, or
+ * their own (`group`), or only those they created (`own`). Every entry is the default (`all`) and is never stored.
+ * It limits editing, deleting (the trash too) and publishing; viewing and creating stay as the collection allows.
+ */
+export type EntryLimit = 'group' | 'own'
+/** A custom role's entry limits: per collection slug, `group` or `own`; a collection not listed is unlimited. */
+export type EntryLimits = Record<string, EntryLimit>
+/** The verbs an entry limit holds to the member's entries: editing, deleting and publishing (unpublishing, scheduling). */
+export const LIMITED_VERBS: ReadonlySet<string> = new Set(['update', 'delete', 'publish'])
+
+const customEntryLimits = new Map<string, EntryLimits>()
+
 /** Replaces the custom roles. Actions that are not registered (a removed plugin) are simply never granted. */
-export function setCustomRoles(roles: readonly { key: string, name?: string, actions: readonly string[], plugin?: string | null, manages?: readonly string[], fieldRules?: FieldRules | null }[]): void {
+export function setCustomRoles(roles: readonly { key: string, name?: string, actions: readonly string[], plugin?: string | null, manages?: readonly string[], fieldRules?: FieldRules | null, entryLimits?: EntryLimits | null }[]): void {
   customGrants.clear()
   customNames.clear()
   customPlugins.clear()
   customFieldRules.clear()
+  customEntryLimits.clear()
   for (const role of roles) {
     customGrants.set(role.key, new Set(role.actions))
     customNames.set(role.key, role.name ?? role.key)
     if (role.plugin) customPlugins.set(role.key, { plugin: role.plugin, manages: [...role.manages ?? []] })
     if (role.fieldRules && Object.keys(role.fieldRules).length) customFieldRules.set(role.key, role.fieldRules)
+    if (role.entryLimits && Object.keys(role.entryLimits).length) customEntryLimits.set(role.key, role.entryLimits)
   }
 }
 
@@ -297,7 +314,8 @@ export function customRoleOf(key: string): KeptCustomRole | null {
   if (!actions) return null
   const plugin = customPlugins.get(key)
   const fieldRules = customFieldRules.get(key)
-  return { key, name: customNames.get(key) ?? key, actions: [...actions], ...(plugin ? { plugin: plugin.plugin, manages: [...plugin.manages] } : {}), ...(fieldRules ? { fieldRules } : {}) }
+  const entryLimits = customEntryLimits.get(key)
+  return { key, name: customNames.get(key) ?? key, actions: [...actions], ...(plugin ? { plugin: plugin.plugin, manages: [...plugin.manages] } : {}), ...(fieldRules ? { fieldRules } : {}), ...(entryLimits ? { entryLimits } : {}) }
 }
 
 const NO_FIELD_RULES: Readonly<Record<string, FieldRule>> = Object.freeze({})
@@ -311,6 +329,44 @@ const NO_FIELD_RULES: Readonly<Record<string, FieldRule>> = Object.freeze({})
 export function fieldRulesOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, collection: string): Readonly<Record<string, FieldRule>> {
   if (!actor?.customRole || actor.role !== 'editor') return NO_FIELD_RULES
   return customFieldRules.get(actor.customRole)?.[collection] ?? NO_FIELD_RULES
+}
+
+/**
+ * How far the actor's changes to the entries of `collection` reach (decision 0006 point 17): `group`, `own`, or null
+ * for every entry. Only an editor with a custom role has a limit, and every token of theirs the same, since a token acts
+ * within its owner's role. Admins, editors with the defaults, AI team members, plugins, services and core's own work have
+ * none.
+ */
+export function entryLimitOf(actor: Pick<Actor, 'role' | 'customRole'> | null | undefined, collection: string): EntryLimit | null {
+  if (!actor?.customRole || actor.role !== 'editor') return null
+  return customEntryLimits.get(actor.customRole)?.[collection] ?? null
+}
+
+/** Who created an entry and the groups it belongs to: what an entry limit is checked against. */
+export interface EntryOwnership {
+  createdBy: string | null
+  groups: readonly string[]
+}
+
+/**
+ * Whether an entry is within a limit for the team member `memberId` in the groups `memberGroups`: every entry without a
+ * limit; with `own`, those they created; with `group`, those sharing at least one group with them, and their own.
+ */
+export function withinEntryLimit(limit: EntryLimit | null, memberId: string, entry: EntryOwnership, memberGroups: readonly string[]): boolean {
+  if (!limit) return true
+  if (entry.createdBy === memberId) return true
+  return limit === 'group' && entry.groups.some(group => memberGroups.includes(group))
+}
+
+/**
+ * `can` for one entry (decision 0006 point 17): the action, and for editing, deleting or publishing a collection's entry
+ * also the actor's entry limit on that collection, given the entry's creator and groups and the actor's own groups.
+ */
+export function canOnEntry(actor: Pick<Actor, 'id' | 'role' | 'readOnly' | 'build' | 'customRole' | 'grants' | 'plugin' | 'uses' | 'automation'> | null | undefined, action: Action, entry: EntryOwnership, actorGroups: readonly string[]): boolean {
+  if (!actor || !can(actor, action)) return false
+  const match = /^collections.([^.]+).([a-z]+)$/.exec(action)
+  if (!match || !LIMITED_VERBS.has(match[2]!)) return true
+  return withinEntryLimit(entryLimitOf(actor, match[1]!), actor.id, entry, actorGroups)
 }
 
 /** Each registered collection's top-level field names (`registerCollectionActions`), for checking field rules. */
@@ -331,6 +387,18 @@ export function fieldRuleProblem(rules: Readonly<FieldRules>): string | null {
     if (unknown.length) return `Not a field of ${collection}: ${unknown.join(', ')}`
     const title = collectionTitles.get(collection)
     if (title && fields[title] === 'hidden') return `"${title}" is the title field of ${collection}: it can be read only, not hidden`
+  }
+  return null
+}
+
+/** The registered collections that hold one entry (singletons): they have no entry limits. */
+const singletonCollections = new Set<string>()
+
+/** What is wrong with a custom role's entry limits, or null: each names a registered collection that is no singleton. */
+export function entryLimitProblem(limits: Readonly<EntryLimits>): string | null {
+  for (const collection of Object.keys(limits)) {
+    if (!collectionFields.has(collection)) return `"${collection}" is not a collection`
+    if (singletonCollections.has(collection)) return `"${collection}" is a single entry, which nobody owns: it has no limit`
   }
   return null
 }
@@ -438,7 +506,9 @@ export function resetPermissions(): void {
   customNames.clear()
   customPlugins.clear()
   customFieldRules.clear()
+  customEntryLimits.clear()
   collectionFields.clear()
+  singletonCollections.clear()
   collectionTitles.clear()
   pluginGrants.clear()
 }
@@ -449,13 +519,15 @@ export function resetPermissions(): void {
  * get nothing here — their access goes through the collection's `ai` option and MCP (read and drafts only).
  */
 export function registerCollectionActions(
-  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, linkable?: boolean, titleField?: string, fields?: readonly { name: string, kind: string }[] }[]
+  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, linkable?: boolean, singleton?: boolean, titleField?: string, fields?: readonly { name: string, kind: string }[] }[]
 ): void {
   // The site's pages (entries with an address of their own) are never a data token's (decision 0006).
   for (const collection of collections) {
     if (collection.linkable) pageCollections.add(collection.slug)
     else pageCollections.delete(collection.slug)
     collectionFields.set(collection.slug, (collection.fields ?? []).map(field => field.name))
+    if (collection.singleton) singletonCollections.add(collection.slug)
+    else singletonCollections.delete(collection.slug)
     const title = collection.titleField ?? collection.fields?.find(field => field.kind === 'text')?.name
     if (title) collectionTitles.set(collection.slug, title)
     else collectionTitles.delete(collection.slug)

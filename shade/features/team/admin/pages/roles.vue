@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldRules } from '../../../../kernel/permissions'
+import type { EntryLimits, FieldRules } from '../../../../kernel/permissions'
 import type { CustomRole } from '../../shared/roles'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -15,6 +15,9 @@ definePageMeta({ can: 'team.manage' })
  *
  * Field rules (decision 0006 point 16): each collection the role may read expands to its fields, each Edit, Read only
  * or Hidden. A plugin's role holds no collection's actions, so it has none.
+ *
+ * Entry limits (decision 0006 point 17): each collection whose entries the role may edit, delete or publish can be
+ * limited to the entries of the member's groups (and their own), or to their own.
  */
 const { t, te } = useI18n()
 const roleName = useRoleName()
@@ -29,7 +32,7 @@ const { data: assignable } = await useFetch<string[]>('/api/roles/actions', { de
 
 const editing = ref<CustomRole | null>(null)
 const open = ref(false)
-const state = reactive({ key: '', name: '', description: '', actions: [] as string[], fieldRules: {} as FieldRules })
+const state = reactive({ key: '', name: '', description: '', actions: [] as string[], fieldRules: {} as FieldRules, entryLimits: {} as EntryLimits })
 /** A plugin role's name and description as the dialog first showed them: unchanged, they are saved as the plugin's keys. */
 const shown = reactive({ name: '', description: '' })
 const keyTouched = ref(false)
@@ -39,7 +42,7 @@ const conflict = ref(false)
 function startNew() {
   conflict.value = false
   editing.value = null
-  Object.assign(state, { key: '', name: '', description: '', actions: [], fieldRules: {} })
+  Object.assign(state, { key: '', name: '', description: '', actions: [], fieldRules: {}, entryLimits: {} })
   keyTouched.value = false
   open.value = true
 }
@@ -48,7 +51,7 @@ function startEdit(role: CustomRole) {
   conflict.value = false
   editing.value = role
   Object.assign(shown, { name: text(role.name), description: text(role.description) })
-  Object.assign(state, { key: role.key, name: shown.name, description: shown.description, actions: [...role.actions], fieldRules: structuredClone(toRaw(role.fieldRules)) })
+  Object.assign(state, { key: role.key, name: shown.name, description: shown.description, actions: [...role.actions], fieldRules: structuredClone(toRaw(role.fieldRules)), entryLimits: { ...role.entryLimits } })
   open.value = true
 }
 
@@ -62,6 +65,13 @@ const { all: collections } = useCollections()
 const readable = computed(() => editing.value?.plugin ? [] : collections.filter(collection => state.actions.includes(`collections.${collection.slug}.read`)))
 /** The rules of the collections the role may read: those of a collection it no longer reads go with the save. */
 const keptRules = (): FieldRules => Object.fromEntries(Object.entries(state.fieldRules).filter(([slug]) => readable.value.some(collection => collection.slug === slug)))
+
+/** The collections whose entries may be limited: those (not singletons) whose entries the role may edit, delete or publish. */
+const changeable = computed(() => editing.value?.plugin
+  ? []
+  : collections.filter(collection => !collection.singleton && ['update', 'delete', 'publish'].some(verb => state.actions.includes(`collections.${collection.slug}.${verb}`))))
+/** The limits of the collections the role may still change: those of a collection it no longer changes go with the save. */
+const keptLimits = (): EntryLimits => Object.fromEntries(Object.entries(state.entryLimits).filter(([slug]) => changeable.value.some(collection => collection.slug === slug)))
 
 /** The names of the roles a plugin role's holders manage. */
 const managedNames = (role: CustomRole) => role.manages.map(key => roles.value.find(other => other.key === key)).filter(other => !!other).map(other => roleName(other!)).join(', ')
@@ -79,7 +89,7 @@ const { busy: saving, run: save } = useApiAction(async () => {
     name: plugin && state.name === shown.name ? editing.value!.name : state.name,
     description: plugin && state.description === shown.description ? editing.value!.description : state.description,
     actions: state.actions,
-    ...(plugin ? {} : { fieldRules: keptRules() })
+    ...(plugin ? {} : { fieldRules: keptRules(), entryLimits: keptLimits() })
   }
   if (editing.value) {
     try {
@@ -212,6 +222,15 @@ async function remove(role: CustomRole) {
                 {{ t('team.customRoles.fieldsIntro') }}
               </p>
               <FieldRulesPicker v-model="state.fieldRules" :collections="readable" />
+            </div>
+            <div v-if="changeable.length" class="flex flex-col gap-3" data-testid="role-entries">
+              <p class="font-medium text-highlighted">
+                {{ t('team.customRoles.entries') }}
+              </p>
+              <p class="text-xs text-dimmed">
+                {{ t('team.customRoles.entriesIntro') }}
+              </p>
+              <EntryLimitsPicker v-model="state.entryLimits" :collections="changeable" />
             </div>
           </div>
         </template>

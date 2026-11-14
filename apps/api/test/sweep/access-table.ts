@@ -49,6 +49,7 @@ DELETE /api/releases/:id                                           401       401
 DELETE /api/releases/:id/items/:itemId                             401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/roles/:key                                             401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/team/:id                                               401       401  403    403    401  401   401  401       401         401 401       401        404
+DELETE /api/team/groups/:id                                        401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/tokens/:id                                             401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/trash                                                  401       401  200    200    401  401   401  401       401         401 401       200        200
 DELETE /api/trash/entries/:slug/:id                                401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -78,6 +79,8 @@ GET /api/collections/:slug                                         401       401
 GET /api/collections/:slug#pages                                   401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/collections/:slug/:id                                     401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
+GET /api/collections/:slug/:id/groups                              401       401  403    403    401  401   401  401       401         401 401       401        404
+GET /api/collections/:slug/:id/groups#pages                        401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/:id/presence                            401       401  404    404    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/:id/presence#pages                      401       401  404    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/:id/versions                            401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -172,6 +175,7 @@ GET /api/settings/features                                         401       401
 GET /api/settings/public                                           401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/settings/usage                                            401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/team                                                      401       401  403    403    401  401   401  401       401         401 401       401        200
+GET /api/team/groups                                               401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/team/roles                                                401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/tokens                                                    401       401  403    403    401  401   401  401       401         401 401       401        200
 GET /api/tokens/:id/requests                                       401       401  403    403    401  401   401  401       401         401 401       401        404
@@ -219,6 +223,7 @@ PATCH /api/media/:id                                               401       401
 PATCH /api/retention                                               401       401  403    403    401  401   401  401       401         401 401       403        200
 PATCH /api/settings                                                401       401  403    403    401  401   401  401       401         401 401       403        200
 PATCH /api/team/:id                                                401       401  403    403    401  401   401  401       401         401 401       401        404
+PATCH /api/team/groups/:id                                         401       401  403    403    401  401   401  401       401         401 401       401        404
 PATCH /api/users/:id                                               401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/account/email                                            401       401  422    422    401  401   401  401       401         401 401       401        422
 POST /api/account/password                                         401       401  422    422    401  401   401  401       401         401 401       401        422
@@ -330,6 +335,7 @@ POST /api/settings/features/:name/resume                            401       40
 POST /api/team                                                     401       401  403    403    401  401   401  401       401         401 401       401        201
 POST /api/team/:id/invite                                          401       401  403    403    401  401   401  401       401         401 401       401        404
 POST /api/team/:id/reset-two-factor                                401       401  403    403    401  401   401  401       401         401 401       401        404
+POST /api/team/groups                                              401       401  403    403    401  401   401  401       401         401 401       401        201
 POST /api/tokens                                                   401       401  403    403    401  401   401  401       401         401 401       401        201
 POST /api/trash/entries/:slug/:id/restore                          401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/trash/media/:id/restore                                  401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -364,6 +370,8 @@ PUT /api/account/locale                                            401       401
 PUT /api/account/profile                                           401       401  200    200    401  401   401  401       401         401 401       401        200
 PUT /api/collections/:slug/:id                                     401       401  404    403    401  401   401  401       401         401 401       404        404
 PUT /api/collections/:slug/:id#pages                               401       401  404    403    401  401   401  401       401         401 401       403        404
+PUT /api/collections/:slug/:id/groups                              401       401  403    403    401  401   401  401       401         401 401       401        404
+PUT /api/collections/:slug/:id/groups#pages                        401       401  403    403    401  401   401  401       401         401 401       401        404
 PUT /api/dashboard/layout                                          401       401  200    200    401  401   401  401       401         401 401       403        200
 PUT /api/email/settings                                            401       401  403    403    401  401   401  401       401         401 401       401        200
 PUT /api/email/templates/:id/:language                             401       401  403    403    401  401   401  401       401         401 401       401        404

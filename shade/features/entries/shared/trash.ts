@@ -29,6 +29,11 @@ export interface TrashItem {
   deletedBy: string | null
   /** When retention deletes it forever. */
   purgeAt: string
+  /**
+   * Set on an entry the reader's custom role may not restore or delete forever: its limit on the collection reaches only
+   * their own or their groups' entries (decision 0006 point 17).
+   */
+  limited?: true
 }
 
 /** What emptying the trash did: how many went, and how many stay (still used, or more than one request takes). */

@@ -26,7 +26,12 @@ export const EntryMeta = z.object({
   /** Set when the entry was read in a language other than the default (decision 0005). */
   locale: z.string().optional(),
   /** With `locale`: paths of text that is not translated yet and shows the default language. */
-  missing: z.array(z.string()).optional()
+  missing: z.array(z.string()).optional(),
+  /**
+   * Set when the reader's custom role limits their changes to this collection's entries to their own or their groups'
+   * (decision 0006 point 17) and this entry is not one of them: they may view it, not edit, delete or publish it.
+   */
+  limited: z.literal(true).optional()
 })
 export type EntryMeta = z.infer<typeof EntryMeta>
 
@@ -37,6 +42,9 @@ export interface Entry<T = Record<string, unknown>> {
   data: T
   meta: EntryMeta
 }
+
+/** The groups an admin gives an entry (decision 0006 point 17): every one it belongs to after the change. */
+export const EntryGroupsInput = z.object({ groups: z.array(Id).max(100) })
 
 export const EntryVersionSummary = z.object({
   id: Id,

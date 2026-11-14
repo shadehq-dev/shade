@@ -307,6 +307,14 @@
         "edit": "Edit",
         "read": "Read only",
         "hidden": "Hidden"
+      },
+      "entries": "Which entries",
+      "entriesIntro": "Per collection, editing, deleting and publishing can be limited to the entries of the team member’s groups (and their own), or to only their own. They still see every entry the role may read.",
+      "entriesOf": "{collection}",
+      "limit": {
+        "all": "All entries",
+        "group": "Their group’s entries",
+        "own": "Only their own"
       }
     },
     "errors": {
@@ -348,7 +356,27 @@
       "invitationNotSent": "The invitation could not be sent: try again in a moment",
       "requiredActions": "The plugin’s role always holds these: {actions}",
       "pluginRoleInstalled": "This role belongs to the {plugin} plugin: it goes when the plugin is removed",
-      "needsRole": "Give this team member a role to reactivate them: their plugin role is gone"
+      "needsRole": "Give this team member a role to reactivate them: their plugin role is gone",
+      "groupNotFound": "Group not found",
+      "groupTaken": "A group \"{name}\" already exists"
+    },
+    "groups": {
+      "tab": "Groups",
+      "intro": "Groups bring team members together, for example by department. A member can be in several. A new entry belongs to its creator’s groups, and a custom role can limit its editors to their groups’ entries.",
+      "none": "No groups yet.",
+      "new": "New group",
+      "editTitle": "Edit {name}",
+      "name": "Name",
+      "members": "Team members",
+      "membersHelp": "Entries they create from now on belong to this group too.",
+      "noMembers": "No team members yet",
+      "unknownMember": "A former team member",
+      "saved": "{name} is saved",
+      "saveFailed": "Could not save the group",
+      "deleteTitle": "Delete {name}?",
+      "deleteDescription": "Its team members leave it, and every entry stops belonging to it.",
+      "deleteFailed": "Could not delete the group",
+      "deleted": "{name} deleted"
     }
   }
 }

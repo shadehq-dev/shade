@@ -421,6 +421,47 @@ What changed against the old records:
       field the member doesn't see; the docs advise against it.
     - 16.5. **The admin.** The entry editor leaves hidden fields out and shows read-only ones disabled, with a note
       read with the field; the list has no column for a hidden field.
+17. **Team groups and entry limits of custom roles** (14 November 2026). Beside field rules (point 16), which limit
+    fields, a custom role may limit which entries its members change (Dimitri, 14 November 2026).
+    - 17.1. **Team groups.** Admins (`team.manage`) make groups on the Team screen's Groups tab and put team members in
+      them; a member may be in several. Tables `team_groups` (a unique name) and `team_group_members`, the team's
+      (`features/team/server/groups.ts`). Creating, renaming, changing members and deleting are audited (`groups.create`,
+      `groups.update` with the members added and removed, `groups.delete`). Deleting a group takes it off its members and
+      off every entry (the foreign keys cascade); a member who is deleted leaves their groups.
+    - 17.2. **An entry belongs to its creator's groups** as they are when it is made, copied in the create's
+      transaction; nothing is picked when creating. Entries live in a table per collection, a plugin's too, so their
+      groups are kept in one table of core's, `entry_groups (collection, entry_id, group_id)`, like the trash
+      (`entry_trash`), without a foreign key to the entry; deleting an entry forever forgets its groups, and a plugin's
+      are backed up and forgotten with its collections. The creator is the team member behind the actor: a person, or
+      the owner of the token that made it (an automation or a data token acts as its owner, so `createdBy` is theirs
+      too). Core's own work, a plugin acting as itself and a service have no team member, so their entries start in no
+      group. Singletons have no groups: nobody owns their one entry. Admins change an entry's groups in the entry editor
+      (`GET`/`PUT /api/collections/:slug/:id/groups`, session only), audited as `collections.<slug>.groups`.
+    - 17.3. **The limit.** Per collection the role may edit, delete or publish (not singletons), one setting for all
+      three: **All entries** (the default, never stored, so nothing changes until it is set), **Their group's entries**
+      (`group`: an entry sharing at least one group with the member, and the entries they created) or **Only their own**
+      (`own`: `createdBy` is the member). One setting rather than one per action: an editor who may publish only some
+      entries but edit all of them is what reviews already give (a role without publish). Stored with the role,
+      `custom_roles.entry_limits` (migration `0057_team_groups_and_entry_limits`), checked like field rules (a collection
+      that does not exist, a singleton, or any limit on a plugin's role is refused) and announced to every container as
+      custom roles are (point 11). `canOnEntry` (`kernel/permissions.ts`) is `can` with the condition.
+    - 17.4. **Enforced in core's services.** Saving (every language), restoring a version (and so reverting an AI
+      change), publishing and its prechecks, unpublishing, deleting (to the trash), restoring from the trash and deleting
+      forever each check the limit after their own permission check, on the entry's row as they lock it
+      (`assertWithinLimit`, `features/entries/server/entry-groups.ts`); so do scheduling and canceling a schedule (a
+      schedule's publish runs as its maker, checked again), submitting for review (`update`), approving, sending back
+      and a reviewer's withdrawing (`publish`), and a release's publish of each item. Refused with FORBIDDEN
+      `entries.errors.onlyOwn` or `entries.errors.onlyGroup`, naming the collection's entries. Emptying the trash keeps
+      what the member may not delete. Viewing stays as the collection allows: lists, entries, versions and the trash
+      show these entries, marked (`meta.limited`, a trash item's `limited`). Creating is unaffected.
+    - 17.5. **Who it applies to.** An editor with the custom role and every token of theirs (automation and data
+      tokens follow their limits, as with field rules). Admins, editors with the defaults and AI accounts are unaffected;
+      plugin roles hold no collection actions, so they have none; plugins acting as themselves, services and core's own
+      work have no custom role.
+    - 17.6. **The admin.** The role dialog's "Which entries" section, per collection; the entry list shows a lock on an
+      entry the member may only view, and the entry editor says so and offers nothing that changes it; the Trash screen
+      marks such entries with their actions off. Bulk publish, unpublish and delete send each item on its own, so each is
+      checked, and those refused are counted in one message with the first reason.
 
 ### The numbers
 
@@ -586,6 +627,9 @@ used).
 | A plugin role's holder managing anyone outside its `manages`, giving a core role, an admin's role or another plugin's, or making an admin (point 15) | Core's team services check the member's role and the role given against the caller's role's `manages` | `shade/test/features/team/server/team.plugin-roles.test.ts`: "refuses giving a role outside the list: core's roles, an admin's role, another plugin's, none", "refuses touching a member outside the list, whatever the request", "lists only the members of the roles it manages"; `e2e/tests/plugin-roles.spec.ts`: "a lead sees only the members of the roles it manages on the Team screen, and invites one" |
 | An update undoing an admin's choices, or a removed plugin's members keeping access (point 15) | Updates only add; removal deactivates the members | `roles.test.ts`: "on an update adds what the plugin newly declares, and never puts back what an admin took off", "removing the plugin takes its roles away and deactivates their members, who keep their history" |
 | A team member reading, searching or changing a field their custom role hides or makes read only, through the admin, the API, a token, a related entry, a version, a comparison or a restore (point 16) | The entry services apply the role's field rules on every read and write; the Roles service keeps rules to real fields and away from plugin roles | `shade/test/features/entries/server/field-rules.test.ts`: "leaves hidden fields out of what the admin reads: lists, entries, versions and what changed", "refuses filtering, sorting and searching on a hidden field", "leaves hidden fields out of related entries read with depth", "keeps read-only and hidden fields as stored on a save, and refuses one sent changed, naming it", "gives read-only and hidden fields their defaults on a create", "guards another language's text the same way", "restores a version without touching the fields the member may not change", "holds for a token of the member: a data token keeps its grants, within its owner's field rules"; `shade/test/features/search/server/search.test.ts`: "never finds an entry by a field the team member's role hides (decision 0006 point 16)"; `shade/test/kernel/permissions.test.ts`: "apply to an editor with the role and to every token of theirs, and to nobody else"; `permissions.test.ts`: "never hide a collection's title field: it shows in pickers, the trash and the audit log, so it may only be read only"; `roles.test.ts`: "keeps field rules per collection, which reach the permission check, the session and the audit (decision 0006 point 16)"; `e2e/tests/field-rules.spec.ts`: "a custom role hides one field and makes another read only" |
+| A team member editing, deleting, publishing or restoring an entry outside their custom role's entry limit, through the admin, the API, a token, a version restore, the trash, a schedule, a review or a bulk action (point 17) | The entry services check the limit on the entry's locked row after their own permission check; publishing's schedules and reviews check it before they act; each item of a bulk action is a request of its own | `shade/test/features/entries/server/entry-limits.test.ts`: "limited to their own entries, lets a member change those, and view but not change the others", "limited to their group's entries, lets a member change those and their own, never another group's", "holds for restoring a version and deleting forever", "checks each item of a bulk action, so a mix of entries is partly done and the refused ones are reported", "holds for a member's tokens: automation and data tokens follow their limits", "holds for schedules and reviews: scheduling, approving and sending back count as publishing"; `shade/test/kernel/permissions.test.ts`: "limit editing, deleting and publishing to their own entries, or their groups' (and their own), never viewing or creating", "apply to an editor with the role and every token of theirs, and to nobody else"; `e2e/tests/entry-limits.spec.ts`: "a custom role limited to the group's entries: another group views, the same group edits" |
+| A member putting an entry in their group to reach it, or joining a group (point 17) | Only admins (`team.manage`) change groups and an entry's groups, on session-only routes; an entry takes its creator's groups once, when it is made | `shade/test/features/team/server/groups.test.ts`: "is for admins only: editors, custom roles and nobody signed in are refused"; `entry-limits.test.ts`: "lets admins change an entry's groups, audited, which moves it in or out of a member's reach", "copies the creator's groups onto a new entry, for a person and their tokens, never for core, plugins or services"; `apps/api/test/sweep/access-table.ts`: the `/api/team/groups` and `/api/collections/:slug/:id/groups` lines |
+| A deleted group still opening entries to its former members (point 17) | Deleting a group cascades to `entry_groups` and `team_group_members` | `entry-limits.test.ts`: "takes a deleted group off every entry, and a member then reaches only their own" |
 | A role taken away still working | Roles take effect on the next request | `roles.test.ts`: "changes take effect at once, and the role can be taken away"; `e2e/tests/roles.spec.ts`: "a custom role gives an editor exactly the chosen actions" |
 | An account given the `plugin` role to escape custom roles, or a person passing as a plugin | `TeamRole` refuses `plugin`; `TeamMemberName` refuses `plugin:` names | `permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0006)"; `team.test.ts`: "never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)" |
 | A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `team.test.ts`: "creates, limits by kind, expires and revokes API tokens" |
@@ -678,3 +722,5 @@ check it.
   review F2).
 - 13 November 2026: 0027 folded in (point 14); statuses and paths checked against the code.
 - 13 November 2026: plugin roles (point 15), approved by Dimitri; built with migration `0047_team_plugin_roles`.
+- 14 November 2026: team groups and entry limits of custom roles (point 17), as Dimitri chose; built with migration
+  `0057_team_groups_and_entry_limits`.

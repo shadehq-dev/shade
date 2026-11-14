@@ -22,22 +22,26 @@ const RelativeTime = resolveComponent('RelativeTime')
 
 /**
  * People who run the site (admins), people who edit content (editors) and AI accounts (MCP, no password) are
- * listed apart. The tab is kept in the URL (`?role=`).
+ * listed apart, and for admins the team's groups (decision 0006 point 17). The tab is kept in the URL (`?role=`).
  */
-const tabs = computed<{ label: string, value: TeamRole, icon: string, description: string, empty: string }[]>(() => [
+type Tab = TeamRole | 'groups'
+const tabs = computed<{ label: string, value: Tab, icon: string, description: string, empty: string }[]>(() => [
   { label: t('team.list.tabs.admin'), value: 'admin', icon: 'i-lucide-shield', description: t('team.list.descriptions.admin'), empty: t('team.list.empty.admin') },
   { label: t('team.list.tabs.editor'), value: 'editor', icon: 'i-lucide-pen-line', description: t('team.list.descriptions.editor'), empty: t('team.list.empty.editor') },
-  { label: t('team.list.tabs.ai'), value: 'ai', icon: 'i-lucide-bot', description: t('team.list.descriptions.ai'), empty: t('team.list.empty.ai') }
+  { label: t('team.list.tabs.ai'), value: 'ai', icon: 'i-lucide-bot', description: t('team.list.descriptions.ai'), empty: t('team.list.empty.ai') },
+  ...(admin ? [{ label: t('team.groups.tab'), value: 'groups' as const, icon: 'i-lucide-users-round', description: t('team.groups.intro'), empty: t('team.groups.none') }] : [])
 ])
 
 const route = useRoute()
 const router = useRouter()
-const role = computed<TeamRole>({
+const tab = computed<Tab>({
   // The members a plugin role manages are editors: no tabs for them.
-  get: () => (managed ? 'editor' : tabs.value.find(tab => tab.value === route.query.role)?.value ?? 'admin'),
+  get: () => (managed ? 'editor' : tabs.value.find(item => item.value === route.query.role)?.value ?? 'admin'),
   set: value => void router.replace({ query: { ...route.query, role: value } })
 })
-const activeTab = computed(() => tabs.value.find(tab => tab.value === role.value)!)
+const activeTab = computed(() => tabs.value.find(item => item.value === tab.value)!)
+/** The members' role the list shows: on the Groups tab, none is shown (the editors stand in for the query). */
+const role = computed<TeamRole>(() => tab.value === 'groups' ? 'editor' : tab.value)
 
 const search = ref('')
 const page = ref(1)
@@ -238,7 +242,7 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
         </template>
         <template #right>
           <UButton
-            v-if="manage"
+            v-if="manage && tab !== 'groups'"
             :label="role === 'ai' ? t('team.list.newAiAccount') : t('team.list.newTeamMember')"
             icon="i-lucide-plus"
             @click="openCreate"
@@ -250,13 +254,14 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
     <template #body>
       <UTabs
         v-if="!managed"
-        v-model="role"
+        v-model="tab"
         :items="tabs"
         :content="false"
         variant="link"
         class="w-full"
       />
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <TeamGroups v-if="tab === 'groups'" />
+      <div v-else class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm text-muted">
           {{ managed ? t('team.list.managedIntro') : activeTab.description }}
         </p>
@@ -269,56 +274,58 @@ const columns = computed<TableColumn<TeamMember>[]>(() => [
         />
       </div>
 
-      <ListError v-if="error" :error="error" @retry="refresh()" />
-      <!-- Rows keyed by the member, not their place: a row's open Actions menu stays with that member when the list
-           refreshes (a search, a change), instead of closing or acting on whoever moved into that place. -->
-      <UTable
-        v-else
-        :data="data.items"
-        :columns="columns"
-        :loading="status === 'pending'"
-        :get-row-id="(member: TeamMember) => member.id"
-        class="shrink-0"
-      >
-        <template #loading>
-          <ListLoading />
-        </template>
-        <template #empty>
-          <ListEmpty icon="i-lucide-users" :title="search ? t('common.list.noMatches', { query: search }) : activeTab.empty" :description="search ? undefined : activeTab.description">
-            <UButton
-              v-if="search"
-              :label="t('common.list.clearSearch')"
-              color="neutral"
-              variant="outline"
-              @click="search = ''"
-            />
-            <UButton
-              v-else-if="manage"
-              :label="role === 'ai' ? t('team.list.newAiAccount') : t('team.list.newTeamMember')"
-              icon="i-lucide-plus"
-              @click="openCreate"
-            />
-          </ListEmpty>
-        </template>
-      </UTable>
+      <template v-if="tab !== 'groups'">
+        <ListError v-if="error" :error="error" @retry="refresh()" />
+        <!-- Rows keyed by the member, not their place: a row's open Actions menu stays with that member when the list
+             refreshes (a search, a change), instead of closing or acting on whoever moved into that place. -->
+        <UTable
+          v-else
+          :data="data.items"
+          :columns="columns"
+          :loading="status === 'pending'"
+          :get-row-id="(member: TeamMember) => member.id"
+          class="shrink-0"
+        >
+          <template #loading>
+            <ListLoading />
+          </template>
+          <template #empty>
+            <ListEmpty icon="i-lucide-users" :title="search ? t('common.list.noMatches', { query: search }) : activeTab.empty" :description="search ? undefined : activeTab.description">
+              <UButton
+                v-if="search"
+                :label="t('common.list.clearSearch')"
+                color="neutral"
+                variant="outline"
+                @click="search = ''"
+              />
+              <UButton
+                v-else-if="manage"
+                :label="role === 'ai' ? t('team.list.newAiAccount') : t('team.list.newTeamMember')"
+                icon="i-lucide-plus"
+                @click="openCreate"
+              />
+            </ListEmpty>
+          </template>
+        </UTable>
 
-      <TeamMemberFormModal
-        v-model:open="formOpen"
-        :user="selected"
-        :default-role="role"
-        :self="!!selected && selected.id === me?.id"
-        :managed="managed"
-        :reactivate="reactivating"
-        @saved="() => refresh()"
-        @stale="reloadSelected"
-      />
-      <TeamMemberPasswordModal
-        v-model:open="passwordOpen"
-        :user="selected"
-        @saved="toast.add({ title: t('team.list.passwordSet', { name: selected?.name }), color: 'success' })"
-      />
+        <TeamMemberFormModal
+          v-model:open="formOpen"
+          :user="selected"
+          :default-role="role"
+          :self="!!selected && selected.id === me?.id"
+          :managed="managed"
+          :reactivate="reactivating"
+          @saved="() => refresh()"
+          @stale="reloadSelected"
+        />
+        <TeamMemberPasswordModal
+          v-model:open="passwordOpen"
+          :user="selected"
+          @saved="toast.add({ title: t('team.list.passwordSet', { name: selected?.name }), color: 'success' })"
+        />
 
-      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
+        <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
+      </template>
     </template>
   </UDashboardPanel>
 </template>

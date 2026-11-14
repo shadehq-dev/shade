@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
-import { isAdminOnly, type FieldRules } from '../../../kernel/permissions.ts'
+import { isAdminOnly, type EntryLimits, type FieldRules } from '../../../kernel/permissions.ts'
 import { RoleKey } from './auth.ts'
 
 /* Custom roles (decision 0006): a named set of actions, for editors. */
@@ -12,6 +12,9 @@ export function isAssignable(action: string): boolean {
 
 /** A role's field rules as a form sends them: `edit` is accepted and dropped. */
 export const FieldRulesInput = z.record(z.string().max(100), z.record(z.string().max(100), z.enum(['edit', 'read', 'hidden'])))
+
+/** A role's entry limits as a form sends them: `all` is accepted and dropped. */
+export const EntryLimitsInput = z.record(z.string().max(100), z.enum(['all', 'group', 'own']))
 
 export interface CustomRole {
   key: string
@@ -33,6 +36,12 @@ export interface CustomRole {
    * plugin's role, which holds no collection's actions.
    */
   fieldRules: FieldRules
+  /**
+   * Its entry limits (decision 0006 point 17): per collection slug, whether its members edit, delete and publish only
+   * the entries of their groups and their own (`group`) or only their own (`own`); a collection not listed is
+   * unlimited. Always empty for a plugin's role.
+   */
+  entryLimits: EntryLimits
   /** How many users have it. */
   users: number
   updatedAt: string
@@ -47,7 +56,12 @@ export const CreateCustomRoleInput = z.object({
    * Field rules (decision 0006 point 16): per collection slug, per top-level field, `edit` (the collection's own
    * permission, never stored), `read` or `hidden`. Left out on an update: the rules stay as they are.
    */
-  fieldRules: FieldRulesInput.optional()
+  fieldRules: FieldRulesInput.optional(),
+  /**
+   * Entry limits (decision 0006 point 17): per collection slug, `all` (never stored), `group` or `own`. Left out on an
+   * update: the limits stay as they are.
+   */
+  entryLimits: EntryLimitsInput.optional()
 })
 export type CreateCustomRoleInput = z.infer<typeof CreateCustomRoleInput>
 

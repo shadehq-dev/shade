@@ -79,11 +79,12 @@ async function emptyTrash() {
   await refresh()
 }
 
+/** An entry outside the member's entry limit (decision 0006 point 17) is listed, its actions off. */
 function rowActions(item: TrashItem): DropdownMenuItem[] {
   return [
-    { label: t('entries.trash.actions.restore'), icon: 'i-lucide-undo-2', onSelect: () => void restore(item) },
+    { label: t('entries.trash.actions.restore'), icon: 'i-lucide-undo-2', disabled: !!item.limited, onSelect: () => void restore(item) },
     { type: 'separator' },
-    { label: t('entries.trash.actions.purge'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => void purge(item) }
+    { label: t('entries.trash.actions.purge'), icon: 'i-lucide-trash-2', color: 'error', disabled: !!item.limited, onSelect: () => void purge(item) }
   ]
 }
 
@@ -93,7 +94,8 @@ const columns = computed<TableColumn<TrashItem>[]>(() => [
     header: t('entries.trash.columns.item'),
     cell: ({ row }) => h('div', { class: 'flex flex-col' }, [
       h('span', { class: 'font-medium text-highlighted' }, row.original.title || '—'),
-      h('span', { class: 'text-xs text-muted' }, row.original.collectionLabel ?? t('entries.trash.media'))
+      h('span', { class: 'text-xs text-muted' }, row.original.collectionLabel ?? t('entries.trash.media')),
+      row.original.limited ? h('span', { 'class': 'text-xs text-dimmed', 'data-testid': 'trash-limited' }, t('entries.trash.limited')) : null
     ])
   },
   { accessorKey: 'deletedBy', header: t('entries.trash.columns.deletedBy'), cell: ({ row }) => row.original.deletedBy ?? t('entries.trash.unknown') },
