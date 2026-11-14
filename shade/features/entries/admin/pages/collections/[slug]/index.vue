@@ -14,6 +14,8 @@ import { fieldType, toCents } from '../../../../../../fields'
  *   counted in one message.
  * - An entry the member's role may view but not change (its entry limit, decision 0006 point 17) shows a lock.
  * - Import (decision 0005 point 15): a CSV or JSON file checked row by row, then saved as drafts (EntryImportModal).
+ * - Each of the site's other languages with out-of-date text in an entry (decision 0005 point 7.1) is a badge in its first
+ *   column, opening the entry in that language.
  */
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -22,6 +24,7 @@ const can = useCan()
 const toast = useToast()
 const undoToast = useUndoToast()
 const confirm = useConfirm()
+const { languages, load: loadLanguages, nameOf } = useLanguages()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
 if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection'), fatal: true })
@@ -36,6 +39,22 @@ const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
 const UIcon = resolveComponent('UIcon')
 const RelativeTime = resolveComponent('RelativeTime')
+const NuxtLink = resolveComponent('NuxtLink')
+
+// Languages are optional here: without them no entry has out-of-date text to show.
+await loadLanguages().catch(() => null)
+/** The badges of the languages with out-of-date text in an entry, each opening it in that language. */
+function outdatedBadges(entry: Entry) {
+  const codes = (entry.meta.outdatedLanguages ?? []).filter(code => languages.value?.others.some(other => other.code === code))
+  return codes.map(code => h(NuxtLink, {
+    'to': `/collections/${slug.value}/${entry.id}?language=${code}`,
+    'aria-label': t('entries.list.outdated', { language: nameOf(code) }),
+    'title': t('entries.list.outdated', { language: nameOf(code) }),
+    'data-testid': 'entry-outdated-language',
+    // The row's click opens the entry in the default language; this opens it in this one.
+    'onClick': (event: Event) => event.stopPropagation()
+  }, () => h(UBadge, { variant: 'subtle', color: 'warning', icon: 'i-lucide-clock-alert', class: 'uppercase' }, () => code)))
+}
 
 const statusLabel = (status: Entry['meta']['status']) => status === 'published' ? t('entries.status.published') : t('entries.status.draft')
 
@@ -137,6 +156,19 @@ const sortHeader = (label: string, key: string) => () => h(UButton, {
   onClick: () => toggleSort(key)
 })
 
+/** The first list column also shows the languages with out-of-date text (decision 0005 point 7.1). */
+function withOutdated(index: number, column: TableColumn<Entry>): TableColumn<Entry> {
+  if (index > 0 || !('cell' in column) || typeof column.cell !== 'function') return column
+  const cell = column.cell
+  return {
+    ...column,
+    cell: (context) => {
+      const badges = outdatedBadges(context.row.original)
+      return badges.length ? h('div', { class: 'flex flex-wrap items-center gap-1.5' }, [cell(context), ...badges]) : cell(context)
+    }
+  }
+}
+
 const columns = computed<TableColumn<Entry>[]>(() => [
   {
     id: 'select',
@@ -195,7 +227,7 @@ const columns = computed<TableColumn<Entry>[]>(() => [
           : text
       }
     }
-  })
+  }).map((column, index) => withOutdated(index, column))
 ])
 
 // ─── bulk actions ────────────────────────────────────────────────────────────────────────────────

@@ -30,6 +30,7 @@ import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData
 import { listVersions, readVersion, readVersionIn } from './versions.ts'
 import { populate } from './published.ts'
 import { trash } from './trash.ts'
+import { outdatedIn, outdatedLanguages, trackOutdated } from './translation-state.ts'
 import { assertWithinLimit, copyCreatorGroups, markLimited } from './entry-groups.ts'
 import './events.ts'
 import './hooks.ts'
@@ -140,7 +141,7 @@ async function writeEntry(
   note: string | null,
   /** Replace every language's text with these (language saves, restores); otherwise it stays as it is. */
   translations?: Translations
-): Promise<{ key: Key, versionId: string | null }> {
+): Promise<{ key: Key, versionId: string | null, ids: ItemIds }> {
   const userId = userIdOf(ctx)
   const columns = toColumns(model.fields, data)
   const fresh = key === null || (model.singleton && !(await lockRow(tx, model, key)))
@@ -161,7 +162,7 @@ async function writeEntry(
   }
   const ids: ItemIds = await writeLists(tx, model.main, model.fields, key, data)
   if (translations) await writeTranslations(tx, model.main, model.fields, key, translations, ids)
-  if (!model.versions) return { key, versionId: null }
+  if (!model.versions) return { key, versionId: null, ids }
   const current = hasTranslatable(model.fields)
     ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0]!
     : {}
@@ -169,7 +170,16 @@ async function writeEntry(
   // What counts as an AI change is decided now, by who writes it, not later by the author's role (decision 0012 point 14).
   if (ctx.actor?.role === 'ai') await tx.insert(entryAiVersions).values({ collection: model.slug, versionId })
   await tx.update(model.main.table).set({ latestVersionId: versionId } as never).where(eq(idColumn(model), key))
-  return { key, versionId }
+  return { key, versionId, ids }
+}
+
+/**
+ * The entry read in another language (`readEntry` with a locale) with its out-of-date texts (decision 0005 point 7.1),
+ * leaving out the fields the actor's role hides.
+ */
+async function withOutdated<T extends Entry & { locale?: string }>(db: DbOrTx, model: Model, key: Key, entry: T, guard: FieldGuard): Promise<T & { outdated?: string[] }> {
+  if (!entry.locale) return entry
+  return { ...entry, outdated: await outdatedIn(db, model, key, entry.locale, entry.data, guard.hidden) }
 }
 
 /** Default data of a new entry (every field's default). */
@@ -225,6 +235,12 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
   ])
   // The entries the actor's role may view but not change are marked (decision 0006 point 17).
   const items = (await markLimited(ctx, ctx.db, model, await readEntries(ctx.db, model, rows))).map(entry => shown(guard, entry))
+  // The languages with out-of-date text, per entry (decision 0005 point 7.1).
+  const outdated = await outdatedLanguages(ctx.db, model, items.map(item => item.id), guard.hidden)
+  for (const item of items) {
+    const languages = outdated.get(item.id)
+    if (languages?.length) item.meta = { ...item.meta, outdatedLanguages: languages }
+  }
   await populate(ctx, visible.fields, items.map(item => item.data), parsed.depth, false)
   return { items, total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -237,10 +253,11 @@ export async function getEntry(ctx: ServiceContext, slug: string, id: string, op
 }
 
 async function readOne(ctx: ServiceContext, model: Model, id: string, options: { depth?: number, locale?: string } = {}): Promise<Entry> {
-  const found = await readEntry(ctx.db, model, keyOf(model, id), await languageOf(ctx.db, options.locale))
+  const key = keyOf(model, id)
+  const found = await readEntry(ctx.db, model, key, await languageOf(ctx.db, options.locale))
   if (!found) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
   const guard = fieldGuardOf(ctx, model)
-  const entry = shown(guard, (await markLimited(ctx, ctx.db, model, [found]))[0]!)
+  const entry = shown(guard, (await markLimited(ctx, ctx.db, model, [await withOutdated(ctx.db, model, key, found, guard)]))[0]!)
   await populate(ctx, visibleModel(guard, model).fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
   return withLanguageMeta(entry)
 }
@@ -259,7 +276,7 @@ async function readSingleton(ctx: ServiceContext, model: Model, options: { local
   if (!model.singleton) throw validation({ key: 'entries.errors.notSingleton', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} is not a single entry`)
   const guard = fieldGuardOf(ctx, model)
   const entry = await readEntry(ctx.db, model, SINGLETON_ID, await languageOf(ctx.db, options.locale))
-  if (entry) return withLanguageMeta(shown(guard, entry))
+  if (entry) return withLanguageMeta(shown(guard, await withOutdated(ctx.db, model, SINGLETON_ID, entry, guard)))
   const now = new Date()
   return shown(guard, toEntry(model, { id: SINGLETON_ID, status: 'draft', createdAt: now, updatedAt: now }, defaultData(model)))
 }
@@ -474,7 +491,8 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
       const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
       if (Object.keys(translation).length) next[locale] = translation
       try {
-        const { versionId } = await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
+        const { versionId, ids } = await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
+        await trackOutdated(tx, model, key, { data: data!, translations: translations! }, { data: data!, translations: next }, ids)
         await recordAudit(tx, ctx, {
           action: `collections.${model.slug}.update`,
           targetType: model.slug,
@@ -488,7 +506,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
       }
       changed = true
     }
-    return (await readEntry(tx, model, key, locale))!
+    return withOutdated(tx, model, key, (await readEntry(tx, model, key, locale))!, guard)
   })
   if (changed) await announce(ctx, 'entry.saved', { collection: model.slug, entry: withLanguageMeta(entry) })
   if (changed && hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry: withLanguageMeta(entry) })
@@ -520,9 +538,12 @@ async function saveData(
     // Saving and restoring a version are edits: within the actor's entry limit (decision 0006 point 17).
     if (row) await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'update')
     assertBase(model, row, base)
+    let before: Data | null = null
+    let currentText: Translations = {}
     if (row) {
       const [current] = await loadData(tx, model.main, model.fields, [row])
-      const currentText = translations || guard.locked.size ? (await loadTranslations(tx, model.main, model.fields, [row]))[0] ?? {} : {}
+      before = current!
+      currentText = hasTranslatable(model.fields) ? (await loadTranslations(tx, model.main, model.fields, [row]))[0] ?? {} : {}
       data = keptAs(guard, data, current!)
       if (translations) translations = keptTranslations(guard, translations, currentText)
       // Nothing to save when the data, and on a restore every language's text, are as they are now.
@@ -531,7 +552,9 @@ async function saveData(
     }
     await assertSaveChecks(ctx, tx, model, row ? key : null, data)
     await assertReferencesExist(tx, model, data)
-    const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
+    const { versionId, ids } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
+    // A changed default-language text leaves its translations out of date; a restored translation is as restored.
+    if (before) await trackOutdated(tx, model, key, { data: before, translations: currentText }, { data, translations: translations ?? currentText }, ids)
     changed = true
     await recordAudit(tx, ctx, {
       action: `collections.${model.slug}.${verb}`,

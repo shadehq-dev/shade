@@ -269,6 +269,9 @@
       "sameInEveryLanguage": "The same in every language. Change it in {language}.",
       "notTranslated": "Not translated yet: shows the {language} text",
       "readOnly": "Read only: your role can see this field but not change it",
+      "outdated": "Out of date",
+      "newSourceText": "New {language} text:",
+      "markDone": "Mark as done",
       "select": {
         "clear": "Clear the choice"
       },

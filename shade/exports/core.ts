@@ -145,6 +145,8 @@ export { emptyTrash, listTrash, purgeEntry, restoreEntry } from '../features/ent
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
 // Importing entries into one collection (decision 0005 point 15).
 export { checkEntryImport, entryImportProblemsCsv, getEntryImport, startEntryImport, type ImportUpload } from '../features/entries/server/import.ts'
+// Per-field translation state (decision 0005 point 7.1).
+export { markTranslationDone } from '../features/entries/server/translation-state.ts'
 export * from '../features/publishing/server/schedules.ts'
 export * from '../features/publishing/server/reviews.ts'
 export * from '../features/publishing/server/releases.ts'

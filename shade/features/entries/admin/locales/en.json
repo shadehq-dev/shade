@@ -45,6 +45,8 @@
       "linkGone": "The linked page no longer exists",
       "imageGone": "This image no longer exists in the media library",
       "whereJson": "`where` must be JSON like {'{'}\"field\":{'{'}\"eq\":\"value\"{'}'}{'}'}",
+      "notOtherLanguage": "Choose one of the site’s other languages",
+      "notTranslatable": "Not a translatable field of this {item}",
       "fieldReadOnly": "Your role may read this field, not change it",
       "fieldHidden": "Your role may not see or change this field",
       "uniqueInTrash": "A {item} in the trash already uses this {field}. Restore it or delete it forever first.",
@@ -114,7 +116,8 @@
         },
         "refused": "{count} item not changed | {count} items not changed"
       },
-      "limited": "View only"
+      "limited": "View only",
+      "outdated": "Out of date in {language}"
     },
     "presence": {
       "label": "Also open: {names}",
@@ -153,6 +156,10 @@
       "hiddenLanguage": "{language} (hidden)",
       "missingTitle": "All text is translated into {language} | 1 text is not translated into {language} yet | {count} texts are not translated into {language} yet",
       "missingDescription": "They show the {language} text on the site until you translate them.",
+      "outdatedTitle": "No text is out of date in {language} | 1 text is out of date in {language} | {count} texts are out of date in {language}",
+      "outdatedDescription": "The {language} text changed after it was translated. Update the translation, or mark it as done when it still fits.",
+      "markedDone": "Marked as done",
+      "markDoneFailed": "Could not mark it as done",
       "restoreUnsaved": "Your unsaved changes are replaced by the restored version. Save first to keep them in the history.",
       "restoreAnyway": "Restore anyway",
       "needsAttention": "{count} field needs attention | {count} fields need attention",

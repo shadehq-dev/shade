@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildEntrySchema, publishButtonOf, publishStateOf, toTranslation } from '../../../../shared'
+import { buildEntrySchema, plainText, publishButtonOf, publishStateOf, toTranslation } from '../../../../shared'
 import { hasTranslatable } from '../../../../../../fields'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Entry } from '../../../../shared/entries'
@@ -15,7 +15,9 @@ import type { ValidationIssue } from '../../../../../../kernel/common'
  *   or Published (nothing to publish); a publish or unpublish under way is `busy`, so a second click does nothing.
  * - Languages (decision 0005): with other site languages and translatable fields, a switch edits another language
  *   (`?language=en`). The entry loads with `?locale=en`; text that is not translated yet shows the default
- *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
+ *   language with a warning; a save sends only that language's text (`locale`), the rest is locked. Translated text
+ *   whose default-language text changed since is out of date (`meta.outdated`, decision 0005 point 7.1): it shows that
+ *   text and Mark as done; saving the field's translation changed clears it too.
  * - Who else has it open (decision 0010 point 24): their initials in the header, and a notice with Reload as soon as
  *   one of them saves (`useEntryPresence`), before a save of this editor would meet the conflict.
  * - Field rules of the member's custom role (decision 0006 point 16): hidden fields are not shown, read-only ones are
@@ -56,6 +58,8 @@ const historyOpen = ref(false)
 /** The entry as loaded (in the current language), and the text in it that is not translated yet. */
 const loaded = ref<Record<string, unknown>>({})
 const missing = ref<ReadonlySet<string>>(new Set())
+/** Translated text that is out of date (decision 0005 point 7.1). */
+const outdated = ref<ReadonlySet<string>>(new Set())
 const { others: present, savedBy: savedElsewhere, dismissSaved } = useEntryPresence(slug, computed(() => (isNew.value ? null : entry.value?.id ?? null)))
 
 // Languages are optional here: without them (or without translatable fields) the editor works in the default language.
@@ -77,8 +81,27 @@ const language = computed(() => {
 /** The default language's data while translating: fields translated line by line show it next to each line. */
 const defaults = ref<Record<string, unknown>>({})
 const translating = computed(() => language.value && languages.value
-  ? { language: nameOf(language.value), defaultLanguage: nameOf(languages.value.default), missing: missing.value, defaultAt: (path: string) => valueAt(defaults.value, path) }
+  ? {
+      language: nameOf(language.value),
+      defaultLanguage: nameOf(languages.value.default),
+      missing: missing.value,
+      defaultAt: (path: string) => valueAt(defaults.value, path),
+      outdated: outdated.value,
+      sourceTextAt: (path: string) => plainText(valueAt(defaults.value, path)),
+      markDone: verb('update') ? markDone : undefined
+    }
   : null)
+
+/** Marks an out-of-date translated field as done: its translation stays, and it is up to date again. */
+async function markDone(path: string) {
+  try {
+    const answer = await $fetch<{ outdated: string[] }>(`${entryPath.value}/translations/done`, { method: 'POST', body: { locale: language.value, path } })
+    outdated.value = new Set(answer.outdated)
+    toast.add({ title: t('entries.edit.markedDone'), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('entries.edit.markDoneFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
 
 async function switchLanguage(code: string) {
   const next = code === languages.value?.default ? undefined : code
@@ -133,6 +156,7 @@ function show(fetched: Entry) {
   data.value = structuredClone(fetched.data)
   loaded.value = structuredClone(fetched.data)
   missing.value = new Set(fetched.meta.missing ?? [])
+  outdated.value = new Set(fetched.meta.outdated ?? [])
   entry.value = fetched
   // What another member saved is in this one now, or this one was saved on top of it.
   dismissSaved()
@@ -583,6 +607,15 @@ watch([headerWidth, buttonsWidth, title], async () => {
             icon="i-lucide-languages"
             :title="t('entries.edit.missingTitle', { language: translating.language }, missing.size)"
             :description="t('entries.edit.missingDescription', { language: translating.defaultLanguage })"
+          />
+          <UAlert
+            v-if="translating && outdated.size"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-clock-alert"
+            :title="t('entries.edit.outdatedTitle', { language: translating.language }, outdated.size)"
+            :description="t('entries.edit.outdatedDescription', { language: translating.defaultLanguage })"
+            data-testid="entry-outdated"
           />
           <EntryForm
             v-if="collection"

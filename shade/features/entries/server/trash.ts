@@ -22,6 +22,7 @@ import { collectReferences, findReferrers, missingReferenceIssues } from './refs
 import { titleOf } from './title.ts'
 import { entryTrash } from './trash.sql.ts'
 import { assertWithinLimit, forgetEntryGroups, limitedIds } from './entry-groups.ts'
+import { forgetOutdated } from './translation-state.ts'
 
 /*
  * The trash (decision 0005 point 14). Deleting an entry moves it here: it is unpublished, and every read but the trash's
@@ -148,6 +149,7 @@ async function purgeIn(tx: DbOrTx, model: Model, key: Key): Promise<string> {
   }
   await tx.delete(model.main.table).where(eq(idColumn(model), key))
   await forgetEntryGroups(tx, model.slug, key)
+  await forgetOutdated(tx, model.slug, key)
   await tx.delete(entryTrash).where(and(eq(entryTrash.collection, model.slug), eq(entryTrash.entryId, trashed.entryId)))
   return trashed.title
 }

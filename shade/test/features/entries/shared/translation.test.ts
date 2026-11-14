@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDescriptor } from '../../../../fields/index.ts'
-import { toTranslation } from '../../../../features/entries/shared/translation.ts'
+import { plainText, toTranslation } from '../../../../features/entries/shared/translation.ts'
 
 const fields: FieldDescriptor[] = [
   { kind: 'text', name: 'title', label: 'Title' },
@@ -41,5 +41,20 @@ describe('toTranslation', () => {
   it('skips repeater items that were never saved', () => {
     const added = { ...loaded, faq: [...loaded.faq, { question: 'New' }] }
     expect(toTranslation(fields, added, loaded, missing).faq).toHaveLength(2)
+  })
+})
+
+describe('plainText', () => {
+  it('gives text as it is, and a rich text document with its blocks on lines of their own (decision 0005 point 7.1)', () => {
+    expect(plainText('Over ons')).toBe('Over ons')
+    expect(plainText(null)).toBe('')
+    expect(plainText({
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Wie wij zijn' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Een ' }, { type: 'text', marks: [{ type: 'bold' }], text: 'klein' }, { type: 'text', text: ' team.' }] },
+        { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Eén' }] }] }] }
+      ]
+    })).toBe(['Wie wij zijn', 'Een klein team.', 'Eén'].join('\n'))
   })
 })

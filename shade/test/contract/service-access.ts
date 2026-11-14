@@ -213,6 +213,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   listTeamGroups: checks(),
   listTeamMembers: checks(),
   listUserRoleOptions: checks(),
+  markTranslationDone: checks(FORMS, ID, { locale: 'en', path: 'title' }),
   listUserMemberships: checks(),
   listUsers: checks(),
   listWebhookDeliveries: checks(),

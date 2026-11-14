@@ -194,6 +194,7 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/team/groups': { body: { name: 'Swept' } },
   'PATCH /api/team/groups/:id': { body: { name: 'Swept' } },
   'PUT /api/collections/:slug/:id/groups': { body: { groups: [] } },
+  'POST /api/collections/:slug/:id/translations/done': { body: { locale: 'en', path: 'title' } },
   'POST /api/services': { body: { declaration: 'not a declaration' } },
   'POST /api/services/:name/approve': { body: { confirm: 'another-name', password: WRONG_PASSWORD, code: '123456' } },
   'GET /api/schedules': { query: { type: 'entry', collection: POSTS, id: ID } },
