@@ -96,6 +96,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/team/:id/reset-two-factor', team.resetTwoFactorFor)
     .get('/tokens', team.tokens)
     .get('/tokens/actions', team.automationActions)
+    .get('/tokens/:id/requests', team.tokenRequests)
     .post('/tokens', team.storeToken)
     .delete('/tokens/:id', team.revokeToken)
 

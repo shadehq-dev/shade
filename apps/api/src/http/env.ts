@@ -12,6 +12,8 @@ export interface AppEnv {
     /** Set by an auth middleware (`withSession`, `withToken`, `withAnonymous`) before the handler runs. */
     ctx: ServiceContext
     requestId: string
+    /** Set when an API token authenticated the request (`contextFromToken`): its call is recorded under it (`recordTokenRequests`). */
+    apiTokenId?: string
     /** Set by a plugin's cross-origin public route: other sites may load the answer (decision 0010). */
     crossOrigin?: boolean
     /**

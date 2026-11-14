@@ -365,6 +365,15 @@ export async function resolveApiToken(
   rawToken: string,
   requiredKind: ApiTokenKind
 ): Promise<Actor | null> {
+  return (await resolveApiTokenUse(ctx, rawToken, requiredKind))?.actor ?? null
+}
+
+/** `resolveApiToken`, with the token's id: the API records the call under it (its recent calls, `token-requests.ts`). */
+export async function resolveApiTokenUse(
+  ctx: ServiceContext,
+  rawToken: string,
+  requiredKind: ApiTokenKind
+): Promise<{ actor: Actor, tokenId: string } | null> {
   if (!rawToken.startsWith('shd_')) return null
   const [row] = await ctx.db
     .select({
@@ -394,16 +403,16 @@ export async function resolveApiToken(
       or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
     ))
   // A read token only reads, whatever its owner may do (see `can`).
-  if (row.kind === 'read') return { ...actorOf(row.user), readOnly: true }
+  if (row.kind === 'read') return { actor: { ...actorOf(row.user), readOnly: true }, tokenId: row.id }
   // A build token reads, and reports builds (`build.report`).
-  if (row.kind === 'build') return { ...actorOf(row.user), readOnly: true, build: true }
+  if (row.kind === 'build') return { actor: { ...actorOf(row.user), readOnly: true, build: true }, tokenId: row.id }
   // A data token only reaches its collections (decision 0006).
-  if (row.kind === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
+  if (row.kind === 'data') return { actor: { ...actorOf(row.user), grants: row.grants ?? {} }, tokenId: row.id }
   // A service's token acts as the service, with what its declaration uses (decision 0002 point 14).
-  if (row.kind === 'service') return serviceActor(row.name, row.actions ?? [])
+  if (row.kind === 'service') return { actor: serviceActor(row.name, row.actions ?? []), tokenId: row.id }
   // An automation token acts as its owner, with only its actions (decision 0006 point 12).
-  if (row.kind === 'automation') return { ...actorOf(row.user), automation: row.actions ?? [] }
-  return actorOf(row.user)
+  if (row.kind === 'automation') return { actor: { ...actorOf(row.user), automation: row.actions ?? [] }, tokenId: row.id }
+  return { actor: actorOf(row.user), tokenId: row.id }
 }
 
 /**

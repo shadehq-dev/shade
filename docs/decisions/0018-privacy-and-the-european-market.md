@@ -123,6 +123,7 @@ What changed against the old records:
    | Finished queued jobs (`queue-jobs`, [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8) | 7 | 1 | finishing |
    | Backups of uninstalled plugins (`plugin-backups`) | 90 | 7 | uninstalling |
    | Expired API tokens (`expired-tokens`) | 90 | 1 | expiry |
+   | API tokens' calls (`token-requests`, at most 10,000 per token; [0006](0006-accounts-roles-and-permissions.md) point 12) | 30 | 7 | the call |
    | Expired sessions, the team's and users' (`expired-sessions`, `expired-user-sessions`) | 1 | 1 | expiry |
    | Request protection (`request-protection`: idempotency keys) | 1, fixed | — | the window |
    | Appointments (plugin `appointments`) | 365 | 1 | the end of the appointment |
