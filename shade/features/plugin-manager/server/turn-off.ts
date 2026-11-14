@@ -12,7 +12,7 @@ import type { PluginGuard, ShadePlugin } from '../../../kernel/plugins/define.ts
 import { normalizeUuid, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
-import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
+import { composeEmail, isEmailConfigured, languageGroups, sendEmail } from '../../email/server/index.ts'
 import { uncheckedEntries, resolveModel } from '../../entries/server/index.ts'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins.ts'
 import { enabledDependents, pluginInfo, switchPlugin } from './plugins.ts'
@@ -138,29 +138,22 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
   return getPluginImpact(ctx, name)
 }
 
-const OFF_WORDS = {
-  nl: {
-    subject: (plugin: string) => `De plug-in ${plugin} is uitgezet`,
-    body: (who: string, plugin: string, choices: string[]) => [`${who} heeft de plug-in ${plugin} uitgezet.`, '', ...choices, '', 'De gegevens van de plug-in zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Plug-ins in je SHADE-beheer.'],
-    redirected: (count: number, to: string) => `${count} itempagina('s) verwijzen door naar ${to}.`
-  },
-  en: {
-    subject: (plugin: string) => `The ${plugin} plugin was switched off`,
-    body: (who: string, plugin: string, choices: string[]) => [`${who} switched off the ${plugin} plugin.`, '', ...choices, '', 'The plugin\'s data is kept. You can switch it on again, export or uninstall it on the Plugins page of your SHADE admin.'],
-    redirected: (count: number, to: string) => `${count} item page(s) redirect to ${to}.`
-  }
+/** The line about the item pages' redirect, in the email's language; the rest of the email's wording an admin may edit. */
+const REDIRECTED = {
+  nl: (count: number, to: string) => `${count} itempagina('s) verwijzen door naar ${to}.`,
+  en: (count: number, to: string) => `${count} item page(s) redirect to ${to}.`
 }
 
-/** Tells the other active admins that a plugin was switched off (decision 0007, step 6). Never throws. */
+/** Tells the other active admins that a plugin was switched off (decision 0007, step 6), in the wording an admin may edit (decision 0010 point 30). Never throws. */
 async function notifyAdmins(ctx: ServiceContext, name: string, done: { redirectItemsTo: string | null, redirected: number }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
     const admins = await activeAdmins(ctx.db)
     const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
     for (const { language, to } of await languageGroups(ctx.db, others)) {
-      const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en
-      const choices = done.redirectItemsTo && done.redirected ? [words.redirected(done.redirected, done.redirectItemsTo)] : []
-      await sendEmail(systemContext(ctx, 'plugins', ctx.via), { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, { source: 'plugins' })
+      const redirects = done.redirectItemsTo && done.redirected ? REDIRECTED[language](done.redirected, done.redirectItemsTo) : ''
+      const mail = await composeEmail(ctx.db, 'alerts.plugin-switched-off', language, { who: ctx.actor?.name ?? 'SHADE', plugin: name, redirects })
+      await sendEmail(systemContext(ctx, 'plugins', ctx.via), { to, ...mail }, { source: 'plugins' })
     }
   } catch (error) {
     log.error(`could not tell the other admins that ${name} was switched off`, { error })

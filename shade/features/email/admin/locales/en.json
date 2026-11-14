@@ -73,7 +73,11 @@
       "neededByAccounts": "Email is still needed by user accounts: switch them off first",
       "noSuppression": "That address is not blocked",
       "webhookBrevoOnly": "Only Brevo reports bounces to a webhook",
-      "testBlocked": "That address is blocked: unblock it under Blocked addresses to send to it"
+      "testBlocked": "That address is blocked: unblock it under Blocked addresses to send to it",
+      "placeholderMissing": "Keep the placeholder {placeholder} in the body: the email does not work without it.",
+      "placeholderUnknown": "This email has no placeholder {placeholder}.",
+      "templateNotFound": "No such email",
+      "noOwnAddress": "Only a team member signed in with their own address can send a test to themselves."
     },
     "webhook": {
       "title": "Bounces and complaints",
@@ -112,6 +116,136 @@
       "unblockComplaint": "This person marked your mail as spam. Unblock only when they asked for mail again: mail they do not want hurts your sender reputation.",
       "unblocked": "The address is unblocked",
       "unblockFailed": "Could not unblock the address"
+    },
+    "tabs": {
+      "settings": "Settings",
+      "messages": "Messages"
+    },
+    "messages": {
+      "title": "Messages",
+      "intro": "The wording of the emails SHADE sends, per language. Plain text only. Placeholders are filled in when an email goes out; an email you did not edit uses the default text.",
+      "groups": {
+        "team": "Team",
+        "users": "Users",
+        "forms": "Forms",
+        "alerts": "Alerts"
+      },
+      "templates": {
+        "team": {
+          "invite": {
+            "title": "Invitation",
+            "description": "A new team member chooses a password with the link."
+          },
+          "password-reset": {
+            "title": "Password reset",
+            "description": "A team member asked for a new password."
+          },
+          "email-change": {
+            "title": "Confirm a new email address",
+            "description": "Sent to the new address when a team member changes theirs."
+          },
+          "email-change-notice": {
+            "title": "Email address being changed",
+            "description": "Sent to the old address when a team member changes theirs."
+          }
+        },
+        "users": {
+          "confirm": {
+            "title": "Confirm the email address",
+            "description": "A user who signed up confirms their address."
+          },
+          "account-exists": {
+            "title": "Account already exists",
+            "description": "Someone signed up with an address that has an account: its owner gets a link to choose a password."
+          },
+          "password-reset": {
+            "title": "Password reset",
+            "description": "A user asked for a new password."
+          }
+        },
+        "forms": {
+          "submission": {
+            "title": "New form submission",
+            "description": "Sent to the addresses a form notifies."
+          }
+        },
+        "alerts": {
+          "security": {
+            "title": "Security alert",
+            "description": "Sent to the admins when an alert is raised. The alert's title and lines stay SHADE's."
+          },
+          "backup-downloaded": {
+            "title": "Backup downloaded",
+            "description": "Sent to the admins when someone downloads a backup."
+          },
+          "instance-exported": {
+            "title": "Instance exported",
+            "description": "Sent to the admins when someone exports the instance."
+          },
+          "audit-exported": {
+            "title": "Audit log exported",
+            "description": "Sent to the admins when someone exports the audit log."
+          },
+          "plugin-switched-off": {
+            "title": "Plugin switched off",
+            "description": "Sent to the other admins when a plugin is switched off."
+          }
+        }
+      },
+      "languages": {
+        "en": "English",
+        "nl": "Dutch"
+      },
+      "language": "Language",
+      "editedIn": "Edited: {language}",
+      "edited": "Edited",
+      "default": "Default text",
+      "back": "All messages",
+      "subject": "Subject",
+      "body": "Text",
+      "bodyHelp": "Plain text. A link on a line of its own stays a link in every mail program.",
+      "placeholders": "Placeholders",
+      "placeholdersHelp": "Click one to insert it where the cursor was.",
+      "insert": "Insert the placeholder {name}",
+      "required": "Required",
+      "placeholderNames": {
+        "name": "The person's name",
+        "siteName": "The site's name",
+        "link": "The link to follow",
+        "newEmail": "The new email address",
+        "form": "The form's title",
+        "answers": "The answers, each with its question",
+        "title": "The alert's title",
+        "items": "The alert's lines",
+        "who": "Who did it",
+        "backup": "The backup",
+        "takenAt": "When the backup was taken",
+        "size": "The file's size",
+        "entries": "The number of entries",
+        "media": "The number of media items",
+        "submissions": "The number of form submissions",
+        "teamMembers": "The number of team members",
+        "users": "The number of users",
+        "format": "The file's format",
+        "from": "The first day",
+        "to": "The last day",
+        "sha256": "The file's SHA-256",
+        "plugin": "The plugin's name",
+        "redirects": "Where its item pages redirect, if anywhere"
+      },
+      "fixFirst": "Fix the text first: {languages}",
+      "sendTest": "Send test to me",
+      "testSent": "Test sent to {to}, with sample values",
+      "testFailed": "The test could not be sent",
+      "reset": "Reset to default",
+      "resetTitle": "Reset to the default text?",
+      "resetDescription": "The edited subject and text in {language} go, and the default is sent again.",
+      "resetDone": "Back to the default text",
+      "resetFailed": "Could not reset the text",
+      "saved": "Message saved",
+      "saveFailed": "Could not save the message",
+      "preview": "Preview",
+      "previewHelp": "With sample values, as it is sent."
     }
   }
 }

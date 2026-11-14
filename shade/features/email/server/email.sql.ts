@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../kernel/db/columns.ts'
 
 /**
@@ -50,3 +50,15 @@ export const emailSuppressions = pgTable('email_suppressions', {
   uniqueIndex('email_suppressions_address_idx').on(t.address),
   index('email_suppressions_last_at_idx').on(t.lastAt)
 ])
+
+/**
+ * The wording of core's emails an admin edited (decision 0010 point 30): one row per email (`template`, an id of
+ * `EMAIL_TEMPLATES`) and language, only for the edited ones; without a row the default goes. Plain text.
+ */
+export const emailTemplates = pgTable('email_templates', {
+  template: text('template').notNull(),
+  language: text('language').notNull(),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [primaryKey({ columns: [t.template, t.language] })])

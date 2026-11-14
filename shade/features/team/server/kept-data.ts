@@ -83,5 +83,6 @@ setEditorLanguages({
     ? (await db.select({ email: teamMembers.email, locale: teamMembers.locale }).from(teamMembers).where(inArray(teamMembers.email, [...emails])))
         .flatMap(user => (chosen(user.locale) ? [[user.email, chosen(user.locale)!] as const] : []))
     : []),
-  byId: async (db, id) => chosen((await db.select({ locale: teamMembers.locale }).from(teamMembers).where(eq(teamMembers.id, id)))[0]?.locale ?? null)
+  byId: async (db, id) => chosen((await db.select({ locale: teamMembers.locale }).from(teamMembers).where(eq(teamMembers.id, id)))[0]?.locale ?? null),
+  addressOf: async (db, id) => (await db.select({ email: teamMembers.email }).from(teamMembers).where(and(eq(teamMembers.id, id), eq(teamMembers.active, true))))[0]?.email ?? null
 })

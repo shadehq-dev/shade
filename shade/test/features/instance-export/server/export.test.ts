@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -82,6 +83,8 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 
   let annApp: { totpURI: string }
   let root: string
   const vault = createVault('v'.repeat(32))
+  /** What was emailed: the admins are told of every export. */
+  let sent: { to: string[], subject: string, text: string }[] = []
 
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
@@ -98,7 +101,10 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 
     leases: ports.leases,
     vault,
     adminUrl: 'https://admin.example.com',
-    mail: { send: async () => ({}) }
+    mail: { send: async (message) => {
+      sent.push(message)
+      return {}
+    } }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (member: TeamMember) => context({ id: member.id, role: member.role, name: member.name })
@@ -126,6 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())
     ports = memoryCoordination(clock)
+    sent = []
     await setUpEmail(test.db, system())
     ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const cookie = await signInAs('ann@example.com')
@@ -181,6 +188,8 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 
     const token = await createApiToken(as(ann), { name: 'site build', kind: 'read' })
     const [account] = await test.db.select().from(tables.authAccounts)
     const [twoFactor] = await test.db.select().from(tables.authTwoFactors)
+    // The wording an admin gave one of core's emails (decision 0010 point 30).
+    await test.db.insert(tables.emailTemplates).values({ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: new Date('2026-11-10T10:00:00Z') })
 
     const started = await exportWith(await ticket())
     expect(started.filename).toBe(`admin.example.com-export-${new Date().toISOString().slice(0, 10)}.tar`)
@@ -228,12 +237,27 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 
     expect(files.get(`forms/${form.id}.csv`)!.toString('utf8')).toBe(await exportFormSubmissions(as(ann), form.id))
     expect(lines(files.get('team.ndjson'))).toEqual([expect.objectContaining({ id: ann.id, name: 'Ann', email: 'ann@example.com', role: 'admin' })])
     expect(lines(files.get('users.ndjson'))).toEqual([expect.objectContaining({ email: 'visitor@example.org', roles: [], lastSeenAt: null })])
-    expect(JSON.parse(files.get('settings.json')!.toString('utf8'))).toMatchObject({ site: { siteName: expect.any(String) }, providers: { email: { smtp: { host: 'smtp.example.org' } } } })
+    expect(JSON.parse(files.get('settings.json')!.toString('utf8'))).toMatchObject({
+      site: { siteName: expect.any(String) },
+      providers: { email: { smtp: { host: 'smtp.example.org' } } },
+      emailTemplates: [{ template: 'team.invite', language: 'nl', subject: 'Welkom bij {siteName}', body: 'Kies je wachtwoord: {link}', updatedAt: '2026-11-10T10:00:00.000Z' }]
+    })
 
     // No secret of any kind, nor the visitor's IP hash.
     const all = tar.toString('latin1')
     for (const secret of [account!.password!, twoFactor!.secret, twoFactor!.backupCodes, token.raw, PROVIDER_SECRET, 'visitor-ip-hash-0044']) expect(all).not.toContain(secret)
     for (const name of ['password', 'secret', 'token', 'ipHash', 'storageKey', 'variants']) expect(all).not.toContain(`"${name}"`)
+  })
+
+  it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
+    await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
+    await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
+    await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
+    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.instance-exported', language: 'nl', subject: 'Export door {who}', body: '{who}: {size}, {teamMembers} teamleden.' })
+    const started = await exportWith(await ticket())
+    for await (const chunk of started.body) void chunk
+    expect(sent.find(message => message.to.includes('ann@example.com'))).toMatchObject({ subject: 'Export door Ann', text: expect.stringMatching(/^Ann: \d+\.\d MB, 2 teamleden\.$/) })
+    expect(sent.find(message => message.to.includes('bob@example.com'))!.subject).toBe('My site: the instance was exported')
   })
 
   it('refuses until email is set up, so every admin is always told', async () => {

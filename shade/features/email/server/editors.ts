@@ -12,9 +12,11 @@ export interface EditorLanguages {
   byEmail: (db: DbOrTx, emails: readonly string[]) => Promise<Map<string, EmailLanguage>>
   /** The chosen language of one editor, or null. */
   byId: (db: DbOrTx, id: string) => Promise<EmailLanguage | null>
+  /** One active team member's own address, or null: where a test of an email's wording goes (decision 0010 point 30). */
+  addressOf: (db: DbOrTx, id: string) => Promise<string | null>
 }
 
-let editors: EditorLanguages = { byEmail: async () => new Map(), byId: async () => null }
+let editors: EditorLanguages = { byEmail: async () => new Map(), byId: async () => null, addressOf: async () => null }
 
 /** Users registers how editors' languages are found. */
 export function setEditorLanguages(registered: EditorLanguages): void {

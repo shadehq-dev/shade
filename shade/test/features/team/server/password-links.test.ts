@@ -34,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
   beforeEach(async () => {
     sent = []
     ports = memoryCoordination()
-    for (const table of [tables.authVerifications, tables.authSessions, tables.authAccounts, tables.providerSettings, tables.auditLog, tables.teamMembers]) await test.db.delete(table)
+    for (const table of [tables.authVerifications, tables.authSessions, tables.authAccounts, tables.providerSettings, tables.auditLog, tables.teamMembers, tables.emailTemplates]) await test.db.delete(table)
   })
 
   const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => ({
@@ -254,6 +254,30 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     await expect(confirmEmailChange(ctx(), { token })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'token' }] })
     const entries = (await listAudit(system(), { action: 'team.update' })).items.map(item => item.summary)
     expect(entries).toEqual(expect.arrayContaining(['Changed their name to Bea de Vries', 'Asked to change their email to bea.new@example.org', 'Changed their email from bea@example.org to bea.new@example.org']))
+  })
+
+  it('sends the wording an admin edited, in each member\'s language, and the default in the other (decision 0010 point 30)', async () => {
+    await emailOn()
+    await test.db.insert(tables.emailTemplates).values([
+      { template: 'team.invite', language: 'nl', subject: 'Welkom, {name}', body: 'Kies je wachtwoord voor {siteName}: {link}' },
+      { template: 'team.password-reset', language: 'nl', subject: 'Reset voor {name}', body: 'Nieuw wachtwoord: {link}' },
+      { template: 'team.email-change', language: 'nl', subject: 'Bevestig {name}', body: 'Bevestig hier: {link}' },
+      { template: 'team.email-change-notice', language: 'nl', subject: 'Let op, {name}', body: 'Je adres wordt {newEmail}.' }
+    ])
+    const dutch = await createTeamMember(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
+    const english = await createTeamMember(system(), { email: 'cas@example.org', name: 'Cas', role: 'editor' })
+    await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.id, dutch.id))
+    await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.id, english.id))
+
+    await sendInvitation(system(), dutch.id)
+    await sendInvitation(system(), english.id)
+    await requestPasswordReset(ctx(), { email: 'bea@example.org' })
+    await requestEmailChange(ctx({ id: dutch.id, role: 'editor', name: 'Bea' }), { email: 'bea.new@example.org', currentPassword: 'een-oud-wachtwoord' })
+    expect(sent.map(message => message.subject)).toEqual(['Welkom, Bea', 'You are invited to the admin of My site', 'Reset voor Bea', 'Bevestig Bea', 'Let op, Bea'])
+    expect(sent[0]!.text).toMatch(/^Kies je wachtwoord voor My site: https:\/\/admin\.example\.org\/reset-password\?token=[\w-]+$/)
+    expect(sent[2]!.text).toMatch(/^Nieuw wachtwoord: https:\/\/admin\.example\.org\/reset-password\?token=[\w-]+$/)
+    expect(sent[3]!.text).toMatch(/^Bevestig hier: https:\/\/admin\.example\.org\/confirm-email\?token=[\w-]+$/)
+    expect(sent[4]!.text).toBe('Je adres wordt bea.new@example.org.')
   })
 
   it('does not let admins reset their own two-factor', async () => {

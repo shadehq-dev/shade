@@ -617,6 +617,46 @@ them services), and a plugin calls one small interface.
       apply to marketing mail. The roadmap's newsletter (item 8) adds the headers and its own unsubscribe list when it is
       built; it can add `unsubscribed` as a fifth reason here.
 
+30. **The wording of SHADE's own emails, edited by admins** (built 14 November 2026, migration `0055_email_templates`; the
+    code is listed in `shade/features/email/README.md`). Admins change the subject and text of the emails core sends, per
+    language, and go back to the default. Still plain text (point 7, "Rich HTML email" below).
+    - **30.1 The emails.** Each has an id, a group and the placeholders it fills, with a default subject and body in English and
+      Dutch: the texts core sent before, unchanged (`EMAIL_TEMPLATES`, `shade/features/email/shared/templates.ts`). Team:
+      `team.invite`, `team.password-reset`, `team.email-change` (to the new address) and `team.email-change-notice` (to the
+      old one). Users: `users.confirm`, `users.account-exists` and `users.password-reset`. Forms: `forms.submission` (the
+      notification to the form's addresses). Alerts: `alerts.security` (every alert rule; the alert's title and lines stay
+      SHADE's), `alerts.backup-downloaded`, `alerts.instance-exported`, `alerts.audit-exported` and
+      `alerts.plugin-switched-off`. The test email is not one: it checks the settings. Core sends no other mail of its own
+      today (two-factor is an authenticator app or a passkey; reviews and forms send no confirmation to a visitor); a plugin's
+      mail (`sendEmail`, notify) is the plugin's text.
+    - **30.2 Languages.** The two languages core's emails are written in ([0018](0018-privacy-and-the-european-market.md)),
+      chosen as before: a team member's admin language, else the site's default (`nl…` is Dutch, anything else English); a
+      user's mail by the language of the page they came from. Only English and Dutch can be edited: a site language beyond
+      those two gets the English text, edited or not. Editing more languages (with a default to fall back on) is a later step.
+    - **30.3 Stored.** Only an edited version, one row per email and language (`email_templates`: `template`, `language`,
+      `subject`, `body`, `updated_at`); a text equal to the default stores nothing. Saves and resets are checked against the
+      `updatedAt` the form loaded (`assertUnchangedSince`): someone else's change is never overwritten. An edited version that
+      no longer fits its email after an update (a placeholder dropped or made required) is passed over for the default, and
+      logged. The instance export carries the edited versions in `settings.json` (`emailTemplates`;
+      [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11), as the other settings.
+    - **30.4 Placeholders.** `{name}` in the subject or the text. A save is refused (VALIDATION, naming it) when the text names
+      a placeholder the email does not fill, or lost a required one: the link of every mail that carries one (a reset, an
+      invitation, a confirmation), and what a security notice is about: `{newEmail}` in the email-change notice, `{who}` in
+      the backup-downloaded, instance-exported, audit-exported and plugin-switched-off notices, and `{plugin}` in the last.
+      Values are filled in as plain text, once (a value is never read as a placeholder), so a
+      link stays a link on its own line; the subject is one line of at most 200 characters (`EmailSubject`); a line holding
+      only a placeholder whose value is empty goes (the switched-off notice without redirects).
+    - **30.5 The admin.** Settings › Email › **Messages** (`/email/messages`): the emails grouped Team, Users, Forms and Alerts,
+      with the languages edited. Editing one: a tab per language, the subject and text, the placeholders to insert at the
+      cursor (required ones marked), a preview with sample values, **Save**, **Reset to default** and **Send test to me**: the
+      text being edited, filled with the sample values, to the signed-in admin's own address only (as a test email, never to
+      another address). Permission `settings.update` (admins only, as the Email screen); saving and resetting take the
+      session, never a token ([0006](0006-accounts-roles-and-permissions.md) point 12), as the email settings do. Audited as
+      `email.templates.update` (target `email-template`, `meta.change` `edit` or `reset`, `meta.language`).
+    - **30.6 Plugins.** Not covered: a plugin writes its own text. The design leaves room: an id is `<group>.<what>`, so a
+      plugin's emails could be declared in its manifest under its name and stored in the same table, if a plugin ever needs
+      admins to edit its wording.
+
 ## Rejected alternatives
 - **Capabilities as plugins** (old 0012's "services as plugins"), or **a plugin depending on another plugin for
   payments**: one payment integration should serve every plugin that charges money, and a plugin must be able to count
@@ -630,7 +670,7 @@ them services), and a plugin calls one small interface.
 - **Each plugin its own Mollie client and webhook**: commerce had one; it was removed for the payments capability.
 - **A payment SDK**: Mollie over `fetch` is enough and adds no dependency.
 - **Card data on the server**: it would pull the instance into PCI DSS scope.
-- **Rich HTML email**: plain text only; no templates to sanitise.
+- **Rich HTML email**: plain text only; no HTML templates to sanitise (the wording admins edit, point 30, is plain text).
 - **A date library** for scheduling: `Intl` handles the time zones.
 - **`cron-parser`** for cron expressions: it pulls in luxon, a date library.
 - **A cron parser of SHADE's own**: it would get the nights the clocks change for summer time wrong, running a schedule
@@ -862,3 +902,4 @@ them services), and a plugin calls one small interface.
 - 13 November 2026: 0025, 0030 and 0043 folded in (points 27 to 29); statuses and paths checked against the code.
 - 14 November 2026: the plugins' cache, beside kv (point 18; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
   point 3).
+- 14 November 2026: the wording of SHADE's own emails, edited by admins, accepted and built (point 30).

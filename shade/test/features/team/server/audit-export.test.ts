@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
+import * as tables from '../../../../exports/tables.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
@@ -45,6 +47,8 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0019 poin
   let annCookie: Headers
   let annApp: { totpURI: string }
   const vault = createVault('v'.repeat(32))
+  /** What was emailed: the admins are told of every export. */
+  let sent: { to: string[], subject: string, text: string }[] = []
 
   const context = (actor: ServiceContext['actor']): ServiceContext => ({
     db: test.db,
@@ -60,7 +64,10 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0019 poin
     counters: ports.counters,
     leases: ports.leases,
     vault,
-    mail: { send: async () => ({}) }
+    mail: { send: async (message) => {
+      sent.push(message)
+      return {}
+    } }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (member: TeamMember) => context({ id: member.id, role: member.role, name: member.name })
@@ -82,6 +89,7 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0019 poin
     auth = await createTeamAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
     clock = manualClock(Date.now())
     ports = memoryCoordination(clock)
+    sent = []
     await setUpEmail(test.db, system())
     ann = await createTeamMember(system(), { email: 'ann@example.com', name: 'Ann', role: 'admin', password: PASSWORD })
     const cookie = await signInAs('ann@example.com')
@@ -117,6 +125,17 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0019 poin
     await expect(confirmAuditExport(as(ann), identity(annCookie), { password: 'wrong password', code: code(), format: 'csv', query })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(confirmAuditExport(as(ann), identity(annCookie), { password: PASSWORD, code: code(), format: 'csv', query: { from: '2025-01-01', to: '2026-01-02' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(confirmAuditExport(as(ann), identity(annCookie), { password: PASSWORD, code: code(), format: 'csv', query: { to: TODAY } as AuditExportQuery })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('tells the admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
+    await createTeamMember(system(), { email: 'bob@example.com', name: 'Bob', role: 'admin', password: PASSWORD })
+    await test.db.update(tables.teamMembers).set({ locale: 'en' }).where(eq(tables.teamMembers.email, 'bob@example.com'))
+    await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.email, 'ann@example.com'))
+    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.audit-exported', language: 'nl', subject: 'Auditlog door {who}', body: '{who}: {format} van {from} tot {to}: {entries} ({sha256})' })
+    const started = await exportWith(await ticketFor())
+    await read(started.body)
+    expect(sent.find(message => message.to.includes('ann@example.com'))).toMatchObject({ subject: 'Auditlog door Ann', text: `Ann: CSV van ${TODAY} tot ${TODAY}: ${started.entries} (${started.sha256})` })
+    expect(sent.find(message => message.to.includes('bob@example.com'))!.subject).toBe('My site: the audit log was exported')
   })
 
   it('streams the file its audit entry describes: count, size and SHA-256, the filters, and the IP only hashed', async () => {

@@ -84,6 +84,15 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     test.db.insert(tables.auditLog).values({ action, targetType: who.targetType ?? 'test', targetId: who.targetId ?? null, actorId: who.actorId ?? null, actorName: who.actorName ?? null, summary, meta: meta ?? null, via: 'admin', createdAt: when })
   const user = async (email: string) => (await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, email)))[0]!
 
+  it('emails the wording an admin edited in each admin\'s language, else the default (decision 0010 point 30)', async () => {
+    await test.db.insert(tables.emailTemplates).values({ template: 'alerts.security', language: 'nl', subject: 'Let op: {title} ({siteName})', body: '{items}\n\n— {title}' })
+    for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(0.5), { email: `user${i % 3}@example.org`, ipHash: 'h' })
+    await checkAlerts(context(), at(1))
+    const dutch = sent.find(message => message.to.includes('anna@example.org'))!
+    expect(dutch).toMatchObject({ subject: 'Let op: Veel mislukte aanmeldingen (My site)', text: '- 10 failed sign-ins in the last 15 minutes, for 3 accounts\n\n— Veel mislukte aanmeldingen' })
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.subject).toBe('My site: Many failed sign-ins')
+  })
+
   it('emails every active admin about a burst of failed sign-ins, in their language, once per hour', async () => {
     for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('team.login-failed', 'Failed sign-in', at(0.5), { email: `user${i % 3}@example.org`, ipHash: 'h' })
     expect(await checkAlerts(context(), at(1))).toEqual(['failed-sign-ins'])

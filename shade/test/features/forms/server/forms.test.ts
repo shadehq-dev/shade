@@ -284,6 +284,23 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     }
   })
 
+  it('emails the wording an admin edited in the recipient\'s language, else the default (decision 0010 point 30)', async () => {
+    const { id, ids } = await form()
+    await test.db.insert(tables.emailTemplates).values({ template: 'forms.submission', language: 'nl', subject: 'Nieuw: {form}', body: '{answers}\n\nZie {siteName}.' })
+    const [member] = await test.db.insert(tables.teamMembers).values({ email: 'info@voorbeeld.test', name: 'Info', role: 'editor', locale: 'en' }).returning()
+    const submit = () => submitForm(ctx(null), id, { values: { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }, elapsedMs: 9000 }, { ip: null })
+    try {
+      await submit()
+      await vi.waitFor(() => expect(sent[0]?.subject).toBe('Aanmelden via Voorbeeld'))
+      await test.db.update(tables.teamMembers).set({ locale: 'nl' }).where(eq(tables.teamMembers.id, member!.id))
+      await submit()
+      await vi.waitFor(() => expect(sent[1]).toMatchObject({ subject: 'Nieuw: Aanmelden', text: expect.stringMatching(/^Naam:\nAnn\n\n[\s\S]*\n\nZie Voorbeeld\.$/) }))
+    } finally {
+      await test.db.delete(tables.teamMembers)
+      await test.db.delete(tables.emailTemplates)
+    }
+  })
+
   it('requires the consent a form asks for, and keeps only its own text (decision 9)', async () => {
     const { id, ids } = await form(true, 'Ik ga akkoord met de privacyverklaring.')
     const values = { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }

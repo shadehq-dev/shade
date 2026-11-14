@@ -7,7 +7,7 @@ import { INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { sendEmailInLanguages } from '../../email/server/index.ts'
+import { composeEmail, sendEmailInLanguages } from '../../email/server/index.ts'
 import { uncheckedEntries, applyTranslation, entryBriefs } from '../../entries/server/index.ts'
 import { addressTitles, hasPublicAddress, languagesOf } from '../../paths/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
@@ -215,15 +215,11 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       const site = await readSiteSettings(ctx.db)
       const replyTo = form.fields.find(field => field.type === 'email' && answers.find(answer => answer.id === field.id)?.value)
       // In each recipient's own language (decision 0018): an editor's admin language, else the site's.
+      // The wording an admin may edit (decision 0010 point 30), in each language once.
+      const values = { form: form.title, siteName: site.siteName, answers: answers.map(answer => `${answer.label}:\n${answer.value || '—'}`).join('\n\n') }
+      const texts = { en: await composeEmail(ctx.db, 'forms.submission', 'en', values), nl: await composeEmail(ctx.db, 'forms.submission', 'nl', values) }
       await sendEmailInLanguages(systemContext(ctx, 'forms', ctx.via), notify, language => ({
-        subject: `${form.title} via ${site.siteName}`,
-        text: [
-          language === 'nl' ? `Een nieuwe inzending van "${form.title}":` : `A new submission of "${form.title}":`,
-          '',
-          ...answers.flatMap(answer => [`${answer.label}:`, answer.value || '—', '']),
-          '—',
-          language === 'nl' ? 'Je vindt hem ook onder Formulierinzendingen in je SHADE-beheer.' : 'It is also under Form submissions in your SHADE admin.'
-        ].join('\n'),
+        ...texts[language],
         ...(replyTo ? { replyTo: answers.find(answer => answer.id === replyTo.id)!.value } : {})
       }), { source: 'forms' })
     })().catch((error: unknown) => {
