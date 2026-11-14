@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deferServerIslands } from '../../src/index.ts'
+import { deferServerIslands } from '../../../src/index.ts'
 import { resolvePage, type RenderResult } from '@shadestack/render'
 import { DEFERRED_FIXTURES } from '@shadestack/render/conformance'
-import { DEFERRED_ENV, deferredAnswers } from '../../../render/test/testing/deferred.ts'
+import { DEFERRED_ENV, deferredAnswers } from '../../../../render/test/testing/deferred.ts'
 
 // Nitro's own handlers, as the route imports them: an event here is just the request.
-vi.mock('#imports', () => ({
+vi.mock('h3', () => ({
   defineEventHandler: (handler: unknown) => handler,
   toWebRequest: (event: { request: Request }) => event.request
 }))
 
 type Handler = (event: { request: Request }) => Promise<Response>
-const { default: handler } = await import('../../src/runtime/island-route.ts') as unknown as { default: Handler }
+const { default: handler } = await import('../../../src/runtime/server/island-route.ts') as unknown as { default: Handler }
 const route = (request: Request) => handler({ request })
 
 describe('the module\'s island route (decision 0017)', () => {

@@ -38,7 +38,7 @@ async function renderPage(result: Pick<RenderResult, 'nodes'> & Partial<Pick<Ren
   return { html, warnings }
 }
 
-// The module's island route (`runtime/island-route.ts`) is this handler on Nitro's `defineEventHandler`.
+// The module's island route (`runtime/server/island-route.ts`) is this handler on Nitro's `defineEventHandler`.
 describe('ShadeTree for Vue and Nuxt: the conformance suite, deferred server islands (decision 0017)', () => {
   for (const fixture of DEFERRED_FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, async () => {
@@ -133,7 +133,7 @@ describe('the Nuxt module', () => {
     const kit = await import('@nuxt/kit')
     const definition = (await import('../src/module.ts')).default as unknown as { setup: (options: { css: boolean }, nuxt: unknown) => void }
     definition.setup({ css: false }, { options: { css: [], vue: { compilerOptions: {} }, build: { transpile: [] } } })
-    expect(kit.addServerHandler).toHaveBeenCalledWith({ route: '/shade-island', method: 'get', handler: './runtime/island-route' })
+    expect(kit.addServerHandler).toHaveBeenCalledWith({ route: '/shade-island', method: 'get', handler: './runtime/server/island-route' })
   })
 
   it('tells every tree the app\'s base path, where Nitro serves the island route', async () => {

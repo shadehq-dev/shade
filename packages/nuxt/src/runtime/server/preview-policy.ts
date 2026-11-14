@@ -1,6 +1,7 @@
 import { isPreviewPath } from '@shadestack/client/preview'
-import { previewPageHeaders } from '../preview-policy.ts'
-import { defineNitroPlugin, getRequestURL, setResponseHeader, useRuntimeConfig } from '#imports'
+import { previewPageHeaders } from '../../preview-policy.ts'
+import { getRequestURL, setResponseHeader } from 'h3'
+import { defineNitroPlugin, useRuntimeConfig } from 'nitropack/runtime'
 
 /*
  * The server plugin the module adds (decision 0017): the preview page (`/preview`, under `app.baseURL`) gets its
