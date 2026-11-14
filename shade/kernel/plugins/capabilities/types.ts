@@ -85,6 +85,8 @@ export interface PluginCapabilities {
   schedule?: CapabilityEntry
   /** The plugin's own key-value storage with atomic counters, in Postgres (decision 0003 point 4). */
   kv?: CapabilityEntry & { maxKeys?: number, maxValueBytes?: number, data: CapabilityData }
+  /** Its own cache in Redis, cleared by content events (decision 0003 point 3). Trusted plugins only. */
+  cache?: CapabilityEntry & { maxKeys?: number, maxValueBytes?: number }
   queue?: CapabilityEntry & { queues: Record<string, QueueParams>, data: CapabilityData }
   process?: CapabilityEntry & { processes: Record<string, ProcessParams> }
   /** `hosts`: public names (`*.example.com` for trusted plugins only); `fromSettings`: trusted plugins only. */
@@ -135,7 +137,7 @@ export type CapabilityName = keyof PluginCapabilities
 
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
-  'http', 'schedule', 'kv', 'queue', 'process', 'network', 'connections', 'files', 'webhooks', 'events', 'live', 'notify', 'email', 'payments',
+  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'connections', 'files', 'webhooks', 'events', 'live', 'notify', 'email', 'payments',
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'sideContainer', 'services', 'adminPages'
 ] as const satisfies readonly CapabilityName[]

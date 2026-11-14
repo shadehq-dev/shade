@@ -14,7 +14,7 @@ import {
  * plugin manager: `http`, `schedule`, `process` and `network`, the entries carried from the manifest's core parts and the
  * admin (`allowedSources`, `sharedCollections`, `teamRoles`, `adminPlaces`) and the sandbox's (`adminPages`). The others
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
- * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `files` (files), `webhooks` (webhooks),
+ * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `cache` (cache), `files` (files), `webhooks` (webhooks),
  * `live` (live), `notify` (notify) and `queue` (queue).
  *
  * Capabilities that are decided but not built yet (`sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain

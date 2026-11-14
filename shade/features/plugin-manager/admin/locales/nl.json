@@ -285,6 +285,7 @@
         "http": "Routes op eigen adressen: voor iedereen op internet, voor ingelogde gebruikers of in het beheer",
         "schedule": "Doet zelfstandig werk op de achtergrond, volgens een planning",
         "kv": "Eigen gegevens bewaren",
+        "cache": "Bewaart snelle kopieën van wat het leest in de cache van deze site, gewist zodra de inhoud waar ze van komen verandert",
         "queue": "Zet werk in een wachtrij op de achtergrond, dat opnieuw wordt geprobeerd als het mislukt",
         "process": "Houdt processen draaiende op de achtergrond",
         "network": "Maakt verbinding met deze internetadressen, via https",

@@ -10,6 +10,8 @@ import './features.ts'
 import '../features/ai/server/mcp/manifest.ts'
 // The calendars capability (decision 0010 point 8): calendars registers the capability it gives.
 import '../features/calendars/server/manifest.ts'
+// The cache capability (decision 0003 point 3): the plugins' cache registers the capability it gives.
+import '../features/cache/server/manifest.ts'
 import '../features/consent/server/manifest.ts'
 import '../features/data/server/manifest.ts'
 // The email capability (decision 0008): email registers the capability it gives.

@@ -7,6 +7,7 @@ import { registerFeatures } from '../kernel/features.ts'
 import ai from '../features/ai/feature.ts'
 import audit from '../features/audit/feature.ts'
 import backups from '../features/backups/feature.ts'
+import cache from '../features/cache/feature.ts'
 import calendars from '../features/calendars/feature.ts'
 import consent from '../features/consent/feature.ts'
 import dashboard from '../features/dashboard/feature.ts'
@@ -44,6 +45,7 @@ registerFeatures({
   ai,
   audit,
   backups,
+  cache,
   calendars,
   consent,
   dashboard,

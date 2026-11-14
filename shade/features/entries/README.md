@@ -126,6 +126,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `saveData`), `publishEntry`, `unpublishEntry`, `restoreEntryVersion`; `versions.ts`: `listEntryVersions`,
   `getEntryVersion` (with `locale`), `compareEntryVersions` (with `since` and `locale`). Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives the same functions
   without the `collections.*` check, for the layout facade.
+- **The plugins' cache**: `announce` (`server/announce.ts`) clears the tags `collection:<slug>` and `entry:<slug>:<id>`
+  of the plugins' cache (`../cache/README.md`) after every entry event, before the core events go out.
 - **Pages** are the website plugin's collection (decision 0013): its `server/pages.ts` has typed views over the same
   checked collection service.
 - **Schemas**: `SaveEntryInput`, `PublishEntryInput`, `EntryVersion`, `EntryVersionSummary`

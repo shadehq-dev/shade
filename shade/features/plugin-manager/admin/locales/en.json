@@ -285,6 +285,7 @@
         "http": "Routes on its own addresses: for anyone on the internet, for signed-in users, or in the admin",
         "schedule": "Does work in the background on its own, on a schedule",
         "kv": "Keep its own data",
+        "cache": "Keeps quick copies of what it reads in this site’s cache, cleared when the content they come from changes",
         "queue": "Queues work to do in the background, tried again when it fails",
         "process": "Keeps processes running in the background",
         "network": "Connects to these internet addresses, over https",

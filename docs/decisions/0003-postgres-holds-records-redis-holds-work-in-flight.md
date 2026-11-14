@@ -141,9 +141,37 @@ redirects checked, 10 seconds, 5 MB).
        bridge refuses an untrusted plugin's calls. Once the connection is known to be down a count fails at once, so a
        lost Redis answers quickly instead of holding requests open.
    - **Cache**: values that can be rebuilt, always with an expiry: the worker's heartbeat, the tickets of signing in
-     again, the last run of each schedule for the plugins' health, when an email event was last seen. The OpenAPI
-     document is still built once per process; read models and a cache for plugins through the SDK come on this port
-     when one needs it.
+     again, the last run of each schedule for the plugins' health, when an email event was last seen, and the plugins'
+     cache (below). The OpenAPI document is still built once per process; read models come on this port when one needs
+     it.
+     - **The plugins' cache** (built 14 November 2026, `features/cache`): `pluginCache(ctx)` in the plugin SDK, for
+       trusted plugins with the `cache` capability ([0008](0008-one-capabilities-declaration.md) point 1): `get`,
+       `set(key, value, { ttlMs, tags })`, `delete`, `clearTag` and `wrap(key, read, options)`. Keys and a plugin's
+       own tags are scoped to the plugin core made the context for (`cache:plugin:<plugin>:<key>`), never one it names.
+       Every value expires (an hour by default, a day at most); values are JSON of at most `maxValueBytes` (default
+       64 KB, at most 1 MB), at most `maxKeys` per plugin (default 1000, at most 10 000), kept as a group on the port
+       (`cache-group:<name>`, one script on Redis): past it the oldest written goes.
+     - **Cleared by content events.** A value is tagged with what it depends on: `collection:<slug>`,
+       `entry:<slug>:<id>`, `media`, `site`, or a tag of the plugin's own. Core clears the first two when an entry is
+       saved, published, unpublished, moved to the trash or restored (entries' `announce`, before the core events),
+       `media` when a media item is uploaded, changed, replaced, cropped, trashed or restored, and `site` when the site
+       settings change. A tag is a version, not a list of keys: clearing it writes a new random version (one Redis
+       write, seen by every container at once), and a value kept with an older version reads as a miss. Chosen over
+       tag-to-key sets, which grow with every value, must be kept in step with expiries and cost a write per key on
+       every clear; a version costs one read per tag on a hit. A version lives a day, as long as the longest-lived
+       value, so one that expired never makes an older value valid again. `wrap` reads the versions before it reads
+       the content, so a change while it reads is never served afterwards.
+     - **Redis down is a miss.** A read that fails is a miss (`wrap` runs its function), a write or clear does
+       nothing, and it is logged (a plugin's at most every 10 seconds): the cache never breaks a plugin or a save.
+     - **A content clear lost while Redis is down is owed, not lost.** Every value also keeps a content epoch. A
+       container whose content clear failed remembers it owes one, and before its next call to the cache, and every
+       5 seconds through a follower of its own (`settleContentClears`, `apps/api/src/bootstrap/follow.ts`), it moves
+       the epoch on, so every plugin's cached values read as a miss once Redis answers again. One write for whatever
+       was missed, instead of remembering which tags. What is owed lives in the container's memory: a container that
+       stops while it owes a clear leaves it to the values' expiry.
+     - Untrusted plugins have no cache yet: they keep kv with `ttlMs`. Their bridge fails closed while Redis is down
+       (the call limit), so the cache's "a miss, never an error" could not hold there, and `wrap` would cross the
+       bridge twice; it comes behind the same capability when one needs it.
    - **Breakers**: the state of outside services' circuit breakers, shared by every container role
      ([0019](0019-errors-alerts-and-security-testing.md) point 13).
 4. **kv is stored in Postgres.** A plugin's kv keys are records: durable, in the backup, found, exported and erased by
@@ -527,6 +555,11 @@ redirects checked, 10 seconds, 5 MB).
 | Work lost when Redis is lost | Queues are re-fed from Postgres outbox rows not marked done; a job out of tries is recorded in Postgres where it belongs | `shade/test/features/queue/server/queue.test.ts`: "sends each job to the queue once while it is in flight, again after an hour, and forgets it once done"; `shade/test/features/forms/server/deliveries.test.ts`: "tries a failing delivery again by itself, and calls it failed only after its last try" |
 | A plugin reaching Redis directly (reading another plugin's queue, flushing counters) | No Redis client in the SDK or core; the client only in `apps/api`; a lint rule; untrusted plugins have no network access to it; Redis only on the instance's network, with a password | `test/scripts/redis-imports.test.ts`: "refuses ioredis in shade/plugin-sdk/server.ts", "allows it in the API's Redis driver"; `test/scripts/deploy-template.test.ts`: "publishes no port, the database's least of all" |
 | Records kept only in Redis, so a backup or an erase misses them | Everything that must survive is in Postgres (point 1), kv included (point 4); review of each provider against it | Review; for kv: `shade/test/features/kv/server/kv.test.ts`: "exports and erases a user's keys with the user account", "backs up a trusted plugin's keys when it is uninstalled, then deletes them, and nobody else's" |
+| A plugin reading or clearing another plugin's cached values | Keys and own tags by the plugin core made the context for (`pluginOf`), never one it names; content tags only core clears | `shade/test/features/cache/server/cache.test.ts`: "keeps each plugin's values and tags to itself", "refuses a plugin without the cache capability, core's own contexts and a context a plugin made up", "refuses content tags it may not clear and tags that are not one" |
+| A plugin's cache serving content that changed, in this or another container | Content tags cleared on every content event as one Redis write; a value read before a change is never kept as current; every value expires within a day | `cache.test.ts`: "clears an entry's and its collection's tags when it is saved, published, unpublished, trashed, restored or a version comes back, from another container", "clears `media` when a media item changes and `site` when the site settings do", "wraps a read: runs it once, keeps null too, and never keeps what a clear during the read made stale" |
+| A plugin filling Redis's memory through its cache | At most `maxKeys` values of at most `maxValueBytes` each, the oldest written dropped past it; every value with an expiry | `cache.test.ts`: "keeps to the plugin's quotas …", "gives every value an expiry …"; `shade/kernel/coordination/contract.ts`: "keeps at most a group's limit of values, dropping the oldest written" (memory ports and Redis) |
+| A plugin or a save broken by Redis being down | The cache reads as a miss and its writes and clears do nothing, logged | `cache.test.ts`: "reads as a miss when Redis does not answer, and never breaks the plugin or a save; it logs" |
+| A content clear lost while Redis was down, so a stale value is served once it answers again | The container owes it and moves the content epoch on at its next cache call or within 5 seconds: every value misses once | `cache.test.ts`: "never serves what a content clear lost while Redis was down would have cleared …", "makes good a lost content clear with the retry alone …"; `apps/api/test/bootstrap/follow.test.ts`: "makes good a content clear of the plugins' cache owed while Redis was down every 5 seconds …" |
 | A job for later held only in Redis, lost with it (point 8) | A waiting job is a row until it is due; Redis holds only what is due | `queue.test.ts`: "keeps a job for later in Postgres until it is due (decision 0003 point 8)" |
 | A moved reminder sent at its old time too (point 8) | One waiting job per key, replaced by the next | `queue.test.ts`: "keeps one waiting job per key, replaced by the next, and takes it back (decision 0003 point 8)"; `shade/test/features/notify/server/notify.test.ts`: "waits on the queue with its time and key, moved and called off with it, and is sent by its job when due (decision 0003 point 8)" |
 | A person's data kept in finished jobs (point 8) | A finished job's data is cleared; finished jobs are purged after their period | `queue.test.ts`: "purges finished jobs after 7 days, never waiting ones (decision 0003 point 8)" |
@@ -603,6 +636,7 @@ redirects checked, 10 seconds, 5 MB).
 - Moving between hosts needs more than a restore: then the import of an export (point 11.7).
 - The survey of clients' WordPress sites is done: points 11.8 to 11.11 are rewritten around it before Part 2 is built.
 - A site's REST API is switched off: the WXR file, once an XML parser is approved.
+- An untrusted plugin needs a cache beyond kv with `ttlMs`: the bridge's `cache.*` behind the same capability (point 3).
 
 ## History
 - 21 October 2026: accepted; point 3 settled with Dimitri (who takes a schedule's lease, and what `croner` does); paths
@@ -636,3 +670,5 @@ redirects checked, 10 seconds, 5 MB).
 - 12 November 2026: backup downloads and exports refused until email is set up, so every admin is always told (points
   10.5 and 11.6).
 - 13 November 2026: 0026, 0035, 0040 and 0044 folded in (points 8 to 11); statuses and paths checked against the code.
+- 14 November 2026: the plugins' cache built on the cache port, cleared by content events through tag versions, with
+  the `cache` capability (point 3).

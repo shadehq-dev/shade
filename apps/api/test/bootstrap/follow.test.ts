@@ -10,7 +10,8 @@ const reads = vi.hoisted(() => ({
   refreshFeatureSwitch: vi.fn<(db: unknown) => Promise<void>>(),
   refreshMaintenance: vi.fn<(db: unknown) => Promise<void>>(),
   loadCustomRoles: vi.fn<(db: unknown) => Promise<void>>(),
-  forgetOpenBreakers: vi.fn<() => void>()
+  forgetOpenBreakers: vi.fn<() => void>(),
+  settleContentClears: vi.fn<(cache: unknown) => Promise<void>>()
 }))
 vi.mock('@shadestack/core/services', async importOriginal => ({ ...await importOriginal<typeof import('@shadestack/core/services')>(), ...reads }))
 
@@ -33,6 +34,7 @@ describe('followChanges', () => {
     reads.refreshMaintenance.mockReset().mockResolvedValue(undefined)
     reads.loadCustomRoles.mockReset().mockResolvedValue(undefined)
     reads.forgetOpenBreakers.mockReset()
+    reads.settleContentClears.mockReset().mockResolvedValue(undefined)
   })
   afterEach(async () => {
     await Promise.all(followers.map(follower => follower.stop()))
@@ -62,7 +64,7 @@ describe('followChanges', () => {
 
   it('makes one follower per concern', async () => {
     await start()
-    expect(followers).toHaveLength(7)
+    expect(followers).toHaveLength(8)
   })
 
   it('re-reads once on subscribing, for what changed between its own read and the subscription', async () => {
@@ -169,6 +171,15 @@ describe('followChanges', () => {
       expect(forgetAddresses).toHaveBeenCalledTimes(1)
       expect(reload).toHaveBeenCalledTimes(1)
       expect(reload).toHaveBeenCalledWith({ action: 'the 60-second safety re-read of the plugins' })
+    })
+
+    it('makes good a content clear of the plugins\' cache owed while Redis was down every 5 seconds, until it can (decision 0003 point 3)', async () => {
+      await start()
+      reads.settleContentClears.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
+      await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)
+      expect(reads.settleContentClears).toHaveBeenCalledExactlyOnceWith(ports.cache)
+      await clock.advance(UNTRUSTED_SWITCH_REREAD_MS)
+      expect(reads.settleContentClears).toHaveBeenCalledTimes(2)
     })
 
     it('reloads the sandbox on the 5-second re-read only when the switch or versions changed', async () => {

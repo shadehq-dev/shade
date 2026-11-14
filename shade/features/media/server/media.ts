@@ -14,6 +14,7 @@ import { assertCan } from '../../../kernel/permissions.ts'
 import type { FilesDriver } from './files/index.ts'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
+import { clearContentTags } from '../../cache/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
 import './hooks.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
@@ -278,6 +279,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
     throw error
   }
   const media = toMedia(ctx.files, row)
+  await clearContentTags(ctx, ['media'])
   await ctx.hooks.run(ctx, 'onMediaUpload', { media })
   return media
 }
@@ -375,6 +377,7 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   }
 
   const media = toMedia(storage, row)
+  await clearContentTags(ctx, ['media'])
   await ctx.hooks.run(ctx, 'onMediaUpload', { media })
   return media
 }
@@ -455,6 +458,7 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     return after!
   })
 
+  await clearContentTags(ctx, ['media'])
   if (changedLive && (await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) {
     ctx.rebuild.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
@@ -588,6 +592,7 @@ async function swapFile(
   }
   // The old files go once the new ones are in use.
   await deleteOrRemember(ctx, [row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)])
+  await clearContentTags(ctx, ['media'])
   if ((await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) ctx.rebuild.request(file.rebuild, ctx.actor?.id)
   const [media] = await withTranslations(ctx.db, storage, [updated])
   return media!
