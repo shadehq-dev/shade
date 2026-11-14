@@ -32,7 +32,9 @@ export const ADMIN_HOST_IMPORTS = [
   'useHead', 'useI18n', 'useNuxtApp', 'useOverlay', 'useRoute', 'useRouter', 'useSeoMeta', 'useState', 'useToast',
   // SHADE
   'apiErrorMessage', 'apiErrorOf', 'apiFormErrors', 'formatDate', 'serverMessage', 'slugify', 'timeAgo', 'useApiAction', 'useApiList', 'useCan', 'useConfirm',
-  'useLabel', 'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useSettingsForm', 'useUnsavedGuard'
+  'useLabel', 'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useSettingsForm', 'useUnsavedGuard',
+  // A list's table on a phone (apps/admin/app/utils/list-columns.ts, composables/usePhone.ts)
+  'phoneLine', 'usePhone', 'wideOnly'
 ] as const
 
 /**

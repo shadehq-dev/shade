@@ -92,9 +92,6 @@
       "title": "Geblokkeerde adressen",
       "description": "SHADE stuurt niet meer naar deze adressen na een harde bounce, een spamklacht, drie zachte bounces in een week, of een blokkade met de hand. Mail met een aanmeld-, herstel- of bevestigingslink gaat wel, en heft een bounce op zodra die aankomt.",
       "address": "Adres",
-      "reason": "Waarom",
-      "since": "Sinds",
-      "until": "Tot",
       "untilLifted": "Tot deblokkeren",
       "actions": "Acties",
       "reasons": {

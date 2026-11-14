@@ -92,9 +92,6 @@
       "title": "Blocked addresses",
       "description": "SHADE no longer sends to these addresses after a hard bounce, a spam complaint, three soft bounces in a week, or a block by hand. Mail with a sign-in, reset or confirmation link still goes, and lifts a bounce once it is delivered.",
       "address": "Address",
-      "reason": "Why",
-      "since": "Since",
-      "until": "Until",
       "untilLifted": "Until unblocked",
       "actions": "Actions",
       "reasons": {

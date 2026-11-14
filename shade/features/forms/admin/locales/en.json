@@ -26,6 +26,7 @@
       "markFailed": "Could not change the status",
       "reply": "Reply by email",
       "deletedForm": "Deleted form ({count} submissions)",
+      "submission": "Submission",
       "sentFrom": "Sent from",
       "deleteAll": {
         "label": "Delete all",
