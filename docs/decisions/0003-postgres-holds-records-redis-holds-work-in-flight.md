@@ -585,6 +585,19 @@ redirects checked, 10 seconds, 5 MB).
     6. **No background job.** The values are few (settings, providers, addresses, team members): the console command
        is enough.
 
+13. **`doctor`: one report from the console.** (built 15 November 2026) An operator, or Shade Desk, checks what an
+    instance needs with `node console/doctor.mjs [--json]` (`apps/api/src/console/doctor.ts`), in each container whose
+    environment they want checked. It reads only (selects, a ping): nothing is written, sealed again or stored, and it
+    adds no setting or table. Five checks, each `ok`, `warning` or `failed` with its reason: `env` (the API's own start
+    check, `readConfig` in `config.ts`, which `loadConfig` also uses), `url-passwords` (the password in every `*_URL` the
+    API reads is URL-safe or percent-encoded; it names the variable, never the value), `redis` (a ping within 3
+    seconds), `sealed-values` (up to 20 rows from each store sealed with the vault, point 12.2, opened with `APP_SECRET`
+    and then with `APP_SECRET_PREVIOUS`, counted as opened of tried; the database's reach is part of it; two-factor
+    secrets and plugins' own tables are not tried) and `backup-key` (`SHADE_BACKUP_KEY` usable when backups are on,
+    a failure without it; a warning while backups are off). A missing `APP_SECRET_PREVIOUS` is fine. Exit code 1 when a
+    check failed, else 0; `--json` prints `{ ok, checks: [{ name, status, message }] }`. Every message passes through a
+    filter that hides the values of the secret variables and the URLs' passwords before it is printed.
+
 ## Rejected alternatives
 - **Redis optional.** Every plugin and capability using it would need a Postgres fallback, tested both ways. Requiring
   it costs one small container per instance.
@@ -808,3 +821,4 @@ redirects checked, 10 seconds, 5 MB).
   the `cache` capability (point 3).
 - 14 November 2026: rotating `APP_SECRET` accepted and built (point 12): previous secrets for reading, key ids in sealed
   values, `rotate-secrets` with the plugins' `onSecretsRotated`, and the status on Settings.
+- 15 November 2026: `doctor` built (point 13), read-only; `REDIS_URL`'s database is no longer repeated in its error.

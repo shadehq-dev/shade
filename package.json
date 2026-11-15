@@ -32,6 +32,7 @@
     "create-member": "pnpm --filter @shadestack/api create-member",
     "create-token": "pnpm --filter @shadestack/api create-token",
     "settings": "pnpm --filter @shadestack/api settings",
+    "doctor": "pnpm --filter @shadestack/api doctor",
     "env:new": "pnpm --filter @shadestack/api env:new",
     "openapi:export": "pnpm --filter @shadestack/api openapi:export",
     "api:contract": "pnpm --filter @shadestack/api api:contract",
