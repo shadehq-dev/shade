@@ -501,6 +501,40 @@ describe('loadPlugins', () => {
     }
   }, 30_000)
 
+  it.skipIf(!TEST_DATABASE_URL)('asks the backup port before the pending migrations of a plugin, and migrates nothing when it fails (decision 0002 point 6)', async () => {
+    const test = await createTestDatabase()
+    try {
+      resetPermissions()
+      const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
+      const plugin = () => testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })
+      const exists = async () => (await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
+      const failing = { before: vi.fn(async () => {
+        throw new Error('the backup failed')
+      }) }
+      await expect(loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup: failing })).rejects.toThrow('the backup failed')
+      expect(failing.before).toHaveBeenCalledWith({ core: [], plugins: { 'loader-test': [expect.stringMatching(/^0000_/)] } })
+      expect(await exists()).toBeNull()
+
+      resetPermissions()
+      const backup = { before: vi.fn(async () => {
+        // Asked before anything runs.
+        expect(await exists()).toBeNull()
+      }) }
+      const loaded = await loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup })
+      expect(backup.before).toHaveBeenCalledOnce()
+      expect(loaded.migrated).toEqual({ 'loader-test': [expect.stringMatching(/^0000_/)] })
+      expect(await exists()).toBe('loader_test_items')
+
+      // Nothing pending: no backup asked, nothing migrated.
+      resetPermissions()
+      const idle = { before: vi.fn(async () => {}) }
+      expect((await loadPlugins([plugin()], { db: test.db, migrate: true, pluginsDir, backup: idle })).migrated).toEqual({})
+      expect(idle.before).not.toHaveBeenCalled()
+    } finally {
+      await test.drop()
+    }
+  }, 30_000)
+
   it.skipIf(!TEST_DATABASE_URL)('takes the migrations of a plugin from its own folder when it lives elsewhere (development mode)', async () => {
     const test = await createTestDatabase()
     try {

@@ -5,7 +5,7 @@ import { createDb, type Database, type DbOrTx } from '@shadestack/core/db'
 import { backupSchedules, createS3Objects, log, runBackup, type BackupOptions, type RehearsalOptions, type RestoreSource, type ServiceContext } from '@shadestack/core/services'
 import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import type { Config } from '../config.ts'
-import { missingMigrations, readJournal } from './migrations.ts'
+import { appliedStamps, countPending, pluginMigrationsTable, readJournal, type PendingMigrations, type UpgradeBackup } from '@shadestack/core/upgrades'
 
 /*
  * Backups on the worker (decision 0003 point 9): where the settings, the child processes and the files of the instance meet the
@@ -199,26 +199,44 @@ export function backupSchedulesFor(config: Config, db: Database, siteTimeZone: (
 }
 
 /**
- * The backup before a new image's migrations (decision 0003 point 9.5; `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where
- * backups are set up): taken by the admin container before it applies migrations the database lacks, named after the last
- * migration the database holds (`backup-<time>-from-0038`). When it fails it throws, so the container stops with the
- * reason and the migrations are not applied. A database with no migrations yet (a new instance) has nothing to back up.
- * It keeps no record in `backup_runs`: that table may be one of the migrations about to run.
+ * The backup before migrations, the kernel's `UpgradeBackup` port (decision 0002 point 6, decision 0003 point 9.5;
+ * `SHADE_BACKUP_BEFORE_MIGRATE`, on by default where backups are set up): taken by the admin container before it
+ * applies core's migrations the database lacks, named after the last one the database holds
+ * (`backup-<time>-from-0038`), or, when only plugins' migrations are pending, before those (`backup-<time>-plugins`).
+ * One per start at most: a backup before core's already holds what the plugins' would change. When it fails it throws,
+ * so the container stops with the reason and the migrations are not applied. A database with no migrations yet (a new
+ * instance), or plugins none of whose migrations ran yet (new installs), have nothing to back up. It keeps no record in
+ * `backup_runs`: that table may be one of the migrations about to run.
  */
-export async function backupBeforeMigrating(config: Config, db: Database, ctx: ServiceContext, options = backupOptionsFor(config)): Promise<void> {
-  if (!options || !config.backups?.beforeMigrate) return
-  const pending = new Set(await missingMigrations(db, config.MIGRATIONS_DIR))
-  if (!pending.size) return
-  const held = (await readJournal(config.MIGRATIONS_DIR)).filter(entry => !pending.has(entry.tag))
-  const last = held.at(-1)
-  if (!last) {
-    log.info('a new database: no backup before the first migrations')
-    return
-  }
-  log.info(`taking a backup before applying ${pending.size} migration${pending.size === 1 ? '' : 's'} (the database holds up to ${last.tag})`)
-  try {
-    await runBackup(ctx, { ...options, db, reason: 'migration', note: `from-${last.tag.split('_')[0]}`, record: false })
-  } catch (cause) {
-    throw new Error(`The backup before the migrations failed, so they were not applied: ${cause instanceof Error ? cause.message : 'unknown error'}. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.`, { cause })
+export function upgradeBackupFor(config: Config, db: Database, ctx: ServiceContext, options = backupOptionsFor(config)): UpgradeBackup {
+  let taken = false
+  return {
+    async before(pending: PendingMigrations) {
+      if (taken || !options || !config.backups?.beforeMigrate || !countPending(pending)) return
+      const waiting = new Set(pending.core)
+      const last = (await readJournal(config.MIGRATIONS_DIR)).filter(entry => !waiting.has(entry.tag)).at(-1)
+      if (!last) {
+        log.info('a new database: no backup before the first migrations')
+        return
+      }
+      const plugins = Object.keys(pending.plugins)
+      if (!pending.core.length) {
+        const ran = await Promise.all(plugins.map(async name => (await appliedStamps(db, pluginMigrationsTable(name))).size > 0))
+        if (!ran.some(Boolean)) {
+          log.info('new plugins: no backup before their first migrations')
+          return
+        }
+      }
+      const count = countPending(pending)
+      log.info(pending.core.length
+        ? `taking a backup before applying ${count} migration${count === 1 ? '' : 's'} (the database holds up to ${last.tag})`
+        : `taking a backup before applying ${count} plugin migration${count === 1 ? '' : 's'} (${plugins.join(', ')})`)
+      try {
+        await runBackup(ctx, { ...options, db, reason: 'migration', note: pending.core.length ? `from-${last.tag.split('_')[0]}` : 'plugins', record: false })
+      } catch (cause) {
+        throw new Error(`The backup before the migrations failed, so they were not applied: ${cause instanceof Error ? cause.message : 'unknown error'}. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.`, { cause })
+      }
+      taken = true
+    }
   }
 }

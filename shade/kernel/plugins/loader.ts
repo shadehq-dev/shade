@@ -24,6 +24,8 @@ import * as z from 'zod'
 import { answerType, type AnswerType } from './answers.ts'
 import { contributionsAmong, contributionShapeProblems, type ContributionIssue, type PluginContribution } from './contributions.ts'
 import { log } from '../log.ts'
+import type { UpgradeBackup } from '../upgrades/backup.ts'
+import { pendingMigrations, pluginMigrationsTable, type MigrationSources } from '../upgrades/migrations.ts'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -32,6 +34,8 @@ export interface LoadedPlugins {
   hooks: HookRunner
   /** Schedules of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */
   schedules: readonly BackgroundSchedule[]
+  /** The plugins' migrations this load applied, by plugin (only those that had any; empty without `migrate`). */
+  migrated: Readonly<Record<string, string[]>>
 }
 
 /**
@@ -242,6 +246,11 @@ export interface LoadPluginsOptions {
   /** Otherwise a folder holding one folder per plugin (`<pluginsDir>/<name>/`), as core's tests keep their fixtures. */
   pluginsDir?: string
   onHookError?: (pluginName: string, hook: string, error: unknown) => void
+  /**
+   * With `migrate`: the kernel's port for the backup before migrations (decision 0002 point 6), called with the plugins'
+   * pending migrations once every check passed and before any runs. When it throws, nothing is migrated or loaded.
+   */
+  backup?: UpgradeBackup
 }
 
 /** A plugin's own folder: where it was unpacked or found, else `<pluginsDir>/<name>`. */
@@ -249,6 +258,14 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
   const dir = options.pluginDirs?.[plugin.name] ?? (options.pluginsDir ? resolve(options.pluginsDir, plugin.name) : undefined)
   if (!dir) throw new Error(`Plugin "${plugin.name}": no folder to find its migrations in`)
   return dir
+}
+
+/**
+ * Where each plugin with migrations keeps them (its `db.migrationsFolder` in its own folder), as the kernel's
+ * `pendingMigrations` reads them: what the API waits for on a container that does not migrate.
+ */
+export function pluginMigrationSources(plugins: readonly AnyPlugin[], options: Pick<LoadPluginsOptions, 'pluginsDir' | 'pluginDirs'>): NonNullable<MigrationSources['plugins']> {
+  return (plugins as readonly ShadePlugin[]).flatMap(plugin => plugin.db ? [{ name: plugin.name, folder: resolve(dirOf(plugin, options), plugin.db.migrationsFolder) }] : [])
 }
 
 /**
@@ -267,7 +284,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // Core tables' first words.
   'audit', 'calendar', 'custom', 'entry', 'error', 'feature', 'form', 'frontends', 'idempotency', 'instance', 'limit', 'media',
   'notifications', 'permission', 'plugin', 'provider', 'purge', 'queue', 'release', 'releases', 'review', 'scheduled', 'search', 'security', 'settings',
-  'untrusted', 'webhook'
+  'untrusted', 'upgrade', 'webhook'
 ])
 
 /** Core's own table names (`registerCoreTables`, from `exports/plugins.ts`): a plugin's tables never reach into them. */
@@ -478,8 +495,9 @@ export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit:
  *    plugins (`requires`, decision 0009) are not among them, are of a version outside the range, or require each
  *    other in a cycle. Required plugins come first in everything below, so their parts are registered first.
  * 2. `validatePlugin` each, and check that no action is already taken.
- * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
- *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
+ * 3. Migrations (`options.migrate`): when any plugin's are pending, the backup port first (`options.backup`); then each
+ *    plugin with `db` runs drizzle's migrator on `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table
+ *    `__drizzle_migrations_<snake_name>` (`pluginMigrationsTable`).
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every feature part registered (the
  *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0008),
  *    and an action SHADE doesn't know refuses the whole load.
@@ -534,13 +552,13 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   for (const part of manifestParts()) part.validateAll?.(plugins, catalogProblems)
   if (catalogProblems.length) throw new Error(`The plugins do not fit together:\n- ${catalogProblems.join('\n- ')}`)
 
+  let migrated: Record<string, string[]> = {}
   if (options.migrate) {
-    for (const plugin of plugins) {
-      if (!plugin.db) continue
-      await runMigrations(options.db, resolve(dirOf(plugin, options), plugin.db.migrationsFolder), {
-        migrationsTable: `__drizzle_migrations_${snakeName(plugin.name)}`
-      })
-    }
+    const sources = pluginMigrationSources(plugins, options)
+    migrated = (await pendingMigrations(options.db, { plugins: sources })).plugins
+    // The backup first (decision 0002 point 6): when it fails, nothing is migrated.
+    if (Object.keys(migrated).length) await options.backup?.before({ core: [], plugins: migrated })
+    for (const { name, folder } of sources) await runMigrations(options.db, folder, { migrationsTable: pluginMigrationsTable(name) })
   }
 
   let registered: ReturnType<typeof registerCatalog>
@@ -566,7 +584,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
       await untrustedHooks.run(ctx, name, payload)
     }
   }
-  return { plugins, routes, hooks, schedules }
+  return { plugins, routes, hooks, schedules, migrated }
 }
 
 /**

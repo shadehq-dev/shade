@@ -271,8 +271,9 @@ redirects checked, 10 seconds, 5 MB).
       backups.
    5. **One before every migration.** The admin container takes a backup before applying a new image's migrations
       ([0002](0002-an-instance-anywhere-docker-runs.md) point 6) when the image carries migrations the database lacks
-      and the database holds some (`backupBeforeMigrating`, called from `bootstrap/start.ts`), named with the last
-      migration it came from. It keeps no row in `backup_runs` and no audit entry: those tables may be among the
+      and the database holds some, named with the last migration it came from; or, when only plugins' migrations are
+      pending and one of those plugins already has some applied, before those (`-plugins`). One per start, through the
+      kernel's port (`upgradeBackupFor`, asked by `bootstrap/start.ts` and by the plugin loader). It keeps no row in `backup_runs` and no audit entry: those tables may be among the
       migrations about to run. If it fails, start-up throws with the reason and the migrations don't run, unless the
       operator set `SHADE_BACKUP_BEFORE_MIGRATE=false` (true by default where backups are set up).
    6. **A restore command** in the API's console (`apps/api/src/console/restore.ts`, built to `console/restore.mjs`),

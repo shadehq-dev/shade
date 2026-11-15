@@ -1,10 +1,7 @@
-import { createDb, type Database } from '@shadestack/core/db'
-import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
-import { createLifecycle } from '../../src/bootstrap/lifecycle.ts'
-import { readJournal } from '../../src/bootstrap/migrations.ts'
+import { createDb } from '@shadestack/core/db'
+import { describe, expect, it } from 'vitest'
 import { createRedisPorts } from '../../src/redis/driver.ts'
-import { checkDatabase, checkRedis, waitForMigrations } from '../../src/bootstrap/start.ts'
+import { checkDatabase, checkRedis } from '../../src/bootstrap/start.ts'
 
 describe('checkDatabase', () => {
   it('says what to check, without the password, when the database cannot be reached', async () => {
@@ -36,56 +33,5 @@ describe('checkRedis', () => {
     } finally {
       await redis.close()
     }
-  })
-})
-
-describe('waitForMigrations', () => {
-  const MIGRATIONS = fileURLToPath(new URL('../../../../shade/kernel/db/migrations', import.meta.url))
-  const config = { MIGRATIONS_DIR: MIGRATIONS }
-  /** A database whose drizzle table holds these rows, which may change while the container waits. */
-  const dbWith = (rows: () => { created_at: string }[]) => ({ $client: { unsafe: async () => rows() } }) as unknown as Database
-  const allApplied = async () => (await readJournal(MIGRATIONS)).map(entry => ({ created_at: String(entry.when) }))
-
-  it('is ready at once when every migration of the image is applied', async () => {
-    const all = await allApplied()
-    const lifecycle = createLifecycle()
-    await waitForMigrations({ db: dbWith(() => all), lifecycle, config }, { waitMs: 1000 })
-    expect(lifecycle.migrations).toBe('applied')
-  })
-
-  it('says not ready while it waits, and is ready once the admin has migrated', async () => {
-    const all = await allApplied()
-    let applied: { created_at: string }[] = []
-    const lifecycle = createLifecycle()
-    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
-    try {
-      const waiting = waitForMigrations({ db: dbWith(() => applied), lifecycle, config }, { waitMs: 60_000, everyMs: 20 })
-      await new Promise(resolve => setTimeout(resolve, 80))
-      expect(lifecycle.migrations).toBe('waiting')
-      applied = all
-      await waiting
-      expect(lifecycle.migrations).toBe('applied')
-    } finally {
-      info.mockRestore()
-    }
-  })
-
-  it('gives up with what to do after the deadline', async () => {
-    const lifecycle = createLifecycle()
-    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
-    try {
-      const error = await waitForMigrations({ db: dbWith(() => []), lifecycle, config }, { waitMs: 50, everyMs: 20 }).then(() => null, (cause: unknown) => cause as Error)
-      expect(error?.message).toContain('is missing')
-      expect(error?.message).toContain('0000_baseline')
-      expect(error?.message).toContain('MIGRATE_ON_START')
-    } finally {
-      info.mockRestore()
-    }
-  })
-
-  it('stops waiting when the container is told to stop', async () => {
-    const lifecycle = createLifecycle()
-    lifecycle.stopping = true
-    await waitForMigrations({ db: dbWith(() => []), lifecycle, config }, { waitMs: 60_000 })
   })
 })

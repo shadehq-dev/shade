@@ -1,0 +1,26 @@
+import { index, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { id } from '../db/columns.ts'
+
+/** The migrations one upgrade applied: core's tags, and each plugin's. */
+export interface AppliedMigrations {
+  core: string[]
+  plugins: Record<string, string[]>
+}
+
+/**
+ * One row per upgrade (decision 0002 point 6): written by the container that migrates when it starts with a SHADE
+ * version, a plugin version or migrations the last row did not have. Never changed afterwards.
+ */
+export const upgradeHistory = pgTable('upgrade_history', {
+  id: id(),
+  /** SHADE's version before, from the previous row; null for the first row. */
+  shadeFrom: text('shade_from'),
+  shadeTo: text('shade_to').notNull(),
+  /** Every loaded plugin's version before (the previous row's `plugins_to`) and after. */
+  pluginsFrom: jsonb('plugins_from').$type<Record<string, string>>().notNull().default({}),
+  pluginsTo: jsonb('plugins_to').$type<Record<string, string>>().notNull().default({}),
+  migrations: jsonb('migrations').$type<AppliedMigrations>().notNull().default({ core: [], plugins: {} }),
+  /** Who ran it: the container role and host that migrated (`admin@<host>`). */
+  ranBy: text('ran_by').notNull(),
+  ranAt: timestamp('ran_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [index('upgrade_history_ran_at_idx').on(t.ranAt)])
