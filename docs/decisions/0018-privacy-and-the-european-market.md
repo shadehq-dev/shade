@@ -261,7 +261,19 @@ What changed against the old records:
      parcel's weight) and again at checkout, so they always agree; the browser keeps only the cart's id. Each order
      keeps what was charged: line prices and rates (`numeric(4,1)`: 5.5, 13.5, 25.5), VAT per rate, the VAT country,
      whether it was reverse-charged, the company and number, and the shipping (not the weight).
-   - **No invoices**: the emails and the admin hold what bookkeeping software needs.
+   - **Invoices at the sale, nothing after it** (built 31 October 2026; the line drawn 16 November 2026): an invoice
+     when an order is paid and a credit invoice for each refund, one unbroken series per year (`2026-0001`), a PDF in
+     the shop's private files with the seller's name, address, KvK and VAT numbers from the shop's settings, sent to
+     the customer and downloadable by the team, kept with its order for seven years (`server/invoices.ts`). They are
+     a fallback for shops without bookkeeping software.
+   - **SHADE does no bookkeeping.** Ledgers, VAT returns, One-Stop-Shop returns, annual accounts and payroll follow tax
+     rules that change after the sale, and bookkeeping software keeps them up to date; SHADE does not. What happens
+     after the sale goes to that software through a **bookkeeping connector** (an official plugin, after the first
+     release; Moneybird and Exact Online first): it sends invoices, credit invoices, payments and customers, reads them
+     from commerce's events (and later appointments' deposits), and holds no tax rules of its own. With a connector on,
+     the software may issue the invoices instead, and commerce's own invoices are then **off by default**, so there is
+     one series in one place. E-invoices (UBL, Peppol BIS) go out through that software; SHADE never runs a Peppol
+     access point.
 
 ## Rejected alternatives
 - **Anonymising instead of deleting** (old 0026): the audit log's counts are enough to show the deletion happened, and
@@ -317,8 +329,8 @@ What changed against the old records:
 
 ## Revisit when
 - WCAG 2.2 AA or EU rules (the Accessibility Act, VAT, the GDPR's guidance) change what is required.
-- A client needs B2B prices excluding VAT, a maximum weight per parcel, heavy orders split into several parcels, or
-  invoices.
+- A client needs B2B prices excluding VAT, a maximum weight per parcel, or heavy orders split into several parcels.
+- A client's bookkeeping software has no connector and no import for SHADE's invoices.
 - A client needs analytics or error reports in a service outside the instance.
 - A plugin needs proof of consent kept on the server.
 
@@ -362,3 +374,6 @@ What changed against the old records:
   conformance fixture; equal buttons; the footer's settings link with a floating fallback; head parts inert until
   their category (`consent.head`) is allowed; withdrawal expires declared first-party cookies and reloads (point 6;
   [0049](0049-what-belongs-in-core.md) point 9.3, batch B3b).
+- 16 November 2026: point 9 describes the shop's invoices (built 31 October 2026) and draws the line: SHADE does no
+  bookkeeping; a bookkeeping connector sends what happens after the sale to the client's software, commerce's own
+  invoices are off by default while one is on, and e-invoices go out through that software (Dimitri).
