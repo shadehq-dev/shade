@@ -103,9 +103,11 @@ Decided, and waiting for what each names:
   website plugin's package ([0013](0013-website-editing-is-an-official-plugin.md) point 20) and the scans and release gates of security testing
   ([0019](0019-errors-alerts-and-security-testing.md) points 9 and 10).
 - **Batch by batch, before new core work**: what belongs in core ([0049](0049-what-belongs-in-core.md) points 7 to 9);
-  its batches also amend the records it names (forms out of core; side containers dropped and `live` renamed, both done).
+  its batches also amend the records it names (forms out of core; side containers dropped and `live` renamed, both done),
+  and build the primitives before the release (point 2), schedules for untrusted plugins among them
+  ([0008](0008-one-capabilities-declaration.md) point 11).
 - **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).
-- **With its first user**: schedules for untrusted plugins ([0008](0008-one-capabilities-declaration.md) point 11), the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9),
+- **With its first user**: the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9),
   the Fastly and Netlify purge drivers ([0017](0017-frontends-and-the-rendering-core.md) point 11), a plugin's user profile table and default roles
   ([0011](0011-visitors-routes-and-groups.md) points 6 and 11), the islands' sockets ([0011](0011-visitors-routes-and-groups.md) point 21.6).
 - **When a client asks**: importing an export and importing from WordPress ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 11.7 to

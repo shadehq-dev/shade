@@ -265,10 +265,10 @@ reasons (point 12).
     through `pluginFetch` and every untrusted plugin's `fetch`; what is a convention is that a trusted plugin uses
     `pluginFetch` at all. `shade-plugin build` warns when a plugin's own code calls the global `fetch` or imports Node's
     network modules, and the approval checks list them for an admin, but neither stops it.
-11. **Schedules for untrusted plugins** (to be built, with the first untrusted plugin that needs one, as
-    [0010](0010-services-shade-gives-plugins.md) point 3 says of every capability; the limits are settled now so the
-    build is one step). It opens one item of [0007](0007-trusted-and-untrusted-plugins.md)'s "what it does not get, for
-    now" list, as that point allows. Today `schedule` is for trusted plugins only.
+11. **Schedules for untrusted plugins** (to be built before the first release, batch C6 of
+    [0049](0049-what-belongs-in-core.md), whose point 2 has core build its primitives ahead of their users; the limits
+    are settled now so the build is one step). It opens one item of [0007](0007-trusted-and-untrusted-plugins.md)'s
+    "what it does not get, for now" list, as that point allows. Today `schedule` is for trusted plugins only.
     - 11.1. **The `schedule` capability opens to untrusted plugins**, with the limits below. A sandbox package declares
       its schedules in its manifest (`"schedules": [{ "name": "refresh-cards", "intervalMinutes": 60 }]`, or with
       `"cron"` and an optional `"timeZone"`); each is a line of the consent ("every hour: refresh-cards"), so a new or
@@ -457,3 +457,5 @@ reasons (point 12).
   limits (point 1; [0049](0049-what-belongs-in-core.md) point 9.5).
 - 15 November 2026: the capability `services` is `programs`; a signed package's `capabilities.services` is read as
   `programs` (point 1) ([0049](0049-what-belongs-in-core.md), batch A5).
+- 15 November 2026: point 11 is built before the first release, not with its first user
+  ([0049](0049-what-belongs-in-core.md) point 2, batch A6).
