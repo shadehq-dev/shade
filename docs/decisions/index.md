@@ -31,7 +31,7 @@ layers. The glossary lists each with its Dutch admin word and what it replaces (
 names keep the words they were written with.
 
 ## The records
-Each record is accepted, except 0050, which is proposed. Its Status line says what of it is built; in the body, a point that is not built starts
+Each record is accepted. Its Status line says what of it is built; in the body, a point that is not built starts
 with "(to be built)" or "(when a client asks)".
 
 ### What SHADE is
@@ -68,7 +68,7 @@ with "(to be built)" or "(when a client asks)".
 | [0006](0006-accounts-roles-and-permissions.md) | The team and users: sign-in, roles and permissions; Better Auth within bounds; the system actor | Built |
 | [0011](0011-visitors-routes-and-groups.md) | Users: accounts on the frontends, their roles, plugin routes and sockets | Built, except user profiles, default roles and the islands' sockets |
 | [0018](0018-privacy-and-the-european-market.md) | Privacy and the European market | Built |
-| [0050](0050-one-permission-model.md) | One permission model: principals, roles of grants, ceilings by action class | Proposed (15 November 2026) |
+| [0050](0050-one-permission-model.md) | One permission model: principals, roles of grants, ceilings by action class | Accepted (15 November 2026); not built yet |
 | [0019](0019-errors-alerts-and-security-testing.md) | Errors, logs, alerts, outside services and security testing | Built, except scans of a staging instance, the release gates and some log settings |
 
 ### Plugins

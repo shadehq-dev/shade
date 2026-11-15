@@ -1,6 +1,6 @@
 # 0050 — One permission model: principals, roles of grants, ceilings by action class
 
-**Status: Proposed** (15 November 2026). Nothing built. Batch P1 of the 0049 plan (shade-workspace:
+**Status: Accepted** (15 November 2026). Not built yet: points 1 to 10 are to be built. Batch P1 of the 0049 plan (shade-workspace:
 plans/core-boundary-batches-2026-11-15.md); built before phase E, so the payments, forms, editorial and import plugins
 are written against it. It would amend [0006](0006-accounts-roles-and-permissions.md),
 [0008](0008-one-capabilities-declaration.md) point 2 (`uses`), [0011](0011-visitors-routes-and-groups.md) (user roles,
@@ -135,3 +135,4 @@ had to pick which lists its actions go on, and the four new official plugins of 
 
 ## History
 - 15 November 2026: proposed (batch P1 of the 0049 plan), from a reading of the code at workspace `e8dffef`.
+- 15 November 2026: accepted by Dimitri.
