@@ -358,8 +358,9 @@ What changed against the old records:
     `provider_settings` and the audit target type `service` of a settings change (`settings.update`) to `provider`. Batch
     S3 of [0049](0049-what-belongs-in-core.md) (15 November 2026) named `features/usage` `features/references` again, so
     it no longer shares its word with the limits' Usage card.
-    What is stored keeps its old name: the settings rows (`email`, `payments`, `user-accounts`, `alerts`, `retention`,
-    `alerts-checked`; they name the providers, not the registry), the action `settings.update`, the applied migration
+    What is stored keeps its old name: the settings rows (`email`, `payments`, `user-accounts`; they name the providers,
+    not the registry; `alerts`, `alerts-checked`, `retention` and `backups` moved to their parts' tables in migration
+    0063, [0049](0049-what-belongs-in-core.md) batch S4), the action `settings.update`, the applied migration
     `0020_capabilities_settings_renamed`, and the summaries of earlier audit entries. Kept because they are the plugin
     capability model, a different thing: `kernel/plugins/capabilities/`, `CAPABILITY_SETTINGS`,
     `settingsOfCapabilities`, `setPluginCapabilityNeeds`, `isCapabilityNeeded`, `PluginInfo.missingCapabilities`, the
@@ -648,3 +649,5 @@ What changed against the old records:
   `health` feature (point 20.6; [0049](0049-what-belongs-in-core.md), batch S2).
 - 15 November 2026: `features/usage` renamed back to `features/references` (points 7, 18 and 20.3;
   [0049](0049-what-belongs-in-core.md), batch S3).
+- 15 November 2026: the alerts', retention's and backups' settings left `provider_settings` for their parts' tables
+  (point 18; migrations 0062 and 0063, [0049](0049-what-belongs-in-core.md) batch S4).

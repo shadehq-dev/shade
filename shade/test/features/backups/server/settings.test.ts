@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what an admin sets about backups, and the w
     expect(saved.settings).toEqual({ cron: '30 2 * * 1', keep: { daily: 14, weekly: 0, monthly: 12 } })
     expect(saved.defaults).toEqual(DEFAULTS)
     const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Changed when backups run or how many are kept'))
-    expect(entry).toMatchObject({ action: 'settings.update', targetId: 'backups', meta: { from: DEFAULTS, to: saved.settings } })
+    expect(entry).toMatchObject({ action: 'settings.update', targetType: 'backups', targetId: 'backups', meta: { from: DEFAULTS, to: saved.settings } })
     // The same values again change nothing and audit nothing.
     await updateBackupSettings(context(), saved.settings, ENVIRONMENT)
     expect(await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Changed when backups run or how many are kept'))).toHaveLength(1)
@@ -63,7 +63,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what an admin sets about backups, and the w
 
   it('audits two saves at the same moment one after the other: the second changed what the first saved (the concurrency pass)', async () => {
     // Both read the settings before either writes: lined up at the backups row's lock, then let go together.
-    const lock = await holdLock(test.db, 'provider:backups')
+    const lock = await holdLock(test.db, 'backup-settings')
     const first = { cron: '30 2 * * *', keep: DEFAULTS.keep }
     const second = { cron: '0 4 * * *', keep: DEFAULTS.keep }
     const saves = [updateBackupSettings(context(), first, ENVIRONMENT), updateBackupSettings(context(), second, ENVIRONMENT)]

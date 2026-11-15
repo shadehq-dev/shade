@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.idempotencyKeys, tables.providerSettings]) await test.db.delete(table)
+    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.idempotencyKeys, tables.providerSettings, tables.retentionPeriods]) await test.db.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({
@@ -82,12 +82,12 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     const { kinds } = await updateRetention(ctx(), { days: { 'email-log': 30 } })
     expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 30, defaultDays: 90 })
     const [entry] = (await listAudit(ctx(), { action: 'settings.update' })).items
-    expect(entry).toMatchObject({ targetId: 'retention', meta: { changed: { 'email-log': { from: 90, to: 30 } } } })
+    expect(entry).toMatchObject({ targetType: 'retention', targetId: 'retention', meta: { changed: { 'email-log': { from: 90, to: 30 } } } })
   })
 
   it('keeps both of two periods changed at the same moment (the concurrency pass)', async () => {
     // Both read the stored periods before either writes: lined up at the retention row's lock, then let go together.
-    const lock = await holdLock(test.db, 'provider:retention')
+    const lock = await holdLock(test.db, 'retention-periods')
     const saves = [updateRetention(ctx(), { days: { 'email-log': 30 } }), updateRetention(ctx(), { days: { 'form-submissions': 60 } })]
     await lock.waiting(2)
     await lock.release()

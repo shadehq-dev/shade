@@ -33,14 +33,13 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
   an absent key keeps it, while a blank string throws (the caller's schema refuses it); it returns the names of the
   secrets that changed, for the audit entry. Secrets are sealed with the vault (decision 0007), and saving one without
   a vault throws.
-- **Core's own rows**: the same table keeps core's state beside the providers' settings, read through a schema with
-  `readCoreSettings` and written with `writeCoreSettings` (no secrets): `alerts` and `alerts-checked`
-  (`features/errors/server/alerts.ts`), `retention` (`features/retention/server/retention.ts`) and `backups`
-  (`features/backups/server/settings.ts`). The rows keep their names across renames. A change to one goes through
-  `updateCoreSettings` (locks the row's `provider:<name>` lock, reads, then writes what the change makes of it), so two
-  changes at the same moment each keep the other's; a caller that reads a provider's settings to write them back
-  takes `lockProviderSettings` before it reads (email's webhook renewal). Tested with two saves lined up at the lock
-  (`test/testing/locks.ts`) in the alerts', retention's, backups' and email's tests.
+- **Core's own rows**: the same table keeps one row of core's state beside the providers' settings, read through a
+  schema with `readCoreSettings` and written with `writeCoreSettings` (no secrets): the plugin manager's
+  `secrets-rotation` mark. The alert rules, the retention periods and the backups' settings were rows here until
+  migration 0063; they are in their own parts' tables now (`security_alert_rules` and `security_alert_checks` of errors,
+  `retention_periods`, `backup_settings`). A caller that reads a provider's settings to write them back takes
+  `lockProviderSettings` before it reads (email's webhook renewal); tested with two saves lined up at the lock
+  (`test/testing/locks.ts`) in email's tests.
 
 ## Tests
 

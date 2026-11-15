@@ -236,7 +236,8 @@ redirects checked, 10 seconds, 5 MB).
       ([0006](0006-accounts-roles-and-permissions.md) point 14), once per instance on the lease `schedule:backups.run`. `backups.run` looks every
       5 minutes whether the cron's time came since the last backup began (or since the worker started); several missed
       times make one backup. An admin changes the cron and how many are kept on the Backups card (`PATCH /api/backups`,
-      `settings.update`, audited; stored in `provider_settings` under `backups`); the environment's values
+      `settings.update`, audited; stored in the backups' own `backup_settings`, the `provider_settings` row `backups`
+      until migration 0063); the environment's values
       (`SHADE_BACKUP_CRON`, `SHADE_BACKUP_KEEP_*`) are the defaults. The upload uses SHADE's own S3 client, with
       multipart upload and streamed reads ([0005](0005-collections-fields-languages-and-media.md) point 13). A key
       without a target, a target without the key or the bucket's keys, and a cron or time zone that is none are refused
@@ -820,3 +821,5 @@ redirects checked, 10 seconds, 5 MB).
 - 14 November 2026: rotating `APP_SECRET` accepted and built (point 12): previous secrets for reading, key ids in sealed
   values, `rotate-secrets` with the plugins' `onSecretsRotated`, and the status on Settings.
 - 15 November 2026: `doctor` built (point 13), read-only; `REDIS_URL`'s database is no longer repeated in its error.
+- 15 November 2026: the backups' settings are stored in their own table, `backup_settings` (point 9; migrations 0062
+  and 0063, [0049](0049-what-belongs-in-core.md) batch S4).

@@ -38,7 +38,7 @@ export const PARTS: Record<string, Part> = {
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention', 'limits'], role: 'sending email and its log' },
   'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'references', 'limits'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
-  'retention': { layer: 'foundation', uses: ['audit', 'settings', 'providers'], role: 'the registry of what is deleted after a period' },
+  'retention': { layer: 'foundation', uses: ['audit', 'settings'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
   'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Usage limits per instance (decision 0002 point 17): uses nothing but the kernel; the parts that count register with it.
@@ -46,7 +46,7 @@ export const PARTS: Record<string, Part> = {
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
-  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'email', 'privacy', 'retention', 'limits'], role: 'the error log and security alerts' },
+  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'limits'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
   // Core's queues (decision 0010 point 19): jobs written with their change (the outbox) and run on the worker.
   'queue': { layer: 'foundation', uses: ['retention', 'limits'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },

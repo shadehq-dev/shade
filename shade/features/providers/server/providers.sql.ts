@@ -3,12 +3,12 @@ import { updatedAt } from '../../../kernel/db/columns.ts'
 import { teamMembers } from '../../team/server/index.ts'
 
 /**
- * Provider settings (decision 0010 point 4; was `service_settings`, then `capability_settings`): email, payments, user accounts, and core's own
- * alert and retention settings. One row each;
+ * Provider settings (decision 0010 point 4; was `service_settings`, then `capability_settings`): email, payments, user accounts, and the
+ * plugin manager's mark of the last secrets rotation. One row each;
  * no row means not set up. Secrets are sealed with the vault, like plugin secrets (0007).
  */
 export const providerSettings = pgTable('provider_settings', {
-  /** `email`, `payments`, `user-accounts`, `alerts`, `retention`. */
+  /** `email`, `payments`, `user-accounts`, `secrets-rotation`. */
   name: text('name').primaryKey(),
   settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
   secrets: jsonb('secrets').$type<Record<string, string>>().notNull().default({}),

@@ -1,13 +1,14 @@
 import { desc } from 'drizzle-orm'
+import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { parseCron } from '../../../kernel/schedules/cron.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { readCoreSettings, updateCoreSettings } from '../../providers/server/index.ts'
-import { BackupSettings, UpdateBackupSettingsInput, type BackupOverview, type BackupRunRow } from '../shared/backups.ts'
+import { UpdateBackupSettingsInput, type BackupSettings, type BackupOverview, type BackupRunRow } from '../shared/backups.ts'
 import { backupRuns } from './backup-runs.sql.ts'
+import { backupSettings } from './backup-settings.sql.ts'
 import { isBackupBusy } from './manual.ts'
 import { getBackupStatus } from './status.ts'
 
@@ -17,7 +18,8 @@ import { getBackupStatus } from './status.ts'
  * by the worker at every run. The target, its keys and `SHADE_BACKUP_KEY` stay in the environment: they are secrets.
  */
 
-const ROW = 'backups'
+/** The audit target of a change to the settings (`backup_settings`; `provider` before migration 0063). */
+const SETTINGS_TARGET = 'backups'
 /** The runs the admin lists. */
 const RUNS_SHOWN = 20
 
@@ -30,7 +32,8 @@ export interface BackupEnvironment {
 
 /** The saved settings, or the defaults. No permission check: the worker reads it at each run. */
 export async function readBackupSettings(db: DbOrTx, defaults: BackupSettings): Promise<BackupSettings> {
-  return readCoreSettings(db, ROW, BackupSettings, defaults)
+  const [row] = await db.select().from(backupSettings)
+  return row ? { cron: row.cron, keep: { daily: row.keepDaily, weekly: row.keepWeekly, monthly: row.keepMonthly } } : defaults
 }
 
 const runRow = (row: typeof backupRuns.$inferSelect): BackupRunRow => ({
@@ -66,9 +69,13 @@ export async function updateBackupSettings(ctx: ServiceContext, input: unknown, 
   }
   await ctx.db.transaction(async (tx) => {
     // Read under the lock: with two saves at once, the second's audit says what it changed of the first's.
-    const { before, after } = await updateCoreSettings(tx, ctx, ROW, BackupSettings, environment.defaults, current => (JSON.stringify(current) === JSON.stringify(settings) ? null : settings))
-    if (!after) return
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'provider', targetId: ROW, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
+    await advisoryLock(tx, 'backup-settings')
+    const before = await readBackupSettings(tx, environment.defaults)
+    if (JSON.stringify(before) === JSON.stringify(settings)) return
+    const values = { cron: settings.cron, keepDaily: settings.keep.daily, keepWeekly: settings.keep.weekly, keepMonthly: settings.keep.monthly, updatedBy: teamMemberIdOf(ctx) }
+    await tx.insert(backupSettings).values({ id: true, ...values })
+      .onConflictDoUpdate({ target: backupSettings.id, set: { ...values, updatedAt: new Date() } })
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: SETTINGS_TARGET, targetId: SETTINGS_TARGET, summary: 'Changed when backups run or how many are kept', meta: { from: before, to: settings } })
   })
   return getBackupOverview(ctx, environment)
 }
