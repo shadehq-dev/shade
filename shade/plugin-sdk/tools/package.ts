@@ -198,7 +198,7 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
   const adminPlaces = adminPlacesOf(plugin.admin)
   const requires = requiredPlugins(plugin)
   const bundledPackages = bundledPackagesOf(Object.keys(bundled.metafile.inputs))
-  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), capabilities, uses, adminPlaces, bundled: bundledPackages, files })
+  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), ...(plugin.contractAfter && Object.keys(plugin.contractAfter).length ? { contractAfter: { ...plugin.contractAfter } } : {}), capabilities, uses, adminPlaces, bundled: bundledPackages, files })
 }
 
 /**

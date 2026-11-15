@@ -4,7 +4,7 @@ import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { shortKeyProblem } from '../../../kernel/plugins/names.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { dataTasks } from './data-tasks.sql.ts'
-import { dataTaskId, registerPluginDataTask, unregisterDataTask, type DataTask } from './tasks.ts'
+import { contractAfterShapeProblems, dataTaskId, registerPluginDataTask, unregisterDataTask, type DataTask } from '../../../kernel/upgrades/data-migrations.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -19,6 +19,14 @@ declare module '../../../kernel/plugins/define' {
     dataMigrations?: Readonly<Record<string, DataTask>>
     /** @deprecated Use `dataMigrations`, the same part under its earlier name (decision 0049 point 9.2). */
     dataTasks?: Readonly<Record<string, DataTask>>
+    /**
+     * The plugin's own data migrations that must be done before this version runs (decision 0002 point 6.1; decision
+     * 0049 point 9.2), by short name → the version: `contractAfter: { prices: 2 }` in the release that removes what
+     * `prices` copied. Installing the package is refused, and the API leaves it out at start, until that migration is
+     * done at that version or a later one; a first install has nothing to wait for. Written into the signed package by
+     * `shade-plugin build`. Trusted plugins only.
+     */
+    contractAfter?: Readonly<Record<string, number>>
   }
 }
 
@@ -80,6 +88,14 @@ registerManifestPart({
 
 // The earlier name, known so a plugin that still uses it loads; `dataMigrations` above checks and registers it.
 registerManifestPart({ key: 'dataTasks' })
+
+// What must be done before this version runs; no `untrusted`: an untrusted plugin has no data migrations to wait for.
+registerManifestPart({
+  key: 'contractAfter',
+  validate: (plugin, problems) => {
+    problems.push(...contractAfterShapeProblems(plugin.contractAfter))
+  }
+})
 
 // Uninstalling a plugin forgets its tasks' rows: installed again, its tasks run again. Its batches still queued are
 // skipped, as their tasks are no longer registered.

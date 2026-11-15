@@ -217,7 +217,7 @@ export { fingerprintOf, indexEntry, indexQueue, queueRebuilds, rebuildPage, rebu
 
 // Core's queues (decision 0010 point 19): the worker's relay and consumer run them.
 // Background data tasks (decision 0002 point 6.1): the worker queues them at start; Settings shows and steers them.
-export { listDataTasks, pauseDataTask, queueDataTasks, resumeDataTask, retryDataTask } from '../features/data-tasks/server/index.ts'
+export { dataTaskRecords, listDataTasks, pauseDataTask, queueDataTasks, resumeDataTask, retryDataTask } from '../features/data-tasks/server/index.ts'
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'

@@ -6,7 +6,7 @@ import { systemContext, type ServiceContext } from '../../../../kernel/context.t
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
-import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
+import { setUntrustedPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { dataTaskIds, queueDataTasks } from '../../../../features/data-tasks/server/index.ts'
@@ -21,6 +21,20 @@ import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fix
 
 const run = async () => ({ cursor: null, done: true, processed: 0 })
 const plugin = (dataMigrations: unknown): ShadePlugin => ({ name: 'shop', version: '1.0.0', description: 'A shop', dataMigrations } as unknown as ShadePlugin)
+
+describe('the manifest part contractAfter (decision 0049 point 9.2)', () => {
+  const contracting = (contractAfter: unknown, more: Record<string, unknown> = {}): ShadePlugin => ({ name: 'shop', version: '2.0.0', description: 'A shop', contractAfter, ...more } as unknown as ShadePlugin)
+
+  it('takes the plugin\'s own data migrations by short name, each with a whole version from 1', () => {
+    expect(() => validatePlugin(contracting({ prices: 2 }))).not.toThrow()
+    expect(() => validatePlugin(contracting({ prices: 0 }))).toThrow('contractAfter\'s prices must be a whole version from 1')
+    expect(() => validatePlugin(contracting({ 'shop:prices': 1 }))).toThrow('not a data migration\'s short name')
+  })
+
+  it('is refused on an untrusted plugin, which has no data migrations to wait for', () => {
+    expect(() => setUntrustedPlugins([contracting({ prices: 1 }, { name: 'sandboxed-shop', sandbox: true })])).toThrow('may only have settings, routes, hooks and email')
+  })
+})
 
 describe('the manifest part dataMigrations', () => {
   it('takes migrations by short name, each with a whole version from 1, its run and an optional pause', () => {

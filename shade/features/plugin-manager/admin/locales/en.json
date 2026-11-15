@@ -143,7 +143,8 @@
         "capabilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again.",
         "requires": "SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, left out itself or no longer shares what it uses; or its file names other plugins than its code.",
         "approval": "SHADE left it out when it started: an admin approved it, and that approval no longer holds. Approvals are switched off on this instance, the approval was revoked, or the stored file is not the one approved.",
-        "load": "SHADE left it out when it started: its code failed to load, or is not the plugin its package names. Ask its maker for a new build."
+        "load": "SHADE left it out when it started: its code failed to load, or is not the plugin its package names. Ask its maker for a new build.",
+        "contract": "SHADE left it out when it started: a background task of this plugin must be done first. Check Settings, Background tasks, or install the version you had before."
       },
       "restartPending": "Changes to trusted plugins are waiting for a restart",
       "restartPendingHelp": "The API restarts in a few seconds; the website stays up. Reload this page afterwards.",
@@ -474,6 +475,7 @@
     },
     "errors": {
       "needsSetUp": "\"{plugin}\" needs {services} to be set up first",
+      "contractAfter": "\"{plugin}\" {version} needs its background task {task} to be done first. Check Settings, Background tasks, then install it again",
       "needsSettings": "\"{plugin}\" needs setup first: fill in its required settings",
       "needsPlugins": "\"{plugin}\" needs {plugins} to be on first",
       "approvalRevoked": "\"{plugin}\" can't be switched on: its approval was revoked. An admin approves it again first",

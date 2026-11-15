@@ -3,8 +3,9 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-The kernel's part of an upgrade (decision 0002 point 6; decision 0049 point 9.2, batch B1): which migrations of core and
-of every plugin the database lacks, the port for the backup before them, and the history of upgrades. Updating an
+The kernel's part of an upgrade (decision 0002 point 6; decision 0049 point 9.2, batches B1 and B2): which migrations of
+core and of every plugin the database lacks, the port for the backup before them, the history of upgrades, data
+migrations' registry and version rule, the upgrade plan and the order of an upgrade. Updating an
 instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updating-and-backups).
 
 ## Code
@@ -29,8 +30,18 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   (`<container role>@<host>`) and when. `recordUpgrade` writes a row when a migration ran or a version changed since the
   last row, under an advisory lock, so two containers write one; `listUpgrades` reads them, newest first. The migrating
   container records each start after its plugins loaded (`start.ts`); a failure there is logged, not fatal.
-- Not built yet (batch B2): data migrations' registry, `contractAfter`, `upgradePlan(target)` and the upgrade order
-  written once.
+- **Data migrations** (`data-migrations.ts`, batch B2): their types (`DataTask`, `DataTaskBatch`, `DataTaskInput`),
+  registry (`registerDataTask`, `registerPluginDataTask`, `registeredDataTask(s)`, `dataTaskIds`) and version rule
+  (`queuesAgain`, `batchVersion`); the runner stays on the queue (`features/data-tasks`). A plugin's `contractAfter`
+  marks: `contractProblems(plugin, marks, records, firstInstall)` and `contractAfterShapeProblems`. Enforced when a
+  package is installed or approved (`assertContractMet`, `features/plugin-manager/server/packages.ts`) and at start
+  (`unmetContracts`, `apps/api/src/bootstrap/plugin-loading.ts`, reason `contract`); `pluginHasMigrated` tells a
+  first install.
+- **The plan** (`plan.ts`): `upgradePlan(target, state)`, pure: the migrations the target will run, the plugins that will
+  not fit (`shade` range, `requires`), the data migrations still open and the `contractAfter` marks that block, and
+  `ready`. The update preview (U1) and the native module (decision 0052 point 5) feed it.
+- **The order** (`order.ts`): the steps of an upgrade written once; `upgradeInOrder(steps)` runs the backup, core's
+  migrations, the plugins' (load) and the history row, as `apps/api/src/bootstrap/start.ts` calls it.
 
 ## Tests
 
@@ -38,6 +49,10 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   on a newer database, a database that never migrated, the history table names.
 - `shade/test/kernel/upgrades/history.test.ts`: the first row, no row for a plain restart, rows for a new SHADE or
   plugin version, a plugin removed or a migration applied, one row for two containers at once.
+- `shade/test/kernel/upgrades/data-migrations.test.ts` (the version rule, `contractAfter`), `plan.test.ts` and
+  `order.test.ts`; `shade/test/features/plugin-manager/server/packages.test.ts` (an update refused until its data
+  migration is done), `apps/api/test/bootstrap/plugin-loading.test.ts` (left out at start) and
+  `apps/api/test/plugins/plugin-packages.test.ts` (marks other than the signed ones).
 - `shade/test/kernel/plugins/loader.test.ts`: the backup port asked before a plugin's pending migrations, nothing
   migrated when it fails, not asked when nothing is pending.
 - `apps/api/test/bootstrap/backups.migrate.test.ts` (the port's backup: named, skipped, failing, plugins only, one per

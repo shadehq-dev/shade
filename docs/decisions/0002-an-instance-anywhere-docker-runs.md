@@ -213,8 +213,9 @@ is preparation. Several instances stay one client's; one instance never holds se
    (`shade/features/data-tasks/README.md`; the code and stored names keep "data task"):
    - **A task** has an id (`core:<name>` for core's, `<plugin>:<name>` for a trusted plugin's), a whole-number `version`
      and a `run(ctx, { cursor, signal })` that does one batch and answers `{ cursor, done, processed, total? }`; the
-     cursor is any JSON value, null for the first batch. Core registers its tasks in code (`registerDataTask`, beside the
-     migration a task follows); a trusted plugin declares them in the manifest part `dataMigrations` (`{ <name>: {
+     cursor is any JSON value, null for the first batch. Their types, registry and version rule are the kernel's
+     (`kernel/upgrades/data-migrations.ts`, batch B2); the runner below stays on the queue. Core registers its tasks in
+     code (`registerDataTask`, beside the migration a task follows); a trusted plugin declares them in the manifest part `dataMigrations` (`{ <name>: {
      version, run, pauseMs? } }`, in the SDK's contract; `dataTasks`, its earlier name, still loads, deprecated), and an untrusted plugin with tasks is refused. They need no capability:
      a trusted plugin can already write its own data.
    - **Stored** in Postgres, one row per task in `data_tasks` (migration 0056): its version, state (`pending`,
@@ -248,10 +249,20 @@ is preparation. Several instances stay one client's; one instance never holds se
      shows among the features that need attention on the Plugins page and raises the `feature-health` alert
      ([0004](0004-the-code-and-the-api.md) point 20.6), until an admin retries it: Retry marks that job `retried`
      (`markJobsRetried`), so it no longer counts.
-   - **Before the contract step.** No task is marked as needed by a later release: a contracting release's notes say
-     which tasks must be done first, and the release docs say to check that Settings, Background tasks shows them done
-     before pulling it. Core ships no task yet: the first expanding release brings the first, and core's tests use an
-     example in their fixtures.
+   - **Before the contract step.** A plugin's contracting version names its own data migrations that must be done
+     first, in the manifest part `contractAfter` (`{ <name>: <version> }`), signed into its package: installing it is
+     refused while one is not `done` at that version or a later one, so the version installed keeps running, and the
+     API leaves it out at start (reason `contract`) as a backstop for development folders. A first install (none of its
+     schema migrations ran) has nothing to wait for. Core has no mark yet, and no source for a target release's marks:
+     a contracting release's notes say which tasks must be done first, and the release docs say to check that Settings,
+     Background tasks shows them done before pulling it. Core ships no task yet: the first expanding release brings the
+     first, and core's tests use an example in their fixtures.
+   - **The plan and the order.** `upgradePlan(target, state)` (`kernel/upgrades/plan.ts`) is pure: given the target's
+     SHADE version, journals and staged plugins and the instance's applied stamps and data migration rows, it lists the
+     migrations that will run, the plugins that will no longer fit (their `shade` range or what they require), the data
+     migrations still open and the `contractAfter` marks that block. The order of an upgrade is written once, in
+     `kernel/upgrades/order.ts` (preflight, backup, core's migrations, the plugins' migrations, load, ready, data
+     migrations on the worker, rebuild, history row); the migrating container runs it through `upgradeInOrder`.
 7. **Installed plugins update on their own** (old 0044 point 7). A new plugin version is installed on the instances that
    use it without a new image, in the same waves as SHADE's updates. Installs, updates and removals take effect after a
    restart the admin asks for: every process that started before the request stops gracefully (point 15.3) and the
@@ -905,3 +916,6 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 - 15 November 2026: `kernel/upgrades`, part 1: one `pendingMigrations` over core and every plugin, readiness waits for
   the plugins' migrations too, the backup through the kernel's port before the plugins' migrations as well as core's,
   and the `upgrade_history` table (points 6 and 15.2; [0049](0049-what-belongs-in-core.md) point 9.2, batch B1).
+- 15 November 2026: `kernel/upgrades`, part 2: data migrations' types, registry and version rule in the kernel, a
+  plugin's `contractAfter` mark enforced at install and at start, the pure `upgradePlan` and the upgrade order written
+  once (point 6.1; [0049](0049-what-belongs-in-core.md) point 9.2, batch B2).

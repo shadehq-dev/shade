@@ -61,8 +61,8 @@ part and hook by the web need it serves, the safety core adds and its planned us
    1. (built 15 November 2026, batch A1) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
       sockets, kept apart on the consent screen. Stored names keep the old one or get an alias (the feature switch
       row, past audit rows, signed packages' `capabilities.live`, `repeat.live` in stored trees).
-   2. (to be built; the names built 15 November 2026, batch A4; `pendingMigrations`, the backup port and the history
-      row built 15 November 2026, batch B1) **Upgrades.** A `kernel/upgrades` part owns the policy, state and order of an upgrade: one `pendingMigrations()`
+   2. (built 15 November 2026: the names in batch A4; `pendingMigrations`, the backup port and the history row in
+      batch B1; the data migrations' registry, `contractAfter`, `upgradePlan` and the order in batch B2) **Upgrades.** A `kernel/upgrades` part owns the policy, state and order of an upgrade: one `pendingMigrations()`
       over core and every plugin, an `upgradePlan(target)` (migrations, plugins that no longer fit, data migrations
       still open), a backup through a kernel port before core's and plugins' migrations, and a history row. Data tasks
       become **data migrations** (admin label "background tasks"): registry, types and version rule in the kernel, the

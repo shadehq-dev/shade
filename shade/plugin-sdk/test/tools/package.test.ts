@@ -334,6 +334,22 @@ describe('packaging a plugin (decision 0007)', () => {
     expect('requires' in await buildPluginPackage(probe)).toBe(false)
   })
 
+  it('writes the data migrations it must find done into the package, covered by its signature (decision 0049 point 9.2)', async () => {
+    const dir = join(scratch, 'contracting')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'plugin.ts'), [
+      'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
+      'export default definePlugin({ name: \'contracting\', version: \'2.0.0\', shade: \'*\', description: \'Removes what prices copied\', contractAfter: { prices: 2 } })',
+      ''
+    ].join('\n'))
+    const pkg = await buildPluginPackage(dir)
+    expect(pkg.contractAfter).toEqual({ prices: 2 })
+    const keys = generatePluginKeys()
+    const signed = signPluginPackage(pkg, keys.privateKeyPem, 'rg-digital')
+    expect(() => signatureOf({ ...signed, contractAfter: {} } as unknown as Record<string, unknown>, [{ name: 'rg-digital', publicKey: keys.publicKey }])).toThrow(/changed after it was signed/)
+    expect('contractAfter' in await buildPluginPackage(probe)).toBe(false)
+  })
+
   it('refuses a plugin that does not say which SHADE versions it works with', async () => {
     const folder = join(scratch, 'no-range')
     mkdirSync(folder, { recursive: true })

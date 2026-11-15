@@ -143,7 +143,8 @@
         "capabilities": "SHADE heeft het bij het starten overgeslagen: het kan meer dan op de ondertekende lijst staat, de lijst waarmee je hebt ingestemd. Vraag de maker het opnieuw te bouwen en te ondertekenen.",
         "requires": "SHADE heeft het bij het starten overgeslagen: een plugin waarop het voortbouwt ontbreekt, heeft een versie waarmee het niet werkt, is zelf overgeslagen of deelt niet meer wat het gebruikt; of het bestand noemt andere plugins dan de code.",
         "approval": "SHADE liet het weg bij het starten: een beheerder keurde het goed, en die goedkeuring geldt niet meer. Goedkeuringen staan uit op deze omgeving, de goedkeuring is ingetrokken, of het opgeslagen bestand is niet het goedgekeurde.",
-        "load": "SHADE heeft het bij het starten overgeslagen: de code kon niet worden geladen, of is niet de plugin die het pakket noemt. Vraag de maker om een nieuwe build."
+        "load": "SHADE heeft het bij het starten overgeslagen: de code kon niet worden geladen, of is niet de plugin die het pakket noemt. Vraag de maker om een nieuwe build.",
+        "contract": "SHADE heeft het bij het starten overgeslagen: een achtergrondtaak van deze plugin moet eerst klaar zijn. Kijk bij Instellingen, Achtergrondtaken, of installeer de versie die je eerder had."
       },
       "restartPending": "Wijzigingen in vertrouwde plugins wachten op een herstart",
       "restartPendingHelp": "De API herstart binnen een paar seconden; de website blijft online. Laad deze pagina daarna opnieuw.",
@@ -473,6 +474,7 @@
       "approveFailed": "Het pakket kon niet worden goedgekeurd"
     },
     "errors": {
+      "contractAfter": "\"{plugin}\" {version} heeft eerst zijn achtergrondtaak {task} nodig. Kijk bij Instellingen, Achtergrondtaken, en installeer het daarna opnieuw",
       "needsSetUp": "\"{plugin}\" heeft eerst {services} nodig, ingesteld",
       "needsSettings": "\"{plugin}\" moet eerst ingesteld worden: vul de verplichte instellingen in",
       "needsPlugins": "\"{plugin}\" heeft {plugins} nodig: zet die eerst aan",

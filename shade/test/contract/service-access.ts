@@ -472,6 +472,8 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   pluginHealthSchedule: internal(`${CORE_WORK}: the plugins' health checks as a schedule on the worker (decision 0010 point 23)`),
   pluginInfo: internal(SETTLED),
   pluginPackagesForStart: internal(PLUGIN_LOADER),
+  assertContractMet: internal('the install and approval services ask it after their own permission check (decision 0002 point 6.1)'),
+  dataTaskRecords: internal(`${PLUGIN_LOADER}: a plugin's contractAfter at start and at install, and the upgrade plan (decision 0002 point 6.1)`),
   processHealthOf: internal('a plugin\'s processes for its measured health, read by the health service after its own check (decision 0010 point 23)'),
   processRestartRequests: internal(`${CORE_WORK}: the worker reads which processes an admin asked to restart (times only)`),
   purgeIdempotencyKeys: internal(`${CORE_WORK}: retention deletes the stored checkout answers past their period (decision 0004 point 20.2: request protection owns its table)`),

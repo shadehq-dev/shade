@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { runMigrations, type Database } from '@shadestack/core/db'
-import { pendingMigrations, recordUpgrade } from '@shadestack/core/upgrades'
+import { pendingMigrations, recordUpgrade, upgradeInOrder } from '@shadestack/core/upgrades'
 import { userUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
 import { waitForMigrations } from './migrations.ts'
@@ -23,24 +23,31 @@ export async function start(runtime: Runtime): Promise<void> {
   await checkRedis(runtime.redis, config.REDIS_URL)
   // The circuit breakers for outside services are shared through Redis by every container role (decision 0019 point 13).
   useBreakers(runtime.redis.ports.breakers)
-  const migrates = config.MIGRATE_ON_START && config.serveAdmin
-  let coreApplied: string[] = []
-  if (migrates) {
-    const pending = await pendingMigrations(runtime.db, { core: config.MIGRATIONS_DIR })
-    // A backup first (decision 0002 point 6), where backups are set up: if it fails, the migrations do not run.
-    await runtime.upgradeBackup.before(pending)
-    log.info(`applying migrations from ${config.MIGRATIONS_DIR}`)
-    await runMigrations(runtime.db, config.MIGRATIONS_DIR)
-    coreApplied = pending.core
+  if (config.MIGRATE_ON_START && config.serveAdmin) {
+    // The upgrade's order, written once in the kernel (decision 0002 point 6): the backup (where backups are set up; if
+    // it fails, nothing migrates), core's migrations, the plugins' (the loader asks the same backup port), then the
+    // history row. Loading the plugins registers the content model too (the collections, with the plugins').
+    await upgradeInOrder({
+      pendingCore: () => pendingMigrations(runtime.db, { core: config.MIGRATIONS_DIR }),
+      backup: runtime.upgradeBackup,
+      migrateCore: async () => {
+        log.info(`applying migrations from ${config.MIGRATIONS_DIR}`)
+        await runMigrations(runtime.db, config.MIGRATIONS_DIR)
+      },
+      loadPlugins: async () => {
+        log.info('loading plugins')
+        const loaded = await runtime.plugins()
+        return { loaded, migrated: loaded.migrated }
+      },
+      record: (migrations, loaded) => recordUpgradeAtStart(runtime, migrations, loaded.plugins)
+    })
   } else {
     // This container never migrates: it waits for the admin to (decision 0002 point 15.2), and for the plugins'
     // migrations once it knows its plugins (`runtime.plugins`).
     await waitForMigrations(runtime, { core: config.MIGRATIONS_DIR }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
+    log.info('loading plugins')
+    await runtime.plugins()
   }
-  // Loading the plugins registers the content model too (the collections, with the plugins').
-  log.info('loading plugins')
-  const loaded = await runtime.plugins()
-  if (migrates) await recordUpgradeAtStart(runtime, { core: coreApplied, plugins: { ...loaded.migrated } }, loaded.plugins)
   // What other containers change (the plugin switch, roles, the sandbox, the Site URL) is announced through Redis
   // (decision 0003 point 3), with a re-read every 60 seconds in case a message is lost.
   log.info('following changes from other containers')

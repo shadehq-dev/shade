@@ -14,8 +14,9 @@ for plugin authors.
 ## How a task runs
 
 - **Registered in code.** Core's with `registerDataTask(name, { version, run, pauseMs? })` (id `core:<name>`), at
-  import, beside the migration the task follows; a trusted plugin's in the manifest part `dataTasks` (id
-  `<plugin>:<name>`, `server/manifest.ts`). `run(ctx, { cursor, signal })` does one batch and answers
+  import, beside the migration the task follows; a trusted plugin's in the manifest part `dataMigrations` (id
+  `<plugin>:<name>`, `server/manifest.ts`). The types, the registry and the version rule are the kernel's
+  (`shade/kernel/upgrades/data-migrations.ts`); this part is the runner. `run(ctx, { cursor, signal })` does one batch and answers
   `{ cursor, done, processed, total? }`.
 - **Queued at start.** `queueDataTasks`, from the worker's `startBackground` (`apps/api/src/bootstrap/worker.ts`) once
   start-up has the migrations and the plugins: a task the table does not have, or has at a lower version, gets its row
@@ -36,8 +37,10 @@ for plugin authors.
 ## Code
 
 - `server/data-tasks.sql.ts`: `data_tasks`, migration `0056_data_tasks`.
-- `server/tasks.ts`: the registry, `runDataTaskBatch`, the queue `dataTaskQueue`, `queueDataTasks`.
-- `server/manage.ts`: the Settings card's services. `server/manifest.ts`: the manifest part `dataTasks`.
+- `server/tasks.ts`: `runDataTaskBatch`, the queue `dataTaskQueue`, `queueDataTasks` (on the kernel's registry).
+- `server/manage.ts`: the Settings card's services, and `dataTaskRecords` (every task's id, version and state, for
+  `contractAfter` and the upgrade plan). `server/manifest.ts`: the manifest parts `dataMigrations` (with its earlier
+  name `dataTasks`) and `contractAfter`.
 - `shared/data-tasks.ts`: `DataTaskView` and the states.
 
 ## Tests

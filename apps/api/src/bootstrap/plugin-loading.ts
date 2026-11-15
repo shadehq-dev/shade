@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { pluginPackagesForStart, type ErrorReport, type LoadedPluginPackage } from '@shadestack/core/services'
+import { dataTaskRecords, pluginPackagesForStart, type ErrorReport, type LoadedPluginPackage } from '@shadestack/core/services'
+import { contractProblems, pluginHasMigrated } from '@shadestack/core/upgrades'
 import { loadDevPlugins, trustOf, withDevPlugins, withRequirementsMet, type PluginTrust, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Database } from '@shadestack/core/db'
@@ -26,6 +27,23 @@ export interface PluginsAtStart {
 
 /** Before anything is loaded. */
 export const NO_PLUGINS_AT_START: PluginsAtStart = { loadedPackages: {}, installedPackages: [], leftOutPackages: {}, pluginTrust: {}, pluginEntries: [] }
+
+/**
+ * The plugins whose `contractAfter` names a data migration of their own that is not done at that version (decision
+ * 0002 point 6.1), each with the first such problem; a plugin none of whose schema migrations ran (a first install)
+ * has nothing to wait for. The database is read only when a plugin has marks.
+ */
+export async function unmetContracts<P extends Pick<ShadePlugin, 'name' | 'version' | 'contractAfter'>>(db: Database, plugins: readonly P[]): Promise<{ plugin: P, problem: string }[]> {
+  const marked = plugins.filter(plugin => plugin.contractAfter && Object.keys(plugin.contractAfter).length)
+  if (!marked.length) return []
+  const records = await dataTaskRecords(db)
+  const unmet: { plugin: P, problem: string }[] = []
+  for (const plugin of marked) {
+    const [problem] = contractProblems(plugin.name, plugin.contractAfter, records, !(await pluginHasMigrated(db, plugin.name)))
+    if (problem) unmet.push({ plugin, problem: problem.problem })
+  }
+  return unmet
+}
 
 /** A plugin the loader left out, as an error for the log (`plugin:<name>`). */
 function loadFailure(message: string): Error {
@@ -56,10 +74,18 @@ export async function loadInstalledAndDevPlugins(
   const dev = await loadDevPlugins(config.devPlugins)
   for (const { plugin, dir } of dev) log.info(`development: ${plugin.name} ${plugin.version} from ${dir}`)
   const withDev = withDevPlugins(installed.map(({ plugin }) => plugin), dev)
+  const unmet: ({ name: string } & PluginPackageLeftOut)[] = []
+  // A plugin whose `contractAfter` names a data migration of its own not done yet is left out (decision 0002 point
+  // 6.1): installing refused it, so this is a development folder or a package stored before. Before its migrations run.
+  const contracted = new Set<string>()
+  for (const { plugin, problem } of await unmetContracts(db, withDev.plugins)) {
+    await leaveOut(plugin.name, `not loading ${plugin.name}: ${problem}`, `The ${plugin.name} plugin was not loaded: ${problem}`)
+    unmet.push({ name: plugin.name, version: plugin.version, reason: 'contract', detail: problem })
+    contracted.add(plugin.name)
+  }
   // A plugin whose required plugins are missing, of another version, left out themselves or in a cycle is left out
   // too (decision 0009), so the rest still start; the loader would refuse the whole set.
-  const met = withRequirementsMet(withDev.plugins)
-  const unmet: ({ name: string } & PluginPackageLeftOut)[] = []
+  const met = withRequirementsMet(withDev.plugins.filter(plugin => !contracted.has(plugin.name)))
   for (const { plugin, problem } of met.leftOut) {
     await leaveOut(plugin.name, `not loading ${plugin.name}: ${problem}`, `The ${plugin.name} plugin was not loaded: ${problem}`)
     unmet.push({ name: plugin.name, version: plugin.version, reason: 'requires', detail: problem })

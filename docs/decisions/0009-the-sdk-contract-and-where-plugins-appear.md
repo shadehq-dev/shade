@@ -112,7 +112,7 @@ where plugins add modules.
    entry may say `experimental: true`: the name works, but may change in a minor version, from 1.0 too. Its shape may
    change without notice; its removal still needs a deprecation, kept for a minor version rather than until the next
    major (`earliestRemoval(version, true)`). In 0.1 these manifest parts are experimental, because work planned in
-   0049 will reshape them or they have no official plugin using them yet: `consent`, `dataMigrations` (and its alias
+   0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations` (and its alias
    `dataTasks`), `processes`, `searchText`, `on`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
    The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
@@ -489,3 +489,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
   release (point 6).
 - 15 November 2026: experimental manifest parts: a contract flag, a notice from the build and the loader, and an
   earlier removal from 1.0 for them (point 6; [0049](0049-what-belongs-in-core.md), batch Q4).
+- 15 November 2026: `contractAfter`, a plugin's mark for the data migrations it must find done, joins the experimental
+  manifest parts (point 6; [0049](0049-what-belongs-in-core.md) point 9.2, batch B2).
