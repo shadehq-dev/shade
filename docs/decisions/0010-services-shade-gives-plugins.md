@@ -64,9 +64,11 @@ them services), and a plugin calls one small interface.
    Its settings screen is always there for admins. A plugin can only be switched on once the capabilities it needs are
    set up, and a capability cannot be switched off while a plugin that is on needs it (the **provider registry**,
    `features/providers`).
-3. **Built with its first user**, not ahead of time. The error log is the exception: core needs it itself
-   ([0019](0019-errors-alerts-and-security-testing.md)). Long-lived connections (point 28) were built ahead of a
-   first client, by Dimitri's choice.
+3. **Primitives ahead of their users, product features with theirs** (changed 15 November 2026,
+   [0049](0049-what-belongs-in-core.md) point 2). The capabilities here were built with their first user until then,
+   except the error log, which core needs itself ([0019](0019-errors-alerts-and-security-testing.md)), and long-lived
+   connections (point 28), built ahead by Dimitri's choice. Core now builds the common web's primitives ahead of their
+   users; only product features wait for a first plugin that needs them, and they are plugins.
 4. **Capability settings in one place**, replacing "foundation services": settings are kept in one shared table
    (`provider_settings`); secrets (an SMTP password, an API key) are sealed with the vault. In tests and development,
    `ServiceContext` replaces a driver (`mail`, `payments`).
@@ -217,7 +219,7 @@ them services), and a plugin calls one small interface.
     (point 16): with several workers one takes each due time, and the run holds a Redis lease; a lost lease aborts
     `signal` and rolls the run back. Schedules of plugins that are off skip their due times; errors go to the error log
     and never crash the process. Trusted plugins only; untrusted plugins' schedules are
-    [0008](0008-one-capabilities-declaration.md) point 11 (to be built, with their first user). "Job" means only a
+    [0008](0008-one-capabilities-declaration.md) point 11 (to be built before the first release). "Job" means only a
     queued job (point 19).
 15. **Cross-origin public routes** (capability `http`). A public route may say `crossOrigin: true`
     (`Cross-Origin-Resource-Policy: cross-origin`), so a script such as analytics' can be loaded from other sites.
@@ -701,7 +703,9 @@ them services), and a plugin calls one small interface.
   website editor's checker inside core.
 - **Running schedules or processes on the admin container role when no worker runs**: nothing is live, so no fallback
   is needed; the template always has a worker, and the admin says clearly when none answers.
-- **Building capabilities ahead of their first user** (point 28 was built ahead by choice).
+- **Building capabilities only with their first user** (point 3 until 15 November 2026): plugin authors would find a
+  primitive missing when they need it, and each would be shaped by one plugin ([0049](0049-what-belongs-in-core.md)
+  point 2).
 - **Plugins calling each other's functions** (point 27): it ties their versions together and lets one run the other's
   code with its own rights.
 - **Listening to SHADE's own webhooks over the network** (point 27): it leaves the instance and comes back, and needs an
@@ -915,3 +919,5 @@ them services), and a plugin calls one small interface.
 - 15 November 2026: the `connections` capability is `network`'s `streams` option, with today's limits; refusals are
   counted as `capability.network` (point 28; [0049](0049-what-belongs-in-core.md) point 9.5).
 - 15 November 2026: `callService` is `callProgram`, under the `programs` capability (point 28) ([0049](0049-what-belongs-in-core.md), batch A5).
+- 15 November 2026: point 3 changed: primitives are built ahead of their users, product features with theirs
+  ([0049](0049-what-belongs-in-core.md) point 2, batch A6).

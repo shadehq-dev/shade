@@ -35,7 +35,10 @@ part and hook by the web need it serves, the safety core adds and its planned us
 2. **The primitive test.** A primitive belongs in core when it is a general web or runtime need that core makes safer
    than a plugin would. Whether a plugin uses it today doesn't decide it. Each primitive has a stated purpose, a fixture
    plugin and a test that prove it works, and its intended users written down; one that serves nothing planned is the
-   only kind that goes.
+   only kind that goes. Core builds the common web's primitives ahead of their users, so plugin authors find them
+   ready (Dimitri, 15 November 2026; reading (b) of shade-workspace: plans/core-structure-review-2026-11-15.md): the
+   primitive gaps (point 9.9) are built before the first release. "When a first plugin needs it" holds for product
+   features only, which are plugins anyway (point 3).
 3. **Product features are plugins.** Forms, a payment provider's logic, calendars, editorial workflow (schedules,
    reviews, releases, comments, translation state), and entry import and export are plugins, official or not.
    Purging the caches in front of the API and frontends stays in core with frontends and rebuilds: it serves every
@@ -153,3 +156,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 15 November 2026: batch A5 built: client services are programs (`features/programs`, the capability `programs`,
   the token kind `program`, actions `programs.*`, migration 0061; the host's settings `SHADE_PROGRAMS_*`); 0002, 0004,
   0006, 0008, 0010, 0018 and 0019 amended. The host's GitHub repository becomes `shade-programs` when Dimitri renames it.
+- 15 November 2026: point 2 settled (batch A6): core builds the common web's primitives ahead of their users;
+  "when a first plugin needs it" applies to product features only. 0008 point 11, 0010 point 3 and the index amended.
