@@ -73,8 +73,9 @@ export async function writeProviderSettings(
 }
 
 /**
- * Core's own state kept beside the providers' settings (review foundation 12): the retention periods, the alert
- * rules' switches, when the alerts last looked. Read through `schema`; a row that is missing or no longer fits reads as
+ * Core's own state kept beside the providers' settings (review foundation 12): today only the plugin manager's mark of
+ * the last secrets rotation (the alert rules, the retention periods and the backups' settings moved to their parts'
+ * own tables in migration 0063). Read through `schema`; a row that is missing or no longer fits reads as
  * `fallback`, so no part reads its row with casts of its own.
  */
 export async function readCoreSettings<T>(db: DbOrTx, name: string, schema: z.ZodType<T>, fallback: T): Promise<T> {
@@ -85,25 +86,4 @@ export async function readCoreSettings<T>(db: DbOrTx, name: string, schema: z.Zo
 /** Writes core's own state under `name` (no secrets), as `writeProviderSettings` does. */
 export async function writeCoreSettings<T extends Record<string, unknown>>(tx: DbOrTx, ctx: ServiceContext, name: string, value: T): Promise<void> {
   await writeProviderSettings(tx, ctx, name, value, {})
-}
-
-/**
- * Changes core's own state under `name` in the caller's transaction: locks it, reads it (as `readCoreSettings`), then
- * writes what `change` makes of it; `change` answers null to leave it as it is. Two changes at the same moment each
- * keep the other's (the alert rules, the retention periods, the backups' settings). Returns the value read and the
- * value written (null when nothing was).
- */
-export async function updateCoreSettings<T extends Record<string, unknown>>(
-  tx: DbOrTx,
-  ctx: ServiceContext,
-  name: string,
-  schema: z.ZodType<T>,
-  fallback: T,
-  change: (current: T) => T | null
-): Promise<{ before: T, after: T | null }> {
-  await lockProviderSettings(tx, name)
-  const before = await readCoreSettings(tx, name, schema, fallback)
-  const after = change(before)
-  if (after) await writeCoreSettings(tx, ctx, name, after)
-  return { before, after }
 }

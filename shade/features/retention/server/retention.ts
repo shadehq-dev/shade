@@ -8,8 +8,9 @@ import type { ValidationIssue } from '../../../kernel/common.ts'
 import { INVALID_INPUT, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { recordAudit, purgeAuditLog } from '../../audit/server/index.ts'
-import * as z from 'zod'
-import { readCoreSettings, updateCoreSettings } from '../../providers/server/index.ts'
+import { teamMemberIdOf } from '../../../kernel/actor.ts'
+import { advisoryLock } from '../../../kernel/db/index.ts'
+import { retentionPeriods } from './retention.sql.ts'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention.ts'
 import { purgeIdempotencyKeys } from '../../../kernel/protection/protection.ts'
 import { log } from '../../../kernel/log.ts'
@@ -44,9 +45,8 @@ export interface RetentionTarget {
   purge?: (db: DbOrTx, before: Date, now: Date) => Promise<number>
 }
 
-const SETTINGS_ROW = 'retention'
-/** The periods as stored, in whole days by kind; a kind without one uses its default. */
-const StoredDays = z.object({ days: z.record(z.string(), z.number().int().min(1)).default({}) })
+/** The audit target of a change to the periods (`retention_periods`; `provider` before migration 0063). */
+const SETTINGS_TARGET = 'retention'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const targets = new Map<string, RetentionTarget>()
@@ -100,7 +100,8 @@ export function retentionTargets(): RetentionTarget[] {
 
 /** Stored periods, by key; kinds without one use their default. */
 async function storedDays(db: DbOrTx): Promise<Record<string, number>> {
-  return (await readCoreSettings(db, SETTINGS_ROW, StoredDays, { days: {} })).days
+  const rows = await db.select({ kind: retentionPeriods.kind, days: retentionPeriods.days }).from(retentionPeriods)
+  return Object.fromEntries(rows.map(row => [row.kind, row.days]))
 }
 
 function daysOf(target: RetentionTarget, stored: Record<string, number>): number {
@@ -156,14 +157,19 @@ export async function updateRetention(ctx: ServiceContext, input: UpdateRetentio
   await ctx.db.transaction(async (tx) => {
     // Read under the lock: a period changed at the same moment is kept (the concurrency pass).
     const changedIn = (stored: Record<string, number>) => Object.entries(days).filter(([key, value]) => daysOf(targets.get(key)!, stored) !== value)
-    const { before } = await updateCoreSettings(tx, ctx, SETTINGS_ROW, StoredDays, { days: {} }, current => (changedIn(current.days).length ? { days: { ...current.days, ...days } } : null))
-    const stored = before.days
+    await advisoryLock(tx, 'retention-periods')
+    const stored = await storedDays(tx)
     const changed = changedIn(stored)
     if (!changed.length) return
+    const updatedBy = teamMemberIdOf(ctx)
+    for (const [kind, value] of changed) {
+      await tx.insert(retentionPeriods).values({ kind, days: value, updatedBy })
+        .onConflictDoUpdate({ target: retentionPeriods.kind, set: { days: value, updatedBy, updatedAt: new Date() } })
+    }
     await recordAudit(tx, ctx, {
       action: 'settings.update',
-      targetType: 'provider',
-      targetId: SETTINGS_ROW,
+      targetType: SETTINGS_TARGET,
+      targetId: SETTINGS_TARGET,
       summary: 'Changed how long data is kept',
       meta: { changed: Object.fromEntries(changed.map(([key, value]) => [key, { from: daysOf(targets.get(key)!, stored), to: value }])) }
     })

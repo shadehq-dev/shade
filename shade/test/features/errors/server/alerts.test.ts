@@ -190,6 +190,8 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
   it('skips the plugin refusal rule when an admin switched it off', async () => {
     const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
     await updateAlertRules(context(admin), { rules: { 'plugin-refusals': false } })
+    expect(await test.db.select({ targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId }).from(tables.auditLog)
+      .where(eq(tables.auditLog.action, 'settings.update'))).toEqual([{ targetType: 'alerts', targetId: 'alerts' }])
     sent.length = 0
     for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await countPluginRefusal(test.db, 'shop', 'collections.posts.publish', at(0.5))
     expect(await checkAlerts(context(), at(1))).toEqual([])
@@ -221,7 +223,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
   it('keeps both of two rule switches saved at the same moment (the concurrency pass)', async () => {
     const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
     // Both read the rules before either writes: lined up at the alerts' lock, then let go together.
-    const lock = await holdLock(test.db, 'provider:alerts')
+    const lock = await holdLock(test.db, 'alert-rules')
     const saves = [updateAlertRules(context(admin), { rules: { 'new-error': false } }), updateAlertRules(context(admin), { rules: { plugins: false } })]
     await lock.waiting(2)
     await lock.release()
@@ -457,8 +459,8 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     const seen: { alerts: number, checked: unknown }[] = []
     const watching: ServiceContext = { ...context(), mail: { send: async (message) => {
       sent.push(message)
-      const [mark] = await test.db.select().from(tables.providerSettings).where(eq(tables.providerSettings.name, 'alerts-checked'))
-      seen.push({ alerts: (await test.db.select().from(tables.securityAlerts)).length, checked: mark?.settings.at })
+      const [mark] = await test.db.select().from(tables.alertChecks)
+      seen.push({ alerts: (await test.db.select().from(tables.securityAlerts)).length, checked: mark?.checkedAt?.toISOString() })
     } } }
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])
     logged.restore()
