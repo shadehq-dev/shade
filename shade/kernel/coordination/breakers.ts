@@ -93,7 +93,10 @@ export function memoryBreakers(clock: CoordinationClock = systemClock, random: (
       const now = clock.now()
       if (outcome.group) {
         let keys = groups.get(outcome.group.name)
-        if (!keys) groups.set(outcome.group.name, keys = new Map())
+        if (!keys) {
+          keys = new Map()
+          groups.set(outcome.group.name, keys)
+        }
         keys.delete(key)
         keys.set(key, now)
         while (keys.size > outcome.group.limit) {

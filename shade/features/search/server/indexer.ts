@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { and, eq, ne, sql } from 'drizzle-orm'
+import { and, eq, ne, sql, type SQL } from 'drizzle-orm'
 import type { FieldDescriptor } from '../../../fields/index.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -50,7 +50,8 @@ function publicFieldsOf(model: Model): ReadonlySet<string> | null | undefined {
   return api.fields ? new Set<string>(api.fields) : null
 }
 
-type Row = typeof searchDocuments.$inferInsert
+/** A row to insert, its vector an SQL expression the insert evaluates. */
+type Row = Omit<typeof searchDocuments.$inferInsert, 'vector'> & { vector: SQL }
 
 async function rowFor(ctx: ServiceContext, model: Model, id: string, kind: 'published' | 'working', version: SearchVersion, language: string, fingerprint: string): Promise<Row> {
   const data = version.byLanguage[language]!
@@ -73,8 +74,7 @@ async function rowFor(ctx: ServiceContext, model: Model, id: string, kind: 'publ
     title: titleShown ? titleOf(model, data) : '',
     slug: typeof slug === 'string' && slug ? slug : null,
     parts,
-    // An SQL expression, which the insert evaluates.
-    vector: vector as unknown as string,
+    vector,
     fingerprint,
     entryAt: version.at
   }

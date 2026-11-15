@@ -155,6 +155,7 @@ export const ShadeTree = defineComponent({
     result: { type: Object as PropType<Pick<RenderResult, 'nodes'> & Partial<Pick<RenderResult, 'personal' | 'issues'>>>, required: true },
     code: { type: Object as PropType<CodeComponents>, default: undefined },
     /** The page's interactions, as the content API gives them: they run in the browser. */
+    // Kept: Vue takes `type: null` for a prop of any value, which its types only accept through a cast.
     interactions: { type: null as unknown as PropType<unknown>, required: false }
   },
   setup(props) {
@@ -172,7 +173,7 @@ export const ShadeTree = defineComponent({
       loadIslands()
     })
     watch(() => props.result, () => void nextTick(loadIslands))
-    return () => [...props.result.nodes.map((node, index) => renderNode(node, index, props.code)), ...(hasPageInteractions(props.interactions) ? [h(ShadeInteractions, { interactions: props.interactions as unknown as object })] : [])]
+    return () => [...props.result.nodes.map((node, index) => renderNode(node, index, props.code)), ...(hasPageInteractions(props.interactions) ? [h(ShadeInteractions, { interactions: props.interactions })] : [])]
   }
 })
 

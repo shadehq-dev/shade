@@ -33,7 +33,8 @@ export function usePasskeyAssertion() {
           }))
         }
       })
-      return response as unknown as Record<string, unknown>
+      // A copy as plain JSON fields, what the API's body takes.
+      return { ...response }
     } catch {
       // Cancelled, timed out, or no passkey for this site.
       return null

@@ -8,8 +8,13 @@ import { beforeAll, describe, expect, it } from 'vitest'
  */
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
-// Only the rule these tests read runs; the config is still the repository's own, as `pnpm lint` loads it.
-const eslint = new ESLint({ cwd: root, ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-imports' })
+// Only the rule these tests read runs; the config is still the repository's own, as `pnpm lint` loads it. Without type
+// information: the files linted here are made up, so no TypeScript project holds them, and the rule needs none.
+const eslint = new ESLint({
+  cwd: root,
+  ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-imports',
+  overrideConfig: { languageOptions: { parserOptions: { projectService: false } } }
+})
 
 /** The no-restricted-imports messages for `code` as if it were the file `path`. */
 async function refusals(path: string, code: string): Promise<string[]> {

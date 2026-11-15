@@ -19,7 +19,7 @@ const { data: page, error, refresh } = await useFetch<UntrustedPluginPage>(path)
 const text = (value: { en: string, nl?: string } | null | undefined) => (value ? (locale.value === 'nl' ? value.nl : undefined) ?? value.en : '')
 useSeoMeta({ title: () => text(page.value?.title) })
 
-const fields = computed(() => (page.value?.fields ?? []) as unknown as FieldDescriptor[])
+const fields = computed<FieldDescriptor[]>(() => page.value?.fields ?? [])
 // The draft, and the question before leaving with changes that are not saved (frontend plan step 5).
 const { state: values, markSaved, reset } = useSettingsForm<Record<string, unknown>>(() => page.value?.values ?? {})
 const issues = ref<ValidationIssue[]>([])

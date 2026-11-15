@@ -89,7 +89,7 @@ export function teamRoleProblems(plugin: string, roles: unknown, actions: Readon
  * default and manages. A new line is something an update asks again.
  */
 export function teamRoleLines(permissions: { roles?: unknown } | undefined): string[] {
-  return declaredTeamRoles(permissions).flatMap(([name, role]) => [
+  return declaredRoleRecords(permissions).flatMap(([name, role]) => [
     `role ${name}`,
     ...(listOf(role.required) ?? []).map(action => `role ${name} always holds ${action}`),
     ...(listOf(role.actions) ?? []).map(action => `role ${name} holds ${action}`),
@@ -97,12 +97,24 @@ export function teamRoleLines(permissions: { roles?: unknown } | undefined): str
   ])
 }
 
-/** A plugin's roles as declared, read safely: for the team part's sync and the consent. */
-export function declaredTeamRoles(permissions: { roles?: unknown } | undefined): [string, PluginTeamRole][] {
+/** A plugin's roles as declared, each only checked to be an object: for the consent, which shows any manifest. */
+function declaredRoleRecords(permissions: { roles?: unknown } | undefined): [string, Record<string, unknown>][] {
   const roles = permissions?.roles
   if (!isRecord(roles)) return []
   return Object.keys(roles).flatMap((name) => {
     const role = roles[name]
-    return isRecord(role) ? [[name, role as unknown as PluginTeamRole] as [string, PluginTeamRole]] : []
+    return isRecord(role) ? [[name, role] as [string, Record<string, unknown>]] : []
   })
+}
+
+/** Whether `role` has the shape of a declared role (what `teamRoleProblems` checks in full at load). */
+function isPluginTeamRole(role: Record<string, unknown>): role is Record<string, unknown> & PluginTeamRole {
+  return typeof role.label === 'string'
+    && (role.description === undefined || typeof role.description === 'string')
+    && listOf(role.required) !== null && listOf(role.actions) !== null && listOf(role.manages) !== null
+}
+
+/** A plugin's roles as declared, read safely: for the team part's sync. */
+export function declaredTeamRoles(permissions: { roles?: unknown } | undefined): [string, PluginTeamRole][] {
+  return declaredRoleRecords(permissions).flatMap(([name, role]) => (isPluginTeamRole(role) ? [[name, role] as [string, PluginTeamRole]] : []))
 }

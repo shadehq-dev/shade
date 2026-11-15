@@ -76,7 +76,8 @@ export async function confirmIdentity(ctx: ServiceContext, auth: TeamAuth, heade
     throw error
   }
   if (input.passkey !== undefined) {
-    // Better Auth checks its shape (`verifyAuthenticationResponse`); anything else is no assertion.
+    // Better Auth checks its shape (`verifyAuthenticationResponse`); anything else is no assertion. Kept: its type is
+    // WebAuthn's JSON from a package core doesn't depend on, and parsing it here again would duplicate that check.
     const response = input.passkey as unknown as NonNullable<Parameters<TeamAuth['api']['verifyPasskeyAuthentication']>[0]>['body']['response']
     const confirmed = await confirmWithPasskey(memberId, () => auth.api.verifyPasskeyAuthentication({ body: { response }, headers }))
     return confirmed ? { sessionId, by: 'passkey' } : null

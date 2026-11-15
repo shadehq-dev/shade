@@ -38,7 +38,10 @@ export function checkHeadings(context: RuleContext): void {
 
   const single = (list: readonly RenderedNode[], level: number): number => {
     let byLevel = memo.get(list)
-    if (!byLevel) memo.set(list, byLevel = new Map())
+    if (!byLevel) {
+      byLevel = new Map()
+      memo.set(list, byLevel)
+    }
     const known = byLevel.get(level)
     if (known !== undefined) return known
     let mask = bit(level)

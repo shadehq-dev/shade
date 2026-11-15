@@ -80,7 +80,7 @@ export function trustOf(input: TrustInput): PluginTrust | null {
 }
 
 /** The keys of a manifest or package that claim trust (`TRUST_CLAIM_KEYS`), each as a problem. */
-export function trustClaimProblems(manifest: Readonly<Record<string, unknown>>): string[] {
+export function trustClaimProblems(manifest: object): string[] {
   return TRUST_CLAIM_KEYS.filter(key => Object.hasOwn(manifest, key))
     .map(key => `"${key}" is not allowed: SHADE decides whether a plugin is trusted, never the plugin`)
 }

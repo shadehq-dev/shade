@@ -8,6 +8,7 @@ const definitions = createRegistry<CapabilityDefinition<never>>('capability')
  * `manifest.ts`; registering a name again replaces it (a module evaluated again in development).
  */
 export function registerCapability<P>(definition: CapabilityDefinition<P>): void {
+  // Kept: TypeScript has no existential type, so definitions with different settings types share one registry type.
   definitions.register(definition.name, definition as unknown as CapabilityDefinition<never>)
 }
 
@@ -25,6 +26,7 @@ export const grewBy = (label: string, prev: number | undefined, next: number | u
 
 /** One capability's definition, or undefined when this SHADE does not know it. */
 export function capabilityDefinition(name: string): CapabilityDefinition | undefined {
+  // Kept: the registry's one type for every definition (see `registerCapability`); callers pass settings of unknown shape.
   return definitions.get(name) as unknown as CapabilityDefinition | undefined
 }
 

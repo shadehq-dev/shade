@@ -67,7 +67,8 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
   }
 
   // CORS also answers the browser's preflight (OPTIONS), which matches no route, so it is mounted on the prefix.
-  app.use(`${PREFIX}/*`, async (c, next) => {
+  // Typed as a context on any path: Hono's own type for it leaves the request's input as `any`.
+  app.use(`${PREFIX}/*`, async (c: Context<AppEnv, string>, next) => {
     if (c.req.path.startsWith(`${PREFIX}/auth/`) || c.req.path.startsWith(`${PREFIX}/account/`)) return account(c, next)
     const kind = await pluginRouteKind(c)
     if (kind === 'user') return pluginRoutes(c, next)

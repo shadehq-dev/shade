@@ -90,11 +90,13 @@ const words = locale.toLowerCase().startsWith('nl')
     })
     reopen.addEventListener('click', () => show(true))
 
-    ;(window as unknown as { shadeConsent: unknown }).shadeConsent = {
-      /** True once the visitor allowed this category. */
-      has: (key: string) => choice?.granted.includes(key) ?? false,
-      open: () => show(true)
-    }
+    Object.assign(window, {
+      shadeConsent: {
+        /** True once the visitor allowed this category. */
+        has: (key: string) => choice?.granted.includes(key) ?? false,
+        open: () => show(true)
+      }
+    })
     show(!choice, false)
   }
 </script>

@@ -34,7 +34,7 @@ export const testTemplate = async (c: Ctx) => c.json(await sendEmailTemplateTest
  * token answers 404; anything else answers at once, so Brevo never learns what SHADE made of it. The body is not kept.
  */
 export async function webhook(c: Ctx) {
-  const body = await c.req.json().catch(() => null)
+  const body = await c.req.json<unknown>().catch(() => null)
   await handleEmailWebhook(baseContext(c.var.runtime, 'api'), param(c, 'token'), body)
   return c.text('OK')
 }

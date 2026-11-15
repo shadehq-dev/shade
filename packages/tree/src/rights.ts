@@ -80,7 +80,8 @@ export function isFieldLocked(node: TreeNode, field: string): boolean {
 /** The value of a dotted field of a node: `attributes.href` is its href attribute's, `value.nl` the whole text's. */
 function valueAt(node: TreeNode, field: string): unknown {
   const [base, key] = field.split('.') as [string, string | undefined]
-  const own = (node as unknown as Record<string, unknown>)[base]
+  const record: unknown = node
+  const own = isRecord(record) ? record[base] : undefined
   if (base === 'value' || key === undefined) return own
   return isRecord(own) ? own[key] : undefined
 }

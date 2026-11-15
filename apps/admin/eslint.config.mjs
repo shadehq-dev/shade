@@ -44,5 +44,33 @@ export default withNuxt(
         ]
       }
     }
+  },
+  {
+    // Type-aware rules (engineering-principles.md, "Type safety"), as in SHADE's own lint: on the TypeScript files the
+    // Nuxt projects (.nuxt/tsconfig.*.json) and scripts/tsconfig.json hold. Vue files are left to `nuxt typecheck`.
+    // eslint-suppressions.json keeps what they can't see: a `.vue` component imported into a .ts file has no type for
+    // TypeScript without Vue's language tools (useConfirm, useDashboardModules), so it reads as an error type. ESLint
+    // fails on a new finding and on a suppression no longer needed (`--prune-suppressions` removes it).
+    files: ['app/**/*.ts', 'modules/**/*.ts', 'scripts/**/*.ts', 'test/**/*.ts'],
+    languageOptions: { parserOptions: { project: ['./.nuxt/tsconfig.app.json', './.nuxt/tsconfig.node.json', './scripts/tsconfig.json'], tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-floating-promises': 'error'
+    }
+  },
+  {
+    // Tests read what they check as it comes; a promise left floating is still refused.
+    files: ['test/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off'
+    }
   }
 )

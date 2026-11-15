@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import * as z from 'zod'
 
 /*
  * What each of the SDK's entry points exports, values and types, as TypeScript sees it: the names `sdk.test.ts` holds
@@ -11,11 +12,14 @@ import ts from 'typescript'
 
 const sdkDir = join(dirname(fileURLToPath(import.meta.url)), '..')
 
+/** What is read of the SDK's package.json. */
+const SdkPackage = z.object({ name: z.string(), exports: z.record(z.string(), z.string()) })
+
 /**
  * The SDK's entry points that are TypeScript files, by the name a plugin imports them under: from its package.json's
  * `exports`, what plugins can import, so an entry point dropped there is gone from what the contract is held to.
  */
-export function sdkEntryFiles(packageJson: { name: string, exports: Record<string, string> } = JSON.parse(readFileSync(join(sdkDir, 'package.json'), 'utf8'))): Record<string, string> {
+export function sdkEntryFiles(packageJson: { name: string, exports: Record<string, string> } = SdkPackage.parse(JSON.parse(readFileSync(join(sdkDir, 'package.json'), 'utf8')))): Record<string, string> {
   return Object.fromEntries(Object.entries(packageJson.exports).filter(([, file]) => file.endsWith('.ts'))
     .map(([path, file]) => [`${packageJson.name}${path.replace(/^\./, '')}`, file.replace(/^\.\//, '')]))
 }

@@ -88,10 +88,10 @@ export function capabilityProblems(plugin: ShadePlugin, trust: PluginTrustLevel,
  * (`personal: 'person'`) has a personal data source of the plugin's named after the capability (`personalData`).
  */
 export function dataProblems(plugin: ShadePlugin, resolved: ResolvedCapabilities): string[] {
-  const parts = plugin as unknown as { retention?: unknown, personalData?: unknown }
-  const keys = (list: unknown) => new Set((Array.isArray(list) ? list : []).map(item => (isPlainObject(item) ? item.key : undefined)))
-  const kinds = keys(parts.retention)
-  const sources = keys(parts.personalData)
+  // Feature parts the kernel can't import (decision 0004): read as whatever the manifest holds.
+  const keys = (list: unknown) => new Set((Array.isArray(list) ? list : []).map((item: unknown) => (isPlainObject(item) ? item.key : undefined)))
+  const kinds = keys('retention' in plugin ? plugin.retention : undefined)
+  const sources = keys('personalData' in plugin ? plugin.personalData : undefined)
   const problems: string[] = []
   for (const name of capabilityNames()) {
     const entry = resolved[name]

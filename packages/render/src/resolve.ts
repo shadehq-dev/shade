@@ -354,7 +354,7 @@ function resolveEach(r: Resolver, node: TreeNode & { type: 'each' }, ctx: Ctx): 
   let items: readonly unknown[] | undefined
   const value = source.value
   if (Array.isArray(value)) {
-    items = value
+    items = value as unknown[]
   } else if (value === null || value === undefined) {
     items = []
   } else {
@@ -380,7 +380,7 @@ function resolveEach(r: Resolver, node: TreeNode & { type: 'each' }, ctx: Ctx): 
   const live = ctx.live.has(node.item) || (node.index !== undefined && ctx.live.has(node.index))
     ? new Set([...ctx.live].filter(name => name !== node.item && name !== node.index))
     : ctx.live
-  items.forEach((item, index) => {
+  items.forEach((item: unknown, index: number) => {
     const values = { ...ctx.values, [node.item]: item, ...(node.index ? { [node.index]: index } : {}) }
     const inner: Ctx = { ...ctx, values, live }
     let key = `#${index}`

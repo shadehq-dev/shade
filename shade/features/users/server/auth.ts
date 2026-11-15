@@ -7,6 +7,7 @@ import { verifyJWT } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
 import type { Database, DbOrTx } from '../../../kernel/db/index.ts'
 import { parseInput, unauthorized, validation } from '../../../kernel/errors.ts'
+import * as z from 'zod'
 import { hashPassword, verifyPassword } from '../../team/server/index.ts'
 import { userAccounts, users, userSessions, userVerifications } from './users.sql.ts'
 import { INTERNAL_NETWORKS } from '../../../kernel/internal-networks.ts'
@@ -232,6 +233,9 @@ async function callbackOf(request: Request | undefined): Promise<string | null> 
   return typeof body?.callbackURL === 'string' ? body.callbackURL : null
 }
 
+/** What is read of a confirmation link's claims. */
+const LinkClaims = z.looseObject({ email: z.unknown().optional(), updateTo: z.unknown().optional(), requestType: z.unknown().optional(), userId: z.unknown().optional() })
+
 /**
  * Confirms a user's address with the token from the confirmation email and the account's password, then signs
  * them in (decision 0006, pre-account hijacking): the token proves the mailbox, the password that it is the account
@@ -245,7 +249,8 @@ async function callbackOf(request: Request | undefined): Promise<string | null> 
  */
 export async function confirmUserAddress(auth: UserAuth, db: Database, raw: ConfirmUserAddressInput, headers: Headers): Promise<{ headers: Headers }> {
   const input = parseInput(ConfirmUserAddressInput, raw)
-  const payload = await verifyJWT(input.token, auth.options.secret ?? '')
+  // The link's claims as Better Auth signed them, each read as unknown (`verifyJWT` gives null for a link it refuses).
+  const payload = LinkClaims.safeParse(await verifyJWT(input.token, auth.options.secret ?? '')).data
   // A link for changing an address carries more (`updateTo`, `requestType`); users cannot change theirs.
   const email = typeof payload?.email === 'string' && payload.updateTo === undefined && payload.requestType === undefined ? payload.email.toLowerCase() : null
   if (!email) throw validation({ key: 'users.errors.linkExpired' }, 'This link no longer works')

@@ -48,7 +48,7 @@ Run them before you open the pull request (Node 26 or later, pnpm and Docker; se
 [README](README.md#developing) to set up):
 
 ```sh
-pnpm lint         # style and the folder rules
+pnpm lint         # style, the folder rules and the type-aware rules (nothing `any` used unchecked, no promise left floating)
 pnpm typecheck
 pnpm test         # unit and Postgres tests (starts a test Postgres in Docker)
 pnpm test:affected  # only the packages changed since origin/main and those that depend on them

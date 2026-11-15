@@ -70,6 +70,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   let running: Promise<void> = Promise.resolve()
 
   /** The system's context, or `{ db }` as the system with no hooks when there is none (decision 0006 point 14). */
+  // Kept: the fallback is a partial context (no files, log or trace); see the core review notes.
   const systemContext = () => options.context?.() ?? ({ db, actor: systemActor('rebuild'), via: 'cli', hooks: noopHooks } as unknown as ServiceContext)
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {

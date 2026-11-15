@@ -2,7 +2,7 @@ import type {} from '@nuxtjs/i18n'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
+import { addTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { Nuxt } from 'nuxt/schema'
 import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadestack/core/schema'
 import type { PluginWidgetView } from '@shadestack/core/schema'
@@ -97,7 +97,7 @@ export default defineNuxtModule({
     config.pluginParts = parts
     // Collection definitions are plain data, so plugin collections can reach the SPA like the content model.
     // By plugin: a server package of the same name replaces them (usePluginContributions).
-    config.pluginCollections = JSON.parse(JSON.stringify(plugins.manifests.map(plugin => ({ plugin: plugin.name, collections: plugin.collections ?? [] }))))
+    config.pluginCollections = JSON.parse(JSON.stringify(plugins.manifests.map(plugin => ({ plugin: plugin.name, collections: plugin.collections ?? [] })))) as unknown[]
     config.pluginPermissions = permissionsOf(plugins.manifests)
     config.pluginTexts = pluginTextsOf(plugins)
   }
@@ -200,14 +200,12 @@ function mountParts(plugins: DevPlugins): ClientPluginParts[] {
       return ['export const parts = {', ...entries, '}', ''].join('\n')
     }
   })
-  addTypeTemplate({
-    filename: 'types/shade-dev-plugin-parts.d.ts',
-    getContents: () => [
-      'declare module \'#build/shade-dev-plugin-parts.mjs\' {',
-      '  export const parts: Record<string, () => Promise<import(\'vue\').Component>>',
-      '}',
-      ''
-    ].join('\n')
+  // Its types beside it: `#build/*` maps to the build folder, so TypeScript reads the module's own declaration file
+  // (a `declare module` for the name is never used).
+  addTemplate({
+    filename: 'shade-dev-plugin-parts.d.mts',
+    write: true,
+    getContents: () => 'export const parts: Record<string, () => Promise<import(\'vue\').Component>>\n'
   })
   return parts
 }
@@ -250,14 +248,11 @@ function addPluginComponents(): void {
       return ['export const components = {', ...entries, '}', ''].join('\n')
     }
   })
-  addTypeTemplate({
-    filename: 'types/shade-plugin-components.d.ts',
-    getContents: () => [
-      'declare module \'#build/shade-plugin-components.mjs\' {',
-      '  export const components: Record<string, () => Promise<import(\'vue\').Component>>',
-      '}',
-      ''
-    ].join('\n')
+  // Its types beside it, as for `shade-dev-plugin-parts.mjs`.
+  addTemplate({
+    filename: 'shade-plugin-components.d.mts',
+    write: true,
+    getContents: () => 'export const components: Record<string, () => Promise<import(\'vue\').Component>>\n'
   })
 }
 

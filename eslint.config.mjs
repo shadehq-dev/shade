@@ -78,6 +78,47 @@ const NO_REDIS = {
 // (and every group keeps Redis's client out).
 const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns: [...patterns, NO_REDIS] }] })
 
+/*
+ * Type-aware rules (engineering-principles.md, "Type safety"): nothing typed `any` flows on unchecked, and no promise is
+ * left unhandled. They need each file's TypeScript project, so they run on the TypeScript files a package's tsconfig
+ * holds; the browser parts of features (typechecked by the admin's Nuxt project), the starters (their frameworks
+ * generate their types) and the scripts outside any tsconfig are left out.
+ */
+const TYPED_FILES = ['shade/**/*.ts', 'apps/api/**/*.ts', 'packages/*/src/**/*.ts', 'packages/*/test/**/*.ts', 'e2e/*.ts', 'e2e/tests/**/*.ts']
+const UNTYPED_FILES = [
+  'shade/features/*/admin/**', 'shade/fields/*/admin/**', 'shade/test/features/*/admin/**', 'shade/test/fields/*/admin/**',
+  'shade/test/testing/fixtures/plugins/*/site/**', 'shade/plugin-sdk/site.ts',
+  // packages/astro/tsconfig.json leaves these to `astro check` (tsconfig.astro.json).
+  'packages/astro/src/blocks/index.ts', 'packages/astro/src/blocks/components.ts', 'packages/astro/src/blocks/code.ts',
+  'packages/astro/test/blocks/code.test.ts', 'packages/astro/src/site/index.ts', 'packages/astro/test/blocks/parity.test.ts',
+  'packages/astro/src/tree/index.ts', 'packages/astro/test/tree/tree.test.ts', 'packages/astro/test/site/Image.test.ts',
+  // packages/nuxt/tsconfig.json holds its source only.
+  'packages/nuxt/test/**'
+]
+const typeAware = [{
+  files: TYPED_FILES,
+  ignores: UNTYPED_FILES,
+  languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: dirname(fileURLToPath(import.meta.url)) } },
+  rules: {
+    '@typescript-eslint/no-unsafe-assignment': 'error',
+    '@typescript-eslint/no-unsafe-member-access': 'error',
+    '@typescript-eslint/no-unsafe-call': 'error',
+    '@typescript-eslint/no-unsafe-return': 'error',
+    '@typescript-eslint/no-unsafe-argument': 'error',
+    '@typescript-eslint/no-floating-promises': 'error'
+  }
+}, {
+  // Tests read what they check from responses, mocks and JSON as they are; a promise left floating is still refused.
+  files: ['**/test/**/*.ts', 'e2e/**/*.ts'],
+  rules: {
+    '@typescript-eslint/no-unsafe-assignment': 'off',
+    '@typescript-eslint/no-unsafe-member-access': 'off',
+    '@typescript-eslint/no-unsafe-call': 'off',
+    '@typescript-eslint/no-unsafe-return': 'off',
+    '@typescript-eslint/no-unsafe-argument': 'off'
+  }
+}]
+
 export default createConfigForNuxt({
   features: {
     stylistic: { commaDangle: 'never', braceStyle: '1tbs' }
@@ -171,5 +212,6 @@ export default createConfigForNuxt({
   },
   // The Redis driver: the one place that imports Redis's client (decision 0003 point 3), and its tests: the test Redis
   // helper and the test of the messages between containers connect to the real one.
-  { files: ['apps/api/src/redis/**', 'apps/api/test/redis/**', 'apps/api/test/testing/redis.ts', 'apps/api/test/bootstrap/runtime.messages.test.ts'], rules: { 'no-restricted-imports': 'off' } }
+  { files: ['apps/api/src/redis/**', 'apps/api/test/redis/**', 'apps/api/test/testing/redis.ts', 'apps/api/test/bootstrap/runtime.messages.test.ts'], rules: { 'no-restricted-imports': 'off' } },
+  ...typeAware
 ).override('gitignore', config => ({ ...config, ignores: (config.ignores ?? []).filter(glob => !OUTER_SUBMODULES.has(glob)) }))

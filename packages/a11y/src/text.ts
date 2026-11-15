@@ -77,7 +77,10 @@ export function contentName(list: readonly RenderedNode[], language: Language): 
   // Remembered per list and language: many elements may name one (aria-labelledby), and names nest.
   const key = language.code ?? ''
   let byLanguage = names.get(list)
-  if (!byLanguage) names.set(list, byLanguage = new Map())
+  if (!byLanguage) {
+    byLanguage = new Map()
+    names.set(list, byLanguage)
+  }
   const known = byLanguage.get(key)
   if (known !== undefined) return known
   const found = presence(list, (node) => {

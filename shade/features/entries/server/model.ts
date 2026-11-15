@@ -35,14 +35,14 @@ export interface Model {
   titleField: string | null
 }
 
-type GeneratedTables = Record<string, {
-  main: PgTable
-  versions: PgTable | null
-  children: Record<string, PgTable>
-  versionChildren: Record<string, PgTable>
-  locales?: Record<string, PgTable>
-  versionLocales?: Record<string, PgTable>
-}>
+type GeneratedTables = Readonly<Record<string, {
+  readonly main: PgTable
+  readonly versions: PgTable | null
+  readonly children: Readonly<Record<string, PgTable>>
+  readonly versionChildren: Readonly<Record<string, PgTable>>
+  readonly locales?: Readonly<Record<string, PgTable>>
+  readonly versionLocales?: Readonly<Record<string, PgTable>>
+}>>
 
 /**
  * Plugins' collections' tables (decision 0007): a plugin generates them with its own migrations
@@ -66,7 +66,8 @@ export function unregisterCollectionTables(slugs: readonly string[]): void {
 
 /** The tables of every collection with tables: core's built-in ones and the loaded plugins'. */
 function generatedTables(): GeneratedTables {
-  return { ...(collectionTablesTable as unknown as GeneratedTables), ...pluginTables }
+  const builtIn: GeneratedTables = collectionTablesTable
+  return { ...builtIn, ...pluginTables }
 }
 
 /** The main table of every collection with tables, by slug. */

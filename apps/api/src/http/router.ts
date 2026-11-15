@@ -104,8 +104,8 @@ export class RouteGroup {
       const { routes, tag, auth } = this.document
       for (const method of methods) routes.push({ method, path: this.prefix + path, tag, auth: described.auth ?? auth, doc: described })
     }
-    const register = this.app.on as unknown as (methods: string[], path: string, ...handlers: unknown[]) => unknown
-    register.call(this.app, methods, this.prefix + path, ...this.middleware, ...actions.filter(action => !docOf(action)))
+    // Hono types handlers given as a list only with a list of paths; it takes either.
+    this.app.on(methods, [this.prefix + path], ...this.middleware, ...actions.filter(action => !docOf(action)))
     return this
   }
 }

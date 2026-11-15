@@ -2,8 +2,8 @@
  * Every feature's Dutch for the texts of its definitions (review API 9): `admin/locales/labels.nl.json` beside its admin
  * texts, as a plugin keeps its own `labels.nl.json`.
  */
-const DUTCH: Record<string, string> = Object.assign({}, ...Object.values(import.meta.glob<Record<string, string>>(
-  '../../../../shade/features/*/admin/locales/labels.nl.json', { eager: true, import: 'default' })))
+const DUTCH: Record<string, string> = Object.fromEntries(Object.values(import.meta.glob<Record<string, string>>(
+  '../../../../shade/features/*/admin/locales/labels.nl.json', { eager: true, import: 'default' })).flatMap(texts => Object.entries(texts)))
 
 /**
  * Shows a text from a content definition (a collection or field label, help, choice or variant) in the admin's
@@ -21,6 +21,9 @@ export function useLabel() {
   }
 }
 
+/** `Array.isArray` that keeps a typed list's item type (it makes a readonly one `any[]`). */
+const isList: (value: unknown) => value is readonly unknown[] = Array.isArray
+
 /** A field descriptor with its shown texts (label, help, choices, add button, placeholder) in the admin's language. */
 export function useLabelledField() {
   const label = useLabel()
@@ -32,7 +35,7 @@ export function useLabelledField() {
       ...(source.help ? { help: label(source.help) } : {}),
       ...(source.addLabel ? { addLabel: label(source.addLabel) } : {}),
       ...(source.placeholder ? { placeholder: label(source.placeholder) } : {}),
-      ...(Array.isArray(source.options) ? { options: source.options.map(option => ({ ...option, label: label(option.label) })) } : {})
+      ...(isList(source.options) ? { options: source.options.map(option => ({ ...option, label: label(option.label) })) } : {})
     }
   }
 }

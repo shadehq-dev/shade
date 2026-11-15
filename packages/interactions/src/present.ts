@@ -3,7 +3,6 @@
  * the runtime at all (the runtime reads them properly, `readPageInteractions`). Imports nothing, so a framework's
  * islands bundle holds it without the runtime (`@shadestack/interactions/present`).
  */
-export function hasPageInteractions(value: unknown): boolean {
-  const list = (value as { interactions?: unknown } | null | undefined)?.interactions
-  return Array.isArray(list) && list.length > 0
+export function hasPageInteractions(value: unknown): value is { interactions: unknown[] } {
+  return typeof value === 'object' && value !== null && 'interactions' in value && Array.isArray(value.interactions) && value.interactions.length > 0
 }

@@ -1,4 +1,4 @@
-import { findVariable, isName, jsonProblem, plainCopy, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadestack/styles'
+import { findVariable, isName, jsonProblem, plainCopy, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet } from '@shadestack/styles'
 import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart, type FlashStep } from './flashes.ts'
 import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model.ts'
@@ -249,8 +249,8 @@ class Checker {
     if (value !== undefined && typeof value !== 'boolean') this.add('value', path, 'Expected true or false')
   }
 
-  oneOf(value: unknown, options: readonly string[], path: string, what: string): boolean {
-    if (typeof value === 'string' && options.includes(value)) return true
+  oneOf<T extends string>(value: unknown, options: readonly T[], path: string, what: string): value is T {
+    if (typeof value === 'string' && (options as readonly string[]).includes(value)) return true
     this.add('value', path, `Not a ${what}: one of ${options.join(', ')}`)
     return false
   }
@@ -360,6 +360,7 @@ export function validateInteractions(untrusted: unknown, options: ValidateIntera
       check.add('duration', path, `What ${found.node} shows (its ${found.parts.map(part => FLASH_PART_NAMES[part]).join(', ')}, with its animated ancestors') changes back and forth more than ${MAX_FLASHES} times within a second across the interactions this tree plays on load, which start together: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`)
     }
   }
+  // Kept: this is the parse; without issues every part was checked above, which the checker can't narrow as a whole.
   return check.issues.length ? { ok: false, issues: check.result() } : { ok: true, interactions: input as unknown as SiteInteractions }
 }
 
@@ -415,6 +416,7 @@ function checkInteraction(context: Context, value: unknown, path: string, ids: S
   if (value.reducedMotion !== undefined) check.oneOf(value.reducedMotion, REDUCED_MOTION, join(path, 'reducedMotion'), 'reduced motion choice')
   // Flashing is worked out from the whole animation, so only once everything else about it holds.
   if (!on || check.issues.length + check.dropped !== before) return null
+  // Kept: every part was checked above (no issue since `before`); the checker reads parts, so it can't narrow the whole.
   const steps = flashSteps(value as unknown as Interaction)
   const found = flashing(
     steps,
@@ -568,7 +570,7 @@ function checkTime(context: Context, value: unknown, path: string, what: string)
     check.add('value', join(path, 'value'), `Expected a number (${what})`)
     return null
   }
-  const ms = milliseconds(value as unknown as TimeValue)
+  const ms = milliseconds({ kind: value.kind, value: value.value, unit: value.unit })
   if (ms < 0 || ms > RANGES.time) {
     check.add('range', join(path, 'value'), `${what[0]!.toUpperCase()}${what.slice(1)}: from 0 to ${RANGES.time} ms`)
     return null

@@ -13,6 +13,7 @@ export function deferredContext(ctx: ServiceContext, tx: DbOrTx): { inner: Servi
   const hooks: Parameters<HookRunner['run']>[] = []
   // Without spreading: the context's lazy parts stay lazy.
   const inner = Object.create(ctx, {
+    // Kept: the context's `db` is typed as the database, and a transaction stands in for it here (review note).
     db: { value: tx as unknown as Database },
     rebuild: { value: { request: (reason: string, actorId?: string | null) => void rebuilds.push([reason, actorId]), flush: async () => {} } },
     hooks: { value: { run: async (...args: Parameters<HookRunner['run']>) => void hooks.push(args) } }

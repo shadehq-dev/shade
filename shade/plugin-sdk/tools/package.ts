@@ -218,7 +218,7 @@ export const packageFileName = (pkg: Pick<PluginPackage, 'name' | 'version'>) =>
 
 /** Signs a package with a private key (PEM) under the key's name; an earlier signature is replaced. */
 export function signPluginPackage(pkg: PluginPackage, privateKeyPem: string, keyName: string): PluginPackage {
-  return signPluginFile(pkg as unknown as Record<string, unknown>, privateKeyPem, keyName) as unknown as PluginPackage
+  return signPluginFile(pkg, privateKeyPem, keyName)
 }
 
 /**
