@@ -1,6 +1,6 @@
 # 0051 — One event bus: events written in the transaction, two kinds of delivery, everything else an adapter
 
-**Status: Proposed** (15 November 2026). Nothing built. Batch P2 of the 0049 plan (shade-workspace:
+**Status: Accepted** (15 November 2026). Not built yet: points 1 to 9 are to be built. Batch P2 of the 0049 plan (shade-workspace:
 plans/core-boundary-batches-2026-11-15.md); built before phase E, so the payments, forms, editorial and import plugins
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
@@ -130,3 +130,4 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 
 ## History
 - 15 November 2026: proposed (batch P2 of the 0049 plan), from a reading of the code at workspace `e8dffef`.
+- 15 November 2026: accepted by Dimitri.

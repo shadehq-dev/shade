@@ -31,7 +31,7 @@ layers. The glossary lists each with its Dutch admin word and what it replaces (
 names keep the words they were written with.
 
 ## The records
-Each record is accepted, except 0051, which is proposed. Its Status line says what of it is built; in the body, a point that is not built starts
+Each record is accepted. Its Status line says what of it is built; in the body, a point that is not built starts
 with "(to be built)" or "(when a client asks)".
 
 ### What SHADE is
@@ -79,7 +79,7 @@ with "(to be built)" or "(when a client asks)".
 | [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except untrusted plugins' schedules |
 | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except one dashboard module |
 | [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
-| [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Proposed (15 November 2026) |
+| [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Accepted (15 November 2026); not built yet |
 
 ### Frontends and the website editor
 
