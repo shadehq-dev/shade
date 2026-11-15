@@ -14,6 +14,6 @@ export const PLUGIN_FILES_TOTAL_MAX_BYTES = 1024 * 1024 * 1024
  * account and erased with it, decision 0018) is not built for files, so it is refused rather than promised.
  */
 export const FilesParamsSchema = z.strictObject({
-  maxBytes: z.number().int().min(1).max(PLUGIN_FILES_TOTAL_MAX_BYTES, { message: 'Private files hold at most 1 GB together', params: { key: 'files.errors.totalTooLarge' } }),
+  maxBytes: z.number().int().min(1).max(PLUGIN_FILES_TOTAL_MAX_BYTES),
   data: CapabilityDataSchema.refine(data => data.personal !== 'user', { message: 'Files are not kept per user: use personal "person", and find and erase them in the plugin\'s personalData part', params: { key: 'files.errors.notPerUser' }, path: ['personal'] })
 })
