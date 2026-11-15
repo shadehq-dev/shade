@@ -30,8 +30,8 @@ instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updati
   (`<container role>@<host>`) and when. `recordUpgrade` writes a row when a migration ran or a version changed since the
   last row, under an advisory lock, so two containers write one; `listUpgrades` reads them, newest first. The migrating
   container records each start after its plugins loaded (`start.ts`); a failure there is logged, not fatal.
-- **Data migrations** (`data-migrations.ts`, batch B2): their types (`DataTask`, `DataTaskBatch`, `DataTaskInput`),
-  registry (`registerDataTask`, `registerPluginDataTask`, `registeredDataTask(s)`, `dataTaskIds`) and version rule
+- **Data migrations** (`data-migrations.ts`, batch B2): their types (`DataMigration`, `DataMigrationBatch`, `DataMigrationInput`),
+  registry (`registerDataMigration`, `registerPluginDataMigration`, `registeredDataMigration(s)`, `dataMigrationIds`) and version rule
   (`queuesAgain`, `batchVersion`); the runner stays on the queue (`features/data-tasks`). A plugin's `contractAfter`
   marks: `contractProblems(plugin, marks, records, firstInstall)` and `contractAfterShapeProblems`. Enforced when a
   package is installed or approved (`assertContractMet`, `features/plugin-manager/server/packages.ts`) and at start

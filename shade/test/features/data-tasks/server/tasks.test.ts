@@ -6,7 +6,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { DATA_TASK_HAND_BACK_MS, DATA_TASK_RETRIES, dataTaskIds, listDataTasks, pauseDataTask, queueDataTasks, registerDataTask, resumeDataTask, retryDataTask, runDataTaskBatch, unregisterDataTask, type DataTask } from '../../../../features/data-tasks/server/index.ts'
+import { DATA_TASK_HAND_BACK_MS, DATA_TASK_RETRIES, dataMigrationIds, listDataTasks, pauseDataTask, queueDataTasks, registerDataMigration, resumeDataTask, retryDataTask, runDataTaskBatch, unregisterDataMigration, type DataMigration } from '../../../../features/data-tasks/server/index.ts'
 import { consumedQueues, failedJobsOfFeature, relayOutbox, runQueuedJobs, settleJob } from '../../../../features/queue/server/queue.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { QueueConsumer } from '../../../../kernel/queue/consumer.ts'
@@ -34,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
     await createProbeRows(test.db, 25)
   })
   afterEach(() => {
-    for (const id of dataTaskIds()) unregisterDataTask(id)
+    for (const id of dataMigrationIds()) unregisterDataMigration(id)
   })
 
   const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Ada' }): ServiceContext => ({
@@ -65,7 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
   }
 
   it('runs a task batch by batch, each from the cursor the last one reached, and records its progress', async () => {
-    registerDataTask('fill-probe', fillTask(10))
+    registerDataMigration('fill-probe', fillTask(10))
     expect(await queueDataTasks(system())).toEqual([ID])
     expect(await row()).toMatchObject({ version: 1, state: 'pending', processed: 0, total: null, cursor: null, batches: 0 })
 
@@ -82,7 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
 
   it('loses only the batch a worker dropped mid-way, and resumes from the last cursor when its job comes back', async () => {
     let crash = false
-    registerDataTask('fill-probe', fillTask(10, {
+    registerDataMigration('fill-probe', fillTask(10, {
       afterWrite: () => {
         if (crash) throw new Error('The worker died')
       }
@@ -116,7 +116,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
       started = resolve
     })
     let runs = 0
-    registerDataTask('fill-probe', fillTask(10, {
+    registerDataMigration('fill-probe', fillTask(10, {
       afterWrite: async () => {
         runs++
         started()
@@ -140,7 +140,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
   it('rolls a batch back when the worker stops, without counting it, and goes on from there', async () => {
     const stop = new AbortController()
     let stopping = true
-    registerDataTask('fill-probe', fillTask(10, {
+    registerDataMigration('fill-probe', fillTask(10, {
       afterWrite: () => {
         if (stopping) stop.abort(new Error('Its worker stopped before it was done'))
       }
@@ -160,7 +160,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
   it('tries a failing batch again with its error shown, marks the task failed past its tries, and an admin retries it', async () => {
     let failing = true
     const base = fillTask(10)
-    registerDataTask('fill-probe', { ...base, run: async (ctx, input) => {
+    registerDataMigration('fill-probe', { ...base, run: async (ctx, input) => {
       if (failing) throw new Error('The price list is not there yet')
       return base.run(ctx, input)
     } })
@@ -189,7 +189,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
   })
 
   it('pauses a task between batches and resumes it from where it stopped', async () => {
-    registerDataTask('fill-probe', fillTask(10))
+    registerDataMigration('fill-probe', fillTask(10))
     await queueDataTasks(system())
     await runBatches(1)
     expect(await pauseDataTask(context(), ID)).toMatchObject({ state: 'paused', processed: 10 })
@@ -206,15 +206,15 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
   })
 
   it('queues a task once per version: a new version runs it again from the beginning, an older one never', async () => {
-    registerDataTask('fill-probe', fillTask(10))
+    registerDataMigration('fill-probe', fillTask(10))
     expect(await queueDataTasks(system())).toEqual([ID])
     await runBatches()
     expect(await row()).toMatchObject({ version: 1, state: 'done', processed: 25 })
     // The next start, same version: nothing to do.
     expect(await queueDataTasks(system())).toEqual([])
 
-    unregisterDataTask(ID)
-    registerDataTask('fill-probe', fillTask(10, {}, 2))
+    unregisterDataMigration(ID)
+    registerDataMigration('fill-probe', fillTask(10, {}, 2))
     // Two workers starting at once queue it once.
     expect((await Promise.all([queueDataTasks(system()), queueDataTasks(system())])).flat()).toEqual([ID])
     expect(await row()).toMatchObject({ version: 2, state: 'pending', processed: 0, batches: 0, finishedAt: null })
@@ -222,8 +222,8 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
     expect(await row()).toMatchObject({ version: 2, state: 'done', processed: 25 })
 
     // An older image starting beside the new one leaves it.
-    unregisterDataTask(ID)
-    registerDataTask('fill-probe', fillTask(10, {}, 1))
+    unregisterDataMigration(ID)
+    registerDataMigration('fill-probe', fillTask(10, {}, 1))
     expect(await queueDataTasks(system())).toEqual([])
     expect(await row()).toMatchObject({ version: 2, state: 'done' })
   })
@@ -245,12 +245,12 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
     }
     try {
     // The new image queued version 2 at its start…
-      registerDataTask('fill-probe', fillTask(10, {}, 2))
+      registerDataMigration('fill-probe', fillTask(10, {}, 2))
       await queueDataTasks(system())
       expect(await relayOutbox(test.db, queue, new Date(Date.now() + 1000))).toBe(1)
       // …and an older container, with version 1, claims its batches first, many more times than a batch has tries.
-      unregisterDataTask(ID)
-      registerDataTask('fill-probe', fillTask(10, {}, 1))
+      unregisterDataMigration(ID)
+      registerDataMigration('fill-probe', fillTask(10, {}, 1))
       const old = consumerOn('old')
       for (let round = 1; round <= DATA_TASK_RETRIES + 3; round++) {
         await vi.waitFor(() => expect(old.handled.count).toBe(round))
@@ -261,8 +261,8 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
       expect(await row()).toMatchObject({ version: 2, state: 'pending', processed: 0, attempts: 0, lastError: null })
 
       // The newer container takes it on and finishes it.
-      unregisterDataTask(ID)
-      registerDataTask('fill-probe', fillTask(10, {}, 2))
+      unregisterDataMigration(ID)
+      registerDataMigration('fill-probe', fillTask(10, {}, 2))
       const fresh = consumerOn('new')
       for (let round = 0; round < 10 && (await row())!.state !== 'done'; round++) {
         await clock.advance(DATA_TASK_HAND_BACK_MS)
@@ -280,7 +280,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
   })
 
   it('fails a batch whose task answers something else than a batch, with what is wrong', async () => {
-    registerDataTask('fill-probe', { version: 1, run: async () => ({ done: false, processed: 1 }) as unknown as ReturnType<DataTask['run']> })
+    registerDataMigration('fill-probe', { version: 1, run: async () => ({ done: false, processed: 1 }) as unknown as ReturnType<DataMigration['run']> })
     await queueDataTasks(system())
     await runQueuedJobs(system(), 1)
     expect((await row())!.lastError).toBe('The task core:fill-probe answered a batch that is not done without a cursor')

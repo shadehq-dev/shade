@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import type { DataTaskRecord } from '../../../kernel/upgrades/data-migrations.ts'
+import type { DataMigrationRecord } from '../../../kernel/upgrades/data-migrations.ts'
 import { conflict, notFound } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { toIsoOrNull } from '../../../kernel/service-helpers.ts'
@@ -41,7 +41,7 @@ export async function listDataTasks(ctx: ServiceContext): Promise<DataTaskView[]
  * Every task's id, version and state, for the upgrade's checks (a plugin's `contractAfter` when it is installed or
  * starts; `upgradePlan`): infrastructure, with no actor, permission check or audit entry, like the migrations' own reads.
  */
-export async function dataTaskRecords(db: DbOrTx): Promise<DataTaskRecord[]> {
+export async function dataTaskRecords(db: DbOrTx): Promise<DataMigrationRecord[]> {
   return db.select({ id: dataTasks.id, version: dataTasks.version, state: dataTasks.state }).from(dataTasks).orderBy(asc(dataTasks.id))
 }
 

@@ -1,6 +1,6 @@
 import { satisfiesVersion } from '../plugins/compat.ts'
 import { requirementProblems } from '../plugins/requires.ts'
-import { contractProblems, queuesAgain, type DataTaskRecord } from './data-migrations.ts'
+import { contractProblems, queuesAgain, type DataMigrationRecord } from './data-migrations.ts'
 import { missingTags, type JournalEntry, type PendingMigrations } from './migrations.ts'
 
 /*
@@ -30,7 +30,7 @@ export interface UpgradeState {
   /** The stamps in the history tables: core's, and each plugin's by name. */
   applied: { core: readonly number[], plugins: Readonly<Record<string, readonly number[]>> }
   /** The data migrations' rows (`data_tasks`). */
-  dataMigrations: readonly DataTaskRecord[]
+  dataMigrations: readonly DataMigrationRecord[]
   /** The data migrations this image registers, by id → version: those the database has not seen yet are open too. */
   registered?: Readonly<Record<string, number>>
 }

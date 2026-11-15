@@ -3,7 +3,7 @@ import { afterCommit, asPlugin, inTransaction, type ServiceContext } from '../..
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { QueueHandBack } from '../../../kernel/queue/consumer.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
-import { batchVersion, registeredDataTask, registeredDataTasks, type DataTaskBatch } from '../../../kernel/upgrades/data-migrations.ts'
+import { batchVersion, registeredDataMigration, registeredDataMigrations, type DataMigrationBatch } from '../../../kernel/upgrades/data-migrations.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
 import type { DataTaskState } from '../shared/index.ts'
 import { dataTasks } from './data-tasks.sql.ts'
@@ -49,14 +49,14 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const RUNNING: readonly DataTaskState[] = ['pending', 'running']
 
 /** A batch's answer, checked: a task is the plugin's code, so a wrong answer fails the batch with what is wrong. */
-function checkBatch(id: string, batch: unknown): DataTaskBatch {
-  const value = batch as Partial<DataTaskBatch> | null
+function checkBatch(id: string, batch: unknown): DataMigrationBatch {
+  const value = batch as Partial<DataMigrationBatch> | null
   const count = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0
   if (!value || typeof value !== 'object' || typeof value.done !== 'boolean' || !count(value.processed) || (value.total !== undefined && !count(value.total))) {
     throw new Error(`The task ${id} answered a batch without { cursor, done, processed, total? } (whole numbers from 0)`)
   }
   if (!value.done && value.cursor === undefined) throw new Error(`The task ${id} answered a batch that is not done without a cursor`)
-  return value as DataTaskBatch
+  return value as DataMigrationBatch
 }
 
 /**
@@ -74,7 +74,7 @@ const handBack = (message: string) => new QueueHandBack(DATA_TASK_HAND_BACK_MS, 
  * this process, is at another version, is not pending or running (paused, failed, done) or already did that batch.
  */
 export async function runDataTaskBatch(ctx: ServiceContext, job: DataTaskJob, signal: AbortSignal, attempt = 1): Promise<void> {
-  const entry = registeredDataTask(job.id)
+  const entry = registeredDataMigration(job.id)
   // Gone (its plugin was uninstalled), or a newer version is registered here, which the next start queues.
   const version = entry ? batchVersion(entry.task.version, job.version) : 'skip'
   if (!entry || version === 'skip') return
@@ -157,7 +157,7 @@ export async function queueBatch(tx: DbOrTx, job: DataTaskJob): Promise<void> {
  */
 export async function queueDataTasks(ctx: ServiceContext): Promise<string[]> {
   const queued: string[] = []
-  for (const [id, { task }] of registeredDataTasks()) {
+  for (const [id, { task }] of registeredDataMigrations()) {
     const now = new Date()
     const started = await inTransaction(ctx, async (tx) => {
       const [row] = await tx.db.insert(dataTasks).values({ id, version: task.version, state: 'pending', updatedAt: now })

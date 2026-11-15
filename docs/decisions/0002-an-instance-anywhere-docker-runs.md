@@ -210,12 +210,13 @@ is preparation. Several instances stay one client's; one instance never holds se
    plans/kernel-additions-2026-11-14.md, KA11). A release that changes how data is stored adds the new column or table
    (expand), copies the data in the background while the old image and the new one both still work, switches reads, and
    removes the old a release later (contract), so it needs no maintenance mode. The copy is a data migration
-   (`shade/features/data-tasks/README.md`; the code and stored names keep "data task"):
+   (`shade/features/data-tasks/README.md`; the kernel's names say data migration since batch B2, the runner and the
+   stored names keep "data task"):
    - **A task** has an id (`core:<name>` for core's, `<plugin>:<name>` for a trusted plugin's), a whole-number `version`
      and a `run(ctx, { cursor, signal })` that does one batch and answers `{ cursor, done, processed, total? }`; the
      cursor is any JSON value, null for the first batch. Their types, registry and version rule are the kernel's
      (`kernel/upgrades/data-migrations.ts`, batch B2); the runner below stays on the queue. Core registers its tasks in
-     code (`registerDataTask`, beside the migration a task follows); a trusted plugin declares them in the manifest part `dataMigrations` (`{ <name>: {
+     code (`registerDataMigration`, beside the migration a task follows); a trusted plugin declares them in the manifest part `dataMigrations` (`{ <name>: {
      version, run, pauseMs? } }`, in the SDK's contract; `dataTasks`, its earlier name, still loads, deprecated), and an untrusted plugin with tasks is refused. They need no capability:
      a trusted plugin can already write its own data.
    - **Stored** in Postgres, one row per task in `data_tasks` (migration 0056): its version, state (`pending`,
@@ -918,4 +919,5 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
   and the `upgrade_history` table (points 6 and 15.2; [0049](0049-what-belongs-in-core.md) point 9.2, batch B1).
 - 15 November 2026: `kernel/upgrades`, part 2: data migrations' types, registry and version rule in the kernel, a
   plugin's `contractAfter` mark enforced at install and at start, the pure `upgradePlan` and the upgrade order written
-  once (point 6.1; [0049](0049-what-belongs-in-core.md) point 9.2, batch B2).
+  once, named as data migrations in the kernel (`DataMigration`, `registerDataMigration`…); the runner and stored
+  names keep "data task" (point 6.1; [0049](0049-what-belongs-in-core.md) point 9.2, batch B2).

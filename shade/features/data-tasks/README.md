@@ -13,7 +13,7 @@ for plugin authors.
 
 ## How a task runs
 
-- **Registered in code.** Core's with `registerDataTask(name, { version, run, pauseMs? })` (id `core:<name>`), at
+- **Registered in code.** Core's with `registerDataMigration(name, { version, run, pauseMs? })` (id `core:<name>`), at
   import, beside the migration the task follows; a trusted plugin's in the manifest part `dataMigrations` (id
   `<plugin>:<name>`, `server/manifest.ts`). The types, the registry and the version rule are the kernel's
   (`shade/kernel/upgrades/data-migrations.ts`); this part is the runner. `run(ctx, { cursor, signal })` does one batch and answers

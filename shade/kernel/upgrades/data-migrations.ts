@@ -3,10 +3,11 @@ import { createRegistry } from '../registry.ts'
 
 /*
  * Data migrations, the copy step of expand and contract (decision 0002 point 6.1; decision 0049 point 9.2): their
- * types, registry and version rule, in the kernel. The runner stays on the queue (`features/data-tasks`); the code and
- * the stored names keep "data task" (`data_tasks`, `data-tasks.run`, the ids).
+ * types, registry and version rule, in the kernel, named as data migrations (batch B2). The runner stays on the queue
+ * (`features/data-tasks`); it and the stored names keep "data task" (the folder and feature `data-tasks`, the table
+ * `data_tasks`, the queue `data-tasks.run`, audit actions, the ids).
  *
- * - A task is registered in code: core's with `registerDataTask` (id `core:<name>`), a trusted plugin's through its
+ * - A task is registered in code: core's with `registerDataMigration` (id `core:<name>`), a trusted plugin's through its
  *   manifest part `dataMigrations` (id `<plugin>:<name>`). Each has a whole-number `version` and a `run` that does
  *   one batch.
  * - The version rule (`queuesAgain`, `batchVersion`): a task the database has not seen, or holds at a lower version,
@@ -16,7 +17,7 @@ import { createRegistry } from '../registry.ts'
  */
 
 /** What one batch did: where it ended, whether the task is done, how many rows it did and, if it knows, how many there are. */
-export interface DataTaskBatch {
+export interface DataMigrationBatch {
   /** Where the next batch starts: any JSON value; ignored once `done`. */
   cursor: unknown
   done: boolean
@@ -25,55 +26,55 @@ export interface DataTaskBatch {
 }
 
 /** A batch's input: where the last batch ended (null for the first) and a signal that aborts when the worker stops. */
-export interface DataTaskInput {
+export interface DataMigrationInput {
   cursor: unknown
   signal: AbortSignal
 }
 
-/** A data migration: core's (`registerDataTask`) or a trusted plugin's (manifest part `dataMigrations`). */
-export interface DataTask {
+/** A data migration: core's (`registerDataMigration`) or a trusted plugin's (manifest part `dataMigrations`). */
+export interface DataMigration {
   /** A whole number from 1. A higher one runs the task again from the beginning. */
   version: number
   /** One batch, in a transaction (`ctx.db`) with the task's row; throws to be tried again. */
-  run: (ctx: ServiceContext, input: DataTaskInput) => Promise<DataTaskBatch>
+  run: (ctx: ServiceContext, input: DataMigrationInput) => Promise<DataMigrationBatch>
   /** The wait before the next batch, 0–60000 ms; 1000 by default. */
   pauseMs?: number
 }
 
 /** A registered task and the plugin it belongs to (null for core's). */
-export interface RegisteredDataTask {
+export interface RegisteredDataMigration {
   plugin: string | null
-  task: DataTask
+  task: DataMigration
 }
 
-const tasks = createRegistry<RegisteredDataTask>('data task', 'refuse')
+const tasks = createRegistry<RegisteredDataMigration>('data migration', 'refuse')
 
 /** The task's id for core's own (`core:<name>`) or a plugin's (`<plugin>:<name>`). */
-export const dataTaskId = (owner: string | null, name: string) => `${owner ?? 'core'}:${name}`
+export const dataMigrationId = (owner: string | null, name: string) => `${owner ?? 'core'}:${name}`
 
 /** Registers one of core's tasks (at import, beside the migration it follows). */
-export function registerDataTask(name: string, task: DataTask): void {
-  tasks.register(dataTaskId(null, name), { plugin: null, task })
+export function registerDataMigration(name: string, task: DataMigration): void {
+  tasks.register(dataMigrationId(null, name), { plugin: null, task })
 }
 
 /** Registers a plugin's task (the `dataMigrations` manifest part). */
-export function registerPluginDataTask(plugin: string, name: string, task: DataTask): void {
-  tasks.register(dataTaskId(plugin, name), { plugin, task })
+export function registerPluginDataMigration(plugin: string, name: string, task: DataMigration): void {
+  tasks.register(dataMigrationId(plugin, name), { plugin, task })
 }
 
 /** Forgets a task: the plugins' when the catalog loads again, a test's own. */
-export function unregisterDataTask(id: string): void {
+export function unregisterDataMigration(id: string): void {
   tasks.unregister(id)
 }
 
 /** The ids of the tasks registered in this process. */
-export const dataTaskIds = (): string[] => tasks.names()
+export const dataMigrationIds = (): string[] => tasks.names()
 
 /** A registered task by id, or undefined. */
-export const registeredDataTask = (id: string): RegisteredDataTask | undefined => tasks.get(id)
+export const registeredDataMigration = (id: string): RegisteredDataMigration | undefined => tasks.get(id)
 
 /** Every registered task with its id. */
-export const registeredDataTasks = (): [string, RegisteredDataTask][] => [...tasks.entries()]
+export const registeredDataMigrations = (): [string, RegisteredDataMigration][] => [...tasks.entries()]
 
 /**
  * Whether a registered task runs (again, from the beginning) against what the database holds of it: when the database
@@ -94,7 +95,7 @@ export function batchVersion(registeredVersion: number, jobVersion: number): 'ru
 }
 
 /** A data migration's row as the database holds it: its id, version and state. */
-export interface DataTaskRecord {
+export interface DataMigrationRecord {
   id: string
   version: number
   state: string
@@ -113,12 +114,12 @@ export interface ContractProblem {
  * whose schema migrations ran yet (`firstInstall`) has no data of its own to wait for. The words name the migration,
  * the version it needs and what the database holds.
  */
-export function contractProblems(plugin: string, marks: Readonly<Record<string, number>> | undefined, records: readonly DataTaskRecord[], firstInstall: boolean): ContractProblem[] {
+export function contractProblems(plugin: string, marks: Readonly<Record<string, number>> | undefined, records: readonly DataMigrationRecord[], firstInstall: boolean): ContractProblem[] {
   if (!marks || firstInstall) return []
   const byId = new Map(records.map(record => [record.id, record]))
   const problems: ContractProblem[] = []
   for (const [name, version] of Object.entries(marks)) {
-    const record = byId.get(dataTaskId(plugin, name))
+    const record = byId.get(dataMigrationId(plugin, name))
     if (record && record.state === 'done' && record.version >= version) continue
     const now = record ? `version ${record.version} is ${record.state}` : 'it never ran'
     problems.push({ name, version, problem: `its data migration ${name} must be done at version ${version} or later first (${now})` })

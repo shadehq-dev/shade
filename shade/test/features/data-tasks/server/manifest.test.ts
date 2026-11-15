@@ -9,7 +9,7 @@ import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/defin
 import { setUntrustedPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
-import { dataTaskIds, queueDataTasks } from '../../../../features/data-tasks/server/index.ts'
+import { dataMigrationIds, queueDataTasks } from '../../../../features/data-tasks/server/index.ts'
 import '../../../../features/data-tasks/server/manifest.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fixtures/data-tasks.ts'
@@ -79,7 +79,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s data tasks (decision 0002 point
   const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', hooks: noopHooks } as unknown as ServiceContext, 'queue')
 
   it('queues the task at start, runs it batch by batch as the plugin, and forgets it when the plugin is uninstalled', async () => {
-    expect(dataTaskIds()).toContain('shop:prices')
+    expect(dataMigrationIds()).toContain('shop:prices')
     expect(await queueDataTasks(ctx())).toEqual(['shop:prices'])
     for (let round = 0; round < 5; round++) await runQueuedJobs(ctx(), 1, new Date(Date.now() + 3600_000))
     const [row] = await test.db.select().from(tables.dataTasks).where(eq(tables.dataTasks.id, 'shop:prices'))
@@ -105,6 +105,6 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s data tasks (decision 0002 point
     expect(await owned.forget(test.db, 'shop')).toEqual({ dataTasks: 1 })
     // Loaded again without it, the catalog no longer has its task.
     await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
-    expect(dataTaskIds()).not.toContain('shop:prices')
+    expect(dataMigrationIds()).not.toContain('shop:prices')
   })
 })
