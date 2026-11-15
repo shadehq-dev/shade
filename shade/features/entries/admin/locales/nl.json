@@ -16,8 +16,6 @@
       "singletonGet": "{item} is één item: gebruik getSingleton",
       "notSingleton": "{items} is geen los item",
       "singletonSave": "{item} is één item: sla het in plaats daarvan op",
-      "presenceUnavailable": "Wie dit ook open heeft, is nu niet beschikbaar",
-      "presenceInPerson": "Wie een item ook open heeft, is alleen voor teamleden in de beheeromgeving",
       "changedElsewhere": "Iemand anders heeft deze {item} gewijzigd. Laad opnieuw om die wijzigingen te zien.",
       "liveWhenSaved": "{items} staan live zodra ze zijn opgeslagen",
       "cannotUnpublish": "{items} kunnen niet offline gehaald worden",
@@ -119,12 +117,6 @@
       "limited": "Alleen bekijken",
       "outdated": "Verouderd in het {language}"
     },
-    "presence": {
-      "label": "Ook open bij: {names}",
-      "savedBy": "{name} heeft een nieuwere versie opgeslagen",
-      "savedBySomeone": "Iemand anders heeft een nieuwere versie opgeslagen",
-      "savedDescription": "Laad opnieuw om die te zien. Je wijzigingen die nog niet zijn opgeslagen, gaan dan verloren."
-    },
     "edit": {
       "fallbackTitle": "Item",
       "saveDraft": "Concept opslaan",
@@ -209,48 +201,6 @@
     "tree": {
       "summary": "{count} onderdeel, gebouwd in de visuele editor | {count} onderdelen, gebouwd in de visuele editor",
       "empty": "Nog leeg. Bouw dit in de visuele editor."
-    },
-    "trash": {
-      "title": "Prullenbak",
-      "intro": "Verwijderde items en media blijven hier tot de getoonde datum en worden dan definitief verwijderd. Terugzetten zet een item terug zoals het was; een item komt terug als concept.",
-      "filters": {
-        "all": "Alles",
-        "entry": "Items",
-        "media": "Media",
-        "label": "Soort"
-      },
-      "columns": {
-        "item": "Item",
-        "type": "Soort",
-        "deletedBy": "Verwijderd door",
-        "deletedAt": "Verwijderd",
-        "purgeAt": "Definitief weg"
-      },
-      "media": "Media",
-      "unknown": "Iemand",
-      "empty": "De prullenbak is leeg",
-      "actions": {
-        "restore": "Terugzetten",
-        "purge": "Definitief verwijderen",
-        "empty": "Prullenbak legen",
-        "label": "Acties voor {title}"
-      },
-      "restored": "\"{title}\" teruggezet",
-      "restoreFailed": "Terugzetten is mislukt",
-      "purgeConfirm": {
-        "title": "\"{title}\" definitief verwijderen?",
-        "description": "Het wordt met de hele geschiedenis verwijderd en kan niet worden teruggezet. Dit kan niet ongedaan worden gemaakt."
-      },
-      "purged": "\"{title}\" definitief verwijderd",
-      "purgeFailed": "Verwijderen is mislukt",
-      "emptyConfirm": {
-        "title": "Prullenbak legen?",
-        "description": "Alles erin dat jij mag verwijderen, wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt."
-      },
-      "emptied": "{count} item definitief verwijderd | {count} items definitief verwijderd",
-      "emptiedKept": "{count} item definitief verwijderd; {kept} blijven staan (nog in gebruik, of meer dan in één keer kan) | {count} items definitief verwijderd; {kept} blijven staan (nog in gebruik, of meer dan in één keer kan)",
-      "emptyFailed": "Legen van de prullenbak is mislukt",
-      "limited": "Niet aan jou om terug te zetten of te verwijderen"
     },
     "import": {
       "action": "Importeren",

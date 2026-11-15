@@ -138,9 +138,10 @@ export {
   type PublishedEntryListOptions
 } from '../features/entries/server/collections.ts'
 // Who else has an entry open (decision 0010 point 24): the admin's editors, on team members' screens.
-export { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS, type PresentMember } from '../features/entries/server/presence.ts'
-// The trash (decision 0005 point 14): deleting above moves an entry there.
-export { emptyTrash, listTrash, purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
+export { entryPresence, entrySavedBy, heartbeatEntry, leaveEntry, presenceChannel, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS, type PresentMember } from '../features/presence/server/presence.ts'
+// The trash (decision 0005 point 14): deleting above moves an entry there; the Trash screen lists entries and media.
+export { purgeEntry, restoreEntry } from '../features/entries/server/trash.ts'
+export { emptyTrash, listTrash } from '../features/trash/server/trash.ts'
 // Entry groups (decision 0006 point 17): admins change an entry's groups in the entry editor.
 export { getEntryGroups, setEntryGroups } from '../features/entries/server/entry-groups.ts'
 // Importing entries into one collection (decision 0005 point 15).

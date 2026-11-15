@@ -47,6 +47,7 @@ export const FEATURE_SPECS = {
   'paths': ['entries', 'frontends'],
   'payments': ['payments'],
   'plugin-manager': ['plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
+  'presence': ['presence'],
   'preview': ['frontends'],
   'privacy': ['privacy'],
   'providers': ['email', 'payments', 'settings'],
@@ -57,6 +58,7 @@ export const FEATURE_SPECS = {
   'search': ['search'],
   'programs': ['programs'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
+  'trash': ['trash'],
   'usage': ['media'],
   'webhooks': ['webhooks']
 }

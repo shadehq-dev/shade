@@ -19,8 +19,10 @@ export { collectionSchemaOf, exportEntriesPage, type ExportedEntry } from './exp
 export { registerKeptVersions, type KeptVersions } from './kept-data.ts'
 // Entry limits of custom roles (decision 0006 point 17): for what other parts do to one entry.
 export { assertMayChangeEntry } from './entry-groups.ts'
-// The trash (decision 0005 point 14).
-export { emptyTrash, listTrash, purgeEntry, restoreEntry } from './trash.ts'
+// The trash (decision 0005 point 14): each entry's mark, for the Trash screen and retention's `trash` kind (`features/trash`).
+export { limitedTrashedEntries, purgeEntry, purgeExpiredEntries, restoreEntry, trashedEntries, type TrashedEntry } from './trash.ts'
+// Who else has an entry open (`features/presence`): whether the reader may have it open, and who saved it last.
+export { entryLastSave } from './last-save.ts'
 // For a plugin's own reads of its collections' tables: what is in the trash is left out, or named.
 export { notInTrash, trashedIds as trashedEntryIds } from './entry-rows.ts'
 // Loading a content export's entries (decision 0003 point 11.12).

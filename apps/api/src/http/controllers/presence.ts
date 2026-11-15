@@ -70,7 +70,7 @@ async function presenceStream(c: Ctx, slug: string, id: string, first: PresentMe
   let heard: (message: ShadeMessage | null) => void = () => {}
   const unsubscribe = await c.var.runtime.redis.ports.messages.subscribe(presenceChannel(slug, id), message => heard(message), () => heard(null)).catch(() => {
     release(member)
-    throw serviceUnavailable({ key: 'entries.errors.presenceUnavailable' }, 'Who else has this open is not available just now')
+    throw serviceUnavailable({ key: 'presence.errors.unavailable' }, 'Who else has this open is not available just now')
   })
   c.header('X-Accel-Buffering', 'no')
   return streamSSE(c, async (stream) => {

@@ -1,16 +1,12 @@
-import { and, eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
-import { forbidden, notFound, serviceUnavailable } from '../../../kernel/errors.ts'
+import { forbidden, serviceUnavailable } from '../../../kernel/errors.ts'
 import { onCoreEvent } from '../../../kernel/events.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
 import type { Cache, ShadeChannel } from '../../../kernel/ports.ts'
+import { entryLastSave } from '../../entries/server/index.ts'
 import { teamMemberNames } from '../../team/server/index.ts'
-import { can, idColumn, keyOf, notTrashed, type Key } from './entry-rows.ts'
-import { column, resolveModel, type Model } from './model.ts'
-import type { Row } from './mapping.ts'
 import { PRESENCE_HEARTBEAT_MS, type PresentMember } from '../shared/presence.ts'
-import './events.ts'
 
 /*
  * Who else has an entry open (decision 0010 point 24, realtime updates on team members' screens; KA2). Each editor that has
@@ -38,33 +34,27 @@ export function presenceChannel(slug: string, id: string): ShadeChannel {
   return `team:entries:${slug}:${id}`
 }
 
-const cacheKey = (slug: string, key: Key) => `entries.presence:${slug}:${key}`
+const cacheKey = (slug: string, key: string) => `presence:${slug}:${key}`
 
 /** The cache, or 503: presence lives in Redis only. */
 function cacheOf(ctx: ServiceContext): Cache {
-  if (!ctx.cache) throw serviceUnavailable({ key: 'entries.errors.presenceUnavailable' }, 'Who else has this open is not available just now')
+  if (!ctx.cache) throw serviceUnavailable({ key: 'presence.errors.unavailable' }, 'Who else has this open is not available just now')
   return ctx.cache
 }
 
 /**
  * The checks of every presence call: a team member in person through the admin (UNAUTHORIZED, FORBIDDEN), who may read
  * the collection (FORBIDDEN), on an entry that exists and is not in the trash (NOT_FOUND; a singleton not saved yet is
- * there). Answers the model, the entry's key and its last saver.
+ * there; `entryLastSave`). Answers the entry's key and its last saver.
  */
-async function checked(ctx: ServiceContext, slug: string, id: string): Promise<{ model: Model, key: Key, updatedBy: string | null }> {
+async function checked(ctx: ServiceContext, slug: string, id: string): Promise<{ key: string, updatedBy: string | null }> {
   assertInPerson(ctx.actor)
-  if (ctx.via !== 'admin') throw forbidden({ key: 'entries.errors.presenceInPerson' }, 'Who else has an entry open is for team members in the admin')
-  const model = resolveModel(slug)
-  can(ctx, model, 'read')
-  const key = keyOf(model, id)
-  const table = model.main.table
-  const rows = await ctx.db.select({ updatedBy: column(table, 'updatedBy') }).from(table).where(and(eq(idColumn(model), key), notTrashed(model))).limit(1) as Row[]
-  if (!rows[0] && !model.singleton) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
-  return { model, key, updatedBy: (rows[0]?.updatedBy as string | null | undefined) ?? null }
+  if (ctx.via !== 'admin') throw forbidden({ key: 'presence.errors.inPerson' }, 'Who else has an entry open is for team members in the admin')
+  return entryLastSave(ctx, slug, id)
 }
 
 /** The members kept on an entry who still count as there at `now`. */
-async function keptAt(cache: Cache, slug: string, key: Key, now: number): Promise<Kept> {
+async function keptAt(cache: Cache, slug: string, key: string, now: number): Promise<Kept> {
   const kept = await cache.get<Kept>(cacheKey(slug, key)) ?? {}
   return Object.fromEntries(Object.entries(kept).filter(([, member]) => member.until > now))
 }
@@ -83,7 +73,7 @@ export async function heartbeatEntry(ctx: ServiceContext, slug: string, id: stri
   kept[actor.id] = { name: actor.name, until: now + PRESENCE_TTL_MS }
   const members = Object.entries(kept).sort(([, a], [, b]) => b.until - a.until).slice(0, PRESENCE_MAX)
   await cache.set(cacheKey(slug, key), Object.fromEntries(members), PRESENCE_TTL_MS)
-  if (joined) announce(ctx, presenceChannel(slug, String(key)), 'presence')
+  if (joined) announce(ctx, presenceChannel(slug, key), 'presence')
 }
 
 /** The editor of `ctx`'s member closed the entry: gone at once, and announced. */
@@ -95,7 +85,7 @@ export async function leaveEntry(ctx: ServiceContext, slug: string, id: string, 
   const left = Object.fromEntries(Object.entries(kept).filter(([member]) => member !== ctx.actor!.id))
   if (Object.keys(left).length) await cache.set(cacheKey(slug, key), left, PRESENCE_TTL_MS)
   else await cache.delete(cacheKey(slug, key))
-  announce(ctx, presenceChannel(slug, String(key)), 'presence')
+  announce(ctx, presenceChannel(slug, key), 'presence')
 }
 
 /** The other team members who have the entry open now, by name. */
@@ -119,6 +109,6 @@ export async function entrySavedBy(ctx: ServiceContext, slug: string, id: string
 }
 
 // Every save of an entry, in any language, from any surface, tells the editors that have it open.
-onCoreEvent('entry.saved', 'entries.presence', (ctx, { collection, entry }) => {
+onCoreEvent('entry.saved', 'presence.saved', (ctx, { collection, entry }) => {
   announce(ctx, presenceChannel(collection, entry.id), 'saved')
 }, { feature: 'realtime' })

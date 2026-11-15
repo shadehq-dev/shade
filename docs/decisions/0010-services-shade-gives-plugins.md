@@ -414,7 +414,8 @@ them services), and a plugin calls one small interface.
       person through the admin, never a token, a plugin or a visitor, and only on collections they may read, checked on
       every heartbeat and read, and on the stream with the session on every message and every 10 seconds. Heartbeats
       are rate limited per account; it follows this feature's switch. Locking an entry is not part of it: a save over a
-      change made meanwhile is refused as before.
+      change made meanwhile is refused as before. It is a feature of its own, `features/presence`, above entries, which
+      it asks whether the member may have the entry open and who saved it last (`entryLastSave`).
     - Two-way connections with visitors (WebSockets, for trusted plugins) are
       [0011](0011-visitors-routes-and-groups.md) point 21, under the same capability.
 25. **Notifications** (`notify`, `features/notify`; built 31 October 2026, the appointments plugin's booking reminders
@@ -921,3 +922,5 @@ them services), and a plugin calls one small interface.
 - 15 November 2026: `callService` is `callProgram`, under the `programs` capability (point 28) ([0049](0049-what-belongs-in-core.md), batch A5).
 - 15 November 2026: point 3 changed: primitives are built ahead of their users, product features with theirs
   ([0049](0049-what-belongs-in-core.md) point 2, batch A6).
+- 15 November 2026: who else has an entry open moved out of entries into `features/presence` (point 24;
+  [0049](0049-what-belongs-in-core.md), batch S1).

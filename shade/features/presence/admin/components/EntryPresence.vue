@@ -15,7 +15,7 @@ const rest = computed(() => props.others.slice(SHOWN))
 <template>
   <div
     role="img"
-    :aria-label="t('entries.presence.label', { names: others.map(member => member.name).join(', ') })"
+    :aria-label="t('presence.label', { names: others.map(member => member.name).join(', ') })"
     class="flex shrink-0 items-center -space-x-1.5"
     data-testid="entry-presence"
   >

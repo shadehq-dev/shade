@@ -20,7 +20,8 @@ import {
   unpublishEntry
 } from '../../../../features/entries/server/collections.ts'
 import { getEntryGroups, setEntryGroups } from '../../../../features/entries/server/entry-groups.ts'
-import { emptyTrash, listTrash, purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
+import { purgeEntry, restoreEntry } from '../../../../features/entries/server/trash.ts'
+import { emptyTrash, listTrash } from '../../../../features/trash/server/trash.ts'
 import { createTeamGroup, deleteTeamGroup } from '../../../../features/team/server/groups.ts'
 import { createSchedule } from '../../../../features/publishing/server/schedules.ts'
 import { approveReview, sendBackReview, submitForReview } from '../../../../features/publishing/server/reviews.ts'

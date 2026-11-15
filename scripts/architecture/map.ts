@@ -77,6 +77,10 @@ export const PARTS: Record<string, Part> = {
   'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },
   'preview': { layer: 'content', role: 'preview links and signing and reading preview tokens' },
   'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: the address sources and item paths plugins give, where they were (moves)' },
+  // Who else has an entry open (decision 0010 point 24): above entries, which it asks whether the reader may have it open.
+  'presence': { layer: 'content', uses: ['entries'], role: 'who else has an entry open: heartbeats in the cache, and saves told to the editors that have it open' },
+  // The trash (decision 0005 point 14): above entries and media, each of which keeps its own mark, restore and delete forever.
+  'trash': { layer: 'content', uses: ['entries'], role: 'the Trash screen of entries and media, emptying it, and the trash period under Retention' },
 
   'publishing': { layer: 'publishing', role: 'delivery: the read API and its manifest part, rebuilds, frontends, schedules, reviews, releases' },
 
