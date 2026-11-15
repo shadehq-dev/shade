@@ -45,6 +45,7 @@ with "(to be built)" or "(when a client asks)".
 | Record | Title | Built |
 | --- | --- | --- |
 | [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Built, except update waves, read replicas, parts of graceful shutdown; several instances when a client asks |
+| [0052](0052-native-on-nixos.md) | Native on NixOS: a flake beside the image, experimental in 0.1 | Proposed (15 November 2026) |
 | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Built, except importing an export or from WordPress |
 
 ### The code and the API
