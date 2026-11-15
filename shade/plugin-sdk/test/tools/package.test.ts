@@ -57,8 +57,11 @@ describe('packaging a plugin (decision 0007)', () => {
     })
     // What its own actor may do, beside the declaration.
     expect(pkg.uses).toEqual([])
-    // The package-probe: one public route, nothing of users.
-    expect((await buildPluginPackage(probe)).capabilities).toEqual({ http: { need: 'required', params: {}, lines: ['GET /hello (public)', 'GET /notes (session)'] } })
+    // The package-probe: one public route, nothing of users, and why its head part needs no consent (decision 0018 point 6).
+    expect((await buildPluginPackage(probe)).capabilities).toEqual({
+      http: { need: 'required', params: {}, lines: ['GET /hello (public)', 'GET /notes (session)'] },
+      consent: { need: 'required', params: {}, lines: ['exempt: Its head part adds one meta tag: no cookie, nothing loaded or sent.'] }
+    })
 
     // Signed with the rest: a declaration changed after signing (to hide a user route) no longer verifies.
     const keys = generatePluginKeys()
@@ -69,6 +72,18 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(() => signatureOf(hidden as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
     // So does one with its uses changed.
     expect(() => signatureOf({ ...signed, uses: ['media.read'] } as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
+  })
+
+  it('refuses a plugin whose site head part declares neither consent categories nor an exemption (decision 0049 point 9.3)', async () => {
+    const dir = join(scratch, 'heady')
+    mkdirSync(join(dir, 'site'), { recursive: true })
+    writeFileSync(join(dir, 'site', 'index.ts'), 'export const head = null\n')
+    writeFileSync(join(dir, 'plugin.ts'), [
+      'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
+      'export default definePlugin({ name: \'heady\', version: \'0.1.0\', shade: \'*\', description: \'A head part, no consent\' })',
+      ''
+    ].join('\n'))
+    await expect(buildPluginPackage(dir)).rejects.toThrow('Plugin "heady": its site part has a head part: declare consent categories for what it loads, or consent.exempt with the reason it needs no consent')
   })
 
   it('refuses a manifest whose parts need a capability it does not declare, naming it (decision 0008)', async () => {

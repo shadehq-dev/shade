@@ -306,6 +306,7 @@
         "forms": "Can receive the submissions of forms you connect to it",
         "personalData": "Keeps personal data, which people can ask to see and have erased",
         "allowedSources": "Lets the site or the admin load from these outside addresses",
+        "consent": "Asks the site's visitors for consent for these, or says why its site parts need none",
         "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so",
         "teamRoles": "Adds these team roles, which admins give to editors: each holds only this plugin’s own actions, and one that manages others lets its holders invite and remove those members on the Team screen",
         "adminPlaces": "Shows in these places of the admin, for information: they run with the editor’s own rights",

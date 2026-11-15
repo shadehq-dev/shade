@@ -10,7 +10,7 @@ import { PluginPackageFile } from '../../features/plugin-manager/shared/packages
 import { capabilitiesBeyond, derivedCapabilities, missingCapabilityMessages, resolveCapabilities } from '../../kernel/plugins/capabilities/index.ts'
 import type { ShadePlugin } from '../../kernel/plugins/define.ts'
 import { requiredPlugins } from '../../kernel/plugins/requires.ts'
-import { validatePlugin } from '../../kernel/plugins/loader.ts'
+import { folderProblems, validatePlugin } from '../../kernel/plugins/loader.ts'
 import { SHADE_VERSION } from '../../kernel/version.ts'
 import { compileAdminPages } from './admin.ts'
 import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '../contract.ts'
@@ -155,6 +155,8 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
   const plugin = await loadPluginManifest(dir)
   if (!plugin.shade) throw new Error(`Plugin "${plugin.name}" must say which SHADE versions it works with (shade: '^${SHADE_VERSION}')`)
   validatePlugin(plugin)
+  const fileProblems = folderProblems(plugin, dir)
+  if (fileProblems.length) throw new Error(`Plugin "${plugin.name}": ${fileProblems.join('; ')}`)
 
   const bundled = await build({
     entryPoints: [entry],

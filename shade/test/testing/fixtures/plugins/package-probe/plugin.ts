@@ -17,7 +17,9 @@ export default definePlugin({
   shade: '*',
   description: 'Loaded from a folder',
   // What it may do (decision 0008): what its parts need, declared.
-  capabilities: { http: {} },
+  capabilities: { http: {}, consent: {} },
+  // Its head part only adds a meta tag (decision 0018 point 6).
+  consent: { exempt: { reason: 'Its head part adds one meta tag: no cookie, nothing loaded or sent.' } },
   server: {
     routes: [
       { method: 'GET', path: '/hello', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, handler: async () => ({ hello: 'from a folder' }) },

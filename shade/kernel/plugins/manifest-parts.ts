@@ -19,6 +19,11 @@ export interface ManifestPart {
   key: string
   /** Adds what is wrong with the plugin's part to `problems` (every problem is listed at once). Registers nothing. */
   validate?: (plugin: ShadePlugin, problems: string[]) => void
+  /**
+   * Adds what is wrong with the plugin's files to `problems` (its site part's head, decision 0018 point 6): asked by
+   * `shade-plugin build` and by `loadPlugins` for every plugin with a folder (`folderProblems`). Registers nothing.
+   */
+  validateFolder?: (plugin: ShadePlugin, dir: string, problems: string[]) => void
   /** Checks across the whole catalog (collections that refer to each other), after every plugin's own checks. */
   validateAll?: (plugins: readonly ShadePlugin[], problems: string[]) => void
   /** Clashes with what is registered already (a data source taken), checked by `loadPlugins` before registering. */
