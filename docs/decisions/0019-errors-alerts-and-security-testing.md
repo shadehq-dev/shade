@@ -230,7 +230,8 @@ and should not pause the shop because Mollie was down for three minutes.
      `worker` container role serves only the health checks (`/health` and `/health/live`), which `access.test.ts`
      holds too.
    - **A deployment template** (`deploy/compose.yml`), host-neutral: Postgres and the container roles as separate
-     containers, always with a worker (`all`, everything in one process, is for development), no published port (the
+     containers, always with a worker (`all`, everything in one process, is development's and the small profile's,
+     `deploy/compose.small.yml`, [0002](0002-an-instance-anywhere-docker-runs.md) point 3), no published port (the
      database's least of all), Postgres pinned by digest, a read-only filesystem for the API with writable volumes only
      for uploads and plugin packages and a `tmpfs` for `/tmp`, all capabilities dropped, `no-new-privileges`, memory,
      CPU and process limits, never privileged, never the host's network or the Docker socket. The image itself runs as
@@ -715,3 +716,5 @@ than an outside tester would. An audit export is a copy of personal data that re
 - 15 November 2026: the alert rule `services` is `programs` (point 7; migration 0061) ([0049](0049-what-belongs-in-core.md), batch A5).
 - 15 November 2026: the outside services list is the `health` feature's, no longer the plugin manager's (point 13.10;
   [0049](0049-what-belongs-in-core.md), batch S2).
+- 15 November 2026: the deployment template has a small profile beside it, held by the same template test and
+  smoke test ([0002](0002-an-instance-anywhere-docker-runs.md) point 3; [0049](0049-what-belongs-in-core.md), batch Q3).

@@ -56,8 +56,9 @@ const Env = z.object({
   /**
    * The container role (decision 0002 point 3). `admin`: the team, the content and data API, MCP, uploads. `public`:
    * visitor-facing routes, and the content API to read tokens only. `worker`: background work (core's and plugins'
-   * schedules, queued jobs and plugins' processes) and `/health` only; every deployment has one, and `admin` never falls back to running it. `all`: everything in
-   * one process, for development.
+   * schedules, queued jobs and plugins' processes) and `/health` only; every split deployment has one, and `admin` never
+   * falls back to running it. `all`: everything in one process, for development and for the small profile
+   * (`deploy/compose.small.yml`).
    */
   SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all'),
   /**

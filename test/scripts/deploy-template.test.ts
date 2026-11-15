@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /*
- * The deployment template (deploy/compose.yml, decision 0019) keeps the settings an instance must have. It is
- * read as Docker Compose reads it (`docker compose config`), so what is checked is what would run; the release smoke
+ * The deployment template (deploy/compose.yml, decision 0019) and its small profile (deploy/compose.small.yml, decision
+ * 0002 point 3) keep the settings an instance must have. Each is read as Docker Compose reads it (`docker compose config`), so what is checked is what would run; the release smoke
  * test (scripts/deploy-smoke.mjs) then starts the image with it.
  */
 
@@ -35,10 +35,10 @@ interface Service {
   healthcheck?: { test: string[] }
 }
 
-function template(): Record<string, Service> {
+function template(file = 'compose.yml'): Record<string, Service> {
   const env = { ...process.env, POSTGRES_PASSWORD: 'password', REDIS_PASSWORD: 'redispassword', APP_SECRET: 'x'.repeat(48), SHADE_API_URL: 'https://admin.example.test' }
-  const result = spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/compose.yml`, 'config', '--format', 'json'], { env, encoding: 'utf8' })
-  if (result.error || result.status !== 0) throw new Error(`docker compose could not read deploy/compose.yml: ${result.error?.message ?? result.stderr}`)
+  const result = spawnSync('docker', ['compose', '-p', 'shade-template-test', '-f', `${root}deploy/${file}`, 'config', '--format', 'json'], { env, encoding: 'utf8' })
+  if (result.error || result.status !== 0) throw new Error(`docker compose could not read deploy/${file}: ${result.error?.message ?? result.stderr}`)
   return (JSON.parse(result.stdout) as { services: Record<string, Service> }).services
 }
 
@@ -56,7 +56,7 @@ describe('the deployment template (decision 0019)', () => {
       expect(services[role]!.environment?.MIGRATE_ON_START).toBe('false')
       expect(services[role]!.depends_on?.admin?.condition).toBe('service_healthy')
     }
-    // `all` (everything in one process) is for development only (decision 0002 point 3).
+    // `all` (everything in one process) is the small profile's, compose.small.yml (decision 0002 point 3).
     for (const [name, service] of Object.entries(services)) expect(service.environment?.SHADE_API_ROLE, name).not.toBe('all')
   })
 
@@ -202,5 +202,57 @@ describe('the deployment template (decision 0019)', () => {
   it('asks for a Redis password its address can hold', () => {
     const hint = /REDIS_PASSWORD:\?Set REDIS_PASSWORD \(([^)]*)\)/.exec(readFileSync(`${root}deploy/compose.yml`, 'utf8'))?.[1]
     expect(hint).toMatch(/^openssl rand -hex \d+$/)
+  })
+})
+
+describe('the small profile (deploy/compose.small.yml, decision 0002 point 3)', () => {
+  const small = template('compose.small.yml')
+  const shade = small.shade!
+
+  it('runs Postgres, Redis and one `all` container, with no scratch database for the restore rehearsal', () => {
+    expect(Object.keys(small).sort()).toEqual(['postgres', 'redis', 'shade'])
+    expect(shade.environment?.SHADE_API_ROLE).toBe('all')
+    // It migrates, as the admin does, and takes the backups and runs the schedules, as the worker does.
+    expect(shade.environment?.MIGRATE_ON_START).toBe('true')
+    expect(shade.environment?.SHADE_BACKUP_BEFORE_MIGRATE).toBe('true')
+    expect(shade.environment?.SHADE_BACKUP_CRON).toBe(services.worker!.environment?.SHADE_BACKUP_CRON)
+    expect(shade.environment?.SHADE_BACKUP_REHEARSAL_DATABASE_URL).toBeUndefined()
+    expect(shade.depends_on?.postgres?.condition).toBe('service_healthy')
+    expect(shade.depends_on?.redis?.condition).toBe('service_healthy')
+  })
+
+  it('gives the one container what every API container of the template has', () => {
+    const admin = services.admin!
+    expect(shade.image).toBe(admin.image)
+    for (const key of ['DATABASE_URL', 'REDIS_URL', 'APP_SECRET', 'SHADE_API_URL', 'STORAGE_DRIVER'] as const) expect(shade.environment?.[key], key).toBe(admin.environment?.[key])
+    // Every setting the template's roles take, but the role, the worker's own packages folder and the rehearsal's scratch database.
+    const own = new Set(['SHADE_API_ROLE', 'MIGRATE_ON_START', 'PLUGIN_PACKAGES_DIR', 'SHADE_BACKUP_REHEARSAL_DATABASE_URL'])
+    const roles = new Set(['admin', 'public', 'worker'].flatMap(role => Object.keys(services[role]!.environment ?? {})).filter(key => !own.has(key)))
+    expect([...roles].filter(key => !(key in (shade.environment ?? {})))).toEqual([])
+    expect(shade.read_only).toBe(true)
+    expect(shade.tmpfs?.map(mount => mount.split(':')[0])).toEqual(['/tmp'])
+    expect(shade.volumes?.map(volume => `${volume.type}:${volume.source}:${volume.target}`)).toEqual(['volume:data:/app/data'])
+    expect(shade.cap_drop).toEqual(['ALL'])
+    expect(shade.cap_add ?? []).toEqual([])
+    expect(shade.security_opt).toContain('no-new-privileges:true')
+    expect(shade.stop_grace_period).toBe(admin.stop_grace_period)
+  })
+
+  it('keeps Postgres and Redis exactly as the template has them', () => {
+    for (const name of ['postgres', 'redis']) expect(small[name], name).toEqual(services[name])
+    const script = (text: string) => text.slice(text.indexOf('\n  postgres-init:'), text.indexOf('\nvolumes:\n  postgres:'))
+    expect(script(readFileSync(`${root}deploy/compose.small.yml`, 'utf8'))).toBe(script(compose))
+  })
+
+  it('publishes no port, limits every container, restarts it unless stopped, and runs none privileged', () => {
+    for (const [name, service] of Object.entries(small)) {
+      expect(service.ports ?? [], name).toEqual([])
+      expect(Number(service.mem_limit), name).toBeGreaterThan(0)
+      expect(Number(service.cpus), name).toBeGreaterThan(0)
+      expect(service.pids_limit, name).toBeGreaterThan(0)
+      expect(service.restart, name).toBe('unless-stopped')
+      expect(service.privileged ?? false, name).toBe(false)
+      expect(service.network_mode ?? 'default', name).not.toBe('host')
+    }
   })
 })

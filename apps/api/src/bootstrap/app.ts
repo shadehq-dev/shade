@@ -24,7 +24,8 @@ import type { Runtime } from './runtime.ts'
  * public role — routes/user.ts (visitors, CORS for the site origin; plus the plugins' public and user routes), and
  *               routes/content.ts for read tokens only (server-rendered sites; the data API and MCP stay on admin).
  * worker role — `/health` and `/health/live` only (routes/web.ts `healthRoute`): it runs background work and serves nothing else.
- * all         — admin and public (and the background work), for development.
+ * all         — admin and public (and the background work): development, and the small profile
+ *               (deploy/compose.small.yml, decision 0002 point 3).
  */
 export function createApp(runtime: Runtime): Hono<AppEnv> {
   const { config } = runtime
