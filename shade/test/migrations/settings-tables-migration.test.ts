@@ -34,14 +34,14 @@ describe.skipIf(!TEST_DATABASE_URL)('alerts, retention and backups settings move
   })
 
   it('moves the alert rules\' switches, with who switched them, leaving out a value that is not a switch', async () => {
-    expect(await before.query(`select rule, enabled, updated_by, updated_at from alert_rules order by rule`)).toEqual([
+    expect(await before.query(`select rule, enabled, updated_by, updated_at from security_alert_rules order by rule`)).toEqual([
       { rule: 'admins', enabled: false, updated_by: ADMIN, updated_at: '2026-11-02 10:00:00+00' },
       { rule: 'new-token', enabled: true, updated_by: ADMIN, updated_at: '2026-11-02 10:00:00+00' }
     ])
   })
 
   it('moves when the alerts last looked and the rules still behind', async () => {
-    expect(await before.query(`select id, checked_at, behind from alert_checks`)).toEqual([
+    expect(await before.query(`select id, checked_at, behind from security_alert_checks`)).toEqual([
       { id: true, checked_at: '2026-11-15 09:00:00+00', behind: { admins: '2026-11-15T08:59:00.000Z' } }
     ])
   })

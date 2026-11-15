@@ -1,6 +1,6 @@
 {
-  "id": "4f56ba07-f51d-45c6-862d-4f9e238165ef",
-  "prevId": "1ce3564b-8854-4b27-b299-33ddc927b1a0",
+  "id": "87ad3a27-6990-44f8-94b3-0a4bd3ca2f41",
+  "prevId": "6e124eee-4bd6-4d3d-93d2-1cc3c808a0b3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2564,8 +2564,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.alert_checks": {
-      "name": "alert_checks",
+    "public.security_alert_checks": {
+      "name": "security_alert_checks",
       "schema": "",
       "columns": {
         "id": {
@@ -2595,15 +2595,15 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "alert_checks_one_row": {
-          "name": "alert_checks_one_row",
-          "value": "\"alert_checks\".\"id\""
+        "security_alert_checks_one_row": {
+          "name": "security_alert_checks_one_row",
+          "value": "\"security_alert_checks\".\"id\""
         }
       },
       "isRLSEnabled": false
     },
-    "public.alert_rules": {
-      "name": "alert_rules",
+    "public.security_alert_rules": {
+      "name": "security_alert_rules",
       "schema": "",
       "columns": {
         "rule": {
@@ -2634,9 +2634,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "alert_rules_updated_by_team_members_id_fk": {
-          "name": "alert_rules_updated_by_team_members_id_fk",
-          "tableFrom": "alert_rules",
+        "security_alert_rules_updated_by_team_members_id_fk": {
+          "name": "security_alert_rules_updated_by_team_members_id_fk",
+          "tableFrom": "security_alert_rules",
           "columnsFrom": [
             "updated_by"
           ],

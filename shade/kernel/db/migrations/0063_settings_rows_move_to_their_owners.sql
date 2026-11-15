@@ -1,16 +1,17 @@
--- Moves core's own settings out of the provider registry's provider_settings into the tables their parts own (migration
--- 0062; decision 0049, batch S4): the `alerts` row into alert_rules (one row per rule switched), `alerts-checked` into
--- alert_checks, `retention` into retention_periods (one row per kind) and `backups` into backup_settings. Who saved
--- them and when go with them. A value that no longer fits (SHADE read such a row as its defaults) is not copied, so it
--- keeps reading as the defaults. The four rows are then deleted; the providers' rows (email, payments, user-accounts)
--- and the plugin manager's `secrets-rotation` stay. Past audit entries keep their target type `provider`.
-INSERT INTO "alert_rules" ("rule", "enabled", "updated_by", "updated_at")
+-- Moves core's own settings out of the provider registry's provider_settings into the tables their parts own
+-- (migration 0062; decision 0049, batch S4): the `alerts` row into security_alert_rules (one row per rule switched),
+-- `alerts-checked` into security_alert_checks, `retention` into retention_periods (one row per kind) and `backups` into
+-- backup_settings. Who saved them and when go with them. A value that no longer fits (SHADE read such a row as its
+-- defaults) is not copied, so it keeps reading as the defaults. The four rows are then deleted; the providers' rows
+-- (email, payments, user-accounts) and the plugin manager's `secrets-rotation` stay. Past audit entries keep their
+-- target type `provider`.
+INSERT INTO "security_alert_rules" ("rule", "enabled", "updated_by", "updated_at")
 SELECT "rule"."key", "rule"."value"::boolean, "row"."updated_by", "row"."updated_at"
 FROM "provider_settings" AS "row",
   jsonb_each(CASE WHEN jsonb_typeof("row"."settings"->'rules') = 'object' THEN "row"."settings"->'rules' ELSE '{}'::jsonb END) AS "rule"
 WHERE "row"."name" = 'alerts' AND jsonb_typeof("rule"."value") = 'boolean';
 --> statement-breakpoint
-INSERT INTO "alert_checks" ("id", "checked_at", "behind")
+INSERT INTO "security_alert_checks" ("id", "checked_at", "behind")
 SELECT true,
   CASE WHEN jsonb_typeof("settings"->'at') = 'string' THEN ("settings"->>'at')::timestamptz END,
   CASE WHEN jsonb_typeof("settings"->'behind') = 'object' THEN "settings"->'behind' ELSE '{}'::jsonb END

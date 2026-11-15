@@ -46,9 +46,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     the same switch, throttle, audit and email; decision 0010 point 23) —, `backups` — raised by the backups' check on the worker when no good backup is younger than 26 hours (`raiseAlert`, decision 0003 point 9.8; `features/backups/server/status.ts`) —, `services` — `programs.approve` and
     `programs.revoke` entries (decision 0002 point 14, registered by `features/programs/server/alerts.ts`) —,
     `checkAlerts(ctx, now)` (`errors.read`; one transaction, each rule in its own savepoint, the mark of the last check
-    (`alert_checks`, one row) in the same commit, emails only after it), `alertsSchedule(db)` (`errors.alerts`, every minute, checking on the API's
+    (`security_alert_checks`, one row) in the same commit, emails only after it), `alertsSchedule(db)` (`errors.alerts`, every minute, checking on the API's
     pool rather than the job runner's transaction), `getAlertRules` (`errors.read`), `updateAlertRules`
-    (`errors.manage`, audited `settings.update` on the target `alerts`; the switches in `alert_rules`, one row per rule
+    (`errors.manage`, audited `settings.update` on the target `alerts`; the switches in `security_alert_rules`, one row per rule
     switched, `server/alert-settings.sql.ts`, migration 0062, saved under the `alert-rules` lock; both tables were
     `provider_settings` rows until migration 0063; a rule switched off is emailed to every
     active admin) and `listAlerts`. A new alert is audited (`errors.alert`) and emailed to every active admin through

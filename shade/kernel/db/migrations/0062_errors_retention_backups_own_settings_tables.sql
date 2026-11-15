@@ -12,14 +12,14 @@ CREATE TABLE "backup_settings" (
 	CONSTRAINT "backup_settings_one_row" CHECK ("backup_settings"."id")
 );
 --> statement-breakpoint
-CREATE TABLE "alert_checks" (
+CREATE TABLE "security_alert_checks" (
 	"id" boolean PRIMARY KEY DEFAULT true NOT NULL,
 	"checked_at" timestamp with time zone,
 	"behind" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	CONSTRAINT "alert_checks_one_row" CHECK ("alert_checks"."id")
+	CONSTRAINT "security_alert_checks_one_row" CHECK ("security_alert_checks"."id")
 );
 --> statement-breakpoint
-CREATE TABLE "alert_rules" (
+CREATE TABLE "security_alert_rules" (
 	"rule" text PRIMARY KEY NOT NULL,
 	"enabled" boolean NOT NULL,
 	"updated_by" uuid,
@@ -35,5 +35,5 @@ CREATE TABLE "retention_periods" (
 );
 --> statement-breakpoint
 ALTER TABLE "backup_settings" ADD CONSTRAINT "backup_settings_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "alert_rules" ADD CONSTRAINT "alert_rules_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "security_alert_rules" ADD CONSTRAINT "security_alert_rules_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "retention_periods" ADD CONSTRAINT "retention_periods_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;

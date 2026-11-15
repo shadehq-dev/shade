@@ -36,7 +36,7 @@ itself is only what a plugin may do (`kernel/plugins/capabilities/`); this part 
 - **Core's own rows**: the same table keeps one row of core's state beside the providers' settings, read through a
   schema with `readCoreSettings` and written with `writeCoreSettings` (no secrets): the plugin manager's
   `secrets-rotation` mark. The alert rules, the retention periods and the backups' settings were rows here until
-  migration 0063; they are in their own parts' tables now (`alert_rules` and `alert_checks` of errors,
+  migration 0063; they are in their own parts' tables now (`security_alert_rules` and `security_alert_checks` of errors,
   `retention_periods`, `backup_settings`). A caller that reads a provider's settings to write them back takes
   `lockProviderSettings` before it reads (email's webhook renewal); tested with two saves lined up at the lock
   (`test/testing/locks.ts`) in email's tests.

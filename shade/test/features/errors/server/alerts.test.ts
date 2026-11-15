@@ -459,7 +459,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     const seen: { alerts: number, checked: unknown }[] = []
     const watching: ServiceContext = { ...context(), mail: { send: async (message) => {
       sent.push(message)
-      const [mark] = await test.db.select().from(tables.alertChecks)
+      const [mark] = await test.db.select().from(tables.securityAlertChecks)
       seen.push({ alerts: (await test.db.select().from(tables.securityAlerts)).length, checked: mark?.checkedAt?.toISOString() })
     } } }
     expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])

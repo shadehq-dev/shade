@@ -16,7 +16,7 @@ import type { LimitName } from '../../limits/shared/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors.ts'
 import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql.ts'
-import { alertChecks, alertRules } from './alert-settings.sql.ts'
+import { securityAlertChecks, securityAlertRules } from './alert-settings.sql.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { scrub } from './fingerprint.ts'
 import { teamPeople } from './team-people.ts'
@@ -47,7 +47,7 @@ export const PLUGIN_REFUSAL_SURGE = 10
 /** An alert takes in repeats for this long, and only then can a rule raise (and email) another. */
 export const ALERT_THROTTLE_MS = HOUR_MS
 
-/** The audit target of a change to the rules' switches (`alert_rules`; `provider` before migration 0063). */
+/** The audit target of a change to the rules' switches (`security_alert_rules`; `provider` before migration 0063). */
 const SETTINGS_TARGET = 'alerts'
 const MAX_ITEMS = 10
 
@@ -214,9 +214,9 @@ function quote(message: string): string {
 const rulesOn = ({ rules }: { rules: Record<string, boolean> }): Record<AlertRule, boolean> =>
   Object.fromEntries(ALERT_RULES.map(rule => [rule, rules[rule] !== false])) as Record<AlertRule, boolean>
 
-/** Which rules are on (`alert_rules`: a rule switched off is `false`; one without a row is on). */
+/** Which rules are on (`security_alert_rules`: a rule switched off is `false`; one without a row is on). */
 async function switches(db: DbOrTx): Promise<Record<AlertRule, boolean>> {
-  const rows = await db.select({ rule: alertRules.rule, enabled: alertRules.enabled }).from(alertRules)
+  const rows = await db.select({ rule: securityAlertRules.rule, enabled: securityAlertRules.enabled }).from(securityAlertRules)
   return rulesOn({ rules: Object.fromEntries(rows.map(row => [row.rule, row.enabled])) })
 }
 
@@ -243,8 +243,8 @@ export async function updateAlertRules(ctx: ServiceContext, input: z.input<typeo
     if (!changes.length) return changes
     const updatedBy = teamMemberIdOf(ctx)
     for (const [rule, enabled] of changes) {
-      await tx.insert(alertRules).values({ rule, enabled, updatedBy })
-        .onConflictDoUpdate({ target: alertRules.rule, set: { enabled, updatedBy, updatedAt: new Date() } })
+      await tx.insert(securityAlertRules).values({ rule, enabled, updatedBy })
+        .onConflictDoUpdate({ target: securityAlertRules.rule, set: { enabled, updatedBy, updatedAt: new Date() } })
     }
     await recordAudit(tx, ctx, {
       action: 'settings.update',
@@ -406,7 +406,7 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
   assertCan(ctx.actor, 'errors.read')
   const rules: Partial<Record<AlertRule, AlertCheck>> = { ...Object.fromEntries(RULES.entries()), ...options.rules }
   const raised = await ctx.db.transaction(async (tx) => {
-    const [checked] = await tx.select().from(alertChecks)
+    const [checked] = await tx.select().from(securityAlertChecks)
     const behind = checked?.behind ?? {}
     const checkedSince = checked?.checkedAt ?? new Date(now.getTime() - ALERTS_INTERVAL_MS)
     // A rule that failed before looks again from where it stopped; one that fails now keeps that place.
@@ -429,8 +429,8 @@ export async function checkAlerts(ctx: ServiceContext, now = new Date(), options
         stillBehind[rule] = since.toISOString()
       }
     }
-    await tx.insert(alertChecks).values({ id: true, checkedAt: now, behind: stillBehind })
-      .onConflictDoUpdate({ target: alertChecks.id, set: { checkedAt: now, behind: stillBehind } })
+    await tx.insert(securityAlertChecks).values({ id: true, checkedAt: now, behind: stillBehind })
+      .onConflictDoUpdate({ target: securityAlertChecks.id, set: { checkedAt: now, behind: stillBehind } })
     return found
   })
   for (const { rule, finding, id } of raised) {
