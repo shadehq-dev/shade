@@ -52,6 +52,7 @@ with "(to be built)" or "(when a client asks)".
 | Record | Title | Built |
 | --- | --- | --- |
 | [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Built, except counting a feature's errors and serving the admin apart |
+| [0049](0049-what-belongs-in-core.md) | What belongs in core: the content model, its guarantees, the plugin platform and safe primitives | Accepted (15 November 2026); not built yet, applied batch by batch |
 
 ### Content and publishing
 
@@ -101,6 +102,8 @@ Decided, and waiting for what each names:
 - **Before the first release or with it**: the release job ([0020](0020-releases-licence-and-names.md) point 1), publishing the
   website plugin's package ([0013](0013-website-editing-is-an-official-plugin.md) point 20) and the scans and release gates of security testing
   ([0019](0019-errors-alerts-and-security-testing.md) points 9 and 10).
+- **Batch by batch, before new core work**: what belongs in core ([0049](0049-what-belongs-in-core.md) points 7 to 9);
+  its batches also amend the records it names (side containers dropped, forms out of core, `live` renamed).
 - **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).
 - **With its first user**: side containers ([0002](0002-an-instance-anywhere-docker-runs.md) point 9, [0008](0008-one-capabilities-declaration.md) point 1),
   schedules for untrusted plugins ([0008](0008-one-capabilities-declaration.md) point 11), the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9),
