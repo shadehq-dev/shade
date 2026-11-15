@@ -99,7 +99,7 @@ What changed against the old records:
      ([0010](0010-services-shade-gives-plugins.md) point 16). Thread tasks (`ThreadTasks`, `ctx.threadTasks`,
      `runThreadTask`; [0010](0010-services-shade-gives-plugins.md) point 26) run trusted plugins' code in a worker
      thread with a budget, made by the API (`apps/api/src/threads/task-threads.ts`); they replaced the thread checks;
-   - **foundation**: people (the team, users); records (audit, errors, health, settings, privacy, retention, consent, usage,
+   - **foundation**: people (the team, users); records (audit, errors, health, settings, privacy, retention, consent, references,
      media, limits); providers (the provider registry, email, payments, calendars, kv, queue, files, notify, live,
      webhooks), each behind its capability ([0010](0010-services-shade-gives-plugins.md));
    - **content**: fields, entries, search, data, forms, preview, paths, presence, trash;
@@ -118,7 +118,7 @@ What changed against the old records:
    block renderer that rendered nested blocks left core); type-only imports count for direction, not for cycles.
 7. **Inverting a dependency** is done one of three ways, the same everywhere (old 0048 point 4):
    - a **registry** in a lower layer that the higher part registers into. "Who uses this?" is answered this way: the
-     `usage` registry (`features/usage`, was `references`; point 18) in foundation holds questions (`findMediaUsers`,
+     `references` registry (`features/references`, `usage` from 6 to 15 November 2026; point 18) in foundation holds questions (`findMediaUsers`,
      `hasContent`); entries registers the answers for every collection, plugins' included. A plugin that keeps media
      ids outside its collections' fields answers through its manifest's `mediaUsers` part
      (`shade/features/media/server/manifest.ts`), which feeds the same registry
@@ -324,6 +324,7 @@ What changed against the old records:
     | `features/publishing/server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`, `createPreviewToken`, `readPreviewToken`, `createPreviewTokens`, `PUBLISHED_ONLY`), `test/features/publishing/server/preview.test.ts` | `features/preview/server/preview.ts` behind `features/preview/server/index.ts` (same names; the preview part is the content layer, below publishing, so the layer map only changes its role) | 15 (done) |
     | the kernel's `setPluginServices`, `isServiceNeeded`; `servicesOfCapabilities`, `CAPABILITY_SERVICE`; `PluginInfo.missingServices` | `setPluginCapabilityNeeds`, `isCapabilityNeeded`; `settingsOfCapabilities`, `CAPABILITY_SETTINGS`; `missingCapabilities` | 13 (done) |
     | the client services: `features/services`, the capability `services`, `callService`, `ServiceHost` and `ctx.serviceHost`, `serviceActor`, the token kind and role `service`, actions `services.*`, the table `services` (type `service_status`), the Services screen, `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` | programs: `features/programs`, `programs`, `callProgram`, `ProgramHost` and `ctx.programHost`, `programActor`, `program`, `programs.*`, `programs` (`program_status`, migration 0061), the Programs screen, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` | A5 of the core boundary batches (done, [0049](0049-what-belongs-in-core.md)) |
+    | `features/usage` (`usage.ts`, `usageSources`; `test/features/usage/`) | `features/references` (`references.ts`, `referenceSources`; `test/features/references/`; `registerMediaUsers`, `findMediaUsers`, `registerContentCheck`, `hasContent`, `MediaUser` keep their names), so it no longer shares its word with the limits' Usage card | [0049](0049-what-belongs-in-core.md) batch S3 (done) |
 
     Naming pull request 4 renamed only names nothing stores or signs. Building the capabilities declaration
     ([0008](0008-one-capabilities-declaration.md)) added the manifest's and the packages' `capabilities`, a server
@@ -354,7 +355,9 @@ What changed against the old records:
     Naming pull request 15 renamed `features/references` to `features/usage`, `features/capabilities` to
     `features/providers` and gave `features/preview` the signing of preview tokens (`server/`, behind
     `server/index.ts`; the token's format is unchanged). Migration 0031 renamed the table `capability_settings` to
-    `provider_settings` and the audit target type `service` of a settings change (`settings.update`) to `provider`.
+    `provider_settings` and the audit target type `service` of a settings change (`settings.update`) to `provider`. Batch
+    S3 of [0049](0049-what-belongs-in-core.md) (15 November 2026) named `features/usage` `features/references` again, so
+    it no longer shares its word with the limits' Usage card.
     What is stored keeps its old name: the settings rows (`email`, `payments`, `user-accounts`, `alerts`, `retention`,
     `alerts-checked`; they name the providers, not the registry), the action `settings.update`, the applied migration
     `0020_capabilities_settings_renamed`, and the summaries of earlier audit entries. Kept because they are the plugin
@@ -434,7 +437,7 @@ What changed against the old records:
         `features/errors/server/team-people.ts`) and the team registers it at load (`features/team/server/alerts.ts`).
     - 20.3. **Events where the caller needs no answer.** A part that only tells others something happened fires a hook
       (the `HookPayloads` and runner, after commit) instead of calling into them. A call stays a call where the caller
-      needs the answer in its transaction (a publish check, a permission, a usage question through `features/usage`).
+      needs the answer in its transaction (a publish check, a permission, a "who uses this?" question through `features/references`).
       This is how parts already talk; it needed no step of its own.
     - 20.4. **A feature manifest.** Each part below the entry layer, apart from the kernel, declares itself in
       `feature.ts` at the root of its folder (`fields/feature.ts` for the fields): `export default defineFeature({
@@ -560,7 +563,7 @@ What changed against the old records:
 | A route protected only by an exception list, or not at all | Middleware per route group; every route checked against every actor | `apps/api/test/sweep/access.test.ts` (with `access-2.test.ts` to `access-4.test.ts`, the sweep in `access-sweep.ts`, the table in `access-table.ts`): "answers every route as the table says, for every actor" |
 | The OpenAPI document drifting from the routes | Built from the routes' own schemas; every described route is a served one | `apps/api/test/http/openapi.versioned.test.ts`: "describes the public and visitor routes of v1, from the schemas the routes parse with"; `access-sweep.ts`: "lists every route of the OpenAPI document among the routes it checks (decision 0004)" |
 | An old unversioned path still answering | The aliases are gone | `openapi.versioned.test.ts`: "answers on /api/v1, and the old paths are 404" |
-| A registration missing, so "who uses this?" answers nothing | The entries part's answers checked once SHADE has loaded | `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
+| A registration missing, so "who uses this?" answers nothing | The entries part's answers checked once SHADE has loaded | `shade/test/features/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Database code or secrets reaching the browser | Folder rules in lint | `pnpm lint`; no test |
 | A rename dropping a custom role's actions or a stored name | Hand-written migrations; stored names migrated with a test (point 18) | `shade/test/migrations/rename-migration.test.ts` (team and users): "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing", "keeps the memberships with who gave them: a team member, or a user", "renames the audit log's actions, targets and the meta of roles given, so the alert rules and the audit screen read them", "leaves the tables, keys and indexes the schema names (meta/0011_snapshot.json)"; `token-kind-migration.test.ts`, `rebuild-migration.test.ts`, `content-read-migration.test.ts`, `settings-migration.test.ts`, `providers-migration.test.ts` in the same folder |
 | A key the admin has no text for (point 19) | The admin falls back to the sentence; the test fails on a missing key or a fixed sentence without one | `apps/admin/test/checks/messages.test.ts`: "has every error key the API sends in English and Dutch (decision 0029)", "sends no fixed sentence without its key" |
@@ -643,3 +646,5 @@ What changed against the old records:
   [0049](0049-what-belongs-in-core.md), batch S1).
 - 15 November 2026: the features' health round and the outside services moved out of the plugin manager into a
   `health` feature (point 20.6; [0049](0049-what-belongs-in-core.md), batch S2).
+- 15 November 2026: `features/usage` renamed back to `features/references` (points 7, 18 and 20.3;
+  [0049](0049-what-belongs-in-core.md), batch S3).

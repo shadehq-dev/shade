@@ -1,5 +1,5 @@
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { registerMediaUsers, hasContent } from '../../usage/server/index.ts'
+import { registerMediaUsers, hasContent } from '../../references/server/index.ts'
 import { advisoryLock, type DbOrTx } from '../../../kernel/db/index.ts'
 import { DEFAULT_SETTINGS, PublishedSettings, SiteSettings, UpdateSiteSettingsInput, type Languages, type SiteSettingsView } from '../shared/settings.ts'
 import { eq } from 'drizzle-orm'

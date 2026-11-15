@@ -26,9 +26,9 @@ code it describes.
   was stored unless it replaces it (`toStore`), so no default is ever saved that an admin has not seen.
 - **Languages** (decision 0005): `Languages` in `shared/settings.ts` (a default and up to 20 others, each once, hidden
   until made visible), `readLanguages`, `getLanguages` and `publicLanguage` (the language a public read asks for:
-  NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `features/usage`). Admin:
+  NOT_FOUND for a hidden or unknown one). The default language is fixed once there is content (`hasContent`, `features/references`). Admin:
   `admin/composables/useLanguages.ts`.
-- The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `features/usage`).
+- The default social image is answered as a media user (`registerMediaUsers('settings', …)`, `features/references`).
 - **Admin**: `admin/pages/settings.vue`.
 
 ### Tests

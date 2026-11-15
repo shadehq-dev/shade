@@ -135,7 +135,7 @@ published test vectors, the same on every S3-compatible service.
    - **Languages are a site setting**: `languages: { default, others: [{ code, visible }] }`. A code is a language with
      an optional region (`nl`, `en`, `de`, `nl-BE`) and is also the address prefix. The default language is chosen when
      the site is set up and cannot change once content exists (settings refuse it then; the content check is the
-     usage registry's `hasContent`, point 9).
+     references registry's `hasContent`, point 9).
    - **Every entry exists in every language.** Publishing publishes all languages together.
    - **One structure, text per language.** Structure (repeater items, relations, images) is shared and edited in
      the default language; text is stored per language. Each field kind has a default: text, textarea, rich text and
@@ -220,7 +220,7 @@ published test vectors, the same on every S3-compatible service.
      `STORAGE_S3_*`, not code.
    - A plugin's private files (the capability `files`) are not media and don't use these drivers: they are kept in
      Postgres and never served ([0010](0010-services-shade-gives-plugins.md) point 21).
-9. **"Who uses this?" is answered by the parts that know** (`shade/features/usage`, was `references`). The registry
+9. **"Who uses this?" is answered by the parts that know** (`shade/features/references`; `usage` from 6 to 15 November 2026). The registry
    holds questions, not data: `findMediaUsers(db, mediaId)` and `hasContent(db)`. A part that can answer registers when
    it loads (`registerMediaUsers`, `registerContentCheck`, by name; registering a name again replaces it); the asking
    part reads every answer without knowing who gave it.
@@ -497,7 +497,7 @@ published test vectors, the same on every S3-compatible service.
   client.
 - **Pages choosing their own languages.** Languages are the site's; every entry exists in every language.
 - **Custom queries or code from team members in data sources.** Parameters, filters and bindings only, all validated.
-- **Media and settings importing entries** to ask what refers to them: against the layers. The usage registry
+- **Media and settings importing entries** to ask what refers to them: against the layers. The references registry
   answers instead.
 - **A `deleted_at` column on every collection's table** (point 14): every plugin's migrations would carry it, and the
   generator with them. One table of entries keeps it once.
@@ -540,7 +540,7 @@ published test vectors, the same on every S3-compatible service.
 | A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
 | A file claiming to be an image | The type is sniffed from the content | `shade/test/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
 | A page or script uploaded as a video, audio or captions, or a huge file | Signatures checked, never the claimed type; captions served as `text/vtt` with `nosniff` and `default-src 'none'`; 100 MB for video and audio, 20 MB for the rest | `shade/test/features/media/server/sniff.test.ts`: "knows WebVTT: UTF-8 text starting with WEBVTT, after an optional byte order mark"; `media.test.ts`: "keeps video, audio and captions as uploaded, by their signature, with a larger limit for video and audio"; `apps/api/test/http/middleware/uploads.test.ts`: "serves a video for the browser's player, and captions as text/vtt that never runs as a page" |
-| Deleting media that is still used | Usage from the usage registry guards deletes; entries in the trash guard deleting forever | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `trash.test.ts`: "keeps media used by an entry in the trash from being deleted forever, and lists the trash newest first by type"; `shade/test/features/usage/server/usage.test.ts`: "has the answers of the entries part once SHADE has loaded" |
+| Deleting media that is still used | Usage from the references registry guards deletes; entries in the trash guard deleting forever | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `trash.test.ts`: "keeps media used by an entry in the trash from being deleted forever, and lists the trash newest first by type"; `shade/test/features/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | An item in the trash still reached: on the site, by a reference, or deleted forever while something uses it (point 14) | Trashing unpublishes; every read leaves it out; a reference to it is missing; a lock on the row, then the trash read in a statement of its own, so a save under way either commits first and is seen or finds it gone; deleting forever counts users in the trash too | `shade/test/features/entries/server/trash.test.ts`: "moves a deleted page to the trash: off every read, unpublished with a rebuild, and back as a draft with its versions", "refuses to trash what live entries use, and to delete forever what anything uses, the trash included"; `collections.test.ts`: "refuses a link to a page whose delete is under way, rather than linking to a page in the trash (concurrency pass)" |
 | Changing the default language under existing content | Settings refuse it once there is content | `shade/test/features/settings/server/settings.languages.test.ts`: "fixes the default language once there is content" |
 | A translation changing structure, or two entries with one slug in a language | Other languages write translatable text only; translated slugs unique per language | `shade/test/features/entries/server/translations.test.ts`: "only changes translatable text and refuses anything else", "keeps translated slugs unique per language" |
@@ -567,7 +567,7 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   With components as data ([0014](0014-pages-are-a-typed-node-tree.md)) this holds more than ever.
 - `findMediaReferences` (media ids anywhere in stored JSON, `shade/fields/references.ts`) is exported from
   `exports/core.ts` and the SDK, not re-exported by the media service (old 0051).
-- What was a compile error between parts is a missing registration: `shade/test/features/usage/server/usage.test.ts`
+- What was a compile error between parts is a missing registration: `shade/test/features/references/server/references.test.ts`
   checks that loading SHADE (`exports/core.ts`) registers the entries part's answers, and tests that call media or
   settings directly load entries, as the API does. Lower parts ask, higher parts register: the pattern of address
   sources (`paths`), save and publish checks, the entries' search registry and the manifest's feature parts.
@@ -621,3 +621,5 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - 14 November 2026: out-of-date translations per field, marked as done by editors (point 7.1; kernel additions KA14).
 - 15 November 2026: the Trash screen and its period moved to a `trash` feature above entries and media (point 14.8;
   [0049](0049-what-belongs-in-core.md), batch S1).
+- 15 November 2026: the "who uses this?" registries are `features/references` again (point 9;
+  [0049](0049-what-belongs-in-core.md), batch S3).

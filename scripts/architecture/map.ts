@@ -32,15 +32,15 @@ export const PARTS: Record<string, Part> = {
   'kernel': { layer: 'kernel', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
 
   'audit': { layer: 'foundation', role: 'the audit log' },
-  'settings': { layer: 'foundation', uses: ['audit', 'cache', 'team', 'usage'], role: 'site settings and languages' },
+  'settings': { layer: 'foundation', uses: ['audit', 'cache', 'references', 'team'], role: 'site settings and languages' },
   'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, payments, user accounts) are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention', 'limits'], role: 'sending email and its log' },
-  'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'usage', 'limits'], role: 'the media library' },
+  'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'references', 'limits'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'providers'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
-  'usage': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
+  'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Usage limits per instance (decision 0002 point 17): uses nothing but the kernel; the parts that count register with it.
   'limits': { layer: 'foundation', role: 'usage limits per instance: the operator\'s limits, the counts and the check before a write' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.

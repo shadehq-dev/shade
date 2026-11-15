@@ -34,13 +34,13 @@ import programs from '../features/programs/feature.ts'
 import providers from '../features/providers/feature.ts'
 import publishing from '../features/publishing/feature.ts'
 import queue from '../features/queue/feature.ts'
+import references from '../features/references/feature.ts'
 import realtime from '../features/realtime/feature.ts'
 import retention from '../features/retention/feature.ts'
 import search from '../features/search/feature.ts'
 import settings from '../features/settings/feature.ts'
 import team from '../features/team/feature.ts'
 import trash from '../features/trash/feature.ts'
-import usage from '../features/usage/feature.ts'
 import users from '../features/users/feature.ts'
 import webhooks from '../features/webhooks/feature.ts'
 import fields from '../fields/feature.ts'
@@ -76,13 +76,13 @@ registerFeatures({
   providers,
   publishing,
   queue,
+  references,
   realtime,
   retention,
   search,
   settings,
   team,
   trash,
-  usage,
   users,
   webhooks,
   fields
