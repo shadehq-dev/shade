@@ -51,7 +51,7 @@ What switching optional core features off, pausing and resuming them is made of 
   an advisory lock, audited as `features.enable` and `features.disable`; switching off clears a pause, switching on
   again sets `resumedAt`, so the health round counts only what fails from then on), `listOffFeatures`
   (any signed-in team member), `pauseFeature` (the system only: the worker's health round,
-  `features/plugin-manager/server/feature-health.ts`; audited as `features.pause`), `resumeFeature` (admins;
+  `features/health/server/feature-health.ts`; audited as `features.pause`), `resumeFeature` (admins;
   `features.resume`), `refreshFeatureSwitch` and `featureSwitchRows`. Every change is announced on the `features`
   channel.
 - **What each container keeps**: `shade/kernel/features.ts` (`setFeatureSwitch`, `featureState`, `isFeatureOn`,

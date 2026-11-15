@@ -4,6 +4,7 @@ import './manifest-parts.ts'
 // front doors don't import errors (settings leads back to the team).
 import '../features/team/server/alerts.ts'
 import '../features/users/server/alerts.ts'
+import '../features/health/server/alerts.ts'
 
 export * from '../kernel/context.ts'
 // The structured logger and the request id of what is running (decision 0019 point 11).
@@ -99,22 +100,21 @@ export {
   type ProcessStatusView
 } from '../features/plugin-manager/server/process-status.ts'
 export {
-  HEALTH_CHECK_INTERVAL_MS,
   HEALTH_CHECK_TIMEOUT_MS,
   listPluginHealth,
   pluginHealth,
   pluginHealthSchedule,
-  PLUGIN_ERRORS_UNHEALTHY,
-  PLUGIN_UNHEALTHY_ALERT_MS,
-  recordScheduleRun,
   runHealthChecks,
   type HealthCheckHost
 } from '../features/plugin-manager/server/health.ts'
-export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/plugin-manager/server/feature-health.ts'
+// Core features' health and the outside services (decision 0004 point 20.6, decision 0019 point 13.10).
+export { HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../features/health/server/measures.ts'
+export { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../features/health/server/feature-health.ts'
 export { rotateSecrets, secretsRotationStatus, RESEAL_BATCH_SIZE, type RotateSecretsOptions, type RotateSecretsResult } from '../features/plugin-manager/server/secrets-rotation.ts'
 // The outside services SHADE stopped calling for a while (decision 0019 point 13.10).
-export { listOutsideServices, retryOutsideService } from '../features/plugin-manager/server/outside-services.ts'
-export type { FeatureHealth, HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health.ts'
+export { listOutsideServices, retryOutsideService } from '../features/health/server/outside-services.ts'
+export type { HealthProblem, PluginHealth } from '../features/plugin-manager/shared/health.ts'
+export type { FeatureHealth } from '../features/health/shared/health.ts'
 export * from '../features/ai/server/ai-changes.ts'
 export * from '../features/audit/server/audit.ts'
 export { contentModel, registerContentModel } from '../features/entries/server/content-model.ts'

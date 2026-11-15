@@ -1,0 +1,35 @@
+{
+  "health": {
+    "featureHealth": {
+      "title": "Onderdelen die aandacht vragen",
+      "paused": "gepauzeerd na herhaalde fouten; het achtergrondwerk is gestopt en de adressen antwoorden \"probeer het later opnieuw\". Wat er misging:",
+      "failing": "blijft falen, maar SHADE heeft het nodig, dus het blijft draaien. Wat er misgaat:",
+      "resume": "Hervat het onder Instellingen"
+    },
+    "outsideServices": {
+      "title": "Externe diensten die SHADE even niet belt",
+      "waiting": "Wacht",
+      "intro": "Als een externe dienst blijft falen, belt SHADE die even niet, in plaats van er elke keer op te wachten: eerst 30 seconden, hoogstens 5 minuten. Werk ervoor wacht en gaat niet verloren, en SHADE probeert het zelf opnieuw.",
+      "plugin": "Plugin {name}",
+      "owners": {
+        "payments": "Betalingen",
+        "email": "E-mail",
+        "media": "Mediaopslag",
+        "backups": "Back-ups",
+        "webhooks": "Webhooks",
+        "publishing": "Build hooks",
+        "errors": "Foutrapportage"
+      },
+      "open": "Gestopt sinds {since}; volgende poging {next}.",
+      "trying": "Probeert het opnieuw sinds {since}.",
+      "lastFailure": "Laatste fout: {failure}.",
+      "tryNow": "Nu proberen",
+      "tryNowFor": "Nu proberen: {host}",
+      "retried": "De volgende aanroep van {host} probeert het opnieuw",
+      "retryFailed": "Kon het niet opnieuw proberen",
+      "errors": {
+        "notOpen": "SHADE belt die dienst alweer"
+      }
+    }
+  }
+}

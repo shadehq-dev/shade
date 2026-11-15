@@ -27,7 +27,7 @@ const reasonsOf = (feature: FeatureHealth) => (feature.state === 'paused' ? feat
     <div class="flex flex-col gap-3 text-sm">
       <div class="flex items-center gap-2">
         <h2 class="font-semibold text-highlighted">
-          {{ t('pluginManager.featureHealth.title') }}
+          {{ t('health.featureHealth.title') }}
         </h2>
         <UBadge
           :label="t('pluginManager.health.unhealthy')"
@@ -39,10 +39,10 @@ const reasonsOf = (feature: FeatureHealth) => (feature.state === 'paused' ? feat
       <ul class="flex flex-col gap-2">
         <li v-for="feature in attention" :key="feature.feature" :data-testid="`feature-health-${feature.feature}`">
           <span class="font-medium text-highlighted">{{ titleOf(feature) }}</span>:
-          {{ feature.state === 'paused' ? t('pluginManager.featureHealth.paused') : t('pluginManager.featureHealth.failing') }}
+          {{ feature.state === 'paused' ? t('health.featureHealth.paused') : t('health.featureHealth.failing') }}
           {{ reasonsOf(feature) }}.
           <ULink v-if="feature.state === 'paused'" to="/settings#features" class="underline">
-            {{ t('pluginManager.featureHealth.resume') }}
+            {{ t('health.featureHealth.resume') }}
           </ULink>
           <ULink v-else to="/errors" class="underline">
             {{ t('pluginManager.health.seeErrors') }}

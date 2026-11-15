@@ -18,17 +18,17 @@ const busy = ref<string | null>(null)
 
 /** Core's callers by their admin name; a plugin by its name. */
 const ownerOf = (service: OutsideService) => service.owner.startsWith('plugin:')
-  ? t('pluginManager.outsideServices.plugin', { name: service.owner.slice('plugin:'.length) })
-  : te(`pluginManager.outsideServices.owners.${service.owner}`) ? t(`pluginManager.outsideServices.owners.${service.owner}`) : service.owner
+  ? t('health.outsideServices.plugin', { name: service.owner.slice('plugin:'.length) })
+  : te(`health.outsideServices.owners.${service.owner}`) ? t(`health.outsideServices.owners.${service.owner}`) : service.owner
 
 async function tryNow(service: OutsideService) {
   busy.value = service.key
   try {
     const services = await $fetch<OutsideService[]>('/api/outside-services/retry', { method: 'POST', body: { key: service.key } })
-    toast.add({ title: t('pluginManager.outsideServices.retried', { host: service.host }), color: 'success' })
+    toast.add({ title: t('health.outsideServices.retried', { host: service.host }), color: 'success' })
     emit('changed', services)
   } catch (error) {
-    toast.add({ title: t('pluginManager.outsideServices.retryFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('health.outsideServices.retryFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     busy.value = null
   }
@@ -42,17 +42,17 @@ const sorted = computed(() => [...props.services].sort((a, b) => a.since.localeC
     <div class="flex flex-col gap-3 text-sm">
       <div class="flex items-center gap-2">
         <h2 class="font-semibold text-highlighted">
-          {{ t('pluginManager.outsideServices.title') }}
+          {{ t('health.outsideServices.title') }}
         </h2>
         <UBadge
-          :label="t('pluginManager.outsideServices.waiting')"
+          :label="t('health.outsideServices.waiting')"
           color="warning"
           variant="subtle"
           size="sm"
         />
       </div>
       <p class="text-muted">
-        {{ t('pluginManager.outsideServices.intro') }}
+        {{ t('health.outsideServices.intro') }}
       </p>
       <ul class="flex flex-col divide-y divide-default">
         <li
@@ -68,17 +68,17 @@ const sorted = computed(() => [...props.services].sort((a, b) => a.since.localeC
             </span>
             <span class="text-muted">
               {{ service.state === 'open'
-                ? t('pluginManager.outsideServices.open', { since: formatDate(service.since), next: formatDate(service.retryAt) })
-                : t('pluginManager.outsideServices.trying', { since: formatDate(service.since) }) }}
+                ? t('health.outsideServices.open', { since: formatDate(service.since), next: formatDate(service.retryAt) })
+                : t('health.outsideServices.trying', { since: formatDate(service.since) }) }}
               <template v-if="service.lastFailure">
-                {{ t('pluginManager.outsideServices.lastFailure', { failure: service.lastFailure }) }}
+                {{ t('health.outsideServices.lastFailure', { failure: service.lastFailure }) }}
               </template>
             </span>
           </div>
           <UButton
             v-if="can('features.manage') && service.state === 'open'"
-            :label="t('pluginManager.outsideServices.tryNow')"
-            :aria-label="t('pluginManager.outsideServices.tryNowFor', { host: service.host })"
+            :label="t('health.outsideServices.tryNow')"
+            :aria-label="t('health.outsideServices.tryNowFor', { host: service.host })"
             icon="i-lucide-refresh-cw"
             color="neutral"
             variant="outline"

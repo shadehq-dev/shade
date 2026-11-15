@@ -480,7 +480,8 @@ and should not pause the shop because Mollie was down for three minutes.
       So an outage pauses nothing; real failures that get through (a 5xx before the breaker opens, a failed probe)
       still count. A paused feature makes no calls, so its breakers go quiet and expire.
     - 13.10. **The admin**: an Outside services card on the Plugins page beside the features'
-      (`OutsideServicesCard.vue`, `GET /api/outside-services`, `plugins.read`), shown only while a breaker is not
+      (the `health` feature's `OutsideServicesCard.vue` and `server/outside-services.ts`, `GET /api/outside-services`,
+      `plugins.read`), shown only while a breaker is not
       closed, refreshed with the health every 10 seconds: owner (named as the feature, *Payments*, *Build hooks*, or
       *Plugin <name>*), host, state, since when, the next probe and the last failure (a status or a reason, never a path
       or an answer's text). **Try now** (`POST /api/outside-services/retry` with the key, `features.manage`), offered for
@@ -630,7 +631,7 @@ and should not pause the shop because Mollie was down for three minutes.
 | One plugin tripping a shared breaker for others (point 13) | Keys per owner and host: a plugin's failures open only its own key | `shade/test/kernel/breaker.test.ts`; `shade/test/kernel/outbound.test.ts` |
 | An attacker forcing a breaker open (point 13) | Only timeouts, connection errors, 5xx and 429 count, never a 4xx; a visitor cannot choose core's hosts, and Mollie's open webhook only re-fetches by id, so a bad id is a 404; 5 failures and half the calls; open 30 seconds and only that key; request rate limits cap the calls | `breaker.test.ts`; `shade/kernel/coordination/contract.ts` (memory and Redis); `shade/test/features/payments/server/providers/mollie.test.ts` (404s never open it) |
 | A webhook endpoint answering 500 to make SHADE stop (point 13) | It stops only that host's key; deliveries wait and are not lost | `shade/test/features/webhooks/server/webhooks.test.ts`; `shade/test/kernel/queue/consumer.test.ts` |
-| A breaker hiding a real outage (point 13) | The `outside-service` alert after 10 minutes; the admin's list; the metrics | `alerts.test.ts`: "names an outside service open for ten minutes once per stretch, by its caller and host, never a path (decision 0047)"; `shade/test/features/plugin-manager/server/outside-services.test.ts`; `e2e/tests/outside-services.spec.ts`; `breaker.test.ts` (the metrics) |
+| A breaker hiding a real outage (point 13) | The `outside-service` alert after 10 minutes; the admin's list; the metrics | `alerts.test.ts`: "names an outside service open for ten minutes once per stretch, by its caller and host, never a path (decision 0047)"; `shade/test/features/health/server/outside-services.test.ts`; `e2e/tests/outside-services.spec.ts`; `breaker.test.ts` (the metrics) |
 | Probes all at once after an outage (point 13) | One probe at a time on a lease; jitter on the open time | `shade/test/kernel/coordination/breakers.test.ts` |
 | Postponed jobs piling up forever (point 13) | Tries count again after 24 hours; queue depth and the oldest job's age are metrics | `consumer.test.ts`; `contract.ts` (memory and Redis) |
 | Redis lost or down (point 13) | In-memory fallback, calls go out; nothing that cannot be rebuilt ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 5) | `breaker.test.ts` (fails open) |
@@ -712,3 +713,5 @@ than an outside tester would. An audit export is a copy of personal data that re
   (point 13.10).
 - 13 November 2026: 0033, 0046 and 0047 folded in (points 11 to 13); statuses and paths checked against the code.
 - 15 November 2026: the alert rule `services` is `programs` (point 7; migration 0061) ([0049](0049-what-belongs-in-core.md), batch A5).
+- 15 November 2026: the outside services list is the `health` feature's, no longer the plugin manager's (point 13.10;
+  [0049](0049-what-belongs-in-core.md), batch S2).

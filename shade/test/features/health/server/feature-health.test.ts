@@ -15,8 +15,8 @@ import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { listAlerts } from '../../../../features/errors/server/alerts.ts'
 import { recordError } from '../../../../features/errors/server/errors.ts'
 import '../../../../features/forms/server/deliveries.ts'
-import { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../../../../features/plugin-manager/server/feature-health.ts'
-import { PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../../../../features/plugin-manager/server/health.ts'
+import { featureHealthSchedule, listFeatureHealth, runFeatureHealth, type FeatureHealthHost } from '../../../../features/health/server/feature-health.ts'
+import { PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, recordScheduleRun } from '../../../../features/health/server/measures.ts'
 import { resumeFeature, setFeature } from '../../../../features/settings/server/features.ts'
 
 /*

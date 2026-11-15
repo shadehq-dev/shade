@@ -99,7 +99,7 @@ What changed against the old records:
      ([0010](0010-services-shade-gives-plugins.md) point 16). Thread tasks (`ThreadTasks`, `ctx.threadTasks`,
      `runThreadTask`; [0010](0010-services-shade-gives-plugins.md) point 26) run trusted plugins' code in a worker
      thread with a budget, made by the API (`apps/api/src/threads/task-threads.ts`); they replaced the thread checks;
-   - **foundation**: people (the team, users); records (audit, errors, settings, privacy, retention, consent, usage,
+   - **foundation**: people (the team, users); records (audit, errors, health, settings, privacy, retention, consent, usage,
      media, limits); providers (the provider registry, email, payments, calendars, kv, queue, files, notify, live,
      webhooks), each behind its capability ([0010](0010-services-shade-gives-plugins.md));
    - **content**: fields, entries, search, data, forms, preview, paths, presence, trash;
@@ -481,9 +481,9 @@ What changed against the old records:
       before switching off, saying what stops and that the data stays. (to be built) A rebuild request when a feature
       the site uses is switched off.
     - 20.6. **A fault boundary per feature.** The worker's health round (`featureHealthSchedule`, `features.health`,
-      every 5 minutes, as the system, one worker per due time;
-      `features/plugin-manager/server/feature-health.ts`) measures every feature as a plugin is measured, with the same
-      thresholds ([0010](0010-services-shade-gives-plugins.md) point 23): a failed last run of a schedule tagged with
+      every 5 minutes, as the system, one worker per due time; the `health` feature's
+      `features/health/server/feature-health.ts`) measures every feature as a plugin is measured, with the same
+      thresholds (`measures.ts`, shared with [0010](0010-services-shade-gives-plugins.md) point 23): a failed last run of a schedule tagged with
       the feature, a queued job of its queues that gave up in the last 7 days, and 10 or more errors in this hour and
       the hour before. Errors are attributed where they are recorded (`error_log.feature`, migration 0038, set by the
       worker for a feature's schedules and queues). Not counted yet: errors of a feature's routes (a visitor can make a
@@ -568,7 +568,7 @@ What changed against the old records:
 | Clients that read only the message losing it (point 19.1) | The English sentence stays beside the key | `apps/api/test/http/errors.test.ts`: "sends an error's key and values beside its message (decision 0029)" |
 | A switched-off feature still answering (point 20.5) | Its routes, screens, schedules, queues and listeners are gated by the switch every container follows; a plugin's call into it is refused | `apps/api/test/routes/features.test.ts`, `shade/test/kernel/features.test.ts`, `shade/test/kernel/schedules/scheduler.test.ts`, `shade/test/kernel/queue/consumer.test.ts`, `shade/test/kernel/events.test.ts`, `shade/test/features/queue/server/queue.test.ts`, `e2e/tests/features.spec.ts` |
 | An operator switching off a part security relies on (audit, errors, team; point 20.5) | Those parts are never optional; the switch is refused for them | `shade/test/features/settings/server/features.test.ts`: "refuses a feature that is not optional, and one that does not exist", "ignores a stored row for a feature that cannot be switched off" |
-| A paused feature hiding a security signal (point 20.6) | Pausing is audited (`features.pause`, `features.resume`) and alerted (`feature-health`); required features are never paused, only reported; only the worker's round pauses, as the system | `shade/test/features/plugin-manager/server/feature-health.test.ts`: "pauses an optional feature at 10 errors in the hour, not at 9: stored, audited, announced, alerted", "reports a required feature and never pauses it; its alert comes after 10 minutes, once per stretch"; `features.test.ts`: "does not pause twice, a feature that is off, or one that is required, and refuses anyone but the system"; `shade/test/features/errors/server/alerts.test.ts`; `e2e/tests/features.spec.ts` |
+| A paused feature hiding a security signal (point 20.6) | Pausing is audited (`features.pause`, `features.resume`) and alerted (`feature-health`); required features are never paused, only reported; only the worker's round pauses, as the system | `shade/test/features/health/server/feature-health.test.ts`: "pauses an optional feature at 10 errors in the hour, not at 9: stored, audited, announced, alerted", "reports a required feature and never pauses it; its alert comes after 10 minutes, once per stretch"; `features.test.ts`: "does not pause twice, a feature that is off, or one that is required, and refuses anyone but the system"; `shade/test/features/errors/server/alerts.test.ts`; `e2e/tests/features.spec.ts` |
 | Visitors making a feature fail on purpose, to pause it (point 20.6) | Only the errors of a feature's schedules and queued jobs count, never its routes'; a paused feature stays paused for an admin to resume | `feature-health.test.ts`: "keeps a paused feature paused until an admin resumes it: no flapping, no second audit entry, no second alert", "leaves a feature that an admin switched off alone, and does not count what goes wrong with others" |
 
 ## Consequences
@@ -641,3 +641,5 @@ What changed against the old records:
 - 15 November 2026: client services renamed programs (point 18's table) ([0049](0049-what-belongs-in-core.md), batch A5).
 - 15 November 2026: presence and the Trash screen became parts of their own in the content layer (point 5;
   [0049](0049-what-belongs-in-core.md), batch S1).
+- 15 November 2026: the features' health round and the outside services moved out of the plugin manager into a
+  `health` feature (point 20.6; [0049](0049-what-belongs-in-core.md), batch S2).
