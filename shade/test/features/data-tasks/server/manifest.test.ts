@@ -15,23 +15,30 @@ import { runQueuedJobs } from '../../../../features/queue/server/queue.ts'
 import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fixtures/data-tasks.ts'
 
 /*
- * A trusted plugin's background data tasks (decision 0002 point 6.1): the manifest part `dataTasks`, checked when the plugin
- * loads, run as the plugin's own actor and forgotten when it is uninstalled.
+ * A trusted plugin's data migrations (decision 0002 point 6.1; decision 0049 point 9.2): the manifest part `dataMigrations`
+ * (or its earlier name `dataTasks`), checked when the plugin loads, run as the plugin's own actor and forgotten when it is uninstalled.
  */
 
 const run = async () => ({ cursor: null, done: true, processed: 0 })
-const plugin = (dataTasks: unknown): ShadePlugin => ({ name: 'shop', version: '1.0.0', description: 'A shop', dataTasks } as unknown as ShadePlugin)
+const plugin = (dataMigrations: unknown): ShadePlugin => ({ name: 'shop', version: '1.0.0', description: 'A shop', dataMigrations } as unknown as ShadePlugin)
 
-describe('the manifest part dataTasks', () => {
-  it('takes tasks by short name, each with a whole version from 1, its run and an optional pause', () => {
+describe('the manifest part dataMigrations', () => {
+  it('takes migrations by short name, each with a whole version from 1, its run and an optional pause', () => {
     expect(() => validatePlugin(plugin({ prices: { version: 1, run, pauseMs: 0 } }))).not.toThrow()
-    expect(() => validatePlugin(plugin([{ version: 1, run }]))).toThrow('dataTasks must be { <name>: { version, run } }')
-    expect(() => validatePlugin(plugin({ Prices: { version: 1, run } }))).toThrow('data task "Prices" must be a short key')
-    expect(() => validatePlugin(plugin({ prices: { version: 0, run } }))).toThrow('data task "prices" must be { version, run(ctx, { cursor, signal }) }, its version a whole number from 1')
+    expect(() => validatePlugin(plugin([{ version: 1, run }]))).toThrow('dataMigrations must be { <name>: { version, run } }')
+    expect(() => validatePlugin(plugin({ Prices: { version: 1, run } }))).toThrow('data migration "Prices" must be a short key')
+    expect(() => validatePlugin(plugin({ prices: { version: 0, run } }))).toThrow('data migration "prices" must be { version, run(ctx, { cursor, signal }) }, its version a whole number from 1')
     expect(() => validatePlugin(plugin({ prices: { version: 1.5, run } }))).toThrow('its version a whole number from 1')
     expect(() => validatePlugin(plugin({ prices: { version: 1 } }))).toThrow('its version a whole number from 1')
-    expect(() => validatePlugin(plugin({ prices: { version: 1, run, pauseMs: 120_000 } }))).toThrow('data task "prices" has a pauseMs that is not a whole number from 0 to 60000')
-    expect(() => validatePlugin(plugin({ prices: { version: 1, run, batch: 10 } }))).toThrow('data task "prices" has keys SHADE does not know: batch')
+    expect(() => validatePlugin(plugin({ prices: { version: 1, run, pauseMs: 120_000 } }))).toThrow('data migration "prices" has a pauseMs that is not a whole number from 0 to 60000')
+    expect(() => validatePlugin(plugin({ prices: { version: 1, run, batch: 10 } }))).toThrow('data migration "prices" has keys SHADE does not know: batch')
+  })
+
+  it('reads dataTasks as its earlier name, and refuses a plugin that declares both', () => {
+    const earlier = (dataTasks: unknown): ShadePlugin => ({ name: 'shop', version: '1.0.0', description: 'A shop', dataTasks } as unknown as ShadePlugin)
+    expect(() => validatePlugin(earlier({ prices: { version: 1, run } }))).not.toThrow()
+    expect(() => validatePlugin(earlier([{ version: 1, run }]))).toThrow('dataTasks must be { <name>: { version, run } }')
+    expect(() => validatePlugin({ ...earlier({ prices: { version: 1, run } }), dataMigrations: { prices: { version: 1, run } } } as ShadePlugin)).toThrow('declare dataMigrations only: dataTasks is its earlier name')
   })
 })
 
@@ -42,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s data tasks (decision 0002 point
     name: 'shop',
     version: '1.0.0',
     description: 'Fills its prices in the background',
-    dataTasks: { prices: fillTask(10, { afterWrite: ctx => void actors.push(ctx.actor?.name) }) }
+    dataMigrations: { prices: fillTask(10, { afterWrite: ctx => void actors.push(ctx.actor?.name) }) }
   })
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -69,7 +76,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s data tasks (decision 0002 point
     // While the plugin is off its task waits, however often it is claimed: no try is counted and nothing fails.
     setPluginSwitch(['shop'], [])
     expect(await queueDataTasks(ctx())).toEqual([])
-    const off = definePlugin({ name: 'shop', version: '1.0.0', description: 'Again', dataTasks: { prices: fillTask(10, {}, 2) } })
+    const off = definePlugin({ name: 'shop', version: '1.0.0', description: 'Again, under the earlier name', dataTasks: { prices: fillTask(10, {}, 2) } })
     await loadPlugins([off], { db: test.db, migrate: false, pluginsDir: '.' })
     expect(await queueDataTasks(ctx())).toEqual(['shop:prices'])
     for (let attempt = 1; attempt <= 8; attempt++) await runQueuedJobs(ctx(), attempt, new Date(Date.now() + 3600_000))

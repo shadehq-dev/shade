@@ -58,7 +58,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
    1. (built 15 November 2026, batch A1) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
       sockets, kept apart on the consent screen. Stored names keep the old one or get an alias (the feature switch
       row, past audit rows, signed packages' `capabilities.live`, `repeat.live` in stored trees).
-   2. (to be built) **Upgrades.** A `kernel/upgrades` part owns the policy, state and order of an upgrade: one `pendingMigrations()`
+   2. (to be built; the names built 15 November 2026, batch A4) **Upgrades.** A `kernel/upgrades` part owns the policy, state and order of an upgrade: one `pendingMigrations()`
       over core and every plugin, an `upgradePlan(target)` (migrations, plugins that no longer fit, data migrations
       still open), a backup through a kernel port before core's and plugins' migrations, and a history row. Data tasks
       become **data migrations** (admin label "background tasks"): registry, types and version rule in the kernel, the
@@ -146,4 +146,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 15 November 2026: point 9.4 built (batch A2): `sideContainer` dropped from the declaration, its judge, types and
   locales; 0001, 0002, 0003, 0005, 0007, 0008 and 0010 amended.
 - 15 November 2026: point 9.5 built (batch A3): `connections` is `network`'s `streams` option; 0008 and 0010
+  amended.
+- 15 November 2026: point 9.2's names built (batch A4): data migrations in the docs and the SDK (`dataMigrations`,
+  `PluginDataMigration`), `dataTasks` read as the earlier name; the kernel part stays to be built (B1, B2). 0002
   amended.

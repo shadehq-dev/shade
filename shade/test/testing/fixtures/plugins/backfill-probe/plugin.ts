@@ -18,7 +18,7 @@ export default definePlugin({
   version: '0.1.0',
   shade: '*',
   description: 'Test only: a plugin with background data tasks.',
-  dataTasks: {
+  dataMigrations: {
     count: {
       version: 1,
       pauseMs: 0,
