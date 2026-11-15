@@ -36,7 +36,8 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
  * 0009: what the consent screen showed), is refused: left out with the reason `capabilities`, like a package whose
  * signature no longer checks out.
  * So is one whose manifest requires other plugins than its signed `requires` says (decision 0009): the consent named
- * those, and installing checked them and the shared collections it uses against them.
+ * those, and installing checked them and the shared collections it uses against them; and one whose `contractAfter`
+ * differs from its signed one (reason `contract`): installing checked those.
  */
 export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<{ loaded: (DevPlugin & { pkg: PluginPackageFile })[], refused: ({ name: string } & PluginPackageLeftOut)[] }> {
   const loaded: (DevPlugin & { pkg: PluginPackageFile })[] = []
@@ -70,9 +71,20 @@ export async function importPluginPackages(unpacked: readonly { pkg: PluginPacka
       refused.push({ name: pkg.name, version: pkg.version, reason: 'requires', detail: `its plugin.mjs requires ${requires || 'no plugins'}, its signed package ${signed || 'none'}; build and sign it again with shade-plugin build` })
       continue
     }
+    const marks = marksText(plugin.contractAfter)
+    const signedMarks = marksText(pkg.contractAfter)
+    if (marks !== signedMarks) {
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'contract', detail: `its plugin.mjs must find ${marks || 'no data migrations'} done, its signed package ${signedMarks || 'none'}; build and sign it again with shade-plugin build` })
+      continue
+    }
     loaded.push({ plugin, dir, pkg })
   }
   return { loaded, refused }
+}
+
+/** `contractAfter` marks as `prices 2, stock 1`, by name: two lists are the same when these are. */
+function marksText(marks: Readonly<Record<string, number>> | undefined): string {
+  return Object.keys(marks ?? {}).sort().map(name => `${name} ${marks![name]}`).join(', ')
 }
 
 /** Required plugins as `a ^1.0.0, b ~2.1.0`, by name: two lists are the same when these are. */

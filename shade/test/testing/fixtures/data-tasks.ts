@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import type { DataTask } from '../../../features/data-tasks/server/index.ts'
+import type { DataMigration } from '../../../features/data-tasks/server/index.ts'
 
 /*
  * An example background data task (decision 0002 point 6.1) for core's tests only, never an instance's: the backfill
@@ -29,7 +29,7 @@ export interface ProbeHooks {
 }
 
 /** The example task: fills `size` rows a batch, from where the last batch ended. */
-export function fillTask(size: number, hooks: ProbeHooks = {}, version = 1): DataTask {
+export function fillTask(size: number, hooks: ProbeHooks = {}, version = 1): DataMigration {
   return {
     version,
     pauseMs: 0,

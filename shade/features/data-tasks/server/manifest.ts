@@ -4,7 +4,7 @@ import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { shortKeyProblem } from '../../../kernel/plugins/names.ts'
 import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { dataTasks } from './data-tasks.sql.ts'
-import { dataTaskId, registerPluginDataTask, unregisterDataTask, type DataTask } from './tasks.ts'
+import { contractAfterShapeProblems, dataMigrationId, registerPluginDataMigration, unregisterDataMigration, type DataMigration } from '../../../kernel/upgrades/data-migrations.ts'
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -16,9 +16,17 @@ declare module '../../../kernel/plugins/define' {
      * `dataMigrations: { prices: { version: 1, run: async (ctx, { cursor, signal }) => ({ cursor, done, processed, total }) } }`;
      * a higher `version` runs the migration again from the beginning; `pauseMs` (0–60000, default 1000) waits between batches.
      */
-    dataMigrations?: Readonly<Record<string, DataTask>>
+    dataMigrations?: Readonly<Record<string, DataMigration>>
     /** @deprecated Use `dataMigrations`, the same part under its earlier name (decision 0049 point 9.2). */
-    dataTasks?: Readonly<Record<string, DataTask>>
+    dataTasks?: Readonly<Record<string, DataMigration>>
+    /**
+     * The plugin's own data migrations that must be done before this version runs (decision 0002 point 6.1; decision
+     * 0049 point 9.2), by short name → the version: `contractAfter: { prices: 2 }` in the release that removes what
+     * `prices` copied. Installing the package is refused, and the API leaves it out at start, until that migration is
+     * done at that version or a later one; a first install has nothing to wait for. Written into the signed package by
+     * `shade-plugin build`. Trusted plugins only.
+     */
+    contractAfter?: Readonly<Record<string, number>>
   }
 }
 
@@ -67,13 +75,13 @@ registerManifestPart({
     }
   },
   reset: () => {
-    for (const id of registered) unregisterDataTask(id)
+    for (const id of registered) unregisterDataMigration(id)
     registered = []
   },
   register: (plugin) => {
-    for (const [name, task] of Object.entries((migrationsOf(plugin)?.value ?? {}) as Readonly<Record<string, DataTask>>)) {
-      registerPluginDataTask(plugin.name, name, task)
-      registered.push(dataTaskId(plugin.name, name))
+    for (const [name, task] of Object.entries((migrationsOf(plugin)?.value ?? {}) as Readonly<Record<string, DataMigration>>)) {
+      registerPluginDataMigration(plugin.name, name, task)
+      registered.push(dataMigrationId(plugin.name, name))
     }
   }
 })
@@ -81,11 +89,19 @@ registerManifestPart({
 // The earlier name, known so a plugin that still uses it loads; `dataMigrations` above checks and registers it.
 registerManifestPart({ key: 'dataTasks' })
 
+// What must be done before this version runs; no `untrusted`: an untrusted plugin has no data migrations to wait for.
+registerManifestPart({
+  key: 'contractAfter',
+  validate: (plugin, problems) => {
+    problems.push(...contractAfterShapeProblems(plugin.contractAfter))
+  }
+})
+
 // Uninstalling a plugin forgets its tasks' rows: installed again, its tasks run again. Its batches still queued are
 // skipped, as their tasks are no longer registered.
 registerPluginOwnedData({
   key: 'data-tasks',
   forget: async (tx, plugin) => ({
-    dataTasks: (await tx.delete(dataTasks).where(like(dataTasks.id, `${dataTaskId(plugin, '')}%`)).returning({ id: dataTasks.id })).length
+    dataTasks: (await tx.delete(dataTasks).where(like(dataTasks.id, `${dataMigrationId(plugin, '')}%`)).returning({ id: dataTasks.id })).length
   })
 })

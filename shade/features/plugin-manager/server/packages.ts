@@ -14,6 +14,9 @@ import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { requiredPlugins, requirementCycles, requiresRangeProblem } from '../../../kernel/plugins/requires.ts'
 import { trustClaimProblems, trustOf, TRUST_CLAIM_KEYS, type PluginTrust, type TrustApproval } from '../../../kernel/plugins/trust.ts'
 import { SHADE_VERSION } from '../../../kernel/version.ts'
+import { contractProblems } from '../../../kernel/upgrades/data-migrations.ts'
+import { pluginHasMigrated } from '../../../kernel/upgrades/migrations.ts'
+import { dataTaskRecords } from '../../data-tasks/server/index.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host.ts'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts.ts'
@@ -433,6 +436,7 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, c
  * and `storePackage` again under the lock. VALIDATION otherwise.
  */
 export async function checkConsent(db: DbOrTx, pkg: PluginPackageFile, signedBy: string | null, accepted: z.output<typeof PackageConsentInput>): Promise<{ summary: PluginPackageSummary, on: Set<CapabilityName> }> {
+  await assertContractMet(db, pkg)
   const summary = await summaryOf(db, pkg, signedBy)
   const on = agreedOptional(summary.consent, accepted.capabilities)
   const unaccepted = summary.newUses.filter(use => !accepted.uses.includes(use))
@@ -440,6 +444,17 @@ export async function checkConsent(db: DbOrTx, pkg: PluginPackageFile, signedBy:
     throw validation({ key: 'pluginManager.errors.agreeCan' }, 'Agree to what this plugin can do', [{ path: 'accepted', message: `Not agreed to: uses ${unaccepted.join(', ')}` }])
   }
   return { summary, on }
+}
+
+/**
+ * Refuses a package whose `contractAfter` names a data migration of the plugin not done yet at that version (decision
+ * 0002 point 6.1), so the version installed now keeps running until it is: VALIDATION, naming the first. A plugin none
+ * of whose schema migrations ran (a first install) has nothing to wait for.
+ */
+export async function assertContractMet(db: DbOrTx, pkg: Pick<PluginPackageFile, 'name' | 'version' | 'contractAfter'>): Promise<void> {
+  if (!pkg.contractAfter || !Object.keys(pkg.contractAfter).length) return
+  const [problem] = contractProblems(pkg.name, pkg.contractAfter, await dataTaskRecords(db), !(await pluginHasMigrated(db, pkg.name)))
+  if (problem) throw validation({ key: 'pluginManager.errors.contractAfter', params: { plugin: pkg.name, version: pkg.version, task: problem.name } }, `The ${pkg.name} plugin ${pkg.version}: ${problem.problem}`)
 }
 
 /**

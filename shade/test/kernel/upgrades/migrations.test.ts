@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { runMigrations } from '../../../kernel/db/migrate.ts'
-import { appliedStamps, countPending, firstPending, pendingMigrations, pluginMigrationsTable, readJournal } from '../../../kernel/upgrades/index.ts'
+import { appliedStamps, countPending, firstPending, pendingMigrations, pluginHasMigrated, pluginMigrationsTable, readJournal } from '../../../kernel/upgrades/index.ts'
 
 const CORE = fileURLToPath(new URL('../../../kernel/db/migrations', import.meta.url))
 const PLUGIN = fileURLToPath(new URL('../../testing/fixtures/plugins/loader-test/migrations', import.meta.url))
@@ -79,6 +79,14 @@ describe.skipIf(!TEST_DATABASE_URL)('pendingMigrations', () => {
     expect(await pendingMigrations(test.db, sources)).toEqual({ core: [], plugins: {} })
     // Each plugin has its own history: another plugin's name finds none of them applied.
     expect((await pendingMigrations(test.db, { plugins: [{ name: 'other', folder: PLUGIN }] })).plugins).toEqual({ other: tags })
+  })
+
+  it('says whether any of a plugin\'s migrations ran, inside a transaction too (a first install has none)', async () => {
+    expect(await pluginHasMigrated(test.db, 'loader-test')).toBe(false)
+    // The history table is looked up first: a transaction is never broken by a table that is not there.
+    expect(await test.db.transaction(async tx => [await pluginHasMigrated(tx, 'loader-test'), await pluginHasMigrated(tx, 'loader-test')])).toEqual([false, false])
+    await runMigrations(test.db, PLUGIN, { migrationsTable: pluginMigrationsTable('loader-test') })
+    expect(await pluginHasMigrated(test.db, 'loader-test')).toBe(true)
   })
 
   it('misses all of core\'s on a database that never migrated', async () => {

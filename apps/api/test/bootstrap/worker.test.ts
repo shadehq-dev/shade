@@ -9,7 +9,7 @@ import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { backgroundSchedules, startBackground, startQueues, watchForWorker } from '../../src/bootstrap/worker.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { roleRuntime } from '../testing/runtime.ts'
-import { registerDataTask, unregisterDataTask } from '../../../../shade/features/data-tasks/server/index.ts'
+import { registerDataMigration, unregisterDataMigration } from '../../../../shade/features/data-tasks/server/index.ts'
 
 // The relay as it is, unless a test holds it: to see what an announcement while it runs does.
 vi.mock('@shadestack/core/services', async (importOriginal) => {
@@ -189,7 +189,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the missing worker in the error log (decisi
   })
 
   it('queues a background data task it has not run when it starts, once (decision 0002 point 6.1)', async () => {
-    registerDataTask('worker-probe', { version: 1, run: async () => ({ cursor: null, done: true, processed: 0 }) })
+    registerDataMigration('worker-probe', { version: 1, run: async () => ({ cursor: null, done: true, processed: 0 }) })
     try {
       const clock = manualClock(Date.UTC(2026, 10, 14, 9, 0))
       const worker = Object.assign(container('worker', instance(clock), clock), { db: test.db })
@@ -203,7 +203,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the missing worker in the error log (decisi
       await again()
       expect(await test.db.select({ queue: tables.queueOutbox.queue }).from(tables.queueOutbox)).toHaveLength(1)
     } finally {
-      unregisterDataTask('core:worker-probe')
+      unregisterDataMigration('core:worker-probe')
     }
   })
 })

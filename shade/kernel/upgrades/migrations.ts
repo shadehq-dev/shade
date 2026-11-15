@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Database } from '../db/client.ts'
+import { sql } from 'drizzle-orm'
+import type { Database, DbOrTx } from '../db/client.ts'
 import { snakeName } from '../plugins/names.ts'
 
 /*
@@ -52,9 +53,26 @@ export async function appliedStamps(db: Database, table: string): Promise<Set<nu
   return applied
 }
 
+/**
+ * Whether any of a plugin's schema migrations ran: none means a first install, with no data of its own yet. Safe inside
+ * a transaction: it looks the history table up first rather than reading one that may not be there.
+ */
+export async function pluginHasMigrated(db: DbOrTx, plugin: string): Promise<boolean> {
+  const table = `drizzle.${pluginMigrationsTable(plugin)}`
+  const [found] = await db.execute<{ found: string | null }>(sql`select to_regclass(${table}) as found`)
+  if (!found?.found) return false
+  const [row] = await db.execute<{ any: boolean }>(sql`select exists (select 1 from drizzle.${sql.identifier(pluginMigrationsTable(plugin))}) as any`)
+  return row?.any === true
+}
+
 /** The tags of a folder's migrations a history table has not applied. More applied than the folder carries is fine: releases only add. */
 async function missingFrom(db: Database, folder: string, table: string): Promise<string[]> {
   const [journal, applied] = await Promise.all([readJournal(folder), appliedStamps(db, table)])
+  return missingTags(journal, applied)
+}
+
+/** The tags of a journal's migrations not among the `applied` stamps, in order. */
+export function missingTags(journal: readonly JournalEntry[], applied: ReadonlySet<number>): string[] {
   return journal.filter(entry => !applied.has(entry.when)).map(entry => entry.tag)
 }
 

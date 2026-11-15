@@ -262,7 +262,7 @@ export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/s
 // The plugin's data migrations (decision 0002 point 6.1; decision 0049 point 9.2), "background tasks" in the admin: the
 // manifest part `dataMigrations`, each a `PluginDataMigration` whose `run(ctx, input)` does one batch
 // (`DataMigrationInput`) and answers where it got (`DataMigrationBatch`).
-export type { DataTask as PluginDataMigration, DataTaskBatch as DataMigrationBatch, DataTaskInput as DataMigrationInput } from '../features/data-tasks/server/tasks.ts'
+export type { DataMigration as PluginDataMigration, DataMigrationBatch, DataMigrationInput } from '../kernel/upgrades/data-migrations.ts'
 // Events between plugins (decision 0010 point 27): what a listener in the manifest part `on` gets.
 export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events.ts'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.

@@ -83,6 +83,21 @@ describe('loading installed packages that build on other plugins (decision 0009)
     expect(other.refused).toEqual([{ name: 'wish-list', version: '3.0.2', reason: 'requires', detail: expect.stringContaining('its signed package shelf ^2.0.0') }])
   })
 
+  it('refuses a package whose manifest must find other data migrations done than its signed list says (decision 0049 point 9.2)', async () => {
+    const contracting = (version: string, signed?: Record<string, number>): PluginPackageFile => {
+      const base = pkg(version)
+      return { ...base, ...(signed ? { contractAfter: signed } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', 'contractAfter: { prices: 2 }, server: {') } }
+    }
+    const listed = await importPluginPackages(unpackPluginPackages([contracting('5.0.0', { prices: 2 })], join(root, 'contract-listed')))
+    expect(listed.refused).toEqual([])
+    // Installing checked the signed marks: a manifest with others would skip that check.
+    const hiding = await importPluginPackages(unpackPluginPackages([contracting('5.0.1')], join(root, 'contract-hiding')))
+    expect(hiding.loaded).toEqual([])
+    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '5.0.1', reason: 'contract', detail: expect.stringContaining('its plugin.mjs must find prices 2 done, its signed package none') }])
+    const other = await importPluginPackages(unpackPluginPackages([contracting('5.0.2', { prices: 1 })], join(root, 'contract-other')))
+    expect(other.refused).toEqual([{ name: 'wish-list', version: '5.0.2', reason: 'contract', detail: expect.stringContaining('its signed package prices 1') }])
+  })
+
   it('leaves out a package whose plugin.mjs throws when imported, or is another plugin, and still loads the rest', async () => {
     const named = (name: string, version: string) => code.replace(`'wish-list'`, `'${name}'`).replace(`'1.0.0'`, `'${version}'`)
     const throwing = { ...pkg('4.0.0'), files: { 'plugin.mjs': `throw new Error('broken at the top')` } }
