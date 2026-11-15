@@ -55,12 +55,12 @@ export const FEATURE_SPECS = {
   'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets'],
   'queue': ['webhooks', 'forms'],
   'realtime': ['user-routes', 'presence'],
+  'references': ['media'],
   'retention': ['retention', 'trash'],
   'search': ['search'],
   'programs': ['programs'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
   'trash': ['trash'],
-  'usage': ['media'],
   'webhooks': ['webhooks']
 }
 

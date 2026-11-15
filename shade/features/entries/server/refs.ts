@@ -1,4 +1,4 @@
-import { registerMediaUsers, type MediaUser } from '../../usage/server/index.ts'
+import { registerMediaUsers, type MediaUser } from '../../references/server/index.ts'
 import { columnName, getCollection, listCollections, tableName } from '../shared/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { FieldDescriptor } from '../../../fields/index.ts'

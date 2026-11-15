@@ -547,8 +547,8 @@ is preparation. Several instances stay one client's; one instance never holds se
       snapshot (17.6) writes each hour's count as a row (the larger count kept, so taking it twice never counts twice)
       and keeps 62 days; the month is those rows added up, by UTC month. Over the limit it warns and alerts only. The
       rate limits stay what stops a flood.
-    - **17.6 Counted cheaply.** No full scan on a request. A new part, `features/limits` (not `features/usage`, which
-      is the "who uses this?" registries): each part that owns what is counted registers its count
+    - **17.6 Counted cheaply.** No full scan on a request. A new part, `features/limits` (not `features/references`, the
+      "who uses this?" registries, called `usage` until 15 November 2026): each part that owns what is counted registers its count
       (`registerUsageCount(limit, part, count)` in a `limit-counts.ts` of media, files, entries, team, users, email and
       queue) and asks `assertRoom(db, limit, adding)` before it writes.
       - Exact, in the write's transaction under an advisory lock per limit (`pg_advisory_xact_lock`): storage (a `sum`
@@ -875,3 +875,5 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 - 15 November 2026: client services are programs (point 14): `features/programs`, the capability `programs`, the token
   kind `program`, actions `programs.*`, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN`; stored names moved by migration
   0061. The host's repository becomes `shade-programs` when Dimitri renames it ([0049](0049-what-belongs-in-core.md)).
+- 15 November 2026: point 17.6 names the "who uses this?" registries by their new name, `features/references`
+  ([0049](0049-what-belongs-in-core.md), batch S3).
