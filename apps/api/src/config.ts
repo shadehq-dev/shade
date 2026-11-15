@@ -39,7 +39,8 @@ export function redisUrlProblem(value: string): string | null {
   if (!url.hostname) return 'REDIS_URL has no host: redis://:<password>@<host>:6379'
   if (!url.password) return 'REDIS_URL needs the password Redis is started with: redis://:<password>@<host>:6379 (decision 0003 point 2)'
   const database = url.pathname.replace(/^\//, '')
-  if (database && !/^\d+$/.test(database)) return `REDIS_URL's database is a number (redis://…:6379/0), not "${database}"`
+  // Not repeated: a password with an unencoded `@` and `/` ends up here.
+  if (database && !/^\d+$/.test(database)) return 'REDIS_URL\'s database is a number (redis://…:6379/0)'
   return null
 }
 
@@ -383,6 +384,9 @@ const Env = z.object({
 
 export type Env = z.infer<typeof Env>
 
+/** The names of every variable the API reads. */
+export const ENV_NAMES: readonly string[] = Object.keys(Env.shape)
+
 /** `SHADE_BACKUP_*` as the worker uses them. */
 export interface BackupConfig {
   bucket: string
@@ -539,6 +543,12 @@ export function readAppSecret(env: NodeJS.ProcessEnv = process.env): string | nu
   return parsed.success ? parsed.data : null
 }
 
+/** APP_SECRET_PREVIOUS alone, checked as the API checks it, for `doctor`: the secrets, or null when one is too short. */
+export function readAppSecretPrevious(env: NodeJS.ProcessEnv = process.env): string[] | null {
+  const parsed = Env.shape.APP_SECRET_PREVIOUS.safeParse(env.APP_SECRET_PREVIOUS)
+  return parsed.success ? parsed.data : null
+}
+
 /** REDIS_URL alone, checked as the API checks it, for console commands that announce a change (maintenance); null when unset or invalid. */
 export function readRedisUrl(env: NodeJS.ProcessEnv = process.env): string | null {
   const parsed = Env.shape.REDIS_URL.safeParse(env.REDIS_URL)
@@ -604,34 +614,32 @@ function backupConfig(value: Env): BackupConfig {
 
 /** Parses the environment; prints every problem and exits on invalid configuration. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = Env.safeParse(env)
-  if (!parsed.success) {
-    for (const issue of parsed.error.issues) console.error(`[config] ${issue.path.join('.')}: ${issue.message}`)
+  const read = readConfig(env)
+  if ('problems' in read) {
+    for (const problem of read.problems) console.error(`[config] ${problem}`)
     process.exit(1)
   }
+  return read.config
+}
+
+/** The environment parsed as `loadConfig` does, or every problem it would refuse to start for (`doctor`), never exiting. */
+export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Config } | { problems: string[] } {
+  const parsed = Env.safeParse(env)
+  if (!parsed.success) return { problems: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`) }
   const value = parsed.data
   const devPlugins = devPluginFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
   const refusal = devPluginsRefusal(env.NODE_ENV, devPlugins)
-  if (refusal) {
-    console.error(`[config] ${refusal}`)
-    process.exit(1)
-  }
+  if (refusal) return { problems: [refusal] }
   // The env file (env-file.ts) never where SHADE serves files from.
   const served = [value.ADMIN_DIST, ...(value.STORAGE_DRIVER === 'local' ? [value.STORAGE_LOCAL_ROOT] : []), value.PLUGIN_PACKAGES_DIR]
   const exposed = env.SHADE_ENV_FILE ? servedFolderProblem(env.SHADE_ENV_FILE, served) : null
-  if (exposed) {
-    console.error(`[config] ${exposed}`)
-    process.exit(1)
-  }
+  if (exposed) return { problems: [exposed] }
   const apiUrl = value.SHADE_API_URL.replace(/\/+$/, '')
   const adminUrl = (value.SHADE_ADMIN_URL || value.SHADE_API_URL).replace(/\/+$/, '')
   const addresses = addressProblem(apiUrl, adminUrl)
-  if (addresses) {
-    console.error(`[config] ${addresses}`)
-    process.exit(1)
-  }
+  if (addresses) return { problems: [addresses] }
   const userUrl = (value.SHADE_USER_URL || apiUrl).replace(/\/+$/, '')
-  return {
+  return { config: {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
     ADMIN_DIST: resolve(value.ADMIN_DIST),
@@ -671,5 +679,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     backups: value.SHADE_BACKUP_URL ? backupConfig(value) : null,
     serviceHost: value.SHADE_SERVICES_URL ? { url: value.SHADE_SERVICES_URL.replace(/\/+$/, ''), token: value.SHADE_SERVICES_TOKEN } : null
-  }
+  } }
 }

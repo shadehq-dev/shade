@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest'
+import { createVault } from '@shadestack/core/services'
+import { backupKeyCheck, envCheck, redisCheck, runDoctor, sealedValuesCheck, urlPasswordsCheck, type DoctorDeps } from '../../src/console/doctor.ts'
+
+/* `node console/doctor.mjs [--json]`: one report on what an instance needs to run (decision 0003 point 13). */
+
+const SECRET = 'the current app secret of at least 32 characters'
+const OLD = 'the previous app secret of at least 32 characters'
+const BACKUP_KEY = Buffer.alloc(32, 7).toString('base64')
+const ENV = {
+  DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade',
+  REDIS_URL: 'redis://:shade@localhost:6379',
+  APP_SECRET: SECRET
+}
+const PURPOSE = 'shade:plugin-settings'
+const sealWith = (secret: string, count: number) => Array.from({ length: count }, (_, i) => createVault(secret, PURPOSE).seal(`value ${i}`))
+
+describe('the env check', () => {
+  it('passes the environment the API starts with', () => {
+    expect(envCheck(ENV)).toEqual({ name: 'env', status: 'ok', message: 'The environment is valid: the API starts with it.' })
+  })
+
+  it('fails with every problem the API refuses to start for, by variable', () => {
+    const check = envCheck({ ...ENV, REDIS_URL: '', APP_SECRET: 'short' })
+    expect(check.status).toBe('failed')
+    expect(check.message).toContain('REDIS_URL: REDIS_URL is required')
+    expect(check.message).toContain('APP_SECRET: APP_SECRET must be at least 32 characters')
+  })
+
+  it('never repeats what follows the host of REDIS_URL, where a password with an @ and a / in it ends up', () => {
+    // The password `pw@host/leak`, unencoded: the address reads `leak@redis:6379` as the database.
+    const check = envCheck({ ...ENV, REDIS_URL: 'redis://:pw@host/leak@redis:6379' })
+    expect(check.status).toBe('failed')
+    expect(check.message).not.toContain('leak')
+  })
+})
+
+describe('the url-passwords check', () => {
+  it('passes passwords a URL holds as they are, or percent-encoded', () => {
+    for (const DATABASE_URL of [
+      'postgres://shade:shade@localhost:5432/shade',
+      'postgres://shade:p%40ss%2Fw%3Ard%25@localhost:5432/shade',
+      'postgres://shade:Abc-._~!$&\'()*+,;=@localhost:5432/shade',
+      'postgres://localhost:5432/shade',
+      'postgres://shade@localhost:5432/shade'
+    ]) expect(urlPasswordsCheck({ ...ENV, DATABASE_URL }), DATABASE_URL).toMatchObject({ name: 'url-passwords', status: 'ok' })
+  })
+
+  it('fails for a password a URL cannot hold as it is, naming the variable and never the password', () => {
+    for (const password of ['p@ss', 'a/b', 'a#b', 'a?b', '50%off', 'a b', 'a:b', '%E0%A4']) {
+      const check = urlPasswordsCheck({ ...ENV, REDIS_URL: `redis://:${password}@redis:6379` })
+      expect(check.status, password).toBe('failed')
+      expect(check.message, password).toMatch(/^REDIS_URL: /)
+      expect(check.message, password).not.toContain(password)
+    }
+  })
+
+  it('checks every connection URL the API reads, and names each wrong one', () => {
+    const check = urlPasswordsCheck({
+      ...ENV,
+      DATABASE_URL: 'postgres://shade:sec#ret@localhost:5432/shade',
+      SHADE_BACKUP_REHEARSAL_DATABASE_URL: 'postgres://shade:sec/ret@rehearsal:5432/shade',
+      SOMETHING_ELSE_URL: 'postgres://shade:sec#ret@other:5432/shade'
+    })
+    expect(check.status).toBe('failed')
+    expect(check.message).toMatch(/^DATABASE_URL, SHADE_BACKUP_REHEARSAL_DATABASE_URL: /)
+    expect(check.message).not.toContain('sec#ret')
+    expect(check.message).not.toContain('sec/ret')
+  })
+})
+
+describe('the redis check', () => {
+  it('passes when Redis answers', async () => {
+    const pinged: string[] = []
+    expect(await redisCheck(ENV, async url => void pinged.push(url))).toEqual({ name: 'redis', status: 'ok', message: 'Redis answered.' })
+    expect(pinged).toEqual([ENV.REDIS_URL])
+  })
+
+  it('fails with why when it does not answer', async () => {
+    const check = await redisCheck(ENV, async () => {
+      throw new Error('Cannot reach Redis at redis://:***@localhost:6379: no answer within 3 s.')
+    })
+    expect(check).toEqual({ name: 'redis', status: 'failed', message: 'Cannot reach Redis at redis://:***@localhost:6379: no answer within 3 s.' })
+  })
+
+  it('fails without trying when REDIS_URL is not usable', async () => {
+    let pinged = false
+    const check = await redisCheck({ ...ENV, REDIS_URL: 'redis://localhost:6379' }, async () => {
+      pinged = true
+    })
+    expect(check.status).toBe('failed')
+    expect(check.message).toContain('REDIS_URL')
+    expect(pinged).toBe(false)
+  })
+})
+
+describe('the sealed-values check', () => {
+  it('passes when nothing sealed is stored yet', async () => {
+    expect(await sealedValuesCheck(ENV, async () => [])).toEqual({ name: 'sealed-values', status: 'ok', message: 'No sealed values are stored yet: nothing to open.' })
+  })
+
+  it('passes when APP_SECRET opens every value tried, and says how many', async () => {
+    expect(await sealedValuesCheck(ENV, async () => sealWith(SECRET, 3))).toEqual({ name: 'sealed-values', status: 'ok', message: 'APP_SECRET opened 3 of 3 sealed values tried.' })
+  })
+
+  it('counts what APP_SECRET_PREVIOUS opens apart, and says to run rotate-secrets', async () => {
+    const check = await sealedValuesCheck({ ...ENV, APP_SECRET_PREVIOUS: OLD }, async () => [...sealWith(SECRET, 2), ...sealWith(OLD, 1)])
+    expect(check.status).toBe('ok')
+    expect(check.message).toBe('Opened 3 of 3 sealed values tried: 2 with APP_SECRET, 1 with APP_SECRET_PREVIOUS. Run rotate-secrets to seal them all with APP_SECRET.')
+  })
+
+  it('fails when a value opens with neither, saying how many of how many', async () => {
+    const check = await sealedValuesCheck(ENV, async () => [...sealWith(SECRET, 2), ...sealWith(OLD, 1)])
+    expect(check.status).toBe('failed')
+    expect(check.message).toMatch(/^1 of 3 sealed values tried open with neither APP_SECRET nor APP_SECRET_PREVIOUS/)
+    expect(check.message).not.toContain(SECRET)
+  })
+
+  it('fails with why when the stored values cannot be read', async () => {
+    const check = await sealedValuesCheck(ENV, async () => {
+      throw new Error('Cannot reach the database at postgres://shade:***@localhost:5432/shade: connect ECONNREFUSED')
+    })
+    expect(check).toEqual({ name: 'sealed-values', status: 'failed', message: 'Cannot reach the database at postgres://shade:***@localhost:5432/shade: connect ECONNREFUSED' })
+  })
+
+  it('fails without reading when APP_SECRET or APP_SECRET_PREVIOUS is not usable', async () => {
+    let read = false
+    const sample = async () => {
+      read = true
+      return []
+    }
+    expect((await sealedValuesCheck({ ...ENV, APP_SECRET: 'short' }, sample)).status).toBe('failed')
+    expect((await sealedValuesCheck({ ...ENV, APP_SECRET_PREVIOUS: 'short' }, sample)).status).toBe('failed')
+    expect(read).toBe(false)
+  })
+})
+
+describe('the backup-key check', () => {
+  it('warns while backups are off', () => {
+    expect(backupKeyCheck(ENV)).toMatchObject({ name: 'backup-key', status: 'warning' })
+    expect(backupKeyCheck(ENV).message).toContain('SHADE_BACKUP_URL')
+  })
+
+  it('passes when backups are on with a key', () => {
+    expect(backupKeyCheck({ ...ENV, SHADE_BACKUP_URL: 's3://bucket', SHADE_BACKUP_KEY: BACKUP_KEY })).toMatchObject({ name: 'backup-key', status: 'ok' })
+  })
+
+  it('fails when backups are on without a usable key, never repeating it', () => {
+    expect(backupKeyCheck({ ...ENV, SHADE_BACKUP_URL: 's3://bucket' })).toMatchObject({ status: 'failed' })
+    const wrong = backupKeyCheck({ ...ENV, SHADE_BACKUP_URL: 's3://bucket', SHADE_BACKUP_KEY: 'not-a-key-of-32-bytes' })
+    expect(wrong.status).toBe('failed')
+    expect(wrong.message).not.toContain('not-a-key')
+  })
+})
+
+describe('the doctor command', () => {
+  function deps(overrides: Partial<DoctorDeps> = {}) {
+    const out: string[] = []
+    const real: DoctorDeps = {
+      env: { ...ENV, SHADE_BACKUP_URL: 's3://bucket', SHADE_BACKUP_KEY: BACKUP_KEY, SHADE_BACKUP_S3_ACCESS_KEY_ID: 'id', SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'key' },
+      pingRedis: async () => {},
+      sampleSealed: async () => sealWith(SECRET, 2),
+      out: line => void out.push(line),
+      ...overrides
+    }
+    return { real, out }
+  }
+
+  it('prints one line per check and exits with 0 when none failed', async () => {
+    const run = deps()
+    expect(await runDoctor([], run.real)).toBe(0)
+    expect(run.out).toEqual([
+      'ok       env: The environment is valid: the API starts with it.',
+      'ok       url-passwords: The passwords in DATABASE_URL, REDIS_URL are URL-safe.',
+      'ok       redis: Redis answered.',
+      'ok       sealed-values: APP_SECRET opened 2 of 2 sealed values tried.',
+      'ok       backup-key: SHADE_BACKUP_KEY is set for the backups: give the admin and worker containers the same one.',
+      'Every check passed.'
+    ])
+  })
+
+  it('exits with 0 on warnings alone, and 1 when a check failed', async () => {
+    const warned = deps({ env: ENV })
+    expect(await runDoctor([], warned.real)).toBe(0)
+    expect(warned.out.at(-1)).toBe('No check failed; 1 warning.')
+    const failed = deps({ pingRedis: async () => {
+      throw new Error('no answer within 3 s')
+    } })
+    expect(await runDoctor([], failed.real)).toBe(1)
+    expect(failed.out).toContain('failed   redis: no answer within 3 s')
+    expect(failed.out.at(-1)).toBe('1 check failed.')
+  })
+
+  it('prints { ok, checks } with --json, for Shade Desk', async () => {
+    const run = deps({ env: ENV })
+    expect(await runDoctor(['--json'], run.real)).toBe(0)
+    expect(run.out).toHaveLength(1)
+    const report = JSON.parse(run.out[0]!)
+    expect(report.ok).toBe(true)
+    expect(report.checks.map((check: { name: string, status: string }) => `${check.name} ${check.status}`)).toEqual(['env ok', 'url-passwords ok', 'redis ok', 'sealed-values ok', 'backup-key warning'])
+    expect(Object.keys(report.checks[0])).toEqual(['name', 'status', 'message'])
+  })
+
+  it('never prints a secret, even when a check\'s reason holds one', async () => {
+    const run = deps({ pingRedis: async () => {
+      throw new Error(`refused for shade and ${SECRET} and ${BACKUP_KEY}`)
+    } })
+    expect(await runDoctor(['--json'], run.real)).toBe(1)
+    expect(run.out.join('\n')).not.toContain(SECRET)
+    expect(run.out.join('\n')).not.toContain(BACKUP_KEY)
+    expect(run.out.join('\n')).not.toMatch(/\bshade and/)
+  })
+
+  it('refuses anything else with the usage, before it checks anything', async () => {
+    let pinged = false
+    const run = deps({ pingRedis: async () => {
+      pinged = true
+    } })
+    expect(await runDoctor(['--fix'], run.real)).toBe(1)
+    expect(run.out).toEqual(['usage: doctor [--json]'])
+    expect(pinged).toBe(false)
+  })
+})

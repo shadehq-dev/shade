@@ -36,6 +36,8 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
     expect(redisUrlProblem('http://:secret@redis:6379')).toContain('redis:// or rediss://')
     expect(redisUrlProblem('redis:6379')).toBeTruthy()
     expect(redisUrlProblem('redis://:secret@redis:6379/cache')).toContain('database is a number')
+    // Never repeated: with an unencoded `@` and `/` in the password (`pw@host/leak`), part of it is read as the database.
+    expect(redisUrlProblem('redis://:pw@host/leak@redis:6379')).not.toContain('leak')
     for (const good of ['redis://:secret@redis:6379', 'rediss://default:secret@redis.example:6380/2', 'redis://:secret@localhost']) expect(redisUrlProblem(good), good).toBeNull()
     expect(refusal({ ...BASE, REDIS_URL: 'redis://localhost:6379' })[0]).toContain('[config] REDIS_URL: REDIS_URL needs the password')
   })
