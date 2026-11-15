@@ -13,13 +13,13 @@ that fits (**Bug report** or **Feature request**) and fill it in as far as you c
 it and the version or commit you used help most.
 
 Before opening one, please search the existing issues, and the
-[known issues](https://github.com/shadehq-dev/shade-docs/blob/main/content/4.project/2.known-issues.md) in the
+[known issues](https://github.com/shadehq-dev/shade-docs/blob/main/content/7.project/2.known-issues.md) in the
 documentation.
 
 ## Pull requests
 
 Pull requests are welcome. For a larger change, open an issue first, so we can agree on the approach before you put
-time into it. Many changes fit in a plugin instead: [Writing a plugin](https://github.com/shadehq-dev/shade-docs/blob/main/content/3.developers/3.plugins.md)
+time into it. Many changes fit in a plugin instead: [Writing a plugin](https://github.com/shadehq-dev/shade-docs/blob/main/content/4.developers/3.plugins/index.md)
 shows how.
 
 ### Sign off your commits
@@ -56,6 +56,9 @@ pnpm test:e2e     # builds the admin and the API when they changed (scripts/e2e-
 ```
 
 A change to what the decision records say also runs `node scripts/decisions.mjs`.
+A change to Markdown also runs `pnpm docs:links` (every link leads to a file, the docs' too when they are checked out
+next to SHADE), and a new migration `pnpm migrations:notes` (its header comment, its README row, a rename's test);
+`pnpm test` runs both.
 
 ### How a change is put together
 

@@ -1,3 +1,5 @@
+-- Usage limits per instance (decision 0002 point 17): `limit_usage` holds, per limit and period, the count the worker
+-- took, when, and the last alert's day and level; API requests are counted per hour.
 CREATE TABLE "limit_usage" (
 	"limit" text NOT NULL,
 	"period" text DEFAULT '' NOT NULL,

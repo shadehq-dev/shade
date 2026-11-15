@@ -1,3 +1,6 @@
+-- Later work on one queue (decision 0003 point 8): a job may run later (`run_at`), carries an optional `key` (one
+-- waiting job per queue and key) and records how it ended (`finished_at`, `outcome`, `attempts`, the last `error`).
+-- Finished jobs are kept without their data for their retention; the relay's index moves to the due jobs.
 DROP INDEX "queue_outbox_sent_at_idx";--> statement-breakpoint
 ALTER TABLE "queue_outbox" ADD COLUMN "run_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
 ALTER TABLE "queue_outbox" ADD COLUMN "key" text;--> statement-breakpoint
