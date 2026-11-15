@@ -123,7 +123,8 @@ What [Request protection](https://docs.shadehq.dev/guide/users-and-security/prot
 - `shade/test/features/forms/server/forms.test.ts`, `shade-plugin-appointments` `test/server/service.test.ts`: a submission
   or booking without `elapsedMs` is dropped quietly.
 - `apps/api/test/bootstrap/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does
-  not serve admin routes and the `admin` role does not serve the user API; CORS preflight allowed only for the site
+  not serve admin routes, the data API or MCP, but serves the content API (without the build's route), and the `admin`
+  role does not serve the user API; CORS preflight allowed only for the site
   origin.
 - `shade/test/features/payments/server/providers/mollie.test.ts`: the webhook body parser accepts only `tr_…` ids.
 - `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, and opens the main admin screens (page

@@ -2,7 +2,8 @@
 // settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
 // that SHADE works inside them: the admin and public container roles healthy and reaching Redis, security.txt, an
 // idle connection kept open longer than a proxy keeps one, the admin's page, signing in, and an upload, which writes
-// to the data volume and through sharp, and the About screen's NOTICE and third-party licences from the image; then,
+// to the data volume and through sharp, and the About screen's NOTICE and third-party licences from the image; the
+// content API on the public role, to a read token only, without the data API and MCP (decision 0002 point 3); then,
 // while no worker runs, the admin's "background work is not running" error (decision 0019), and once the worker
 // container starts, its health check (Redis and Postgres), that it serves nothing else, its process supervisor and the
 // processes' worker thread entry loading within a process's default heap (decision 0010 point 16), and its heartbeat
@@ -166,6 +167,13 @@ try {
     const about = await fetch(base + '/api/about', { headers: { cookie } })
     const aboutBody = about.ok ? await about.json() : {}
     out.about = { status: about.status, notice: typeof aboutBody.notice === 'string' && aboutBody.notice.startsWith('SHADE'), thirdParty: Array.isArray(aboutBody.thirdParty) ? aboutBody.thirdParty.length : null }
+    // A read token and a build token, for the public role's content API below.
+    const token = async kind => {
+      const made = await fetch(base + '/api/tokens', { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'smoke ' + kind, kind }) })
+      return made.ok ? (await made.json()).raw : null
+    }
+    out.tokens = { read: await token('read'), build: await token('build') }
+    out.mediaId = Array.isArray(media) ? media[0]?.id ?? null : null
     console.log(JSON.stringify(out))
   `, `${password}\n`)
   check('admin: serves the admin\'s page', flow.page === 200, JSON.stringify(flow))
@@ -174,6 +182,30 @@ try {
   check('admin: serves the uploaded file', flow.file === 200, JSON.stringify(flow))
   check('admin: reads the audit log', flow.audit === 200, JSON.stringify(flow))
   check('admin: the About screen has the NOTICE and third-party licences from the image (decision 0020)', flow.about?.status === 200 && flow.about.notice === true && flow.about.thirdParty > 0, JSON.stringify(flow.about))
+
+  // The content API on the public role (decision 0002 point 3): a read token reads the site and the uploaded media
+  // (answered as addresses; the public container has no data volume), a build token is refused, and the data API and
+  // MCP are not there. The tokens reach the container on its standard input, never its command line.
+  const content = inside('public', `
+    const base = 'http://127.0.0.1:4000'
+    const { read, build, mediaId } = JSON.parse(await new Promise(resolve => { let text = ''; process.stdin.on('data', d => text += d); process.stdin.on('end', () => resolve(text)) }))
+    const get = (path, token) => fetch(base + path, token ? { headers: { authorization: 'Bearer ' + token } } : {})
+    const site = await get('/api/v1/content/site', read)
+    const media = await get('/api/v1/content/media?ids=' + mediaId, read)
+    const mediaBody = media.ok ? await media.json() : null
+    console.log(JSON.stringify({
+      site: site.status,
+      media: media.status,
+      mediaUrl: Array.isArray(mediaBody) ? typeof mediaBody[0]?.url === 'string' : false,
+      build: (await get('/api/v1/content/site', build)).status,
+      none: (await get('/api/v1/content/site')).status,
+      data: (await get('/api/v1/data/collections/posts', read)).status,
+      mcp: (await fetch(base + '/api/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + read } })).status
+    }))
+  `, JSON.stringify({ ...flow.tokens, mediaId: flow.mediaId }))
+  check('public: serves the content API to a read token (decision 0002 point 3)', content.site === 200 && content.media === 200 && content.mediaUrl === true, JSON.stringify(content))
+  check('public: refuses the content API without a token or with a build token', content.none === 401 && content.build === 401, JSON.stringify(content))
+  check('public: serves neither the data API nor MCP', content.data === 404 && content.mcp === 404, JSON.stringify(content))
 
   // No worker container yet: the admin's error on every screen (decision 0019; plugin platform design §4.1).
   const missing = backgroundWork(password)

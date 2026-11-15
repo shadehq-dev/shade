@@ -95,6 +95,17 @@ describe('api app', () => {
       expect(res.status).toBe(404)
     })
 
+    it('public role serves the content API, but not the build route, the data API or MCP (decision 0002 point 3)', async () => {
+      const publicApp = app({ SHADE_API_ROLE: 'public' })
+      expect((await publicApp.request('/api/v1/content/site')).status).toBe(401)
+      expect((await publicApp.request('/api/v1/content/search?q=x')).status).toBe(401)
+      expect((await publicApp.request('/api/v1/content/plugin-sites')).status).toBe(401)
+      const served = publicApp.routes.map(({ method, path }) => `${method} ${path}`)
+      expect(served).toContain('GET /api/v1/content/collections/:slug')
+      expect(served).not.toContain('GET /api/v1/content/plugin-sites')
+      expect(served.filter(route => /\/api\/(v1\/data|mcp)/.test(route))).toEqual([])
+    })
+
     it('admin role does not serve visitor routes', async () => {
       const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/v1/user/bookings/book', { method: 'POST' })
       expect(res.status).toBe(404)
