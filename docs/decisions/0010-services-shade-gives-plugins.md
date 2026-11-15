@@ -341,7 +341,9 @@ them services), and a plugin calls one small interface.
     of the change it belongs to (an invoice exactly when its order is paid), is in every backup, and needs no setting
     of its own.
     - A file is at most 25 MB, and a plugin's files together at most its `files` capability's `maxBytes` (at most
-      10 GB), checked under a lock per plugin. A plugin reaches only its own files, from the context SHADE gave its
+      1 GB), checked under a lock per plugin. 1 GB is what the planned users need: invoices (about 8 KB each from the
+      shop's writer, so over 100,000), shipping labels, UBL files and signatures. Every byte is in the database and in
+      each `pg_dump`, so a plugin that needs large private files brings this point back (lowered from 10 GB, Q1). A plugin reaches only its own files, from the context SHADE gave its
       code, and serves them through its own routes after its own check.
     - Files are purged by the declared retention kind (by when they were written), found through the plugin's own
       personal data part (a source named `files`), and backed up and deleted when the plugin is uninstalled.
@@ -924,3 +926,5 @@ them services), and a plugin calls one small interface.
   ([0049](0049-what-belongs-in-core.md) point 2, batch A6).
 - 15 November 2026: who else has an entry open moved out of entries into `features/presence` (point 24;
   [0049](0049-what-belongs-in-core.md), batch S1).
+- 15 November 2026: a plugin's private files hold at most 1 GB together, down from 10 GB (point 21;
+  [0049](0049-what-belongs-in-core.md), batch Q1).

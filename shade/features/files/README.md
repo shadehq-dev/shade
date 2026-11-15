@@ -13,7 +13,9 @@ How it works, and its rules: [Private files](https://docs.shadehq.dev/developers
   with a cursor), `fileRowsOf` and `forgetFiles` (uninstalling, `features/plugin-manager/server/turn-off.ts`),
   `purgeFiles`.
 - `shade/features/files/server/purge.ts`: registers the files' purge with retention (`registerCapabilityPurge`).
-- The capability (`features/plugin-manager`): `files: { maxBytes, data }`, trusted plugins only, may be optional.
+- The capability (`shared/capability.ts`, checked by `features/plugin-manager`): `files: { maxBytes, data }`, `maxBytes`
+  at most `PLUGIN_FILES_TOTAL_MAX_BYTES` (1 GB: small files such as invoices, labels, UBL and signatures; decision 0010
+  point 21), trusted plugins only, may be optional.
 - Email attachments (`features/email/shared/email.ts`): `EmailMessage.attachments`, at most 5 and 10 MB together,
   each `{ filename, contentType, content }` in base64 (PDF, calendar, CSV, PNG or JPEG), kept with a message that waits
   to be tried again; `attachmentContent(bytes)`. The SMTP and Brevo drivers send them.
@@ -30,7 +32,7 @@ Optional (`optional: true` in `feature.ts`): an admin switches it off under Sett
 - `shade/test/features/files/server/files.test.ts` (Postgres): files kept, replaced by key, listed by prefix, and each
   plugin's only its own; a plugin without the capability, core's contexts, odd keys and files past the total refused
   (also four writes at the same moment); none when the change rolls back; purged by the retention kind, backed up and
-  deleted.
+  deleted. "allows at most 1 GB together" holds the capability's maximum.
 - `shade/test/features/email/server/email.test.ts`: "sends files with an email, keeps them while it waits to be tried
   again, and refuses odd ones".
 - The shop: `shade-plugin-commerce` `test/server/pdf.test.ts` (the PDF writer) and `test/server/service.test.ts` ("makes an
