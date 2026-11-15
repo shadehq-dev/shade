@@ -13,6 +13,8 @@ import { keep } from './no-store.ts'
  * - The preview route: `readPreview` in its `load`, and `shadePreviewHandle(env)` (`@shadestack/sveltekit/preview`, on
  *   the server only) in `src/hooks.server.ts` for its headers and policy. SvelteKit has no revalidation of its own: SHADE's build hook rebuilds a prerendered site (the host's
  *   deploy hook).
+ * - `ConsentBanner` and `ConsentSettingsLink`: the consent banner (decision 0018 point 6) and the footer's link to it;
+ *   import `@shadestack/client/consent.css` once.
  * - Everything of `@shadestack/client`, and of `@shadestack/client/render` the site client (`createSiteClient`),
  *   `slugOfSegments`, `hasMainHeading` and the theme as CSS: with the website plugin, put `themeToCss(site.theme)`
  *   in the root layout; without it the site has no theme from SHADE and styles itself.
@@ -24,6 +26,8 @@ export { default as ShadeTree } from './ShadeTree.svelte'
 export { default as ShadeNode } from './ShadeNode.svelte'
 export { default as ShadeHead } from './ShadeHead.svelte'
 export { default as ShadeClientIsland } from './ShadeClientIsland.svelte'
+export { default as ConsentBanner } from './ConsentBanner.svelte'
+export { default as ConsentSettingsLink } from './ConsentSettingsLink.svelte'
 export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadestack/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadestack/render'
 export type { CodeComponents } from './types.ts'

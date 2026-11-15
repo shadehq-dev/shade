@@ -2,6 +2,9 @@ import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { siteText, type PublishedConsentCategory } from '../shared/consent.ts'
 import { consentCategoryVersion, pluginConsentCategories } from './manifest.ts'
 
+/** A category without the registry's `head` flag: what the plugin declared, which the version hashes. */
+const withoutHead = ({ head: _head, ...category }: { head: boolean } & Parameters<typeof consentCategoryVersion>[0]) => category
+
 /**
  * The consent categories of the plugins that are on, in a page's language, for the site's banner (decision 0018).
  * Empty when nothing needs consent: the site then shows no banner.
@@ -18,6 +21,7 @@ export function publicConsentCategories(locale: string): PublishedConsentCategor
       cookies: category.cookies,
       privacyUrl: category.privacyUrl ?? null,
       needsProof: category.needsProof,
-      version: consentCategoryVersion({ ...category, key: category.key.slice(category.key.indexOf('.') + 1) })
+      head: category.head,
+      version: consentCategoryVersion({ ...withoutHead(category), key: category.key.slice(category.key.indexOf('.') + 1) })
     })))
 }

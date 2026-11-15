@@ -1,0 +1,13 @@
+---
+/**
+ * A plugin's site head part that waits for consent (decision 0018 point 6): rendered inert in a `<template>` until
+ * the visitor allows `category` (`<plugin>.<key>`, the plugin's `consent.head`); the consent runtime then clones it
+ * into the head. Its inline scripts are hashed with the rest of the head, so they run under the page's policy.
+ */
+interface Props {
+  category: string
+}
+
+const { category } = Astro.props
+---
+<template data-shade-consent={category}><slot /></template>

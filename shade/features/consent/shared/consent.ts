@@ -67,6 +67,8 @@ export const PublishedConsentCategory = z.object({
   cookies: z.array(ConsentCookie),
   privacyUrl: z.string().nullable(),
   needsProof: z.boolean(),
+  /** Whether it gates its plugin's site head part (`consent.head`): the site renders that part inert until it is allowed. */
+  head: z.boolean(),
   /** A hash of everything the category declares, in both languages: it changes whenever anything does. */
   version: z.string()
 })

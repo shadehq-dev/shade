@@ -11,6 +11,8 @@ import type { RenderResult } from '@shadestack/render'
  *   the site's own route (`app/shade-island/route.ts`).
  * - The preview route: `shadePreviewProxy` in `proxy.ts`, `readPreview` and `shadePreviewNonce` in `app/preview`;
  *   and `revalidateRoute()` for SHADE's build hook (`app/shade-rebuild/route.ts`).
+ * - `ConsentBanner` and `ConsentSettingsLink`: the consent banner (decision 0018 point 6) and the footer's link to it;
+ *   import `@shadestack/client/consent.css` once.
  * - Everything of `@shadestack/client`, and of `@shadestack/client/render` the site client (`createSiteClient`),
  *   `slugOfSegments`, `hasMainHeading` and the theme as CSS: with the website plugin, put `themeToCss(site.theme)`
  *   in the root layout; without it the site has no theme from SHADE and styles itself.
@@ -22,6 +24,7 @@ export { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from './tree.tsx'
 export type { ShadeMetadata } from './tree.tsx'
 export type { CodeComponent, CodeComponents } from './nodes.tsx'
 export { ShadeClientIsland, ShadeServerIslands, ShadeWidgets } from './island.tsx'
+export { ConsentBanner, ConsentSettingsLink } from './consent.tsx'
 export { revalidateRoute, shadePreviewNonce, shadePreviewProxy } from './preview.ts'
 export { PREVIEW_MESSAGES, readPreview } from '@shadestack/client/preview'
 export type { PreviewRead } from '@shadestack/client/preview'

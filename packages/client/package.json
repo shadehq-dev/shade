@@ -17,6 +17,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./canvas": "./src/canvas.ts",
+    "./consent": "./src/consent/index.ts",
+    "./consent.css": "./src/consent/consent.css",
+    "./consent/conformance": "./src/consent/conformance.ts",
     "./content-security": "./src/content-security.ts",
     "./preview": "./src/preview.ts",
     "./rebuild": "./src/rebuild.ts",

@@ -1,0 +1,19 @@
+import { renderToString } from '@vue/server-renderer'
+import { describe, expect, it } from 'vitest'
+import { createSSRApp, h } from 'vue'
+import { normalizeHtml } from '@shadestack/render/conformance'
+import { CONSENT_FIXTURE_BANNER, CONSENT_FIXTURE_CATEGORIES, CONSENT_FIXTURE_LOCALE, CONSENT_FIXTURE_SETTINGS_LINK } from '@shadestack/client/consent/conformance'
+import { ConsentBanner, ConsentSettingsLink } from '../src/consent.ts'
+
+const render = (node: () => ReturnType<typeof h>) => renderToString(createSSRApp({ render: node }))
+
+describe('the consent banner for Nuxt: the conformance fixture (decision 0018 point 6)', () => {
+  it('renders the banner and the settings link as every framework does', async () => {
+    expect(normalizeHtml(await render(() => h(ConsentBanner, { categories: CONSENT_FIXTURE_CATEGORIES, locale: CONSENT_FIXTURE_LOCALE })))).toBe(normalizeHtml(CONSENT_FIXTURE_BANNER))
+    expect(normalizeHtml(await render(() => h(ConsentSettingsLink, { locale: CONSENT_FIXTURE_LOCALE })))).toBe(normalizeHtml(CONSENT_FIXTURE_SETTINGS_LINK))
+  })
+
+  it('renders nothing without categories', async () => {
+    expect(normalizeHtml(await render(() => h(ConsentBanner, { categories: [], locale: 'nl' })))).toBe('')
+  })
+})
