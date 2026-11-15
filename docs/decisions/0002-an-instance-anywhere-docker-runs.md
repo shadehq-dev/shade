@@ -27,8 +27,8 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
 - **Redis is part of every instance**, beside Postgres. What goes where is in
   [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md).
 - **A worker container role** joins the container roles, for schedules, queued jobs, processes and other background
-  work. It has no fallback on the `admin` role: the deployment template always has a worker, and `all` (once also
-  described for small sites) is for development.
+  work. It has no fallback on the `admin` role: the deployment template always has a worker. `all` was for development
+  only until 15 November 2026; it is now also the supported small profile (point 3).
 - **Side containers** a plugin needs (a headless browser, another runtime) were to be declared and run through an
   orchestrator adapter, after an operator approves them. Dropped on 15 November 2026: client services (point 14) are
   the one way to run a container next to SHADE (point 9).
@@ -132,7 +132,15 @@ is preparation. Several instances stay one client's; one instance never holds se
      stays there: trusted plugins' thread tasks (point 4), and the sandbox of untrusted plugins with its 5-second
      re-read, which runs in every container role, the worker's too, because a schedule's hooks (a scheduled publish)
      reach untrusted plugins there ([0007](0007-trusted-and-untrusted-plugins.md)).
-   - **`all`**: everything in one process, for development.
+   - **`all`**: everything in one process: development, and the **small profile** (15 November 2026, batch Q3 of
+     [0049](0049-what-belongs-in-core.md); `deploy/compose.small.yml`): one `all` container, Postgres and Redis, and no
+     scratch database for the restore rehearsal. Supported and tested like the template (`test/scripts/deploy-template.test.ts`,
+     `pnpm deploy:smoke`), with the same hardening. What it gives up: visitor traffic shares the admin's process (a
+     spike on the user API or the content API slows the team down, and the reverse); one restart takes everything
+     down at once, so no update without a gap and no scaling of `public` on its own; and no weekly restore rehearsal
+     ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 9.7: the backups still run and are
+     checked, and are restored by hand). `all` runs the background work itself, so the admin never shows "Background
+     work is not running". Moving to the split template later keeps the same database, Redis and data volume.
 
    An "API only" instance (no admin screens) is the same image without the admin's files: no separate build or image
    (old 0032, old 0033).
@@ -271,8 +279,9 @@ is preparation. Several instances stay one client's; one instance never holds se
 
     Old 0001 measured the bundled API at ~85 MB RSS after 1,500 requests (a Go equivalent: ~20–30 MB). Old 0010
     measured the standalone bundle's working set at 77 MB idle and 81 MB under load (private memory 39 and 76 MB; the
-    one-app Nuxt build measured 47 and 88 MB private). Development runs `all`; a small instance runs `admin`, `public`
-    and `worker` with Postgres and Redis.
+    one-app Nuxt build measured 47 and 88 MB private). Development runs `all`; an instance runs `admin`, `public`
+    and `worker` with Postgres and Redis, or, as the small profile (point 3), one `all` container (768 MB limit) with
+    Postgres and Redis.
 12. **Isolation stays inside the container.** Real cgroups, or a container per untrusted plugin, need privileges a
     hosted container lacks (old 0040 section 1). Untrusted plugins get heap caps and a watchdog instead
     ([0007](0007-trusted-and-untrusted-plugins.md)). A client service (point 14) is the admin's choice, never the
@@ -883,3 +892,5 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
   ([0049](0049-what-belongs-in-core.md), batch S3).
 - 15 November 2026: the `public` container role also serves the content API and its search, to read tokens only;
   the data API and MCP stay on `admin` (point 3; [0049](0049-what-belongs-in-core.md), batch Q2).
+- 15 November 2026: the small profile: one `all` container, Postgres and Redis, no rehearsal database, supported
+  and tested, with what it gives up (point 3; [0049](0049-what-belongs-in-core.md), batch Q3).

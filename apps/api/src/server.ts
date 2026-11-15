@@ -118,7 +118,7 @@ async function main(): Promise<void> {
   // process check at once; each also checks every 60 seconds (decision 0003 point 3).
   const startup = startUp({
     start: () => start(runtime),
-    // Background work runs on the worker container role (and `all`, for development) only, with no fallback on `admin`,
+    // Background work runs on the worker container role (and `all`, the small profile's) only, with no fallback on `admin`,
     // which says in the error log and on every screen when no worker answers (decision 0002 point 3).
     // Plugins' processes run in worker threads from this entry, beside the server (decision 0010 point 16).
     startRoleWork: () => startRoleWork(runtime, { processThread: new URL(import.meta.url.endsWith('.ts') ? './threads/process-thread.ts' : './process-thread.mjs', import.meta.url) }),

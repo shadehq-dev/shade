@@ -7,11 +7,14 @@
 // while no worker runs, the admin's "background work is not running" error (decision 0019), and once the worker
 // container starts, its health check (Redis and Postgres), that it serves nothing else, its process supervisor and the
 // processes' worker thread entry loading within a process's default heap (decision 0010 point 16), and its heartbeat
-// ending the error (decision 0002 point 3). A change that makes SHADE write outside its volumes fails here.
+// ending the error (decision 0002 point 3). Then the small profile (deploy/compose.small.yml, decision 0002 point 3):
+// one `all` container beside Postgres and Redis, with the same hardening, its health check, signing in, an upload, the
+// content API, and background work and the process supervisor running in that one process. A change that makes SHADE
+// write outside its volumes fails here.
 //
 //   node scripts/deploy-smoke.mjs --image <image>     (or SHADE_IMAGE; build it with `docker build -f apps/api/Dockerfile .`)
 //
-// Everything runs inside the containers (`docker compose exec`), so nothing is published on the machine. The project
+// Everything runs inside the containers (`docker compose exec`), so nothing is published on the machine. Each project
 // is removed afterwards, its volumes included. Exit 0 when every check passed, 1 when one failed, 2 when it could
 // not run.
 import { spawnSync } from 'node:child_process'
@@ -21,7 +24,6 @@ import { parseArgs } from 'node:util'
 import { nameSuffix } from './test-slot.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const COMPOSE = `${root}deploy/compose.yml`
 const SHADE_API_URL = 'http://admin.smoke.test'
 
 const { values } = parseArgs({ options: { image: { type: 'string' }, keep: { type: 'boolean', default: false } } })
@@ -32,6 +34,8 @@ if (!image) {
 }
 
 const project = `shade-smoke${nameSuffix(undefined, '-')}`
+/** The compose project being checked: the template first, then the small profile. */
+let stack = { project, file: `${root}deploy/compose.yml` }
 const env = {
   ...process.env,
   SHADE_IMAGE: image,
@@ -43,7 +47,7 @@ const env = {
 
 /** Runs docker with the project's compose file; returns its result (stdout as text). */
 function compose(args, options = {}) {
-  return spawnSync('docker', ['compose', '-p', project, '-f', COMPOSE, ...args], { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options })
+  return spawnSync('docker', ['compose', '-p', stack.project, '-f', stack.file, ...args], { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options })
 }
 
 const failures = []
@@ -82,8 +86,8 @@ function hardened(service) {
 }
 
 /** Signs the admin in, inside the admin container, and asks whether background work runs (`GET /api/health/worker`). */
-function backgroundWork(password) {
-  return inside('admin', `
+function backgroundWork(password, service = 'admin') {
+  return inside(service, `
     const base = 'http://127.0.0.1:4000'
     const origin = ${JSON.stringify(SHADE_API_URL)}
     const password = (await new Promise(resolve => { let text = ''; process.stdin.on('data', d => text += d); process.stdin.on('end', () => resolve(text.trim())) }))
@@ -94,7 +98,19 @@ function backgroundWork(password) {
   `, `${password}\n`)
 }
 
-let status
+/** Whether a service's log says its process supervisor started (`apps/api/src/bootstrap/processes.ts`; JSON lines). */
+const supervisorStarted = service => /: running \d+ process(es)?\b/.test(compose(['logs', '--no-color', service]).stdout)
+
+/** The writes the read-only filesystem refused, in every service's log. */
+const refusedWrites = () => compose(['logs', '--no-color']).stdout.split('\n').filter(line => /EROFS|read-only file system|EACCES|permission denied/i.test(line))
+
+/** After a run that could not finish: what went wrong and the last of the logs. */
+function couldNotRun(error) {
+  console.error(error instanceof Error ? error.message : error)
+  console.error(compose(['logs', '--no-color', '--tail', '80']).stdout)
+}
+
+let unfinished = false
 try {
   // Everything but the worker first: the admin must say that background work is not running.
   const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build', 'postgres', 'redis', 'admin', 'public'], { stdio: ['ignore', 'inherit', 'inherit'] })
@@ -243,18 +259,72 @@ try {
   }
   check('admin: background work runs once the worker heartbeat comes in', running?.body?.running === true && typeof running.body.lastSeenAt === 'string', JSON.stringify(running))
 
-  const logs = compose(['logs', '--no-color', 'admin', 'public', 'worker']).stdout
-  check('worker: starts the process supervisor', /\[worker\] \S+: running \d+ process(es)?\b/.test(logs))
-  const refused = logs.split('\n').filter(line => /EROFS|read-only file system|EACCES|permission denied/i.test(line))
+  check('worker: starts the process supervisor', supervisorStarted('worker'))
+  const refused = refusedWrites()
   check('no write refused in the logs', !refused.length, refused.slice(0, 5).join(' | '))
-  status = failures.length ? 1 : 0
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error)
-  status = failures.length ? 1 : 2
-  const logs = compose(['logs', '--no-color', '--tail', '80'])
-  console.error(logs.stdout)
+  unfinished = true
+  couldNotRun(error)
 } finally {
   if (!values.keep) compose(['down', '-v', '--remove-orphans'], { stdio: 'ignore' })
 }
+
+// The small profile (decision 0002 point 3): one `all` container does what the three roles above do.
+stack = { project: `${project}-small`, file: `${root}deploy/compose.small.yml` }
+try {
+  const up = compose(['up', '-d', '--wait', '--wait-timeout', '180', '--no-build'], { stdio: ['ignore', 'inherit', 'inherit'] })
+  check('small: the profile starts, and every container is healthy', up.status === 0)
+  if (up.status !== 0) throw new Error('the small profile did not start')
+  hardened('shade')
+  const health = inside('shade', 'const r = await fetch("http://127.0.0.1:4000/health"); console.log(JSON.stringify({ status: r.status, body: await r.json() }))')
+  check('small: answers its health check as the all container role, reaching Redis and Postgres', health.status === 200 && health.body.role === 'all' && health.body.checks.redis === 'up' && health.body.checks.database === 'up', JSON.stringify(health))
+  const password = randomBytes(18).toString('base64')
+  const created = compose(['exec', '-T', 'shade', 'node', 'console/create-admin.mjs', '--email', 'smoke@example.test', '--name', 'Smoke', '--password-stdin'], { input: `${password}\n` })
+  check('small: create-admin makes the first admin', created.status === 0, created.stderr || created.stdout)
+  // The admin's page, signing in, an upload into the data volume, the file served, the content API with a read token,
+  // and the visitor routes (security.txt, the user API), all from the one container.
+  const flow = inside('shade', `
+    const base = 'http://127.0.0.1:4000'
+    const origin = ${JSON.stringify(SHADE_API_URL)}
+    const out = {}
+    out.page = (await fetch(base + '/')).status
+    const password = (await new Promise(resolve => { let text = ''; process.stdin.on('data', d => text += d); process.stdin.on('end', () => resolve(text.trim())) }))
+    const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ email: 'smoke@example.test', password }) })
+    out.login = login.status
+    const cookie = login.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
+    const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+    const form = new FormData()
+    form.append('file', new Blob([pixel], { type: 'image/png' }), 'smoke.png')
+    const upload = await fetch(base + '/api/media', { method: 'POST', headers: { cookie, origin }, body: form })
+    out.upload = upload.status
+    const media = upload.ok ? await upload.json() : null
+    const url = Array.isArray(media) ? media[0]?.url : undefined
+    out.file = url ? (await fetch(base + new URL(url, origin).pathname)).status : null
+    const made = await fetch(base + '/api/tokens', { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'smoke read', kind: 'read' }) })
+    const read = made.ok ? (await made.json()).raw : null
+    out.content = (await fetch(base + '/api/v1/content/site', { headers: { authorization: 'Bearer ' + read } })).status
+    out.security = (await fetch(base + '/.well-known/security.txt')).status
+    // The site's error reports (always on the visitor routes): refused without the site's origin, never 404.
+    out.user = (await fetch(base + '/api/v1/user/errors', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status
+    console.log(JSON.stringify(out))
+  `, `${password}\n`)
+  check('small: serves the admin\'s page and signs the admin in', flow.page === 200 && flow.login === 200, JSON.stringify(flow))
+  check('small: takes an upload into the data volume and serves it', flow.upload === 201 && flow.file === 200, JSON.stringify(flow))
+  check('small: serves the content API to a read token', flow.content === 200, JSON.stringify(flow))
+  check('small: serves the visitor routes too', flow.security === 200 && flow.user !== 404 && flow.user < 500, JSON.stringify(flow))
+  // Its own process runs the background work: the admin never says it is not running.
+  const running = backgroundWork(password, 'shade')
+  check('small: background work runs in the one container', running.status === 200 && running.body?.running === true, JSON.stringify(running))
+  check('small: starts the process supervisor', supervisorStarted('shade'))
+  const refused = refusedWrites()
+  check('small: no write refused in the logs', !refused.length, refused.slice(0, 5).join(' | '))
+} catch (error) {
+  unfinished = true
+  couldNotRun(error)
+} finally {
+  if (!values.keep) compose(['down', '-v', '--remove-orphans'], { stdio: 'ignore' })
+}
+
+const status = failures.length ? 1 : unfinished ? 2 : 0
 console.log(failures.length ? `\n${failures.length} check(s) failed: ${failures.join('; ')}` : status === 0 ? '\nEvery check passed.' : '')
 process.exit(status)

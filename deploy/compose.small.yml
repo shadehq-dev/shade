@@ -1,0 +1,141 @@
+# SHADE's small profile (decision 0002 point 3): the deployment template (compose.yml) with the image's three container
+# roles in one `all` container, beside Postgres and Redis, and no scratch database for the restore rehearsal. Supported
+# for an instance whose traffic one process carries: a brochure site, a small shop. What it gives up, against
+# compose.yml:
+# - visitor traffic shares the admin's process: a spike on the user API or the content API slows the team down, and
+#   the reverse;
+# - one restart takes everything down at once (the admin, the visitor routes, the background work): no update without
+#   a gap, and `public` cannot be scaled on its own;
+# - no weekly restore rehearsal: without SHADE_BACKUP_REHEARSAL_DATABASE_URL the worker's backups still run and are
+#   checked, but are never restored on their own; restore one by hand now and then (docs: Updating and backups).
+# Moving to compose.yml later keeps the same database, Redis and data volume.
+#
+# Everything else is as in compose.yml, held by scripts/deploy-template.test.ts and started exactly like this before a
+# release (scripts/deploy-smoke.mjs --small): no published ports (the proxy gives `shade` the admin's domain, and
+# `/api/v1/user` is on it too), a read-only filesystem but for the data volume and /tmp, every capability dropped,
+# limits on every container, Redis with a password, `noeviction` and no persistence, and the image's health check.
+# Read compose.yml's notes on the passwords (letters and digits only) and on Postgres's init script.
+
+services:
+  # The instance's database, as in compose.yml.
+  postgres:
+    image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 32)}
+      POSTGRES_DB: postgres
+      SHADE_DB_PASSWORD: ${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}
+    volumes:
+      - postgres:/var/lib/postgresql
+    configs:
+      - source: postgres-init
+        target: /docker-entrypoint-initdb.d/10-shade-role.sh
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U shade -d shade']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Work in flight (decision 0003), as in compose.yml.
+  redis:
+    image: valkey/valkey:9.1-alpine@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
+    restart: unless-stopped
+    environment:
+      VALKEYCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD (openssl rand -hex 32)}
+    command: ['sh', '-c', 'exec valkey-server --requirepass "$$VALKEYCLI_AUTH" --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --save ""']
+    user: valkey
+    read_only: true
+    tmpfs:
+      - /data:size=16m,uid=999,gid=1000,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # SHADE in one container: the admin, the visitor routes and the background work (`all`). It migrates, takes the
+  # backups and runs every schedule; the admin never says background work is not running, since this process runs it.
+  shade:
+    image: ${SHADE_IMAGE:-shade:local}
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # The three roles' work in one process: more memory than one of compose.yml's API containers, less than three.
+    mem_limit: 768m
+    cpus: 1
+    pids_limit: 256
+    stop_grace_period: 40s
+    environment:
+      SHADE_API_ROLE: all
+      DATABASE_URL: postgres://shade:${SHADE_DB_PASSWORD:-${POSTGRES_PASSWORD}}@postgres:5432/shade
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET (openssl rand -base64 48)}
+      APP_SECRET_PREVIOUS: ${APP_SECRET_PREVIOUS:-}
+      SHADE_API_URL: ${SHADE_API_URL:?Set SHADE_API_URL (https://admin.example.com)}
+      SHADE_ADMIN_URL: ${SHADE_ADMIN_URL:-}
+      SHADE_USER_URL: ${SHADE_USER_URL:-}
+      SHADE_TRUSTED_PLUGIN_KEYS: ${SHADE_TRUSTED_PLUGIN_KEYS:-}
+      SHADE_PLUGIN_APPROVAL: ${SHADE_PLUGIN_APPROVAL:-false}
+      SHADE_SECURITY_CONTACT: ${SHADE_SECURITY_CONTACT:-}
+      SHADE_PROGRAMS_URL: ${SHADE_PROGRAMS_URL:-}
+      SHADE_PROGRAMS_TOKEN: ${SHADE_PROGRAMS_TOKEN:-}
+      MIGRATE_ON_START: 'true'
+      STORAGE_DRIVER: local
+      # Built-in backups (decision 0003 point 9): off until SHADE_BACKUP_URL is set. No restore rehearsal: there is
+      # no scratch database (see the top of this file).
+      SHADE_BACKUP_URL: ${SHADE_BACKUP_URL:-}
+      SHADE_BACKUP_KEY: ${SHADE_BACKUP_KEY:-}
+      SHADE_BACKUP_S3_REGION: ${SHADE_BACKUP_S3_REGION:-auto}
+      SHADE_BACKUP_S3_ENDPOINT: ${SHADE_BACKUP_S3_ENDPOINT:-}
+      SHADE_BACKUP_S3_ACCESS_KEY_ID: ${SHADE_BACKUP_S3_ACCESS_KEY_ID:-}
+      SHADE_BACKUP_S3_SECRET_ACCESS_KEY: ${SHADE_BACKUP_S3_SECRET_ACCESS_KEY:-}
+      SHADE_BACKUP_S3_FORCE_PATH_STYLE: ${SHADE_BACKUP_S3_FORCE_PATH_STYLE:-false}
+      SHADE_BACKUP_BEFORE_MIGRATE: ${SHADE_BACKUP_BEFORE_MIGRATE:-true}
+      SHADE_BACKUP_CRON: ${SHADE_BACKUP_CRON:-0 3 * * *}
+      SHADE_BACKUP_TIME_ZONE: ${SHADE_BACKUP_TIME_ZONE:-}
+      SHADE_BACKUP_KEEP_DAILY: ${SHADE_BACKUP_KEEP_DAILY:-7}
+      SHADE_BACKUP_KEEP_WEEKLY: ${SHADE_BACKUP_KEEP_WEEKLY:-4}
+      SHADE_BACKUP_KEEP_MONTHLY: ${SHADE_BACKUP_KEEP_MONTHLY:-6}
+    volumes:
+      - data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+# Postgres's init script, as in compose.yml: runs once, as the bootstrap superuser, on an empty volume.
+configs:
+  postgres-init:
+    content: |
+      #!/bin/sh
+      set -e
+      psql -v ON_ERROR_STOP=1 -v password="$$SHADE_DB_PASSWORD" --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      CREATE ROLE shade LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
+      CREATE DATABASE shade OWNER shade;
+      SQL
+
+volumes:
+  postgres:
+  data:
