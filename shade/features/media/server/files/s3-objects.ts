@@ -165,7 +165,7 @@ export function createS3Objects(options: S3ObjectsOptions): S3Objects {
       }
       if (!response.ok) return fail(response, 'get', key)
       if (!response.body) throw new S3HttpError(response.status, `S3 get of "${key}" gave no body`)
-      return response.body as unknown as AsyncIterable<Uint8Array>
+      return response.body
     },
     delete: key => files.delete(key),
     async list(listPrefix, listOptions = {}) {

@@ -45,6 +45,7 @@ export const FIELD_TYPES: { readonly [K in FieldKind]: SharedFieldType<FieldOf<K
 
 /** The type of `field`, without narrowing (the engine treats every field alike). */
 export function fieldType(field: FieldDescriptor): SharedFieldType {
+  // Kept: the entry is the one for field's own kind, but TypeScript can't relate `field.kind` to the mapped type's entry.
   return FIELD_TYPES[field.kind] as unknown as SharedFieldType
 }
 

@@ -122,7 +122,7 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
     log.error('could not record an error', { error })
     return null
   }
-  const group = toGroup(recorded.row, (await dailyCounts(ctx.db, [recorded.row.id], now).catch(() => new Map())).get(recorded.row.id))
+  const group = toGroup(recorded.row, (await dailyCounts(ctx.db, [recorded.row.id], now).catch(() => new Map<string, number[]>())).get(recorded.row.id))
   // Not waited for: a slow forwarder must never hold up the answer to the request that failed.
   void Promise.resolve()
     .then(() => ctx.hooks.run(ctx, 'onErrorReported', { group, occurrence: recorded.occurrence }))

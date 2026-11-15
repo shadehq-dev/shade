@@ -327,7 +327,8 @@ export class MetricsRegistry {
   }
 
   async #collect(collector: CollectorOptions, options: RenderOptions): Promise<void> {
-    const series = new Map<Gauge<string>, { labels: Labels<string> | undefined, value: number }[]>()
+    // Keyed by the gauge itself: each collector's gauges have label names of their own.
+    const series = new Map<object, { labels: Labels<string> | undefined, value: number }[]>()
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
@@ -339,9 +340,9 @@ export class MetricsRegistry {
         }, collector.timeoutMs ?? 2000)
       })
       const set: CollectorSet = (gauge, labels, value) => {
-        const list = series.get(gauge as unknown as Gauge<string>) ?? []
+        const list = series.get(gauge) ?? []
         list.push({ labels: labels as Labels<string> | undefined, value })
-        series.set(gauge as unknown as Gauge<string>, list)
+        series.set(gauge, list)
       }
       const work = collector.collect(set, abort.signal)
       // Whichever loses the race must not become an unhandled rejection.

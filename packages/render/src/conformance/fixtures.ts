@@ -399,6 +399,8 @@ interface ContractCase {
 }
 
 function contractFixtures(): Fixture[] {
+  // Kept: a JSON import widens the trees' literal types (`type: string`); the file is the accessibility checker's own
+  // contract, held to it by the checker's tests.
   return (contract.cases as unknown as ContractCase[]).filter(item => !item.main).map(item => ({
     name: `accessibility contract: ${item.name}`,
     checks: 'What the accessibility checker assumes a renderer renders of components, slots and their classes (decision 0016).',

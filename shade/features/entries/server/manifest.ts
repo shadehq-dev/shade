@@ -1,6 +1,7 @@
 import { namespaceProblem, repeatProblems } from '../../../kernel/plugins/names.ts'
 import { sharedUseProblems } from '../../../kernel/plugins/requires.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { isList } from '../../../kernel/plugins/user-roles.ts'
 import type { CollectionConfig, FieldDescriptor } from '../shared/index.ts'
 import { contentModelProblems, registerContentModel } from './content-model.ts'
 import { registerCollectionTables, unregisterCollectionTables } from './model.ts'
@@ -68,7 +69,7 @@ registerManifestPart({
     // top-level json field whose check is one of the plugin's own.
     for (const collection of plugin.collections ?? []) {
       if (!collection.templates && collection.admin?.editor !== 'visual') continue
-      const owned = (Array.isArray(collection.fields) ? collection.fields : []).some(field => field.kind === 'json' && field.check.startsWith(`${plugin.name}:`) && Object.hasOwn(plugin.fieldChecks ?? {}, field.check.slice(plugin.name.length + 1)))
+      const owned = (isList(collection.fields) ? collection.fields : []).some(field => field.kind === 'json' && field.check.startsWith(`${plugin.name}:`) && Object.hasOwn(plugin.fieldChecks ?? {}, field.check.slice(plugin.name.length + 1)))
       if (owned) continue
       if (collection.templates) problems.push(`collection "${collection.slug}": templates need a json field checked by one of the plugin's own fieldChecks`)
       if (collection.admin?.editor === 'visual') problems.push(`collection "${collection.slug}": the visual editor needs a json field checked by one of the plugin's own fieldChecks`)

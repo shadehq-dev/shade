@@ -494,6 +494,16 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
     target.addEventListener(type, listener, options)
     cleanups.push({ target, cleanup: () => target.removeEventListener(type, listener) })
   }
+  /** `listen` for the host's media query lists, which only say when they change (never gone from the page). */
+  const listenChange = (list: MediaQueryListLike, listener: () => void) => {
+    list.addEventListener('change', listener)
+    cleanups.push({ cleanup: () => list.removeEventListener('change', listener) })
+  }
+  /** `listen` for the host's window (never gone from the page). */
+  const listenWindow = (type: 'scroll' | 'resize', listener: () => void, options?: AddEventListenerOptions) => {
+    host.window.addEventListener(type, listener, options)
+    cleanups.push({ cleanup: () => host.window.removeEventListener(type, listener) })
+  }
   const gone = (target: Target | undefined) => target !== undefined && 'isConnected' in target && target.isConnected === false
   const items: Prepared[] = []
   const motion: Motion = { paused: host.motionPaused?.() === true, held: new Set() }
@@ -712,9 +722,9 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
         }
         if (trigger.on === 'scrollProgress') updateScroll()
       }
-      for (const list of item.scope?.lists ?? []) listen(list as unknown as EventTarget, 'change', onChange)
+      for (const list of item.scope?.lists ?? []) listenChange(list, onChange)
       // Reduced motion turned on stops an endless one; turned off starts it as its trigger says.
-      if (item.endless) listen(host.matchMedia(REDUCED_QUERY) as unknown as EventTarget, 'change', onChange)
+      if (item.endless) listenChange(host.matchMedia(REDUCED_QUERY), onChange)
     }
     return () => {
       if (trigger.on === 'load' && inScope(item)) item.runs.get(null)?.extend()
@@ -738,8 +748,8 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
     if (!scrolled.length && !onScrollChecks.length) return
     if (!scrolling) {
       scrolling = true
-      listen(host.window as unknown as EventTarget, 'scroll', onScroll, { passive: true })
-      listen(host.window as unknown as EventTarget, 'resize', onScroll, { passive: true })
+      listenWindow('scroll', onScroll, { passive: true })
+      listenWindow('resize', onScroll, { passive: true })
     }
     updateScroll()
   }

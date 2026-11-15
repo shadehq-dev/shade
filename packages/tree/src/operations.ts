@@ -122,7 +122,7 @@ function parseNode(node: unknown, rules: TreeRules): TreeNode {
  * is too large or deep (`too-large`, `structure`), an id in it is already in the tree or used twice in it, the
  * parent or its list doesn't exist, the tree would pass its limits, or the nesting rules refuse it there.
  */
-export function insertNode(tree: NodeTree, node: TreeNode, position: Position, rules: TreeRules = {}): NodeTree {
+export function insertNode(tree: NodeTree, node: unknown, position: Position, rules: TreeRules = {}): NodeTree {
   const inserted = parseNode(node, rules)
   const existing = idsIn(tree.nodes)
   const own = new Set<string>()

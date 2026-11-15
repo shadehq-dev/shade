@@ -2,7 +2,7 @@ import { actorOf } from './actor.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What counts toward the team members limit (decision 0002 point 17).
 import './limit-counts.ts'
-import { serviceActor } from '../../../kernel/actor.ts'
+import { serviceActor, TeamRole } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
@@ -323,8 +323,9 @@ export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Head
   const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
   if (!session) return new Headers()
   const result = await auth.api.signOut({ headers, returnHeaders: true })
-  const user = session.user as unknown as Pick<TeamMemberRow, 'id' | 'role' | 'name'>
-  await recordAudit(ctx.db, { actor: actorOf(user), via: ctx.via }, {
+  const user = session.user
+  // Better Auth types the role column as text; it is the `role` enum, so this parse always holds.
+  await recordAudit(ctx.db, { actor: actorOf({ ...user, role: TeamRole.parse(user.role) }), via: ctx.via }, {
     action: 'team.logout',
     targetType: 'team-member',
     targetId: user.id,
@@ -341,8 +342,9 @@ export async function signOut(ctx: ServiceContext, auth: TeamAuth, headers: Head
  */
 export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, headers: Headers, options: { refresh?: boolean } = {}): Promise<AuthResult<Actor | null>> {
   const result = await auth.api.getSession({ headers, returnHeaders: true, ...(options.refresh === false ? { query: { disableRefresh: true } } : {}) })
-  const user = result.response?.user as unknown as Pick<TeamMemberRow, 'id' | 'role' | 'name' | 'active' | 'customRole'> | undefined
-  const actor = user && user.active && user.role !== 'ai' ? actorOf(user) : null
+  const user = result.response?.user
+  // Better Auth types the role column as text; it is the `role` enum, so this parse always holds.
+  const actor = user && user.active && user.role !== 'ai' ? actorOf({ ...user, role: TeamRole.parse(user.role) }) : null
   return { value: actor, headers: result.headers }
 }
 

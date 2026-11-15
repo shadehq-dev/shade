@@ -5,7 +5,7 @@ import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilitie
 import { LIVE_TOPIC, routeAuthKind, routeUserAbility, type PluginRequest, type PluginUser, type ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { matchPath, rateLimitProblems } from '../../../kernel/plugins/loader.ts'
 import type { ShadeChannel } from '../../../kernel/ports.ts'
-import { abilityRef, isPlainObject, userRoleAbilities, userRolesOf } from '../../../kernel/plugins/user-roles.ts'
+import { abilityRef, isList, isPlainObject, userRoleAbilities, userRolesOf } from '../../../kernel/plugins/user-roles.ts'
 import { recordError } from '../../errors/server/index.ts'
 
 /**
@@ -209,11 +209,13 @@ export function socketProblems(plugin: ShadePlugin, problems: string[]): void {
       problems.push('each socket must be { path, auth, messages, topics, message }')
       continue
     }
-    const socket = entry as unknown as PluginSocket
-    const key = `socket ${socket.path.slice(0, 80)}`
-    if (!socket.path.startsWith('/')) problems.push(`${key} must start with /`)
-    if (paths.has(socket.path)) problems.push(`${key} is declared twice`)
-    paths.add(socket.path)
+    // Read as the manifest holds it: every part is checked below.
+    const socket = entry
+    const path = entry.path
+    const key = `socket ${path.slice(0, 80)}`
+    if (!path.startsWith('/')) problems.push(`${key} must start with /`)
+    if (paths.has(path)) problems.push(`${key} is declared twice`)
+    paths.add(path)
     for (const extra of Object.keys(socket).filter(name => !SOCKET_KEYS.includes(name))) problems.push(`${key}: "${extra.slice(0, 40)}" is not one of ${SOCKET_KEYS.join(', ')}`)
     const auth = socket.auth as unknown
     if (auth !== 'public' && auth !== 'user' && !(isPlainObject(auth) && Object.keys(auth).length === 1 && typeof auth.user === 'string')) {
@@ -225,7 +227,7 @@ export function socketProblems(plugin: ShadePlugin, problems: string[]): void {
     }
     if (auth === 'public' && !socket.rateLimit) problems.push(`${key}: a public socket needs a rate limit`)
     if (socket.rateLimit !== undefined) {
-      problems.push(...rateLimitProblems(socket.path.slice(0, 80), routeAuthKind({ auth: auth as never }), socket.rateLimit, 'socket'))
+      problems.push(...rateLimitProblems(path.slice(0, 80), routeAuthKind({ auth: auth as never }), isPlainObject(socket.rateLimit) ? socket.rateLimit : {}, 'socket'))
     }
     const types = isPlainObject(socket.messages) ? Object.entries(socket.messages) : null
     if (!types?.length) problems.push(`${key}: messages must name each message type with the zod schema of its data`)
@@ -250,7 +252,7 @@ export function socketProblems(plugin: ShadePlugin, problems: string[]): void {
 export function socketLines(plugin: ShadePlugin): { live: string[], users: string[] } {
   const live: string[] = []
   const users: string[] = []
-  for (const socket of Array.isArray(plugin.sockets) ? plugin.sockets : []) {
+  for (const socket of isList(plugin.sockets) ? plugin.sockets : []) {
     if (typeof socket?.path !== 'string') continue
     const kind = routeAuthKind(socket)
     const ability = routeUserAbility(socket)

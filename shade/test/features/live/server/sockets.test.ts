@@ -65,6 +65,9 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
     expect(problems([socket({ path: 'rooms' })])).toMatch(/must start with \//)
     expect(problems([{ ...socket(), extra: 1 }])).toMatch(/"extra" is not one of/)
     expect(problems([socket({ rateLimit: { limit: 5, windowMs: 60_000, key: 'token' as never } })])).toMatch(/socket \/rooms\/:room: a user socket's rate limit counts per ip or user/)
+    // A rate limit that is no object at all is refused with what it lacks (null used to throw while checking).
+    expect(problems([socket({ rateLimit: null as never })])).toMatch(/rateLimit.limit must be a whole number of at least 1/)
+    expect(problems([socket({ rateLimit: 5 as never })])).toMatch(/rateLimit.windowMs must be a whole number of at least 1000/)
   })
 
   it('shows each socket on the consent under live, and the user ones under users too', () => {

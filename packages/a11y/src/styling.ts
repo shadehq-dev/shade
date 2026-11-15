@@ -175,7 +175,10 @@ export class StyleIndex {
     const at = this.holds(element, condition) ? condition : 0
     const key = `${at}|${states.join(',')}`
     let byKey = this.computed.get(element)
-    if (!byKey) this.computed.set(element, byKey = new Map())
+    if (!byKey) {
+      byKey = new Map()
+      this.computed.set(element, byKey)
+    }
     const known = byKey.get(key)
     if (known) return known
     const out = new Map<string, StyleValue>()
@@ -190,7 +193,10 @@ export class StyleIndex {
   /** `ruleApplies`, remembered per rule, condition and states: elements share their classes' rules. */
   private applies(rule: StyleRule, condition: number, states: readonly State[], key = `${condition}|${states.join(',')}`): boolean {
     let byKey = this.applying.get(rule)
-    if (!byKey) this.applying.set(rule, byKey = new Map())
+    if (!byKey) {
+      byKey = new Map()
+      this.applying.set(rule, byKey)
+    }
     let known = byKey.get(key)
     if (known === undefined) byKey.set(key, known = ruleApplies(this.styles, rule, { ...this.conditions[condition]!.context, states }))
     return known
@@ -569,7 +575,10 @@ class Inheritance {
     }
     const key = `${condition}|${variant.key}`
     let byKey = this.cache.get(element)
-    if (!byKey) this.cache.set(element, byKey = new Map())
+    if (!byKey) {
+      byKey = new Map()
+      this.cache.set(element, byKey)
+    }
     const known = byKey.get(key)
     if (known) return known
     const parent = this.of(element.parent, condition, variant)

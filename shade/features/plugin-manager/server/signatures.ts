@@ -52,8 +52,8 @@ export function generatePluginKeys(): { privateKeyPem: string, publicKey: string
 }
 
 /** Signs a sandbox package or a server package with a private key (PEM) under the key's name; an earlier one is replaced. */
-export function signPluginFile<T extends Record<string, unknown>>(file: T, privateKeyPem: string, keyName: string): T & { signature: { key: string, value: string } } {
+export function signPluginFile<T extends object & { signature?: unknown }>(file: T, privateKeyPem: string, keyName: string): T & { signature: { key: string, value: string } } {
   const { signature: _old, ...rest } = file
-  const value = sign(null, signedBytes(rest), createPrivateKey(privateKeyPem)).toString('base64')
+  const value = sign(null, signedBytes(file), createPrivateKey(privateKeyPem)).toString('base64')
   return { ...rest, signature: { key: keyName, value } } as T & { signature: { key: string, value: string } }
 }

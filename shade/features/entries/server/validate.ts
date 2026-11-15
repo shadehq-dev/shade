@@ -77,7 +77,7 @@ async function checkJsonFields(fields: readonly FieldDescriptor[], data: Data, b
       for (const [index, item] of value.entries()) {
         const storedItem = async () => {
           const items = await storedHere()
-          return Array.isArray(items) ? items[index] : undefined
+          return Array.isArray(items) ? (items as readonly unknown[])[index] : undefined
         }
         issues.push(...await checkJsonFields(field.fields, item as Data, `${at}.${index}`, context, storedItem))
       }

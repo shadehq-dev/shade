@@ -315,6 +315,7 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       await messages.subscribe('site', message => got.push(message))
       await messages.publish('site', { kind: 'changed', siteUrl: 'https://evil.example' } as ShadeMessage)
       await eventually(() => expect(got).toEqual([{ kind: 'changed' }]))
+      // Kept: a message of the wrong shape on purpose, which the port must refuse.
       await expect(messages.publish('site', { version: '1' } as unknown as ShadeMessage)).rejects.toThrow('re-read')
     }))
 

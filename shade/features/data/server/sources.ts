@@ -58,7 +58,7 @@ export function clearDataSources(): void {
 }
 
 const settingsSchema = (fields: readonly FieldDescriptor[]) =>
-  buildEntrySchema({ slug: 'data-source', labels: { singular: 'Settings', plural: 'Settings' }, fields } as unknown as CollectionConfig, 'publish')
+  buildEntrySchema({ fields }, 'publish')
 
 // ─── collections ─────────────────────────────────────────────────────────────────────────────────
 

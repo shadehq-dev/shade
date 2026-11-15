@@ -5,7 +5,7 @@ import { fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { type FieldDescriptor, buildEntrySchema, type CollectionConfig } from '../../entries/shared/index.ts'
+import { buildEntrySchema } from '../../entries/shared/index.ts'
 import { adminPageKey, SaveUntrustedPluginPageInput, type SandboxAdminPage, type UntrustedPluginPage, type UntrustedPluginPageLink } from '../shared/untrusted.ts'
 import { readAdminKvValue, writeAdminKvValue } from '../../kv/server/index.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
@@ -24,7 +24,7 @@ const linkOf = (plugin: string, page: SandboxAdminPage): UntrustedPluginPageLink
 })
 
 const schemaOf = (page: SandboxAdminPage) =>
-  buildEntrySchema({ slug: 'plugin-page', labels: { singular: 'Page', plural: 'Pages' }, fields: page.fields as unknown as FieldDescriptor[] } as unknown as CollectionConfig, 'publish')
+  buildEntrySchema({ fields: page.fields }, 'publish')
 
 async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<SandboxAdminPage> {
   const [row] = await ctx.db.select({ manifest: untrustedPlugins.manifest }).from(untrustedPlugins).where(eq(untrustedPlugins.name, plugin))

@@ -22,7 +22,6 @@ import { kvRowsOf, pluginKv, type KvValue } from '../../kv/server/index.ts'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { getPublicEntry, listPublicEntries } from '../../entries/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
-import type { FieldDescriptor } from '../../entries/shared/index.ts'
 import { readPluginModel } from '../../publishing/server/index.ts'
 import { switchPlugin } from './plugins.ts'
 import { agreedOptional, capabilityActive, capabilityConsent, declaredCapabilities, needCapability, optionalOn, recordCapabilityStates } from './capabilities.ts'
@@ -220,7 +219,7 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     description: manifest.description,
     // Its declaration (decision 0008), which the loader checks again against untrusted trust (`setUntrustedPlugins`).
     capabilities: declarationOf(resolved),
-    ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
+    ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields, secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
     hooks,
     // What it hands other plugins (decision 0009): checked by the loader, and by each receiver when read.

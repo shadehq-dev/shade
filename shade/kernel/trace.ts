@@ -111,9 +111,9 @@ export interface TraceParent {
  */
 export function parseTraceParent(value: string | null | undefined, trust: boolean): TraceParent | undefined {
   if (!trust || !value) return undefined
-  const match = TRACEPARENT.exec(value)
-  if (!match) return undefined
-  const [, traceId, spanId, flags] = match as unknown as [string, string, string, string]
+  const [, traceId, spanId, flags] = TRACEPARENT.exec(value) ?? []
+  // The pattern's groups are not optional: a match has all three.
+  if (traceId === undefined || spanId === undefined || flags === undefined) return undefined
   if (/^0+$/.test(traceId) || /^0+$/.test(spanId)) return undefined
   return { traceId, spanId, flags: Number.parseInt(flags, 16) }
 }

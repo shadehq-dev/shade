@@ -1,0 +1,12 @@
+{
+  "app/composables/useConfirm.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    }
+  },
+  "app/composables/useDashboardModules.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 4
+    }
+  }
+}

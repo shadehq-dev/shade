@@ -52,7 +52,7 @@ export type BackgroundSchedule = {
  * milliseconds, at least one, or a five-field cron expression (`parseCron`) with an optional IANA time zone; one of the
  * two, and a time zone only with a cron expression.
  */
-export function scheduleTimingProblems(schedule: Record<string, unknown>): string[] {
+export function scheduleTimingProblems(schedule: Readonly<{ name?: unknown, intervalMs?: unknown, cron?: unknown, timeZone?: unknown }>): string[] {
   const name = String(schedule.name)
   const hasInterval = schedule.intervalMs !== undefined
   const hasCron = schedule.cron !== undefined
@@ -286,7 +286,7 @@ function coreTableUnder(name: string): string | undefined {
 }
 
 /** The manifest keys a plugin sets. */
-const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plugin as unknown as Record<string, unknown>)[key] !== undefined)
+const partsOf = (plugin: ShadePlugin) => Object.entries(plugin).filter(([, value]) => value !== undefined).map(([key]) => key)
 
 /**
  * Checks a manifest before anything is registered. Throws an Error listing every problem:
@@ -319,7 +319,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   const featureParts = manifestParts()
   const known = new Set([...CORE_PARTS, ...featureParts.map(part => part.key)])
   // Trust is SHADE's to decide (decision 0007): a manifest claiming it is refused, even if a feature took the key.
-  const claims = trustClaimProblems(plugin as unknown as Record<string, unknown>)
+  const claims = trustClaimProblems(plugin)
   problems.push(...claims)
   for (const key of partsOf(plugin)) {
     if ((TRUST_CLAIM_KEYS as readonly string[]).includes(key)) continue
@@ -348,7 +348,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   for (const schedule of plugin.schedules ?? []) {
     const problem = shortKeyProblem('schedule', schedule.name)
     if (problem) problems.push(problem)
-    problems.push(...scheduleTimingProblems(schedule as unknown as Record<string, unknown>))
+    problems.push(...scheduleTimingProblems(schedule))
   }
   problems.push(...repeatProblems('schedule', (plugin.schedules ?? []).map(schedule => schedule.name)))
   problems.push(...processProblems(plugin, trust))
@@ -455,17 +455,17 @@ const RATE_LIMIT_KEYS: Record<PluginRouteAuthKind, readonly string[]> = { public
  * What is wrong with a route's rate limit: its key, and a limit and window an untrusted plugin's route would need too.
  * `what` names what it limits in the problems (a socket's upgrade, decision 0011 point 21).
  */
-export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: NonNullable<PluginRoute['rateLimit']>, what = 'route'): string[] {
+export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit: Readonly<{ key?: unknown, limit?: unknown, windowMs?: unknown }>, what = 'route'): string[] {
   const problems: string[] = []
   // An unknown auth mode is reported on its own.
   const keys = RATE_LIMIT_KEYS[auth] as readonly string[] | undefined
-  if (keys && !keys.includes(limit.key)) {
+  if (keys && !(typeof limit.key === 'string' && keys.includes(limit.key))) {
     problems.push(limit.key === 'user'
       ? `${what} ${key}: only user ${what}s can be limited per user`
       : `${what} ${key}: a ${auth} ${what}'s rate limit counts per ${keys.join(' or ')}, not "${String(limit.key)}"`)
   }
-  if (!Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`${what} ${key}: rateLimit.limit must be a whole number of at least 1`)
-  if (!Number.isSafeInteger(limit.windowMs) || limit.windowMs < 1000) problems.push(`${what} ${key}: rateLimit.windowMs must be a whole number of at least 1000 (one second)`)
+  if (typeof limit.limit !== 'number' || !Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`${what} ${key}: rateLimit.limit must be a whole number of at least 1`)
+  if (typeof limit.windowMs !== 'number' || !Number.isSafeInteger(limit.windowMs) || limit.windowMs < 1000) problems.push(`${what} ${key}: rateLimit.windowMs must be a whole number of at least 1000 (one second)`)
   return problems
 }
 

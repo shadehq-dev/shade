@@ -288,7 +288,10 @@ export function memoryCoordination(clock: CoordinationClock = systemClock): Memo
       const group = options.group
       if (!group) return
       let members = cacheGroups.get(group.name)
-      if (!members) cacheGroups.set(group.name, members = new Map())
+      if (!members) {
+        members = new Map()
+        cacheGroups.set(group.name, members)
+      }
       members.set(key, ++writes)
       while (members.size > group.limit) {
         const [oldest] = [...members.entries()].sort((a, b) => a[1] - b[1])[0]!

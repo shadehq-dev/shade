@@ -45,6 +45,7 @@ const SERVER_FIELD_TYPES: { readonly [K in FieldKind]: ServerFieldType<FieldOf<K
 
 /** The server part of `field`'s type, without narrowing. */
 export function serverFieldType(field: FieldDescriptor): ServerFieldType {
+  // Kept: the entry is the one for field's own kind, but TypeScript can't relate `field.kind` to the mapped type's entry.
   return SERVER_FIELD_TYPES[field.kind] as unknown as ServerFieldType
 }
 

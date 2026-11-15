@@ -196,7 +196,7 @@ export function createResolver(
       if (typeof next === 'string') spendText(next)
       else {
         state.textBudget -= 1
-        if (Array.isArray(next)) stack.push(...next)
+        if (Array.isArray(next)) stack.push(...(next as unknown[]))
         else if (isRecord(next)) for (const [key, inner] of Object.entries(next)) stack.push(key, inner)
       }
     }

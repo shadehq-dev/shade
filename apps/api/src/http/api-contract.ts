@@ -63,7 +63,7 @@ function schemaOf(schema: unknown): unknown {
     if (SCHEMA_MAPS.has(key) && isObject(value)) kept[key] = sortedKeys(Object.fromEntries(Object.entries(value).map(([name, each]) => [name, schemaOf(each)])))
     else if (SCHEMA_LISTS.has(key) && Array.isArray(value)) kept[key] = value.map(schemaOf)
     else if (SCHEMA_ONE.has(key)) kept[key] = schemaOf(value)
-    else if (key === 'required' && Array.isArray(value)) kept[key] = [...value].sort()
+    else if (key === 'required' && Array.isArray(value)) kept[key] = [...(value as unknown[])].sort()
     else kept[key] = sorted(value)
   }
   return sortedKeys(kept)

@@ -321,7 +321,7 @@ export async function approvePluginPackage(ctx: ServiceContext, setting: Approva
     if (row.hash !== hash) throw conflict({ key: 'pluginManager.errors.uploadReplaced' }, 'A newer upload of this package replaced the one you reviewed: review it again')
     const pkg = pendingPackage(row)
     const [approval] = await tx.insert(pluginApprovals)
-      .values({ name, version: pkg.version, hash, checks: checks as unknown as Record<string, unknown>, approvedBy: teamMemberIdOf(ctx) })
+      .values({ name, version: pkg.version, hash, checks, approvedBy: teamMemberIdOf(ctx) })
       .returning({ id: pluginApprovals.id })
     const { summary, on } = await storePackage(tx, ctx, { pkg, file: row.package, signedBy: null, approvalId: approval!.id, accepted })
     await tx.delete(pluginPackagePending).where(eq(pluginPackagePending.name, name))

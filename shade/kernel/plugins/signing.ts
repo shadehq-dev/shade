@@ -24,7 +24,7 @@ export function canonicalJson(value: unknown): string {
 }
 
 /** What is signed: the file without its `signature`. */
-export function signedBytes(file: Readonly<Record<string, unknown>>): Buffer {
+export function signedBytes(file: object & { readonly signature?: unknown }): Buffer {
   const { signature: _signature, ...rest } = file
   return Buffer.from(canonicalJson(rest), 'utf8')
 }

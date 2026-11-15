@@ -265,6 +265,7 @@ export function validateStyles(untrusted: unknown): ValidateStylesResult {
     })
   }
   if (input.local !== undefined) checkLocal(check, input.local)
+  // Kept: this is the parse; without issues every part was checked above, which the checker can't narrow as a whole.
   return check.issues.length ? { ok: false, issues: check.result() } : { ok: true, styles: input as unknown as StyleSheet }
 }
 

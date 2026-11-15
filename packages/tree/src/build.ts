@@ -48,7 +48,7 @@ export const when = (id: string, condition: Formula, then: TreeNode[], otherwise
 
 /** `children` for each item of `source`, as `item`, keyed by `key`; `empty` when there are none. */
 export const each = (id: string, source: Formula, item: string, key: Formula, children: TreeNode[], empty?: TreeNode[]): TreeNode =>
-  ({ id, type: 'each', source: bound(source), item, key: expression(key), children, ...(empty ? { empty } : {}) }) as unknown as TreeNode
+  ({ id, type: 'each', source: bound(source), item, key: expression(key), children, ...(empty ? { empty } : {}) }) as TreeNode
 
 /** Where an instance's content for slot `name` goes, in a component's own tree; `fallback` when it gives none. */
 export const slot = (id: string, name: string, fallback: TreeNode[] = []): TreeNode => ({ id, type: 'slot', name, fallback }) as TreeNode

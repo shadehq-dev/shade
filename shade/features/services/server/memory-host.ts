@@ -37,20 +37,6 @@ export function memoryServiceHost(): MemoryServiceHost {
   const logs: MemoryServiceHost['logs'] = new Map()
   const samples: MemoryServiceHost['samples'] = new Map()
   let failure: ServiceHostError | undefined
-  const state: MemoryServiceHost = {
-    serviceHost: undefined as unknown as ServiceHost,
-    services,
-    calls,
-    personal,
-    kept,
-    tokens,
-    logs,
-    samples,
-    answer: (_name, call) => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: new TextEncoder().encode(`${call.method} ${call.path}`) }),
-    failNext: (error) => {
-      failure = error
-    }
-  }
   const check = () => {
     const error = failure
     failure = undefined
@@ -70,7 +56,8 @@ export function memoryServiceHost(): MemoryServiceHost {
   /** The keys a subject names: its address, or its user ids. */
   const keysOf = (subject: PersonalDataSubject) => ('email' in subject ? [subject.email] : subject.userIds)
 
-  state.serviceHost = {
+  // Its methods read `state` when called, so a test's `answer` set later is the one used.
+  const serviceHost: ServiceHost = {
     list: async () => {
       check()
       return [...services.values()].map(view)
@@ -134,6 +121,20 @@ export function memoryServiceHost(): MemoryServiceHost {
       }
       return { deleted }
     }) as ServiceHost['personalData']
+  }
+  const state: MemoryServiceHost = {
+    serviceHost,
+    services,
+    calls,
+    personal,
+    kept,
+    tokens,
+    logs,
+    samples,
+    answer: (_name, call) => ({ status: 200, headers: { 'content-type': 'text/plain' }, body: new TextEncoder().encode(`${call.method} ${call.path}`) }),
+    failNext: (error) => {
+      failure = error
+    }
   }
   return state
 }

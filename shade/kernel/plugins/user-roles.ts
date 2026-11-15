@@ -71,6 +71,12 @@ export const isAbilityName = (name: unknown): name is string =>
   typeof name === 'string' && name.length <= USER_ROLE_LIMITS.abilityLength && !isPrototypeMember(name)
   && name.split('.').every(part => SHORT_KEY.test(part) && !isPrototypeMember(part))
 
+/**
+ * `Array.isArray` that narrows to a list of what it holds: a typed list keeps its items' type (where `Array.isArray`
+ * makes a readonly one `any[]`), and anything else becomes a list of unknown values.
+ */
+export const isList: (value: unknown) => value is readonly unknown[] = Array.isArray
+
 /** True for a plain object written in a manifest (not a list, a class instance or null). */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false

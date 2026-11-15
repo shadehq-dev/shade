@@ -29,9 +29,10 @@ export type { EntrySchemaMode }
  * - `patch`: like draft, but missing fields stay missing (no defaults), so only provided fields are changed.
  */
 export function buildEntrySchema<F extends readonly FieldDescriptor[]>(
-  collection: CollectionConfig<string, F>,
+  collection: Pick<CollectionConfig<string, F>, 'fields'>,
   mode: EntrySchemaMode
 ): z.ZodType<InferFields<F>> {
+  // Kept: the schema is built from the fields at run time, which zod's types can't follow to `InferFields`.
   return objectSchema(collection.fields, mode) as unknown as z.ZodType<InferFields<F>>
 }
 
