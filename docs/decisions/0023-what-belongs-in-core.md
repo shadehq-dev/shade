@@ -75,8 +75,8 @@ by default than WordPress does. Plugins are where people build what they need.
 ## Consequences
 - Core shrinks by about a fifth; tables go from 80 to about 60, capabilities from 28 to about 18.
 - New official plugins: an editorial plugin (schedules, reviews, releases, translation state, comments), import and
-  export, CDN purging, the forms builder; calendars move into appointments; payments becomes a plugin or part of
-  commerce (open).
+  export, CDN purging, the forms builder; calendars move into appointments; payments becomes an official payments plugin
+  (Dimitri, 15 November 2026), which commerce and later appointments' deposits call.
 - The plugin platform grows a few general doors (point 9) and loses the parts nobody uses.
 - The permission model becomes one: action sets for principals, a token as its owner's set intersected with its own,
   and one table of what each kind of principal may never do.
