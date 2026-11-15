@@ -324,8 +324,8 @@ registry is on the AT Protocol, its admin JSON is Block Kit, and on Cloudflare i
   2026). It would cost them direct use of the database and core's services and the speed of a call in the same
   process; the freedom of in-process plugins is worth more, and signing or approving stays the defence (point 9).
 - **cgroups or a container per untrusted plugin.** They need privileges a hosted container doesn't have; a process per
-  plugin with a heap cap and a watchdog does without. A plugin needing a container of its own declares a side container
-  ([0002](0002-an-instance-anywhere-docker-runs.md)).
+  plugin with a heap cap and a watchdog does without. A plugin needing a container of its own names the client service
+  it requires ([0002](0002-an-instance-anywhere-docker-runs.md) point 14).
 - **Running a server package's Node code untrusted.** Node in the API's process cannot be contained; untrusted code is
   written for the sandbox.
 - **Trusting by the automated checks alone** (the vulnerability check included). They read the code; they are no

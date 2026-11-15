@@ -1,7 +1,7 @@
 # 0008 — One capabilities declaration, what untrusted plugins get, and plugins act as themselves
 
-**Status: Accepted** (21 October 2026). Built, except the `sideContainer` capability (point 1) and schedules for
-untrusted plugins (point 11). Consolidates what a plugin declares it can do, how an admin agrees to it, and who a plugin
+**Status: Accepted** (21 October 2026). Built, except schedules for untrusted plugins
+(point 11). Consolidates what a plugin declares it can do, how an admin agrees to it, and who a plugin
 is when it acts: old record 0055 (plugins act as themselves), with old 0053 point 5 (the signed abilities and the
 consent), old 0034's capabilities and consent, old 0040 section 3, old 0056 point 7 (`adminPlaces`), old 0057 point 7
 (`sharedCollections`), old 0070 point 1, old 0059 point 5 (`requestRebuild` needs `deploy.request`), old 0044 point 2
@@ -108,7 +108,6 @@ reasons (point 12).
    | `allowedSources` | outside addresses its site parts and admin screens load from (manifest part `allowedSources`) | trusted | `<site\|admin> <kind> <source>` | `outsideSources` |
    | `sharedCollections` | collections plugins requiring it may be granted | trusted | the collections | `sharedCollections` |
    | `adminPlaces` | where it shows in the admin, for information | trusted | widgets, panels, settings sections | `adminPlaces` |
-   | `sideContainer` | (to be built) a side container: a headless browser, another runtime ([0002](0002-an-instance-anywhere-docker-runs.md) point 9) | trusted | each container's image (pinned by digest), memory, CPUs and ports | — |
 
    **Health is not a capability.** SHADE measures every plugin's health from what it observes, and a plugin's own
    `health` check needs no declaration ([0010](0010-services-shade-gives-plugins.md) point 23).
@@ -117,12 +116,14 @@ reasons (point 12).
    `payments`, `users`), and capability settings replace the "foundation services": a plugin is switched on only once
    the capabilities it needs are set up, and a capability cannot be switched off while a plugin that is on needs it (the
    provider registry, [0010](0010-services-shade-gives-plugins.md)). What SHADE gives behind each capability is in
-   [0010](0010-services-shade-gives-plugins.md), side containers in [0002](0002-an-instance-anywhere-docker-runs.md).
+   [0010](0010-services-shade-gives-plugins.md), client services in [0002](0002-an-instance-anywhere-docker-runs.md)
+   point 14. A plugin that needs a container next to SHADE names the service it requires in `services`; there is no
+   side container capability ([0049](0049-what-belongs-in-core.md) point 9.4).
    The declaration is the core part `capabilities`, with its types, registry and checks in
    `shade/kernel/plugins/capabilities/`; each feature registers the definitions of the capabilities it gives
    (`registerCapability`), and `features/plugin-manager/server/capability-definitions.ts` those without a provider of
-   their own. A capability not built yet (`sideContainer`) is known with its parameters, so one is refused when required
-   and skipped when optional, as "not offered yet", until its provider is built. A package carries its signed
+   their own. A capability whose definition says it is not available on this instance is refused when required and
+   skipped when optional, as "not offered yet"; a name SHADE does not know is refused. A package carries its signed
    declaration, `uses` and `adminPlaces`; one without them (built before the declaration, with signed `abilities`) is
    refused.
 2. **How the declaration is agreed to.**
@@ -405,8 +406,6 @@ reasons (point 12).
   container role then calls into the sandbox on a timer; the sandbox runs in every container role already, so nothing
   new needs deploying. [0007](0007-trusted-and-untrusted-plugins.md)'s "what it does not get, for now" loses schedules
   in the same change.
-- `sideContainer` joins the declaration as offered when it is built ([0002](0002-an-instance-anywhere-docker-runs.md)
-  point 9).
 
 ## Revisit when
 - A capability is needed that the declaration can't parameterise.
@@ -453,3 +452,5 @@ reasons (point 12).
   (points 1 and 12.1; [0049](0049-what-belongs-in-core.md) point 9.1).
 - 14 November 2026: `cache` added, for trusted plugins (point 1; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
   point 3).
+- 15 November 2026: `sideContainer` dropped (point 1): a plugin that needs a container names the client service it
+  requires in `services` ([0049](0049-what-belongs-in-core.md) point 9.4).

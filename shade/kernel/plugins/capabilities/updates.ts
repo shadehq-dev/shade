@@ -45,7 +45,6 @@ export function capabilityRefusal(plugin: string, capability: CapabilityName, wh
     case 'trusted-only': return `${plugin} requires the ${capability} capability, which needs a trusted plugin`
     case 'untrusted-only': return `${plugin} requires the ${capability} capability, which only untrusted plugins have`
     case 'unavailable': return `${plugin} requires ${capability}, which this SHADE does not offer yet`
-    case 'run-by-hand': return `${plugin} requires ${capability}, which this SHADE does not offer yet: run its container by hand`
     case 'not-set-up': return `${plugin} requires the ${capability} capability, which needs setting up first: switch user accounts on`
   }
 }

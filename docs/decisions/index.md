@@ -38,13 +38,13 @@ with "(to be built)" or "(when a client asks)".
 
 | Record | Title | Built |
 | --- | --- | --- |
-| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Built, except side containers |
+| [0001](0001-what-shade-is.md) | What SHADE is, and how it is described | Built |
 
 ### Instances and their data
 
 | Record | Title | Built |
 | --- | --- | --- |
-| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Built, except side containers, update waves, read replicas, parts of graceful shutdown; several instances when a client asks |
+| [0002](0002-an-instance-anywhere-docker-runs.md) | An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run | Built, except update waves, read replicas, parts of graceful shutdown; several instances when a client asks |
 | [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) | Postgres holds every record, Redis only work in flight: the queue, backups and exports | Built, except importing an export or from WordPress |
 
 ### The code and the API
@@ -75,7 +75,7 @@ with "(to be built)" or "(when a client asks)".
 | Record | Title | Built |
 | --- | --- | --- |
 | [0007](0007-trusted-and-untrusted-plugins.md) | Plugins are trusted or untrusted | Built |
-| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except side containers and untrusted plugins' schedules |
+| [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except untrusted plugins' schedules |
 | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except one dashboard module |
 | [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
 
@@ -103,10 +103,9 @@ Decided, and waiting for what each names:
   website plugin's package ([0013](0013-website-editing-is-an-official-plugin.md) point 20) and the scans and release gates of security testing
   ([0019](0019-errors-alerts-and-security-testing.md) points 9 and 10).
 - **Batch by batch, before new core work**: what belongs in core ([0049](0049-what-belongs-in-core.md) points 7 to 9);
-  its batches also amend the records it names (side containers dropped, forms out of core, `live` renamed).
+  its batches also amend the records it names (forms out of core; side containers dropped and `live` renamed, both done).
 - **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).
-- **With its first user**: side containers ([0002](0002-an-instance-anywhere-docker-runs.md) point 9, [0008](0008-one-capabilities-declaration.md) point 1),
-  schedules for untrusted plugins ([0008](0008-one-capabilities-declaration.md) point 11), the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9),
+- **With its first user**: schedules for untrusted plugins ([0008](0008-one-capabilities-declaration.md) point 11), the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9),
   the Fastly and Netlify purge drivers ([0017](0017-frontends-and-the-rendering-core.md) point 11), a plugin's user profile table and default roles
   ([0011](0011-visitors-routes-and-groups.md) points 6 and 11), the islands' sockets ([0011](0011-visitors-routes-and-groups.md) point 21.6).
 - **When a client asks**: importing an export and importing from WordPress ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 11.7 to

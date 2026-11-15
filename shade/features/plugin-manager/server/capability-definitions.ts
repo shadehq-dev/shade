@@ -5,8 +5,7 @@ import {
   ConnectionsParamsSchema,
   NetworkParamsSchema,
   NoCapabilityParams,
-  ProcessCapabilityParamsSchema,
-  SideContainerParamsSchema
+  ProcessCapabilityParamsSchema
 } from '../shared/capabilities.ts'
 
 /*
@@ -15,19 +14,12 @@ import {
  * admin (`allowedSources`, `sharedCollections`, `teamRoles`, `adminPlaces`) and the sandbox's (`adminPages`). The others
  * register with the feature that gives them: `users` (users), `personalData` (privacy), `forms` (forms), `content`
  * and `rebuild` (publishing), `email` (email), `payments` (payments), `kv` (kv), `cache` (cache), `files` (files), `webhooks` (webhooks),
- * `live` (live), `notify` (notify) and `queue` (queue).
- *
- * Capabilities that are decided but not built yet (`sideContainer`) are known, with their parameters, so a declaration that asks for one is refused or skipped in plain
- * words ("this SHADE does not offer it yet") rather than as unknown. Each provider's own definition replaces its entry
- * here when it is built (`registerCapability` replaces on re-register), as `kv`'s did: it registers from
- * `features/kv/server/manifest.ts`, for both kinds of plugin.
+ * `realtime` (realtime), `notify` (notify) and `queue` (queue).
  */
 
 type NoParams = z.infer<typeof NoCapabilityParams>
 
 const always = () => true
-/** Not built yet: required → refused, optional → skipped (`unavailable`). */
-const notYet = () => false
 
 /** Hosts and settings as lines: a new host or setting is a new line, so it asks again. */
 const hostLines = (params: { hosts?: readonly string[], fromSettings?: readonly string[] }) => [
@@ -110,20 +102,6 @@ registerCapability<ConnectionsParams>({
   words: () => ['at most 8 open at once, 1 MB per message, closed after 2 minutes without data'],
   canBeOptional: true,
   available: always
-})
-
-type SideContainerParams = z.infer<typeof SideContainerParamsSchema>
-registerCapability<SideContainerParams>({
-  name: 'sideContainer',
-  allowedFor: 'trusted',
-  params: SideContainerParamsSchema,
-  lines: linesWith('sideContainer', params => Object.entries(params.containers).map(([name, container]) => `${name}: ${container.image}`)),
-  canBeOptional: true,
-  available: notYet,
-  wider: (prev, next) => Object.entries(next.containers).flatMap(([name, container]) => {
-    const before = prev.containers[name]
-    return before ? [...grewBy(`${name} memoryMb`, before.memoryMb, container.memoryMb, 0), ...grewBy(`${name} cpus`, before.cpus, container.cpus, 0)] : []
-  })
 })
 
 // The entries carried from the manifest's parts (decision 0008 point 1, second table): lines only, never optional.

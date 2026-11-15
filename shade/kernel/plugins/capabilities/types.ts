@@ -64,15 +64,6 @@ export interface QueueParams {
   timeoutMs?: number
 }
 
-/** A side container's parameters (the `sideContainer` entry, decision 0002 point 9). */
-export interface SideContainerParams {
-  /** Pinned by digest: `image@sha256:…`. */
-  image: string
-  memoryMb: number
-  cpus: number
-  ports?: number[]
-}
-
 /**
  * The manifest's `capabilities` (decision 0008 point 1), and a sandbox package's. Strict: a capability or parameter this
  * SHADE doesn't know is refused, never ignored.
@@ -129,7 +120,6 @@ export interface PluginCapabilities {
   teamRoles?: CapabilityEntry
   /** Information only: asks nothing again. */
   adminPlaces?: CapabilityEntry
-  sideContainer?: CapabilityEntry & { containers: Record<string, SideContainerParams> }
   /** The client's services it calls through the host (`callService`, decision 0002 point 14), by name. Trusted plugins only. */
   services?: CapabilityEntry & { names: string[] }
   /** Untrusted plugins only: admin pages described with fields. */
@@ -143,7 +133,7 @@ export type CapabilityName = keyof PluginCapabilities
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'connections', 'files', 'webhooks', 'events', 'realtime', 'notify', 'email', 'payments',
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'teamRoles', 'adminPlaces',
-  'sideContainer', 'services', 'adminPages'
+  'services', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 
 /**
@@ -179,15 +169,8 @@ export interface ResolvedCapability {
 /** What `shade-plugin build` writes into a server package, and a sandbox package carries: covered by signature or hash. */
 export type ResolvedCapabilities = Partial<Record<CapabilityName, ResolvedCapability>>
 
-/**
- * The orchestrator a side container would run on (`SHADE_ORCHESTRATOR`, to be built): `none`, or the name of an
- * adapter (`apps/api/src/orchestrators/`), which core never lists (review kernel 19).
- */
-export type CapabilityOrchestrator = 'none' | (string & {})
-
 /** What this instance offers, for `CapabilityDefinition.available` and `validateCapabilities`. */
 export interface CapabilityEnvironment {
-  orchestrator: CapabilityOrchestrator
   /**
    * Whether user accounts are on (provider settings, plugin platform design §3.4): the `users` capability is set
    * up only then. Unknown (left out) where nothing is read from the instance: at load and when a package is checked.
@@ -243,4 +226,4 @@ export interface CapabilityValidation {
 }
 
 /** Why a capability is refused or skipped, for `capabilityRefusal`'s wording. */
-export type CapabilityRefusalReason = 'trusted-only' | 'untrusted-only' | 'unavailable' | 'run-by-hand' | 'not-set-up'
+export type CapabilityRefusalReason = 'trusted-only' | 'untrusted-only' | 'unavailable' | 'not-set-up'

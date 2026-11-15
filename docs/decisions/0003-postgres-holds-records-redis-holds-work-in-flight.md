@@ -226,7 +226,7 @@ redirects checked, 10 seconds, 5 MB).
 9. **Backups with a tested restore.** A core feature, `shade/features/backups` (its `README.md` says where the code
    is), with the Node parts (`pg_dump`, `tar`, the settings, the migrations read from the journal) in
    `apps/api/src/bootstrap/backups.ts`; the engine reads no environment and starts no process. A backup holds SHADE's
-   own data: the database and the local media. A side container, and a client's service run by shade-services, keeps
+   own data: the database and the local media. A client's service run by shade-services keeps
    its data in volumes of its own, which the operator's volume backups cover; the built-in backup does not copy them.
    What a service keeps of personal data is covered by the erasures an admin does again after a restore (the erase asks
    the services first, [0002](0002-an-instance-anywhere-docker-runs.md) point 14.8).
@@ -642,7 +642,7 @@ redirects checked, 10 seconds, 5 MB).
   versioning keeps them.
 - **Debian's own `postgresql-client`** (point 9): on bookworm it is version 15, and `pg_dump` refuses a server of a newer
   version, so the image takes PostgreSQL's own repository.
-- **Copying a side container's volumes into the backup** (point 9): they are the operator's volume backups' to cover.
+- **Copying a client service's volumes into the backup** (point 9): they are the operator's volume backups' to cover.
 - **A short-lived signed link straight to the bucket** (point 10). Less load on the API, but the link carries the
   bucket's signature, ends up in the browser's history and in proxies' logs, needs the bucket to be reachable from the
   client's network, and cannot check the parts' hashes on the way.
@@ -778,8 +778,6 @@ redirects checked, 10 seconds, 5 MB).
   prefixes, with its own record.
 - A client needs less than a day of possible loss: then point-in-time recovery.
 - A database grows past what a nightly dump does in an hour.
-- The first side container adapter (`compose` or `coolify`) is built: a backup may list its volumes in the manifest, not
-  their contents.
 - Moving between hosts needs more than a restore: then the import of an export (point 11.7).
 - The survey of clients' WordPress sites is done: points 11.8 to 11.11 are rewritten around it before Part 2 is built.
 - A site's REST API is switched off: the WXR file, once an XML parser is approved.

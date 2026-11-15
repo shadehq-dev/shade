@@ -41,7 +41,7 @@ export const ProcessParamsSchema = z.strictObject({
 /** A declaration's shape, with an earlier capability name read as the current one (`CAPABILITY_ALIASES`): a signed sandbox package keeps working. */
 export const PluginCapabilitiesShape = z.preprocess(withCapabilityAliases, z.partialRecord(CapabilityNameSchema, z.looseObject({ need: CapabilityNeedSchema.optional() })))
 
-/** A short name of the plugin's own: a queue, a process, a stream, a side container. */
+/** A short name of the plugin's own: a queue, a process, a stream. */
 const ShortName = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').max(40)
 /** A setting of the plugin's own, by its name. */
 const SettingName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/, 'Use the setting\'s name')
@@ -77,16 +77,6 @@ export { FilesParamsSchema } from '../../files/shared/index.ts'
 export { NotifyParamsSchema } from '../../notify/shared/index.ts'
 export { QueueParamsSchema } from '../../queue/shared/index.ts'
 export { WebhookEventName, WebhooksParamsSchema } from '../../webhooks/shared/index.ts'
-
-/** `sideContainer` (decision 0002 point 9): each container pinned by digest, with its memory, CPUs and ports. */
-export const SideContainerParamsSchema = z.strictObject({
-  containers: z.record(ShortName, z.strictObject({
-    image: z.string().max(300).regex(/^[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}$/, 'Pin the image by its digest: image@sha256:…'),
-    memoryMb: z.number().int().min(16).max(16_384),
-    cpus: z.number().positive().max(16),
-    ports: z.array(z.number().int().min(1).max(65_535)).max(10).optional()
-  }))
-})
 
 /**
  * What a package carries (`ResolvedCapabilities`): per capability its need, its normalised parameters and its lines.

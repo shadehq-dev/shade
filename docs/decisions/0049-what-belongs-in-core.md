@@ -71,7 +71,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
       facade for embeds. Proof: the browser keeps the choice and the server logs every published banner version; a
       category a plugin marks as needing proof (marketing, advertising) also stores a receipt per choice (a random id,
       no IP address or user agent, fixed retention, in privacy export and erasure). `GivenConsent` stays in core.
-   4. (to be built) **Containers.** `services` (shade-services, [0002](0002-an-instance-anywhere-docker-runs.md) point 14) is the one
+   4. (built 15 November 2026, batch A2) **Containers.** `services` (shade-services, [0002](0002-an-instance-anywhere-docker-runs.md) point 14) is the one
       way to run a container next to SHADE. `sideContainer` is dropped; a plugin that needs a container names the
       service it requires, registered and approved on the usual path.
    5. (to be built) **Streams.** `process` and `connections` stay as primitives for streaming connectors; `connections` merges into
@@ -143,3 +143,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 15 November 2026: CDN purging kept in core (point 3); the new official plugins are public (Dimitri).
 - 15 November 2026: point 9.1 built (batch A1): `live` is `realtime`, the feature switch row and capability states
   moved by migration 0060, the old names read as aliases where packages and trees store them.
+- 15 November 2026: point 9.4 built (batch A2): `sideContainer` dropped from the declaration, its judge, types and
+  locales; 0001, 0002, 0003, 0005, 0007, 0008 and 0010 amended.
