@@ -5,7 +5,7 @@ import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
 import { setUntrustedPlugins, validatePlugin } from '../../../../exports/plugins.ts'
 import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
-import { matchSocket, socketEnvelope, SOCKET_LIMITS, type PluginSocket } from '../../../../features/live/server/sockets.ts'
+import { matchSocket, socketEnvelope, SOCKET_LIMITS, type PluginSocket } from '../../../../features/realtime/server/sockets.ts'
 
 const socket = (over: Partial<PluginSocket> = {}): PluginSocket => ({
   path: '/rooms/:room',
@@ -21,7 +21,7 @@ const plugin = (sockets: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugin
   version: '1.0.0',
   description: 'Test plugin',
   users: { roles: { member: { can: ['chat.read'] } } },
-  sockets: sockets as never,
+  realtime: { sockets: sockets as never },
   ...extra
 })
 
@@ -49,7 +49,7 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
         return (error as Error).message
       }
     }
-    expect(problems('x')).toMatch(/sockets must be a list/)
+    expect(problems('x')).toMatch(/realtime\.sockets must be a list/)
     expect(problems([socket({ auth: 'public' })])).toMatch(/a public socket needs a rate limit/)
     expect(problems([socket({ auth: 'session' as never })])).toMatch(/auth must be 'public', 'user' or \{ user/)
     expect(problems([socket({ auth: { user: 'other.thing' } })])).toMatch(/needs the ability "other.thing", which none of the plugin's user roles gives/)
@@ -70,17 +70,23 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
     expect(problems([socket({ rateLimit: 5 as never })])).toMatch(/rateLimit.windowMs must be a whole number of at least 1000/)
   })
 
-  it('shows each socket on the consent under live, and the user ones under users too', () => {
+  it('refuses a realtime part that is not { sockets }', () => {
+    expect(() => validatePlugin(plugin(undefined, { realtime: [] as never }))).toThrow(/realtime must be \{ sockets \}/)
+    expect(() => validatePlugin(plugin(undefined, { realtime: { sockets: [], updates: true } as never }))).toThrow(/realtime: "updates" is not sockets/)
+    expect(() => validatePlugin(plugin(undefined, { realtime: {} }))).not.toThrow()
+  })
+
+  it('shows each socket on the consent under realtime, apart from route updates, and the user ones under users too', () => {
     const lines = derivedCapabilities(plugin([socket(), socket({ path: '/gate', auth: { user: 'chat.read' } })]))
-    expect(lines.live?.lines).toEqual(['socket /gate (user: chat.read)', 'socket /rooms/:room (user)'])
+    expect(lines.realtime?.lines).toEqual(['socket /gate (user: chat.read)', 'socket /rooms/:room (user)'])
     expect(lines.users?.lines).toEqual(expect.arrayContaining(['socket /gate (chat.read)', 'socket /rooms/:room']))
   })
 
   it('refuses an untrusted plugin that has sockets, at load and in a sandbox package', () => {
     expect(() => setUntrustedPlugins([plugin([socket()], { users: undefined })])).toThrow(/may only have/)
-    const file = { format: 1, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { live: {} }, routes: [], code: 'export default {}' }
+    const file = { format: 1, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { realtime: {} }, routes: [], code: 'export default {}' }
     expect(SandboxPackageFile.safeParse(file).success).toBe(true)
-    expect(SandboxPackageFile.safeParse({ ...file, sockets: [] }).success).toBe(false)
+    expect(SandboxPackageFile.safeParse({ ...file, realtime: { sockets: [] } }).success).toBe(false)
   })
 
   it('writes a message as JSON of at most 64 KB with a type', () => {

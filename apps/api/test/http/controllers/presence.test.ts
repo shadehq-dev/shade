@@ -121,8 +121,8 @@ describe.skipIf(!TEST_DATABASE_URL)('who else has an entry open, over the API', 
     expect((await beat(one, 'bram')).status).toBe(204)
   })
 
-  it('is not there while an admin has the live feature switched off', async () => {
-    setFeatureSwitch(['live'])
+  it('is not there while an admin has the realtime feature switched off', async () => {
+    setFeatureSwitch(['realtime'])
     expect((await beat(one, 'anna')).status).toBe(404)
     expect((await send(one, path(), { headers: as('anna') })).status).toBe(404)
   })

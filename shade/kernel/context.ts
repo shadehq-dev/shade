@@ -212,7 +212,7 @@ export async function inTransaction<C extends ServiceContext, T>(ctx: C, work: (
 /**
  * Runs `step` once the change on `ctx` is kept: after the commit of the `inTransaction` that `ctx.db` belongs to (none
  * when it rolls back), or at once when `ctx` is on no transaction. For telling others about a change (waking the queue,
- * live updates to pages), never for the change itself. Refused on a transaction opened by hand
+ * realtime updates to pages), never for the change itself. Refused on a transaction opened by hand
  * (`ctx.db.transaction(…)`): SHADE only knows when the transactions it runs commit, so open it with `inTransaction`.
  */
 export async function afterCommit(ctx: ServiceContext, step: () => void | Promise<void>): Promise<void> {

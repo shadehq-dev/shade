@@ -295,7 +295,7 @@ What changed from the old records:
       browser finds invalid isn't sent (`refused`). With `idempotent` (not on GET) the runtime sends an
       `Idempotency-Key` it keeps for that action until a call of it is done, so trying again never orders twice. With
       `repeat` (GET only, `{ every, while }`, every 2 to 60 seconds) a call that went well is made again while the
-      condition holds, for at most `MAX_REPEAT_MS` (two minutes) from the first; with `live` too, also as soon as SHADE
+      condition holds, for at most `MAX_REPEAT_MS` (two minutes) from the first; with `realtime` too (`live` in trees stored before [0049](0049-what-belongs-in-core.md) point 9.1, read as it), also as soon as SHADE
       says the answer changed ([0010](0010-services-shade-gives-plugins.md));
     - `playInteraction` (an `action` interaction of the entry's own, point 9, [0015](0015-styles-and-interactions.md));
     - `copyText`: what an expression gives, on the visitor's clipboard, `copied` or `failed` in an

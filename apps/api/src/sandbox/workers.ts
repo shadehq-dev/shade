@@ -71,8 +71,12 @@ export function connect(env) {
     email: {
       toAdmins: (subject, text) => call('email.admins', { subject, text })
     },
+    realtime: {
+      send: topic => call('realtime.send', { topic })
+    },
+    // Its name before decision 0049 point 9.1: sandbox packages built then still call it.
     live: {
-      send: topic => call('live.send', { topic })
+      send: topic => call('realtime.send', { topic })
     },
     notify: {
       toAdmins: (subject, text, options = {}) => call('notify.admins', { subject, text, at: options.at instanceof Date ? options.at.toISOString() : options.at, key: options.key }),

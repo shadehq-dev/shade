@@ -14,3 +14,19 @@ describe('a sandbox package\'s route cache (decision 0010 point 22)', () => {
     expect(cacheIssues({ method: 'GET', path: '/card', auth: 'public', rateLimit, cache: { maxAgeSeconds: 60, private: true } })).not.toEqual([])
   })
 })
+
+describe('a sandbox package built before realtime was named (decision 0049 point 9.1)', () => {
+  const rateLimit = { limit: 60, windowMs: 60_000 }
+  const file = (extra: Record<string, unknown>) => ({ format: 1, name: 'cards', version: '1.0.0', description: 'Cards', code: 'export default {}', ...extra })
+
+  it('reads its capabilities.live and a route\'s live topic as realtime', () => {
+    const parsed = SandboxPackageFile.parse(file({ capabilities: { http: {}, live: { need: 'optional' } }, routes: [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit, live: 'order:{id}' }] }))
+    expect(parsed.capabilities).toEqual({ http: {}, realtime: { need: 'optional' } })
+    expect(parsed.routes).toEqual([{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit, realtime: 'order:{id}' }])
+  })
+
+  it('holds the old topic to the same rules', () => {
+    const parsed = SandboxPackageFile.safeParse(file({ capabilities: { http: {}, live: {} }, routes: [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit, live: 'order:{number}' }] }))
+    expect(parsed.error?.issues.map(issue => issue.message)).toEqual(['{number} is not one of the route\'s :params'])
+  })
+})

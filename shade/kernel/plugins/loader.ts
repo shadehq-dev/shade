@@ -10,7 +10,7 @@ import { runMigrations } from '../db/migrate.ts'
 import { createHookRunner, type HookRunner } from '../hooks.ts'
 import { teamRoleProblems } from './team-roles.ts'
 import { clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
-import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeLiveProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
+import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeRealtimeProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names.ts'
 import { manifestParts } from './manifest-parts.ts'
 import { capabilityProblems, settingsOfCapabilities } from './capabilities/index.ts'
@@ -386,7 +386,7 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     if (route.crossOrigin && auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
     // Answers that know who is calling are never kept by a cache (decision 0010 point 22).
     for (const problem of routeCacheProblems(route, route.cache)) problems.push(`route ${key}: ${problem}`)
-    for (const problem of routeLiveProblems(route, route.live)) problems.push(`route ${key}: ${problem}`)
+    for (const problem of routeRealtimeProblems(route, route.realtime)) problems.push(`route ${key}: ${problem}`)
     if (typeof route.auth === 'object' && route.auth !== null) problems.push(...userAbilityAuthProblems(key, route.auth))
     else if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}, or { user: '<ability>' }`)
     // Anyone on the internet can call a public route: it needs a limit, as an untrusted plugin's does (decision 0011).

@@ -86,11 +86,11 @@ test('refuses to switch off a feature SHADE needs, and keeps the audit of a swit
   expect(refused.status()).toBe(422)
   expect((await page.request.put('/api/settings/features/nothing', { data: { enabled: false } })).status()).toBe(404)
   try {
-    expect((await page.request.put('/api/settings/features/live', { data: { enabled: false } })).ok()).toBe(true)
+    expect((await page.request.put('/api/settings/features/realtime', { data: { enabled: false } })).ok()).toBe(true)
     const audit = await (await page.request.get('/api/audit?action=features.disable')).json() as { items: { action: string, targetId: string }[] }
-    expect(audit.items.some(entry => entry.action === 'features.disable' && entry.targetId === 'live')).toBe(true)
+    expect(audit.items.some(entry => entry.action === 'features.disable' && entry.targetId === 'realtime')).toBe(true)
   } finally {
-    await page.request.put('/api/settings/features/live', { data: { enabled: true } })
+    await page.request.put('/api/settings/features/realtime', { data: { enabled: true } })
   }
 })
 

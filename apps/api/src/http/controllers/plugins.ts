@@ -1,12 +1,12 @@
-import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, liveChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
+import { forPlugin, bindRequestUser, capabilityActive, forbidden, isUserAccountsOn, realtimeChannel, readPluginSettings, notFound, pluginActor, resolveUserSession, unauthorized, userRolesFor, type ServiceContext } from '@shadestack/core/services'
 import { fromElsewhere, siteRule } from '../middleware/origin.ts'
 import { jsonOf, jsonOrNothing, sendsJson } from '../input.ts'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, LIVE_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REALTIME_TOPIC, matchPluginRoute, routeAuthKind, routeUserAbility, abilityRef, USER_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginRouteAuthKind, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type * as z from 'zod'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth.ts'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection.ts'
-import { liveStream, wantsLiveUpdates } from '../live.ts'
+import { realtimeStream, wantsRealtimeUpdates } from '../realtime.ts'
 import { baseContext } from '../context.ts'
 import type { AppEnv } from '../env.ts'
 import { PROXY_SECRET_HEADER } from '../client-ip.ts'
@@ -30,9 +30,9 @@ export type PluginAuth = PluginRouteAuthKind
  * What the answer's cache and security headers are is SHADE's, never the handler's (decision 0010 point 22): the app
  * sets them from the route once the answer is final (`finishPluginAnswer`, http/plugin-answers.ts): a public GET route's
  * declared `cache` on a 200 answer that sets no cookie, `no-store` on everything else, and the SVG policy on an SVG.
- * A live route (decision 0010 point 24) asked for `text/event-stream` runs as any call, then streams its answer's
- * topic's updates instead of the answer (http/live.ts); while its plugin's optional `live` capability is off, or an admin
- * has the live feature switched off (decision 0004 point 20.5), it answers as usual, and the page's repeat asks again instead.
+ * A realtime route (decision 0010 point 24) asked for `text/event-stream` runs as any call, then streams its answer's
+ * topic's updates instead of the answer (http/realtime.ts); while its plugin's optional `realtime` capability is off, or an admin
+ * has the realtime feature switched off (decision 0004 point 20.5), it answers as usual, and the page's repeat asks again instead.
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/user') {
   return async (c: Context<AppEnv>): Promise<Response> => {
@@ -120,17 +120,17 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const run = async () => {
       const result = await route.handler(forPlugin(ctx, match.plugin), request)
       // A Response of the handler's own is copied, so SHADE can set its headers even on one with fixed headers (fetch's);
-      // a page asking a live route for its updates listens instead (an untrusted plugin's routes answer a Response), unless
+      // a page asking a realtime route for its updates listens instead (an untrusted plugin's routes answer a Response), unless
       // that Response is a refusal: it is passed on, with no stream (security review S8).
-      const listening = route.live && wantsLiveUpdates(c) && isFeatureOn('live') && (!(result instanceof Response) || result.ok)
+      const listening = route.realtime && wantsRealtimeUpdates(c) && isFeatureOn('realtime') && (!(result instanceof Response) || result.ok)
       if (result instanceof Response && !listening) return new Response(result.body, result)
       // A route that says what it answers sends only what fits (decision 0014): pages keep the answer as that type.
       const answer = route.answer && !(result instanceof Response) ? checkedAnswer(route.answer, result ?? null, limitName) : result ?? null
-      if (listening && route.live && (declared?.live?.need !== 'optional' || await capabilityActive(c.var.runtime.db, match.plugin, 'live'))) {
-        const topic = route.live(request)
+      if (listening && route.realtime && (declared?.realtime?.need !== 'optional' || await capabilityActive(c.var.runtime.db, match.plugin, 'realtime'))) {
+        const topic = route.realtime(request)
         if (topic !== null && topic !== undefined) {
-          if (typeof topic !== 'string' || !LIVE_TOPIC.test(topic)) throw new Error(`The plugin route ${limitName} gave a live topic that is not 1 to 200 letters, digits and :._-`)
-          return liveStream(c, liveChannel(match.plugin, topic), request.ip ?? 'unknown')
+          if (typeof topic !== 'string' || !REALTIME_TOPIC.test(topic)) throw new Error(`The plugin route ${limitName} gave a realtime topic that is not 1 to 200 letters, digits and :._-`)
+          return realtimeStream(c, realtimeChannel(match.plugin, topic), request.ip ?? 'unknown')
         }
       }
       if (result instanceof Response) return new Response(result.body, result)

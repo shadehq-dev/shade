@@ -42,7 +42,6 @@ export const FEATURE_SPECS = {
   'instance-export': ['instance-export'],
   'kv': ['plugins-untrusted'],
   'limits': ['usage'],
-  'live': ['user-routes', 'presence'],
   'media': ['media', 'trash'],
   'notify': ['user-routes'],
   'paths': ['entries', 'frontends'],
@@ -53,6 +52,7 @@ export const FEATURE_SPECS = {
   'providers': ['email', 'payments', 'settings'],
   'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets'],
   'queue': ['webhooks', 'forms'],
+  'realtime': ['user-routes', 'presence'],
   'retention': ['retention', 'trash'],
   'search': ['search'],
   'services': ['services'],
@@ -74,7 +74,7 @@ export const CONTROLLER_FEATURES = {
 }
 
 /**
- * The API's controllers every spec stands on (signing in, the team, users, the admin's files, icons, live updates, the
+ * The API's controllers every spec stands on (signing in, the team, users, the admin's files, icons, realtime updates, the
  * content API): changed, the full suite runs.
  */
 export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'users']

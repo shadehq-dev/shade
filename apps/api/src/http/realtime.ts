@@ -4,19 +4,19 @@ import { streamSSE } from 'hono/streaming'
 import type { AppEnv } from './env.ts'
 
 /**
- * Live updates' streams (decision 0010 point 24): a page that keeps a live route's answer asks the route's own address
+ * Realtime updates' streams (decision 0010 point 24): a page that keeps a realtime route's answer asks the route's own address
  * for `text/event-stream`; the dispatcher runs the route as for any call (its rate limit, auth and handler), and only
  * then opens the stream on the answer's topic. Each update is a `changed` event that says "ask again", never what
  * changed; so is Redis coming back after it was away (something may have changed meanwhile). A stream ends after
- * `LIVE_STREAM_MS` (the browser opens it again, through the route's checks), is kept open through proxies with a
- * comment every `LIVE_PING_MS`, and one address keeps at most `LIVE_STREAMS_PER_IP` open in this container.
+ * `REALTIME_STREAM_MS` (the browser opens it again, through the route's checks), is kept open through proxies with a
+ * comment every `REALTIME_PING_MS`, and one address keeps at most `REALTIME_STREAMS_PER_IP` open in this container.
  */
 
-export const LIVE_STREAM_MS = 5 * 60_000
-export const LIVE_PING_MS = 25_000
-export const LIVE_STREAMS_PER_IP = 10
+export const REALTIME_STREAM_MS = 5 * 60_000
+export const REALTIME_PING_MS = 25_000
+export const REALTIME_STREAMS_PER_IP = 10
 /** How long the browser waits before it opens a stream that ended or dropped again. */
-const LIVE_RETRY_MS = 5_000
+const REALTIME_RETRY_MS = 5_000
 
 const openStreams = new Map<string, number>()
 /** Ends of the streams open now: each tells its page to reconnect and closes the stream. */
@@ -26,7 +26,7 @@ const endings = new Set<() => void>()
  * Ends every open stream with a `reconnect` event (a stopping container, decision 0002 point 15.3): the page opens a new
  * stream at once, on another container, instead of waiting for this one's 5 minutes to pass.
  */
-export function endLiveStreams(): void {
+export function endRealtimeStreams(): void {
   for (const end of [...endings]) end()
 }
 
@@ -37,10 +37,10 @@ export function openStreamEndings(): number {
 
 /**
  * Waits for a stream's end: its time is up (`ms`), the page went away (`onAbort`), or the container stops
- * (`endLiveStreams`, which first tells the page to reconnect through `sayReconnect`). Whichever comes first, its
+ * (`endRealtimeStreams`, which first tells the page to reconnect through `sayReconnect`). Whichever comes first, its
  * ending is forgotten, so a stream that ran its full time keeps nothing alive.
  */
-export async function streamLifetime(onAbort: (listener: () => void) => void, sayReconnect: () => Promise<unknown>, ms = LIVE_STREAM_MS): Promise<void> {
+export async function streamLifetime(onAbort: (listener: () => void) => void, sayReconnect: () => Promise<unknown>, ms = REALTIME_STREAM_MS): Promise<void> {
   let end = () => {}
   try {
     await new Promise<void>((resolve) => {
@@ -69,30 +69,30 @@ function release(ip: string): void {
   else openStreams.delete(ip)
 }
 
-/** Whether this call asks for the route's live updates rather than its answer (the browser's `EventSource`). */
-export function wantsLiveUpdates(c: Context<AppEnv>): boolean {
+/** Whether this call asks for the route's realtime updates rather than its answer (the browser's `EventSource`). */
+export function wantsRealtimeUpdates(c: Context<AppEnv>): boolean {
   return c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/event-stream')
 }
 
 /** The stream of a topic's updates, for an address that may read the route's answer. */
-export async function liveStream(c: Context<AppEnv>, channel: ShadeChannel, ip: string): Promise<Response> {
+export async function realtimeStream(c: Context<AppEnv>, channel: ShadeChannel, ip: string): Promise<Response> {
   // The slot is taken before anything is awaited, so opens that come together are counted together.
   const open = openStreams.get(ip) ?? 0
-  if (open >= LIVE_STREAMS_PER_IP) throw new ShadeError('RATE_LIMITED', 'Too many live updates open from this address')
+  if (open >= REALTIME_STREAMS_PER_IP) throw new ShadeError('RATE_LIMITED', 'Too many realtime updates open from this address')
   openStreams.set(ip, open + 1)
   const { messages } = c.var.runtime.redis.ports
   let changed: () => void = () => {}
   // Subscribed before the stream answers: a Redis that is away answers 503, and the page's repeat asks instead.
   const unsubscribe = await messages.subscribe(channel, () => changed(), () => changed()).catch(() => {
     release(ip)
-    throw serviceUnavailable({ key: 'api.errors.liveUnavailable' }, 'Live updates are not available just now')
+    throw serviceUnavailable({ key: 'api.errors.realtimeUnavailable' }, 'Realtime updates are not available just now')
   })
   c.header('X-Accel-Buffering', 'no')
   return streamSSE(c, async (stream) => {
-    const pings = setInterval(() => void stream.write(': ping\n\n').catch(() => {}), LIVE_PING_MS)
+    const pings = setInterval(() => void stream.write(': ping\n\n').catch(() => {}), REALTIME_PING_MS)
     try {
       changed = () => void stream.writeSSE({ event: 'changed', data: '{}' }).catch(() => {})
-      await stream.writeSSE({ event: 'ready', data: '{}', retry: LIVE_RETRY_MS })
+      await stream.writeSSE({ event: 'ready', data: '{}', retry: REALTIME_RETRY_MS })
       await streamLifetime(listener => stream.onAbort(listener), () => stream.writeSSE({ event: 'reconnect', data: '{}', retry: 500 }))
     } finally {
       clearInterval(pings)

@@ -29,7 +29,7 @@ function setup(options: { work?: () => Promise<void>, graceMs?: number, closeRun
   const shutdown = createShutdown({
     lifecycle,
     server,
-    endLiveStreams: () => void order.push('live streams ended'),
+    endRealtimeStreams: () => void order.push('realtime streams ended'),
     stopRoleWork: options.work ?? (async () => void order.push('work stopped')),
     closeRuntime: options.closeRuntime ?? (async () => void order.push('runtime closed')),
     graceMs: options.graceMs ?? 30_000,
@@ -57,11 +57,11 @@ describe('createShutdown', () => {
     expect(server.idleClosed).toBe(1)
     await vi.advanceTimersByTimeAsync(5000)
     // A request is still running: the runtime (and its database pool) stays open and the process does not exit.
-    expect(order).toEqual(['live streams ended', 'work stopped'])
+    expect(order).toEqual(['realtime streams ended', 'work stopped'])
     expect(exits).toEqual([])
     server.finish()
     await vi.advanceTimersByTimeAsync(0)
-    expect(order).toEqual(['live streams ended', 'work stopped', 'runtime closed'])
+    expect(order).toEqual(['realtime streams ended', 'work stopped', 'runtime closed'])
     expect(exits).toEqual([0])
   })
 

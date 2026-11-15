@@ -224,8 +224,8 @@ export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWeb
 export { approveService, callService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, serviceLogs, serviceMetrics, servicePasskeyOptions, startService, stopService, NEEDS_SECOND_FACTOR_FOR_SERVICE, SERVICE_APPROVAL_ATTEMPTS, type ServiceIdentity } from '../features/services/server/index.ts'
 // The host of the client's services (decision 0002 point 14): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
 export { ServiceHostError, type HostedService, type HostedServiceStatus, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '../kernel/ports.ts'
-// Live updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
-export { liveChannel, matchSocket, sendLiveUpdate, sendSocketMessage, socketChannel, socketEnvelope, SOCKET_CLOSE, SOCKET_LIMITS, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/live/server/index.ts'
+// Realtime updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
+export { matchSocket, realtimeChannel, sendRealtimeMessage, sendRealtimeUpdate, socketChannel, socketEnvelope, socketsOf, SOCKET_CLOSE, SOCKET_LIMITS, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/index.ts'
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer.ts'
 export * from '../features/retention/server/retention.ts'
 export * from '../features/dashboard/server/dashboard.ts'

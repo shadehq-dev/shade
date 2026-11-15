@@ -1,6 +1,6 @@
 import { baseContext } from '../context.ts'
 import { bindRequestUser, capabilityActive, forbidden, notFound, pluginActor, serviceUnavailable, matchSocket, rateLimited, SOCKET_LIMITS, userRolesFor, forPlugin, type PluginSocket, type SocketRequest } from '@shadestack/core/services'
-import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, LIVE_TOPIC, routeAuthKind, USER_ROUTE_IP_LIMIT, type PluginUser } from '@shadestack/core/plugins'
+import { DEFAULT_USER_RATE_LIMIT, installedPlugins, isFeatureOn, isPluginOn, REALTIME_TOPIC, routeAuthKind, USER_ROUTE_IP_LIMIT, type PluginUser } from '@shadestack/core/plugins'
 import type { Context } from 'hono'
 import type { AppEnv } from '../env.ts'
 import { PROXY_SECRET_HEADER } from '../client-ip.ts'
@@ -72,17 +72,17 @@ async function fromOurFrontend(c: Context<AppEnv>): Promise<boolean> {
 export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Promise<Response> {
   const { runtime } = c.var
   c.set('pluginAnswer', { auth: null, method: null })
-  if (runtime.lifecycle.stopping) throw serviceUnavailable({ key: 'api.errors.liveUnavailable' }, 'Two-way connections are not available just now')
+  if (runtime.lifecycle.stopping) throw serviceUnavailable({ key: 'api.errors.realtimeUnavailable' }, 'Two-way connections are not available just now')
   const name = c.req.param('name') ?? ''
   const unknown = () => notFound({ key: 'api.errors.unknownPluginRoute' }, 'Unknown plugin route')
   const plugin = installedPlugins().find(candidate => candidate.name === name)
   const match = plugin ? matchSocket(plugin, c.req.path.slice(`${mountPrefix}/${name}`.length) || '/') : null
-  if (!plugin || !match || !isPluginOn(name) || !isFeatureOn('live')) throw unknown()
+  if (!plugin || !match || !isPluginOn(name) || !isFeatureOn('realtime')) throw unknown()
   const { socket, params } = match
   const auth = routeAuthKind(socket)
-  // Sockets are the live capability, user ones the users capability too: while an optional one is skipped, not there.
+  // Sockets are the realtime capability, user ones the users capability too: while an optional one is skipped, not there.
   const declared = plugin.capabilities
-  if (declared?.live?.need === 'optional' && !await capabilityActive(runtime.db, name, 'live')) throw unknown()
+  if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, name, 'realtime')) throw unknown()
   if (auth === 'user' && declared?.users?.need === 'optional' && !await capabilityActive(runtime.db, name, 'users')) throw unknown()
   c.set('pluginAnswer', { auth, method: 'GET', plugin: name })
 
@@ -114,7 +114,7 @@ export async function socketUpgrade(c: Context<AppEnv>, mountPrefix: string): Pr
   }
   if (user) request.user = user
   const topics = [...await socket.topics(forPlugin(ctx, name), request)]
-  if (topics.length > SOCKET_LIMITS.topics || new Set(topics).size !== topics.length || topics.some(topic => typeof topic !== 'string' || !LIVE_TOPIC.test(topic))) {
+  if (topics.length > SOCKET_LIMITS.topics || new Set(topics).size !== topics.length || topics.some(topic => typeof topic !== 'string' || !REALTIME_TOPIC.test(topic))) {
     throw new Error(`The plugin socket ${limitName} gave topics that are not at most ${SOCKET_LIMITS.topics} different ones of 1 to 200 letters, digits and :._-`)
   }
 

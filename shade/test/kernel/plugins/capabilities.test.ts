@@ -15,6 +15,14 @@ const optional = (params: Record<string, unknown> = {}, lines: string[] = []) =>
 const presence = { processes: { presence: { mode: 'singleton' } } }
 const plugin = (extra: Partial<ShadePlugin> = {}): ShadePlugin => ({ name: 'readme-cards', version: '1.0.0', description: 'Test', ...extra })
 
+describe('a declaration written before realtime was named (decision 0049 point 9.1)', () => {
+  it('reads capabilities.live as realtime, and refuses one that names both', () => {
+    expect(capabilityDeclarationProblems({ live: {} })).toEqual([])
+    expect(resolveCapabilities(plugin(), { live: { need: 'optional' } })).toEqual({ realtime: optional() })
+    expect(capabilityDeclarationProblems({ live: {}, realtime: {} })).toEqual(['capabilities.live is not a capability this SHADE knows'])
+  })
+})
+
 describe('validateCapabilities: trust, optional and skipped (decision 0008)', () => {
   it('refuses a required capability its trust does not allow, in one sentence: readme-cards requires the process capability, which needs a trusted plugin', () => {
     expect(validateCapabilities({ process: required(presence, ['presence']) }, 'untrusted', { orchestrator: 'none' }, 'readme-cards')).toEqual({
@@ -100,7 +108,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     }
   })
 
-  it('refuses schedule, process, queue, files, webhooks, payments, users, rebuild and forms in a sandbox package, and allows live and notify (decision 0008 point 12)', () => {
+  it('refuses schedule, process, queue, files, webhooks, payments, users, rebuild and forms in a sandbox package, and allows realtime and notify (decision 0008 point 12)', () => {
     const data = { purpose: 'labels.cache', personal: 'none' }
     const params: Partial<Record<CapabilityName, Record<string, unknown>>> = {
       process: presence,
@@ -112,7 +120,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     for (const name of ['schedule', 'process', 'queue', 'files', 'webhooks', 'payments', 'users', 'rebuild', 'forms'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused, name).toEqual([`readme-cards requires the ${name} capability, which needs a trusted plugin`])
     }
-    for (const name of ['live', 'notify'] as const) {
+    for (const name of ['realtime', 'notify'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted').active, name).toEqual([name])
     }
     // So are the entries carried from the trusted plugins' manifest parts.

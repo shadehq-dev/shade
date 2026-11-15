@@ -246,8 +246,8 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
 
   // Who else has an entry open (decision 0010 point 24): team members' sessions only, never a token, read without
-  // extending them (an open editor sends these by itself); part of the live feature, so not found while it is off.
-  routes(app, { prefix: '/api/collections/:slug/:id/presence', middleware: [featureOn('live'), limit, browser, withSession({ background: true })] })
+  // extending them (an open editor sends these by itself); part of the realtime feature, so not found while it is off.
+  routes(app, { prefix: '/api/collections/:slug/:id/presence', middleware: [featureOn('realtime'), limit, browser, withSession({ background: true })] })
     .get('', presence.show)
     .post('', presence.heartbeatLimit, presence.heartbeat)
     .delete('', presence.leave)

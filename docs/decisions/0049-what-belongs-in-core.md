@@ -54,7 +54,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
    (editor slots, entry-list columns and filters, a save hook with the previous data, `publishMany` in one transaction,
    events for a finished build and a deleted media file), each built as a general door in its own change.
 9. **The primitives, decided (Dimitri, 15 November 2026).**
-   1. (to be built) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
+   1. (built 15 November 2026, batch A1) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
       sockets, kept apart on the consent screen. Stored names keep the old one or get an alias (the feature switch
       row, past audit rows, signed packages' `capabilities.live`, `repeat.live` in stored trees).
    2. (to be built) **Upgrades.** A `kernel/upgrades` part owns the policy, state and order of an upgrade: one `pendingMigrations()`
@@ -139,3 +139,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 15 November 2026: rewritten after the second review and Dimitri's answers (four parts of core, the primitive test,
   realtime, upgrades, consent, services, payments' safety parts, forms out of core).
 - 15 November 2026: accepted by Dimitri.
+- 15 November 2026: point 9.1 built (batch A1): `live` is `realtime`, the feature switch row and capability states
+  moved by migration 0060, the old names read as aliases where packages and trees store them.

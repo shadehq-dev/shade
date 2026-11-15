@@ -11,8 +11,8 @@ export interface StoppableServer {
 export interface ShutdownParts {
   lifecycle: Lifecycle
   server: StoppableServer
-  /** Ends the open live streams with a reconnect notice (http/live.ts). */
-  endLiveStreams: () => void
+  /** Ends the open realtime streams with a reconnect notice (http/realtime.ts). */
+  endRealtimeStreams: () => void
   /** The role's background work: schedules, processes, queue consumer, the heartbeat (bootstrap/worker.ts). */
   stopRoleWork: () => Promise<void>
   /** Rebuild flush, Redis and the database pool (`runtime.close`). */
@@ -26,7 +26,7 @@ export interface ShutdownParts {
 /**
  * The graceful shutdown every container role shares (decision 0002 point 15.3). The returned function does it once:
  * 1. `/health` turns 503 at once (`lifecycle.stopping`);
- * 2. the server stops taking connections and closes idle ones; requests in flight run on; open live streams end with a
+ * 2. the server stops taking connections and closes idle ones; requests in flight run on; open realtime streams end with a
  *    reconnect notice;
  * 3. the background work stops (in parallel with 2);
  * 4. once both are done, the runtime closes and the process exits 0.
@@ -57,7 +57,7 @@ export function createShutdown(parts: ShutdownParts): (signal: string) => void {
       parts.server.close(error => (error ? reject(error) : resolve()))
     }).then(() => void running.delete('requests in flight'))
     closeIdle()
-    parts.endLiveStreams()
+    parts.endRealtimeStreams()
     const worked = parts.stopRoleWork().then(() => void running.delete('background work'))
     Promise.all([served, worked]).then(() => {
       clearTimeout(sweep)

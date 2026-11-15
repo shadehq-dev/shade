@@ -19,14 +19,14 @@ import '../features/email/server/manifest.ts'
 import '../features/entries/server/manifest.ts'
 // Forwarding errors (decision 0019 point 11.5): errors registers the part a trusted plugin forwards them with.
 import '../features/errors/server/manifest.ts'
-// The capabilities of files, live updates, notify and webhooks (decision 0010 points 20, 21, 24, 25).
+// The capabilities of files, realtime updates, notify and webhooks (decision 0010 points 20, 21, 24, 25).
 import '../features/files/server/manifest.ts'
 import '../features/forms/server/manifest.ts'
 // A plugin's own shape in an instance's export (decision 0003 point 11.4).
 import '../features/instance-export/server/manifest.ts'
 // The kv capability and its privacy entry (decisions 0010, 0018): kv registers the capability it gives.
 import '../features/kv/server/manifest.ts'
-import '../features/live/server/manifest.ts'
+import '../features/realtime/server/manifest.ts'
 import '../features/media/server/manifest.ts'
 import '../features/notify/server/manifest.ts'
 // The text of json fields in search (decision 0005 point 12).

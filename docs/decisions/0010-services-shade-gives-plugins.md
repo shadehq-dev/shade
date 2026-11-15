@@ -18,7 +18,7 @@ them services), and a plugin calls one small interface.
   `provider_settings` (was `service_settings`, then `capability_settings`) and the **provider registry**
   (`features/providers`, was the services registry `features/services`, then the capability registry); the manifest's
   `services` key is gone; `schedule` and the manifest part `schedules` (was `jobs`; "job" now means only a queued job);
-  `process` and `processes` (was "supervised service"); `kv` (was key-value storage), `live` (was live updates),
+  `process` and `processes` (was "supervised service"); `kv` (was key-value storage), `realtime` (was `live`, before that live updates),
   `notify` (was notifications); **calendars** (was `scheduling`; `TimeSlot` was `Slot`); **user accounts** (was visitor
   accounts); **forms intake** (core) and the forms plugin (the builder); `SHADE_API_URL` (was `PUBLIC_URL`); team
   members (was editors). The code was renamed by the naming pull requests ([0004](0004-the-code-and-the-api.md) point
@@ -74,7 +74,7 @@ them services), and a plugin calls one small interface.
    ([0008](0008-one-capabilities-declaration.md)), and the consent shows them. Needing email, payments or user accounts
    is a capability (`email`, `payments`, `users`); the manifest has no `services` key. Which capabilities untrusted
    plugins may have is said per capability below, and is enforced by each definition's `allowedFor`: `queue`,
-   `webhooks`, `files`, `events`, `connections` and `process` are for trusted plugins only; `live` and `notify` are for
+   `webhooks`, `files`, `events`, `connections` and `process` are for trusted plugins only; `realtime` and `notify` are for
    both ([0008](0008-one-capabilities-declaration.md) point 12); cache headers (point 22) are part of a route's `http`
    line and hold for both; health (point 23) is no capability and covers both.
 
@@ -383,22 +383,27 @@ them services), and a plugin calls one small interface.
     - The Plugins page shows both. A plugin unhealthy for 10 minutes raises the `plugin-health` alert of
       [0019](0019-errors-alerts-and-security-testing.md), once per stretch; the plugin's own note is never quoted in it.
     - Health is not a capability ([0008](0008-one-capabilities-declaration.md)): watching a plugin gives it nothing.
-24. **Live updates** (`live`, `features/live`; built 31 October 2026, the shop's Order status page first):
-    server-sent events that tell the pages keeping a route's answer that it changed, so they ask again.
+24. **Realtime updates** (`realtime`, `features/realtime`; built 31 October 2026 as `live`, the shop's Order status page
+    first; renamed 15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.1): the updates channel of the
+    `realtime` capability, server-sent events that tell the pages keeping a route's answer that it changed, so they
+    ask again. Its other channel is a trusted plugin's sockets ([0011](0011-visitors-routes-and-groups.md) point 21).
     - A public or user `GET` route that says what it answers names its answer's topic
-      (`live: request => 'order:<id>'`). A page that keeps the answer (a client island's repeating call with
-      `repeat.live`) asks the route's own address for `text/event-stream`, and the API runs the route as for any call
-      (its rate limit, auth and handler) before it opens the stream, so only whoever may read the answer listens.
-    - The plugin calls `sendLiveUpdate(ctx, topic)` after its change committed; an update says only "ask again" (a
+      (`realtime: request => 'order:<id>'`). A page that keeps the answer (a client island's repeating call with
+      `repeat.realtime`; a stored tree's `repeat.live` is read as it) asks the route's own address for
+      `text/event-stream`, and the API runs the route as for any call (its rate limit, auth and handler) before it
+      opens the stream, so only whoever may read the answer listens.
+    - The plugin calls `sendRealtimeUpdate(ctx, topic)` after its change committed; an update says only "ask again" (a
       `changed` event), never what changed, so the route's own check decides what the page sees. Updates go between
-      containers on the messages port (`live:<plugin>:<topic>`,
+      containers on the messages port (`realtime:<plugin>:<topic>`,
       [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
     - The browser reconnects by itself, and the page still asks every 30 seconds (`every`) in case it missed one; a
       stream ends after five minutes, is pinged every 25 seconds, and one address keeps at most ten open per container.
-    - The `live` capability is the routes with `live`. It is for both kinds of plugin: an untrusted plugin's public
-      `GET` route may say `live: 'order:{id}'` (never cached) and it sends updates through the bridge (`live.send`),
-      rate limited per plugin ([0008](0008-one-capabilities-declaration.md) point 12).
-    - Live updates on team members' screens (built 14 November 2026, the entry editor's "who else has this open"
+    - The `realtime` capability's update lines are the routes with `realtime`, worded apart from its sockets on the
+      consent. It is for both kinds of plugin: an untrusted plugin's public `GET` route may say
+      `realtime: 'order:{id}'` (never cached) and it sends updates through the bridge (`realtime.send`), rate limited
+      per plugin ([0008](0008-one-capabilities-declaration.md) point 12). The feature switch is `realtime`
+      (migration 0060 moved the `live` row); past audit rows keep `live`.
+    - Realtime updates on team members' screens (built 14 November 2026, the entry editor's "who else has this open"
       first): the admin's editor listens to a server-sent stream of its own at the same origin, with the session
       cookie (`/api/collections/<slug>/<id>/presence`), on a team topic between containers (`team:entries:<slug>:<id>`).
       An open, visible editor sends a heartbeat every 10 seconds; the member is kept in Redis for 20 seconds, so a
@@ -778,8 +783,8 @@ them services), and a plugin calls one small interface.
 | A thread task reading SHADE's secrets from its environment, or acting through SHADE's services | The thread gets an empty environment, no database, no context and no Redis | `task-threads.test.ts`: "gives the thread its plugin, task, input and heap limit, and no environment, and gives back what it answers" |
 | A webhook sent to an internal address | Only public addresses, over https, no redirects (`postWebhook`); an address an admin enters is checked again at each try | `shade/test/features/webhooks/server/webhooks.test.ts`: "never sends into the server's own network" |
 | A forged or replayed webhook to a client's system | Each request signed with the address's own secret, over its id, timestamp and body (Standard Webhooks); the secret is sealed and shown once | `shade/test/features/webhooks/server/signing.test.ts`: "signs as the spec's example does", "gives each try its id, its own timestamp and the signature of both with the body"; `webhooks.test.ts`: "gives a new address its secret once, keeps it sealed, and audits changes", "sends a plugin's event with its change to the addresses that take it, signed, once delivered" |
-| An event stream leaking another user's events | Each stream opens only after its route ran for that caller (rate limit, auth, handler); an update carries no data, only "ask again", so what the page sees is the route's answer to that caller | `apps/api/test/http/live.test.ts`: "streams a topic's updates to whoever may read the route, after the route ran, and only that topic's", "opens no stream for a call the route refuses, nor for one a user route doesn't let in" |
-| Open streams used to tie up the API | Each stream counts against its route's rate limit, ends after five minutes, and one address keeps at most ten open per container | `live.test.ts`: "answers as usual while the optional live capability is off, and keeps how many streams one address opens in check" |
+| An event stream leaking another user's events | Each stream opens only after its route ran for that caller (rate limit, auth, handler); an update carries no data, only "ask again", so what the page sees is the route's answer to that caller | `apps/api/test/http/realtime.test.ts`: "streams a topic's updates to whoever may read the route, after the route ran, and only that topic's", "opens no stream for a call the route refuses, nor for one a user route doesn't let in" |
+| Open streams used to tie up the API | Each stream counts against its route's rate limit, ends after five minutes, and one address keeps at most ten open per container | `realtime.test.ts`: "answers as usual while the optional realtime capability is off, and keeps how many streams one address opens in check" |
 | A plugin's private file (an invoice) reached by someone who should not see it | Kept in Postgres, never served by SHADE; a plugin reaches only its own files, from the context SHADE gave its code, and serves them through its own routes after its own check | `shade/test/features/files/server/files.test.ts`: "keeps a plugin's files, replaces one by its key, lists them by prefix, and gives each plugin only its own", "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total"; `shade-plugin-commerce` `test/server/invoices.test.ts`: "makes an invoice when an order is paid, numbered without gaps, …" (the download needs `commerce.orders.read`) |
 | A plugin filling the database with files | At most 25 MB a file and the declared `maxBytes` together, checked under a lock per plugin so writes at the same moment can't pass it | `files.test.ts`: "refuses a plugin without the capability, core's own contexts, odd keys, and files past the plugin's total" |
 | A reminder sent twice, or after it was called off or its plugin switched off | Each notification is claimed before it is sent, by its job or a test's run; calling it off takes its job back, and a call-off and a plugin that is off are checked when it is due | `shade/test/features/notify/server/notify.test.ts`: "sends at once, or keeps it for its time, moves it by its key, and sends it once when due", "calls one off by its key, plans nothing when its change rolls back, and skips one whose plugin is off when due" |
@@ -903,3 +908,6 @@ them services), and a plugin calls one small interface.
 - 14 November 2026: the plugins' cache, beside kv (point 18; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
   point 3).
 - 14 November 2026: the wording of SHADE's own emails, edited by admins, accepted and built (point 30).
+- 15 November 2026: `live` renamed `realtime`, one capability with two channels (updates, point 24; sockets,
+  [0011](0011-visitors-routes-and-groups.md) point 21); stored names moved by migration 0060 or read as aliases
+  ([0049](0049-what-belongs-in-core.md) point 9.1).

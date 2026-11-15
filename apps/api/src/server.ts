@@ -7,7 +7,7 @@ import { listen } from './bootstrap/listen.ts'
 import { start } from './bootstrap/start.ts'
 import { startUp } from './bootstrap/start-up.ts'
 import { startRoleWork } from './bootstrap/worker.ts'
-import { endLiveStreams } from './http/live.ts'
+import { endRealtimeStreams } from './http/realtime.ts'
 import { attachSockets, endSockets } from './http/sockets.ts'
 import { configureLog, latestRestartRequest, log, metrics, setLimits } from '@shadestack/core/services'
 import { onMaintenanceChange, setMaintenanceForced } from '@shadestack/core/plugins'
@@ -78,9 +78,9 @@ async function main(): Promise<void> {
   const shutdown = createShutdown({
     lifecycle: runtime.lifecycle,
     server,
-    // Open live streams and sockets end so pages reconnect on another container.
-    endLiveStreams: () => {
-      endLiveStreams()
+    // Open realtime streams and sockets end so pages reconnect on another container.
+    endRealtimeStreams: () => {
+      endRealtimeStreams()
       endSockets()
     },
     stopRoleWork: () => stopRoleWork(),
@@ -97,10 +97,10 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
 
-  // Maintenance mode going on ends open live streams and sockets with a `reconnect` (decision 0002 point 16.2); new ones are refused.
+  // Maintenance mode going on ends open realtime streams and sockets with a `reconnect` (decision 0002 point 16.2); new ones are refused.
   onMaintenanceChange((on) => {
     if (!on) return
-    endLiveStreams()
+    endRealtimeStreams()
     endSockets()
   })
 

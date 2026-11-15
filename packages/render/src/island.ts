@@ -18,8 +18,8 @@ import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type Temp
  * - `sendForm` sends a form to SHADE's form builder (`sendForm`, by default `sendToShade`), its outcome in state;
  * - `searchSite` searches the site's index (`search`, by default `searchPagefind`), its results in state;
  * - `callRoute` calls a plugin's public or user route through the caller's `callRoute` (`callUserRoute`, decision 0011),
- *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `live` also listens
- *   to the route's live updates (`listen`) and calls again as soon as one comes;
+ *   keeps its answer in an answer state and says how it went in a text state; a repeating one with `realtime` also listens
+ *   to the route's realtime updates (`listen`) and calls again as soon as one comes;
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island;
  * - `copyText` copies a text (`copy`), `copied` or `failed` in a text state;
  * - `account` runs a step of SHADE's own account routes (`account`, by default `accountStep`): how it went in a text
@@ -44,7 +44,7 @@ export interface IslandOptions {
   /** Waits before a repeating route call (`repeat`). Default: `setTimeout`. */
   schedule?: (run: () => void, ms: number) => void
   /**
-   * Listens to a live route's updates at its address (`repeat.live`, decision 0010 point 24) and calls `changed` for
+   * Listens to a realtime route's updates at its address (`repeat.realtime`, decision 0010 point 24) and calls `changed` for
    * each, and when the connection comes back after it dropped; gives what stops listening. Default:
    * `listenForChanges`, the browser's `EventSource`.
    */
@@ -162,7 +162,7 @@ const loadAccount = (): Promise<typeof import('./account.ts')> =>
 const MAX_REPEAT_MS = 120_000
 
 /**
- * The default for `listen`: the route's live updates as server-sent events (decision 0010 point 24), with the
+ * The default for `listen`: the route's realtime updates as server-sent events (decision 0010 point 24), with the
  * visitor's cookies. Each `changed` event only says "ask again", never what changed: the route's own check decides
  * what the page sees. The browser reconnects by itself; once it is back, something may have changed meanwhile.
  * Without `EventSource` (a server, an old browser) it listens to nothing: the repeat's `every` still asks.
@@ -285,7 +285,7 @@ export interface Island {
   /** Runs the `load` events, once, after the island is in the page. Calling it after `stop` runs the island again. */
   start: (root?: Element) => Promise<void>
   /**
-   * Ends the island's work: clears its waiting route calls, stops listening to live updates and to the page's other
+   * Ends the island's work: clears its waiting route calls, stops listening to realtime updates and to the page's other
    * islands' kept state, and makes what is still running (a route call or a form on its way) and later state changes
    * do nothing. For the framework to call when the island leaves the page (`connectIsland`'s function does).
    */
@@ -344,9 +344,9 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
   // An idempotent call's key, kept per action until a call of it is done; a repeating call's first time.
   const idempotencyKeys = new WeakMap<TemplateAction, string>()
   const repeating = new WeakMap<TemplateAction, number>()
-  // A repeating call's turn: a scheduled call runs only if no live update called it meanwhile.
+  // A repeating call's turn: a scheduled call runs only if no realtime update called it meanwhile.
   const turns = new WeakMap<TemplateAction, number>()
-  // A live repeating call's listener, at the address it listens to.
+  // A realtime repeating call's listener, at the address it listens to.
   const listening = new Map<TemplateAction, { address: string, stop: () => void }>()
   const stopListening = (action: TemplateAction) => {
     listening.get(action)?.stop()
@@ -570,7 +570,7 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
                 }))(() => {
                   if (!gone() && turns.get(action) === turn) void run([action], scope, element)
                 }, action.repeat.every * 1000)
-                if (action.repeat.live) {
+                if (action.repeat.realtime) {
                   // And at once when SHADE says the answer changed; the scheduled call is then skipped.
                   const address = routeAddress(action.plugin, action.route, query)
                   if (listening.get(action)?.address !== address) {

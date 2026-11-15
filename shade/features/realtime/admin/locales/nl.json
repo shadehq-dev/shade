@@ -1,9 +1,9 @@
 {
-  "live": {
+  "realtime": {
     "errors": {
-      "topic": "Een live onderwerp is 1 tot 200 letters, cijfers en :._-",
-      "pluginsOwn": "Live updates horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
-      "notATopic": "Geen live onderwerp",
+      "topic": "Een realtime onderwerp is 1 tot 200 letters, cijfers en :._-",
+      "pluginsOwn": "Realtime updates horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+      "notATopic": "Geen realtime onderwerp",
       "socketType": "Een socketbericht heeft een type van 1 tot 40 letters, cijfers en _.:-, beginnend met een letter",
       "socketData": "Een socketbericht is JSON",
       "socketTooBig": "Een socketbericht is hooguit 64 KB",

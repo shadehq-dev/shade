@@ -54,9 +54,9 @@ describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
 
   it('lists the eight optional features, all on at first', async () => {
     const list = await listFeatures(context())
-    expect(list.map(feature => feature.name).sort()).toEqual(['calendars', 'data', 'files', 'forms', 'live', 'notify', 'payments', 'search', 'webhooks'])
+    expect(list.map(feature => feature.name).sort()).toEqual(['calendars', 'data', 'files', 'forms', 'notify', 'payments', 'realtime', 'search', 'webhooks'])
     expect(list.every(feature => feature.enabled && feature.state === 'on' && feature.pausedAt === null && !feature.pausedReason.length)).toBe(true)
-    expect(optionalFeatures().sort()).toEqual(['calendars', 'data', 'files', 'forms', 'live', 'notify', 'payments', 'search', 'webhooks'])
+    expect(optionalFeatures().sort()).toEqual(['calendars', 'data', 'files', 'forms', 'notify', 'payments', 'realtime', 'search', 'webhooks'])
   })
 
   it('switches a feature off and on, audits both, announces both and keeps its rows', async () => {
@@ -105,8 +105,8 @@ describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
     const visitor = Object.create(context(), { actor: { value: undefined } }) as ServiceContext
     await expect(setFeature(visitor, 'forms', { enabled: false })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(listOffFeatures(visitor)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
-    await setFeature(context(), 'live', { enabled: false })
-    expect(await listOffFeatures(context('editor'))).toEqual(['live'])
+    await setFeature(context(), 'realtime', { enabled: false })
+    expect(await listOffFeatures(context('editor'))).toEqual(['realtime'])
   })
 
   it('reads the switch again from Postgres, as a container does at start, on a message and every 60 seconds', async () => {
@@ -148,8 +148,8 @@ describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
     it('does not pause twice, a feature that is off, or one that is required, and refuses anyone but the system', async () => {
       await pauseFeature(system(), 'forms', reason)
       expect(await pauseFeature(system(), 'forms', reason)).toBe(false)
-      await setFeature(context(), 'live', { enabled: false })
-      expect(await pauseFeature(system(), 'live', reason)).toBe(false)
+      await setFeature(context(), 'realtime', { enabled: false })
+      expect(await pauseFeature(system(), 'realtime', reason)).toBe(false)
       expect(await pauseFeature(system(), 'entries', reason)).toBe(false)
       await expect(pauseFeature(context(), 'payments', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(pauseFeature(context('editor'), 'payments', reason)).rejects.toMatchObject({ code: 'FORBIDDEN' })

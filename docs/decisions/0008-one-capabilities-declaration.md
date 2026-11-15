@@ -84,7 +84,7 @@ reasons (point 12).
    | `files` | private file storage, in Postgres ([0010](0010-services-shade-gives-plugins.md) point 21) | trusted (point 12.3) | `maxBytes`, `data` (what it keeps, its retention) | — |
    | `webhooks` | outgoing signed webhooks with a delivery log ([0010](0010-services-shade-gives-plugins.md) point 20) | trusted (point 12.4) | the events it sends | — |
    | `events` | hear other plugins' events, through `on` ([0010](0010-services-shade-gives-plugins.md) point 27) | trusted | the events it hears (`hears commerce.order.paid`) | — |
-   | `live` | live updates to browsers (server-sent events, [0010](0010-services-shade-gives-plugins.md) point 24); a trusted plugin's two-way connections with visitors (`sockets`, [0011](0011-visitors-routes-and-groups.md) point 21) | both (untrusted: updates of its public `GET` routes, no sockets; point 12.1) | the routes with `live`, the sockets | — |
+   | `realtime` (was `live`, [0049](0049-what-belongs-in-core.md) point 9.1) | two channels, worded apart on the consent since they are trusted differently: updates to browsers (server-sent events, [0010](0010-services-shade-gives-plugins.md) point 24) and a trusted plugin's two-way connections with visitors (the manifest part `realtime: { sockets }`, [0011](0011-visitors-routes-and-groups.md) point 21) | both (untrusted: updates of its public `GET` routes, no sockets; point 12.1) | the routes with `realtime` (`GET /order-status`), each socket (`socket /rooms/:room (user)`) | — |
    | `notify` | notifications, at once or at a set time ([0010](0010-services-shade-gives-plugins.md) point 25) | both (untrusted: to the instance's admins only; point 12.2) | channels (`email`) | — |
    | `email` | send email through the email provider; addresses that bounced or complained are held back ([0010](0010-services-shade-gives-plugins.md) points 7 and 29) | both (untrusted: to the instance's admins only) | — | `email:send` (untrusted); the manifest's `services: ['email']` |
    | `payments` | take payments through the hosted checkout; only its own payments are found, cancelled or refunded | trusted | — | the manifest's `services: ['payments']` |
@@ -292,10 +292,13 @@ reasons (point 12).
       without it are unchanged), the scheduler calling the sandbox, the consent lines and the tests in the threat model.
 12. **More capabilities for untrusted plugins.** Each capability built on 31 October 2026 got a reason for whether an
     untrusted plugin may have it.
-    - 12.1. **`live` opens to untrusted plugins.** A live update says only "ask again" to pages that may already read the
-      route ([0010](0010-services-shade-gives-plugins.md) point 24); it carries no data. A sandbox package's public
-      `GET` route may say `live: 'order:{id}'` (its `:params` as `{name}`, never cached); a page asking it for updates
-      listens, as for a trusted plugin's route. The bridge's `live.send { topic }` tells those pages the topic changed.
+    - 12.1. **`realtime` opens to untrusted plugins** (its updates channel; was `live`). A realtime update says only "ask
+      again" to pages that may already read the route ([0010](0010-services-shade-gives-plugins.md) point 24); it
+      carries no data. A sandbox package's public `GET` route may say `realtime: 'order:{id}'` (its `:params` as
+      `{name}`, never cached); a page asking it for updates listens, as for a trusted plugin's route. The bridge's
+      `realtime.send { topic }` (the `shade` module's `shade.realtime.send`) tells those pages the topic changed. A
+      package built before the rename keeps working: its `capabilities.live` and a route's `live` are read as
+      `realtime`, and `shade.live.send` still sends.
       Sockets stay with trusted plugins: their messages carry data.
     - 12.2. **`notify` opens to untrusted plugins for the instance's admins only**, as emailing the admins already is: a
       message to the admins now or at a set time, never to another address. The bridge's `notify.admins { subject,
@@ -349,9 +352,9 @@ reasons (point 12).
 | A trusted plugin's call reaching the server's own network (cloud metadata, the database, Redis), by an address, a DNS answer or DNS rebinding | Every address a host resolves to must be public, in IPv4 and IPv6, mapped, decimal and octal forms included; the connection goes to the address checked | `network.test.ts`: "refuses internal IPv4 and IPv6 addresses, mapped, decimal and octal forms, and a DNS answer pointing inside"; `shade/test/kernel/outbound.test.ts`: "refuses internal addresses written as IPv4, IPv6, mapped, decimal, octal and hexadecimal", "refuses a host whose DNS answer points inside, even when another of its addresses is public", "resolves once and connects to the address it checked, so DNS rebinding cannot swap it", "knows every address that is not the public internet, in IPv4 and IPv6, mapped forms included" |
 | A setting turned into a way out | Only the origin of a `fromSettings` setting's current value, read at every call; an internal address only for the site runner's `/rebuild` when the plugin asks, never after a redirect | `network.test.ts`: "allows a setting's host at call time, as the admin changes it", "lets only the site runner's /rebuild from a setting be internal, when asked" |
 | An optional capability the admin left off used anyway | SHADE refuses what it gives while it is off, counted for the plugin | `shade/test/features/plugin-manager/server/capabilities.test.ts`: "refuses what a skipped capability gives, with the reason, counted for the plugin", "switches an optional capability on without asking again when nothing widens" |
-| An untrusted plugin calling what it was not given | Every bridge call checked against what the admin approved | `shade/test/features/plugin-manager/server/untrusted.test.ts`: "lets the plugin call only what it was given", "refuses live and notify calls to an untrusted plugin without the capabilities"; `apps/api/test/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
+| An untrusted plugin calling what it was not given | Every bridge call checked against what the admin approved | `shade/test/features/plugin-manager/server/untrusted.test.ts`: "lets the plugin call only what it was given", "refuses realtime and notify calls to an untrusted plugin without the capabilities"; `apps/api/test/sandbox/host.test.ts`: "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
 | An untrusted plugin writing to someone other than the admins (point 12.2) | The bridge's only notify calls address the active admins | `untrusted.test.ts`: "gives an untrusted plugin live updates of its routes, and notifications to the admins only (decision 0028)" |
-| An untrusted plugin's live update carrying data (point 12.1) | An update says only "changed"; the page asks the route again, which checks as always | same test; `apps/api/test/http/live.test.ts`: "streams a route that answers a whole Response, as an untrusted plugin's do, and passes the Response on otherwise (decision 0028)" |
+| An untrusted plugin's realtime update carrying data (point 12.1) | An update says only "changed"; the page asks the route again, which checks as always | same test; `apps/api/test/http/realtime.test.ts`: "streams a route that answers a whole Response, as an untrusted plugin's do, and passes the Response on otherwise (decision 0028)" |
 | An untrusted plugin's schedules running more often or longer than allowed (point 11) | 15 minutes at least, 5 schedules, one run at a time, 10 seconds a run; refused at upload or abandoned | To be built |
 | An untrusted plugin's schedule reaching what the plugin may not (point 11) | It runs in the sandbox with the bridge's checks: only its kv, declared hosts, published content and the admins' email | To be built |
 | An untrusted plugin's schedule running while it, or untrusted plugins, are off (point 11) | Due times skipped while either is off | To be built |
@@ -445,5 +448,8 @@ reasons (point 12).
   `capabilitiesFromAbilities` removed (points 1 and 2).
 - 11 November 2026: `connections` added, and `live` covers a trusted plugin's sockets (point 1).
 - 13 November 2026: 0023 and 0028 folded in (points 11 and 12); statuses and paths checked against the code.
+- 15 November 2026: `live` renamed `realtime`, its two channels worded apart; the manifest part `sockets` became
+  `realtime: { sockets }`; a signed package's `capabilities.live` and a sandbox route's `live` read as `realtime`
+  (points 1 and 12.1; [0049](0049-what-belongs-in-core.md) point 9.1).
 - 14 November 2026: `cache` added, for trusted plugins (point 1; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)
   point 3).
