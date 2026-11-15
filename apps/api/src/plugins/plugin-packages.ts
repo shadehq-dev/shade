@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { describeUnlisted, hasUnlistedCapabilities, unlistedAdminPlaces, unlistedCapabilities } from '@shadestack/core/services'
 import { requiredPlugins, type DevPlugin, type ShadePlugin } from '@shadestack/core/plugins'
 import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } from '@shadestack/core/schema'
-import { deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '@shadestack/plugin-sdk/contract'
+import { deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '@shadestack/plugin-sdk/contract'
 
 /*
  * Server packages at start (decision 0007): each is unpacked into `<root>/<name>@<version>/` (the folder
@@ -87,4 +87,12 @@ function requirementsText(requires: Record<string, string>): string {
  */
 export function pluginDeprecationWarnings(plugins: readonly { plugin: ShadePlugin, pkg?: PluginPackageFile }[], contract: SdkContract = SDK_CONTRACT): string[] {
   return plugins.flatMap(({ plugin, pkg }) => deprecationWarningsOf(plugin, pkg?.files['plugin.mjs'], contract))
+}
+
+/**
+ * The experimental manifest parts the plugins loaded at start set (decision 0009 point 6), one notice per plugin that
+ * sets any. The API logs them: the parts work, but may change in a minor version of SHADE.
+ */
+export function pluginExperimentalNotices(plugins: readonly { plugin: ShadePlugin }[], contract: SdkContract = SDK_CONTRACT): string[] {
+  return plugins.flatMap(({ plugin }) => experimentalNoticeOf(plugin, contract) ?? [])
 }

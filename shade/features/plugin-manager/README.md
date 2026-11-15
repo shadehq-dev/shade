@@ -223,10 +223,12 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `runtime.ts` leaves out what `withRequirementsMet` refuses (reason `requires`). The consent shows them in
   `PluginPackagesPanel.vue` (`plugin-package-requires`, texts under `plugins.packages.consent.requires`).
 - **The SDK's contract** (decision 0009): `shade/plugin-sdk/contract.json` and `contract.ts` (`SDK_CONTRACT`,
-  `contractProblems`, `deprecatedUses`, `deprecationWarningsOf`, `sdkImportsOf`, `changelogOf`), `CHANGELOG.md`
+  `contractProblems`, `deprecatedUses`, `deprecationWarningsOf`, `experimentalPartsOf`, `experimentalNoticeOf`,
+  `sdkImportsOf`, `changelogOf`; an entry's `experimental: true`, decision 0009 point 6), `CHANGELOG.md`
   (`pnpm sdk:changelog`, `tools/changelog.ts`), the names SHADE offers in `tools/contract-names.ts` and
   `tools/exports.ts` (TypeScript). Deprecation warnings: `pluginDeprecationWarnings` in
   `apps/api/src/plugin-packages.ts` (logged at start), `buildWarnings` in `tools/package.ts` (`shade-plugin build`).
+  Experimental parts' notices: `pluginExperimentalNotices` (an `info` line at start) and the build's `onNotice`.
   Publishing: `scripts/release-packages.mjs` (`pnpm release:packages`, a dry run unless `--publish`, to npm's public
   registry (`NPM_REGISTRY`) unless `--registry` names another, `releaseOptions`; `stagePlans` stages each package as
   its folder, the SDK importing core through `@shadestack/core` and `INTERNAL_EXPORT`, and refuses one whose

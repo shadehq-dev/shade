@@ -1,8 +1,9 @@
 # Changelog of the plugin SDK
 
-What each SHADE version added to the plugin SDK's contract, deprecated or removed (decision 0009): the names of
-`@shadestack/plugin-sdk`'s entry points, the manifest's parts and the admin host's imports and components. Written
-from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.
+What each SHADE version added to the plugin SDK's contract, marked experimental, deprecated or removed (decision
+0009): the names of `@shadestack/plugin-sdk`'s entry points, the manifest's parts and the admin host's imports and
+components. An experimental name may change in a minor version. Written from `contract.json` by
+`pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.
 
 ## 0.1.0 (not released yet)
 
@@ -106,6 +107,7 @@ from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file
 - Streams and containers (decision 0049 points 9.4 and 9.5, 15 November 2026), directly, since 0.1.0 is not released (decision 0009): the `connections` capability is now the `streams` option of `network` (`network: { hosts?, fromSettings?, streams: ['wss://stream.example.com', 'https://events.example.com'] }`), with the same address rules and limits, for trusted plugins only; `ctx.connections` is unchanged. `PluginCapabilities` no longer has `connections` or `sideContainer`: a plugin that needs a container next to SHADE names the client service it requires in `services`.
 - Data migrations (decision 0049 point 9.2, 15 November 2026): background data tasks are data migrations, "background tasks" in the admin. The manifest part is `dataMigrations` (same shape: `{ <name>: { version, run, pauseMs? } }`); `dataTasks` still works as its earlier name, deprecated, and SHADE warns about a plugin that uses it; a plugin with both is refused. The types are `PluginDataMigration`, `DataMigrationBatch` and `DataMigrationInput` (were `PluginDataTask`, `DataTaskBatch` and `DataTaskInput`), renamed directly, since 0.1.0 is not released (decision 0009). Stored names stay: the `data_tasks` table, the queue `data-tasks.run` and the ids.
 - Programs (decision 0049, batch A5, 15 November 2026): the client's services are programs, renamed directly, since 0.1.0 is not released (decision 0009). The capability `services` is `programs` (`capabilities: { programs: { names } }`; a signed package's `capabilities.services` is read as `programs`), `callService` is `callProgram` with `ProgramRequest` (was `ServiceRequest`), the context's `ctx.serviceHost` is `ctx.programHost`, and the testing entry's `fakeServiceHost` is `fakeProgramHost` with `FakeProgramHost` and `FakeProgramAnswer` (were `FakeServiceHost`, `FakeServiceAnswer`). A program's token acts as `program:<name>`; the host's settings are `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN`.
+- Experimental manifest parts (decision 0009 point 6; batch Q4 of decision 0049, 15 November 2026): `consent`, `dataMigrations` (and its alias `dataTasks`), `processes`, `searchText`, `on`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments` are marked `experimental` in the contract. They work, but may change in a minor version, from 1.0 too: `shade-plugin build` and the API, when it loads a plugin, print a notice naming the plugin and the experimental parts it uses.
 
 ### Added
 
@@ -119,7 +121,7 @@ from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file
 - @shadestack/plugin-sdk/testing (values): `TEST_DATABASE_URL`, `builtinCollections`, `checkPluginTexts`, `clearCollections`, `createEntry`, `createPreviewTokens`, `createTestDatabase`, `createVault`, `deletePluginBackup`, `deliverMissedPaymentStatuses`, `erasePersonalData`, `exportPluginData`, `fakeProgramHost`, `findPersonalData`, `followPublicPaths`, `getEntry`, `getPluginBackup`, `getPluginImpact`, `getPublicSite`, `getRetention`, `handlePaymentWebhook`, `holdLock`, `indexSearch`, `isPluginOn`, `listAudit`, `listEntries`, `listPayments`, `listPluginBackups`, `listPlugins`, `listPublicEntries`, `loadPlugins`, `log`, `noopHooks`, `outcomeOf`, `pluginContext`, `pluginReader`, `publishEntry`, `purgeExpired`, `readPluginModel`, `refreshPluginSwitch`, `registerCollectionActions`, `registerCollections`, `resetPermissions`, `resolveDataSource`, `runProcessOnce`, `runQueuedJobs`, `sendDueNotifications`, `setCustomRoles`, `setPluginEnabled`, `setPluginSwitch`, `stubPluginNetwork`, `tables`, `testInstance`, `trace`, `turnOffPlugin`, `uninstallPlugin`, `untilWaiting`, `updateEmailSettings`, `updatePaymentSettings`, `updatePluginSettings`, `updateSettings`, `uploadMedia`, `userRouteContext`, `validatePlugin`
 - @shadestack/plugin-sdk/test-database (values): `pluginTestConfig`, `testDatabase`
 - @shadestack/plugin-sdk/contract (types): `ActualNames`, `ContractName`, `DeprecatedUse`, `SdkContract`
-- @shadestack/plugin-sdk/contract (values): `SDK_CONTRACT`, `changelogOf`, `contractProblems`, `deprecatedHostNamesIn`, `deprecatedUses`, `deprecationWarning`, `deprecationWarningsOf`, `earliestRemoval`, `lastRelease`, `releasedContractProblems`, `sdkImportsOf`
+- @shadestack/plugin-sdk/contract (values): `SDK_CONTRACT`, `changelogOf`, `contractProblems`, `deprecatedHostNamesIn`, `deprecatedUses`, `deprecationWarning`, `deprecationWarningsOf`, `earliestRemoval`, `experimentalNoticeOf`, `experimentalPartsOf`, `lastRelease`, `releasedContractProblems`, `sdkImportsOf`
 - manifest (parts): `accepts`, `admin`, `adminFrames`, `allowedSources`, `capabilities`, `collections`, `consent`, `contributes`, `dataMigrations`, `dataSources`, `dataTasks`, `db`, `description`, `errorForwarding`, `export`, `fieldChecks`, `forms`, `guards`, `health`, `hooks`, `jobs`, `mcp`, `mediaUsers`, `name`, `on`, `onDisable`, `onEnable`, `onSecretsRotated`, `onUninstall`, `paths`, `payments`, `permissions`, `personalData`, `processes`, `publishChecks`, `publishPrechecks`, `read`, `realtime`, `rebuild`, `requires`, `retention`, `sandbox`, `saveChecks`, `schedules`, `searchText`, `server`, `settings`, `shade`, `shares`, `threadTasks`, `users`, `uses`, `version`
 - admin host imports (imports): `$fetch`, `apiErrorMessage`, `apiErrorOf`, `apiFormErrors`, `createError`, `definePageMeta`, `formatDate`, `navigateTo`, `phoneLine`, `refDebounced`, `serverMessage`, `slugify`, `timeAgo`, `useApiAction`, `useApiList`, `useAsyncData`, `useCan`, `useColorMode`, `useConfirm`, `useEventListener`, `useFetch`, `useHead`, `useI18n`, `useLabel`, `useLanguages`, `useMedia`, `useNuxtApp`, `useOverlay`, `usePhone`, `usePluginSwitch`, `useRoute`, `useRouter`, `useSeoMeta`, `useSession`, `useSettingsForm`, `useState`, `useToast`, `useUnsavedGuard`, `wideOnly`
 - admin host Vue imports (imports): `computed`, `defineAsyncComponent`, `defineComponent`, `h`, `inject`, `isRef`, `markRaw`, `nextTick`, `onActivated`, `onBeforeMount`, `onBeforeUnmount`, `onDeactivated`, `onMounted`, `onUnmounted`, `provide`, `reactive`, `readonly`, `ref`, `resolveComponent`, `shallowRef`, `toRef`, `toRefs`, `toValue`, `unref`, `useAttrs`, `useId`, `useSlots`, `useTemplateRef`, `watch`, `watchEffect`
@@ -128,3 +130,7 @@ from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file
 ### Deprecated
 
 - manifest: `dataTasks`, use `dataMigrations`. Kept until at least 0.2.0.
+
+### Experimental (may change in a minor version)
+
+- manifest: `consent`, `dataMigrations`, `dataTasks`, `export`, `forms`, `on`, `payments`, `processes`, `requires`, `sandbox`, `searchText`, `shares`

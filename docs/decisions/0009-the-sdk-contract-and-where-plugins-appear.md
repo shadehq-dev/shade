@@ -107,6 +107,16 @@ where plugins add modules.
    (`releasedContractProblems`), so a name taken out of the code and the contract together, which `sdk.test.ts` cannot
    see, stops the release. A missing tag stops it too. Before the first release no version has a date, and the
    comparison is a no-op. The same run compares the API's snapshot ([0004](0004-the-code-and-the-api.md) point 15).
+
+   **Experimental manifest parts** (15 November 2026, batch Q4 of [0049](0049-what-belongs-in-core.md)). A contract
+   entry may say `experimental: true`: the name works, but may change in a minor version, from 1.0 too. Its shape may
+   change without notice; its removal still needs a deprecation, kept for a minor version rather than until the next
+   major (`earliestRemoval(version, true)`). In 0.1 these manifest parts are experimental, because work planned in
+   0049 will reshape them or they have no official plugin using them yet: `consent`, `dataMigrations` (and its alias
+   `dataTasks`), `processes`, `searchText`, `on`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
+   The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
+   loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
    (`@shadestack/client`, `astro`, `render`, `tree`, `expressions`, `styles`, `interactions`, `a11y`) carry SHADE's
    version and move with it (`compat.test.ts` and the release script check it). The framework adapters and the website
@@ -477,3 +487,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
   from npm and the website plugin's release job are built.
 - 14 November 2026: the SDK contract compared with the last release's in the release script, a no-op before the first
   release (point 6).
+- 15 November 2026: experimental manifest parts: a contract flag, a notice from the build and the loader, and an
+  earlier removal from 1.0 for them (point 6; [0049](0049-what-belongs-in-core.md), batch Q4).

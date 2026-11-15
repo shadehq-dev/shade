@@ -4,7 +4,7 @@ import { loadDevPlugins, trustOf, withDevPlugins, withRequirementsMet, type Plug
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Database } from '@shadestack/core/db'
 import type { Config } from '../config.ts'
-import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugins/plugin-packages.ts'
+import { importPluginPackages, pluginDeprecationWarnings, pluginExperimentalNotices, unpackPluginPackages } from '../plugins/plugin-packages.ts'
 import { registerPluginModules } from '../plugins/plugin-modules.ts'
 import { log } from '@shadestack/core/services'
 
@@ -69,6 +69,8 @@ export async function loadInstalledAndDevPlugins(
   // Deprecated names of the SDK they use (decision 0009): they still work; the log names the plugin to move.
   const devLoaded = dev.filter(({ plugin }) => met.plugins.includes(plugin))
   for (const warning of pluginDeprecationWarnings([...running, ...devLoaded])) log.warn(warning)
+  // Experimental manifest parts they set (decision 0009 point 6): they work, but may change in a minor version.
+  for (const notice of pluginExperimentalNotices([...running, ...devLoaded])) log.info(notice)
   const dirs: Record<string, string> = { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs }
   // A folder's plugin is its plugin.ts, a package's its plugin.mjs (dev.ts, plugin-packages.ts).
   const fromFolder = new Set(Object.keys(withDev.dirs))

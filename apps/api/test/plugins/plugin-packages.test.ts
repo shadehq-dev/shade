@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PluginPackageFile } from '@shadestack/core/schema'
 import { afterAll, describe, expect, it } from 'vitest'
-import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../../src/plugins/plugin-packages.ts'
+import { importPluginPackages, pluginDeprecationWarnings, pluginExperimentalNotices, unpackPluginPackages } from '../../src/plugins/plugin-packages.ts'
 
 // A plugin.mjs that imports nothing, so it loads without the module hooks: one user route and one public route.
 const code = [
@@ -114,5 +114,15 @@ describe('deprecated names the loaded plugins use (decision 0009)', () => {
     ])
     // SHADE's own contract deprecates nothing yet.
     expect(pluginDeprecationWarnings([{ plugin, pkg: bundled }])).toEqual([])
+  })
+})
+
+describe('experimental manifest parts the loaded plugins use (decision 0009 point 6)', () => {
+  it('gives a notice for each plugin that sets any, naming it and them, from SHADE\'s own contract', () => {
+    const shop = { name: 'shop', version: '1.0.0', description: 'Test only', payments: { onStatus: async () => {} }, forms: undefined }
+    const plain = { name: 'plain', version: '1.0.0', description: 'Test only' }
+    expect(pluginExperimentalNotices([{ plugin: shop }, { plugin: plain }])).toEqual([
+      'The shop plugin uses the experimental manifest part "payments". It may change in a minor version of SHADE.'
+    ])
   })
 })
