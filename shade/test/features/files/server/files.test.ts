@@ -1,5 +1,5 @@
 // The capability check the API runs (a plugin without `files` is refused), as the plugin manager registers it.
-import { FilesParamsSchema } from '../../../../features/files/shared/capability.ts'
+import { FilesParamsSchema, PLUGIN_FILES_TOTAL_MAX_BYTES } from '../../../../features/files/shared/capability.ts'
 import '../../../../features/plugin-manager/server/capabilities.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
@@ -135,5 +135,12 @@ describe('the files capability (review plugins 9)', () => {
     expect(data('user')).toBe(false)
     expect(data('person')).toBe(true)
     expect(data('none')).toBe(true)
+  })
+
+  it('allows at most 1 GB together, for small files such as invoices and labels', () => {
+    const total = (maxBytes: number) => FilesParamsSchema.safeParse({ maxBytes, data: { purpose: 'x', personal: 'none' } }).success
+    expect(PLUGIN_FILES_TOTAL_MAX_BYTES).toBe(1024 ** 3)
+    expect(total(PLUGIN_FILES_TOTAL_MAX_BYTES)).toBe(true)
+    expect(total(PLUGIN_FILES_TOTAL_MAX_BYTES + 1)).toBe(false)
   })
 })

@@ -2,6 +2,7 @@
   "files": {
     "errors": {
       "tooLarge": "Een bestand is hoogstens 25 MB",
+      "totalTooLarge": "Privébestanden zijn samen hoogstens 1 GB",
       "notBytes": "Een bestand bestaat uit bytes (een Uint8Array)",
       "contentType": "Een bestand heeft zijn inhoudstype nodig, zoals application/pdf",
       "notPerUser": "Bestanden worden niet per gebruiker bewaard: gebruik personal \"person\", en vind en wis ze in het personalData-deel van de plugin",
