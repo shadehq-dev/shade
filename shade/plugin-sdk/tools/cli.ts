@@ -31,7 +31,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
   const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { out: { type: 'string' }, key: { type: 'string' }, name: { type: 'string' } } })
   try {
     if (command === 'build') {
-      const pkg = await buildPluginPackage(resolve(positionals[0] ?? '.'), { onWarning: message => log(`Warning: ${message}`) })
+      const pkg = await buildPluginPackage(resolve(positionals[0] ?? '.'), { onWarning: message => log(`Warning: ${message}`), onNotice: message => log(`Notice: ${message}`) })
       const out = resolve(values.out ?? '.')
       // `--out dist` in a fresh checkout: the folder may not exist yet.
       mkdirSync(out, { recursive: true })

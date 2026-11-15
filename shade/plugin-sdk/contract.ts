@@ -11,6 +11,8 @@
  *   use instead. A deprecated name keeps working for at least one minor version; SHADE warns, naming the plugin, when
  *   a plugin uses one (`deprecatedUses`).
  * - It goes in `removed`, a version at least one minor after the deprecation; from SHADE 1.0, only in a major version.
+ * - An `experimental` name may change in a minor version, from 1.0 too: its shape without notice, its removal after a
+ *   deprecation kept for a minor version. SHADE tells a plugin that uses one (`experimentalNoticeOf`).
  */
 import data from './contract.json' with { type: 'json' }
 
@@ -29,6 +31,8 @@ export interface ContractName {
   }
   /** The SHADE version it was removed in; from then on it is history. */
   removed?: string
+  /** It may change in a minor version (decision 0009 point 6): a manifest part whose shape is not settled yet. */
+  experimental?: true
 }
 
 export interface SdkContract {
@@ -54,10 +58,13 @@ function compareVersions(a: string, b: string): number {
   return 0
 }
 
-/** The first version a name deprecated in `version` may be gone in: the next minor; from 1.0 the next major. */
-export function earliestRemoval(version: string): string {
+/**
+ * The first version a name deprecated in `version` may be gone in: the next minor; from 1.0 the next major, but the
+ * next minor still for an experimental name (decision 0009 point 6).
+ */
+export function earliestRemoval(version: string, experimental = false): string {
   const [major, minor] = parseVersion(version) ?? [0, 0, 0]
-  return major >= 1 ? `${major + 1}.0.0` : `0.${minor + 1}.0`
+  return major >= 1 && !experimental ? `${major + 1}.0.0` : `${major}.${minor + 1}.0`
 }
 
 /** True while `name` is part of SHADE `version`: added by then, and not removed yet. */
@@ -74,6 +81,7 @@ export type ActualNames = Record<string, Record<string, { kind: string, deprecat
  * - a deprecation dated before the name was added, or a removal whose deprecation was never released (a version
  *   with a `date` in `releases`): a deprecation must have shipped before the name may go;
  * - a deprecated name without a `@deprecated` tag where one can be seen, or pointing at a name that isn't there;
+ * - an `experimental` that is not `true`;
  * - versions that are not `x.y.z` or lie after `version`.
  */
 export function contractProblems(contract: SdkContract, actual: ActualNames, version: string): string[] {
@@ -95,6 +103,7 @@ export function contractProblems(contract: SdkContract, actual: ActualNames, ver
   }
   for (const [entry, names] of Object.entries(contract.entries)) {
     for (const [name, promised] of Object.entries(names)) {
+      if (promised.experimental !== undefined && promised.experimental !== true) problems.push(`${entry}: ${name}'s experimental is ${JSON.stringify(promised.experimental)}: it is true or left out`)
       for (const [what, value] of [['since', promised.since], ['deprecated.in', promised.deprecated?.in], ['removed', promised.removed]] as const) {
         if (value === undefined) continue
         if (!parseVersion(value)) problems.push(`${entry}: ${name}'s ${what} "${value}" is not a version such as 1.2.0`)
@@ -111,7 +120,7 @@ export function contractProblems(contract: SdkContract, actual: ActualNames, ver
       if (isCurrent(promised, version)) {
         if (!there) {
           problems.push(promised.deprecated
-            ? `${entry}: ${name} was deprecated in ${promised.deprecated.in} and is gone; it may go no earlier than ${earliestRemoval(promised.deprecated.in)}, with removed: "<that version>"`
+            ? `${entry}: ${name} was deprecated in ${promised.deprecated.in} and is gone; it may go no earlier than ${earliestRemoval(promised.deprecated.in, promised.experimental)}, with removed: "<that version>"`
             : `${entry}: ${name} is gone without a deprecation: deprecate it first (deprecated: { in, use }) and keep it for at least one minor version`)
         }
         continue
@@ -121,11 +130,11 @@ export function contractProblems(contract: SdkContract, actual: ActualNames, ver
       if (there) problems.push(`${entry}: ${name} is listed as removed in ${promised.removed} but is still exported`)
       if (!promised.deprecated) problems.push(`${entry}: ${name} was removed in ${promised.removed} without a deprecation before`)
       else {
-        const earliest = earliestRemoval(promised.deprecated.in)
+        const earliest = earliestRemoval(promised.deprecated.in, promised.experimental)
         if (compareVersions(promised.removed!, earliest) < 0) problems.push(`${entry}: ${name} was removed in ${promised.removed}, before ${earliest}: a deprecated name keeps working for at least one minor version`)
         if (!contract.releases[promised.deprecated.in]?.date) problems.push(`${entry}: ${name} was removed in ${promised.removed}, but ${promised.deprecated.in}, which deprecated it, was never released: plugin authors must have had a release with the warning first`)
         const [major, minor, patch] = parseVersion(promised.removed!) ?? [0, 0, 0]
-        if (major >= 1 && (minor !== 0 || patch !== 0)) problems.push(`${entry}: ${name} was removed in ${promised.removed}: from SHADE 1.0 a name is removed only in a major version`)
+        if (major >= 1 && !promised.experimental && (minor !== 0 || patch !== 0)) problems.push(`${entry}: ${name} was removed in ${promised.removed}: from SHADE 1.0 a name is removed only in a major version`)
       }
     }
   }
@@ -163,6 +172,8 @@ export interface DeprecatedUse {
   in: string
   use?: string
   note?: string
+  /** An experimental name: it may go a minor version after its deprecation, from 1.0 too. */
+  experimental?: true
 }
 
 /** Which of the names a plugin uses (by entry) the contract deprecates. */
@@ -170,8 +181,9 @@ export function deprecatedUses(uses: Readonly<Record<string, readonly string[]>>
   const found: DeprecatedUse[] = []
   for (const [entry, names] of Object.entries(uses)) {
     for (const name of [...new Set(names)].sort()) {
-      const deprecated = contract.entries[entry]?.[name]?.deprecated
-      if (deprecated) found.push({ entry, name, in: deprecated.in, ...(deprecated.use ? { use: deprecated.use } : {}), ...(deprecated.note ? { note: deprecated.note } : {}) })
+      const promised = contract.entries[entry]?.[name]
+      const deprecated = promised?.deprecated
+      if (deprecated) found.push({ entry, name, in: deprecated.in, ...(deprecated.use ? { use: deprecated.use } : {}), ...(deprecated.note ? { note: deprecated.note } : {}), ...(promised.experimental ? { experimental: true as const } : {}) })
     }
   }
   return found
@@ -181,7 +193,7 @@ export function deprecatedUses(uses: Readonly<Record<string, readonly string[]>>
 export function deprecationWarning(plugin: string, use: DeprecatedUse): string {
   const where = use.entry === 'manifest' ? `the manifest part "${use.name}"` : `${use.name} from ${use.entry}`
   const instead = use.use ? `; use ${use.use} instead` : ''
-  return `The ${plugin} plugin uses ${where}, deprecated since SHADE ${use.in}${instead}. It keeps working until at least SHADE ${earliestRemoval(use.in)}.${use.note ? ` ${use.note}` : ''}`
+  return `The ${plugin} plugin uses ${where}, deprecated since SHADE ${use.in}${instead}. It keeps working until at least SHADE ${earliestRemoval(use.in, use.experimental)}.${use.note ? ` ${use.note}` : ''}`
 }
 
 /**
@@ -191,6 +203,25 @@ export function deprecationWarning(plugin: string, use: DeprecatedUse): string {
 export function deprecationWarningsOf(plugin: object & { name: string }, code?: string, contract: SdkContract = SDK_CONTRACT): string[] {
   const manifest = Object.keys(plugin).filter(key => (plugin as Record<string, unknown>)[key] !== undefined)
   return deprecatedUses({ manifest, ...(code ? sdkImportsOf(code) : {}) }, contract).map(use => deprecationWarning(plugin.name, use))
+}
+
+/** The experimental manifest parts a plugin sets (decision 0009 point 6), sorted. */
+export function experimentalPartsOf(plugin: object, contract: SdkContract = SDK_CONTRACT): string[] {
+  const parts = contract.entries.manifest ?? {}
+  return Object.keys(plugin).filter(key => (plugin as Record<string, unknown>)[key] !== undefined && parts[key]?.experimental && !parts[key].removed).sort()
+}
+
+/**
+ * The notice for a plugin that sets experimental manifest parts, naming it and them, or null: for the API's log and
+ * `shade-plugin build`. A notice, not a warning: the parts work, but may change in a minor version.
+ */
+export function experimentalNoticeOf(plugin: object & { name: string }, contract: SdkContract = SDK_CONTRACT): string | null {
+  const parts = experimentalPartsOf(plugin, contract)
+  if (!parts.length) return null
+  const named = parts.map(part => `"${part}"`).join(', ')
+  return parts.length === 1
+    ? `The ${plugin.name} plugin uses the experimental manifest part ${named}. It may change in a minor version of SHADE.`
+    : `The ${plugin.name} plugin uses the experimental manifest parts ${named}. They may change in a minor version of SHADE.`
 }
 
 /**
@@ -237,9 +268,10 @@ export function changelogOf(contract: SdkContract = SDK_CONTRACT): string {
   const lines = [
     '# Changelog of the plugin SDK',
     '',
-    'What each SHADE version added to the plugin SDK\'s contract, deprecated or removed (decision 0009): the names of',
-    '`@shadestack/plugin-sdk`\'s entry points, the manifest\'s parts and the admin host\'s imports and components. Written',
-    'from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.',
+    'What each SHADE version added to the plugin SDK\'s contract, marked experimental, deprecated or removed (decision',
+    '0009): the names of `@shadestack/plugin-sdk`\'s entry points, the manifest\'s parts and the admin host\'s imports and',
+    'components. An experimental name may change in a minor version. Written from `contract.json` by',
+    '`pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.',
     ''
   ]
   const code = (names: string[]) => names.map(name => `\`${name}\``).join(', ')
@@ -259,8 +291,9 @@ export function changelogOf(contract: SdkContract = SDK_CONTRACT): string {
       const kinds = [...new Set(names.map(([, name]) => name.kind))].sort()
       return kinds.map(kind => `- ${entry} (${kind}s): ${code(names.filter(([, name]) => name.kind === kind).map(([name]) => name))}`)
     })
-    section('Deprecated', name => name.deprecated?.in === version, (entry, names) => names.map(([name, { deprecated }]) =>
-      `- ${entry}: \`${name}\`${deprecated!.use ? `, use \`${deprecated!.use}\`` : ''}${deprecated!.note ? `. ${deprecated!.note}` : ''}. Kept until at least ${earliestRemoval(version)}.`))
+    section('Deprecated', name => name.deprecated?.in === version, (entry, names) => names.map(([name, { deprecated, experimental }]) =>
+      `- ${entry}: \`${name}\`${deprecated!.use ? `, use \`${deprecated!.use}\`` : ''}${deprecated!.note ? `. ${deprecated!.note}` : ''}. Kept until at least ${earliestRemoval(version, experimental)}.`))
+    section('Experimental (may change in a minor version)', name => !!name.experimental && name.since === version, (entry, names) => [`- ${entry}: ${code(names.map(([name]) => name))}`])
     section('Removed', name => name.removed === version, (entry, names) => [`- ${entry}: ${code(names.map(([name]) => name))}`])
   }
   return `${lines.join('\n').trimEnd()}\n`

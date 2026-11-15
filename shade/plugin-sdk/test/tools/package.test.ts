@@ -307,6 +307,15 @@ describe('packaging a plugin (decision 0007)', () => {
     expect(none).toEqual([])
   })
 
+  it('gives a notice, naming the plugin, of the experimental manifest parts it uses (decision 0009 point 6)', async () => {
+    const plugin = await loadPluginManifest(probe)
+    const [part] = Object.keys(plugin).filter(key => !['name', 'version', 'description', 'shade'].includes(key))
+    const contract = { entries: { manifest: { [part!]: { since: '0.1.0', kind: 'part', experimental: true as const } } }, releases: {} }
+    const notices: string[] = []
+    await buildPluginPackage(probe, { contract, onNotice: message => notices.push(message) })
+    expect(notices).toEqual([`The dev-probe plugin uses the experimental manifest part "${part}". It may change in a minor version of SHADE.`])
+  })
+
   it('writes the plugins it builds on into the package, covered by its signature (decision 0009)', async () => {
     const dir = join(scratch, 'reader')
     mkdirSync(dir, { recursive: true })

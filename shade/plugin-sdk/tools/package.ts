@@ -13,7 +13,7 @@ import { requiredPlugins } from '../../kernel/plugins/requires.ts'
 import { validatePlugin } from '../../kernel/plugins/loader.ts'
 import { SHADE_VERSION } from '../../kernel/version.ts'
 import { compileAdminPages } from './admin.ts'
-import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '../contract.ts'
+import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, experimentalNoticeOf, SDK_CONTRACT, type SdkContract } from '../contract.ts'
 
 /*
  * Packaging a plugin (decision 0007, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-plugin.json`.
@@ -134,7 +134,9 @@ export interface BuildOptions {
    * SDK's names its server code imports, the admin host's names its screens use. The build goes on.
    */
   onWarning?: (message: string) => void
-  /** The contract the warnings come from; SHADE's own unless a test gives another. */
+  /** Told each notice, such as the experimental manifest parts the plugin uses (decision 0009 point 6). */
+  onNotice?: (message: string) => void
+  /** The contract the warnings and notices come from; SHADE's own unless a test gives another. */
   contract?: SdkContract
 }
 
@@ -183,6 +185,8 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
     throw new Error(`Plugin "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a user route's context, a plugin's context); use it in *.test.ts files and e2e/ only.`)
   }
   for (const warning of buildWarnings(dir, plugin, files['plugin.mjs']!, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
+  const notice = experimentalNoticeOf(plugin, options.contract ?? SDK_CONTRACT)
+  if (notice) options.onNotice?.(notice)
   const direct = directNetworkCalls(dir, Object.keys(bundled.metafile.inputs))
   if (direct.length) {
     options.onWarning?.(`Plugin "${plugin.name}" calls out past pluginFetch (${direct.join('; ')}). Use pluginFetch(ctx, url, init) from @shadestack/plugin-sdk/server: it keeps the calls to the hosts its network capability declares, over https, and out of the server's own network. An admin approving the package sees these calls too.`)
