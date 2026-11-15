@@ -128,8 +128,10 @@ describe('experimental manifest parts (decision 0009 point 6)', () => {
   })
 
   it('gives one notice per plugin, naming it and its experimental parts, and none for a plugin that sets none', () => {
-    expect(experimentalNoticeOf({ name: 'shop', forms: {} }, contract)).toBe('The shop plugin uses the experimental manifest part "forms". It may change in a minor version of SHADE.')
-    expect(experimentalNoticeOf({ name: 'shop', forms: {}, consent: {} }, contract)).toBe('The shop plugin uses the experimental manifest parts "consent", "forms". They may change in a minor version of SHADE.')
+    const withForms = { name: 'shop', forms: {} }
+    const withBoth = { name: 'shop', forms: {}, consent: {} }
+    expect(experimentalNoticeOf(withForms, contract)).toBe('The shop plugin uses the experimental manifest part "forms". It may change in a minor version of SHADE.')
+    expect(experimentalNoticeOf(withBoth, contract)).toBe('The shop plugin uses the experimental manifest parts "consent", "forms". They may change in a minor version of SHADE.')
     expect(experimentalNoticeOf({ name: 'shop' }, contract)).toBeNull()
   })
 
