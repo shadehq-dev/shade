@@ -52,21 +52,23 @@ const HostPattern = z.string().max(253).regex(/^(?:\*\.)?(?!-)[a-z0-9-]{1,63}(?:
 /** A capability without parameters: `{}` (and `need`). */
 export const NoCapabilityParams = z.strictObject({})
 
-/** `network` (decision 0008 point 3): the hosts it calls over https, and settings whose host is allowed at call time. */
-export const NetworkParamsSchema = z.strictObject({
-  hosts: z.array(HostPattern).max(50),
-  fromSettings: z.array(SettingName).max(20).optional()
-})
-
 /**
- * `connections` (decision 0010 point 28.1): each host with its protocol, `wss://stream.example.com` for a WebSocket or
+ * One stream (decision 0010 point 28.1): a host with its protocol, `wss://stream.example.com` for a WebSocket or
  * `https://events.example.com` for a stream (`*.example.com` for any name under it), on the default port.
  */
-const CONNECTION_SCHEME = /^(?:wss|https):\/\//
-export const ConnectionsParamsSchema = z.strictObject({
-  hosts: z.array(z.string().max(260)
-    .regex(CONNECTION_SCHEME, 'Start with wss:// or https://')
-    .refine(entry => HostPattern.safeParse(entry.replace(CONNECTION_SCHEME, '')).success, 'Use a host name such as wss://stream.example.com')).min(1).max(20)
+const STREAM_SCHEME = /^(?:wss|https):\/\//
+export const StreamPattern = z.string().max(260)
+  .regex(STREAM_SCHEME, 'Start with wss:// or https://')
+  .refine(entry => HostPattern.safeParse(entry.replace(STREAM_SCHEME, '')).success, 'Use a host name such as wss://stream.example.com')
+
+/**
+ * `network` (decision 0008 point 3): the hosts it calls over https, settings whose host is allowed at call time, and
+ * the streams a process keeps open (decision 0049 point 9.5: what the `connections` capability was).
+ */
+export const NetworkParamsSchema = z.strictObject({
+  hosts: z.array(HostPattern).max(50).optional(),
+  fromSettings: z.array(SettingName).max(20).optional(),
+  streams: z.array(StreamPattern).min(1).max(20).optional()
 })
 
 /** `process` (decision 0010 point 16): each process with its mode and limits. */
@@ -118,16 +120,24 @@ export interface PluginCapabilitiesView {
   capabilities: PluginCapabilityView[]
 }
 
+/** The capabilities with a second channel the consent describes apart, by the prefix of its lines. */
+const CHANNELS: Partial<Record<CapabilityName, { prefix: string, key: string }>> = {
+  realtime: { prefix: 'socket ', key: 'realtimeSockets' },
+  network: { prefix: 'stream ', key: 'networkStreams' }
+}
+
 /**
- * The translation keys a capability is described with on the consent and the Plugins page: one, or for `realtime` one
- * per channel it uses (decision 0049 point 9.1), since updates and sockets are trusted differently: updates for its
- * routes' lines (or when it has no lines), sockets for its `socket …` lines.
+ * The translation keys a capability is described with on the consent and the Plugins page: one, or one per channel it
+ * uses, since the channels are trusted differently: `realtime`'s updates and sockets (decision 0049 point 9.1, its
+ * `socket …` lines), `network`'s calls and streams (point 9.5, its `stream …` lines). The first for the other lines
+ * (or when it has no lines).
  */
 export function capabilityDescriptionKeys(name: CapabilityName, lines: readonly string[]): string[] {
   const key = (word: string) => `pluginManager.capabilities.describe.${word}`
-  if (name !== 'realtime') return [key(name)]
-  const sockets = lines.filter(line => line.startsWith('socket ')).length
-  return [...(sockets < lines.length || !lines.length ? [key('realtime')] : []), ...(sockets ? [key('realtimeSockets')] : [])]
+  const channel = CHANNELS[name]
+  if (!channel) return [key(name)]
+  const own = lines.filter(line => line.startsWith(channel.prefix)).length
+  return [...(own < lines.length || !lines.length ? [key(name)] : []), ...(own ? [key(channel.key)] : [])]
 }
 
 /** One capability on the consent screen (`PluginConsentModal`, `PluginPackagesPanel`: both kinds of plugin). */

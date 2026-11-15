@@ -11,7 +11,8 @@ import { isDeclaredHost, networkSeams } from './network.ts'
 
 /*
  * `ctx.connections` (decision 0010 point 28): the long-lived connections of a trusted plugin's process, `wss://` WebSockets and
- * `https://` streams, under the plugin's `connections` capability. The transports, limits, backoff and reconnecting are
+ * `https://` streams, under the `streams` of the plugin's `network`
+ * capability (decision 0049 point 9.5). The transports, limits, backoff and reconnecting are
  * the kernel's (`kernel/connections.ts`); here is what only the plugin manager knows: which hosts the plugin declared and
  * the admin agreed to, read at every attempt (so a withdrawn capability or host refuses the next reconnect), and the
  * refusal in the capability's words, counted for the plugin (`plugin_refusals`) whether the plugin catches it or not.
@@ -20,7 +21,7 @@ import { isDeclaredHost, networkSeams } from './network.ts'
  * a connection is never held by something that ends in seconds or multiplies per container role.
  */
 
-/** The `connections` rules for one address: its protocol and host declared (`wss://feed.example.com`), the default port. */
+/** The stream rules for one address: its protocol and host declared (`wss://feed.example.com`), the default port. */
 export function connectionVerdict(url: URL, hosts: readonly string[]): OutboundVerdict {
   const declared = hosts.filter(entry => entry.startsWith(`${url.protocol}//`)).map(entry => entry.slice(url.protocol.length + 2))
   if (!isDeclaredHost(url.hostname, declared)) return { allow: false, reason: 'host' }
@@ -52,8 +53,8 @@ export function pluginConnections(ctx: ServiceContext, options: PluginConnection
 
   const authorize = async (url: URL): Promise<OutboundVerdict> => {
     try {
-      const params = await activeCapabilityParams(ctx, 'connections') as { hosts?: readonly string[] } | null
-      return connectionVerdict(url, params?.hosts ?? [])
+      const params = await activeCapabilityParams(ctx, 'network') as { streams?: readonly string[] } | null
+      return connectionVerdict(url, params?.streams ?? [])
     } catch (error) {
       // The capability is not active (switched off, withdrawn, not declared): nothing is declared.
       if (refusedPlugin(error) !== plugin) throw error
@@ -77,7 +78,7 @@ export function pluginConnections(ctx: ServiceContext, options: PluginConnection
       } catch (error) {
         if (error instanceof ConnectionLimitError) throw forbidden(`The ${plugin} plugin already holds ${error.limit} connections, the most it may`)
         if (!(error instanceof OutboundRefusal)) throw error
-        await countPluginRefusal(ctx.db, plugin, 'capability.connections')
+        await countPluginRefusal(ctx.db, plugin, 'capability.network')
         throw forbidden(connectionRefusal(plugin, error.target, error.reason))
       }
     },

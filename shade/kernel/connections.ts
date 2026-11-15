@@ -133,7 +133,7 @@ export function freeConnectionSlot(view: Int32Array, slot: number): void {
 }
 
 export interface ConnectionManagerOptions extends OutboundSeams {
-  /** Whether an address may be connected to: asked at `open` and at every reconnect (the `connections` capability). */
+  /** Whether an address may be connected to: asked at `open` and at every reconnect (the `streams` of the `network` capability). */
   authorize: (url: URL) => Promise<OutboundVerdict>
   limiter?: ConnectionLimiter
   /** Every change of what the connections' states are, all of them, for the Plugins page. */

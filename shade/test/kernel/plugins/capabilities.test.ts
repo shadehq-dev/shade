@@ -142,6 +142,20 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityDeclarationProblems({ network: { hosts: ['redis.internal'] } })).not.toEqual([])
   })
 
+  it('gives streams as a network option to trusted plugins only, each a line, with today\'s limits in words (decision 0049 point 9.5)', () => {
+    const streams = ['wss://feed.example.com', 'https://*.events.example.com']
+    const resolved = resolveCapabilities(plugin({ capabilities: { network: { hosts: ['api.example.com'], streams } } }))
+    expect(resolved.network?.lines).toEqual(['api.example.com', 'stream https://*.events.example.com', 'stream wss://feed.example.com'])
+    expect(capabilityWords('network', resolved.network!.params)).toEqual(['streams: at most 8 open at once, 1 MB per message, closed after 2 minutes without data'])
+    expect(validateCapabilities({ network: required({ streams }) }, 'trusted').active).toEqual(['network'])
+    expect(validateCapabilities({ network: required({ streams: ['wss://feed.example.com'] }) }, 'untrusted', {}, 'readme-cards').refused).toEqual(['readme-cards: streams need a trusted plugin: wss://feed.example.com'])
+    for (const bad of ['feed.example.com', 'ws://feed.example.com', 'wss://10.0.0.1', 'wss://feed.example.com/path']) {
+      expect(capabilityDeclarationProblems({ network: { streams: [bad] } }), bad).not.toEqual([])
+    }
+    // The capability it replaced is unknown.
+    expect(capabilityDeclarationProblems({ connections: { hosts: ['wss://feed.example.com'] } })).not.toEqual([])
+  })
+
   it('offers the queue and process capabilities, and knows no side containers (decision 0049 point 9.4)', () => {
     // A plugin's own jobs are offered (decision 0003 point 8): to trusted plugins only.
     const queue = { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data: { purpose: 'labels.mail', personal: 'none' } }

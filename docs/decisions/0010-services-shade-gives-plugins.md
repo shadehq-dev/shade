@@ -74,7 +74,7 @@ them services), and a plugin calls one small interface.
    ([0008](0008-one-capabilities-declaration.md)), and the consent shows them. Needing email, payments or user accounts
    is a capability (`email`, `payments`, `users`); the manifest has no `services` key. Which capabilities untrusted
    plugins may have is said per capability below, and is enforced by each definition's `allowedFor`: `queue`,
-   `webhooks`, `files`, `events`, `connections` and `process` are for trusted plugins only; `realtime` and `notify` are for
+   `webhooks`, `files`, `events` and `process` are for trusted plugins only, and so are `network`'s streams (point 28); `realtime` and `notify` are for
    both ([0008](0008-one-capabilities-declaration.md) point 12); cache headers (point 22) are part of a route's `http`
    line and hold for both; health (point 23) is no capability and covers both.
 
@@ -483,22 +483,23 @@ them services), and a plugin calls one small interface.
       settings, no context.
     - **27.5 Failures.** A listener that is off, lost the capability or is gone hears nothing. A job past its retries is
       in the error log as `plugin:<listener>`, scope `events`, which its health card counts (point 23).
-28. **Long-lived connections for processes** (built 11 November 2026, ahead of a first client; capability
-    `connections`). A trusted plugin's process may hold WebSockets and https streams without stepping outside SHADE's
+28. **Long-lived connections for processes** (built 11 November 2026, ahead of a first client; the `streams` option of
+    `network` since 15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.5, was the capability `connections`). A trusted plugin's process may hold WebSockets and https streams without stepping outside SHADE's
     rules for leaving the instance. Thread tasks (point 26) don't fit: they run at most a minute; a process (point 16)
     lasts and is restarted.
-    - **28.1 A capability, `connections`**, for trusted plugins' processes only, required or optional
-      (`kernel/plugins/capabilities/types.ts`, defined in `features/plugin-manager/server/capability-definitions.ts`,
-      schema `ConnectionsParamsSchema`): `{ hosts: ['wss://stream.example.com', 'https://events.example.com',
-      'https://*.example.org'] }`. Each entry is a protocol and a host (a wildcard for subdomains), on the default port,
-      and is a line on the consent screen and the Plugins page, so a new one asks again. A `ws://` or `http://` entry,
+    - **28.1 A `network` option, `streams`**, for trusted plugins' processes only, required or optional with the
+      capability (`kernel/plugins/capabilities/types.ts`, defined in `features/plugin-manager/server/capability-definitions.ts`,
+      schema `NetworkParamsSchema`, each entry `StreamPattern`): `network: { streams: ['wss://stream.example.com',
+      'https://events.example.com', 'https://*.example.org'] }`. Each entry is a protocol and a host (a wildcard for
+      subdomains), on the default port, and is a `stream …` line on the consent screen and the Plugins page, worded
+      apart from the hosts it calls, so a new one asks again. An untrusted plugin that declares streams is refused. A `ws://` or `http://` entry,
       an IP address and a local name are refused when the declaration is checked.
     - **28.2 One way to open them**: `ctx.connections.open(url, options)` inside a process, never in a route, a
       schedule, a thread task or the sandbox. `Connections` is a port on `ServiceContext` (`kernel/ports.ts`), set only
       on the context a process's thread makes for the plugin (`withProcessConnections`,
       `features/plugin-manager/server/connections.ts`); another plugin's hook running in the thread does not inherit
       it. `open` is async and resolves as the first attempt starts: a refusal (FORBIDDEN in `connectionRefusal`'s
-      words, counted in `plugin_refusals` as `capability.connections`) throws there; everything after goes to the
+      words, counted in `plugin_refusals` as `capability.network`) throws there; everything after goes to the
       handlers. Options: `headers`, `protocols`, and the handlers `open`, `message`, `closed` and `failed`. The
       connection has `send` (WebSocket only; false when not open) and `close()`.
       - The same address rules as `pluginFetch`: `kernel/connections.ts` calls `checkedAddress` and `nodeSend` of
@@ -810,7 +811,7 @@ them services), and a plugin calls one small interface.
 ## Consequences
 - Plugins stay small and consistent: one payment integration, one email provider, one form inbox.
 - The providers' interfaces are contracts several plugins rely on; they are in the SDK's contract
-  ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). Each new capability and context member (`connections`,
+  ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). Each new capability and context member (`connections`, now `network`'s streams,
   `SendEmailResult`, `PluginEvent`) was a direct change of the contract with a release note, as allowed until 0.1.0.
 - A plugin declares the `email`, `payments` or `users` capability instead of a `services` key, and a manifest with
   `services` is refused at load. The provider settings are checked in the provider registry (`features/providers`),
@@ -855,8 +856,8 @@ them services), and a plugin calls one small interface.
 - The forms plugin is built: move the builder and the built-in `forms` collection to it.
 - Team members' screens need live updates (point 24), or an untrusted plugin needs to listen to events (point 27).
 - A client needs a protocol other than WebSocket or an HTTP stream (point 28).
-- An untrusted plugin needs a feed: then a bounded, pull-based form through the sandbox, not the `connections`
-  capability (point 28).
+- An untrusted plugin needs a feed: then a bounded, pull-based form through the sandbox, not `network`'s streams
+  (point 28).
 - The newsletter is built: `List-Unsubscribe` headers and its own unsubscribe list, perhaps `unsubscribed` as a reason
   (point 29.8).
 
@@ -911,3 +912,5 @@ them services), and a plugin calls one small interface.
   ([0049](0049-what-belongs-in-core.md) point 9.1).
 - 15 November 2026: the side container "revisit when" removed: a plugin that needs a container names the client
   service it requires ([0049](0049-what-belongs-in-core.md) point 9.4).
+- 15 November 2026: the `connections` capability is `network`'s `streams` option, with today's limits; refusals are
+  counted as `capability.network` (point 28; [0049](0049-what-belongs-in-core.md) point 9.5).

@@ -80,10 +80,12 @@ export interface PluginCapabilities {
   cache?: CapabilityEntry & { maxKeys?: number, maxValueBytes?: number }
   queue?: CapabilityEntry & { queues: Record<string, QueueParams>, data: CapabilityData }
   process?: CapabilityEntry & { processes: Record<string, ProcessParams> }
-  /** `hosts`: public names (`*.example.com` for trusted plugins only); `fromSettings`: trusted plugins only. */
-  network?: CapabilityEntry & { hosts: string[], fromSettings?: string[] }
-  /** Long-lived connections out of a process (decision 0010 point 28): `wss://host` WebSockets and `https://host` streams. Trusted plugins only. */
-  connections?: CapabilityEntry & { hosts: string[] }
+  /**
+   * `hosts`: public names it calls over https (`*.example.com` for trusted plugins only); `fromSettings`: trusted
+   * plugins only; `streams`: long-lived connections out of a process (decision 0010 point 28), `wss://host` WebSockets
+   * and `https://host` streams, trusted plugins only (decision 0049 point 9.5).
+   */
+  network?: CapabilityEntry & { hosts?: string[], fromSettings?: string[], streams?: string[] }
   files?: CapabilityEntry & { maxBytes: number, data: CapabilityData }
   /**
    * Outgoing webhooks only: the events it sends, each with what it means (English), sent as `<plugin>.<event>`. Where
@@ -131,7 +133,7 @@ export type CapabilityName = keyof PluginCapabilities
 
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
-  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'connections', 'files', 'webhooks', 'events', 'realtime', 'notify', 'email', 'payments',
+  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'events', 'realtime', 'notify', 'email', 'payments',
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'services', 'adminPages'
 ] as const satisfies readonly CapabilityName[]

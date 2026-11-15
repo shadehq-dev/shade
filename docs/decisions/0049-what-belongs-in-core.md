@@ -74,8 +74,8 @@ part and hook by the web need it serves, the safety core adds and its planned us
    4. (built 15 November 2026, batch A2) **Containers.** `services` (shade-services, [0002](0002-an-instance-anywhere-docker-runs.md) point 14) is the one
       way to run a container next to SHADE. `sideContainer` is dropped; a plugin that needs a container names the
       service it requires, registered and approved on the usual path.
-   5. (to be built) **Streams.** `process` and `connections` stay as primitives for streaming connectors; `connections` merges into
-      `network`.
+   5. (built 15 November 2026, batch A3) **Streams.** `process` and outbound streams stay as primitives for streaming
+      connectors; `connections` merged into `network` as its `streams` option, with the same limits.
    6. (to be built) **Notifications.** notify is the channel layer: email is one channel now, WhatsApp and SMS later, with a
       per-person channel choice and opt-in.
    7. (to be built) **Payments.** The provider logic (Mollie, later Stripe) becomes an official payments plugin, which commerce and
@@ -145,3 +145,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
   moved by migration 0060, the old names read as aliases where packages and trees store them.
 - 15 November 2026: point 9.4 built (batch A2): `sideContainer` dropped from the declaration, its judge, types and
   locales; 0001, 0002, 0003, 0005, 0007, 0008 and 0010 amended.
+- 15 November 2026: point 9.5 built (batch A3): `connections` is `network`'s `streams` option; 0008 and 0010
+  amended.

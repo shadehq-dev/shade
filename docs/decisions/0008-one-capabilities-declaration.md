@@ -79,8 +79,7 @@ reasons (point 12).
    | `cache` | its own cache of values it can rebuild, in Redis, cleared when the content they depend on changes ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 3) | trusted (untrusted keep kv with `ttlMs`) | `maxKeys` (default 1000, at most 10 000), `maxValueBytes` (default 64 KB, at most 1 MB) | — |
    | `queue` | a job queue with retries and dead letters, for its `jobs` ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8) | trusted | each queue's `retries`, `backoffMs`, `concurrency` and `timeoutMs`; `data` | — |
    | `process` | long-running work on the worker container role, each in a worker thread (manifest part `processes`, [0010](0010-services-shade-gives-plugins.md) point 16); the worker runs what the signed declaration says | trusted | each process's mode (`singleton` or `per-instance`), `memoryMb` (default 64) and `maxRestarts` (default 10) | `services` (supervised services) |
-   | `network` | call these hosts over https (point 3) | both | the host names (`*.example.com` for trusted plugins only); `fromSettings`, settings whose address it may call (trusted only) | `network:request` and `network.hosts` (untrusted) |
-   | `connections` | long-lived connections out of a process: WebSockets (`wss://`) and https streams ([0010](0010-services-shade-gives-plugins.md) point 28) | trusted | the hosts with their protocol (`wss://feed.example.com`, `https://*.example.com`) | — |
+   | `network` | call these hosts over https (point 3); with `streams`, keep long-lived connections out of a process: WebSockets (`wss://`) and https streams ([0010](0010-services-shade-gives-plugins.md) point 28; was the `connections` capability, [0049](0049-what-belongs-in-core.md) point 9.5) | both; `streams` trusted only | the host names (`*.example.com` for trusted plugins only); `fromSettings`, settings whose address it may call (trusted only); `streams`, the hosts with their protocol (`wss://feed.example.com`, `https://*.example.com`), each a `stream …` line, worded apart on the consent | `network:request` and `network.hosts` (untrusted) |
    | `files` | private file storage, in Postgres ([0010](0010-services-shade-gives-plugins.md) point 21) | trusted (point 12.3) | `maxBytes`, `data` (what it keeps, its retention) | — |
    | `webhooks` | outgoing signed webhooks with a delivery log ([0010](0010-services-shade-gives-plugins.md) point 20) | trusted (point 12.4) | the events it sends | — |
    | `events` | hear other plugins' events, through `on` ([0010](0010-services-shade-gives-plugins.md) point 27) | trusted | the events it hears (`hears commerce.order.paid`) | — |
@@ -454,3 +453,5 @@ reasons (point 12).
   point 3).
 - 15 November 2026: `sideContainer` dropped (point 1): a plugin that needs a container names the client service it
   requires in `services` ([0049](0049-what-belongs-in-core.md) point 9.4).
+- 15 November 2026: `connections` merged into `network` as its `streams` option, trusted plugins only, with the same
+  limits (point 1; [0049](0049-what-belongs-in-core.md) point 9.5).

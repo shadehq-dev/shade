@@ -15,13 +15,13 @@ import { definePlugin, loadPlugins } from '../../../../kernel/plugins/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { connectionVerdict, pluginConnections, withProcessConnections } from '../../../../features/plugin-manager/server/connections.ts'
 import { stubPluginNetwork } from '../../../../features/plugin-manager/server/network.ts'
-import { ConnectionsParamsSchema } from '../../../../features/plugin-manager/shared/capabilities.ts'
+import { NetworkParamsSchema } from '../../../../features/plugin-manager/shared/capabilities.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * `ctx.connections` for trusted plugins' processes (decision 0010 point 28): only what the plugin's `connections` capability
- * names, each refusal counted for the plugin. The transports themselves are tested in `kernel/connections.test.ts`.
+ * `ctx.connections` for trusted plugins' processes (decision 0010 point 28): only what the `streams` of the plugin's `network`
+ * capability name, each refusal counted for the plugin. The transports themselves are tested in `kernel/connections.test.ts`.
  */
 
 const PUBLIC = '8.8.8.8'
@@ -44,15 +44,15 @@ describe('the connections rules for one address (decision 0010 point 28.2)', () 
   })
 
   it('words a refusal as the capability refusal, with the scheme and host only', () => {
-    expect(connectionRefusal('feeds', 'wss://evil.example', 'host')).toBe('The feeds plugin does not have the connections capability for wss://evil.example (not a declared host with that protocol)')
+    expect(connectionRefusal('feeds', 'wss://evil.example', 'host')).toBe('The feeds plugin does not have the network capability for a stream to wss://evil.example (not a declared host with that protocol)')
   })
 
   it('checks the declaration: wss:// or https:// with a public host name, nothing else', () => {
-    expect(ConnectionsParamsSchema.safeParse({ hosts: ['wss://feed.example.test', 'https://*.example.test'] }).success).toBe(true)
+    expect(NetworkParamsSchema.safeParse({ streams: ['wss://feed.example.test', 'https://*.example.test'] }).success).toBe(true)
     for (const bad of ['feed.example.test', 'ws://feed.example.test', 'http://feed.example.test', 'wss://127.0.0.1', 'wss://localhost', 'wss://feed.example.test/path', 'wss://feed.example.test:8443']) {
-      expect(ConnectionsParamsSchema.safeParse({ hosts: [bad] }).success, bad).toBe(false)
+      expect(NetworkParamsSchema.safeParse({ streams: [bad] }).success, bad).toBe(false)
     }
-    expect(ConnectionsParamsSchema.safeParse({ hosts: [] }).success).toBe(false)
+    expect(NetworkParamsSchema.safeParse({ streams: [] }).success).toBe(false)
   })
 })
 
@@ -66,7 +66,7 @@ describe.skipIf(!TEST_DATABASE_URL)('ctx.connections (decision 0010 point 28)', 
     name: 'feeds',
     version: '1.0.0',
     description: 'Reads a feed',
-    capabilities: { connections: { hosts: ['https://events.example.test'] } }
+    capabilities: { network: { streams: ['https://events.example.test'] } }
   })
   const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Connects to nothing', capabilities: {} })
 
@@ -123,7 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)('ctx.connections (decision 0010 point 28)', 
 
   it('refuses an undeclared host, a host with the other protocol and an internal address, counted for the plugin', async () => {
     const connections = pluginConnections(own())
-    await expect(connections.open('https://evil.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The feeds plugin does not have the connections capability for https://evil.example.test (not a declared host with that protocol)' })
+    await expect(connections.open('https://evil.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The feeds plugin does not have the network capability for a stream to https://evil.example.test (not a declared host with that protocol)' })
     await expect(connections.open('wss://events.example.test/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(connections.open('https://127.0.0.1/', handlers)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await refusals()).toBe(3)

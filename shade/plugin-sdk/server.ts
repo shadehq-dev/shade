@@ -48,7 +48,7 @@ export type { PluginExportBody, PluginExportWrite } from '../features/instance-e
 export type { CapabilityData, CapabilityNeed, PluginCapabilities, ProcessParams } from '../kernel/plugins/capabilities/index.ts'
 export type { PluginHealthCheck, PluginRouteCache, PluginThreadTask } from '../kernel/plugins/define.ts'
 export type { PluginProcess } from '../kernel/processes/supervisor.ts'
-// Long-lived connections out of a process (decision 0010 point 28): `ctx.connections.open(url, options)`, under the `connections` capability.
+// Long-lived connections out of a process (decision 0010 point 28): `ctx.connections.open(url, options)`, under the `network` capability's `streams`.
 export type { Connection, ConnectionCloseReason, ConnectionHandlers, ConnectionKind, ConnectionOptions, Connections, ConnectionState } from '../kernel/ports.ts'
 // Slow work in a worker thread with a time and a memory budget (decision 0010 point 26): the manifest's `threadTasks`.
 export { runThreadTask } from '../kernel/plugins/thread-tasks.ts'
