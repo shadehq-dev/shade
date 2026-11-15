@@ -31,7 +31,7 @@ layers. The glossary lists each with its Dutch admin word and what it replaces (
 names keep the words they were written with.
 
 ## The records
-Each record is accepted, except 0023, which is proposed. Its Status line says what of it is built; in the body, a point that is not built starts
+Each record is accepted, except 0049, which is proposed. Its Status line says what of it is built; in the body, a point that is not built starts
 with "(to be built)" or "(when a client asks)".
 
 ### What SHADE is
@@ -52,7 +52,7 @@ with "(to be built)" or "(when a client asks)".
 | Record | Title | Built |
 | --- | --- | --- |
 | [0004](0004-the-code-and-the-api.md) | The code: TypeScript, one core by feature, layers, features as locked boxes, and the API app | Built, except counting a feature's errors and serving the admin apart |
-| [0023](0023-what-belongs-in-core.md) | What belongs in core: the kernel, its guarantees and the plugin platform | Proposed (15 November 2026); applied batch by batch |
+| [0049](0049-what-belongs-in-core.md) | What belongs in core: the content model, its guarantees, the plugin platform and safe primitives | Proposed (15 November 2026); applied batch by batch |
 
 ### Content and publishing
 
