@@ -79,13 +79,13 @@ export const CORE_ACTIONS = [
    */
   'maintenance.manage',
 
-  /** See the client's services and their declarations (decision 0002 point 14). Admins only, never a custom role's. */
-  'services.read',
+  /** See the client's programs and their declarations (decision 0002 point 14). Admins only, never a custom role's. */
+  'programs.read',
   /**
-   * Register, approve and revoke the client's services, which gives each one a token of its own (decision 0002 point 14).
-   * Admins only: never a custom role's, a plugin's, a service's, MCP's or the system's.
+   * Register, approve and revoke the client's programs, which gives each one a token of its own (decision 0002 point 14).
+   * Admins only: never a custom role's, a plugin's, a program's, MCP's or the system's.
    */
-  'services.manage',
+  'programs.manage',
 
   /**
    * Download a backup from the admin, still encrypted, after signing in again (decision 0003 point 10). The admin role only:

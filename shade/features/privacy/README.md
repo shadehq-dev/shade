@@ -14,7 +14,7 @@ What [Personal data per person](https://docs.shadehq.dev/guide/users-and-securit
   (`error-log`, `security-records`), forms (`form-submissions`), notify (`notifications`), team (`editor-account`,
   `audit-log`), users (`user-roles`, `user-account`), the plugin manager (`plugin-backups`), webhooks
   (`webhook-deliveries`) and search (`search-index`, derived data that lists and erases nothing of its own); plugins
-  through their manifest's `personalData`; the client's services (`services`, `shade/features/services/server/kept-data.ts`,
+  through their manifest's `personalData`; the client's programs (`programs`, `shade/features/programs/server/kept-data.ts`,
   through the host).
 - Data kept by account id: `registerAccountData({ key, label, find(db, ids), erase(db, ids) })`, found and erased by
   the accounts with the address (`registerAccountDirectory`, the users part's, in `shade/features/users/server/account-table.ts`:

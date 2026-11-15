@@ -88,7 +88,7 @@ reasons (point 12).
    | `email` | send email through the email provider; addresses that bounced or complained are held back ([0010](0010-services-shade-gives-plugins.md) points 7 and 29) | both (untrusted: to the instance's admins only) | — | `email:send` (untrusted); the manifest's `services: ['email']` |
    | `payments` | take payments through the hosted checkout; only its own payments are found, cancelled or refunded | trusted | — | the manifest's `services: ['payments']` |
    | `calendars` | its own calendars with opening hours, and bookings in them ([0010](0010-services-shade-gives-plugins.md) point 8) | trusted | — | a `source` argument naming the calendars |
-   | `services` | call the client's services through the host with `callService`, by name ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) | trusted | the names (`{ names: ['price-model'] }`), each a line | — |
+   | `programs` (was `services`) | call the client's programs through the host with `callProgram`, by name ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) | trusted | the names (`{ names: ['price-model'] }`), each a line | — |
    | `users` | user roles and their abilities ([0011](0011-visitors-routes-and-groups.md)), routes for users knowing who they are, tables referring to user accounts, a profile table, roles plugins requiring it may check | trusted | roles, scopes, abilities (`can`), `canGive`, each user route with the ability it needs, the tables, the profile table, the shared roles | `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`; `services: ['visitor-accounts']` |
    | `content` | read published content and plugins' read models; for a trusted plugin also serve read models under `/api/v1/content/<plugin>` and keys of the site data | both (untrusted: reading only) | paths, keys | `content:read` (untrusted), `readRoutes` |
    | `rebuild` | take part in every rebuild of the frontends | trusted | — | `rebuilds` |
@@ -96,7 +96,7 @@ reasons (point 12).
 
    Payments, calendars, kv, files and notify take the plugin from the context SHADE gave its code
    (`pluginOfContext`, point 6), never from an argument a plugin could set to another plugin's name. A call to a
-   service a plugin's `services` doesn't name is refused and counted for the plugin, as every capability refusal.
+   program a plugin's `programs` doesn't name is refused and counted for the plugin, as every capability refusal.
 
    The declaration has other entries, whose names were not part of the 21 October list:
 
@@ -116,7 +116,7 @@ reasons (point 12).
    the capabilities it needs are set up, and a capability cannot be switched off while a plugin that is on needs it (the
    provider registry, [0010](0010-services-shade-gives-plugins.md)). What SHADE gives behind each capability is in
    [0010](0010-services-shade-gives-plugins.md), client services in [0002](0002-an-instance-anywhere-docker-runs.md)
-   point 14. A plugin that needs a container next to SHADE names the service it requires in `services`; there is no
+   point 14. A plugin that needs a container next to SHADE names the program it requires in `programs`; there is no
    side container capability ([0049](0049-what-belongs-in-core.md) point 9.4).
    The declaration is the core part `capabilities`, with its types, registry and checks in
    `shade/kernel/plugins/capabilities/`; each feature registers the definitions of the capabilities it gives
@@ -455,3 +455,5 @@ reasons (point 12).
   requires in `services` ([0049](0049-what-belongs-in-core.md) point 9.4).
 - 15 November 2026: `connections` merged into `network` as its `streams` option, trusted plugins only, with the same
   limits (point 1; [0049](0049-what-belongs-in-core.md) point 9.5).
+- 15 November 2026: the capability `services` is `programs`; a signed package's `capabilities.services` is read as
+  `programs` (point 1) ([0049](0049-what-belongs-in-core.md), batch A5).

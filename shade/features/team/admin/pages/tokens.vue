@@ -125,9 +125,9 @@ const kinds = computed(() => [
   { label: t('team.tokens.kinds.automation'), value: 'automation' }
 ])
 
-/** Whom a token acts as: a service's token acts as the service (decision 0002 point 14), whoever approved it. */
+/** Whom a token acts as: a program's token acts as the program (decision 0002 point 14), whoever approved it. */
 function actsAs(token: ApiToken) {
-  if (token.kind === 'service') return h('span', t('team.tokens.actsAsService', { name: token.name }))
+  if (token.kind === 'program') return h('span', t('team.tokens.actsAsProgram', { name: token.name }))
   const owner = ownerOf(token.userId)
   // A deactivated user's tokens are refused: say so where the token is listed.
   return h('div', { class: 'flex items-center gap-2' }, [
@@ -191,9 +191,9 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
     cell: ({ row }) => h('div', { class: 'flex justify-end gap-1' }, [
       // Its recent calls (decision 0006 point 12), in the slideover.
       h(UButton, { 'label': t('team.tokens.calls.open'), 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'icon': 'i-lucide-activity', 'onClick': () => showCalls(row.original), 'aria-label': `${t('team.tokens.calls.open')}: ${row.original.name}` }),
-      row.original.kind === 'service'
-        // Revoked with its service, on the Services screen (decision 0002 point 14).
-        ? h(UButton, { label: t('team.tokens.revokeOnServices'), color: 'neutral', variant: 'ghost', size: 'sm', to: '/services' })
+      row.original.kind === 'program'
+        // Revoked with its program, on the Programs screen (decision 0002 point 14).
+        ? h(UButton, { label: t('team.tokens.revokeOnPrograms'), color: 'neutral', variant: 'ghost', size: 'sm', to: '/services' })
         : can('tokens.manage')
           ? h(UButton, { 'label': t('team.tokens.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'onClick': () => revoke(row.original), 'aria-label': `${t('team.tokens.revoke')}: ${row.original.name}` })
           : null

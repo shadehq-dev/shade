@@ -716,7 +716,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
   })
 
   it('can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, forms, the rest of MCP’s forbidden list', () => {
-    const named = ['team.manage', 'team.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'services.read', 'services.manage']
+    const named = ['team.manage', 'team.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'programs.read', 'programs.manage']
     // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
     const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
     // Everything MCP never reaches either, but uploading media and asking for a rebuild of the

@@ -109,7 +109,7 @@ NDJSON is JSON with one value a line. Every time is in UTC.
 ## What is not in it
 
 The team, users, form submissions, plugins' own data (their tables, kv and private files), passwords, sessions,
-passkeys, two-factor secrets, API and service tokens, every setting marked secret, the server's keys and environment,
+passkeys, two-factor secrets, API and program tokens, every setting marked secret, the server's keys and environment,
 the audit log, the error log and the history of entries.
 `
 }

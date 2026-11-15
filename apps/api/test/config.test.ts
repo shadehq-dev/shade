@@ -69,12 +69,12 @@ describe('the plugin platform\'s settings (decisions 0003, 0007)', () => {
   it('reads the host of the services (decision 0002 point 14): both its address and token, or neither', () => {
     const redis = { REDIS_URL: 'redis://:secret@redis:6379' }
     const token = 't'.repeat(40)
-    expect(loadConfig({ ...BASE, ...redis }).serviceHost).toBeNull()
-    expect(loadConfig({ ...BASE, ...redis, SHADE_SERVICES_URL: 'http://shade-services:8090/', SHADE_SERVICES_TOKEN: token }).serviceHost).toEqual({ url: 'http://shade-services:8090', token })
-    expect(refusal({ ...BASE, ...redis, SHADE_SERVICES_URL: 'http://shade-services:8090' })).toEqual(['[config] SHADE_SERVICES_TOKEN: SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither'])
-    expect(refusal({ ...BASE, ...redis, SHADE_SERVICES_TOKEN: token })).toEqual(['[config] SHADE_SERVICES_URL: SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither'])
-    expect(refusal({ ...BASE, ...redis, SHADE_SERVICES_URL: 'http://shade-services:8090', SHADE_SERVICES_TOKEN: 'short' })[0]).toContain('at least 32 characters')
-    expect(refusal({ ...BASE, ...redis, SHADE_SERVICES_URL: 'ftp://shade-services', SHADE_SERVICES_TOKEN: token })[0]).toContain('SHADE_SERVICES_URL')
+    expect(loadConfig({ ...BASE, ...redis }).programHost).toBeNull()
+    expect(loadConfig({ ...BASE, ...redis, SHADE_PROGRAMS_URL: 'http://shade-services:8090/', SHADE_PROGRAMS_TOKEN: token }).programHost).toEqual({ url: 'http://shade-services:8090', token })
+    expect(refusal({ ...BASE, ...redis, SHADE_PROGRAMS_URL: 'http://shade-services:8090' })).toEqual(['[config] SHADE_PROGRAMS_TOKEN: SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN go together: set both to run services, or neither'])
+    expect(refusal({ ...BASE, ...redis, SHADE_PROGRAMS_TOKEN: token })).toEqual(['[config] SHADE_PROGRAMS_URL: SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN go together: set both to run services, or neither'])
+    expect(refusal({ ...BASE, ...redis, SHADE_PROGRAMS_URL: 'http://shade-services:8090', SHADE_PROGRAMS_TOKEN: 'short' })[0]).toContain('at least 32 characters')
+    expect(refusal({ ...BASE, ...redis, SHADE_PROGRAMS_URL: 'ftp://shade-services', SHADE_PROGRAMS_TOKEN: token })[0]).toContain('SHADE_PROGRAMS_URL')
   })
 
   it('reads SHADE_PROXY_SECRET as off by default, and refuses one shorter than 32 characters', () => {

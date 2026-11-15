@@ -75,8 +75,8 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     // A plugin acting as itself is no account (decision 0008): anyone on the internet can make a public route try what
     // its uses leave out, so it is counted for its own alert, never for the accounts' one.
     if (action && plugin && runtime) void countPluginRefusal(runtime.db, plugin, action)
-    // A service's token is no account either (decision 0002 point 14): it holds only what its declaration uses.
-    else if (action && actor && actor.role !== 'plugin' && actor.role !== 'service' && runtime) void countPermissionRefusal(runtime.db, actor, action)
+    // A program's token is no account either (decision 0002 point 14): it holds only what its declaration uses.
+    else if (action && actor && actor.role !== 'plugin' && actor.role !== 'program' && runtime) void countPermissionRefusal(runtime.db, actor, action)
     const body: ApiErrorBody = {
       error: {
         code: error.code,

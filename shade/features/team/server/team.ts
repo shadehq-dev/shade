@@ -2,7 +2,7 @@ import { actorOf } from './actor.ts'
 import { assertRoom, assertTeamRoom } from '../../limits/server/index.ts'
 // What counts toward the team members limit (decision 0002 point 17).
 import './limit-counts.ts'
-import { serviceActor, TeamRole } from '../../../kernel/actor.ts'
+import { programActor, TeamRole } from '../../../kernel/actor.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Action } from '../../../kernel/actions.ts'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateTeamMemberInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateTeamMemberInput, TeamListQuery, type Actor, type ApiToken, type ApiTokenKind, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type TeamMember, type CurrentTeamMember } from '../shared/auth.ts'
@@ -354,8 +354,8 @@ export async function resolveSession(ctx: ServiceContext, auth: TeamAuth, header
  * - Returns `null` when the token is unknown, expired, its user is inactive, or its kind ≠ `requiredKind`. A build
  *   token also passes where a read token is required: it reads like one, and may report builds besides.
  * - `mcp` tokens only resolve when the owning user has role `ai` (defence in depth; `createApiToken` enforces it too).
- * - A `service` token (decision 0002 point 14) passes where a read or data token is required, never on MCP, and acts as its
- *   service (`serviceActor`, named by the token), with exactly its actions; its owner, the admin who approved it,
+ * - A `program` token (decision 0002 point 14) passes where a read or data token is required, never on MCP, and acts as its
+ *   service (`programActor`, named by the token), with exactly its actions; its owner, the admin who approved it,
  *   must still be active.
  * - An `automation` token (decision 0006 point 12) passes only where one is required (the admin API, by bearer) and
  *   acts as its owner, with the owner's role as it is now **and** only its actions (`can`); never an ai user's.
@@ -393,7 +393,7 @@ export async function resolveApiTokenUse(
   if (!row) return null
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null
   const kindFits = row.kind === requiredKind || (requiredKind === 'read' && row.kind === 'build')
-    || (row.kind === 'service' && (requiredKind === 'read' || requiredKind === 'data'))
+    || (row.kind === 'program' && (requiredKind === 'read' || requiredKind === 'data'))
   if (!row.user.active || !kindFits) return null
   if (row.kind === 'mcp' && row.user.role !== 'ai') return null
   if (row.kind === 'automation' && row.user.role === 'ai') return null
@@ -410,8 +410,8 @@ export async function resolveApiTokenUse(
   if (row.kind === 'build') return { actor: { ...actorOf(row.user), readOnly: true, build: true }, tokenId: row.id }
   // A data token only reaches its collections (decision 0006).
   if (row.kind === 'data') return { actor: { ...actorOf(row.user), grants: row.grants ?? {} }, tokenId: row.id }
-  // A service's token acts as the service, with what its declaration uses (decision 0002 point 14).
-  if (row.kind === 'service') return { actor: serviceActor(row.name, row.actions ?? []), tokenId: row.id }
+  // A program's token acts as the program, with what its declaration uses (decision 0002 point 14).
+  if (row.kind === 'program') return { actor: programActor(row.name, row.actions ?? []), tokenId: row.id }
   // An automation token acts as its owner, with only its actions (decision 0006 point 12).
   if (row.kind === 'automation') return { actor: { ...actorOf(row.user), automation: row.actions ?? [] }, tokenId: row.id }
   return { actor: actorOf(row.user), tokenId: row.id }
@@ -868,7 +868,7 @@ export async function listAutomationActions(ctx: ServiceContext): Promise<string
 /**
  * Revokes (deletes) an API token.
  * - Permission: `tokens.manage`. NOT_FOUND for unknown id.
- * - FORBIDDEN for a service's token: revoking the service on the Services screen revokes it (decision 0002 point 14).
+ * - FORBIDDEN for a program's token: revoking the program on the Programs screen revokes it (decision 0002 point 14).
  * - Audits `tokens.manage` "Revoked token <name>".
  */
 export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<void> {
@@ -877,7 +877,7 @@ export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<v
   if (!tokenId) throw notFound({ key: 'team.errors.tokenNotFound' }, 'Token not found')
   await ctx.db.transaction(async (tx) => {
     const [found] = await tx.select({ kind: apiTokens.kind }).from(apiTokens).where(eq(apiTokens.id, tokenId))
-    if (found?.kind === 'service') throw forbidden({ key: 'team.errors.serviceToken' }, 'A service\'s token is revoked with its service, on the Services screen')
+    if (found?.kind === 'program') throw forbidden({ key: 'team.errors.programToken' }, 'A program\'s token is revoked with its program, on the Programs screen')
     const [deleted] = await tx.delete(apiTokens).where(eq(apiTokens.id, tokenId)).returning(publicTokenColumns)
     if (!deleted) throw notFound({ key: 'team.errors.tokenNotFound' }, 'Token not found')
     await recordAudit(tx, ctx, {

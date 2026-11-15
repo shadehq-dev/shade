@@ -267,9 +267,9 @@ What changed against the old records:
     (`shade/kernel/actor.ts`) is `TeamRole` plus three roles no account can have (the team's schemas and the database
     enum refuse them): `plugin`, a plugin acting as itself, whose rights come only from what its plugin declares
     ([0008](0008-one-capabilities-declaration.md)); `system`, core's own work that no person started, holding only
-    `SYSTEM_ACTIONS` (point 14); and `service`, one of the client's services calling the API with its own token,
+    `SYSTEM_ACTIONS` (point 14); and `program`, one of the client's programs calling the API with its own token,
     holding exactly the actions its approved declaration uses ([0002](0002-an-instance-anywhere-docker-runs.md) point
-    14). A person's name may not start with `plugin:` or `service:`. None of them gets a custom role. These roles, and
+    14). A person's name may not start with `plugin:` or `program:`. None of them gets a custom role. These roles, and
     custom roles, are the team's only; users have the roles plugins declare ([0011](0011-visitors-routes-and-groups.md)).
 11. **Custom roles**: a named set of actions, stored in `custom_roles` (a key such as `blog-editor`, a name, a
     description, its actions), made on the Roles screen by admins.
@@ -318,12 +318,12 @@ What changed against the old records:
       well (`assertInPerson`). A request is a token's or a session's, never both: one with an `Authorization` header
       never has its cookie read, and one sending a token and a cookie is refused. Shown on the tokens screen with its
       actions, expiry and last use; made and revoked under `tokens.manage`, audited like the others.
-    - **service**: made only when an admin approves one of the client's services
+    - **program**: made only when an admin approves one of the client's programs
       ([0002](0002-an-instance-anywhere-docker-runs.md) point 14), never on the API tokens screen. It is accepted where
-      a read or data token is (never on MCP) and acts as the service (`Role` `service`, `serviceActor`,
-      `service:<name>` in the audit log) with exactly the actions its declaration uses, never one a plugin may not hold.
+      a read or data token is (never on MCP) and acts as the program (`Role` `program`, `programActor`,
+      `program:<name>` in the audit log) with exactly the actions its declaration uses, never one a plugin may not hold.
       It belongs to the admin who approved it, so it ends with that admin's account like their other tokens; it is
-      revoked with its service on the Services screen, not on the tokens screen. `services.*` stays with admins
+      revoked with its program on the Programs screen, not on the tokens screen. `programs.*` stays with admins
       (point 11).
     - **Recent calls** (as built, 14 November 2026): every call a token authenticated is kept with when, the method,
       the route's pattern (never the path with its ids or its query string), the status, how long it took and the
@@ -724,3 +724,5 @@ check it.
 - 13 November 2026: plugin roles (point 15), approved by Dimitri; built with migration `0047_team_plugin_roles`.
 - 14 November 2026: team groups and entry limits of custom roles (point 17), as Dimitri chose; built with migration
   `0057_team_groups_and_entry_limits`.
+- 15 November 2026: the token kind and role `service` are `program`, `serviceActor` is `programActor`, actions
+  `programs.*` (points 10 and 12) ([0049](0049-what-belongs-in-core.md), batch A5).

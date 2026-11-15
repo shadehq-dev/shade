@@ -277,10 +277,10 @@ export { sendRealtimeMessage, type PluginRealtime, type PluginSocket, type Socke
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.ts'
-// The client's services (decision 0002 point 14): `callService(ctx, name, request)`, only to the services the plugin's `services`
+// The client's programs (decision 0002 point 14): `callProgram(ctx, name, request)`, only to the services the plugin's `programs`
 // capability names, through the host, never by address; the answer is a `Response`.
-export { callService } from '../features/services/server/calls.ts'
-export type { ServiceRequest } from '../features/services/shared/services.ts'
+export { callProgram } from '../features/programs/server/calls.ts'
+export type { ProgramRequest } from '../features/programs/shared/programs.ts'
 export type { SaveCheck } from '../features/entries/server/save-checks.ts'
 // A json field's check (decision 0005): the manifest's `fieldChecks`, which decide a json field's value at every save and publish.
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from '../features/entries/server/field-checks.ts'

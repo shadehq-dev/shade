@@ -86,8 +86,8 @@ export const PARTS: Record<string, Part> = {
   'plugin-manager': { layer: 'management', uses: ['payments', 'calendars', 'users'], role: 'installing and switching plugins' },
   // Dashboard layouts (decision 0009 point 22): each team member's own and the instance default; checks plugin widgets' settings.
   'dashboard': { layer: 'management', uses: ['plugin-manager'], role: 'dashboard layouts: the modules each team member and the instance show, with their sizes and settings' },
-  // The client's services (decision 0002 point 14): their declarations, an admin's approval and a token each.
-  'services': { layer: 'management', role: 'the client\'s services: their declarations, approval and tokens, the host, calls and their personal data' },
+  // The client's programs (decision 0002 point 14): their declarations, an admin's approval and a token each.
+  'programs': { layer: 'management', role: 'the client\'s programs: their declarations, approval and tokens, the host, calls and their personal data' },
 
   // Scheduled, encrypted backups (decision 0003 point 9); raises the `backups` alert, so it sits above the errors part.
   'backups': { layer: 'management', role: 'backups: the scheduled, encrypted dump of the database and the local media to a bucket, its retention and its health' },

@@ -20,7 +20,7 @@ describe('parseCreateTokenArgs', () => {
 
   it.each([
     [['--kind', 'build', '--name', 'S', '--stdout'], /required/],
-    [['--email', 'a@example.org', '--kind', 'service', '--name', 'S', '--stdout'], /--kind must be one of/],
+    [['--email', 'a@example.org', '--kind', 'program', '--name', 'S', '--stdout'], /--kind must be one of/],
     // Shown once: it must be said where it goes, and only one place.
     [['--email', 'a@example.org', '--kind', 'build', '--name', 'S'], /--out <file> or --stdout/],
     [['--email', 'a@example.org', '--kind', 'build', '--name', 'S', '--stdout', '--out', 'f'], /--out <file> or --stdout/],

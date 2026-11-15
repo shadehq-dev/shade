@@ -167,8 +167,8 @@
         "year": "In a year"
       },
       "userInactive": "Team member deactivated",
-      "actsAsService": "The service {name}",
-      "revokeOnServices": "Revoke under Services",
+      "actsAsProgram": "The program {name}",
+      "revokeOnPrograms": "Revoke under Programs",
       "expired": "Expired",
       "collections": "Collections",
       "collectionsHelp": "What the other system may do, through /api/v1/data. Within the rights of the team member it acts as.",
@@ -183,11 +183,11 @@
         "read": "Read",
         "mcp": "MCP",
         "data": "Data",
-        "service": "Service",
+        "program": "Program",
         "automation": "Automation"
       },
       "actions": "Actions",
-      "actionsHelp": "What the script may do, chosen from what you may do yourself. It acts as you, through the admin API, and loses an action when you do. Managing the team, tokens and services, and your own account, are never offered.",
+      "actionsHelp": "What the script may do, chosen from what you may do yourself. It acts as you, through the admin API, and loses an action when you do. Managing the team, tokens and programs, and your own account, are never offered.",
       "automationActsAs": "Always you: an automation token acts as the team member who makes it.",
       "automationExpiry": "An automation token always expires.",
       "actionCount": "{count} action | {count} actions",
@@ -320,7 +320,7 @@
     "errors": {
       "roleTaken": "A role \"{key}\" already exists",
       "roleInUse": "Team members still have this role ({count}): give them another role first",
-      "serviceToken": "A service's token is revoked with its service, on the Services screen",
+      "programToken": "A program's token is revoked with its program, on the Programs screen",
       "emailTaken": "A team member with this email already exists",
       "aiNoPassword": "AI accounts cannot have a password",
       "lastAdmin": "At least one active admin is required",

@@ -29,8 +29,8 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
     previews: runtime.previews,
     errorReporter: runtime.errorReporter,
     ...(runtime.threadTasks ? { threadTasks: runtime.threadTasks } : {}),
-    // The host of the client's services (decision 0002 point 14), when SHADE_SERVICES_URL is set.
-    ...(runtime.serviceHost ? { serviceHost: runtime.serviceHost } : {}),
+    // The host of the client's programs (decision 0002 point 14), when SHADE_PROGRAMS_URL is set.
+    ...(runtime.programHost ? { programHost: runtime.programHost } : {}),
     // The ports for work in flight (decision 0003), on Redis; made on first use, like storage.
     get leases() {
       return runtime.redis.ports.leases

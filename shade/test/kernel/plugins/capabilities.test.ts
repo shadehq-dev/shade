@@ -162,7 +162,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(validateCapabilities({ queue: optional(queue) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['queue'] })
     // Processes are offered (decision 0010 point 16): to trusted plugins only.
     expect(validateCapabilities({ process: required(presence, ['presence']) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['process'] })
-    // A container next to SHADE is a client service the plugin names (`services`), not a capability of its own.
+    // A container next to SHADE is a client program the plugin names (`programs`), not a capability of its own.
     expect(validateCapabilities({ sideContainer: required() } as ResolvedCapabilities, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards asks for "sideContainer", a capability this SHADE does not know'])
   })
 })

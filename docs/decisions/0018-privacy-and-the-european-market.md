@@ -68,9 +68,9 @@ What changed against the old records:
      stops the erase; what was erased before it, and which source failed, are in the audit entry. A lookup is audited
      without the address. The Personal data screen also finds failed sign-in entries of the audit log by the address
      tried (`team.login-failed`, `shade/features/team/server/kept-data.ts`; old 0054 point 7).
-   - **The client's services take part** ([0002](0002-an-instance-anywhere-docker-runs.md) point 14.8). A service that
-     declares `personalData` answers find and erase through its host; core's source `services`
-     (`shade/features/services/server/kept-data.ts`) asks every approved one, by the person's address
+   - **The client's programs take part** ([0002](0002-an-instance-anywhere-docker-runs.md) point 14.8). A program that
+     declares `personalData` answers find and erase through its host; core's source `programs`
+     (`shade/features/programs/server/kept-data.ts`) asks every approved one, by the person's address
      (`kept: person`) or by the ids of their user accounts (`kept: user`), and one that cannot answer fails the lookup
      or the erase rather than being left out. To give those ids, a personal data source's `find` and `erase` get a
      third argument: the ids of the accounts with the address, read before anything is erased. Deleting a user account
@@ -324,3 +324,5 @@ What changed against the old records:
 - 11 November 2026: the audit log export and the instance export as copies of personal data (point 3).
 - 13 November 2026: rewritten to one current text, with the amendments later records promised; statuses and paths
   checked against the code.
+- 15 November 2026: the client's services are programs; the privacy source is `programs` (point 3)
+  ([0049](0049-what-belongs-in-core.md), batch A5).

@@ -7,7 +7,7 @@ import { createHostAdapter } from '../../src/orchestrators/host.ts'
  */
 
 const TOKEN = 't'.repeat(40)
-const SERVICE_TOKEN = `shd_${'s'.repeat(40)}`
+const PROGRAM_TOKEN = `shd_${'s'.repeat(40)}`
 const sample = { at: '2026-11-04T10:00:00.000Z', cpuPercent: 1.5, memoryBytes: 1024, memoryLimitBytes: 4096, pids: 3, netRxBytes: 10, netTxBytes: 20, blockReadBytes: 0, blockWriteBytes: 0 }
 
 /** A stand-in for shade-services: records each request and answers `answer`. */
@@ -22,23 +22,23 @@ function fakeHost(answer: (url: URL, init: RequestInit) => Response | Promise<Re
 }
 
 const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
-const service = { name: 'model', status: 'running', desired: 'running', isolation: 'container', restarts: 0 }
+const program = { name: 'model', status: 'running', desired: 'running', isolation: 'container', restarts: 0 }
 
 describe('the host adapter (decision 0002 point 14)', () => {
   it('speaks shade-services\' API with the token on every request', async () => {
     const { host, asked } = fakeHost((url) => {
-      if (url.pathname === '/v1/services') return json(asked.at(-1)!.init.method === 'POST' ? 201 : 200, asked.at(-1)!.init.method === 'POST' ? { service } : { services: [service] })
+      if (url.pathname === '/v1/programs') return json(asked.at(-1)!.init.method === 'POST' ? 201 : 200, asked.at(-1)!.init.method === 'POST' ? { program } : { programs: [program] })
       if (url.pathname.endsWith('/call')) return json(200, { status: 201, headers: { 'content-type': 'text/plain' }, body: Buffer.from('made').toString('base64') })
       if (url.pathname.includes('/personal-data/')) return json(200, url.pathname.endsWith('/find') ? { records: [{ quote: 1 }] } : { deleted: 1 })
-      if (url.pathname === '/v1/services/model' && asked.at(-1)!.init.method === 'DELETE') return new Response(null, { status: 204 })
+      if (url.pathname === '/v1/programs/model' && asked.at(-1)!.init.method === 'DELETE') return new Response(null, { status: 204 })
       if (url.pathname.endsWith('/logs')) return json(200, { lines: ['2026-11-04T10:00:00.000Z host started'] })
       if (url.pathname.endsWith('/metrics')) return json(200, { samples: [sample] })
-      return json(200, { service })
+      return json(200, { program })
     })
-    expect(await host.list()).toEqual([service])
-    expect(await host.register({ name: 'model' }, true)).toEqual(service)
-    expect(await host.start('model', SERVICE_TOKEN)).toEqual(service)
-    expect(await host.stop('model')).toEqual(service)
+    expect(await host.list()).toEqual([program])
+    expect(await host.register({ name: 'model' }, true)).toEqual(program)
+    expect(await host.start('model', PROGRAM_TOKEN)).toEqual(program)
+    expect(await host.stop('model')).toEqual(program)
     await host.remove('model')
     const answer = await host.call('model', { method: 'POST', path: '/items', headers: { 'content-type': 'text/plain' }, body: new TextEncoder().encode('hi'), timeoutMs: 5000 })
     expect(answer).toEqual({ status: 201, headers: { 'content-type': 'text/plain' }, body: new TextEncoder().encode('made') })
@@ -49,13 +49,13 @@ describe('the host adapter (decision 0002 point 14)', () => {
     expect(await host.metrics('model')).toEqual([sample])
 
     expect(asked.map(({ url, init }) => `${init.method} ${url.pathname}`)).toEqual([
-      'GET /v1/services', 'POST /v1/services', 'POST /v1/services/model/start', 'POST /v1/services/model/stop', 'DELETE /v1/services/model',
-      'POST /v1/services/model/call', 'POST /v1/services/model/personal-data/find', 'POST /v1/services/model/personal-data/erase',
-      'GET /v1/services/model/logs', 'GET /v1/services/model/metrics', 'GET /v1/services/model/metrics'
+      'GET /v1/programs', 'POST /v1/programs', 'POST /v1/programs/model/start', 'POST /v1/programs/model/stop', 'DELETE /v1/programs/model',
+      'POST /v1/programs/model/call', 'POST /v1/programs/model/personal-data/find', 'POST /v1/programs/model/personal-data/erase',
+      'GET /v1/programs/model/logs', 'GET /v1/programs/model/metrics', 'GET /v1/programs/model/metrics'
     ])
-    // The service's token goes in the start's body, never in the address.
-    expect(asked[2]!.body).toEqual({ token: SERVICE_TOKEN })
-    expect(asked.some(({ url }) => url.href.includes(SERVICE_TOKEN))).toBe(false)
+    // The program's token goes in the start's body, never in the address.
+    expect(asked[2]!.body).toEqual({ token: PROGRAM_TOKEN })
+    expect(asked.some(({ url }) => url.href.includes(PROGRAM_TOKEN))).toBe(false)
     expect(asked[8]!.url.searchParams.get('lines')).toBe('50')
     expect(asked[9]!.url.searchParams.get('since')).toBe('2026-11-04T09:00:00.000Z')
     expect(asked[10]!.url.search).toBe('')
@@ -66,12 +66,12 @@ describe('the host adapter (decision 0002 point 14)', () => {
 
   it('keeps the host\'s refusals, and tells a host that cannot be reached apart', async () => {
     const refusing = fakeHost(() => json(409, { error: { code: 'CONFLICT', message: 'model is already running' } }))
-    await expect(refusing.host.start('model', SERVICE_TOKEN)).rejects.toMatchObject({ name: 'ServiceHostError', code: 'CONFLICT', message: 'model is already running' })
+    await expect(refusing.host.start('model', PROGRAM_TOKEN)).rejects.toMatchObject({ name: 'ProgramHostError', code: 'CONFLICT', message: 'model is already running' })
     const timeout = fakeHost(() => json(504, { error: { code: 'TIMEOUT', message: 'model did not answer within 100 ms' } }))
     await expect(timeout.host.call('model', { method: 'GET', path: '/' })).rejects.toMatchObject({ code: 'TIMEOUT' })
 
     const wrongToken = fakeHost(() => json(401, { error: { code: 'UNAUTHORIZED', message: 'Unauthorized' } }))
-    await expect(wrongToken.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'it refused SHADE_SERVICES_TOKEN' })
+    await expect(wrongToken.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'it refused SHADE_PROGRAMS_TOKEN' })
     const down = fakeHost(() => Promise.reject(new TypeError('fetch failed')))
     await expect(down.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'shade-services:8090 did not answer' })
     const notHost = fakeHost(() => new Response('<html>', { status: 200 }))
@@ -80,7 +80,7 @@ describe('the host adapter (decision 0002 point 14)', () => {
     await expect(odd.host.list()).rejects.toMatchObject({ code: 'UNREACHABLE', message: 'boom' })
   })
 
-  it('stops reading an answer past 8 MB, chunked or without a length, as a client service may send one', async () => {
+  it('stops reading an answer past 8 MB, chunked or without a length, as a client program may send one', async () => {
     const megabytes = new ReadableStream({
       pull(controller) {
         controller.enqueue(new Uint8Array(1024 * 1024).fill(32))

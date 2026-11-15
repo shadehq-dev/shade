@@ -475,22 +475,22 @@ export interface CoordinationPorts {
 }
 
 /*
- * The client's services (decision 0002 point 14): the host that runs them beside the instance, `shade-services`, reached through
+ * The client's programs (decision 0002 point 14): the host that runs them beside the instance, `shade-services`, reached through
  * this port. Its adapter lives in `apps/api/src/orchestrators/host.ts`, so core never names a host; tests use
- * `memoryServiceHost` (features/services). An instance without a host has no port: services can be approved there,
+ * `memoryProgramHost` (features/programs). An instance without a host has no port: programs can be approved there,
  * never run or called.
  */
 
-/** How a service is doing on the host: getting its image, scanning it, running, waiting to restart, failed or stopped. */
-export type HostedServiceStatus = 'pulling' | 'scanning' | 'running' | 'restarting' | 'failed' | 'stopped'
+/** How a program is doing on the host: getting its image, scanning it, running, waiting to restart, failed or stopped. */
+export type HostedProgramStatus = 'pulling' | 'scanning' | 'running' | 'restarting' | 'failed' | 'stopped'
 
-/** A service as the host shows it. */
-export interface HostedService {
+/** A program as the host shows it. */
+export interface HostedProgram {
   name: string
-  status: HostedServiceStatus
+  status: HostedProgramStatus
   /** Whether it should run: the host starts it again after a restart of its own. */
   desired: 'running' | 'stopped'
-  /** `gvisor` for an untrusted service under gVisor, `container` otherwise. */
+  /** `gvisor` for an untrusted program under gVisor, `container` otherwise. */
   isolation: 'gvisor' | 'container'
   restarts: number
   /** Why it failed or was refused, in a sentence (English, from the host). */
@@ -498,10 +498,10 @@ export interface HostedService {
   startedAt?: string
 }
 
-/** One call to a service (decision 0002 point 14.5): a path on it, never an address. */
-export interface ServiceHostCall {
+/** One call to a program (decision 0002 point 14.5): a path on it, never an address. */
+export interface ProgramHostCall {
   method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-  /** A path on the service: `/predict?x=1`. */
+  /** A path on the program: `/predict?x=1`. */
   path: string
   /** One of its declared ports; its first when left out. */
   port?: number
@@ -510,15 +510,15 @@ export interface ServiceHostCall {
   timeoutMs?: number
 }
 
-/** What a service answered, through the host. */
-export interface ServiceHostAnswer {
+/** What a program answered, through the host. */
+export interface ProgramHostAnswer {
   status: number
   headers: Record<string, string>
   body: Uint8Array
 }
 
-/** One sample of a service's use on the host (`docker stats`, every half minute). */
-export interface ServiceMetricSample {
+/** One sample of a program's use on the host (`docker stats`, every half minute). */
+export interface ProgramMetricSample {
   at: string
   cpuPercent: number
   memoryBytes: number
@@ -530,48 +530,48 @@ export interface ServiceMetricSample {
   blockWriteBytes: number
 }
 
-/** A person, as a service that keeps personal data knows them (decision 0018): by address, or by user account ids. */
+/** A person, as a program that keeps personal data knows them (decision 0018): by address, or by user account ids. */
 export type PersonalDataSubject = { email: string } | { userIds: string[] }
 
 /**
- * Why the host refused or failed: it does not know the service (`NOT_FOUND`), the service's state does not allow it
- * (`CONFLICT`: not running, already running), the request is not one it takes (`VALIDATION`), the service could not be
+ * Why the host refused or failed: it does not know the program (`NOT_FOUND`), the program's state does not allow it
+ * (`CONFLICT`: not running, already running), the request is not one it takes (`VALIDATION`), the program could not be
  * reached or answered wrongly (`BAD_GATEWAY`) or too late (`TIMEOUT`), or the host itself could not be reached or
  * refused SHADE's token (`UNREACHABLE`).
  */
-export type ServiceHostErrorCode = 'NOT_FOUND' | 'CONFLICT' | 'VALIDATION' | 'BAD_GATEWAY' | 'TIMEOUT' | 'UNREACHABLE'
+export type ProgramHostErrorCode = 'NOT_FOUND' | 'CONFLICT' | 'VALIDATION' | 'BAD_GATEWAY' | 'TIMEOUT' | 'UNREACHABLE'
 
 /** A refusal or failure of the host, with its own message (English). */
-export class ServiceHostError extends Error {
-  override name = 'ServiceHostError'
-  readonly code: ServiceHostErrorCode
-  constructor(code: ServiceHostErrorCode, message: string) {
+export class ProgramHostError extends Error {
+  override name = 'ProgramHostError'
+  readonly code: ProgramHostErrorCode
+  constructor(code: ProgramHostErrorCode, message: string) {
     super(message)
     this.code = code
   }
 }
 
-/** The host of the client's services (decision 0002 point 14; shade-services' API). Every method throws `ServiceHostError`. */
-export interface ServiceHost {
-  list(): Promise<HostedService[]>
-  /** Registers an approved declaration; a stopped or failed service takes it, a running one is a CONFLICT. */
-  register(declaration: unknown, trusted: boolean): Promise<HostedService>
+/** The host of the client's programs (decision 0002 point 14; shade-services' API). Every method throws `ProgramHostError`. */
+export interface ProgramHost {
+  list(): Promise<HostedProgram[]>
+  /** Registers an approved declaration; a stopped or failed program takes it, a running one is a CONFLICT. */
+  register(declaration: unknown, trusted: boolean): Promise<HostedProgram>
   /**
    * Starts it with its token on SHADE's API (step H6: a new one at every start), which the host keeps and gives the
    * container as `SHADE_TOKEN`, beside `SHADE_API_URL`. The answer comes at once; the pull, scan and run go on (follow
    * them with `list`).
    */
-  start(name: string, token: string): Promise<HostedService>
-  stop(name: string): Promise<HostedService>
+  start(name: string, token: string): Promise<HostedProgram>
+  stop(name: string): Promise<HostedProgram>
   /** Takes it off the host: stopped, its container and network removed. */
   remove(name: string): Promise<void>
   /** The last `lines` lines of its log, oldest first: its output and the host's own lines about it (step H6). */
   logs(name: string, lines: number): Promise<string[]>
   /** Its use, sampled every half minute, from `since` on (the host's default: the last day), oldest first (step H6). */
-  metrics(name: string, since?: string): Promise<ServiceMetricSample[]>
-  /** Calls a running service on a port it declared. */
-  call(name: string, call: ServiceHostCall): Promise<ServiceHostAnswer>
-  /** Finds or erases what a service keeps about one person, on the convention's fixed paths. */
+  metrics(name: string, since?: string): Promise<ProgramMetricSample[]>
+  /** Calls a running program on a port it declared. */
+  call(name: string, call: ProgramHostCall): Promise<ProgramHostAnswer>
+  /** Finds or erases what a program keeps about one person, on the convention's fixed paths. */
   personalData(name: string, operation: 'find', subject: PersonalDataSubject): Promise<{ records: unknown[] }>
   personalData(name: string, operation: 'erase', subject: PersonalDataSubject): Promise<{ deleted: number }>
 }

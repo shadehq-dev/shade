@@ -308,7 +308,7 @@
         "sharedCollections": "Deelt deze collecties met plugins die erop voortbouwen: die plugins kunnen er dan rechten op krijgen, en hun eigen toestemming zegt dat",
         "teamRoles": "Voegt deze teamrollen toe, die beheerders aan redacteuren geven: elke rol heeft alleen de eigen acties van deze plugin, en een rol die andere beheert laat zijn houders die teamleden uitnodigen en verwijderen op het scherm Team",
         "adminPlaces": "Staat op deze plekken in het beheer, ter informatie: ze werken met de eigen rechten van de redacteur",
-        "services": "Roept deze diensten van jou aan die naast SHADE draaien, via hun host",
+        "programs": "Roept deze programma's van jou aan die naast SHADE draaien, via hun host",
         "adminPages": "Voegt pagina’s toe voor beheerders, formulieren die SHADE toont"
       }
     },

@@ -62,7 +62,7 @@ What changed against the old records:
    - the capabilities plugins build on, with their providers in foundation: email, payments, calendars, kv, the queue,
      processes, live updates, notify, private files and outgoing webhooks
      ([0008](0008-one-capabilities-declaration.md), [0010](0010-services-shade-gives-plugins.md)). A plugin that needs a
-     container next to SHADE names the client service it requires (the `services` capability,
+     container next to SHADE names the client program it requires (the `programs` capability,
      [0002](0002-an-instance-anywhere-docker-runs.md) point 14); there are no side containers
      ([0049](0049-what-belongs-in-core.md) point 9.4). The capabilities stay in core so a plugin can count on them; no plugin
      depends on another plugin for them.

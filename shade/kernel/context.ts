@@ -5,7 +5,7 @@ import { tracedDb } from './db/traced.ts'
 import type { HookRunner } from './hooks.ts'
 import { log, loggerFor, type Logger } from './log.ts'
 import { span, traceFor, type TraceFn } from './trace.ts'
-import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ServiceHost, ThreadTasks, WorkQueue } from './ports.ts'
+import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
 import type { Vault } from './vault.ts'
 
 /**
@@ -71,10 +71,10 @@ export interface ServiceContext {
   /** Signs and reads preview tokens with the instance's secret (decision 0013); the API sets it. */
   previews?: PreviewTokens
   /**
-   * The host of the client's services (decision 0002 point 14): `shade-services`, set by the API when `SHADE_SERVICES_URL` and
-   * `SHADE_SERVICES_TOKEN` are; without it services can be approved, never run or called.
+   * The host of the client's programs (decision 0002 point 14): `shade-services`, set by the API when `SHADE_PROGRAMS_URL` and
+   * `SHADE_PROGRAMS_TOKEN` are; without it services can be approved, never run or called.
    */
-  serviceHost?: ServiceHost
+  programHost?: ProgramHost
   /**
    * Trusted plugins' thread tasks, each in a worker thread with a time and a memory budget (decision 0010 point 26).
    * The API sets it; without it (scripts, tests, a process's thread) a task runs in this thread (`runThreadTask`).
