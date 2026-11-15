@@ -244,7 +244,8 @@ export interface Connection {
  */
 export interface Connections {
   /**
-   * Opens a `wss://` WebSocket or reads an `https://` stream, to a host the `connections` capability names. Refused
+   * Opens a `wss://` WebSocket or reads an `https://` stream, to a host the `network` capability's
+   * `streams` name. Refused
    * (FORBIDDEN) at once when the capability doesn't cover the address, or when the plugin already holds 8 connections.
    * Resolves as the first attempt starts: it opens, fails or is refused later, through the handlers; a dropped one is
    * opened again with backoff (1 second doubling to 5 minutes), the rules applied again at each attempt.

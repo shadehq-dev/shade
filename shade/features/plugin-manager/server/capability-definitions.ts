@@ -2,7 +2,6 @@ import type * as z from 'zod'
 import { grewBy, linesWith, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { adminPlacesOf, ADMIN_PLACE_KINDS } from '../shared/admin-parts.ts'
 import {
-  ConnectionsParamsSchema,
   NetworkParamsSchema,
   NoCapabilityParams,
   ProcessCapabilityParamsSchema
@@ -78,28 +77,19 @@ registerCapability<NetworkParams>({
   sandboxName: 'network:request',
   allowedFor: 'both',
   params: NetworkParamsSchema,
-  lines: linesWith('network', hostLines),
-  // Untrusted plugins: named public hosts only, behind the gate (decision 0007).
+  // Each stream with its protocol is a line too (decision 0010 point 28), so a new one asks again.
+  lines: linesWith('network', params => [...hostLines(params), ...(params.streams ?? []).map(stream => `stream ${stream}`)]),
+  words: params => params.streams?.length ? ['streams: at most 8 open at once, 1 MB per message, closed after 2 minutes without data'] : [],
+  // Untrusted plugins: named public hosts only, behind the gate (decision 0007); streams are for trusted plugins' processes.
   trustProblems: (params, _lines, trust) => {
     if (trust === 'trusted') return []
     const problems: string[] = []
-    const wildcards = params.hosts.filter(host => host.startsWith('*.'))
+    const wildcards = (params.hosts ?? []).filter(host => host.startsWith('*.'))
     if (wildcards.length) problems.push(`hosts with a wildcard need a trusted plugin: ${wildcards.join(', ')}`)
     if (params.fromSettings?.length) problems.push('hosts from settings need a trusted plugin')
+    if (params.streams?.length) problems.push(`streams need a trusted plugin: ${params.streams.join(', ')}`)
     return problems
   },
-  canBeOptional: true,
-  available: always
-})
-
-type ConnectionsParams = z.infer<typeof ConnectionsParamsSchema>
-// Long-lived connections out of a process (decision 0010 point 28): each host with its protocol is a line, so a new one asks again.
-registerCapability<ConnectionsParams>({
-  name: 'connections',
-  allowedFor: 'trusted',
-  params: ConnectionsParamsSchema,
-  lines: linesWith('connections', params => params.hosts),
-  words: () => ['at most 8 open at once, 1 MB per message, closed after 2 minutes without data'],
   canBeOptional: true,
   available: always
 })

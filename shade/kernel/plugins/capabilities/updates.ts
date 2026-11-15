@@ -76,9 +76,12 @@ const CONNECTION_WHY: Record<NetworkRefusalReason, string> = {
   redirects: 'a connection never follows a redirect'
 }
 
-/** The plain sentence that refuses one connection (decision 0010 point 28): the address's scheme and host only. */
+/**
+ * The plain sentence that refuses one stream (decision 0010 point 28; a `network` option, decision 0049 point 9.5):
+ * the address's scheme and host only.
+ */
 export function connectionRefusal(plugin: string, target: string, why: NetworkRefusalReason): string {
-  return `The ${plugin} plugin does not have the connections capability for ${target} (${CONNECTION_WHY[why]})`
+  return `The ${plugin} plugin does not have the network capability for a stream to ${target} (${CONNECTION_WHY[why]})`
 }
 
 /**

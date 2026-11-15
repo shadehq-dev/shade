@@ -289,7 +289,7 @@
         "queue": "Queues work to do in the background, tried again when it fails",
         "process": "Keeps processes running in the background",
         "network": "Connects to these internet addresses, over https",
-        "connections": "Keeps connections open to these internet addresses (WebSocket with wss://, stream with https://)",
+        "networkStreams": "Keeps connections open to these internet addresses (WebSocket with wss://, stream with https://)",
         "files": "Keeps private files",
         "webhooks": "Sends these events as signed messages (webhooks) to the addresses an admin sets up on the Webhooks screen",
         "events": "Hears these events of other plugins, and acts on them",
