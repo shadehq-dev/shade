@@ -1,0 +1,44 @@
+{
+  "trash": {
+    "title": "Trash",
+    "intro": "Deleted entries and media wait here until the date shown, when they are deleted for good. Restore puts an item back as it was; an entry comes back as a draft.",
+    "filters": {
+      "all": "Everything",
+      "entry": "Entries",
+      "media": "Media",
+      "label": "Type"
+    },
+    "columns": {
+      "item": "Item",
+      "type": "Type",
+      "deletedBy": "Deleted by",
+      "deletedAt": "Deleted",
+      "purgeAt": "Deleted for good"
+    },
+    "media": "Media",
+    "unknown": "Someone",
+    "empty": "The trash is empty",
+    "actions": {
+      "restore": "Restore",
+      "purge": "Delete forever",
+      "empty": "Empty trash",
+      "label": "Actions for {title}"
+    },
+    "restored": "Restored \"{title}\"",
+    "restoreFailed": "Could not restore",
+    "purgeConfirm": {
+      "title": "Delete \"{title}\" forever?",
+      "description": "It is removed with its whole history and cannot be restored. This cannot be undone."
+    },
+    "purged": "Deleted \"{title}\" forever",
+    "purgeFailed": "Could not delete",
+    "emptyConfirm": {
+      "title": "Empty the trash?",
+      "description": "Everything in it that you may delete is deleted for good. This cannot be undone."
+    },
+    "emptied": "Deleted {count} item forever | Deleted {count} items forever",
+    "emptiedKept": "Deleted {count} item forever; {kept} stay (still used, or more than one go) | Deleted {count} items forever; {kept} stay (still used, or more than one go)",
+    "emptyFailed": "Could not empty the trash",
+    "limited": "Not yours to restore or delete"
+  }
+}

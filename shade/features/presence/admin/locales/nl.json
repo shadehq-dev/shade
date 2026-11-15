@@ -1,0 +1,12 @@
+{
+  "presence": {
+    "label": "Ook open bij: {names}",
+    "savedBy": "{name} heeft een nieuwere versie opgeslagen",
+    "savedBySomeone": "Iemand anders heeft een nieuwere versie opgeslagen",
+    "savedDescription": "Laad opnieuw om die te zien. Je wijzigingen die nog niet zijn opgeslagen, gaan dan verloren.",
+    "errors": {
+      "unavailable": "Wie dit ook open heeft, is nu niet beschikbaar",
+      "inPerson": "Wie een item ook open heeft, is alleen voor teamleden in de beheeromgeving"
+    }
+  }
+}

@@ -26,6 +26,7 @@ import notify from '../features/notify/feature.ts'
 import paths from '../features/paths/feature.ts'
 import payments from '../features/payments/feature.ts'
 import pluginManager from '../features/plugin-manager/feature.ts'
+import presence from '../features/presence/feature.ts'
 import preview from '../features/preview/feature.ts'
 import privacy from '../features/privacy/feature.ts'
 import programs from '../features/programs/feature.ts'
@@ -37,6 +38,7 @@ import retention from '../features/retention/feature.ts'
 import search from '../features/search/feature.ts'
 import settings from '../features/settings/feature.ts'
 import team from '../features/team/feature.ts'
+import trash from '../features/trash/feature.ts'
 import usage from '../features/usage/feature.ts'
 import users from '../features/users/feature.ts'
 import webhooks from '../features/webhooks/feature.ts'
@@ -65,6 +67,7 @@ registerFeatures({
   paths,
   payments,
   'plugin-manager': pluginManager,
+  presence,
   preview,
   privacy,
   programs,
@@ -76,6 +79,7 @@ registerFeatures({
   search,
   settings,
   team,
+  trash,
   usage,
   users,
   webhooks,

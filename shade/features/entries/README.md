@@ -293,39 +293,10 @@ are marked, with a count at the top. Edits go through the editor like any other,
 
 ## Who else has an entry open
 
-Decision 0010 point 24's realtime updates on team members' screens, their first user (KA2): the entry editor shows the
-other team members who have the same entry open, and tells it at once when one of them saves.
-
-### Code
-
-- **Service:** `server/presence.ts`: `heartbeatEntry` (kept in the cache, `entries.presence:<slug>:<id>`, for
-  `PRESENCE_TTL_MS`, 20 seconds; a member who joins is announced), `leaveEntry`, `entryPresence` (the others, by name)
-  and `entrySavedBy` (who saved last). Each checks a team member in person through the admin (`assertInPerson`,
-  `via: 'admin'`), the collection's `read` action and that the entry exists; on every call. Its `entry.saved` listener
-  announces every save, in any language and from any surface, on the entry's team topic
-  (`presenceChannel`: `team:entries:<slug>:<id>`, a `ShadeChannel` of the kernel's ports), while the realtime feature is
-  on. `shared/presence.ts`: `PRESENCE_HEARTBEAT_MS` (10 seconds) and `PresentMember`.
-- **Admin API** (`apps/api/src/http/controllers/presence.ts`, `/api/collections/:slug/:id/presence`, the session
-  only, never a token, read without extending it, 404 while the realtime feature is off): `POST` (the heartbeat, 30 a
-  minute per account), `DELETE`, and `GET`: the others as JSON, or with `text/event-stream` a stream of `presence`
-  (`{ others }`, whenever it changes) and `saved` (`{ by }`, another member's save) events. The stream checks the
-  session and the read action again on every message and every 10 seconds and ends when either fails; it ends after
-  five minutes, is pinged every 25 seconds and closes with the container, as the visitors' realtime streams do
-  (`http/realtime.ts`); one member keeps at most ten open per container.
-- **Admin screens:** `admin/composables/useEntryPresence.ts` (the heartbeat while the tab is visible, the stream,
-  goodbye on leaving with `keepalive`), `admin/components/EntryPresence.vue` (initials in the header, names on hover)
-  and, in `pages/collections/[slug]/[id].vue`, `ChangedMeanwhileAlert` with the saver's name and **Reload**.
-
-### Tests
-
-- `shade/test/features/entries/server/presence.test.ts` (Postgres, the ports in memory): who sees whom, the time to
-  live and leaving, what is announced on which topic, nothing while the realtime feature is off, the read action on every
-  call, and no tokens, plugins or core's own work.
-- `apps/api/test/http/controllers/presence.test.ts` (Postgres, the test Redis, two containers): the stream across
-  containers with a save, the stream ending with the session, the refusals, the heartbeat's rate limit, the feature
-  switch.
-- `apps/api/test/sweep/access-table.ts`: the `/presence` routes.
-- `e2e/tests/presence.spec.ts`: two members in two browsers see each other, and one sees the other's save and reloads.
+Its own feature since 15 November 2026: `features/presence` (its README). Entries gives it one service,
+`server/last-save.ts`: `entryLastSave(ctx, slug, id)`, the collection's `read` action, NOT_FOUND for an entry that doesn't
+exist or is in the trash (a singleton not saved yet is there), and the entry's key with who saved it last. The editor,
+`pages/collections/[slug]/[id].vue`, shows presence's `EntryPresence` and `ChangedMeanwhileAlert` with the saver's name.
 
 ## Field rules
 
@@ -414,27 +385,26 @@ point 14).
 - **Service:** `server/trash.ts`: `deleteEntry` (moves to the trash: unpublishes, keeps the title, rebuilds when live;
   `entry.deleted` and `onEntryDelete` after commit), `restoreEntry` (back as a draft; refused while it uses something in
   the trash; `entry.saved` and `onEntrySave`), `purgeEntry` (deletes forever; refused while anything uses it),
-  `listTrash` (entries and media together, newest first, `type`, only what the actor may delete, with `purgeAt`) and
-  `emptyTrash` (deletes forever up to 500 of what the actor may delete; what is still used stays). Media's own part is
-  in `features/media/server/trash.ts`.
+  and, for the trash feature (`features/trash`, which has the Trash screen, "Empty trash" and retention's `trash` kind),
+  `trashedEntries` (the newest of the given collections, and how many), `limitedTrashedEntries` (those the actor's
+  entry limit leaves out) and `purgeExpiredEntries` (retention: again while a pass deletes something, one used only by
+  another expired one goes once that one has, each in a savepoint; a collection not loaded keeps its trash). Media's own
+  part is in `features/media/server/trash.ts`.
 - **Unique values:** `collections.ts` writes the row in a savepoint, so a unique violation can still ask whether the
   value's holder is in the trash (`uniqueConflictIn`, `entries.errors.uniqueInTrash`).
-- **Retention:** the kind `trash` (30 days, at least 1), registered in `trash.ts`: expired entries first, again while
-  a pass deletes something (one used only by another expired one goes once that one has), each in a savepoint; then
-  media's `purgeExpiredMedia`. A collection not loaded keeps its trash. A plugin's entries in the trash are forgotten
-  with it on uninstall (`registerPluginOwnedData`, key `trash`).
+- **Plugins:** a plugin's entries in the trash are backed up and forgotten with it on uninstall
+  (`registerPluginOwnedData`, key `trash`).
 - **Audit actions:** `collections.<slug>.trash`, `collections.<slug>.untrash`, `collections.<slug>.purge`.
-- **Admin API** (`apps/api/src/http/controllers/trash.ts`, under `/api/trash`): `GET` (`type`, `page`, `perPage`),
-  `DELETE` (empty), `POST /entries/:slug/:id/restore`, `DELETE /entries/:slug/:id`, `POST /media/:id/restore`,
-  `DELETE /media/:id`.
-- **Admin screens:** `admin/pages/trash.vue` (Content › Trash, `admin/nav.ts`); Undo in the toast after a delete in
-  `pages/collections/[slug]/[id].vue` and the list's bulk delete (`useUndoToast`).
+- **Admin API** (`apps/api/src/http/controllers/trash.ts`, under `/api/trash`): `POST /entries/:slug/:id/restore` and
+  `DELETE /entries/:slug/:id`; the list and emptying are the trash feature's.
+- **Admin screens:** Undo in the toast after a delete in `pages/collections/[slug]/[id].vue` and the list's bulk delete
+  (`useUndoToast`); the Trash screen is the trash feature's.
 
 ### Tests
 
 - `shade/test/features/entries/server/trash.test.ts` (Postgres): off every read and back as a draft with its versions,
   events and audit; a trashed slug named on a clash; what uses what (trash, restore, delete forever, a save's link); an
-  entry without drafts back live; media used by a trashed entry; who may do what and what they see; retention's period.
+  entry without drafts back live; a plugin's trash backed up and forgotten on uninstall.
 - `collections.test.ts`: "refuses a link to a page whose delete is under way, rather than linking to a page in the trash
   (concurrency pass)".
 - `shade/test/features/forms/server/deliveries.test.ts`: a form's plugin connections kept in the trash, gone with it.

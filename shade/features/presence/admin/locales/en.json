@@ -1,0 +1,12 @@
+{
+  "presence": {
+    "label": "Also open: {names}",
+    "savedBy": "{name} saved a newer version",
+    "savedBySomeone": "Someone else saved a newer version",
+    "savedDescription": "Reload to see it. Your unsaved changes are then lost.",
+    "errors": {
+      "unavailable": "Who else has this open is not available just now",
+      "inPerson": "Who else has an entry open is for team members in the admin"
+    }
+  }
+}

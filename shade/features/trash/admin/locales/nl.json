@@ -1,0 +1,44 @@
+{
+  "trash": {
+    "title": "Prullenbak",
+    "intro": "Verwijderde items en media blijven hier tot de getoonde datum en worden dan definitief verwijderd. Terugzetten zet een item terug zoals het was; een item komt terug als concept.",
+    "filters": {
+      "all": "Alles",
+      "entry": "Items",
+      "media": "Media",
+      "label": "Soort"
+    },
+    "columns": {
+      "item": "Item",
+      "type": "Soort",
+      "deletedBy": "Verwijderd door",
+      "deletedAt": "Verwijderd",
+      "purgeAt": "Definitief weg"
+    },
+    "media": "Media",
+    "unknown": "Iemand",
+    "empty": "De prullenbak is leeg",
+    "actions": {
+      "restore": "Terugzetten",
+      "purge": "Definitief verwijderen",
+      "empty": "Prullenbak legen",
+      "label": "Acties voor {title}"
+    },
+    "restored": "\"{title}\" teruggezet",
+    "restoreFailed": "Terugzetten is mislukt",
+    "purgeConfirm": {
+      "title": "\"{title}\" definitief verwijderen?",
+      "description": "Het wordt met de hele geschiedenis verwijderd en kan niet worden teruggezet. Dit kan niet ongedaan worden gemaakt."
+    },
+    "purged": "\"{title}\" definitief verwijderd",
+    "purgeFailed": "Verwijderen is mislukt",
+    "emptyConfirm": {
+      "title": "Prullenbak legen?",
+      "description": "Alles erin dat jij mag verwijderen, wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt."
+    },
+    "emptied": "{count} item definitief verwijderd | {count} items definitief verwijderd",
+    "emptiedKept": "{count} item definitief verwijderd; {kept} blijven staan (nog in gebruik, of meer dan in één keer kan) | {count} items definitief verwijderd; {kept} blijven staan (nog in gebruik, of meer dan in één keer kan)",
+    "emptyFailed": "Legen van de prullenbak is mislukt",
+    "limited": "Niet aan jou om terug te zetten of te verwijderen"
+  }
+}

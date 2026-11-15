@@ -102,7 +102,7 @@ What changed against the old records:
    - **foundation**: people (the team, users); records (audit, errors, settings, privacy, retention, consent, usage,
      media, limits); providers (the provider registry, email, payments, calendars, kv, queue, files, notify, live,
      webhooks), each behind its capability ([0010](0010-services-shade-gives-plugins.md));
-   - **content**: fields, entries, search, data, forms, preview, paths;
+   - **content**: fields, entries, search, data, forms, preview, paths, presence, trash;
    - **publishing**: publishing; delivery (the content API, rebuilds, frontends); rendering;
    - **management** (was the capabilities layer): the plugin manager, AI, the dashboard, the client services, backups
      and the instance export;
@@ -639,3 +639,5 @@ What changed against the old records:
 - 14 November 2026: the promise of point 15 checked: the snapshot `api-contract.json`, `pnpm api:contract` and the
   comparison with the last release's in the release script (as built, points 15 and 16).
 - 15 November 2026: client services renamed programs (point 18's table) ([0049](0049-what-belongs-in-core.md), batch A5).
+- 15 November 2026: presence and the Trash screen became parts of their own in the content layer (point 5;
+  [0049](0049-what-belongs-in-core.md), batch S1).

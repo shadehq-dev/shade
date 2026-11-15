@@ -587,8 +587,8 @@ watch([headerWidth, buttonsWidth, title], async () => {
           <ChangedMeanwhileAlert
             v-if="savedElsewhere !== undefined"
             test-id="entry-saved-elsewhere"
-            :title="savedElsewhere ? t('entries.presence.savedBy', { name: savedElsewhere }) : t('entries.presence.savedBySomeone')"
-            :description="t('entries.presence.savedDescription')"
+            :title="savedElsewhere ? t('presence.savedBy', { name: savedElsewhere }) : t('presence.savedBySomeone')"
+            :description="t('presence.savedDescription')"
             @reload="reloadSaved"
           />
           <ReviewStatus v-if="drafts && entry && !isNew" :id="entry.id" :collection="slug" />

@@ -434,6 +434,10 @@ published test vectors, the same on every S3-compatible service.
       by type, Restore, Delete forever and Empty trash (both confirmed). Deleting an entry or a media item asks nothing:
       it loses nothing, and the toast right after has Undo. The API: `/api/trash` (list, empty), `/api/trash/entries/:slug/:id` and
       `/api/trash/media/:id` (restore, delete forever).
+    - 14.8. **Who owns what.** Each owner keeps its mark and its own trashing, restoring and deleting forever: entries
+      `entry_trash` (`features/entries/server/trash.ts`), media its row (`features/media/server/trash.ts`). The Trash
+      screen, "Empty trash" and retention's `trash` kind are the `trash` feature's (`features/trash`), a part above
+      entries and media that lists both through their services and empties each item through its owner's.
 
 15. **Importing entries into one collection** (Dimitri, 14 November 2026; kernel additions KA13). A team member
     imports a CSV or JSON file into one collection: each row becomes a new draft, or a new draft version of the entry it
@@ -615,3 +619,5 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - 14 November 2026: a trash for entries and media (point 14; kernel additions KA1).
 - 14 November 2026: importing entries into one collection (point 15; kernel additions KA13).
 - 14 November 2026: out-of-date translations per field, marked as done by editors (point 7.1; kernel additions KA14).
+- 15 November 2026: the Trash screen and its period moved to a `trash` feature above entries and media (point 14.8;
+  [0049](0049-what-belongs-in-core.md), batch S1).

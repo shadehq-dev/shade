@@ -16,8 +16,6 @@
       "singletonGet": "{item} is a single entry: use getSingleton",
       "notSingleton": "{items} is not a single entry",
       "singletonSave": "{item} is a single entry: save it instead",
-      "presenceUnavailable": "Who else has this open is not available just now",
-      "presenceInPerson": "Who else has an entry open is for team members in the admin",
       "changedElsewhere": "This {item} was changed by someone else. Reload to see their changes.",
       "liveWhenSaved": "{items} are live as soon as they are saved",
       "cannotUnpublish": "{items} cannot be unpublished",
@@ -119,12 +117,6 @@
       "limited": "View only",
       "outdated": "Out of date in {language}"
     },
-    "presence": {
-      "label": "Also open: {names}",
-      "savedBy": "{name} saved a newer version",
-      "savedBySomeone": "Someone else saved a newer version",
-      "savedDescription": "Reload to see it. Your unsaved changes are then lost."
-    },
     "edit": {
       "fallbackTitle": "Entry",
       "saveDraft": "Save draft",
@@ -209,48 +201,6 @@
     "tree": {
       "summary": "{count} part, built in the visual editor | {count} parts, built in the visual editor",
       "empty": "Nothing yet. Build this in the visual editor."
-    },
-    "trash": {
-      "title": "Trash",
-      "intro": "Deleted entries and media wait here until the date shown, when they are deleted for good. Restore puts an item back as it was; an entry comes back as a draft.",
-      "filters": {
-        "all": "Everything",
-        "entry": "Entries",
-        "media": "Media",
-        "label": "Type"
-      },
-      "columns": {
-        "item": "Item",
-        "type": "Type",
-        "deletedBy": "Deleted by",
-        "deletedAt": "Deleted",
-        "purgeAt": "Deleted for good"
-      },
-      "media": "Media",
-      "unknown": "Someone",
-      "empty": "The trash is empty",
-      "actions": {
-        "restore": "Restore",
-        "purge": "Delete forever",
-        "empty": "Empty trash",
-        "label": "Actions for {title}"
-      },
-      "restored": "Restored \"{title}\"",
-      "restoreFailed": "Could not restore",
-      "purgeConfirm": {
-        "title": "Delete \"{title}\" forever?",
-        "description": "It is removed with its whole history and cannot be restored. This cannot be undone."
-      },
-      "purged": "Deleted \"{title}\" forever",
-      "purgeFailed": "Could not delete",
-      "emptyConfirm": {
-        "title": "Empty the trash?",
-        "description": "Everything in it that you may delete is deleted for good. This cannot be undone."
-      },
-      "emptied": "Deleted {count} item forever | Deleted {count} items forever",
-      "emptiedKept": "Deleted {count} item forever; {kept} stay (still used, or more than one go) | Deleted {count} items forever; {kept} stay (still used, or more than one go)",
-      "emptyFailed": "Could not empty the trash",
-      "limited": "Not yours to restore or delete"
     },
     "import": {
       "action": "Import",
