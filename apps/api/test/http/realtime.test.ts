@@ -144,7 +144,7 @@ describe.skipIf(!TEST_DATABASE_URL)('realtime updates of plugins’ route answer
 
   it('answers as usual while the optional realtime capability is off, and keeps how many streams one address opens in check', async () => {
     const { api } = app()
-    await test.db.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.pluginCapabilities.plugin, 'live-echo'), eq(tables.pluginCapabilities.capability, 'live')))
+    await test.db.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.pluginCapabilities.plugin, 'live-echo'), eq(tables.pluginCapabilities.capability, 'realtime')))
     const off = await stream(api, '/note?id=n1')
     expect(off.headers.get('content-type')).toContain('application/json')
     await test.db.update(tables.pluginCapabilities).set({ state: 'active' })

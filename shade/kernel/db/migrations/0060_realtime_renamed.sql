@@ -7,12 +7,12 @@ UPDATE "feature_switches" SET "name" = 'realtime' WHERE "name" = 'live';
 UPDATE "plugin_capabilities" SET "capability" = 'realtime' WHERE "capability" = 'live';
 --> statement-breakpoint
 UPDATE "untrusted_plugins"
-SET "manifest" = jsonb_set("manifest", '{capabilities}', ("manifest" -> 'capabilities' - 'live') || jsonb_build_object('realtime', "manifest" -> 'capabilities' -> 'live'))
+SET "manifest" = jsonb_set("manifest", '{capabilities}', (("manifest" -> 'capabilities') - 'live'::text) || jsonb_build_object('realtime', ("manifest" -> 'capabilities') -> 'live'))
 WHERE jsonb_typeof("manifest" -> 'capabilities') = 'object' AND jsonb_exists("manifest" -> 'capabilities', 'live');
 --> statement-breakpoint
 UPDATE "untrusted_plugins"
 SET "manifest" = jsonb_set("manifest", '{routes}', (
-  SELECT jsonb_agg(CASE WHEN jsonb_typeof(route) = 'object' AND jsonb_exists(route, 'live') THEN (route - 'live') || jsonb_build_object('realtime', route -> 'live') ELSE route END ORDER BY position)
+  SELECT jsonb_agg(CASE WHEN jsonb_typeof(route) = 'object' AND jsonb_exists(route, 'live') THEN (route - 'live'::text) || jsonb_build_object('realtime', route -> 'live') ELSE route END ORDER BY position)
   FROM jsonb_array_elements("manifest" -> 'routes') WITH ORDINALITY AS listed(route, position)
 ))
 WHERE jsonb_typeof("manifest" -> 'routes') = 'array'
