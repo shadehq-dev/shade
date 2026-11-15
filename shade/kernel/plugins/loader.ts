@@ -261,6 +261,16 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 }
 
 /**
+ * What the feature parts find wrong with a plugin's files (`validateFolder`: a site head part without consent,
+ * decision 0018 point 6), every problem at once. `shade-plugin build` refuses with them, and `loadPlugins` too.
+ */
+export function folderProblems(plugin: ShadePlugin, dir: string): string[] {
+  const problems: string[] = []
+  for (const part of manifestParts()) part.validateFolder?.(plugin, dir, problems)
+  return problems
+}
+
+/**
  * Where each plugin with migrations keeps them (its `db.migrationsFolder` in its own folder), as the kernel's
  * `pendingMigrations` reads them: what the API waits for on a container that does not migrate.
  */
@@ -538,6 +548,12 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     for (const part of manifestParts()) {
       const [conflict] = part.conflicts?.(plugin) ?? []
       if (conflict) throw new Error(`Plugin "${plugin.name}": ${conflict}`)
+    }
+    // Its files, where it has a folder (an unpacked package, a development folder, a test's fixture).
+    const folder = options.pluginDirs?.[plugin.name] ?? (options.pluginsDir ? resolve(options.pluginsDir, plugin.name) : undefined)
+    if (folder && existsSync(folder)) {
+      const [problem, ...more] = folderProblems(plugin, folder)
+      if (problem) throw new Error(`Plugin "${plugin.name}": ${[problem, ...more].join('; ')}`)
     }
     if (options.migrate && plugin.db) {
       const folder = resolve(dirOf(plugin, options), plugin.db.migrationsFolder)

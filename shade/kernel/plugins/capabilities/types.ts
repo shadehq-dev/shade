@@ -122,6 +122,8 @@ export interface PluginCapabilities {
   teamRoles?: CapabilityEntry
   /** Information only: asks nothing again. */
   adminPlaces?: CapabilityEntry
+  /** Its consent categories or its exemption (decision 0018 point 6), as lines; from the manifest's `consent`. */
+  consent?: CapabilityEntry
   /** The client's programs it calls through the host (`callProgram`, decision 0002 point 14), by name. Trusted plugins only. */
   programs?: CapabilityEntry & { names: string[] }
   /** Untrusted plugins only: admin pages described with fields. */
@@ -134,7 +136,7 @@ export type CapabilityName = keyof PluginCapabilities
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'events', 'realtime', 'notify', 'email', 'payments',
-  'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'teamRoles', 'adminPlaces',
+  'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 

@@ -160,8 +160,20 @@ What changed against the old records:
    ignored.
 6. **A consent banner in core, for plugins** (old 0027). SHADE's own parts need no consent: analytics set no cookie and
    keep nothing that identifies a visitor past the day, and the users' sign-in cookie is strictly necessary.
-   - Plugins declare consent categories in their manifest (`consent.categories`: a key, a label and a description in
-     Dutch and English). The site sees them as `<plugin>.<key>`, only for plugins that are on.
+   - Plugins declare consent categories in their manifest (`consent.categories`: a key, a label, a description and a
+     purpose in Dutch and English). The site sees them as `<plugin>.<key>`, only for plugins that are on.
+   - **What a category declares** (15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.3, batch B3a): the
+     outside hosts it loads from (`hosts`, each one of the plugin's site `allowedSources`), the cookies it sets with
+     whether the site sets them itself and how long they live (`cookies`), the outside party's privacy statement
+     (`privacyUrl`, required once it names hosts) and whether each choice needs a receipt kept as proof (`needsProof`,
+     kept from batch B3d). Each category has a version, a hash of everything it declares in both languages, which the
+     site gets with it, so a change can ask again.
+   - **Declared, or refused.** A plugin with site `allowedSources`, or with a site part that has a head part, declares
+     the categories that load from each of those sources, or an exemption with a reason (`consent.exempt: { reason }`,
+     a head part that sets no cookie and sends nothing elsewhere, such as analytics'); `shade-plugin build` and the API
+     refuse it otherwise, and it may not declare both. The categories or the exemption are lines of the `consent`
+     capability entry, so the install consent, the Plugins page and the approval show them, and a change asks the admin
+     again. Admin sources need no consent: only the site's visitors are asked. The legal texts are the site owner's.
    - The site shows the banner only when at least one category exists, never in the editor's preview. Without such
      plugins there is no banner and no banner script.
    - Nothing is allowed before the visitor chooses. *Only necessary*, *Save choice* and *Allow all* sit side by side,
@@ -326,3 +338,7 @@ What changed against the old records:
   checked against the code.
 - 15 November 2026: the client's services are programs; the privacy source is `programs` (point 3)
   ([0049](0049-what-belongs-in-core.md), batch A5).
+- 15 November 2026: consent categories declare their purpose, hosts, cookies with how long they live, a privacy
+  statement and a proof mark, with a version; site sources and head parts need a category or an exemption, refused at
+  build and load; the `consent` capability entry shows them (point 6; [0049](0049-what-belongs-in-core.md) point 9.3,
+  batch B3a).

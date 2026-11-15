@@ -11,20 +11,64 @@ import * as z from 'zod'
 export const SiteText = z.object({ nl: z.string().min(1).max(500), en: z.string().min(1).max(500) })
 export type SiteText = z.infer<typeof SiteText>
 
-/** What a plugin declares in its manifest (`consent.categories`). */
+/**
+ * An outside host a category loads from: `https://` and a host name, as the plugin's site `allowedSources` name it
+ * (`ContentSource`, `kernel/content-sources.ts`); each must be one of them.
+ */
+export const ConsentHost = z.string().max(200).regex(/^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/)
+
+/**
+ * A cookie (or a key in the visitor's browser storage) a category sets: its name (a trailing `*` for a prefix, `_ga_*`),
+ * whether the site itself sets it (`firstParty`: withdrawing consent expires it) or an outside host does, and how long
+ * it lives, in whole days or for the browser session.
+ */
+export const ConsentCookie = z.object({
+  name: z.string().min(1).max(100).regex(/^[A-Za-z0-9_.-]+\*?$/),
+  firstParty: z.boolean(),
+  duration: z.union([z.literal('session'), z.object({ days: z.number().int().min(1).max(3650) })])
+})
+export type ConsentCookie = z.infer<typeof ConsentCookie>
+
+/**
+ * What a plugin declares in its manifest (`consent.categories`, decisions 0018 point 6 and 0049 point 9.3): what the
+ * visitor is asked, why, which outside hosts it loads from, which cookies it sets and for how long, where the outside
+ * party's privacy statement is (required once it names hosts), and whether each choice needs a receipt kept as proof.
+ */
 export const ConsentCategory = z.object({
   /** Unique within the plugin; the site sees `<plugin>.<key>`. */
   key: z.string().regex(/^[a-z][a-z0-9-]*$/),
   label: SiteText,
-  description: SiteText
-})
-export type ConsentCategory = z.infer<typeof ConsentCategory>
+  description: SiteText,
+  /** Why it is needed: what the visitor gets or what is done with it. */
+  purpose: SiteText,
+  hosts: z.array(ConsentHost).max(20).default([]),
+  cookies: z.array(ConsentCookie).max(50).default([]),
+  /** The outside party's privacy statement; required when `hosts` is not empty. */
+  privacyUrl: z.url({ protocol: /^https$/ }).max(500).optional(),
+  /** Whether each visitor's choice needs a receipt kept as proof (built with batch B3d). */
+  needsProof: z.boolean().default(false)
+}).strict().refine(category => category.hosts.length === 0 || !!category.privacyUrl, { message: 'A category that loads from outside hosts names their privacy statement (privacyUrl)', params: { key: 'common.errors.consentPrivacyUrl' }, path: ['privacyUrl'] })
+export type ConsentCategory = z.input<typeof ConsentCategory>
 
-/** A category as the site gets it: in the page's language. */
+/**
+ * Why a plugin's site parts need no consent (`consent.exempt`): a head part that sets no cookie and sends nothing
+ * about the visitor elsewhere. Shown to admins as written, on the consent screen, the Plugins page and the approval.
+ */
+export const ConsentExemption = z.object({ reason: z.string().trim().min(10).max(300) }).strict()
+export type ConsentExemption = z.infer<typeof ConsentExemption>
+
+/** A category as the site gets it: in the page's language, with its version (a new one asks the visitor again). */
 export const PublishedConsentCategory = z.object({
   key: z.string(),
   label: z.string(),
-  description: z.string()
+  description: z.string(),
+  purpose: z.string(),
+  hosts: z.array(z.string()),
+  cookies: z.array(ConsentCookie),
+  privacyUrl: z.string().nullable(),
+  needsProof: z.boolean(),
+  /** A hash of everything the category declares, in both languages: it changes whenever anything does. */
+  version: z.string()
 })
 export type PublishedConsentCategory = z.infer<typeof PublishedConsentCategory>
 

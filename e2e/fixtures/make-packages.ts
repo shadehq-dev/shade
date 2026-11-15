@@ -31,7 +31,7 @@ for (const version of ['0.0.1', '0.0.2', '0.0.3']) {
   cpSync(source, dir, { recursive: true })
   let manifest = readFileSync(join(dir, 'plugin.ts'), 'utf8').replace(`version: '0.0.1'`, `version: '${version}'`)
   // 0.0.3's user route needs the users capability to build.
-  if (version === '0.0.3') manifest = manifest.replace('routes: [', userRoute).replace('shade: \'*\',', uses).replace('capabilities: { http: {} }', 'capabilities: { http: {}, users: {} }')
+  if (version === '0.0.3') manifest = manifest.replace('routes: [', userRoute).replace('shade: \'*\',', uses).replace('capabilities: { http: {},', 'capabilities: { http: {}, users: {},')
   writeFileSync(join(dir, 'plugin.ts'), manifest)
   const pkg = signPluginPackage(await buildPluginPackage(dir), keys.privateKeyPem, 'shade-tests-packages')
   writeFileSync(join(repo, `e2e/fixtures/dev-probe-${version}.shade-plugin.json`), `${JSON.stringify(pkg, null, 2)}\n`)

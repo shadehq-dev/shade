@@ -50,6 +50,8 @@ export type { OutboundRequest, OutboundSeams } from '../kernel/outbound.ts'
 export { registerCollectionActions, resetPermissions, setCustomRoles } from '../kernel/permissions.ts'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared/index.ts'
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins.ts'
+// What `shade-plugin build` and the API find wrong with a plugin's files: a site head part without consent (decision 0018 point 6).
+export { folderProblems } from '../exports/plugins.ts'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts.ts'
 export type { EmailDriver } from '../features/email/server/drivers/types.ts'

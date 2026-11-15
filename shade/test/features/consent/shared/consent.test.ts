@@ -10,12 +10,27 @@ describe('consent texts and categories (decision 0018)', () => {
   })
 
   it('takes a category with a lowercase key and both languages, and refuses the rest', () => {
-    const category = { key: 'maps-embed', label: text, description: { nl: 'Kaarten van Google laden.', en: 'Load maps from Google.' } }
+    const category = { key: 'maps-embed', label: text, description: { nl: 'Kaarten van Google laden.', en: 'Load maps from Google.' }, purpose: { nl: 'De kaart tonen.', en: 'Show the map.' } }
     expect(ConsentCategory.safeParse(category).success).toBe(true)
     for (const key of ['Maps', '1maps', 'maps.embed', 'maps embed', '']) expect(ConsentCategory.safeParse({ ...category, key }).success, key).toBe(false)
     expect(ConsentCategory.safeParse({ ...category, label: { nl: 'Kaarten' } }).success).toBe(false)
     expect(ConsentCategory.safeParse({ ...category, description: { nl: '', en: 'Load maps.' } }).success).toBe(false)
     expect(ConsentCategory.safeParse({ ...category, label: { nl: 'x'.repeat(501), en: 'Maps' } }).success).toBe(false)
+    expect(ConsentCategory.safeParse({ ...category, purpose: undefined }).success).toBe(false)
+  })
+
+  it('takes a category\'s hosts, cookies with how long they live, privacy statement and proof mark (decision 0049 point 9.3)', () => {
+    const category = { key: 'video', label: text, description: text, purpose: text }
+    const full = { ...category, hosts: ['https://player.example.org'], cookies: [{ name: '_vid_*', firstParty: false, duration: { days: 180 } }, { name: 'shade_vid', firstParty: true, duration: 'session' }], privacyUrl: 'https://player.example.org/privacy', needsProof: true }
+    expect(ConsentCategory.parse(full)).toEqual(full)
+    expect(ConsentCategory.parse(category)).toEqual({ ...category, hosts: [], cookies: [], needsProof: false })
+    // An outside host's privacy statement is named.
+    expect(ConsentCategory.safeParse({ ...full, privacyUrl: undefined }).error?.issues[0]?.message).toBe('A category that loads from outside hosts names their privacy statement (privacyUrl)')
+    expect(ConsentCategory.safeParse({ ...full, privacyUrl: 'http://player.example.org/privacy' }).success).toBe(false)
+    for (const host of ['http://player.example.org', 'https://player.example.org/embed', 'player.example.org']) expect(ConsentCategory.safeParse({ ...full, hosts: [host] }).success, host).toBe(false)
+    expect(ConsentCategory.safeParse({ ...full, cookies: [{ name: 'a b', firstParty: true, duration: 'session' }] }).success).toBe(false)
+    expect(ConsentCategory.safeParse({ ...full, cookies: [{ name: 'a', firstParty: true, duration: { days: 0 } }] }).success).toBe(false)
+    expect(ConsentCategory.safeParse({ ...full, extra: true }).success).toBe(false)
   })
 
   it('keeps the consent a visitor ticked on a form as the box\'s text, trimmed, up to 300 characters', () => {

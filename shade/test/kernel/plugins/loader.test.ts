@@ -624,16 +624,16 @@ describe('createHookRunner', () => {
 })
 
 describe('consent categories', () => {
-  const maps = { key: 'embed', label: { nl: 'Kaarten', en: 'Maps' }, description: { nl: 'Kaarten van Google laden.', en: 'Load maps from Google.' } }
+  const maps = { key: 'embed', label: { nl: 'Kaarten', en: 'Maps' }, description: { nl: 'Kaarten van Google laden.', en: 'Load maps from Google.' }, purpose: { nl: 'De kaart op de pagina tonen.', en: 'Show the map on the page.' } }
 
   it('refuses categories without both languages or with the same key twice', () => {
-    expect(() => validatePlugin(testPlugin('consent-bad', { consent: { categories: [{ ...maps, label: { nl: 'Kaarten' } as never }] } }))).toThrow(/Dutch and English/)
+    expect(() => validatePlugin(testPlugin('consent-bad', { consent: { categories: [{ ...maps, label: { nl: 'Kaarten' } as never }] } }))).toThrow(/consent category "embed": label\.en/)
     expect(() => validatePlugin(testPlugin('consent-twice', { consent: { categories: [maps, maps] } }))).toThrow(/declared twice/)
   })
 
   it('gives the site the categories of plugins that are on, in the page language', async () => {
     await loadPlugins([testPlugin('consent-maps', { consent: { categories: [maps] } })], { db: unusedDb, migrate: false, pluginsDir })
-    expect(publicConsentCategories('nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.' }])
+    expect(publicConsentCategories('nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.', purpose: 'De kaart op de pagina tonen.', hosts: [], cookies: [], privacyUrl: null, needsProof: false, version: expect.stringMatching(/^[0-9a-f]{16}$/) }])
     expect(publicConsentCategories('en')[0]?.label).toBe('Maps')
     setPluginSwitch(['consent-maps'], [])
     try {
@@ -649,13 +649,13 @@ describe('content security sources', () => {
     for (const source of ['http://maps.example.com', 'https://maps.example.com/embed', '*', `'unsafe-inline'`, 'https://*']) {
       expect(() => validatePlugin(testPlugin('csp-bad', { allowedSources: { site: { frame: [source] } } }))).toThrow(/https:\/\/ host names/)
     }
-    expect(() => validatePlugin(testPlugin('csp-good', { allowedSources: { site: { frame: ['https://*.maps.example.com'] }, admin: { img: ['https://tiles.example.com:8443'] } } }))).not.toThrow()
+    expect(() => validatePlugin(testPlugin('csp-good', { allowedSources: { site: { frame: ['https://*.maps.example.com'] }, admin: { img: ['https://tiles.example.com:8443'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } }))).not.toThrow()
   })
 
   it('adds the sources of plugins that are on to the site, and of every plugin to the admin', async () => {
     await loadPlugins([
-      testPlugin('csp-maps', { allowedSources: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, admin: { img: ['https://tiles.example.com'] } } }),
-      testPlugin('csp-video', { allowedSources: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } } })
+      testPlugin('csp-maps', { allowedSources: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, admin: { img: ['https://tiles.example.com'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } }),
+      testPlugin('csp-video', { allowedSources: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } }, consent: { exempt: { reason: 'A test of the sources only.' } } })
     ], { db: unusedDb, migrate: false, pluginsDir })
     expect(pluginContentSources('site')).toEqual({ img: ['https://tiles.example.com'], frame: ['https://maps.example.com', 'https://video.example.com'] })
     setPluginSwitch(['csp-maps', 'csp-video'], ['csp-video'])

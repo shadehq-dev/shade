@@ -68,7 +68,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
       become **data migrations** (admin label "background tasks"): registry, types and version rule in the kernel, the
       runner on the queue, and a plugin's `contractAfter` mark so a later version can require one to be done. Stored
       names stay (`data_tasks`, `data-tasks.run`, audit actions); the manifest part `dataTasks` gets an alias.
-   3. (to be built) **Consent.** Enforced, not only declared: a plugin with site `allowedSources` or a site `head` part declares
+   3. (to be built; the manifest built 15 November 2026, batch B3a) **Consent.** Enforced, not only declared: a plugin with site `allowedSources` or a site `head` part declares
       consent categories, or an exemption with a reason, at load and at `shade-plugin build`. Categories carry purpose,
       hosts, cookies with durations and a privacy link, and a version that asks again when anything changes. One
       framework-neutral banner for every frontend, with equal buttons, withdrawal that stops what loaded, and a consent
