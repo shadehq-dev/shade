@@ -1,6 +1,6 @@
 # 0002 — An instance: one image, Postgres and Redis, anywhere Docker runs, and how it is run
 
-**Status: Accepted** (21 October 2026). Built, except side containers (point 9), update waves and the release script
+**Status: Accepted** (21 October 2026). Built, except update waves and the release script
 (points 5 and 8), read replicas (point 13), the liveness check of a stuck event loop (point 15.1), thread tasks given
 the shutdown's deadline (point 15.3), and several instances of one client (point 18, when a client
 asks); the host of point 14 is built but not yet released. Consolidates what an instance is and how it runs and is
@@ -29,8 +29,9 @@ What changed against the old records (Dimitri's direction, 20 and 21 October 202
 - **A worker container role** joins the container roles, for schedules, queued jobs, processes and other background
   work. It has no fallback on the `admin` role: the deployment template always has a worker, and `all` (once also
   described for small sites) is for development.
-- **Side containers** a plugin needs (a headless browser, another runtime) are declared and run through an orchestrator
-  adapter, after an operator approves them.
+- **Side containers** a plugin needs (a headless browser, another runtime) were to be declared and run through an
+  orchestrator adapter, after an operator approves them. Dropped on 15 November 2026: client services (point 14) are
+  the one way to run a container next to SHADE (point 9).
 - **Scaling** is stated: several containers per role behind a load balancer are supported; multi-tenant instances and
   sharding one client's database are not (point 13).
 - The registry is GitHub Container Registry, no longer a private registry on RG Digital's server (old 0046 is replaced;
@@ -241,17 +242,12 @@ is preparation. Several instances stay one client's; one instance never holds se
 8. **Automation grows with the number of instances** (old 0017): a handful need the `stable` tag and a pull, which is
    where SHADE is today; tens (to be built), a release script deploying in waves through the orchestrator adapter; many
    (to be built), a page listing every instance's version, health and pinned state.
-9. **Side containers** (to be built). A plugin that needs a container of its own (a headless browser, another runtime)
-   declares it in its capabilities, with its image and limits ([0008](0008-one-capabilities-declaration.md)). Nothing
-   starts until an operator approves it for that instance. Then an orchestrator adapter runs it, behind an
-   `Orchestrator` port, chosen per instance by `SHADE_ORCHESTRATOR`:
-   - **`none`** (the default): refuse, with a message that says which container the plugin needs and how to add it by
-     hand;
-   - **`compose`**: generate the service block for `compose.yml`, for the operator to add and start;
-   - **`coolify`**: create and start the service through Coolify's API.
-   A plugin never starts a container itself, and the approval is audited. The client's services are approved and run
-   the same way, but through a port of their own, `ServiceHost`, and its adapter `host`
-   (`apps/api/src/orchestrators/host.ts`), which are built (point 14.4).
+9. **No side containers** (15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.4). A plugin that needs a
+   container next to SHADE (a headless browser, another runtime) names the client service it requires in its `services`
+   capability ([0008](0008-one-capabilities-declaration.md)), and calls it through the host (point 14). The service is
+   registered and approved on the usual path: an admin approves it on the Services screen, and the host runs it. A
+   plugin never starts a container itself. The `sideContainer` capability, its `SHADE_ORCHESTRATOR` adapters (`none`,
+   `compose`, `coolify`) and its `Orchestrator` port were never built and are dropped: two ways to run the same thing.
 10. **SHADE's own site has its own images**, in the shade-site repository
     ([0017](0017-frontends-and-the-rendering-core.md)). Its runner image builds the client's site on start and on every
     `POST :8081/rebuild` (the site's build hook, with a token) into a new folder, switches the `current` link in one
@@ -275,7 +271,7 @@ is preparation. Several instances stay one client's; one instance never holds se
     and `worker` with Postgres and Redis.
 12. **Isolation stays inside the container.** Real cgroups, or a container per untrusted plugin, need privileges a
     hosted container lacks (old 0040 section 1). Untrusted plugins get heap caps and a watchdog instead
-    ([0007](0007-trusted-and-untrusted-plugins.md)). A side container (point 9) is the operator's choice, never the
+    ([0007](0007-trusted-and-untrusted-plugins.md)). A client service (point 14) is the admin's choice, never the
     plugin's.
 13. **Scaling.** One instance may run several `admin`, `public` and `worker` containers behind a load balancer, with one
     Postgres primary (with managed failover where the host offers it), one Redis, and S3 for files. This is supported:
@@ -292,7 +288,7 @@ is preparation. Several instances stay one client's; one instance never holds se
     anything that needs its own ports. TypeScript plugins, trusted or untrusted, stay the way to extend SHADE itself in
     small steps: routes, hooks, admin pages, starter components. A client's project may use both. The repository and
     its image are `shade-services` (Dimitri, 8 November 2026; `shade-host` from 4 November): "host" read as where
-    SHADE is hosted, and `shade-sidecar` would be confused with point 9's side containers. In running text, "the
+    SHADE is hosted, and `shade-sidecar` would be confused with point 9's side containers (since dropped). In running text, "the
     host". SHADE's side is built; the host is built too, and its first release waits for a rehearsal beside a test
     instance (shade-workspace `plans/shade-services-rehearsal-2026-11-04.md`), with its `examples/echo-service` as the
     test service.
@@ -676,6 +672,8 @@ is preparation. Several instances stay one client's; one instance never holds se
   is missing.
 - **Side containers started by a plugin without operator approval.** Starting containers needs the host's Docker socket
   or API, which would give a plugin control of the server.
+- **Side containers beside client services** (point 9; [0049](0049-what-belongs-in-core.md) point 9.4): two ways to run
+  a container next to SHADE, each with its approval and adapter. A plugin names the service it needs instead.
 - **A private registry and build runner on RG Digital's server** (old 0046): see
   [0020](0020-releases-licence-and-names.md).
 - **Plugins in other languages inside SHADE's process or sandbox** (point 14): one runtime for every language is out of
@@ -746,7 +744,6 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_SERVICES_DOCKER_TEST
 | Background work silently not running (no worker), or running where it should not | No fallback: `admin` and `public` run no schedules; the worker's heartbeat, and a clear error in the admin without one (never on `all`), logged once an hour | `apps/api/test/sweep/access.test.ts`: "runs no schedules or queued jobs on the admin container role"; `apps/api/test/bootstrap/worker.test.ts`: "shows the admin a clear error when no worker heartbeat has come in for two minutes", "never shows the error on the all container role, which runs the background work itself", "records that background work is not running once an hour across the admin containers, never before two minutes"; `e2e/tests/health.spec.ts`: "shows every screen the error, in English and Dutch, while no worker container answers"; `test/scripts/deploy-template.test.ts`: "always has a worker: the same image and settings, the instance's database and Redis, no port, and time to end a run (decision 0002 point 3)"; `pnpm deploy:smoke`: "admin: says background work is not running while no worker heartbeat comes in" |
 | A plugin's process running on the `admin` or `public` container role, beside the team's or visitors' requests | Only the worker container role (and `all`) starts the supervisor | `apps/api/test/bootstrap/processes.test.ts`: "never runs a process on the admin or public container role (decision 0002 point 3)" |
 | A singleton process running on two workers at once | A Redis lease per process; a lost renewal stops it at once; a new worker waits in standby | `shade/test/kernel/processes/supervisor.test.ts`: "runs a singleton process on one worker only", "stops a singleton at once when its lease is lost", "lets a new worker wait while the old one still holds the lease (blue-green), and take over when it releases" |
-| A side container started without an operator's approval | The adapter starts nothing without an approval recorded for that instance; the default adapter refuses | To be built |
 | A rollback breaking on a newer database | Releases only add tables and columns; a backup before migrations | shade-workspace: `pnpm migrations:check` (point 6), in the workspace's CI (old 0017's registry pipeline was never built) |
 | A rename losing a custom role's actions | Renames are hand-written migrations; stored action names migrated with a test | `shade/test/migrations/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing" |
 | One client's data reaching another | One database, one Redis and one set of secrets per instance; nothing shared | By construction; no test |
@@ -868,3 +865,5 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_SERVICES_DOCKER_TEST
 - 13 November 2026: 0024, 0034, 0041, 0045 and 0048 folded in (points 14 to 18); statuses and paths checked against the
   code.
 - 14 November 2026: background data tasks, the copy step of expand and contract, accepted and built (point 6.1; KA11).
+- 15 November 2026: side containers dropped (point 9): a plugin that needs a container names the client service it
+  requires, approved and run on point 14's path ([0049](0049-what-belongs-in-core.md) point 9.4).

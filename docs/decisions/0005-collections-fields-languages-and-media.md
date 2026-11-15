@@ -511,7 +511,7 @@ published test vectors, the same on every S3-compatible service.
 - **An outside search service (Meilisearch, Typesense, Elasticsearch, OpenSearch)** (point 12): better typo tolerance
   and facets, but a second store to run, back up and keep in step
   ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 1). Deferred: a client that needs one gets it
-  as a side container ([0002](0002-an-instance-anywhere-docker-runs.md) point 9) fed from the same events.
+  as a client service ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) fed from the same events.
 - **Pagefind for every frontend** (point 12): it indexes built HTML; an app, a server-rendered site or the admin has
   none.
 - **Keeping the AWS SDK for S3** (point 13): it works, AWS maintains it, Cloudflare recommends it for R2, and a
@@ -583,7 +583,7 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
 - A plugin needs a field kind that isn't there: a decision of its own.
 - Live data sources are built with the frontends' server islands.
 - A client needs typo tolerance or facets that Postgres does poorly (point 12): then trigrams, or an outside search
-  service as a side container.
+  service as a client service.
 - An instance's search index grows past a few million rows (point 12).
 - SHADE needs much more of S3 (presigned uploads from the browser, lifecycle rules, object versioning; listing is met in
   a small way by point 13.6): then the SDK may be worth its weight again.

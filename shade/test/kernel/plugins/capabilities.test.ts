@@ -25,17 +25,17 @@ describe('a declaration written before realtime was named (decision 0049 point 9
 
 describe('validateCapabilities: trust, optional and skipped (decision 0008)', () => {
   it('refuses a required capability its trust does not allow, in one sentence: readme-cards requires the process capability, which needs a trusted plugin', () => {
-    expect(validateCapabilities({ process: required(presence, ['presence']) }, 'untrusted', { orchestrator: 'none' }, 'readme-cards')).toEqual({
+    expect(validateCapabilities({ process: required(presence, ['presence']) }, 'untrusted', {}, 'readme-cards')).toEqual({
       refused: ['readme-cards requires the process capability, which needs a trusted plugin'],
       skipped: [],
       active: []
     })
     // In Dutch too, and the other way round.
-    expect(validateCapabilities({ adminPages: required({}, ['Cards']) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires the adminPages capability, which only untrusted plugins have'])
+    expect(validateCapabilities({ adminPages: required({}, ['Cards']) }, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards requires the adminPages capability, which only untrusted plugins have'])
   })
 
   it('skips an optional capability its trust does not allow, and says why (trust)', () => {
-    expect(validateCapabilities({ http: required({}, ['GET /card.svg (public)']), process: optional(presence) }, 'untrusted', { orchestrator: 'none' }, 'readme-cards')).toEqual({
+    expect(validateCapabilities({ http: required({}, ['GET /card.svg (public)']), process: optional(presence) }, 'untrusted', {}, 'readme-cards')).toEqual({
       refused: [],
       skipped: [{ name: 'process', reason: 'trust' }],
       active: ['http']
@@ -72,13 +72,13 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     // A user's keys or other personal data: trusted plugins only (no user routes, retention or personal data parts in the sandbox).
     const user = { purpose: 'labels.carts', personal: 'user', retention: 'carts' }
     expect(validateCapabilities(kv(user), 'trusted').active).toEqual(['kv'])
-    expect(validateCapabilities(kv(user), 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards: an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'])
+    expect(validateCapabilities(kv(user), 'untrusted', {}, 'readme-cards').refused).toEqual(['readme-cards: an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'])
     expect(capabilityWords('kv', { data: none, maxKeys: 500 })).toEqual(['at most 500 keys', 'values of at most 256 KB'])
   })
 
   it('gives the cache to trusted plugins only, with its quotas (decision 0003 point 3)', () => {
     expect(validateCapabilities({ cache: required({ maxKeys: 10_000, maxValueBytes: 1024 * 1024 }) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['cache'] })
-    expect(validateCapabilities({ cache: required() }, 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards requires the cache capability, which needs a trusted plugin'])
+    expect(validateCapabilities({ cache: required() }, 'untrusted', {}, 'readme-cards').refused).toEqual(['readme-cards requires the cache capability, which needs a trusted plugin'])
     expect(capabilityDeclarationProblems({ cache: { maxKeys: 10_001 } })[0]).toMatch(/^capabilities.cache.maxKeys/)
     expect(capabilityDeclarationProblems({ cache: { maxValueBytes: 1024 * 1024 + 1 } })[0]).toMatch(/^capabilities.cache.maxValueBytes/)
     expect(capabilityDeclarationProblems({ cache: { data: { purpose: 'labels.cache', personal: 'none' } } })[0]).toMatch(/^capabilities.cache: Unrecognized key/)
@@ -93,7 +93,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityDeclarationProblems({ forms: { need: 'optional' } })).toEqual(['capabilities.forms cannot be optional: what needs it always runs'])
     expect(capabilityDeclarationProblems(['http'])).toEqual(['capabilities must be { <capability>: { need, …parameters } }'])
     // Signed into a package, a capability or parameter it does not know is refused as well, never ignored.
-    expect(validateCapabilities({ telepathy: required() } as ResolvedCapabilities, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards asks for "telepathy", a capability this SHADE does not know'])
+    expect(validateCapabilities({ telepathy: required() } as ResolvedCapabilities, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards asks for "telepathy", a capability this SHADE does not know'])
     expect(validateCapabilities({ email: required({ to: 'everyone' }) }, 'trusted').refused[0]).toMatch(/email capability with parameters this SHADE does not know/)
     // A manifest declaring one is refused at load.
     expect(() => validatePlugin(plugin({ capabilities: { telepathy: {} } as never }))).toThrow(/capabilities\.telepathy is not a capability this SHADE knows/)
@@ -103,7 +103,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     const lines = ['GET /card.svg (public)', 'POST /refresh (session)']
     expect(validateCapabilities({ http: required({}, lines) }, 'untrusted').active).toEqual(['http'])
     for (const route of ['GET /mine (user)', 'GET /tasks (user: tasks.read)', 'GET /export (token)']) {
-      expect(validateCapabilities({ http: required({}, [...lines, route]) }, 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused, route).toEqual([`readme-cards: user and token routes need a trusted plugin: ${route}`])
+      expect(validateCapabilities({ http: required({}, [...lines, route]) }, 'untrusted', {}, 'readme-cards').refused, route).toEqual([`readme-cards: user and token routes need a trusted plugin: ${route}`])
       expect(validateCapabilities({ http: required({}, [...lines, route]) }, 'trusted').active).toEqual(['http'])
     }
   })
@@ -118,7 +118,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
       notify: { channels: ['email'] }
     }
     for (const name of ['schedule', 'process', 'queue', 'files', 'webhooks', 'payments', 'users', 'rebuild', 'forms'] as const) {
-      expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused, name).toEqual([`readme-cards requires the ${name} capability, which needs a trusted plugin`])
+      expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted', {}, 'readme-cards').refused, name).toEqual([`readme-cards requires the ${name} capability, which needs a trusted plugin`])
     }
     for (const name of ['realtime', 'notify'] as const) {
       expect(validateCapabilities({ [name]: required(params[name] ?? {}) }, 'untrusted').active, name).toEqual([name])
@@ -132,7 +132,7 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
   it('lets an untrusted plugin read content and email the instance\'s admins, and nothing more of either', () => {
     expect(validateCapabilities({ content: required(), email: required() }, 'untrusted')).toEqual({ refused: [], skipped: [], active: ['content', 'email'] })
     // Serving read models or site data is for trusted plugins.
-    expect(validateCapabilities({ content: required({}, ['GET /api/v1/content/readme-cards/cards']) }, 'untrusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual(['readme-cards: an untrusted plugin may only read content, not serve it: GET /api/v1/content/readme-cards/cards'])
+    expect(validateCapabilities({ content: required({}, ['GET /api/v1/content/readme-cards/cards']) }, 'untrusted', {}, 'readme-cards').refused).toEqual(['readme-cards: an untrusted plugin may only read content, not serve it: GET /api/v1/content/readme-cards/cards'])
     // Named public hosts only: no wildcard, no host from a setting.
     expect(validateCapabilities({ network: required({ hosts: ['*.example.com'] }) }, 'untrusted').refused[0]).toMatch(/hosts with a wildcard need a trusted plugin/)
     expect(validateCapabilities({ network: required({ hosts: [], fromSettings: ['apiUrl'] }) }, 'untrusted').refused[0]).toMatch(/hosts from settings need a trusted plugin/)
@@ -142,23 +142,23 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(capabilityDeclarationProblems({ network: { hosts: ['redis.internal'] } })).not.toEqual([])
   })
 
-  it('skips an optional capability this SHADE does not offer yet, and refuses a required one', () => {
+  it('offers the queue and process capabilities, and knows no side containers (decision 0049 point 9.4)', () => {
     // A plugin's own jobs are offered (decision 0003 point 8): to trusted plugins only.
     const queue = { queues: { mail: { retries: 3, backoffMs: 1000, concurrency: 1 } }, data: { purpose: 'labels.mail', personal: 'none' } }
     expect(validateCapabilities({ queue: optional(queue) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['queue'] })
     // Processes are offered (decision 0010 point 16): to trusted plugins only.
     expect(validateCapabilities({ process: required(presence, ['presence']) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['process'] })
-    const image = `ghcr.io/example/chrome@sha256:${'a'.repeat(64)}`
-    expect(validateCapabilities({ sideContainer: required({ containers: { chrome: { image, memoryMb: 512, cpus: 1 } } }) }, 'trusted', { orchestrator: 'none' }, 'readme-cards').refused).toEqual([`readme-cards requires sideContainer, which this SHADE does not offer yet: run its container by hand: ${image}`])
+    // A container next to SHADE is a client service the plugin names (`services`), not a capability of its own.
+    expect(validateCapabilities({ sideContainer: required() } as ResolvedCapabilities, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards asks for "sideContainer", a capability this SHADE does not know'])
   })
 })
 
 describe('provider settings (plugin platform design §3.4)', () => {
   it('refuses a required users capability while user accounts are off and skips an optional one, both active once they are on', () => {
-    const off = { orchestrator: 'none' as const, usersOn: false }
+    const off = { usersOn: false }
     expect(validateCapabilities({ users: required({}, ['route GET /mine']) }, 'trusted', off, 'bookings').refused).toEqual(['bookings requires the users capability, which needs setting up first: switch user accounts on'])
     expect(validateCapabilities({ users: optional() }, 'trusted', off)).toEqual({ refused: [], skipped: [{ name: 'users', reason: 'unavailable' }], active: [] })
-    for (const need of [required(), optional()]) expect(validateCapabilities({ users: need }, 'trusted', { orchestrator: 'none', usersOn: true }).active).toEqual(['users'])
+    for (const need of [required(), optional()]) expect(validateCapabilities({ users: need }, 'trusted', { usersOn: true }).active).toEqual(['users'])
     // At load nothing is read from the instance: a plugin with either loads.
     expect(() => validatePlugin(plugin({ capabilities: { users: {} } }))).not.toThrow()
     expect(() => validatePlugin(plugin({ capabilities: { users: { need: 'optional' } } }))).not.toThrow()

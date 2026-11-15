@@ -1,6 +1,6 @@
 # 0001 — What SHADE is, and how it is described
 
-**Status: Accepted** (21 October 2026). Built, except the side containers capability (`sideContainer`, point 3).
+**Status: Accepted** (21 October 2026). Built.
 Consolidates what SHADE is for and the words used for it: old records 0043 (points 1, 2, 3, 4 and 6), old 0032 (points
 1 and 6, the three levels of use), old 0025 (what plugins are for), old 0047 and old 0059 (website editing is a plugin),
 old 0070 (the market), old 0024 and old 0074 (the name and the wording rule), and the platform plan's proposal on how
@@ -61,9 +61,10 @@ What changed against the old records:
    - the audit log, settings, privacy and retention, consent, AI access (MCP);
    - the capabilities plugins build on, with their providers in foundation: email, payments, calendars, kv, the queue,
      processes, live updates, notify, private files and outgoing webhooks
-     ([0008](0008-one-capabilities-declaration.md), [0010](0010-services-shade-gives-plugins.md)). Side containers
-     (`sideContainer`, [0002](0002-an-instance-anywhere-docker-runs.md) point 9) are still to be built: the declaration
-     and its check exist, running them does not. The capabilities stay in core so a plugin can count on them; no plugin
+     ([0008](0008-one-capabilities-declaration.md), [0010](0010-services-shade-gives-plugins.md)). A plugin that needs a
+     container next to SHADE names the client service it requires (the `services` capability,
+     [0002](0002-an-instance-anywhere-docker-runs.md) point 14); there are no side containers
+     ([0049](0049-what-belongs-in-core.md) point 9.4). The capabilities stay in core so a plugin can count on them; no plugin
      depends on another plugin for them.
 4. **A fresh instance has no plugins.** Official plugins (website, analytics, commerce, appointments) and client plugins
    are installed per instance ([0007](0007-trusted-and-untrusted-plugins.md)).
@@ -153,3 +154,5 @@ This record has no checks of its own. The rules that keep it true are in other r
   [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11).
 - 13 November 2026: statuses and paths checked against the code: the queue, processes, live updates, notify, private
   files and webhooks are built (point 3); the glossary and the plans moved.
+- 15 November 2026: side containers dropped (point 3): a plugin that needs a container names the client service it
+  requires ([0049](0049-what-belongs-in-core.md) point 9.4).

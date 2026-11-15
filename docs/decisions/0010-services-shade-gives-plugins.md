@@ -850,8 +850,6 @@ them services), and a plugin calls one small interface.
 ## Revisit when
 - A second provider of any capability is needed (Stripe, another mail API, another channel): write it as a driver;
   another mail API brings its own `parseEvent` and `confirmEvent` (point 29).
-- The first plugin needs a side container (`sideContainer`, the one capability of
-  [0008](0008-one-capabilities-declaration.md) still to be built): build it with that plugin, and update this record.
 - Background work outgrows one worker container (several worker containers may run,
   [0002](0002-an-instance-anywhere-docker-runs.md)).
 - The forms plugin is built: move the builder and the built-in `forms` collection to it.
@@ -911,3 +909,5 @@ them services), and a plugin calls one small interface.
 - 15 November 2026: `live` renamed `realtime`, one capability with two channels (updates, point 24; sockets,
   [0011](0011-visitors-routes-and-groups.md) point 21); stored names moved by migration 0060 or read as aliases
   ([0049](0049-what-belongs-in-core.md) point 9.1).
+- 15 November 2026: the side container "revisit when" removed: a plugin that needs a container names the client
+  service it requires ([0049](0049-what-belongs-in-core.md) point 9.4).

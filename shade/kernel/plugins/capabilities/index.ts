@@ -13,7 +13,7 @@
  * Browser-safe: no server imports; the definitions' schemas come from the features that register them.
  */
 
-export { CAPABILITY_ALIASES, CAPABILITY_NAMES, CapabilityDataSchema, withCapabilityAliases, type CapabilityAllowedFor, type CapabilityData, type CapabilityDefinition, type CapabilityEntry, type CapabilityEnvironment, type CapabilityName, type CapabilityNeed, type CapabilityOrchestrator, type CapabilityRefusalReason, type CapabilitySkipReason, type CapabilityValidation, type PluginCapabilities, type ProcessParams, type QueueParams, type ResolvedCapabilities, type ResolvedCapability, type SideContainerParams } from './types.ts'
+export { CAPABILITY_ALIASES, CAPABILITY_NAMES, CapabilityDataSchema, withCapabilityAliases, type CapabilityAllowedFor, type CapabilityData, type CapabilityDefinition, type CapabilityEntry, type CapabilityEnvironment, type CapabilityName, type CapabilityNeed, type CapabilityRefusalReason, type CapabilitySkipReason, type CapabilityValidation, type PluginCapabilities, type ProcessParams, type QueueParams, type ResolvedCapabilities, type ResolvedCapability } from './types.ts'
 export { capabilityDefinition, capabilityNames, grewBy, registerCapability } from './registry.ts'
 export { derivedCapabilities, derivedLinesOf, linesWith, routeLine, scheduleLine } from './lines.ts'
 export { capabilitiesBeyond, capabilityDeclarationProblems, describeCapabilities, hasCapabilities, missingCapabilityMessages, resolveCapabilities } from './resolve.ts'

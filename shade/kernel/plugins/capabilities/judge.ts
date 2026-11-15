@@ -6,8 +6,8 @@ import { capabilityDefinition, capabilityNames, isCapabilityName } from './regis
 import type { CapabilityEnvironment, CapabilitySkipReason, CapabilityName, CapabilityValidation, ResolvedCapabilities, ResolvedCapability } from './types.ts'
 import { capabilityRefusal } from './updates.ts'
 
-/** This instance as `validateCapabilities` sees it when nothing else is known: no orchestrator. */
-export const DEFAULT_CAPABILITY_ENVIRONMENT: CapabilityEnvironment = { orchestrator: 'none' }
+/** This instance as `validateCapabilities` sees it when nothing else is known. */
+export const DEFAULT_CAPABILITY_ENVIRONMENT: CapabilityEnvironment = {}
 
 /** What `judgeCapability` decides for one capability: active, skipped (optional) or refused (required), and why. */
 export type CapabilityVerdict
@@ -43,10 +43,6 @@ export function judgeCapability(name: string, entry: ResolvedCapability, trust: 
   const problems = definition.trustProblems?.(parsed.data as never, entry.lines, trust) ?? []
   if (problems.length) return verdict('invalid', problems.map(problem => `${plugin}: ${problem}`))
   if (!definition.available(env)) {
-    if (name === 'sideContainer' && env.orchestrator === 'none') {
-      const containers = (parsed.data as { containers?: Record<string, { image: string }> }).containers ?? {}
-      return verdict('unavailable', [`${capabilityRefusal(plugin, name, 'run-by-hand')}: ${Object.values(containers).map(container => container.image).join(', ')}`])
-    }
     return verdict('unavailable', [capabilityRefusal(plugin, name, 'unavailable')])
   }
   // Provider settings (§3.4): users needs user accounts on, as email needs email and payments payments set up.
