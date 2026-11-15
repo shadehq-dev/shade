@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { HealthProblem, OutsideService, PluginHealth } from '../../shared/health'
+import type { OutsideService } from '../../../health/shared'
+import type { HealthProblem, PluginHealth } from '../../shared/health'
 
 /**
  * A plugin's health (decision 0010 point 23; plugin platform design §5 item 4), inside its card on the Plugins page.

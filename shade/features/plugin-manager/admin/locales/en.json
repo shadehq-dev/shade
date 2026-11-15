@@ -520,44 +520,15 @@
       "fetchNeedsContext": "pluginFetch calls out for a plugin: give it the context SHADE gave the plugin",
       "checkFields": "Check the fields"
     },
-    "featureHealth": {
-      "title": "Features that need attention",
-      "paused": "paused after repeated failures; its background work has stopped and its addresses answer \"try again later\". What was failing:",
-      "failing": "keeps failing, but SHADE needs it, so it keeps running. What is failing:",
-      "resume": "Resume it under Settings"
-    },
-    "outsideServices": {
-      "title": "Outside services SHADE stopped calling",
-      "waiting": "Waiting",
-      "intro": "When an outside service keeps failing, SHADE stops calling it for a while instead of waiting for it each time: 30 seconds at first, at most 5 minutes. Work for it waits and is not lost, and SHADE tries again by itself.",
-      "plugin": "Plugin {name}",
-      "owners": {
-        "payments": "Payments",
-        "email": "Email",
-        "media": "Media storage",
-        "backups": "Backups",
-        "webhooks": "Webhooks",
-        "publishing": "Build hooks",
-        "errors": "Error reporting"
-      },
-      "open": "Stopped since {since}; next try {next}.",
-      "trying": "Trying again since {since}.",
-      "lastFailure": "Last failure: {failure}.",
-      "tryNow": "Try now",
-      "tryNowFor": "Try now: {host}",
-      "retried": "The next call to {host} tries again",
-      "retryFailed": "Could not try again",
-      "onPlugin": "SHADE stopped calling {host} for this plugin for a while, after repeated failures. Next try {next}. This does not make the plugin unhealthy.",
-      "errors": {
-        "notOpen": "SHADE is calling that service again already"
-      }
-    },
     "secretsRotation": {
       "title": "APP_SECRET is being changed: the previous one is still set",
       "left": "1 stored secret is still sealed with the previous APP_SECRET. | {count} stored secrets are still sealed with the previous APP_SECRET.",
       "noneLeft": "Every stored secret is sealed with the new APP_SECRET. Ask whoever runs this instance to remove the previous one.",
       "notFinished": "Every stored secret SHADE counts is sealed with the new APP_SECRET, but rotate-secrets has not finished with it yet, for the plugins' own secrets too. Ask whoever runs this instance to run it.",
       "technical": "Whoever runs this instance runs node console/rotate-secrets.mjs, then removes APP_SECRET_PREVIOUS from the environment and restarts the containers. Changing APP_SECRET signed everyone out once."
+    },
+    "outsideServices": {
+      "onPlugin": "SHADE stopped calling {host} for this plugin for a while, after repeated failures. Next try {next}. This does not make the plugin unhealthy."
     }
   }
 }

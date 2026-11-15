@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { FeatureHealth, OutsideService, PluginHealth } from '../../shared/health'
+import type { FeatureHealth, OutsideService } from '../../../health/shared'
+import type { PluginHealth } from '../../shared/health'
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
 import type { ProcessStatusView } from '../../shared/processes'
 import type { TrustInfo } from '../../shared/trust'

@@ -39,6 +39,7 @@ export const FEATURE_SPECS = {
   'errors': ['errors', 'outside-services'],
   'files': ['plugins-processes'],
   'forms': ['forms'],
+  'health': ['features', 'outside-services', 'plugins', 'data-tasks'],
   'instance-export': ['instance-export'],
   'kv': ['plugins-untrusted'],
   'limits': ['usage'],

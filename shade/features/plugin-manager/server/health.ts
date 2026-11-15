@@ -13,6 +13,7 @@ import { pluginErrorCount, raiseAlert, scrub } from '../../errors/server/index.t
 import { failedDeliveriesOf } from '../../forms/server/index.ts'
 import { failedJobsOf } from '../../queue/server/index.ts'
 import { failedWebhooksOf } from '../../webhooks/server/index.ts'
+import { FAILED_JOBS_WINDOW_MS, HEALTH_CHECK_INTERVAL_MS, PLUGIN_ERRORS_UNHEALTHY, PLUGIN_UNHEALTHY_ALERT_MS, scheduleRunKey } from '../../health/server/index.ts'
 import type { HealthCheckOutcome, HealthProblem, PluginHealth } from '../shared/health.ts'
 import { pluginHealthChecks } from './health.sql.ts'
 import { processHealthOf } from './process-status.ts'
@@ -34,30 +35,12 @@ import { processHealthOf } from './process-status.ts'
  * - The same round raises the `plugin-health` alert when a plugin has been unhealthy for 10 minutes, once per stretch.
  */
 
-/** How often the worker calls each `health` check, and how long one may take. */
-export const HEALTH_CHECK_INTERVAL_MS = 5 * 60_000
+/** How long the worker gives each `health` check (every `HEALTH_CHECK_INTERVAL_MS`, the health feature's round). */
 export const HEALTH_CHECK_TIMEOUT_MS = 10_000
-/** This many errors in this hour and the hour before make a plugin unhealthy. */
-export const PLUGIN_ERRORS_UNHEALTHY = 10
-/** How far back a plugin's jobs that gave up count against it (decision 0003 point 8): as long as finished jobs are kept. */
-export const FAILED_JOBS_WINDOW_MS = 7 * 86_400_000
-/** Unhealthy this long raises the `plugin-health` alert. */
-export const PLUGIN_UNHEALTHY_ALERT_MS = 10 * 60_000
-/** How long a schedule's last run is remembered in Redis: a weekly schedule's shows between its runs. */
-export const SCHEDULE_RUN_KEEP_MS = 8 * 86_400_000
 /** How long a plugin's own note, or its check's error, may be as stored. */
 export const HEALTH_NOTE_MAX = 200
 
-export const scheduleRunKey = (schedule: string) => `schedule-run:${schedule}`
 const unhealthyKey = (plugin: string) => `plugin-unhealthy:${plugin}`
-
-/**
- * Keeps how a schedule's run ended, for its plugin's health: the scheduler's `onRun` on the worker. Core's schedules
- * too (nothing reads theirs yet). Throws when Redis does not answer; the worker logs it.
- */
-export async function recordScheduleRun(cache: Cache, schedule: string, run: ScheduleRun): Promise<void> {
-  await cache.set(scheduleRunKey(schedule), run, SCHEDULE_RUN_KEEP_MS)
-}
 
 /** Measures one plugin. `cache` is the context's; without it (or while Redis does not answer) schedules show no run. */
 async function measure(db: DbOrTx, cache: Cache | undefined, plugin: ShadePlugin, now: Date): Promise<PluginHealth> {

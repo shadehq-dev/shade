@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { listOutsideServices, retryOutsideService } from '../../../../features/plugin-manager/server/outside-services.ts'
+import { listOutsideServices, retryOutsideService } from '../../../../features/health/server/outside-services.ts'
 
 /*
  * The outside services SHADE stopped calling (decision 0019 point 13.10): the breakers that are not closed, for whoever may
@@ -52,6 +52,6 @@ describe.skipIf(!TEST_DATABASE_URL)('outside services (decision 0019 point 13)',
     // The probe answers: closed, and nothing left to try.
     await throughBreaker('payments', 'https://api.mollie.com/v2', () => Promise.resolve(new Response('{}')), { timeoutMs: 10_000 })
     expect(await listOutsideServices(ctx())).toEqual([])
-    await expect(retryOutsideService(ctx(), { key: 'payments:api.mollie.com' })).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'pluginManager.outsideServices.errors.notOpen' })
+    await expect(retryOutsideService(ctx(), { key: 'payments:api.mollie.com' })).rejects.toMatchObject({ code: 'NOT_FOUND', key: 'health.outsideServices.errors.notOpen' })
   })
 })

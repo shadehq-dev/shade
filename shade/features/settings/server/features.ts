@@ -17,7 +17,7 @@ import { featureSwitches } from './features.sql.ts'
  * container: routes, schedules, queues, listeners of core events and plugins' calls into the feature's capability. Rows
  * and tables of a feature that is off or paused stay.
  *
- * Who pauses: only the worker's health round (`features/plugin-manager/server/feature-health.ts`), as the system, on the
+ * Who pauses: only the worker's health round (`features/health/server/feature-health.ts`), as the system, on the
  * one worker that holds the schedule's lease. It calls `pauseFeature`; an admin calls `resumeFeature`. Nothing else
  * pauses, and a paused feature stays paused until an admin resumes it (no flapping).
  */
