@@ -1,6 +1,6 @@
 # 0052 — Native on NixOS: a flake beside the image, experimental in 0.1
 
-**Status: Proposed** (15 November 2026). Nothing is built. It would amend
+**Status: Accepted** (15 November 2026). Not built yet: points 1 to 8 are to be built. It would amend
 [0002](0002-an-instance-anywhere-docker-runs.md) points 1 and 5 (an instance is one SHADE release, from the image or
 from the flake) and [0020](0020-releases-licence-and-names.md) point 1 (a release also builds the flake). The image
 stays the reference way to run SHADE.
@@ -117,3 +117,4 @@ npm packages beside the bundle, `workerd` started by `require('workerd')` and `s
 ## History
 - 15 November 2026: proposed, with Dimitri's answers (in `shade`, experimental in 0.1, the npm `workerd` patched), from a
   reading of the code at workspace `7fa6586`.
+- 15 November 2026: accepted by Dimitri.
