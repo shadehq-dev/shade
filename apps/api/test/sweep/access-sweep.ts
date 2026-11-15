@@ -216,7 +216,7 @@ export function accessSweep(file: string): void {
     /** Why each refused or failed call answered as it did, for the record. */
     const reasons = new Map<string, string>()
 
-    async function call(route: string, actor: Actor): Promise<number> {
+    async function call(route: string, actor: Actor, send = request): Promise<number> {
       const [base, label] = route.split('#') as [string, string | undefined]
       const [method, pattern] = base.split(' ') as [string, string]
       const variant = label ? await variantsOf(base)[label]!() : {}
@@ -235,7 +235,7 @@ export function accessSweep(file: string): void {
         body = JSON.stringify(variant.body ?? (typeof input.body === 'function' ? input.body(actor) : input.body) ?? {})
         headers['content-type'] = 'application/json'
       }
-      const response = await request(path, { method, headers, ...(body ? { body } : {}) })
+      const response = await send(path, { method, headers, ...(body ? { body } : {}) })
       if (response.status >= 400) reasons.set(`${route} ${actor}`, (await response.text()).slice(0, 160))
       // Signing out ends the session: sign in again for the routes after it.
       if (base === 'POST /api/auth/logout' && (actor === 'admin' || actor === 'editor' || actor === 'custom')) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
@@ -320,7 +320,35 @@ export function accessSweep(file: string): void {
       const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public' })
       Object.assign(publicRuntime, { plugins: async () => loaded })
       const served = servedRoutes(createApp(publicRuntime))
-      expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/user(\/|$))/.test(route))).toEqual([])
+      expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/(user|content)(\/|$))/.test(route))).toEqual([])
     })
+
+    it.runIf(part === 0)('serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0002 point 3)', async () => {
+      const publicRuntime = testRuntime({ SHADE_API_ROLE: 'public', SHADE_API_URL: ADMIN, STORAGE_LOCAL_ROOT: join(scratch, 'uploads'), PLUGIN_PACKAGES_DIR: join(scratch, 'plugin-packages') }, { redis: memoryRedis() })
+      Object.assign(publicRuntime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
+      const publicApp = createApp(publicRuntime)
+      const content = (routes: string[]) => routes.filter(route => route.includes(' /api/v1/content'))
+      const routes = content(servedRoutes(publicApp, true))
+      // All of the admin's content API but the build's own route.
+      expect(routes).toEqual(content(servedRoutes(api, true)).filter(route => route !== 'GET /api/v1/content/plugin-sites'))
+      const publicServer = await new Promise<{ server: ServerType, origin: string }>((resolve) => {
+        const started = serve({ fetch: publicApp.fetch, port: 0, hostname: '127.0.0.1' }, info => resolve({ server: started, origin: `http://127.0.0.1:${info.port}` }))
+      })
+      try {
+        const send = (path: string, init: RequestInit) => fetch(publicServer.origin + path, { ...init, redirect: 'manual' })
+        const wrong: string[] = []
+        for (const route of routes) {
+          for (const actor of ACTORS) {
+            const expected = actor === 'read' ? ACCESS[route]!.read : 401
+            const status = await call(route, actor, send)
+            if (status !== expected) wrong.push(`${route} as ${actor}: ${status}, expected ${expected}`)
+          }
+        }
+        expect(wrong).toEqual([])
+      } finally {
+        await new Promise(resolve => publicServer.server.close(resolve))
+        await publicRuntime.close().catch(() => {})
+      }
+    }, 120_000)
   })
 }

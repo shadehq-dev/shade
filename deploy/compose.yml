@@ -1,7 +1,7 @@
 # SHADE's production setup, the one an instance starts from (decision 0019): Postgres, Redis (work in flight: leases,
 # the queue, messages between containers, counters and the cache; decision 0003), and the image's three container roles
-# as separate containers (decision 0002): `admin` (the team, the admin screens, the content API, MCP, uploads),
-# `public` (visitor-facing routes) and `worker` (core's and plugins' schedules and other background work; it serves
+# as separate containers (decision 0002): `admin` (the team, the admin screens, the content API, the data API, MCP,
+# uploads), `public` (visitor-facing routes, and the content API for read tokens) and `worker` (core's and plugins' schedules and other background work; it serves
 # only /health). Every instance has a worker: the admin never runs schedules itself, and says on every screen when no
 # worker answers. More `public` or `worker` copies may run (`docker compose up -d --scale worker=2`): a schedule runs on
 # one worker per due time, holding a Redis lease. `all` (everything in one process) is for development only. Coolify can deploy this file as a Docker Compose resource; `docker compose` runs it on a server
@@ -14,7 +14,9 @@
 # (scripts/deploy-smoke.mjs):
 # - no published ports: Postgres and Redis are reached only on this network, and the API only through the proxy (Coolify's
 #   Traefik: give `admin` the admin's domain, and `public` the path `/api/v1/user` on it, or a domain of its own; the
-#   worker gets no domain at all). The metrics port (SHADE_METRICS_PORT, decision 0019 point 11) is internal only too: never publish
+#   worker gets no domain at all). A server-rendered frontend reads the content API from `public`'s own domain with a
+#   read token; builds (build tokens, `/api/v1/content/plugin-sites`) and programs keep the admin's domain, so never
+#   route `/api/v1/content` on the admin's domain to `public`. The metrics port (SHADE_METRICS_PORT, decision 0019 point 11) is internal only too: never publish
 #   it or give it a domain; Prometheus reaches it on this network;
 # - the API's filesystem is read-only: writable are only the data volume (`/app/data`: uploaded media and the
 #   server packages) and a tmpfs for `/tmp`;

@@ -78,8 +78,9 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     only), `POST /api/users/:id/resend-confirmation`, `POST /api/users/:id/password-link` (204; Better Auth's
     reset email for the address, `redirectTo` the site's `/account`, its link `<site>/account#reset=<token>`), `POST /api/users/:id/sign-out`,
     `DELETE /api/users/:id` (204).
-  - The public role serves only `/health`, `/api/v1/openapi.json` (`routes/web.ts`) and the user API:
-    `/api/v1/user/*`, user sign-in (`/api/v1/user/auth/*`) included. `apps/api/src/bootstrap/app.ts` registers no other route group for it.
+  - The public role serves only `/health`, `/api/v1/openapi.json` (`routes/web.ts`), the user API:
+    `/api/v1/user/*`, user sign-in (`/api/v1/user/auth/*`) included, and the content API to read tokens
+    (`routes/content.ts`, decision 0002 point 3). `apps/api/src/bootstrap/app.ts` registers no other route group for it.
 - **Site**: the account pages are pages of the site built from the website plugin's account starters (layout plan
   step 2). Their interactive parts use the tree's `account` action; `packages/render/src/account.ts` is its client
   (`accountStep`: SHADE's own routes on a fixed list with the visitor's cookie; `accountLink`: `#confirm=` and

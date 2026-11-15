@@ -410,6 +410,7 @@
     "errors": {
       "idempotencyKeyRunning": "Een verzoek met deze Idempotency-Key loopt nog",
       "apiTokenRequired": "Een geldig API-token is nodig",
+      "readTokenRequired": "Hier is een leestoken nodig",
       "errorReportTooLarge": "Een foutmelding is hooguit 16 KB",
       "errorReportsFromSiteOnly": "Foutmeldingen worden alleen van de site aangenomen",
       "invalidJson": "Ongeldige JSON",

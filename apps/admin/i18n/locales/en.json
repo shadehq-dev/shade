@@ -410,6 +410,7 @@
     "errors": {
       "idempotencyKeyRunning": "A request with this Idempotency-Key is still running",
       "apiTokenRequired": "A valid API token is required",
+      "readTokenRequired": "A read token is required here",
       "errorReportTooLarge": "An error report is at most 16 KB",
       "errorReportsFromSiteOnly": "Error reports are taken from the site only",
       "invalidJson": "Invalid JSON",

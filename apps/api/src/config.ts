@@ -54,9 +54,9 @@ const Env = z.object({
   /** A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts); read before this is parsed. */
   SHADE_ENV_FILE: z.string().default(''),
   /**
-   * The container role (decision 0002 point 3). `admin`: the team, the content API, MCP, uploads. `public`:
-   * visitor-facing routes. `worker`: background work (core's and plugins' schedules, queued jobs and plugins' processes)
-   * and `/health` only; every deployment has one, and `admin` never falls back to running it. `all`: everything in
+   * The container role (decision 0002 point 3). `admin`: the team, the content and data API, MCP, uploads. `public`:
+   * visitor-facing routes, and the content API to read tokens only. `worker`: background work (core's and plugins'
+   * schedules, queued jobs and plugins' processes) and `/health` only; every deployment has one, and `admin` never falls back to running it. `all`: everything in
    * one process, for development.
    */
   SHADE_API_ROLE: z.enum(['admin', 'public', 'worker', 'all']).default('all'),

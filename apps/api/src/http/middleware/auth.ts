@@ -114,6 +114,16 @@ export function withSession(options: SessionOptions = {}): MiddlewareHandler<App
   }
 }
 
+/**
+ * The content API on the `public` container role (decision 0002 point 3): a read token only. A build token, which also
+ * reports builds, and a program's token stay on the `admin` role, as the data API and MCP do. After `withToken('read')`.
+ */
+export const readTokenOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const actor = c.var.ctx.actor
+  if (!actor?.readOnly || actor.build || actor.program) throw unauthorized({ key: 'api.errors.readTokenRequired' }, 'A read token is required here')
+  await next()
+}
+
 /** Token routes (site build read API, MCP): sets `ctx` from the bearer token, else 401. No cookies are read. */
 export function withToken(kind: ApiTokenKind, via?: Via): MiddlewareHandler<AppEnv> {
   return async (c, next) => {

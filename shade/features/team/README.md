@@ -327,7 +327,9 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   `withToken(kind)`. Each route group in `apps/api/src/routes/` brings its own authentication (decision 0004):
   `api.ts` the session cookie, and:
   - `/api/v1/content/*` → `withToken('read')` (`routes/content.ts`, actions in `controllers/content.ts`); a build
-    token passes too (`resolveApiToken` accepts `build` where `read` is required).
+    token passes too (`resolveApiToken` accepts `build` where `read` is required). On the `public` container role
+    `readTokenOnly` follows (`http/middleware/auth.ts`): a read token only, never a build or program token (decision
+    0002 point 3).
   - `/api/mcp` → `withToken('mcp')` and the rate limit (`routes/mcp.ts`); `controllers/ai.ts` (`mcp`) also refuses any
     actor that is not `ai`, then hands over to `handleMcpHttpRequest` in `shade/features/ai/server/mcp/http.ts`
     (stateless Streamable HTTP).

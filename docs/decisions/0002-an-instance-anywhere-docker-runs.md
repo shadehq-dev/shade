@@ -105,11 +105,14 @@ is preparation. Several instances stay one client's; one instance never holds se
    one Coolify app per instance; that is how RG Digital operates, and the docs describe it as one way among others.
 3. **Container roles of the one image**, chosen by `SHADE_API_ROLE` (old 0002, old 0010, old 0033 point 3):
    - **`admin`**: the team (session cookie), the admin's built files, the content API (`/api/v1/content`) for frontends'
-     builds and previews, MCP, uploads. The admin and the API on one address by default
+     builds and previews, the data API (`/api/v1/data`), MCP, uploads. The admin and the API on one address by default
      ([0004](0004-the-code-and-the-api.md)).
-   - **`public`**: the user API only (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment
+   - **`public`**: the user API (`/api/v1/user/*`: the forms intake, checkout, user accounts, payment
      webhooks, plugins' user and public routes), plus the health checks, `/.well-known/security.txt` and
-     `/api/v1/openapi.json`. Several copies if needed; a traffic spike on visitor routes never slows the team down.
+     `/api/v1/openapi.json`, and the content API with its search for **read tokens only** (15 November 2026, batch Q2
+     of [0049](0049-what-belongs-in-core.md)), so a server-rendered frontend never loads the admin's container. It
+     opens no file (media are answered as addresses) and reads no session; a build token, a program's token and the
+     build's `/api/v1/content/plugin-sites` stay on `admin`, as the data API (writes) and MCP do. Several copies if needed; a traffic spike on visitor routes never slows the team down.
      Whatever proxy sits in front of an instance, for any frontend, routes `/api/v1/user/*` to it by path (the site's
      Caddyfiles do; [0017](0017-frontends-and-the-rendering-core.md)). Dynamic features for visitors and users go to
      this container role, never to `admin`. The site's error endpoint (`/api/v1/user/errors`) is the one core route
@@ -745,6 +748,7 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
 | A worker container serving HTTP routes | The worker container role serves the health checks only | `apps/api/test/sweep/access.test.ts`: "the worker container role serves only the health checks"; `pnpm deploy:smoke`: "worker: serves nothing but /health" |
 | Background work silently not running (no worker), or running where it should not | No fallback: `admin` and `public` run no schedules; the worker's heartbeat, and a clear error in the admin without one (never on `all`), logged once an hour | `apps/api/test/sweep/access.test.ts`: "runs no schedules or queued jobs on the admin container role"; `apps/api/test/bootstrap/worker.test.ts`: "shows the admin a clear error when no worker heartbeat has come in for two minutes", "never shows the error on the all container role, which runs the background work itself", "records that background work is not running once an hour across the admin containers, never before two minutes"; `e2e/tests/health.spec.ts`: "shows every screen the error, in English and Dutch, while no worker container answers"; `test/scripts/deploy-template.test.ts`: "always has a worker: the same image and settings, the instance's database and Redis, no port, and time to end a run (decision 0002 point 3)"; `pnpm deploy:smoke`: "admin: says background work is not running while no worker heartbeat comes in" |
 | A plugin's process running on the `admin` or `public` container role, beside the team's or visitors' requests | Only the worker container role (and `all`) starts the supervisor | `apps/api/test/bootstrap/processes.test.ts`: "never runs a process on the admin or public container role (decision 0002 point 3)" |
+| The `public` container role (visitor traffic) reached with more than reading: a build or program token, the data API, MCP | It serves the content API to read tokens only (`readTokenOnly`), without the build's route, and mounts neither the data API nor MCP | `apps/api/test/sweep/access.test.ts`: "serves the content API on the public role to read tokens only, as the admin role serves it to them (decision 0002 point 3)"; `apps/api/test/bootstrap/app.test.ts`: "public role serves the content API, but not the build route, the data API or MCP (decision 0002 point 3)"; `pnpm deploy:smoke`: "public: serves the content API to a read token", "public: refuses the content API without a token or with a build token", "public: serves neither the data API nor MCP" |
 | A singleton process running on two workers at once | A Redis lease per process; a lost renewal stops it at once; a new worker waits in standby | `shade/test/kernel/processes/supervisor.test.ts`: "runs a singleton process on one worker only", "stops a singleton at once when its lease is lost", "lets a new worker wait while the old one still holds the lease (blue-green), and take over when it releases" |
 | A rollback breaking on a newer database | Releases only add tables and columns; a backup before migrations | shade-workspace: `pnpm migrations:check` (point 6), in the workspace's CI (old 0017's registry pipeline was never built) |
 | A rename losing a custom role's actions | Renames are hand-written migrations; stored action names migrated with a test | `shade/test/migrations/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing" |
@@ -877,3 +881,5 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
   0061. The host's repository becomes `shade-programs` when Dimitri renames it ([0049](0049-what-belongs-in-core.md)).
 - 15 November 2026: point 17.6 names the "who uses this?" registries by their new name, `features/references`
   ([0049](0049-what-belongs-in-core.md), batch S3).
+- 15 November 2026: the `public` container role also serves the content API and its search, to read tokens only;
+  the data API and MCP stay on `admin` (point 3; [0049](0049-what-belongs-in-core.md), batch Q2).
