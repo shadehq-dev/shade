@@ -28,12 +28,12 @@ import payments from '../features/payments/feature.ts'
 import pluginManager from '../features/plugin-manager/feature.ts'
 import preview from '../features/preview/feature.ts'
 import privacy from '../features/privacy/feature.ts'
+import programs from '../features/programs/feature.ts'
 import providers from '../features/providers/feature.ts'
 import publishing from '../features/publishing/feature.ts'
 import queue from '../features/queue/feature.ts'
 import realtime from '../features/realtime/feature.ts'
 import retention from '../features/retention/feature.ts'
-import services from '../features/programs/feature.ts'
 import search from '../features/search/feature.ts'
 import settings from '../features/settings/feature.ts'
 import team from '../features/team/feature.ts'
@@ -67,12 +67,12 @@ registerFeatures({
   'plugin-manager': pluginManager,
   preview,
   privacy,
+  programs,
   providers,
   publishing,
   queue,
   realtime,
   retention,
-  services,
   search,
   settings,
   team,

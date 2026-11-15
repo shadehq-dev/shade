@@ -4,8 +4,8 @@ import { TEST_DATABASE_URL } from '../../kernel/db/testing.ts'
 
 /*
  * The client's services are programs (migration 0061, decision 0049, batch A5): a database migrated up to 0060 with a
- * service, its token, its audit entries, refusals, a capability state, the alert rule and its switch, and a queued
- * erase, as SHADE wrote them before; then the migration. Each stored name moves; summaries and look-alikes stay.
+ * service, its token, its audit entries, refusals, a capability state, the alert rule and its switch, a queued erase
+ * and an error of the feature, as SHADE wrote them before; then the migration. Each stored name moves; summaries and look-alikes stay.
  */
 
 describe.skipIf(!TEST_DATABASE_URL)('services renamed to programs (migration 0061)', () => {
@@ -31,6 +31,8 @@ describe.skipIf(!TEST_DATABASE_URL)('services renamed to programs (migration 006
     await before.query(`insert into security_alerts (rule, items) values ('services', '[]')`)
     await before.query(`insert into provider_settings (name, settings) values ('alerts', '{"rules":{"services":false,"plugins":true}}')`)
     await before.query(`insert into queue_outbox (queue, payload) values ('services.erase-accounts', '{"userIds":["u1"]}'), ('email.send', '{}')`)
+    await before.query(`insert into error_log (fingerprint, source, feature, name, message, version) values
+      ('f1', 'job', 'services', 'Error', 'The host was not reachable', '0.1.0'), ('f2', 'job', 'email', 'Error', 'SMTP down', '0.1.0')`)
     await before.migrate()
   })
 
@@ -66,7 +68,7 @@ describe.skipIf(!TEST_DATABASE_URL)('services renamed to programs (migration 006
     ])
   })
 
-  it('renames the refusals, the capability state, the alert rule, its switch and the queued erase', async () => {
+  it('renames the refusals, the capability state, the alert rule, its switch, the queued erase and the error log feature', async () => {
     expect(await before.query(`select last_action from permission_refusals`)).toEqual([{ last_action: 'programs.manage' }])
     expect(await before.query(`select plugin, last_action from plugin_refusals order by plugin`)).toEqual([
       { plugin: 'cards', last_action: 'capability.network' },
@@ -76,5 +78,6 @@ describe.skipIf(!TEST_DATABASE_URL)('services renamed to programs (migration 006
     expect(await before.query(`select rule from security_alerts`)).toEqual([{ rule: 'programs' }])
     expect(await before.query(`select settings from provider_settings where name = 'alerts'`)).toEqual([{ settings: { rules: { programs: false, plugins: true } } }])
     expect(await before.query(`select queue from queue_outbox order by queue`)).toEqual([{ queue: 'email.send' }, { queue: 'programs.erase-accounts' }])
+    expect(await before.query(`select fingerprint, feature from error_log order by fingerprint`)).toEqual([{ fingerprint: 'f1', feature: 'programs' }, { fingerprint: 'f2', feature: 'email' }])
   })
 })

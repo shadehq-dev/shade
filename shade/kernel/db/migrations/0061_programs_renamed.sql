@@ -3,8 +3,8 @@
 -- token kind `service` becomes `program`. What SHADE stored under the old names is rewritten once: the audit log's
 -- `services.*` actions with their target type `service`, and a program's work as `service:<name>` (summaries stay as
 -- written); the refusals' last actions (`services.*`, `capability.services`); plugins' capability states; the alert rule
--- and its switch; and the queue `services.erase-accounts`. A signed package's `capabilities.services` is read as
--- `programs` when it is loaded (its signature covers the file).
+-- and its switch; the queue `services.erase-accounts`; and the error log's feature `services`. A signed package's
+-- `capabilities.services` is read as `programs` when it is loaded (its signature covers the file).
 ALTER TABLE "services" RENAME TO "programs";--> statement-breakpoint
 ALTER TABLE "programs" RENAME CONSTRAINT "services_pkey" TO "programs_pkey";--> statement-breakpoint
 ALTER TABLE "programs" RENAME CONSTRAINT "services_approved_by_team_members_id_fk" TO "programs_approved_by_team_members_id_fk";--> statement-breakpoint
@@ -25,4 +25,5 @@ UPDATE "plugin_capabilities" SET "capability" = 'programs' WHERE "capability" = 
 UPDATE "security_alerts" SET "rule" = 'programs' WHERE "rule" = 'services';--> statement-breakpoint
 UPDATE "provider_settings" SET "settings" = jsonb_set("settings" #- '{rules,services}', '{rules,programs}', "settings"->'rules'->'services')
 WHERE "name" = 'alerts' AND jsonb_typeof("settings"->'rules') = 'object' AND "settings"->'rules' ? 'services';--> statement-breakpoint
-UPDATE "queue_outbox" SET "queue" = 'programs.erase-accounts' WHERE "queue" = 'services.erase-accounts';
+UPDATE "queue_outbox" SET "queue" = 'programs.erase-accounts' WHERE "queue" = 'services.erase-accounts';--> statement-breakpoint
+UPDATE "error_log" SET "feature" = 'programs' WHERE "feature" = 'services';
