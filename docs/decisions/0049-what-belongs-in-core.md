@@ -15,7 +15,7 @@ A first review judged every part by who uses it today: the five official plugins
 safely, and many unused parts are there for plugins on the roadmap. A second review judged each capability, manifest
 part and hook by the web need it serves, the safety core adds and its planned users. Both reviews agree on the rest:
 - Core holds product features that are a client's choice: scheduled publishing, review requests, releases,
-  translation state, entry import, CDN purge targets, calendars, the Mollie provider and the forms builder.
+  translation state, entry import, calendars, the Mollie provider and the forms builder.
 - Nine mechanisms decide what someone may do, with four overlapping lists of what is never allowed.
 - The code's direction is sound: 0004's architecture test holds the layers with an empty baseline.
 - Several primitives have gaps: incoming webhooks are verified by a plain HMAC only, there is no OAuth2 client, notify
@@ -37,9 +37,10 @@ part and hook by the web need it serves, the safety core adds and its planned us
    plugin and a test that prove it works, and its intended users written down; one that serves nothing planned is the
    only kind that goes.
 3. **Product features are plugins.** Forms, a payment provider's logic, calendars, editorial workflow (schedules,
-   reviews, releases, comments, translation state), entry import and export, and CDN purging are plugins, official or
-   not. Core knows draft and published; one guarantee stays core's: what the AI writes is a draft, and a person
-   publishes it.
+   reviews, releases, comments, translation state), and entry import and export are plugins, official or not.
+   Purging the caches in front of the API and frontends stays in core with frontends and rebuilds: it serves every
+   frontend, the content API and media, not one plugin (Dimitri, 15 November 2026). Core knows draft and published;
+   one guarantee stays core's: what the AI writes is a draft, and a person publishes it.
 4. **Strict inside, general doors outside.** Core offers general extension points (collections, json fields with a
    plugin's check, hooks, one event bus, routes, admin and editor slots, data sources) rather than a manifest part per
    need.
@@ -118,7 +119,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 
 ## Consequences
 - Leaves core for official plugins: editorial (schedules, reviews, releases, translation state, comments),
-  import/export, CDN purge, forms, payments (provider logic); calendars move into appointments.
+  import/export, forms, payments (provider logic); calendars move into appointments.
 - Stays and is kept working: WebSockets, the plugin cache, data tasks (as data migrations), `requires` and `shares`,
   the consent part, kv, cache, events, process, notify, `onDisable`, `onUninstall`, `onSecretsRotated`, `searchText`,
   `export`.
@@ -139,5 +140,6 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 15 November 2026: rewritten after the second review and Dimitri's answers (four parts of core, the primitive test,
   realtime, upgrades, consent, services, payments' safety parts, forms out of core).
 - 15 November 2026: accepted by Dimitri.
+- 15 November 2026: CDN purging kept in core (point 3); the new official plugins are public (Dimitri).
 - 15 November 2026: point 9.1 built (batch A1): `live` is `realtime`, the feature switch row and capability states
   moved by migration 0060, the old names read as aliases where packages and trees store them.
