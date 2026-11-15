@@ -188,16 +188,17 @@ is preparation. Several instances stay one client's; one instance never holds se
    live, a release that converts stored data in place, renames, or moves tables between owners needs its own answer in
    its record: a rollback script, or two releases. Such a release says so in its release notes, and the operator
    switches maintenance on before pulling it (point 16.6).
-   6.1 **Background data tasks: the "copy" of expand and contract** (14 November 2026; shade-workspace:
+   6.1 **Data migrations: the "copy" of expand and contract** (14 November 2026, called background data tasks until
+   15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.2; "background tasks" in the admin; shade-workspace:
    plans/kernel-additions-2026-11-14.md, KA11). A release that changes how data is stored adds the new column or table
    (expand), copies the data in the background while the old image and the new one both still work, switches reads, and
-   removes the old a release later (contract), so it needs no maintenance mode. The copy is a background data task
-   (`shade/features/data-tasks/README.md`):
+   removes the old a release later (contract), so it needs no maintenance mode. The copy is a data migration
+   (`shade/features/data-tasks/README.md`; the code and stored names keep "data task"):
    - **A task** has an id (`core:<name>` for core's, `<plugin>:<name>` for a trusted plugin's), a whole-number `version`
      and a `run(ctx, { cursor, signal })` that does one batch and answers `{ cursor, done, processed, total? }`; the
      cursor is any JSON value, null for the first batch. Core registers its tasks in code (`registerDataTask`, beside the
-     migration a task follows); a trusted plugin declares them in the manifest part `dataTasks` (`{ <name>: { version,
-     run, pauseMs? } }`, in the SDK's contract), and an untrusted plugin with tasks is refused. They need no capability:
+     migration a task follows); a trusted plugin declares them in the manifest part `dataMigrations` (`{ <name>: {
+     version, run, pauseMs? } }`, in the SDK's contract; `dataTasks`, its earlier name, still loads, deprecated), and an untrusted plugin with tasks is refused. They need no capability:
      a trusted plugin can already write its own data.
    - **Stored** in Postgres, one row per task in `data_tasks` (migration 0056): its version, state (`pending`,
      `running`, `done`, `failed` or `paused`), cursor, batches done, processed and total, the failed tries of the batch
@@ -867,3 +868,6 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_SERVICES_DOCKER_TEST
 - 14 November 2026: background data tasks, the copy step of expand and contract, accepted and built (point 6.1; KA11).
 - 15 November 2026: side containers dropped (point 9): a plugin that needs a container names the client service it
   requires, approved and run on point 14's path ([0049](0049-what-belongs-in-core.md) point 9.4).
+- 15 November 2026: background data tasks are data migrations, "background tasks" in the admin; the manifest part
+  is `dataMigrations`, with `dataTasks` deprecated; stored names stay (point 6.1; [0049](0049-what-belongs-in-core.md)
+  point 9.2).

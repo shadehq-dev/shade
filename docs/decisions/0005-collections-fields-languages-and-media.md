@@ -470,7 +470,7 @@ published test vectors, the same on every S3-compatible service.
       when the row runs: permissions, field rules, versions (note "Imported") and the audit log are a save's, never the
       system's. A member no longer active stops the import. A row that fails is recorded with why and the rest goes
       on. Each row's progress is kept as soon as it is saved, under a claim of the import rather than a lock, so a
-      worker that stops redoes at most that one row. KA11's background data tasks don't fit: they are registered in
+      worker that stops redoes at most that one row. KA11's data migrations (background data tasks) don't fit: they are registered in
       code, one per release, not started by a member with a file. Starting is audited as `collections.<slug>.import`.
     - 15.5. **Who.** Read on the collection, and create or update: per row, a new entry needs create and an update
       update. Singletons and collections without drafts (where every save is live) are refused. A session only, never

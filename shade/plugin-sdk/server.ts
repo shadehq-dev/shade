@@ -259,9 +259,10 @@ export { cancelNotification, notify, type NotificationMessage } from '../feature
 // The plugin's jobs (decision 0003 point 8): `enqueueJob(ctx, name, data, { runAt, key })` in the change's transaction, run later on
 // the worker as the plugin (manifest part `jobs`, capability `queue`); `cancelPluginJob(ctx, name, key)` takes one back.
 export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/server/plugin-jobs.ts'
-// The plugin's background data tasks (decision 0002 point 6.1): the manifest part `dataTasks`, each a `PluginDataTask` whose
-// `run(ctx, input)` does one batch (`DataTaskInput`) and answers where it got (`DataTaskBatch`).
-export type { DataTask as PluginDataTask, DataTaskBatch, DataTaskInput } from '../features/data-tasks/server/tasks.ts'
+// The plugin's data migrations (decision 0002 point 6.1; decision 0049 point 9.2), "background tasks" in the admin: the
+// manifest part `dataMigrations`, each a `PluginDataMigration` whose `run(ctx, input)` does one batch
+// (`DataMigrationInput`) and answers where it got (`DataMigrationBatch`).
+export type { DataTask as PluginDataMigration, DataTaskBatch as DataMigrationBatch, DataTaskInput as DataMigrationInput } from '../features/data-tasks/server/tasks.ts'
 // Events between plugins (decision 0010 point 27): what a listener in the manifest part `on` gets.
 export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events.ts'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
