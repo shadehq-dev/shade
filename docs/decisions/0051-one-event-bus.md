@@ -1,0 +1,132 @@
+# 0051 — One event bus: events written in the transaction, two kinds of delivery, everything else an adapter
+
+**Status: Proposed** (15 November 2026). Nothing built. Batch P2 of the 0049 plan (shade-workspace:
+plans/core-boundary-batches-2026-11-15.md); built before phase E, so the payments, forms, editorial and import plugins
+emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
+(the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
+[0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it
+is how 0049's door D5 (events for a finished build and a deleted media file) gets built.
+
+## Context
+"Something happened" travels on nine separate fan-outs today (read in the code on 15 November 2026), with the queue,
+`afterCommit` and Redis pub/sub as their transports:
+- **Core events** (`kernel/events.ts`): only entries emit (`entry.saved`, `.published`, `.unpublished`, `.deleted`,
+  full entry); four core listeners (presence, path moves, review withdrawal, the search index). In process, after
+  commit, awaited, at most once: a crash after the commit loses them.
+- **Plugin hooks** (`kernel/hooks.ts`): nine hooks, fired after commit in the request, each plugin under `forPlugin`
+  (the caller's rights), at most once, no retry. `onErrorReported` is not awaited.
+- **Hooks to untrusted plugins**: four of the nine, ids only, a local HTTP call to the sandbox.
+- **Plugin events `on`** (`features/webhooks/server/events.ts`): declared in the sender's `webhooks` capability, one
+  outbox job per listener in the sender's transaction, at least once, five retries, no delivery log.
+- **Outgoing webhooks** (`features/webhooks`): the same declared events, one delivery row and job per endpoint in the
+  transaction, signed, logged, resendable. Core sends none of its own events.
+- **announce/follow** (`kernel/coordination/follow.ts`): "re-read Postgres" signals between containers on nine channels,
+  best effort with a 60-second re-read.
+- **Realtime** updates and sockets (`features/realtime`): after commit, Redis pub/sub to browsers, at most once.
+- **Media files deleted** (`onMediaFilesDeleted`) and **maintenance changes** (`onMaintenanceChange`): in-process
+  listener sets of their own.
+
+Single-purpose deliveries ride beside them: form deliveries, payments' `onStatus` (retried by the provider), the
+rebuild trigger's in-memory debounce, purges, cache tag clearing, `onEnable`/`onDisable`, the error forwarder.
+
+Gaps that follow from this: core events and hooks are lost on a crash; the search index job is queued after the commit,
+not in it; plugin events have no delivery log while webhooks and forms do; trusted listeners get full entries and the
+sandbox ids, decided per path; a plugin cannot offer its events to both other plugins and a webhook without two
+declarations of meaning, and core cannot offer its own events to webhooks at all.
+
+## Decision
+1. **One event shape.** An event is `{ id, name, source, subject, at, causedBy, requestId, data }`: `name` is
+   `<source>.<thing>.<verb>` (`entries.entry.published`, `commerce.order.paid`), `source` a core feature or plugin,
+   `subject` what it is about (`{ type, id }`), `causedBy` the principal of [0050](0050-one-permission-model.md) point
+   1, `id` unique and the idempotency key for every subscriber.
+2. **A catalog of events.** Every event is declared once, where its source lives (a core feature's `events.ts`, a
+   plugin's new manifest part `events`, replacing the event map of the `webhooks` capability): its payload schema and
+   which **views** it offers: `full` (core and trusted plugins), `ids` (untrusted plugins: subject and ids only) and
+   `external` (webhooks: a declared public shape; personal data only when the event says so and the endpoint is
+   shown it on the consent). A subscriber gets the richest view its kind allows and nothing more.
+3. **Emitting is writing, in the transaction.** `emit(tx, name, subject, data)` writes the event to the outbox in the
+   change's transaction, as `enqueue` does today. An event exists exactly when its change committed. Emitting outside a
+   transaction is refused.
+4. **Two kinds of delivery, chosen per subscription:**
+   - **durable**: from the outbox, on the queue, at least once, retried with backoff, recorded per subscriber (outcome,
+     tries, last error; resend for admins), each subscriber idempotent on `id`. For whatever must not be lost: the
+     search index, path moves, review withdrawal, plugin hooks, plugin events, webhooks, form deliveries, purges.
+   - **immediate**: in the emitting process right after commit, at most once, for cheap effects whose loss a
+     reconcile repairs and that must happen before the answer: cache tag clearing (its owed epoch already repairs it),
+     team presence, realtime "ask again". An immediate subscription names its repair, or it is refused.
+
+   No subscription runs inside the transaction; checks that must block a change stay save, publish and field checks.
+5. **Subscriptions.** Core features subscribe in code (`subscribe(name, key, handler, { delivery, feature })`).
+   Plugins subscribe in the manifest part `on`, which takes core events too: the nine hooks become subscriptions to
+   catalog events (`onEntrySave` to `entries.entry.saved` and so on), with today's hook names kept as aliases until
+   0.1.0. A durable plugin subscription runs as the plugin's own principal with `causedBy` in its context; what the
+   caller could do no longer travels with it, so a plugin that wrote with the caller's rights in a hook declares the
+   grants it needs in `uses`. A subscriber is skipped while its plugin or feature is off; durable jobs of a switched-off
+   plugin wait instead of being dropped.
+6. **The other paths become adapters:**
+   - **Plugin hooks and `on`**: plugin subscriptions (point 5).
+   - **Untrusted plugins**: subscriptions delivered to the sandbox's hook endpoint with the `ids` view, durable, and
+     for any catalog event their capabilities allow, not four.
+   - **Outgoing webhooks**: an external subscriber per endpoint with the `external` view, keeping Standard Webhooks
+     signing, the delivery log and resend. Core events with an `external` view (an entry published) can now be sent
+     to n8n, Zapier or Make.
+   - **Realtime**: a plugin may map events to realtime topics in its `realtime` part (an immediate subscription); the
+     direct `sendRealtimeUpdate` and `sendRealtimeMessage` stay for what is not an event.
+   - **The rebuild trigger**: a durable subscriber to the publishing events with its debounce, so a request that dies
+     after publishing still rebuilds.
+   - **0049's door D5**: `publishing.build.succeeded` and `media.file.deleted` are catalog events; purge subscribes to
+     them, and plugins can too. `onMediaFilesDeleted` goes.
+   - **Form deliveries** (after E3) and **payments' status** (after E2): the forms plugin's per-form delivery is a
+     subscription with a filter on the form; the payments plugin emits `payments.payment.<status>` and commerce
+     subscribes, the provider's retries feeding one emit per status.
+   - **Errors**: `errors.error.reported` is an immediate event, never durable, so a failing subscriber cannot feed
+     itself; the error forwarder is its one plugin subscriber.
+7. **What stays outside the bus.** announce/follow is infrastructure between containers ("re-read Postgres"), not a
+   domain event, and keeps its channels; maintenance changes follow it. The audit log is a record, not a bus. The
+   queue and `afterCommit` are the bus's transports, not buses.
+8. **Limits.** At most 64 KB of `data` per event (larger things are referenced by id); a `causedBy` chain deeper than 8
+   events is refused (loops); per-plugin emit and subscription counts are capped and count toward the queued-jobs
+   limit of 0002 point 17. No ordering is promised; `at` and the subject's version let a subscriber drop stale events.
+9. **What new plugins build on.** A plugin declares its events with schema and views in `events`, emits with `emit(tx,
+   …)` inside its own transactions, and hears core's and other plugins' events in `on`, choosing `durable`
+   (default) or `immediate`. Payments emits status events; forms emits submissions and subscribes per form; editorial
+   subscribes to entry events (translation state, review withdrawal) and emits its own; import emits one event per
+   finished import.
+
+## Rejected alternatives
+- **An external broker** (NATS, Kafka, RabbitMQ): a second store of record beside Postgres and Redis (0003), and a
+  service every instance must run.
+- **Delivering inside the transaction**: a slow or failing subscriber would block or roll back the change it hears
+  about; blocking checks already have their own doors.
+- **Everything durable**: presence and realtime signals would go through Postgres for no gain, and cache clears would
+  lag behind the answer that caused them.
+- **Hooks keeping the caller's rights when durable**: a job running later would act on rights the caller may since
+  have lost; [0050](0050-one-permission-model.md) gives the plugin its own grants instead.
+- **announce/follow on the bus**: its messages say "re-read", carry no domain data, and must work while the outbox
+  cannot be written (maintenance, restore).
+
+## Threat model
+| Threat | Defence | Proven by |
+| --- | --- | --- |
+| An event leaks personal data to a webhook or the sandbox | Views per audience; `external` only with a declared shape and consent; `ids` for untrusted | (to be built) a view test per audience |
+| A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | (to be built) a crash test between commit and delivery |
+| A subscriber runs twice | Every subscriber is idempotent on the event `id`; the delivery record claims it | (to be built) a duplicate-delivery test |
+| Events loop between plugins | `causedBy` depth limit of 8 | (to be built) a loop test |
+| A durable hook acts with rights the caller lost | Durable plugin subscriptions run as the plugin, under its grants | (to be built) a test with a demoted caller |
+| A plugin floods the queue | Emit and subscription caps, counted toward the queued-jobs limit | (to be built) a limit test |
+
+## Consequences
+- Core events and hooks survive a crash; the search index job and path moves no longer depend on the request finishing.
+- One delivery record and resend for every durable subscriber, not only webhooks and forms.
+- Plugins declare events once for other plugins, the sandbox and webhooks; core can offer its own events to webhooks.
+- Hooks become durable and run as the plugin: the website plugin's two hook handlers (`onAddressesMoved`,
+  `onPluginSwitch`) and appointments' (`onPluginSettings`) declare the grants they use.
+- The `webhooks` capability keeps sending to endpoints; its event map moves to the manifest part `events`.
+
+## Revisit when
+- A subscriber needs ordering per subject that `at` and versions cannot give.
+- Events must cross instances (0002 point 18, several instances of one client).
+- The outbox's write volume becomes a measured cost on busy instances.
+
+## History
+- 15 November 2026: proposed (batch P2 of the 0049 plan), from a reading of the code at workspace `e8dffef`.
