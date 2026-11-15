@@ -99,8 +99,8 @@
           "description": "Signed messages sent to other systems when something happens.",
           "stops": "The Webhooks screen stops, plugins cannot send events, and deliveries wait."
         },
-        "live": {
-          "title": "Live updates",
+        "realtime": {
+          "title": "Realtime",
           "description": "Pages that refresh at once when a plugin changes something, and who else has an entry open.",
           "stops": "Pages stop listening for updates and ask again on their own; plugins cannot send updates; the entry editor no longer shows who else has it open."
         },

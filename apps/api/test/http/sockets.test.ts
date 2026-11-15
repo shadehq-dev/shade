@@ -1,7 +1,7 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as tables from '@shadestack/core/tables'
-import { forbidden, forPlugin, giveUserRole, inTransaction, sendSocketMessage, takeUserRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
+import { forbidden, forPlugin, giveUserRole, inTransaction, sendRealtimeMessage, takeUserRole, SOCKET_CLOSE, SOCKET_LIMITS, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadPlugins, setFeatureSwitch, setPluginSwitch, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq } from 'drizzle-orm'
@@ -30,7 +30,7 @@ const chat = definePlugin({
   version: '1.0.0',
   description: 'Test only',
   users: { roles: { member: { can: ['chat.talk'] } } },
-  sockets: [
+  realtime: { sockets: [
     {
       path: '/rooms/:room',
       auth: { user: 'chat.talk' },
@@ -46,7 +46,7 @@ const chat = definePlugin({
       message: async (ctx, message, connection) => {
         if (message.type === 'deny') throw forbidden('Not you')
         if (message.type === 'boom') throw new Error('The plugin broke')
-        await sendSocketMessage(ctx, `room:${message.params.room}`, 'said', { text: (message.data as { text: string }).text, from: message.user!.email })
+        await sendRealtimeMessage(ctx, `room:${message.params.room}`, 'said', { text: (message.data as { text: string }).text, from: message.user!.email })
         connection.send('sent')
       }
     },
@@ -60,7 +60,7 @@ const chat = definePlugin({
       topics: () => ['lobby'],
       message: (_ctx, _message, connection) => connection.send('pong')
     }
-  ]
+  ] }
 })
 
 describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision 0011 point 21)', () => {
@@ -82,7 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision
   beforeEach(async () => {
     await test.db.delete(tables.users)
     await test.db.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'socket-chat'))
-    await test.db.insert(tables.pluginCapabilities).values([{ plugin: 'socket-chat', capability: 'live', state: 'active' }, { plugin: 'socket-chat', capability: 'users', state: 'active' }])
+    await test.db.insert(tables.pluginCapabilities).values([{ plugin: 'socket-chat', capability: 'realtime', state: 'active' }, { plugin: 'socket-chat', capability: 'users', state: 'active' }])
     await test.db.delete(tables.providerSettings).where(eq(tables.providerSettings.name, 'user-accounts'))
     await test.db.insert(tables.providerSettings).values({ name: 'user-accounts', settings: { enabled: true } })
     setPluginSwitch([], [])
@@ -193,21 +193,21 @@ describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision
     expect(c.inbox).toEqual([])
     // The plugin's own sends, by topic: to one user, and refused for what is not a message.
     const plugin = forPlugin(baseContext(runtime, 'api'), 'socket-chat')
-    await sendSocketMessage(plugin, `user:${bob.id}`, 'direct', { n: 1 })
+    await sendRealtimeMessage(plugin, `user:${bob.id}`, 'direct', { n: 1 })
     expect(await b.next()).toEqual({ type: 'direct', data: { n: 1 } })
     await quiet()
     expect(a.inbox).toEqual([])
     // In a transaction it goes once that commits, and never when it rolls back (codebase review F6).
     await inTransaction(plugin, async (tx) => {
-      await sendSocketMessage(tx, `user:${bob.id}`, 'direct', { n: 2 })
+      await sendRealtimeMessage(tx, `user:${bob.id}`, 'direct', { n: 2 })
       throw new Error('rolled back')
     }).catch(() => {})
     await quiet()
     expect(b.inbox).toEqual([])
-    await inTransaction(plugin, tx => sendSocketMessage(tx, `user:${bob.id}`, 'direct', { n: 3 }))
+    await inTransaction(plugin, tx => sendRealtimeMessage(tx, `user:${bob.id}`, 'direct', { n: 3 }))
     expect(await b.next()).toEqual({ type: 'direct', data: { n: 3 } })
-    await expect(sendSocketMessage(plugin, 'not a topic!', 'direct')).rejects.toThrow(/live topic/)
-    await expect(sendSocketMessage(baseContext(runtime, 'api'), 'room:lobby', 'direct')).rejects.toThrow(/plugin's own/)
+    await expect(sendRealtimeMessage(plugin, 'not a topic!', 'direct')).rejects.toThrow(/realtime topic/)
+    await expect(sendRealtimeMessage(baseContext(runtime, 'api'), 'room:lobby', 'direct')).rejects.toThrow(/plugin's own/)
   })
 
   it('closes on a message that is not valid: text, JSON, a declared type and its schema (point 3)', async () => {
@@ -292,7 +292,7 @@ describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision
     expect(await kept.closed).toBe(4403)
   })
 
-  it('closes when the plugin or the live feature is switched off (point 5), and refuses new connections', async () => {
+  it('closes when the plugin or the realtime feature is switched off (point 5), and refuses new connections', async () => {
     const app = await start()
     const ann = await member(app, 'ann@example.test')
     const byPlugin = listen_(await open('/rooms/a', { cookie: ann.cookie })).closed
@@ -301,7 +301,7 @@ describe.skipIf(!TEST_DATABASE_URL)('two-way connections with visitors (decision
     expect((await connect('/rooms/a', { cookie: ann.cookie })).status).toBe(404)
     setPluginSwitch([], [])
     const byFeature = listen_(await open('/rooms/a', { cookie: ann.cookie })).closed
-    setFeatureSwitch(['live'])
+    setFeatureSwitch(['realtime'])
     expect(await byFeature).toBe(4404)
     expect((await connect('/lobby')).status).toBe(404)
   })

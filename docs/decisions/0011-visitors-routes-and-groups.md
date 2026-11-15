@@ -18,8 +18,8 @@ link), and a frontend wanting "my orders" would have needed its own sign-in, the
 right. Before old 0070, a user was signed in or not; every plugin that needed "staff" or "manager" would have built its
 own role column and membership query, each a new place to get access control wrong, which core could not see or audit.
 
-Live updates reach visitors as Server-Sent Events ([0010](0010-services-shade-gives-plugins.md) point 24,
-`apps/api/src/http/live.ts`): SHADE only says "changed, ask again", and the page asks through the route itself, with
+Realtime updates reach visitors as Server-Sent Events ([0010](0010-services-shade-gives-plugins.md) point 24,
+`apps/api/src/http/realtime.ts`): SHADE only says "changed, ask again", and the page asks through the route itself, with
 its auth and rate limits. Untrusted plugins have them too
 ([0008](0008-one-capabilities-declaration.md) point 12.1), because an update carries no data. That does not cover
 two-way traffic with little delay: a chat between a visitor and a team member, several people editing one thing, a
@@ -218,21 +218,24 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
     `ws` (8.22.1, MIT, no dependencies) is a dependency of `apps/api`, imported in one file,
     `apps/api/src/http/sockets.ts`, in `noServer` mode with compression off (`perMessageDeflate: false`) and a 64 KB
     frame limit. Everything else is core, without a Node import (the admin's bundle reaches the kernel). The docs'
-    guide is *Live updates*, section *Two-way connections: sockets*.
-    - 21.1. **A trusted plugin may declare a socket route** in its manifest part `sockets`, the live feature's
-      (`shade/features/live/server/manifest.ts`, `sockets.ts`): `path`, `auth`, `rateLimit`, `messages`,
+    guide is *Realtime*, section *Two-way connections: sockets*. Sockets are the second channel of the `realtime`
+    capability, beside its updates ([0049](0049-what-belongs-in-core.md) point 9.1, renamed from `live` on 15 November
+    2026).
+    - 21.1. **A trusted plugin may declare a socket route** in its manifest part `realtime: { sockets }`, the realtime
+      feature's (`shade/features/realtime/server/manifest.ts`, `sockets.ts`; was the part `sockets`): `path`, `auth`, `rateLimit`, `messages`,
       `maxMessagesPerSecond`, `maxConnectionsPerAddress`, `topics`, `message`. Its auth choices are a user route's
       (`'public'`, `'user'`, `{ user: '<ability>' }`); the ability is one of the plugin's own roles (a required
       plugin's `<plugin>:<ability>` is not offered for sockets). It is served on the public container role at
-      `/api/v1/user/<plugin>/…`. The `live` capability covers it for a trusted plugin: its lines join the consent
-      under `live` (`socket /rooms/:room (user: chat.talk)`) and, for user sockets, under `users`, and the `live` row
-      on the Plugins page says the plugin keeps two-way connections with visitors. An untrusted plugin keeps live's
-      "ask again" only: socket messages carry data, which is why `live` could open to the sandbox
-      ([0008](0008-one-capabilities-declaration.md) point 12.1) and this can't. A `sockets` part is refused for an
+      `/api/v1/user/<plugin>/…`. The `realtime` capability covers it for a trusted plugin: its lines join the consent
+      under `realtime` (`socket /rooms/:room (user: chat.talk)`) and, for user sockets, under `users`, and the
+      consent and the Plugins page say in a sentence of its own, apart from the routes' updates, that the plugin keeps
+      two-way connections with visitors. An untrusted plugin keeps the updates' "ask again" only: socket messages
+      carry data, which is why realtime's updates could open to the sandbox
+      ([0008](0008-one-capabilities-declaration.md) point 12.1) and this can't. A `realtime` part is refused for an
       untrusted plugin at load, and a sandbox package's strict schema has no such key.
     - 21.2. **The upgrade is checked like a call.** The server's `upgrade` event becomes a Fetch request of the API's
       own app (`attachSockets`), so it passes the app's middleware and then `socketUpgrade`
-      (`apps/api/src/http/controllers/sockets.ts`), in this order: the socket, plugin, `live` feature and capability
+      (`apps/api/src/http/controllers/sockets.ts`), in this order: the socket, plugin, `realtime` feature and capability
       (404); the page's `Origin` against the site's origin and the other frontends' (Settings → Other frontends; 403,
       none sent is refused too); the rate limits as a user route's (429); the signed-in user (the `shade_user.*`
       cookie), their ability and the plugin's `topics` (401, 403, or the plugin's own error); this address's open
@@ -244,21 +247,21 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
       frame over 64 KB with 1009. Messages of one connection run one after the other, at most 50 waiting. Per address:
       10 open connections per container in all, and the plugin's lower `maxConnectionsPerAddress` for its socket. A
       connection listens to at most 20 topics.
-    - 21.4. **Across containers through Redis.** `sendSocketMessage(ctx, topic, type, data)` (the SDK's server entry;
-      the `live` capability, the plugin's own context) sends to a topic (a room, or one user, `user:<id>`), published
+    - 21.4. **Across containers through Redis.** `sendRealtimeMessage(ctx, topic, type, data)` (the SDK's server entry,
+      was `sendSocketMessage`; the `realtime` capability, the plugin's own context) sends to a topic (a room, or one user, `user:<id>`), published
       on the channel `socket:<plugin>:<topic>`; every container's connections subscribed to it send the text on. The
       messages port has an optional `data` for these channels only (up to 66,000 characters); every other message
       still says "re-read". The plugin's handler runs per message as the plugin's own actor with `message.user` and
       the roles as they are now, like a user route (`forPlugin`, `bindRequestUser`), so permissions and the audit log
       work as for a route call. A `ShadeError` goes back as an `error` message; any other error closes with 1011 and
-      goes to the error log (`scope: 'socket'`). In a transaction (`inTransaction`) `sendSocketMessage` publishes once
-      it commits, as `sendLiveUpdate` does: a message carries its data, so a rollback must never reach visitors.
+      goes to the error log (`scope: 'socket'`). In a transaction (`inTransaction`) `sendRealtimeMessage` publishes once
+      it commits, as `sendRealtimeUpdate` does: a message carries its data, so a rollback must never reach visitors.
       Without Redis it fails with UNAVAILABLE before the change; a publish that fails after the commit goes to the
       error log and the change stays.
     - 21.5. **Ends cleanly.** A connection closes with 1001 after 30 minutes (the browser opens a new one through the
-      checks again) and when its container stops (`endSockets`, with the live streams, within the grace of
+      checks again) and when its container stops (`endSockets`, with the realtime streams, within the grace of
       [0002](0002-an-instance-anywhere-docker-runs.md) point 15). Every 15 seconds it checks that the plugin, the
-      live feature and the `live` capability are on (4404) and that the user still has a session and the ability
+      realtime feature and the `realtime` capability are on (4404) and that the user still has a session and the ability
       (4403), so a sign-out or a lost ability closes it within 15 seconds, not at once. A connection that does not
       answer a ping (every 25 seconds) is cut, and one with over 1 MB unsent is closed with 1013. Metrics
       ([0019](0019-errors-alerts-and-security-testing.md) point 11): `shade_socket_connections_open`,
@@ -342,8 +345,8 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 | Another site opening a socket with a visitor's cookie (cross-site WebSocket hijacking) (point 21.2) | Origin checked against the site's addresses before upgrading; `Sec-Fetch-Site`; the cookie's SameSite | `apps/api/test/http/sockets.test.ts`: "refuses an upgrade like a call, as ordinary HTTP, before anything opens (point 2)" |
 | A visitor flooding a container through sockets (point 21.3) | 64 KB per message, 20 a second, 10 connections per address, at most 50 waiting, a schema per message type | `sockets.test.ts`: "closes on a message that is not valid: text, JSON, a declared type and its schema (point 3)", "limits what one connection and one address may do (point 3)", "keeps ten connections per address, whatever the socket says" |
 | A socket message reaching people it shouldn't (point 21.4) | Topics are the plugin's; the handler runs with the visitor and their abilities as they are now | `sockets.test.ts`: "passes a visitor's message to the plugin as the visitor, and sends to every connection of the topic only (points 3 and 4)" |
-| An untrusted plugin passing data to visitors through a socket (point 21.1) | `sockets` refused at load and install for an untrusted plugin | `shade/test/features/live/server/sockets.test.ts`: "refuses an untrusted plugin that has sockets"; a sandbox package's strict manifest schema has no `sockets` key |
-| A socket outliving a sign-out or a lost ability (point 21.5) | Checked every 15 seconds; closed on sign-out, on losing the ability, after 30 minutes, when the plugin or live is switched off | `sockets.test.ts`: "closes when the visitor signs out or loses the ability (point 5)", "closes after the connection's time is up, and when the container stops (point 5)", "closes when the plugin or the live feature is switched off (point 5), and refuses new connections" |
+| An untrusted plugin passing data to visitors through a socket (point 21.1) | `realtime` refused at load and install for an untrusted plugin | `shade/test/features/realtime/server/sockets.test.ts`: "refuses an untrusted plugin that has sockets"; a sandbox package's strict manifest schema has no `sockets` key |
+| A socket outliving a sign-out or a lost ability (point 21.5) | Checked every 15 seconds; closed on sign-out, on losing the ability, after 30 minutes, when the plugin or realtime is switched off | `sockets.test.ts`: "closes when the visitor signs out or loses the ability (point 5)", "closes after the connection's time is up, and when the container stops (point 5)", "closes when the plugin or the live feature is switched off (point 5), and refuses new connections" |
 
 ## Consequences
 - Plugins build "my orders", "my bookings" and staff screens on SHADE's own sign-in, and layered access by declaring
@@ -360,7 +363,7 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 - The public container role keeps open connections: its memory and connection limits matter, and the reverse proxy
   must pass WebSocket upgrades (documented for Caddy, Traefik and nginx in the docs' *Run SHADE*, *Self-hosting
   without Coolify*) (point 21).
-- The manifest has a `sockets` part, the SDK a handler type and `sendSocketMessage`; changes to them follow the SDK's
+- The manifest has a `realtime` part with its `sockets`, the SDK a handler type and `sendRealtimeMessage`; changes to them follow the SDK's
   contract ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)) (point 21).
 
 ## What this is not
@@ -406,3 +409,6 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
   part; `ws` approved as a dependency of `apps/api` (point 21; was 0031).
 - 13 November 2026: a socket message sent in a transaction goes out once it commits (point 21.4; codebase review F6).
 - 13 November 2026: 0031 folded in (point 21); statuses and paths checked against the code.
+- 15 November 2026: sockets are the `realtime` capability's second channel: the part `realtime: { sockets }` (was
+  `sockets`), `sendRealtimeMessage` (was `sendSocketMessage`), worded apart from the updates on the consent (point 21;
+  [0049](0049-what-belongs-in-core.md) point 9.1).

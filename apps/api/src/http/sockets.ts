@@ -20,7 +20,7 @@ import type { AppEnv } from './env.ts'
  *
  * A connection ends (and says why, in the close code, `SOCKET_CLOSE`): after 30 minutes or when this container stops
  * (1001: the page opens a new one through the checks again), when the visitor signs out or loses the ability (4403),
- * when the plugin, its live capability or the live feature is switched off (4404), on an invalid message or a flood
+ * when the plugin, its realtime capability or the realtime feature is switched off (4404), on an invalid message or a flood
  * (1003, 1007, 1008), a handler that failed (1011) or a connection that cannot keep up (1013). Every 15 seconds an open
  * connection asks again whether it may stay open.
  */
@@ -202,8 +202,8 @@ export function attachSockets(server: Server, app: Hono<AppEnv>, runtime: Runtim
     async function recheck(): Promise<void> {
       if (closedWith !== null) return
       const declared = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities
-      if (!isPluginOn(plugin) || !isFeatureOn('live')) return end(SOCKET_CLOSE.off)
-      if (declared?.live?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'live')) return end(SOCKET_CLOSE.off)
+      if (!isPluginOn(plugin) || !isFeatureOn('realtime')) return end(SOCKET_CLOSE.off)
+      if (declared?.realtime?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'realtime')) return end(SOCKET_CLOSE.off)
       if (!user) return
       if (declared?.users?.need === 'optional' && !await capabilityActive(runtime.db, plugin, 'users')) return end(SOCKET_CLOSE.off)
       if (!await isUserAccountsOn(runtime.db)) return end(SOCKET_CLOSE.notAllowed)

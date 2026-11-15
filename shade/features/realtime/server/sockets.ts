@@ -2,17 +2,18 @@ import * as z from 'zod'
 import { afterCommit, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden, serviceUnavailable, validation } from '../../../kernel/errors.ts'
 import { pluginOf, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
-import { LIVE_TOPIC, routeAuthKind, routeUserAbility, type PluginRequest, type PluginUser, type ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { REALTIME_TOPIC, routeAuthKind, routeUserAbility, type PluginRequest, type PluginUser, type ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { matchPath, rateLimitProblems } from '../../../kernel/plugins/loader.ts'
 import type { ShadeChannel } from '../../../kernel/ports.ts'
 import { abilityRef, isList, isPlainObject, userRoleAbilities, userRolesOf } from '../../../kernel/plugins/user-roles.ts'
 import { recordError } from '../../errors/server/index.ts'
 
 /**
- * Two-way connections with visitors (decision 0011 point 21): a trusted plugin's manifest part `sockets` declares WebSocket
+ * Two-way connections with visitors (decision 0011 point 21), realtime's sockets channel (decision 0049 point 9.1): a
+ * trusted plugin's manifest part `realtime` declares `sockets`, WebSocket
  * routes under `/api/v1/user/<plugin>/…`, served by the public container role (`apps/api/src/http/sockets.ts`, the
  * only place that knows the WebSocket library). A visitor's page sends `{ type, data }` messages, each checked against
- * the schema its type declares; the plugin's `message` handler runs per message, and `sendSocketMessage` sends to a
+ * the schema its type declares; the plugin's `message` handler runs per message, and `sendRealtimeMessage` sends to a
  * topic, which every container passes on to its own connections through Redis.
  */
 
@@ -53,7 +54,7 @@ export const SOCKET_CLOSE = {
   tooSlow: 1013,
   /** The visitor signed out or lost the ability. */
   notAllowed: 4403,
-  /** The plugin, its live capability or the live feature was switched off. */
+  /** The plugin, its realtime capability or the realtime feature was switched off. */
   off: 4404
 } as const
 
@@ -81,7 +82,7 @@ export interface SocketConnection {
   close: () => void
 }
 
-/** A plugin's WebSocket route (manifest part `sockets`, decision 0011 point 21). */
+/** A plugin's WebSocket route (`realtime.sockets` in the manifest, decision 0011 point 21). */
 export interface PluginSocket {
   /** Under `/api/v1/user/<plugin>`, as a route's: `/rooms/:room`. */
   path: string
@@ -105,7 +106,7 @@ export interface PluginSocket {
   /**
    * The topics the connection listens to (`room:<id>`, `user:<id>`: 1 to 200 letters, digits and `:._-`, at most 20),
    * decided before the connection opens, as the plugin's own actor. Throw to refuse it: the visitor gets the error as
-   * an ordinary HTTP answer. What `sendSocketMessage` sends to these topics reaches the connection.
+   * an ordinary HTTP answer. What `sendRealtimeMessage` sends to these topics reaches the connection.
    */
   topics: (ctx: ServiceContext, request: SocketRequest) => readonly string[] | Promise<readonly string[]>
   /**
@@ -116,16 +117,28 @@ export interface PluginSocket {
   message: (ctx: ServiceContext, message: SocketMessage, connection: SocketConnection) => Promise<void> | void
 }
 
+/** The manifest part `realtime` (decision 0049 point 9.1): realtime's sockets channel. */
+export interface PluginRealtime {
+  /**
+   * Two-way connections with visitors (decision 0011 point 21), trusted plugins only: WebSocket routes under
+   * `/api/v1/user/<plugin>/…` with a schema per message type. Needs the `realtime` capability (the consent lists each
+   * socket apart from the routes' updates); an untrusted plugin with this part is refused.
+   */
+  sockets?: readonly PluginSocket[]
+}
+
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
-    /**
-     * Two-way connections with visitors (decision 0011 point 21), trusted plugins only: WebSocket routes under
-     * `/api/v1/user/<plugin>/…` with a schema per message type. Needs the `live` capability (it says so on the consent
-     * screen); an untrusted plugin with this part is refused.
-     */
-    sockets?: readonly PluginSocket[]
+    /** Realtime's sockets channel (decision 0049 point 9.1); the updates channel is a route's own `realtime`. */
+    realtime?: PluginRealtime
   }
+}
+
+/** The plugin's sockets: `realtime.sockets`, or none. */
+export function socketsOf(plugin: ShadePlugin): readonly PluginSocket[] {
+  const sockets = isPlainObject(plugin.realtime) ? plugin.realtime.sockets : undefined
+  return isList(sockets) ? sockets as readonly PluginSocket[] : []
 }
 
 /** The channel of a plugin's socket topic between containers. */
@@ -140,34 +153,34 @@ const encoder = new TextEncoder()
  * type name or the data is not JSON or too big.
  */
 export function socketEnvelope(type: string, data?: unknown): string {
-  if (!SOCKET_TYPE.test(type)) throw validation({ key: 'live.errors.socketType' }, 'A socket message type is 1 to 40 letters, digits and _.:-, starting with a letter')
+  if (!SOCKET_TYPE.test(type)) throw validation({ key: 'realtime.errors.socketType' }, 'A socket message type is 1 to 40 letters, digits and _.:-, starting with a letter')
   let text: string | undefined
   try {
     text = JSON.stringify(data === undefined ? { type } : { type, data })
   } catch {
     text = undefined
   }
-  if (text === undefined) throw validation({ key: 'live.errors.socketData' }, 'A socket message is JSON')
-  if (encoder.encode(text).length > SOCKET_LIMITS.messageBytes) throw validation({ key: 'live.errors.socketTooBig' }, 'A socket message is at most 64 KB')
+  if (text === undefined) throw validation({ key: 'realtime.errors.socketData' }, 'A socket message is JSON')
+  if (encoder.encode(text).length > SOCKET_LIMITS.messageBytes) throw validation({ key: 'realtime.errors.socketTooBig' }, 'A socket message is at most 64 KB')
   return text
 }
 
 /**
  * Sends a message to the connections listening to `topic` of the plugin's sockets, in every container (through Redis):
- * to a room, or to one user (`user:<id>`). Only from the plugin's own context, with the `live` capability; the message
+ * to a room, or to one user (`user:<id>`). Only from the plugin's own context, with the `realtime` capability; the message
  * is JSON of at most 64 KB. Nothing says who is listening: topics are the plugin's, and each connection was let in by
  * the plugin's own `topics`. Redis being away fails with UNAVAILABLE, since a message lost is not asked for again.
- * In the change's transaction (`inTransaction`) it goes once that commits, as a live update does (decision 0011 point 21): a
+ * In the change's transaction (`inTransaction`) it goes once that commits, as a realtime update does (decision 0011 point 21): a
  * message carries its data, so visitors never see a change that rolls back. Without Redis it fails before the change;
  * a publish that fails after the commit is in the error log, and the change stays.
  */
-export async function sendSocketMessage(ctx: ServiceContext, topic: string, type: string, data?: unknown): Promise<void> {
-  const plugin = pluginOf(ctx, () => forbidden({ key: 'live.errors.pluginsOwn' }, 'Live updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
-  if (!LIVE_TOPIC.test(topic)) throw validation({ key: 'live.errors.topic' }, 'A live topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a live topic', key: 'live.errors.notATopic' }])
+export async function sendRealtimeMessage(ctx: ServiceContext, topic: string, type: string, data?: unknown): Promise<void> {
+  const plugin = pluginOf(ctx, () => forbidden({ key: 'realtime.errors.pluginsOwn' }, 'Realtime updates are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
+  if (!REALTIME_TOPIC.test(topic)) throw validation({ key: 'realtime.errors.topic' }, 'A realtime topic is 1 to 200 letters, digits and :._-', [{ path: 'topic', message: 'Not a realtime topic', key: 'realtime.errors.notATopic' }])
   const text = socketEnvelope(type, data)
-  await requireCapability(ctx, 'live')
+  await requireCapability(ctx, 'realtime')
   const messages = ctx.messages
-  const unavailable = () => serviceUnavailable({ key: 'live.errors.socketsUnavailable' }, 'Two-way connections are not available just now')
+  const unavailable = () => serviceUnavailable({ key: 'realtime.errors.socketsUnavailable' }, 'Two-way connections are not available just now')
   if (!messages) throw unavailable()
   // On no transaction the step runs within `afterCommit`, and its failure is the caller's; after a commit, it is logged.
   let atOnce = true
@@ -184,7 +197,7 @@ export async function sendSocketMessage(ctx: ServiceContext, topic: string, type
 
 /** A plugin's socket for `path` (as visitors write it under the plugin's name), with its `:params`; null for none. */
 export function matchSocket(plugin: ShadePlugin, path: string): { socket: PluginSocket, params: Record<string, string> } | null {
-  for (const socket of plugin.sockets ?? []) {
+  for (const socket of socketsOf(plugin)) {
     const params = matchPath(socket.path, path)
     if (params) return { socket, params }
   }
@@ -193,15 +206,26 @@ export function matchSocket(plugin: ShadePlugin, path: string): { socket: Plugin
 
 const SOCKET_KEYS = ['path', 'auth', 'rateLimit', 'messages', 'maxMessagesPerSecond', 'maxConnectionsPerAddress', 'topics', 'message']
 
-/** What is wrong with the plugin's `sockets` (decision 0011 point 21): the loader lists every problem at once. */
-export function socketProblems(plugin: ShadePlugin, problems: string[]): void {
-  const sockets = plugin.sockets as unknown
-  if (sockets === undefined) return
-  if (!Array.isArray(sockets)) {
-    problems.push('sockets must be a list of { path, auth, messages, topics, message }')
+/** What is wrong with the plugin's manifest part `realtime`: `{ sockets? }`, and each socket. The loader lists every problem at once. */
+export function realtimeProblems(plugin: ShadePlugin, problems: string[]): void {
+  const part = plugin.realtime as unknown
+  if (part === undefined) return
+  if (!isPlainObject(part)) {
+    problems.push('realtime must be { sockets }')
     return
   }
-  if (sockets.length > SOCKET_LIMITS.sockets) problems.push(`sockets: at most ${SOCKET_LIMITS.sockets} sockets`)
+  for (const extra of Object.keys(part).filter(name => name !== 'sockets')) problems.push(`realtime: "${extra.slice(0, 40)}" is not sockets`)
+  socketProblems(plugin, part.sockets, problems)
+}
+
+/** What is wrong with `realtime.sockets` (decision 0011 point 21). */
+function socketProblems(plugin: ShadePlugin, sockets: unknown, problems: string[]): void {
+  if (sockets === undefined) return
+  if (!Array.isArray(sockets)) {
+    problems.push('realtime.sockets must be a list of { path, auth, messages, topics, message }')
+    return
+  }
+  if (sockets.length > SOCKET_LIMITS.sockets) problems.push(`realtime.sockets: at most ${SOCKET_LIMITS.sockets} sockets`)
   const abilities = new Set(Object.keys(userRolesOf(plugin)).flatMap(name => userRoleAbilities(userRolesOf(plugin), name)))
   const paths = new Set<string>()
   for (const entry of sockets as unknown[]) {
@@ -248,16 +272,19 @@ export function socketProblems(plugin: ShadePlugin, problems: string[]): void {
   }
 }
 
-/** The lines the plugin's sockets add to the consent: `live` gets each socket, `users` each one that needs a user. */
-export function socketLines(plugin: ShadePlugin): { live: string[], users: string[] } {
-  const live: string[] = []
+/**
+ * The lines the plugin's sockets add to the consent: `realtime` gets each socket (`socket <path> (<auth>)`, apart from
+ * the routes' update lines, in the words packages signed before the rename carry), `users` each one that needs a user.
+ */
+export function socketLines(plugin: ShadePlugin): { realtime: string[], users: string[] } {
+  const realtime: string[] = []
   const users: string[] = []
-  for (const socket of isList(plugin.sockets) ? plugin.sockets : []) {
+  for (const socket of socketsOf(plugin)) {
     if (typeof socket?.path !== 'string') continue
     const kind = routeAuthKind(socket)
     const ability = routeUserAbility(socket)
-    live.push(`socket ${socket.path} (${kind}${ability ? `: ${ability}` : ''})`)
+    realtime.push(`socket ${socket.path} (${kind}${ability ? `: ${ability}` : ''})`)
     if (kind === 'user') users.push(`socket ${socket.path}${ability ? ` (${ability})` : ''}`)
   }
-  return { live, users }
+  return { realtime, users }
 }

@@ -1,5 +1,5 @@
 import * as tables from '@shadestack/core/tables'
-import { forPlugin, liveChannel, notFound, sendLiveUpdate } from '@shadestack/core/services'
+import { forPlugin, realtimeChannel, notFound, sendRealtimeUpdate } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { and, eq } from 'drizzle-orm'
@@ -9,7 +9,7 @@ import { createApp } from '../../src/bootstrap/app.ts'
 import type { RedisPorts } from '../../src/redis/driver.ts'
 import { memoryRedis } from '../testing/redis.ts'
 import { baseContext } from '../../src/http/context.ts'
-import { endLiveStreams, LIVE_STREAMS_PER_IP, openStreamEndings, streamLifetime } from '../../src/http/live.ts'
+import { endRealtimeStreams, REALTIME_STREAMS_PER_IP, openStreamEndings, streamLifetime } from '../../src/http/realtime.ts'
 import { testRuntimeOn } from '../testing/app.ts'
 
 const SITE = 'https://www.example.test'
@@ -19,7 +19,7 @@ const live = definePlugin({
   name: 'live-echo',
   version: '1.0.0',
   description: 'Test only',
-  capabilities: { live: { need: 'optional' } },
+  capabilities: { realtime: { need: 'optional' } },
   server: {
     routes: [
       {
@@ -28,14 +28,14 @@ const live = definePlugin({
         auth: 'public',
         rateLimit: { limit: 100, windowMs: 60_000, key: 'ip' },
         answer: z.object({ status: z.string() }),
-        live: request => `note:${String(request.query.id)}`,
+        realtime: request => `note:${String(request.query.id)}`,
         handler: async (_ctx, request) => {
           const status = notes.get(String(request.query.id))
           if (!status) throw notFound('No such note')
           return { status }
         }
       },
-      { method: 'GET', path: '/mine', auth: 'user', answer: z.object({ status: z.string() }), live: () => 'mine', handler: async () => ({ status: 'mine' }) },
+      { method: 'GET', path: '/mine', auth: 'user', answer: z.object({ status: z.string() }), realtime: () => 'mine', handler: async () => ({ status: 'mine' }) },
       // As an untrusted plugin's route answers (decision 0008 point 12): a whole Response of its own.
       {
         method: 'GET',
@@ -43,7 +43,7 @@ const live = definePlugin({
         auth: 'public',
         rateLimit: { limit: 100, windowMs: 60_000, key: 'ip' },
         answer: z.object({}),
-        live: () => 'raw',
+        realtime: () => 'raw',
         handler: async () => new Response(JSON.stringify({ status: 'raw' }), { headers: { 'content-type': 'application/json' } })
       },
       // A refusal answered as a Response, as an untrusted plugin's route refuses (security review S8).
@@ -53,14 +53,14 @@ const live = definePlugin({
         auth: 'public',
         rateLimit: { limit: 100, windowMs: 60_000, key: 'ip' },
         answer: z.object({}),
-        live: () => 'refused',
+        realtime: () => 'refused',
         handler: async () => new Response(JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Not yours' } }), { status: 403, headers: { 'content-type': 'application/json' } })
       }
     ]
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (decision 0010 point 24)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('realtime updates of plugins’ route answers (decision 0010 point 24)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins
@@ -75,7 +75,7 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
   beforeEach(async () => {
     redis = memoryRedis()
     await test.db.delete(tables.pluginCapabilities).where(eq(tables.pluginCapabilities.plugin, 'live-echo'))
-    await test.db.insert(tables.pluginCapabilities).values({ plugin: 'live-echo', capability: 'live', state: 'active' })
+    await test.db.insert(tables.pluginCapabilities).values({ plugin: 'live-echo', capability: 'realtime', state: 'active' })
   })
 
   function app() {
@@ -107,8 +107,8 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
     const reader = response.body!.getReader()
     expect(await until(reader, 'ready')).toContain('retry: 5000')
     // Another note's update is not this page's; its own says only "ask again".
-    await sendLiveUpdate(ctx, 'note:n2')
-    await sendLiveUpdate(ctx, 'note:n1')
+    await sendRealtimeUpdate(ctx, 'note:n2')
+    await sendRealtimeUpdate(ctx, 'note:n1')
     const text = await until(reader, 'changed')
     expect(text).toContain('event: changed\ndata: {}')
     expect(text.match(/event: changed/g)).toHaveLength(1)
@@ -124,7 +124,7 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
     expect(response.headers.get('content-type')).toContain('text/event-stream')
     const reader = response.body!.getReader()
     await until(reader, 'ready')
-    await sendLiveUpdate(ctx, 'raw')
+    await sendRealtimeUpdate(ctx, 'raw')
     expect(await until(reader, 'changed')).toContain('event: changed')
     await reader.cancel()
     const plain = await api.request('/api/v1/user/live-echo/raw', { headers: { 'x-forwarded-for': '203.0.113.80' } })
@@ -142,13 +142,13 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
     expect(await refused.json()).toEqual({ error: { code: 'FORBIDDEN', message: 'Not yours' } })
   })
 
-  it('answers as usual while the optional live capability is off, and keeps how many streams one address opens in check', async () => {
+  it('answers as usual while the optional realtime capability is off, and keeps how many streams one address opens in check', async () => {
     const { api } = app()
-    await test.db.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.pluginCapabilities.plugin, 'live-echo'), eq(tables.pluginCapabilities.capability, 'live')))
+    await test.db.update(tables.pluginCapabilities).set({ state: 'skipped', reason: 'admin' }).where(and(eq(tables.pluginCapabilities.plugin, 'live-echo'), eq(tables.pluginCapabilities.capability, 'realtime')))
     const off = await stream(api, '/note?id=n1')
     expect(off.headers.get('content-type')).toContain('application/json')
     await test.db.update(tables.pluginCapabilities).set({ state: 'active' })
-    const open = await Promise.all(Array.from({ length: LIVE_STREAMS_PER_IP }, () => stream(api, '/note?id=n1', '203.0.113.81')))
+    const open = await Promise.all(Array.from({ length: REALTIME_STREAMS_PER_IP }, () => stream(api, '/note?id=n1', '203.0.113.81')))
     expect(open.map(response => response.status)).toEqual(open.map(() => 200))
     expect((await stream(api, '/note?id=n1', '203.0.113.81')).status).toBe(429)
     // Another address is not held back by this one; a stream closed makes room again.
@@ -170,8 +170,8 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
       return subscribe(...args)
     }
     const { api } = app()
-    const all = await Promise.all(Array.from({ length: LIVE_STREAMS_PER_IP + 3 }, () => stream(api, '/note?id=n1', '203.0.113.90')))
-    expect(all.filter(response => response.status === 200)).toHaveLength(LIVE_STREAMS_PER_IP)
+    const all = await Promise.all(Array.from({ length: REALTIME_STREAMS_PER_IP + 3 }, () => stream(api, '/note?id=n1', '203.0.113.90')))
+    expect(all.filter(response => response.status === 200)).toHaveLength(REALTIME_STREAMS_PER_IP)
     expect(all.filter(response => response.status === 429)).toHaveLength(3)
     await Promise.all(all.filter(response => response.status === 200).map(response => response.body!.cancel()))
   })
@@ -179,17 +179,17 @@ describe.skipIf(!TEST_DATABASE_URL)('live updates of plugins’ route answers (d
   it('sends only a plugin\'s own topics, from its own context, with a topic of the allowed letters', async () => {
     const { ctx, core } = app()
     const heard: string[] = []
-    await redis.ports.messages.subscribe(liveChannel('live-echo', 'note:n1'), message => heard.push(message.kind))
-    await sendLiveUpdate(ctx, 'note:n1')
+    await redis.ports.messages.subscribe(realtimeChannel('live-echo', 'note:n1'), message => heard.push(message.kind))
+    await sendRealtimeUpdate(ctx, 'note:n1')
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(heard).toEqual(['changed'])
-    await expect(sendLiveUpdate(ctx, 'note n1')).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(sendLiveUpdate(ctx, 'x'.repeat(201))).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(sendLiveUpdate(core, 'note:n1')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sendRealtimeUpdate(ctx, 'note n1')).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(sendRealtimeUpdate(ctx, 'x'.repeat(201))).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(sendRealtimeUpdate(core, 'note:n1')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })
 
-describe('the lifetime of a live stream', () => {
+describe('the lifetime of a realtime stream', () => {
   it('forgets its ending whichever way it ends: time up, page gone or container stopping (codebase review F6)', async () => {
     const before = openStreamEndings()
     await streamLifetime(() => {}, async () => {}, 5)
@@ -206,7 +206,7 @@ describe('the lifetime of a live stream', () => {
 
     const told: string[] = []
     const stopping = streamLifetime(() => {}, async () => void told.push('reconnect'), 60_000)
-    endLiveStreams()
+    endRealtimeStreams()
     await stopping
     expect(told).toEqual(['reconnect'])
     expect(openStreamEndings()).toBe(before)

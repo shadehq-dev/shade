@@ -66,7 +66,7 @@ export function featureState(name: string): FeatureState {
 }
 
 /**
- * True only while the feature is on: background work (schedules, queued jobs, listeners of core events, live updates)
+ * True only while the feature is on: background work (schedules, queued jobs, listeners of core events, realtime updates)
  * stops for one that is off or paused. A name nothing switched off or paused (or that is not optional) is on.
  */
 export function isFeatureOn(name: string): boolean {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PluginCapabilitiesView, PluginCapabilityView } from '../../shared/capabilities'
+import { capabilityDescriptionKeys, type PluginCapabilitiesView, type PluginCapabilityView } from '../../shared/capabilities'
 
 /**
  * A plugin's capabilities (decision 0008), inside its card: one row per capability with its lines, its parameters in
@@ -73,7 +73,7 @@ async function toggle(capability: PluginCapabilityView, on: boolean) {
           :data-testid="`plugin-capability-${plugin}-${capability.name}`"
         >
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-highlighted">{{ t(`pluginManager.capabilities.describe.${capability.name}`) }}</span>
+            <span v-for="key in capabilityDescriptionKeys(capability.name, capability.lines)" :key="key" class="text-highlighted">{{ t(key) }}</span>
             <code class="rounded bg-elevated px-1 text-xs text-default">{{ capability.name }}</code>
             <UBadge
               :label="capability.need === 'required' ? t('pluginManager.capabilities.required') : t('pluginManager.capabilities.optional')"

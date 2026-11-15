@@ -293,7 +293,7 @@ are marked, with a count at the top. Edits go through the editor like any other,
 
 ## Who else has an entry open
 
-Decision 0010 point 24's live updates on team members' screens, their first user (KA2): the entry editor shows the
+Decision 0010 point 24's realtime updates on team members' screens, their first user (KA2): the entry editor shows the
 other team members who have the same entry open, and tells it at once when one of them saves.
 
 ### Code
@@ -303,15 +303,15 @@ other team members who have the same entry open, and tells it at once when one o
   and `entrySavedBy` (who saved last). Each checks a team member in person through the admin (`assertInPerson`,
   `via: 'admin'`), the collection's `read` action and that the entry exists; on every call. Its `entry.saved` listener
   announces every save, in any language and from any surface, on the entry's team topic
-  (`presenceChannel`: `team:entries:<slug>:<id>`, a `ShadeChannel` of the kernel's ports), while the live feature is
+  (`presenceChannel`: `team:entries:<slug>:<id>`, a `ShadeChannel` of the kernel's ports), while the realtime feature is
   on. `shared/presence.ts`: `PRESENCE_HEARTBEAT_MS` (10 seconds) and `PresentMember`.
 - **Admin API** (`apps/api/src/http/controllers/presence.ts`, `/api/collections/:slug/:id/presence`, the session
-  only, never a token, read without extending it, 404 while the live feature is off): `POST` (the heartbeat, 30 a
+  only, never a token, read without extending it, 404 while the realtime feature is off): `POST` (the heartbeat, 30 a
   minute per account), `DELETE`, and `GET`: the others as JSON, or with `text/event-stream` a stream of `presence`
   (`{ others }`, whenever it changes) and `saved` (`{ by }`, another member's save) events. The stream checks the
   session and the read action again on every message and every 10 seconds and ends when either fails; it ends after
-  five minutes, is pinged every 25 seconds and closes with the container, as the visitors' live streams do
-  (`http/live.ts`); one member keeps at most ten open per container.
+  five minutes, is pinged every 25 seconds and closes with the container, as the visitors' realtime streams do
+  (`http/realtime.ts`); one member keeps at most ten open per container.
 - **Admin screens:** `admin/composables/useEntryPresence.ts` (the heartbeat while the tab is visible, the stream,
   goodbye on leaving with `keepalive`), `admin/components/EntryPresence.vue` (initials in the header, names on hover)
   and, in `pages/collections/[slug]/[id].vue`, `ChangedMeanwhileAlert` with the saver's name and **Reload**.
@@ -319,7 +319,7 @@ other team members who have the same entry open, and tells it at once when one o
 ### Tests
 
 - `shade/test/features/entries/server/presence.test.ts` (Postgres, the ports in memory): who sees whom, the time to
-  live and leaving, what is announced on which topic, nothing while the live feature is off, the read action on every
+  live and leaving, what is announced on which topic, nothing while the realtime feature is off, the read action on every
   call, and no tokens, plugins or core's own work.
 - `apps/api/test/http/controllers/presence.test.ts` (Postgres, the test Redis, two containers): the stream across
   containers with a save, the stream ending with the session, the refusals, the heartbeat's rate limit, the feature

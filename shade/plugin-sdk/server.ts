@@ -71,7 +71,7 @@ export type { PluginFormSubmission, PublishedForm, PublishedFormField } from '..
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../kernel/context.ts'
 // A context on a transaction, still the plugin's own: what is written with it is kept exactly when the change is, and
-// what `afterCommit` is given runs once it is (waking the worker, live updates to pages).
+// what `afterCommit` is given runs once it is (waking the worker, realtime updates to pages).
 export { afterCommit, inTransaction, withDb } from '../kernel/context.ts'
 /**
  * Holds the calling plugin's lock `key` until the transaction `ctx.db` is on ends (concurrency pass, 13 November 2026):
@@ -266,11 +266,12 @@ export type { DataTask as PluginDataTask, DataTaskBatch, DataTaskInput } from '.
 export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events.ts'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks.ts'
-// Live updates (decision 0010 point 24): `sendLiveUpdate(ctx, 'order:<id>')` in the change's transaction (it goes once that
-// commits) or after it, for routes with `live`.
-export { sendLiveUpdate } from '../features/live/server/live.ts'
-// Two-way connections with visitors (decision 0011 point 21): the manifest's `sockets` and `sendSocketMessage(ctx, topic, type, data)`.
-export { sendSocketMessage, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/live/server/sockets.ts'
+// Realtime (decision 0049 point 9.1, was `live`), its updates channel (decision 0010 point 24): `sendRealtimeUpdate(ctx,
+// 'order:<id>')` in the change's transaction (it goes once that commits) or after it, for routes with `realtime`.
+export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'
+// Its sockets channel, two-way connections with visitors (decision 0011 point 21): the manifest part `realtime: { sockets }`
+// and `sendRealtimeMessage(ctx, topic, type, data)`.
+export { sendRealtimeMessage, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/sockets.ts'
 // The plugin's outgoing requests (decision 0008 point 3): `pluginFetch(ctx, url, init)`, only to what its `network`
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'

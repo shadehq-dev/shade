@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
+import { CAPABILITY_NAMES, CapabilityDataSchema, withCapabilityAliases, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 
 /*
  * The capabilities declaration as data (decision 0008): its schemas, what a package carries once resolved, the
@@ -38,7 +38,8 @@ export const ProcessParamsSchema = z.strictObject({
  * `need`. Each capability's own parameters are checked by its definition (`CapabilityDefinition.params`, strict), where
  * the declaration is resolved (`resolveCapabilities`), so this checks the names and `need` only.
  */
-export const PluginCapabilitiesShape = z.partialRecord(CapabilityNameSchema, z.looseObject({ need: CapabilityNeedSchema.optional() }))
+/** A declaration's shape, with an earlier capability name read as the current one (`CAPABILITY_ALIASES`): a signed sandbox package keeps working. */
+export const PluginCapabilitiesShape = z.preprocess(withCapabilityAliases, z.partialRecord(CapabilityNameSchema, z.looseObject({ need: CapabilityNeedSchema.optional() })))
 
 /** A short name of the plugin's own: a queue, a process, a stream, a side container. */
 const ShortName = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').max(40)
@@ -87,12 +88,16 @@ export const SideContainerParamsSchema = z.strictObject({
   }))
 })
 
-/** What a package carries (`ResolvedCapabilities`): per capability its need, its normalised parameters and its lines. */
-export const ResolvedCapabilitiesSchema = z.partialRecord(CapabilityNameSchema, z.strictObject({
+/**
+ * What a package carries (`ResolvedCapabilities`): per capability its need, its normalised parameters and its lines.
+ * The signature covers the file as it was built, so an earlier capability name (`capabilities.live`) is read as the
+ * current one (`CAPABILITY_ALIASES`, decision 0049 point 9.1).
+ */
+export const ResolvedCapabilitiesSchema = z.preprocess(withCapabilityAliases, z.partialRecord(CapabilityNameSchema, z.strictObject({
   need: CapabilityNeedSchema,
   params: z.record(z.string(), z.unknown()),
   lines: z.array(z.string().min(1).max(300)).max(500)
-}))
+})))
 
 /** A capability's state on an instance (a row of `plugin_capabilities`). */
 export const CapabilityState = z.enum(['active', 'skipped'])
@@ -121,6 +126,18 @@ export interface PluginCapabilitiesView {
   plugin: string
   trust: 'trusted' | 'untrusted'
   capabilities: PluginCapabilityView[]
+}
+
+/**
+ * The translation keys a capability is described with on the consent and the Plugins page: one, or for `realtime` one
+ * per channel it uses (decision 0049 point 9.1), since updates and sockets are trusted differently: updates for its
+ * routes' lines (or when it has no lines), sockets for its `socket …` lines.
+ */
+export function capabilityDescriptionKeys(name: CapabilityName, lines: readonly string[]): string[] {
+  const key = (word: string) => `pluginManager.capabilities.describe.${word}`
+  if (name !== 'realtime') return [key(name)]
+  const sockets = lines.filter(line => line.startsWith('socket ')).length
+  return [...(sockets < lines.length || !lines.length ? [key('realtime')] : []), ...(sockets ? [key('realtimeSockets')] : [])]
 }
 
 /** One capability on the consent screen (`PluginConsentModal`, `PluginPackagesPanel`: both kinds of plugin). */

@@ -414,7 +414,7 @@
       "errorReportsFromSiteOnly": "Error reports are taken from the site only",
       "invalidJson": "Invalid JSON",
       "invalidSignature": "Invalid signature",
-      "liveUnavailable": "Live updates are not available just now",
+      "realtimeUnavailable": "Realtime updates are not available just now",
       "tooManyConnections": "Too many connections are open from this address",
       "starting": "SHADE is starting up. Try again in a moment.",
       "mcpOnlyForAi": "MCP is only available to AI accounts",

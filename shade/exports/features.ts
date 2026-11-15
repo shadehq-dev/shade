@@ -21,7 +21,6 @@ import forms from '../features/forms/feature.ts'
 import instanceExport from '../features/instance-export/feature.ts'
 import kv from '../features/kv/feature.ts'
 import limits from '../features/limits/feature.ts'
-import live from '../features/live/feature.ts'
 import media from '../features/media/feature.ts'
 import notify from '../features/notify/feature.ts'
 import paths from '../features/paths/feature.ts'
@@ -32,6 +31,7 @@ import privacy from '../features/privacy/feature.ts'
 import providers from '../features/providers/feature.ts'
 import publishing from '../features/publishing/feature.ts'
 import queue from '../features/queue/feature.ts'
+import realtime from '../features/realtime/feature.ts'
 import retention from '../features/retention/feature.ts'
 import services from '../features/services/feature.ts'
 import search from '../features/search/feature.ts'
@@ -60,7 +60,6 @@ registerFeatures({
   'instance-export': instanceExport,
   kv,
   limits,
-  live,
   media,
   notify,
   paths,
@@ -71,6 +70,7 @@ registerFeatures({
   providers,
   publishing,
   queue,
+  realtime,
   retention,
   services,
   search,

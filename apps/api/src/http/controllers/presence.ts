@@ -4,18 +4,18 @@ import { streamSSE } from 'hono/streaming'
 import type { AppEnv, Ctx } from '../env.ts'
 import { param } from '../input.ts'
 import { LIMITS } from '../limits.ts'
-import { LIVE_PING_MS, streamLifetime, wantsLiveUpdates } from '../live.ts'
+import { REALTIME_PING_MS, streamLifetime, wantsRealtimeUpdates } from '../realtime.ts'
 import { contextFromSession } from '../middleware/auth.ts'
 import { applyRateLimit } from '../middleware/protection.ts'
 
 /*
- * Who else has an entry open (routes/api.ts: /api/collections/:slug/:id/presence; decision 0010 point 24, live updates
+ * Who else has an entry open (routes/api.ts: /api/collections/:slug/:id/presence; decision 0010 point 24, realtime updates
  * on team members' screens). The entry editor sends a heartbeat (POST) every 10 seconds while it is open and visible,
  * says goodbye (DELETE) when it closes, and listens (GET with `text/event-stream`) for:
  * - `presence`: the other members who have it open, `{ others: [{ id, name }] }`, at once and whenever that changes;
  * - `saved`: another member saved the entry, `{ by: <name> | null }` (null: nobody's save, or a member who is gone).
  *
- * A server-sent stream like the visitors' live updates (`http/live.ts`): the admin is on the API's own origin with its
+ * A server-sent stream like the visitors' realtime updates (`http/realtime.ts`): the admin is on the API's own origin with its
  * session cookie, and only the server has news, so no two-way connection is needed. Every call goes through the
  * service's checks (a team member in person who may read the collection); the stream reads the session again and
  * checks again on every message and every `PRESENCE_CHECK_MS`, and ends when either fails. Saves and changes of who is there come from
@@ -40,7 +40,7 @@ export async function show(c: Ctx) {
   const slug = param(c, 'slug')
   const id = param(c, 'id')
   const others = await entryPresence(c.var.ctx, slug, id)
-  if (!wantsLiveUpdates(c)) return c.json({ others })
+  if (!wantsRealtimeUpdates(c)) return c.json({ others })
   return presenceStream(c, slug, id, others)
 }
 
@@ -90,7 +90,7 @@ async function presenceStream(c: Ctx, slug: string, id: string, first: PresentMe
       if (by?.id === member) return
       await stream.writeSSE({ event: 'saved', data: JSON.stringify({ by: by?.name ?? null }) })
     }).catch(() => end())
-    const pings = setInterval(() => void stream.write(': ping\n\n').catch(() => {}), LIVE_PING_MS)
+    const pings = setInterval(() => void stream.write(': ping\n\n').catch(() => {}), REALTIME_PING_MS)
     const checks = setInterval(() => void reread(), PRESENCE_CHECK_MS)
     try {
       heard = message => void (message?.kind === 'saved' ? saved() : reread())

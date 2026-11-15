@@ -112,8 +112,8 @@ describe.skipIf(!TEST_DATABASE_URL)('who else has an entry open', () => {
     expect(await entrySavedBy(asAnna(), POSTS, postId)).toEqual({ id: bram.id, name: 'Bram' })
   })
 
-  it('says nothing of saves while an admin has the live feature switched off', async () => {
-    setFeatureSwitch(['live'])
+  it('says nothing of saves while an admin has the realtime feature switched off', async () => {
+    setFeatureSwitch(['realtime'])
     const kinds = await heard(POSTS, postId)
     const current = await getEntry(asBram(), POSTS, postId)
     await saveEntry(asBram(), POSTS, postId, { data: { ...current.data, title: 'Stil' }, baseVersionId: current.meta.latestVersionId })

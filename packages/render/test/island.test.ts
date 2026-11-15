@@ -182,9 +182,18 @@ describe('client islands (decision 0017)', () => {
     }
   })
 
-  it('calls a live repeating call again as soon as SHADE says it changed, skipping the scheduled one, and stops listening when done', async () => {
+  it('reads a stored tree\'s repeat.live as realtime (its name before decision 0049 point 9.1)', () => {
     const data = islandOf([
       el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', query: { order: ex('\'o 1\'') }, result: 'order', repeat: { every: 30, while: ex('state.order.status == \'pending\''), live: true } }] }] })
+    ], { order: { type: 'answer', route: { plugin: 'shop', method: 'GET', route: '/status' }, initial: lit(null) } })
+    const json = JSON.stringify(data)
+    expect(json).toContain('"realtime":true')
+    expect(json).not.toContain('"live":true')
+  })
+
+  it('calls a realtime repeating call again as soon as SHADE says it changed, skipping the scheduled one, and stops listening when done', async () => {
+    const data = islandOf([
+      el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', query: { order: ex('\'o 1\'') }, result: 'order', repeat: { every: 30, while: ex('state.order.status == \'pending\''), realtime: true } }] }] })
     ], { order: { type: 'answer', route: { plugin: 'shop', method: 'GET', route: '/status' }, initial: lit(null) } })
     const answers = ['pending', 'pending', 'paid']
     const callRoute = vi.fn(async () => ({ status: answers.shift() ?? 'paid' }))
@@ -477,9 +486,9 @@ describe('client islands (decision 0017)', () => {
     }
   })
 
-  it('stops: clears its waiting route call, stops listening to live updates and ignores a call still on its way', async () => {
+  it('stops: clears its waiting route call, stops listening to realtime updates and ignores a call still on its way', async () => {
     const data = islandOf([
-      el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', result: 'order', repeat: { every: 30, while: ex('state.order.status == \'pending\''), live: true } }] }] })
+      el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', result: 'order', repeat: { every: 30, while: ex('state.order.status == \'pending\''), realtime: true } }] }] })
     ], { order: { type: 'answer', route: { plugin: 'shop', method: 'GET', route: '/status' }, initial: lit(null) } })
     vi.useFakeTimers()
     try {

@@ -10,12 +10,12 @@ import type { HookHandlers } from '../../../kernel/hooks.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { readCapped } from '../../../kernel/read-capped.ts'
 import { capabilityDefinition, capabilityNames, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
-import { LIVE_TOPIC, type PluginRequest, type PluginRoute, type ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { REALTIME_TOPIC, type PluginRequest, type PluginRoute, type ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader.ts'
 import { openSealed } from '../../../kernel/vault.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { sendEmail } from '../../email/server/index.ts'
-import { sendLiveUpdate } from '../../live/server/index.ts'
+import { sendRealtimeUpdate } from '../../realtime/server/index.ts'
 import { cancelNotificationsUnder, notify } from '../../notify/server/index.ts'
 import { countPluginRefusal } from '../../errors/server/index.ts'
 import { kvRowsOf, pluginKv, type KvValue } from '../../kv/server/index.ts'
@@ -90,10 +90,10 @@ function pathOf(pattern: string, params: Record<string, string>): string {
   return pattern.split('/').map(part => (part.startsWith(':') ? encodeURIComponent(params[part.slice(1)] ?? '') : part)).join('/') || '/'
 }
 
-/** A sandbox route's live topic with its params filled in (decision 0008 point 12); null when a value doesn't make a topic. */
-function liveTopicOf(template: string, params: Record<string, string>): string | null {
+/** A sandbox route's realtime topic with its params filled in (decision 0008 point 12); null when a value doesn't make a topic. */
+function realtimeTopicOf(template: string, params: Record<string, string>): string | null {
   const topic = template.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (_, name: string) => params[name] ?? '')
-  return LIVE_TOPIC.test(topic) ? topic : null
+  return REALTIME_TOPIC.test(topic) ? topic : null
 }
 
 /** What the hooks an untrusted plugin hears carry: names and ids of public content, nothing more. */
@@ -172,10 +172,10 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     // The API sets Cache-Control from it (public GET routes only, checked by the package's schema and again by the
     // loader); the plugin's own headers never reach the visitor.
     ...(route.cache ? { cache: route.cache } : {}),
-    // A page asking for live updates listens for the topic instead of the answer (decision 0008 point 12).
-    // A live route answers an object (decision 0008 point 12): the sandbox's JSON, passed on as it is (an answer that is a whole
+    // A page asking for realtime updates listens for the topic instead of the answer (decision 0008 point 12).
+    // A realtime route answers an object (decision 0008 point 12): the sandbox's JSON, passed on as it is (an answer that is a whole
     // Response is never parsed), with no fields a page may bind to.
-    ...(route.live ? { live: (request: PluginRequest) => liveTopicOf(route.live!, request.params), answer: z.object({}) } : {}),
+    ...(route.realtime ? { realtime: (request: PluginRequest) => realtimeTopicOf(route.realtime!, request.params), answer: z.object({}) } : {}),
     handler: async (ctx: ServiceContext, request: PluginRequest) => {
       const answer = await sandbox.route(row.name, {
         method: route.method,
@@ -605,7 +605,7 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * - `content.read|entries|entry` (`content`): a plugin's read model as the read API serves it, by its path under
  *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
  * - `email.admins` (`email`): a notification to the instance's admins, never to other addresses.
- * - `live.send` (`live`, decision 0008 point 12): tells the pages reading its live routes that `topic` changed.
+ * - `realtime.send` (`realtime`, decision 0008 point 12): tells the pages reading its realtime routes that `topic` changed.
  * - `notify.admins` and `notify.cancel` (`notify`, decision 0008 point 12): a message to each of the instance's admins, now or at
  *   `at` under `key` (each admin's copy under `<key>:<admin id>`), and calling a planned one off. Never to other
  *   addresses.
@@ -615,7 +615,7 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  */
 export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
   await assertUntrusted(ctx.db, plugin)
-  const need = (capability: 'kv' | 'content' | 'email' | 'live' | 'notify') => needCapability(ctx.db, plugin, capability)
+  const need = (capability: 'kv' | 'content' | 'email' | 'realtime' | 'notify') => needCapability(ctx.db, plugin, capability)
   // The plugin's own reader (as its read models read): the plugin's actor, reading only, recorded as its context.
   const reader = forPlugin(Object.create(ctx, { actor: { value: pluginReader(plugin), enumerable: true }, via: { value: 'api', enumerable: true } }) as ServiceContext, plugin)
 
@@ -650,9 +650,9 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       // How many got it and how many were blocked (decision 0010 point 29), never the admins' addresses.
       return { sent: result.sent.length, suppressed: result.suppressed.length, limited: result.limited }
     }
-    case 'live.send': {
-      await need('live')
-      await sendLiveUpdate(asPlugin(ctx as ServiceContext, plugin), textOf(params, 'topic', 200))
+    case 'realtime.send': {
+      await need('realtime')
+      await sendRealtimeUpdate(asPlugin(ctx as ServiceContext, plugin), textOf(params, 'topic', 200))
       return null
     }
     case 'notify.admins': {

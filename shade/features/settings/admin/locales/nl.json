@@ -99,8 +99,8 @@
           "description": "Ondertekende berichten naar andere systemen als er iets gebeurt.",
           "stops": "Het scherm Webhooks stopt, plug-ins kunnen geen gebeurtenissen versturen en bezorgingen wachten."
         },
-        "live": {
-          "title": "Live-updates",
+        "realtime": {
+          "title": "Realtime",
           "description": "Pagina's die direct verversen als een plug-in iets wijzigt, en wie een item ook open heeft.",
           "stops": "Pagina's luisteren niet meer naar updates en vragen zelf opnieuw; plug-ins kunnen geen updates sturen; de editor van een item toont niet meer wie het ook open heeft."
         },

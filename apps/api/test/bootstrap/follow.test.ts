@@ -132,7 +132,7 @@ describe('followChanges', () => {
 
     it('ignores a channel nobody follows', async () => {
       await start()
-      await announce('live:orders')
+      await announce('realtime:orders')
       expect(forgetAddresses).not.toHaveBeenCalled()
       expect(reload).not.toHaveBeenCalled()
     })

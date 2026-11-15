@@ -101,8 +101,12 @@ export interface PluginCapabilities {
   webhooks?: CapabilityEntry & { events: Record<string, string> }
   /** Hears other plugins' webhook events (decision 0010 point 27): lines from the manifest part `on`. Trusted plugins only. */
   events?: CapabilityEntry
-  /** Its lines are the routes with `live` (decision 0010 point 24). */
-  live?: CapabilityEntry
+  /**
+   * Realtime (decision 0049 point 9.1), two channels kept apart on the consent: updates (its lines are the routes with
+   * `realtime`, decision 0010 point 24) and sockets (a line per socket of the manifest part `realtime`, decision 0011
+   * point 21). Was `live`: `CAPABILITY_ALIASES`.
+   */
+  realtime?: CapabilityEntry
   notify?: CapabilityEntry & { channels: string[] }
   /** Untrusted plugins: to the instance's admins only. */
   email?: CapabilityEntry
@@ -137,10 +141,31 @@ export type CapabilityName = keyof PluginCapabilities
 
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
-  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'connections', 'files', 'webhooks', 'events', 'live', 'notify', 'email', 'payments',
+  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'connections', 'files', 'webhooks', 'events', 'realtime', 'notify', 'email', 'payments',
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'sideContainer', 'services', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
+
+/**
+ * Earlier names of capabilities that stored and signed declarations may still hold (decision 0049 point 9.1): a
+ * package signed before a rename keeps its signature, so its declaration is read under the new name.
+ */
+export const CAPABILITY_ALIASES: Readonly<Record<string, CapabilityName>> = { live: 'realtime' }
+
+/**
+ * A declaration (a manifest's `capabilities`, or a package's resolved ones) with each earlier name read as the current
+ * one; anything that is not an object, or names both, is given back as it is, for its own check to refuse.
+ */
+export function withCapabilityAliases(declaration: unknown): unknown {
+  if (typeof declaration !== 'object' || declaration === null || Array.isArray(declaration)) return declaration
+  const entries = Object.entries(declaration)
+  if (!entries.some(([name]) => Object.hasOwn(CAPABILITY_ALIASES, name))) return declaration
+  const names = new Set(entries.map(([name]) => name))
+  return Object.fromEntries(entries.map(([name, entry]) => {
+    const current = Object.hasOwn(CAPABILITY_ALIASES, name) ? CAPABILITY_ALIASES[name]! : name
+    return [current !== name && names.has(current) ? name : current, entry]
+  }))
+}
 
 /** One capability as resolved: its need, its parameters normalised, and the lines the consent shows. */
 export interface ResolvedCapability {

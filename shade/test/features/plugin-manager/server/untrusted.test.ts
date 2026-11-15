@@ -12,7 +12,7 @@ import { installedPlugins, definePlugin, isUntrustedPlugin, loadPlugins, setPlug
 import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { liveChannel } from '../../../../features/live/server/live.ts'
+import { realtimeChannel } from '../../../../features/realtime/server/updates.ts'
 import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
 import { clearCollections, listCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 import { probePages, probePosts } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
@@ -344,32 +344,32 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(exported).toEqual({ plugin: 'weather', version: '1.0.0', data: { last: { temp: 12 }, lastCity: 'Utrecht' } })
   })
 
-  it('gives an untrusted plugin live updates of its routes, and notifications to the admins only (decision 0008 point 12)', async () => {
+  it('gives an untrusted plugin realtime updates of its routes, and notifications to the admins only (decision 0008 point 12)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     const limit = { limit: 60, windowMs: 60_000 }
-    // A live topic only on a GET route, from the route's own :params, never cached.
+    // A realtime topic only on a GET route, from the route's own :params, never cached.
     for (const route of [
-      { method: 'POST', path: '/orders/:id', auth: 'public', rateLimit: limit, live: 'order:{id}' },
-      { method: 'GET', path: '/orders/:id', auth: 'public', rateLimit: limit, live: 'order:{number}' },
-      { method: 'GET', path: '/orders/:id', auth: 'public', rateLimit: limit, live: 'order:{id}', cache: { maxAgeSeconds: 60 } }
+      { method: 'POST', path: '/orders/:id', auth: 'public', rateLimit: limit, realtime: 'order:{id}' },
+      { method: 'GET', path: '/orders/:id', auth: 'public', rateLimit: limit, realtime: 'order:{number}' },
+      { method: 'GET', path: '/orders/:id', auth: 'public', rateLimit: limit, realtime: 'order:{id}', cache: { maxAgeSeconds: 60 } }
     ]) {
       expect(SandboxPackageFile.safeParse(file({ routes: [route] })).success, JSON.stringify(route)).toBe(false)
     }
-    const routes = [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit: limit, live: 'order:{id}' }]
-    await installSandboxPackage(as(), { file: file({ routes, capabilities: declared({ live: {}, notify: { channels: ['email'] } }) }), confirm: 'weather' })
+    const routes = [{ method: 'GET', path: '/orders/:id', auth: 'public', rateLimit: limit, realtime: 'order:{id}' }]
+    await installSandboxPackage(as(), { file: file({ routes, capabilities: declared({ realtime: {}, notify: { channels: ['email'] } }) }), confirm: 'weather' })
     await reload()
     await switchOn()
-    // Its route says its topic, as a trusted plugin's `live` does.
+    // Its route says its topic, as a trusted plugin's `realtime` does.
     const route = installedPlugins().find(plugin => plugin.name === 'weather')!.server!.routes!.find(candidate => candidate.path === '/orders/:id')!
-    expect(route.live?.({ params: { id: '42' }, query: {}, headers: {} } as never)).toBe('order:42')
+    expect(route.realtime?.({ params: { id: '42' }, query: {}, headers: {} } as never)).toBe('order:42')
 
     const ports = memoryCoordination(manualClock())
     const bridge = { db: test.db, vault, hooks: noopHooks, messages: ports.messages } as never
     const heard: string[] = []
-    await ports.messages.subscribe(liveChannel('weather', 'order:42'), message => void heard.push(message.kind))
-    await sandboxCall(bridge, 'weather', 'live.send', { topic: 'order:42' })
+    await ports.messages.subscribe(realtimeChannel('weather', 'order:42'), message => void heard.push(message.kind))
+    await sandboxCall(bridge, 'weather', 'realtime.send', { topic: 'order:42' })
     expect(heard).toEqual(['changed'])
-    await expect(sandboxCall(bridge, 'weather', 'live.send', { topic: 'not a topic' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(sandboxCall(bridge, 'weather', 'realtime.send', { topic: 'not a topic' })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     // A planned message goes to each active admin, under the plugin's key; calling it off reaches every copy.
     await test.db.delete(tables.notifications)
@@ -393,13 +393,13 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await test.db.delete(tables.teamMembers)
   })
 
-  it('refuses live and notify calls to an untrusted plugin without the capabilities', async () => {
+  it('refuses realtime and notify calls to an untrusted plugin without the capabilities', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
     await switchOn()
     const bridge = { db: test.db, vault, hooks: noopHooks, messages: memoryCoordination(manualClock()).messages } as never
-    await expect(sandboxCall(bridge, 'weather', 'live.send', { topic: 'order:42' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sandboxCall(bridge, 'weather', 'realtime.send', { topic: 'order:42' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(sandboxCall(bridge, 'weather', 'notify.admins', { subject: 'Hi', text: 'Hello' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 

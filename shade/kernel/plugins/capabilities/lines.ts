@@ -76,7 +76,7 @@ function derivedLines(plugin: ShadePlugin): Partial<Record<CapabilityName, strin
   }
   add('http', routes.map(routeLine))
   add('users', routes.filter(route => routeAuthKind(route) === 'user').map(userRouteLine))
-  add('live', routes.filter(route => route.live !== undefined).map(route => `${route.method} ${route.path}`))
+  add('realtime', routes.filter(route => route.realtime !== undefined).map(route => `${route.method} ${route.path}`))
   add('users', sharedUserRolesOf(plugin).map(role => `shared role ${role}`))
   add('schedule', (plugin.schedules ?? []).map(scheduleLine))
   add('process', (plugin.processes ?? []).map(process => process.name))

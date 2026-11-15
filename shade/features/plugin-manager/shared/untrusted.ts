@@ -70,7 +70,14 @@ export type SandboxAdminPage = z.infer<typeof SandboxAdminPage>
 /** The kv key an admin page's values are kept under. */
 export const adminPageKey = (slug: string) => `admin:${slug}`
 
-export const SandboxRoute = z.object({
+/** A sandbox route as built before realtime was named (decision 0049 point 9.1): its `live` is read as `realtime`. */
+const realtimeAlias = (route: unknown): unknown => {
+  if (typeof route !== 'object' || route === null || Array.isArray(route) || !Object.hasOwn(route, 'live') || Object.hasOwn(route, 'realtime')) return route
+  const { live, ...rest } = route as Record<string, unknown>
+  return { ...rest, realtime: live }
+}
+
+export const SandboxRoute = z.preprocess(realtimeAlias, z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   path: z.string().regex(/^\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*)(?:\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*))*$|^\/$/, 'Use a path such as /forecast or /items/:id').max(200),
   /** `public`: visitors (public role, /api/v1/user/<name>/…). `session`: signed-in editors (/api/plugins/<name>/…). */
@@ -85,16 +92,16 @@ export const SandboxRoute = z.object({
     staleWhileRevalidateSeconds: z.number().int().min(1).max(MAX_ROUTE_CACHE_SECONDS).optional()
   }).strict().optional(),
   /**
-   * `GET` routes only, with the `live` capability (decision 0008 point 12): the live topic of its answer, with the route's
-   * `:params` as `{name}` (`order:{id}`). A page reading it asks again when the plugin says the topic changed
-   * (`live.send` on the bridge).
+   * `GET` routes only, with the `realtime` capability (decision 0008 point 12): the realtime topic of its answer, with
+   * the route's `:params` as `{name}` (`order:{id}`). A page reading it asks again when the plugin says the topic
+   * changed (`realtime.send` on the bridge). Was `live`, still read as such.
    */
-  live: z.string().regex(/^(?:[A-Za-z0-9:._-]|\{[a-zA-Z][a-zA-Z0-9]*\})+$/, 'A live topic is letters, digits, :._- and {param}').max(200).optional()
-}).strict()
+  realtime: z.string().regex(/^(?:[A-Za-z0-9:._-]|\{[a-zA-Z][a-zA-Z0-9]*\})+$/, 'A realtime topic is letters, digits, :._- and {param}').max(200).optional()
+}).strict())
 export type SandboxRoute = z.infer<typeof SandboxRoute>
 
-/** The `{name}` placeholders of a sandbox route's live topic. */
-export const liveTopicParams = (topic: string): string[] => [...topic.matchAll(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g)].map(match => match[1]!)
+/** The `{name}` placeholders of a sandbox route's realtime topic. */
+export const realtimeTopicParams = (topic: string): string[] => [...topic.matchAll(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g)].map(match => match[1]!)
 
 /** The sandbox package (format 1), `<name>.shade-plugin.json`. */
 export const SandboxPackageFile = z.object({
@@ -150,12 +157,12 @@ export const SandboxPackageFile = z.object({
     if (route.auth === 'public' && !route.rateLimit) issue.addIssue({ code: 'custom', path: ['routes', index, 'rateLimit'], message: 'A public route needs a rate limit', params: { key: 'pluginManager.errors.publicRateLimit' } })
     // The same rule as a trusted plugin's routes: only public GET routes may be cached (decision 0010 point 22).
     for (const message of routeCacheProblems(route, route.cache)) issue.addIssue({ code: 'custom', path: ['routes', index, 'cache'], message })
-    if (route.live !== undefined) {
-      if (route.method !== 'GET' || route.auth !== 'public') issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: 'Only a public GET route has live updates', params: { key: 'pluginManager.errors.livePublicGet' } })
-      if (route.cache) issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: 'A live route is never cached', params: { key: 'pluginManager.errors.liveNotCached' } })
+    if (route.realtime !== undefined) {
+      if (route.method !== 'GET' || route.auth !== 'public') issue.addIssue({ code: 'custom', path: ['routes', index, 'realtime'], message: 'Only a public GET route has realtime updates', params: { key: 'pluginManager.errors.realtimePublicGet' } })
+      if (route.cache) issue.addIssue({ code: 'custom', path: ['routes', index, 'realtime'], message: 'A realtime route is never cached', params: { key: 'pluginManager.errors.realtimeNotCached' } })
       const params = route.path.split('/').filter(part => part.startsWith(':')).map(part => part.slice(1))
-      for (const name of liveTopicParams(route.live)) {
-        if (!params.includes(name)) issue.addIssue({ code: 'custom', path: ['routes', index, 'live'], message: `{${name}} is not one of the route's :params` })
+      for (const name of realtimeTopicParams(route.realtime)) {
+        if (!params.includes(name)) issue.addIssue({ code: 'custom', path: ['routes', index, 'realtime'], message: `{${name}} is not one of the route's :params` })
       }
     }
   })

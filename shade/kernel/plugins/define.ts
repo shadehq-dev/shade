@@ -197,12 +197,13 @@ export interface PluginRoute {
   /**
    * Public and user `GET` routes with an `answer` only (decision 0010 point 24): the topic of this request's answer
    * (`order:<id>`), or nothing when it has none. A page that keeps the answer (a client island's call with
-   * `repeat.live`) listens at the route's own address for server-sent events, and asks again as soon as the plugin
-   * says the topic changed (`sendLiveUpdate`). Before a stream opens the route runs as for any call (its rate limit,
+   * `repeat.realtime`) listens at the route's own address for server-sent events, and asks again as soon as the plugin
+   * says the topic changed (`sendRealtimeUpdate`). Before a stream opens the route runs as for any call (its rate limit,
    * auth and handler), so only someone who may read the answer listens; an update says only "ask again", never what
-   * changed. A topic is 1 to 200 letters, digits and `:._-`. Not with `cache`. Gives the plugin the `live` capability.
+   * changed. A topic is 1 to 200 letters, digits and `:._-`. Not with `cache`. Gives the plugin the `realtime`
+   * capability (its updates channel; decision 0049 point 9.1).
    */
-  live?: (request: PluginRequest) => string | null | undefined
+  realtime?: (request: PluginRequest) => string | null | undefined
   /**
    * Parse input with a schema, call the plugin's service, return. Same rules as core routes. The answer is sent as
    * JSON; a `Response` is sent as it is (a small HTML page, a file).
@@ -449,18 +450,18 @@ export function routeCacheProblems(route: { method: string, auth?: unknown }, ca
   return problems
 }
 
-/** A live update's topic (`PluginRoute.live`, `sendLiveUpdate`): 1 to 200 letters, digits and `:._-`. */
-export const LIVE_TOPIC = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/
+/** A realtime topic (`PluginRoute.realtime`, `sendRealtimeUpdate`, a socket's topics): 1 to 200 letters, digits and `:._-`. */
+export const REALTIME_TOPIC = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/
 
-/** What is wrong with a route's `live` (decision 0010 point 24): a function, on a public or user GET route with an answer and no cache. */
-export function routeLiveProblems(route: { method: string, auth?: unknown, answer?: unknown, cache?: unknown }, live: unknown): string[] {
-  if (live === undefined) return []
-  if (typeof live !== 'function') return ['live must be a function of the request that gives its topic']
+/** What is wrong with a route's `realtime` (decision 0010 point 24): a function, on a public or user GET route with an answer and no cache. */
+export function routeRealtimeProblems(route: { method: string, auth?: unknown, answer?: unknown, cache?: unknown }, realtime: unknown): string[] {
+  if (realtime === undefined) return []
+  if (typeof realtime !== 'function') return ['realtime must be a function of the request that gives its topic']
   const auth = routeAuthKind(route as Pick<PluginRoute, 'auth'>)
   const problems: string[] = []
-  if ((auth !== 'public' && auth !== 'user') || route.method !== 'GET') problems.push('only public and user GET routes are live')
-  if (route.answer === undefined) problems.push('a live route says what it answers (answer)')
-  if (route.cache !== undefined) problems.push('a live route is never cached')
+  if ((auth !== 'public' && auth !== 'user') || route.method !== 'GET') problems.push('only public and user GET routes have realtime updates')
+  if (route.answer === undefined) problems.push('a realtime route says what it answers (answer)')
+  if (route.cache !== undefined) problems.push('a realtime route is never cached')
   return problems
 }
 

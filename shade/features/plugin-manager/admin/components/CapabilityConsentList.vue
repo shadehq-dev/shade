@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CapabilityConsent, CapabilityConsentItem } from '../../shared/capabilities'
+import { capabilityDescriptionKeys, type CapabilityConsent, type CapabilityConsentItem } from '../../shared/capabilities'
 
 /**
  * The consent generated from a plugin's capabilities declaration (decision 0008), for both kinds of plugin: a trust
@@ -49,7 +49,7 @@ const isNew = (item: CapabilityConsentItem, line: string) => props.update && ite
     <ul v-else class="flex list-disc flex-col gap-2 pl-5 text-muted">
       <li v-for="item in consent.capabilities" :key="item.name" :data-testid="`${testPrefix}-capability-${item.name}`">
         <span class="flex flex-wrap items-center gap-2">
-          <span>{{ t(`pluginManager.capabilities.describe.${item.name}`) }}</span>
+          <span v-for="key in capabilityDescriptionKeys(item.name, item.lines)" :key="key">{{ t(key) }}</span>
           <code class="rounded bg-elevated px-1 text-xs text-default">{{ item.name }}</code>
           <UBadge
             v-if="item.need === 'optional'"

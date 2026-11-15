@@ -87,7 +87,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   read, `http/middleware/auth.ts`). `http/errors.ts` sets `Retry-After: 120` and reports nothing.
 - **Background work**: the scheduler skips due times (`kernel/schedules/scheduler.ts`), the queue consumer claims nothing
   (`kernel/queue/consumer.ts`), processes stop and start again (`apps/api/src/bootstrap/processes.ts`), rebuilds wait
-  (`features/publishing/server/rebuild-trigger.ts`), open live streams and sockets end (`apps/api/src/server.ts`).
+  (`features/publishing/server/rebuild-trigger.ts`), open realtime streams and sockets end (`apps/api/src/server.ts`).
 - **Health**: `checks.maintenance` in `apps/api/src/bootstrap/readiness.ts`; never unready for it.
 - **Console**: `apps/api/src/console/maintenance.ts` (`node console/maintenance.mjs on|off [--message <text>]`), and the
   restore's refusal and switch (`apps/api/src/console/restore.ts`).
