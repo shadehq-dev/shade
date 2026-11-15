@@ -1,0 +1,44 @@
+# Upgrades
+
+Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
+code it describes.
+
+The kernel's part of an upgrade (decision 0002 point 6; decision 0049 point 9.2, batch B1): which migrations of core and
+of every plugin the database lacks, the port for the backup before them, and the history of upgrades. Updating an
+instance in the docs: [Updating and backups](https://docs.shadehq.dev/run/updating-and-backups).
+
+## Code
+
+- **Pending migrations** (`migrations.ts`): `pendingMigrations(db, { core, plugins })` reads each folder's drizzle
+  journal (`readJournal`) and the stamps in its history table (`appliedStamps`): core's `drizzle.__drizzle_migrations`,
+  a plugin's `drizzle.__drizzle_migrations_<snake_name>` (`pluginMigrationsTable`). It answers `{ core, plugins }`, the
+  tags not yet applied (a plugin only when it lacks any); `countPending` and `firstPending` (`shop: 0003_x`) are for
+  messages. A database holding more than a folder carries lacks nothing: releases only add. Exported as
+  `@shadestack/core/upgrades`.
+- **The backup port** (`backup.ts`): `UpgradeBackup.before(pending)`. Start-up asks it before core's migrations
+  (`apps/api/src/bootstrap/start.ts`) and the plugin loader before the plugins' (`loadPlugins`'s `backup` option, once
+  every check passed; when it throws nothing is migrated). The API's implementation is `upgradeBackupFor`
+  (`apps/api/src/bootstrap/backups.ts`, on `features/backups`' `runBackup`): one backup per start at most, none for a
+  new database or for plugins none of whose migrations ran yet.
+- **Plugins' folders** (`kernel/plugins/loader.ts`): `pluginMigrationSources(plugins, { pluginDirs })`, each plugin's
+  `db.migrationsFolder` in its own folder. A container that does not migrate waits for them before loading its plugins
+  (`waitForMigrations`, `apps/api/src/bootstrap/migrations.ts`), not ready meanwhile; `loadPlugins` with `migrate`
+  answers what it applied (`LoadedPlugins.migrated`).
+- **History** (`history.sql.ts`, `history.ts`): the table `upgrade_history` (migration 0064): SHADE's version before
+  and after, every loaded plugin's version before and after, the migrations applied (`{ core, plugins }`), who ran it
+  (`<container role>@<host>`) and when. `recordUpgrade` writes a row when a migration ran or a version changed since the
+  last row, under an advisory lock, so two containers write one; `listUpgrades` reads them, newest first. The migrating
+  container records each start after its plugins loaded (`start.ts`); a failure there is logged, not fatal.
+- Not built yet (batch B2): data migrations' registry, `contractAfter`, `upgradePlan(target)` and the upgrade order
+  written once.
+
+## Tests
+
+- `shade/test/kernel/upgrades/migrations.test.ts`: journals, core's and a plugin's pending migrations, an older image
+  on a newer database, a database that never migrated, the history table names.
+- `shade/test/kernel/upgrades/history.test.ts`: the first row, no row for a plain restart, rows for a new SHADE or
+  plugin version, a plugin removed or a migration applied, one row for two containers at once.
+- `shade/test/kernel/plugins/loader.test.ts`: the backup port asked before a plugin's pending migrations, nothing
+  migrated when it fails, not asked when nothing is pending.
+- `apps/api/test/bootstrap/backups.migrate.test.ts` (the port's backup: named, skipped, failing, plugins only, one per
+  start) and `apps/api/test/bootstrap/migrations.test.ts` (waiting for core's and a plugin's migrations).

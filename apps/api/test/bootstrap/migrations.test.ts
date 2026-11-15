@@ -1,55 +1,81 @@
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import type { Database } from '@shadestack/core/db'
+import { readJournal } from '@shadestack/core/upgrades'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { missingMigrations, readJournal } from '../../src/bootstrap/migrations.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { createLifecycle } from '../../src/bootstrap/lifecycle.ts'
+import { waitForMigrations } from '../../src/bootstrap/migrations.ts'
 
 const MIGRATIONS = fileURLToPath(new URL('../../../../shade/kernel/db/migrations', import.meta.url))
+const PLUGIN = fileURLToPath(new URL('../../../../shade/test/testing/fixtures/plugins/loader-test/migrations', import.meta.url))
 
-describe('readJournal', () => {
-  it('lists the migrations the image carries, in order, from drizzle\'s journal', async () => {
-    const journal = await readJournal(MIGRATIONS)
-    expect(journal[0]?.tag).toBe('0000_baseline')
-    expect(journal.map(entry => entry.when)).toEqual([...journal.map(entry => entry.when)].sort((a, b) => a - b))
-  })
-})
+describe('waitForMigrations', () => {
+  const core = { core: MIGRATIONS }
+  /** A database whose drizzle history tables hold these rows by table, which may change while the container waits. */
+  const dbWith = (rows: (table: string) => { created_at: string }[]) => ({
+    $client: { unsafe: async (query: string) => rows(/drizzle\."([^"]+)"/.exec(query)?.[1] ?? '') }
+  }) as unknown as Database
+  const stamps = async (folder: string) => (await readJournal(folder)).map(entry => ({ created_at: String(entry.when) }))
 
-describe.skipIf(!TEST_DATABASE_URL)('missingMigrations', () => {
-  let test: TestDatabase
-  let folder: string
-
-  beforeEach(async () => {
-    test = await createTestDatabase()
-    folder = mkdtempSync(join(tmpdir(), 'shade-journal-'))
-    mkdirSync(join(folder, 'meta'))
-    cpSync(join(MIGRATIONS, 'meta', '_journal.json'), join(folder, 'meta', '_journal.json'))
-  })
-  afterEach(async () => {
-    rmSync(folder, { recursive: true, force: true })
-    await test.drop()
+  it('is ready at once when every migration of the image is applied', async () => {
+    const all = await stamps(MIGRATIONS)
+    const lifecycle = createLifecycle()
+    await waitForMigrations({ db: dbWith(() => all), lifecycle }, core, { waitMs: 1000 })
+    expect(lifecycle.migrations).toBe('applied')
   })
 
-  it('is empty when the database holds every migration of the image', async () => {
-    expect(await missingMigrations(test.db, MIGRATIONS)).toEqual([])
+  it('says not ready while it waits, and is ready once the admin has migrated', async () => {
+    const all = await stamps(MIGRATIONS)
+    let applied: { created_at: string }[] = []
+    const lifecycle = createLifecycle()
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    try {
+      const waiting = waitForMigrations({ db: dbWith(() => applied), lifecycle }, core, { waitMs: 60_000, everyMs: 20 })
+      await new Promise(resolve => setTimeout(resolve, 80))
+      expect(lifecycle.migrations).toBe('waiting')
+      applied = all
+      await waiting
+      expect(lifecycle.migrations).toBe('applied')
+    } finally {
+      info.mockRestore()
+    }
   })
 
-  it('names the migrations of the image the database has not applied, and is fine with a newer database', async () => {
-    const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as { entries: { idx: number, version: string, when: number, tag: string, breakpoints: boolean }[] }
-    const last = journal.entries.at(-1)!
-    journal.entries.push({ ...last, idx: last.idx + 1, when: last.when + 1000, tag: '9999_not_applied_yet' })
-    writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal))
-    expect(await missingMigrations(test.db, folder)).toEqual(['9999_not_applied_yet'])
-    // An older image on a newer database: the database holds more than the image carries.
-    journal.entries.splice(0, 2)
-    journal.entries.pop()
-    writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal))
-    expect(await missingMigrations(test.db, folder)).toEqual([])
+  it('waits for a plugin\'s migrations in its own history table too (decision 0002 point 15.2)', async () => {
+    const plugin = await stamps(PLUGIN)
+    let applied: { created_at: string }[] = []
+    const lifecycle = createLifecycle()
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    try {
+      const db = dbWith(table => table === '__drizzle_migrations_loader_test' ? applied : [])
+      const waiting = waitForMigrations({ db, lifecycle }, { plugins: [{ name: 'loader-test', folder: PLUGIN }] }, { waitMs: 60_000, everyMs: 20 })
+      await new Promise(resolve => setTimeout(resolve, 80))
+      expect(lifecycle.migrations).toBe('waiting')
+      applied = plugin
+      await waiting
+      expect(lifecycle.migrations).toBe('applied')
+    } finally {
+      info.mockRestore()
+    }
   })
 
-  it('misses all of them on a database that never migrated', async () => {
-    await test.db.$client.unsafe('drop table drizzle.__drizzle_migrations')
-    expect(await missingMigrations(test.db, MIGRATIONS)).toHaveLength((await readJournal(MIGRATIONS)).length)
+  it('gives up with what to do after the deadline, naming the first missing migration', async () => {
+    const lifecycle = createLifecycle()
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    try {
+      const error = await waitForMigrations({ db: dbWith(() => []), lifecycle }, core, { waitMs: 50, everyMs: 20 }).then(() => null, (cause: unknown) => cause as Error)
+      expect(error?.message).toContain('is missing')
+      expect(error?.message).toContain('0000_baseline')
+      expect(error?.message).toContain('MIGRATE_ON_START')
+      const plugin = await waitForMigrations({ db: dbWith(() => []), lifecycle }, { plugins: [{ name: 'loader-test', folder: PLUGIN }] }, { waitMs: 50, everyMs: 20 }).then(() => null, (cause: unknown) => cause as Error)
+      expect(plugin?.message).toContain('(loader-test: 0000_init)')
+    } finally {
+      info.mockRestore()
+    }
+  })
+
+  it('stops waiting when the container is told to stop', async () => {
+    const lifecycle = createLifecycle()
+    lifecycle.stopping = true
+    await waitForMigrations({ db: dbWith(() => []), lifecycle }, core, { waitMs: 60_000 })
   })
 })

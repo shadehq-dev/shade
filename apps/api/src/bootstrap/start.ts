@@ -1,17 +1,18 @@
+import { hostname } from 'node:os'
 import { runMigrations, type Database } from '@shadestack/core/db'
+import { pendingMigrations, recordUpgrade } from '@shadestack/core/upgrades'
 import { userUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
-import { baseContext } from '../http/context.ts'
-import { backupBeforeMigrating } from './backups.ts'
-import { missingMigrations } from './migrations.ts'
+import { waitForMigrations } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
-import { log, systemContext, useBreakers } from '@shadestack/core/services'
+import { log, SHADE_VERSION, useBreakers } from '@shadestack/core/services'
 
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
- * MIGRATE_ON_START), then the plugins (their own migrations, permissions, routes), then the content model, which may
- * hold plugins' collections; last the process follows other containers' changes through messages. Each step is
- * logged, so a start that hangs shows where. The schedules start after this, on the worker container role
+ * MIGRATE_ON_START, after the backup), then the plugins (their own migrations after the backup, or the wait for them;
+ * permissions, routes), then the content model, which may hold plugins' collections; the container that migrated
+ * writes a row of the upgrade history; last the process follows other containers' changes through messages. Each
+ * step is logged, so a start that hangs shows where. The schedules start after this, on the worker container role
  * (bootstrap/worker.ts, from server.ts).
  */
 export async function start(runtime: Runtime): Promise<void> {
@@ -22,18 +23,24 @@ export async function start(runtime: Runtime): Promise<void> {
   await checkRedis(runtime.redis, config.REDIS_URL)
   // The circuit breakers for outside services are shared through Redis by every container role (decision 0019 point 13).
   useBreakers(runtime.redis.ports.breakers)
-  if (config.MIGRATE_ON_START && config.serveAdmin) {
-    // A backup first (decision 0003 point 9.5), where backups are set up: if it fails, the migrations do not run.
-    await backupBeforeMigrating(config, runtime.db, systemContext(baseContext(runtime, 'cli'), 'backups.migrate'))
+  const migrates = config.MIGRATE_ON_START && config.serveAdmin
+  let coreApplied: string[] = []
+  if (migrates) {
+    const pending = await pendingMigrations(runtime.db, { core: config.MIGRATIONS_DIR })
+    // A backup first (decision 0002 point 6), where backups are set up: if it fails, the migrations do not run.
+    await runtime.upgradeBackup.before(pending)
     log.info(`applying migrations from ${config.MIGRATIONS_DIR}`)
     await runMigrations(runtime.db, config.MIGRATIONS_DIR)
+    coreApplied = pending.core
   } else {
-    // This container never migrates: it waits for the admin to (decision 0002 point 15.2).
-    await waitForMigrations(runtime, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
+    // This container never migrates: it waits for the admin to (decision 0002 point 15.2), and for the plugins'
+    // migrations once it knows its plugins (`runtime.plugins`).
+    await waitForMigrations(runtime, { core: config.MIGRATIONS_DIR }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
   }
   // Loading the plugins registers the content model too (the collections, with the plugins').
   log.info('loading plugins')
-  await runtime.plugins()
+  const loaded = await runtime.plugins()
+  if (migrates) await recordUpgradeAtStart(runtime, { core: coreApplied, plugins: { ...loaded.migrated } }, loaded.plugins)
   // What other containers change (the plugin switch, roles, the sandbox, the Site URL) is announced through Redis
   // (decision 0003 point 3), with a re-read every 60 seconds in case a message is lost.
   log.info('following changes from other containers')
@@ -44,37 +51,22 @@ export async function start(runtime: Runtime): Promise<void> {
   }
 }
 
-export interface MigrationWait {
-  /** How long to wait before giving up (`SHADE_MIGRATION_WAIT_MS`). */
-  waitMs: number
-  /** How often to look again (default 5 seconds). */
-  everyMs?: number
-}
-
 /**
- * Waits until the database holds every core migration this image carries (decision 0002 point 15.2), checking every 5
- * seconds; `/health` says not ready meanwhile (`lifecycle.migrations`). Fails with what to do when they never come.
- * Returns early when the container starts to stop.
+ * The upgrade history's row for this start (decision 0002 point 6), written when a migration ran or a version changed.
+ * A failure is logged, never a reason to stop: the migrations are in, and the instance can serve.
  */
-export async function waitForMigrations(runtime: Pick<Runtime, 'db' | 'lifecycle'> & { config: Pick<Runtime['config'], 'MIGRATIONS_DIR'> }, options: MigrationWait): Promise<void> {
-  const { db, lifecycle, config } = runtime
-  const everyMs = options.everyMs ?? 5000
-  const started = Date.now()
-  let missing = await missingMigrations(db, config.MIGRATIONS_DIR)
-  while (missing.length) {
-    if (lifecycle.stopping) return
-    lifecycle.migrations = 'waiting'
-    if (Date.now() - started >= options.waitMs) {
-      throw new Error(
-        `The database is missing ${missing.length} of the migrations this image carries (${missing[0]}${missing.length > 1 ? `, and ${missing.length - 1} more` : ''}) `
-        + `after waiting ${Math.round(options.waitMs / 1000)} seconds. Start the admin container (it migrates, MIGRATE_ON_START) or run the migrations, then start this one again.`
-      )
-    }
-    log.info(`waiting for the database to hold ${missing.length} migration${missing.length === 1 ? '' : 's'} of this image (the admin container applies them)`)
-    await new Promise(resolve => setTimeout(resolve, everyMs))
-    missing = await missingMigrations(db, config.MIGRATIONS_DIR)
+async function recordUpgradeAtStart(runtime: Runtime, migrations: { core: string[], plugins: Record<string, string[]> }, plugins: readonly { name: string, version: string }[]): Promise<void> {
+  try {
+    const row = await recordUpgrade(runtime.db, {
+      shadeVersion: SHADE_VERSION,
+      plugins: Object.fromEntries(plugins.map(plugin => [plugin.name, plugin.version])),
+      migrations,
+      ranBy: `${runtime.config.SHADE_API_ROLE}@${hostname()}`
+    })
+    if (row) log.info(`upgrade recorded: SHADE ${row.shadeFrom ?? '(new)'} to ${row.shadeTo}`)
+  } catch (error) {
+    log.error('could not record the upgrade in the history', { error })
   }
-  lifecycle.migrations = 'applied'
 }
 
 /** Connects once; fails with what to check (DATABASE_URL, the dev Postgres) instead of a bare driver error. */

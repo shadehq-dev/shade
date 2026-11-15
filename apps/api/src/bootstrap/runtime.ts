@@ -34,14 +34,17 @@ import {
   type UserAuth
 } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
-import { loadPlugins, type LoadedPlugins, type PluginTrust } from '@shadestack/core/plugins'
+import { loadPlugins, pluginMigrationSources, type LoadedPlugins, type PluginTrust } from '@shadestack/core/plugins'
+import type { UpgradeBackup } from '@shadestack/core/upgrades'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
 import type { Config } from '../config.ts'
 import { createHostAdapter } from '../orchestrators/host.ts'
 import { baseContext } from '../http/context.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
 import { hookFailures, reportOnce, reportRecovered, type ReportError } from './capture.ts'
+import { upgradeBackupFor } from './backups.ts'
 import { createFilesFor } from './files.ts'
+import { waitForMigrations } from './migrations.ts'
 import { createLifecycle, type Lifecycle } from './lifecycle.ts'
 import { followChanges } from './follow.ts'
 import { loadInstalledAndDevPlugins, NO_PLUGINS_AT_START, type PluginEntry, type PluginsAtStart } from './plugin-loading.ts'
@@ -79,6 +82,11 @@ export interface Runtime {
    * through messages (`follow`).
    */
   plugins(): Promise<LoadedPlugins>
+  /**
+   * The backup before migrations (decision 0002 point 6), the kernel's port: start-up asks it before core's migrations,
+   * the plugin loader before the plugins'. At most one backup per process.
+   */
+  readonly upgradeBackup: UpgradeBackup
   /** The server packages this process loaded at start: name → version (decision 0007). */
   loadedPackages(): Readonly<Record<string, string>>
   /** The same packages with their manifests and files: their admin screens and site parts (roadmap 15.3). */
@@ -187,6 +195,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
   let tokenRequests: TokenRequestLog | undefined
   let redis: RedisPorts | undefined
   let plugins: Promise<LoadedPlugins> | undefined
+  let upgradeBackup: UpgradeBackup | undefined
   let followers: Follower[] | undefined
   let atStart: PluginsAtStart = NO_PLUGINS_AT_START
 
@@ -258,15 +267,13 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     plugins() {
       // The server packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
       // replace one of the same name.
-      plugins ??= loadInstalledAndDevPlugins(config, db, (error, options) => runtime.reportError(error, options)).then(({ list, dirs, atStart: found }) => {
+      plugins ??= loadInstalledAndDevPlugins(config, db, (error, options) => runtime.reportError(error, options)).then(async ({ list, dirs, atStart: found }) => {
         atStart = found
-        return loadPlugins(list, {
-          db,
-          // Only the admin role migrates, like core.
-          migrate: config.MIGRATE_ON_START && config.serveAdmin,
-          pluginDirs: dirs,
-          onHookError
-        })
+        // Only the admin role migrates, like core, after the backup; the others wait for its plugins' migrations too
+        // (decision 0002 point 15.2), not ready meanwhile.
+        const migrate = config.MIGRATE_ON_START && config.serveAdmin
+        if (!migrate) await waitForMigrations(runtime, { plugins: pluginMigrationSources(list, { pluginDirs: dirs }) }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
+        return loadPlugins(list, { db, migrate, pluginDirs: dirs, onHookError, ...migrate ? { backup: runtime.upgradeBackup } : {} })
       }).catch(async (error: unknown) => {
         // Start-up stops here; the log keeps why.
         await runtime.reportError({ source: 'api', scope: 'loading the plugins', error }, { hooks: false })
@@ -282,6 +289,10 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         return loaded
       })
       return plugins
+    },
+    get upgradeBackup() {
+      upgradeBackup ??= upgradeBackupFor(config, db, system('backups.migrate'))
+      return upgradeBackup
     },
     reloadUntrustedPlugins(cause) {
       return untrusted.reload(cause)

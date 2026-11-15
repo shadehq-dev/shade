@@ -31,7 +31,7 @@ function instance(clock: ManualClock): RedisPorts {
 /** A container of `role` on the instance's Redis, without plugins. */
 function container(role: 'admin' | 'worker' | 'all', redis: RedisPorts, clock: ManualClock): Runtime {
   const runtime = roleRuntime(role, { redis, clock })
-  const loaded: LoadedPlugins = { plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }
+  const loaded: LoadedPlugins = { plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [], migrated: {} }
   return Object.assign(runtime, { plugins: async () => loaded })
 }
 
@@ -97,7 +97,7 @@ describe('startBackground', () => {
     const record = (what: string) => async () => {
       ran.push(`${what} ${new Date(clock.now()).toISOString().slice(11, 16)}`)
     }
-    const loaded: LoadedPlugins = { plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [
+    const loaded: LoadedPlugins = { plugins: [], routes: new Map(), hooks: { run: async () => {} }, migrated: {}, schedules: [
       { name: 'demo.amsterdam', plugin: 'demo', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: record('amsterdam') },
       { name: 'demo.site', plugin: 'demo', cron: '0 3 * * *', run: record('site') }
     ] }

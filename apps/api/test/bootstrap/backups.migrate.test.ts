@@ -5,8 +5,8 @@ import { auditLog, backupRuns } from '@shadestack/core/tables'
 import { sql } from 'drizzle-orm'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { backupBeforeMigrating, backupOptionsFor } from '../../src/bootstrap/backups.ts'
-import { readJournal } from '../../src/bootstrap/migrations.ts'
+import { pendingMigrations, readJournal, type PendingMigrations } from '@shadestack/core/upgrades'
+import { backupOptionsFor, upgradeBackupFor } from '../../src/bootstrap/backups.ts'
 import { loadConfig } from '../../src/config.ts'
 import { chunks, fakeTarget } from '../../../../shade/test/testing/backups.ts'
 
@@ -22,7 +22,7 @@ const ENV = {
   SHADE_BACKUP_S3_SECRET_ACCESS_KEY: 'secret'
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('the backup before a new image\'s migrations (decision 0003 point 9.5)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the backup before migrations, core\'s and the plugins\' (decisions 0002 point 6, 0003 point 9.5)', () => {
   let test: TestDatabase
   const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.migrate' } as const
   const context = (): ServiceContext => ({ db: test.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks })
@@ -38,6 +38,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the backup before a new image\'s migrations
     const bucket = fakeTarget()
     return { bucket, options: { ...backupOptionsFor(config)!, target: bucket.target, dump: () => chunks('dump'), ...over } }
   }
+  /** What start-up asks the port with before core's migrations. */
+  const corePending = () => pendingMigrations(test.db, { core: MIGRATIONS })
+  /** Asks a port made for this database, as start-up does. */
+  const backupBefore = async (config: ReturnType<typeof loadConfig>, pending: PendingMigrations, engine?: NonNullable<ReturnType<typeof backupOptionsFor>>) =>
+    (engine ? upgradeBackupFor(config, test.db, context(), engine) : upgradeBackupFor(config, test.db, context())).before(pending)
+  /** A plugin's history holding one migration, so the plugin is not a new install. */
+  const pluginRan = async (table: string) => {
+    await test.db.execute(sql.raw(`create table drizzle.${table} (id serial primary key, hash text not null, created_at bigint)`))
+    await test.db.execute(sql.raw(`insert into drizzle.${table} (hash, created_at) values ('a', 1700000000000)`))
+  }
   /** The database as it was before the image's last migration: that one is not applied yet. */
   async function oneBehind() {
     const journal = await readJournal(MIGRATIONS)
@@ -48,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the backup before a new image\'s migrations
   it('takes a backup named after the last migration the database holds, and keeps no record in tables that may not be there yet', async () => {
     const journal = await oneBehind()
     const { bucket, options: engine } = options()
-    await backupBeforeMigrating(loadConfig(ENV), test.db, context(), engine)
+    await backupBefore(loadConfig(ENV), await corePending(), engine)
     const stamp = journal.at(-2)!.tag.split('_')[0]
     const folders = [...new Set([...bucket.objects.keys()].map(name => name.split('/')[0]))]
     expect(folders).toHaveLength(1)
@@ -61,25 +71,25 @@ describe.skipIf(!TEST_DATABASE_URL)('the backup before a new image\'s migrations
   it('takes none when nothing is pending, when the database is new, or when the operator switched it off', async () => {
     const config = loadConfig(ENV)
     const idle = options(config)
-    await backupBeforeMigrating(config, test.db, context(), idle.options)
+    await backupBefore(config, await corePending(), idle.options)
     expect(idle.bucket.objects.size).toBe(0)
 
     await oneBehind()
     const off = options(loadConfig({ ...ENV, SHADE_BACKUP_BEFORE_MIGRATE: 'false' }))
-    await backupBeforeMigrating(loadConfig({ ...ENV, SHADE_BACKUP_BEFORE_MIGRATE: 'false' }), test.db, context(), off.options)
+    await backupBefore(loadConfig({ ...ENV, SHADE_BACKUP_BEFORE_MIGRATE: 'false' }), await corePending(), off.options)
     expect(off.bucket.objects.size).toBe(0)
 
     // A database that never migrated has nothing in it to keep.
     await test.db.execute(sql`delete from drizzle.__drizzle_migrations`)
     const fresh = options(config)
-    await backupBeforeMigrating(config, test.db, context(), fresh.options)
+    await backupBefore(config, await corePending(), fresh.options)
     expect(fresh.bucket.objects.size).toBe(0)
   })
 
   it('does nothing without a backup target', async () => {
     await oneBehind()
     const { SHADE_BACKUP_URL: _target, SHADE_BACKUP_KEY: _key, ...rest } = ENV
-    await expect(backupBeforeMigrating(loadConfig(rest), test.db, context())).resolves.toBeUndefined()
+    await expect(backupBefore(loadConfig(rest), await corePending())).resolves.toBeUndefined()
   })
 
   it('throws, so the container stops and the migrations do not run, when the backup fails', async () => {
@@ -88,8 +98,33 @@ describe.skipIf(!TEST_DATABASE_URL)('the backup before a new image\'s migrations
       throw new Error('S3 put of "x" failed: 403 AccessDenied')
     } }
     const { options: engine } = options(loadConfig(ENV), { target: failing })
-    await expect(backupBeforeMigrating(loadConfig(ENV), test.db, context(), engine)).rejects.toThrow(
+    await expect(backupBefore(loadConfig(ENV), await corePending(), engine)).rejects.toThrow(
       'The backup before the migrations failed, so they were not applied: S3 put of "x" failed: 403 AccessDenied. Fix the backup target, or set SHADE_BACKUP_BEFORE_MIGRATE=false to migrate without one.'
     )
+  })
+
+  it('takes one before plugins\' migrations when core has none pending, named for them', async () => {
+    await pluginRan('__drizzle_migrations_shop')
+    const { bucket, options: engine } = options()
+    await backupBefore(loadConfig(ENV), { core: [], plugins: { shop: ['0001_x'] } }, engine)
+    const folders = [...new Set([...bucket.objects.keys()].map(name => name.split('/')[0]))]
+    expect(folders).toHaveLength(1)
+    expect(folders[0]).toMatch(/^backup-\d{8}T\d{6}Z-plugins$/)
+  })
+
+  it('takes none for plugins none of whose migrations ran yet: new installs have nothing to keep', async () => {
+    const { bucket, options: engine } = options()
+    await backupBefore(loadConfig(ENV), { core: [], plugins: { shop: ['0000_shop'] } }, engine)
+    expect(bucket.objects.size).toBe(0)
+  })
+
+  it('takes one per start: the backup before core\'s migrations already holds what the plugins\' would change', async () => {
+    await oneBehind()
+    await pluginRan('__drizzle_migrations_shop')
+    const { bucket, options: engine } = options()
+    const port = upgradeBackupFor(loadConfig(ENV), test.db, context(), engine)
+    await port.before(await corePending())
+    await port.before({ core: [], plugins: { shop: ['0001_x'] } })
+    expect(new Set([...bucket.objects.keys()].map(name => name.split('/')[0])).size).toBe(1)
   })
 })

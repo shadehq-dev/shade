@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { appliedMigrations } from '../../src/bootstrap/backups.ts'
-import { readJournal } from '../../src/bootstrap/migrations.ts'
+import { readJournal } from '@shadestack/core/upgrades'
 
 const MIGRATIONS = resolve(import.meta.dirname, '../../../../shade/kernel/db/migrations')
 

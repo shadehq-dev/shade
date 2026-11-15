@@ -178,7 +178,8 @@ is preparation. Several instances stay one client's; one instance never holds se
    - **Pinning:** a client can stay on a fixed version and move up later.
    - **A site rebuilds after an update**, so new rendering code reaches static pages.
 6. **Database changes across every client** (old 0017):
-   - a database backup is taken before migrations run; the last few are kept;
+   - a database backup is taken before migrations run, core's and the plugins' (one per start, through the kernel's
+     port `UpgradeBackup`, `shade/kernel/upgrades/README.md`); the last few are kept;
    - releases only add tables and columns; removals come a release later, so the previous image still runs on the new
      database and rolling back is safe;
    - every migration runs against a full instance with all official plugins on and realistic content
@@ -188,7 +189,12 @@ is preparation. Several instances stay one client's; one instance never holds se
      plugin's `e2e/site-seed.ts`), every migration found in its history table, and a few reads; core's own from an
      empty database run before every database test too (`kernel/db/testing.ts`'s template);
    - only the `admin` container role (or `all`) migrates on start (`MIGRATE_ON_START`); the others wait for it
-     (point 15.2).
+     (point 15.2);
+   - which migrations are pending is asked once, over core and every plugin (`pendingMigrations`, `kernel/upgrades`);
+   - every upgrade is written down: the migrating container records each start that applied a migration or runs
+     another SHADE or plugin version than the last record, in `upgrade_history` (versions before and after, the
+     migrations applied, the container that ran it, `<role>@<host>`, and when; migration 0064). No person starts an
+     upgrade today; the preflight (U1) will name the admin who does.
 
    One exception was accepted while nothing was live: old 0058's node tree conversion and old 0059's move of the
    website's tables to the plugin (core's `0008_site_tables_to_a_plugin`, the plugin's `0000_website`) ship no way back
@@ -406,14 +412,16 @@ is preparation. Several instances stay one client's; one instance never holds se
       listens before start-up and, until start-up is done, answers only the two health checks, and 503
       `api.errors.starting` with `Retry-After: 5` to everything else. The admin also asks whether a worker's heartbeat
       came in (`GET /api/health/worker`).
-    - **15.2 Migrations are checked, not assumed.** `missingMigrations` (`bootstrap/migrations.ts`) compares the image's
-      drizzle journal (`<MIGRATIONS_DIR>/meta/_journal.json`) with the `created_at` values in
-      `drizzle.__drizzle_migrations`; a missing table means all are missing. Every container that does not migrate
+    - **15.2 Migrations are checked, not assumed.** `pendingMigrations` (`kernel/upgrades/migrations.ts`) compares a
+      drizzle journal (`<MIGRATIONS_DIR>/meta/_journal.json`, a plugin's `db.migrationsFolder`) with the `created_at`
+      values in its history table (`drizzle.__drizzle_migrations`, a plugin's `drizzle.__drizzle_migrations_<name>`); a
+      missing table means all are missing. Every container that does not migrate
       itself (`public`, `worker`, and `admin` or `all` without `MIGRATE_ON_START`) waits in start-up
       (`waitForMigrations`): not ready, checking every 5 seconds, for at most `SHADE_MIGRATION_WAIT_MS` (5 minutes by
-      default), then it stops with an error naming the first missing migration. Only core's migrations are checked,
-      which the admin applies before anything else. An older image on a newer database is ready: releases only add
-      (point 6).
+      default), then it stops with an error naming the first missing migration. It waits for core's first, which the
+      admin applies before anything else, then, once it has read its plugins, for theirs (`waitForMigrations`,
+      `bootstrap/migrations.ts`), so it never loads a plugin whose tables are not there yet. An older image on a newer
+      database is ready: releases only add (point 6).
     - **15.3 Graceful shutdown** (`bootstrap/shutdown.ts`; on SIGTERM, SIGINT and a restart the admin asked for),
       within one deadline, `SHADE_STOP_GRACE_MS` (30 seconds by default, under the container's stop grace):
       1. readiness turns 503 at once, so a proxy that probes stops sending new requests;
@@ -894,3 +902,6 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TEST
   the data API and MCP stay on `admin` (point 3; [0049](0049-what-belongs-in-core.md), batch Q2).
 - 15 November 2026: the small profile: one `all` container, Postgres and Redis, no rehearsal database, supported
   and tested, with what it gives up (point 3; [0049](0049-what-belongs-in-core.md), batch Q3).
+- 15 November 2026: `kernel/upgrades`, part 1: one `pendingMigrations` over core and every plugin, readiness waits for
+  the plugins' migrations too, the backup through the kernel's port before the plugins' migrations as well as core's,
+  and the `upgrade_history` table (points 6 and 15.2; [0049](0049-what-belongs-in-core.md) point 9.2, batch B1).

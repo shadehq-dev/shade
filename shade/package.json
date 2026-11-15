@@ -20,6 +20,7 @@
     "./collections/generate": "./features/entries/server/generate/index.ts",
     "./db": "./kernel/db/index.ts",
     "./db/testing": "./kernel/db/testing.ts",
+    "./upgrades": "./kernel/upgrades/index.ts",
     "./tables": "./exports/tables.ts",
     "./services": "./exports/core.ts",
     "./permissions": "./kernel/permissions.ts",
