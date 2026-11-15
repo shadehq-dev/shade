@@ -72,7 +72,8 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
    row. A plugin table with a foreign key to user accounts must be listed in an erasing `personalData` source, or the
    plugin does not load (privacy's `registerAccountTable`). A user's id kept in a plain column, without the foreign
    key, cannot be told apart from any other value: that is the plugin's own fault, and the plugins guide says so.
-6. **A profile table, keyed to the account** (to be built; until then the loader refuses a plugin that declares
+6. **A profile table, keyed to the account** (to be built before the first release,
+   [0049](0049-what-belongs-in-core.md) point 2; until then the loader refuses a plugin that declares
    `users.profile`, `shade/features/users/server/manifest.ts`). `users.profile: { table, column }`: a plugin may keep
    one table of what it knows about a user (a delivery address, a member number), one row per account, its `column` a
    foreign key to the account. Core erases the row with the account and finds and exports it with the account's data;
@@ -138,7 +139,7 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
       prototype member (`constructor`), and the loader reads only a role's own entries. A role has only `can`,
       `includes`, `scope`, `canGive` and `default`; `users` has only `roles` and `profile`. At most 50 roles, 100
       abilities per role and 50 names in `includes` or `canGive`.
-    - `default: true` (to be built; until then the loader refuses it, so a plugin never believes it has it): every
+    - `default: true` (to be built before the first release, [0049](0049-what-belongs-in-core.md) point 2; until then the loader refuses it, so a plugin never believes it has it): every
       account with a confirmed address has that role in the plugin, without anyone giving it; its exact rules are
       settled when it is built, with its first user.
     - `includes` makes the layers; it names only the plugin's own roles and forms no cycle.
@@ -267,7 +268,8 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
       ([0019](0019-errors-alerts-and-security-testing.md) point 11): `shade_socket_connections_open`,
       `shade_socket_closes_total{reason}`, `shade_socket_messages_total{direction}`. A renewed session cookie is not
       passed on in the upgrade's answer.
-    - 21.6. **The islands' action and state** (to be built, with the website plugin): a socket state holding the last
+    - 21.6. **The islands' action and state** (to be built before the first release, with the website plugin;
+      [0049](0049-what-belongs-in-core.md) point 2): a socket state holding the last
       messages, within the islands' bundle budget (`@shadestack/render/island`,
       [0017](0017-frontends-and-the-rendering-core.md)). They are the website plugin's engine, not core's
       ([0013](0013-website-editing-is-an-official-plugin.md)): core gives the socket route and the SDK's handler and
@@ -412,3 +414,6 @@ memberships stay in Postgres ([0003](0003-postgres-holds-records-redis-holds-wor
 - 15 November 2026: sockets are the `realtime` capability's second channel: the part `realtime: { sockets }` (was
   `sockets`), `sendRealtimeMessage` (was `sendSocketMessage`), worded apart from the updates on the consent (point 21;
   [0049](0049-what-belongs-in-core.md) point 9.1).
+- 15 November 2026: a plugin's profile table (point 6), default roles (point 11) and the islands' sockets (point
+  21.6) are built before the first release, no longer with their first user (Dimitri; [0049](0049-what-belongs-in-core.md)
+  point 2).

@@ -452,7 +452,7 @@ deleted image or erased page left on a CDN for as long as it keeps it.
     [0005](0005-collections-fields-languages-and-media.md) point 12) serves every other frontend, the admin and MCP;
     Pagefind stays for static sites built with `@shadestack/astro`, since it needs no server at all.
 11. **Purging frontends' HTTP caches on publish** (built 14 November 2026, as 11.9 says; the Fastly and Netlify drivers
-    and Caddy's `CDN-Cache-Control` to be built). Builds on point 6 (the site is static, a CDN in the
+    and Caddy's `CDN-Cache-Control` to be built before the first release, [0049](0049-what-belongs-in-core.md) point 2). Builds on point 6 (the site is static, a CDN in the
     client's own account is optional; other frontends and their build hooks),
     [0013](0013-website-editing-is-an-official-plugin.md) (the rebuild target and the site's builds),
     [0012](0012-drafts-schedules-reviews-and-releases.md) (scheduled publish and releases),
@@ -715,3 +715,5 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   as built (point 9); statuses and paths checked against the code.
 - 14 November 2026: purging built with Cloudflare and the purge webhook, core frontends' build reports and the tag
   header; what was chosen in 11.9 (point 11).
+- 15 November 2026: the Fastly and Netlify drivers are built before the first release, no longer with their first
+  user (Dimitri; [0049](0049-what-belongs-in-core.md) point 2).
