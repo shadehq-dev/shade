@@ -41,8 +41,8 @@ import '../features/queue/server/manifest.ts'
 import '../features/data-tasks/server/manifest.ts'
 import '../features/privacy/server/manifest.ts'
 import '../features/retention/server/manifest.ts'
-// The services capability (decision 0002 point 14): the client's services a trusted plugin calls through the host.
-import '../features/services/server/manifest.ts'
+// The programs capability (decision 0002 point 14): the client's programs a trusted plugin calls through the host.
+import '../features/programs/server/manifest.ts'
 // The accounts a plugin's user columns refer to, which the personal data feature part checks (decision 0011).
 import '../features/users/server/account-table.ts'
 // User roles (decision 0011).

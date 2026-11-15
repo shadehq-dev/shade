@@ -16,11 +16,11 @@ import { registerCollectionActions, resetPermissions } from '../kernel/permissio
 import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
 import { builtinCollections, clearCollections, registerCollections, type CollectionConfig } from '../features/entries/shared/index.ts'
-import { plugins as pluginsTable, services as servicesTable, settings as settingsTable } from '../exports/tables.ts'
+import { plugins as pluginsTable, programs as programsTable, settings as settingsTable } from '../exports/tables.ts'
 import { withProcessConnections } from '../features/plugin-manager/server/connections.ts'
-import { memoryServiceHost } from '../features/services/server/memory-host.ts'
-import { ServiceDeclaration } from '../features/services/shared/services.ts'
-import type { ServiceHost, ServiceHostCall } from '../kernel/ports.ts'
+import { memoryProgramHost } from '../features/programs/server/memory-host.ts'
+import { ProgramDeclaration } from '../features/programs/shared/programs.ts'
+import type { ProgramHost, ProgramHostCall } from '../kernel/ports.ts'
 import { rebuildPage } from '../exports/core.ts'
 import { loadCustomRoles, syncPluginRoles } from '../features/team/server/roles.ts'
 
@@ -242,43 +242,43 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   }
 }
 
-/** What a stand-in service answers one call (`fakeServiceHost`): a status (200 by default), headers and a body. */
-export type FakeServiceAnswer = (call: ServiceHostCall) => { status?: number, headers?: Record<string, string>, body?: string | Uint8Array }
+/** What a stand-in service answers one call (`fakeProgramHost`): a status (200 by default), headers and a body. */
+export type FakeProgramAnswer = (call: ProgramHostCall) => { status?: number, headers?: Record<string, string>, body?: string | Uint8Array }
 
-export interface FakeServiceHost {
-  /** The host to give the context: `testInstance(plugins, { context: () => ({ host: fake.serviceHost }) })`. */
-  serviceHost: ServiceHost
+export interface FakeProgramHost {
+  /** The host to give the context: `testInstance(plugins, { context: () => ({ host: fake.programHost }) })`. */
+  programHost: ProgramHost
   /** Every call it got, in order, with the service's name. */
-  calls: (ServiceHostCall & { name: string })[]
+  calls: (ProgramHostCall & { name: string })[]
 }
 
 /**
- * A stand-in for the host of the client's services (decision 0002 point 14), for a plugin's tests of its `callService` calls:
+ * A stand-in for the host of the client's programs (decision 0002 point 14), for a plugin's tests of its `callProgram` calls:
  * each service named is approved in the test database and running on the host, and answers what its function says (an
- * echo of the method and path by default). The plugin's `services` capability still decides what it may call.
- * `const fake = await fakeServiceHost(shop.db, { 'price-model': () => ({ body: '{"price":12}' }) })`, then
- * `shop.ctx('admin', { extra: { host: fake.serviceHost } })`.
+ * echo of the method and path by default). The plugin's `programs` capability still decides what it may call.
+ * `const fake = await fakeProgramHost(shop.db, { 'price-model': () => ({ body: '{"price":12}' }) })`, then
+ * `shop.ctx('admin', { extra: { host: fake.programHost } })`.
  */
-export async function fakeServiceHost(db: Database, answers: Readonly<Record<string, FakeServiceAnswer | undefined>>): Promise<FakeServiceHost> {
-  const memory = memoryServiceHost()
+export async function fakeProgramHost(db: Database, answers: Readonly<Record<string, FakeProgramAnswer | undefined>>): Promise<FakeProgramHost> {
+  const memory = memoryProgramHost()
   for (const name of Object.keys(answers)) {
-    const declaration = ServiceDeclaration.parse({
+    const declaration = ProgramDeclaration.parse({
       name,
       description: `A stand-in for ${name}`,
       image: `registry.example.org/test/${name}@sha256:${'0'.repeat(64)}`,
       limits: { cpus: 1, memoryMb: 128, diskMb: 64 },
       ports: [8080]
     })
-    await db.insert(servicesTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
-      .onConflictDoUpdate({ target: servicesTable.name, set: { declaration, status: 'approved' } })
-    await memory.serviceHost.register(declaration, true)
-    await memory.serviceHost.start(name, 'shd_a-stand-in-token-for-tests')
+    await db.insert(programsTable).values({ name, description: declaration.description, declaration, imageDigest: `sha256:${'0'.repeat(64)}`, status: 'approved', approvedAt: new Date() })
+      .onConflictDoUpdate({ target: programsTable.name, set: { declaration, status: 'approved' } })
+    await memory.programHost.register(declaration, true)
+    await memory.programHost.start(name, 'shd_a-stand-in-token-for-tests')
   }
   memory.answer = (name, call) => {
     const answer = answers[name]?.(call) ?? { headers: { 'content-type': 'text/plain' }, body: `${call.method} ${call.path}` }
     return { status: answer.status ?? 200, headers: answer.headers ?? {}, body: typeof answer.body === 'string' ? new TextEncoder().encode(answer.body) : answer.body ?? new Uint8Array() }
   }
-  return { serviceHost: memory.serviceHost, calls: memory.calls }
+  return { programHost: memory.programHost, calls: memory.calls }
 }
 
 // Two writes at once, in a set order: a table lock held in a transaction of the test's own (the plugins' concurrency tests).

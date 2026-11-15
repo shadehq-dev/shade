@@ -113,7 +113,7 @@ describe.skipIf(!TEST_DATABASE_URL)('usage limits', () => {
     for (const role of ['admin', 'editor', 'ai']) {
       await expect(assertTeamRoom(test.db, { role })).rejects.toMatchObject({ key: 'limits.errors.database' })
     }
-    for (const actor of [{ role: 'plugin' }, { role: 'system' }, { role: 'service' }, null]) {
+    for (const actor of [{ role: 'plugin' }, { role: 'system' }, { role: 'program' }, null]) {
       await expect(assertTeamRoom(test.db, actor)).resolves.toBeUndefined()
     }
   })

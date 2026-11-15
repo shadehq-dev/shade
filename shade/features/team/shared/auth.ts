@@ -23,7 +23,7 @@ export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
  */
 export const TeamMemberName = z.string().trim().min(1).max(120)
   .refine(name => !/^plugin\s*:/i.test(name), 'A name cannot start with "plugin:"')
-  .refine(name => !/^service\s*:/i.test(name), 'A name cannot start with "service:"')
+  .refine(name => !/^program\s*:/i.test(name), 'A name cannot start with "program:"')
 
 /** Changing one's own name (decision 17). */
 export const UpdateOwnProfileInput = z.object({ name: TeamMemberName })
@@ -140,13 +140,13 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 /**
  * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`build.report`).
  * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0017).
- * `service`: one of the client's services (decision 0002 point 14): made only when an admin approves the service, on the content
+ * `program`: one of the client's programs (decision 0002 point 14): made only when an admin approves the service, on the content
  * and data APIs, acting as the service with exactly the actions its declaration uses.
  * `automation`: a trusted script of an admin's (decision 0006 point 12), such as the workspace's `pnpm site:content`,
  * on the admin API with `Authorization: Bearer`: it acts as the admin who made it, with only the actions chosen for
  * it, never one that stays with people (`isForbiddenToAutomation`), and always expires.
  */
-export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build', 'service', 'automation'])
+export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build', 'program', 'automation'])
 export type ApiTokenKind = z.infer<typeof ApiTokenKind>
 
 export const ApiToken = z.object({
@@ -158,7 +158,7 @@ export const ApiToken = z.object({
   kind: ApiTokenKind,
   /** A data token's collections and access; empty for other kinds. */
   grants: TokenGrants,
-  /** An automation or service token's actions; empty for other kinds. */
+  /** An automation or program token's actions; empty for other kinds. */
   actions: z.array(z.string()),
   lastUsedAt: Timestamp.nullable(),
   expiresAt: Timestamp.nullable(),
@@ -168,8 +168,8 @@ export type ApiToken = z.infer<typeof ApiToken>
 
 export const CreateApiTokenInput = z.object({
   name: z.string().trim().min(1).max(80),
-  /** Never `service`: a service's token is made when an admin approves the service (decision 0002 point 14). */
-  kind: ApiTokenKind.exclude(['service']),
+  /** Never `program`: a program's token is made when an admin approves the program (decision 0002 point 14). */
+  kind: ApiTokenKind.exclude(['program']),
   /**
    * User the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user; an `automation` token
    * always belongs to the caller.

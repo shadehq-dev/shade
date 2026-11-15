@@ -185,7 +185,7 @@ and should not pause the shop because Mollie was down for three minutes.
    - `feature-health`: a core feature paused after repeated failures, or a required one that keeps failing for 10
      minutes ([0004](0004-the-code-and-the-api.md) point 20.6). Raised by the worker's round of feature health, with
      the same thresholds as a plugin's;
-   - `services`: a client service approved or revoked (`services.approve`, `services.revoke`;
+   - `programs`: a client program approved or revoked (`programs.approve`, `programs.revoke`;
      [0002](0002-an-instance-anywhere-docker-runs.md) point 14);
    - `backups`: no good backup younger than 26 hours (with none yet, 26 hours after the first attempt or the worker's
      start), or a restore rehearsal that failed in the last 20 minutes. Raised by the `backups.check` schedule every 10
@@ -711,3 +711,4 @@ than an outside tester would. An audit export is a copy of personal data that re
 - 12 November 2026: "Try now" announced to every container, and the first call after it counted as the probe
   (point 13.10).
 - 13 November 2026: 0033, 0046 and 0047 folded in (points 11 to 13); statuses and paths checked against the code.
+- 15 November 2026: the alert rule `services` is `programs` (point 7; migration 0061) ([0049](0049-what-belongs-in-core.md), batch A5).

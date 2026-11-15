@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { pluginActor, serviceActor } from '../../../../kernel/actor.ts'
+import { pluginActor, programActor } from '../../../../kernel/actor.ts'
 import { resetPermissions, setPluginGrants } from '../../../../kernel/permissions.ts'
 import { requestRebuild } from '../../../../features/publishing/server/rebuild.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -52,8 +52,8 @@ describe('requestRebuild', () => {
 
   it('needs rebuild.request in the uses of a service calling a plugin’s route with its token (decision 0002 point 14)', () => {
     requests.length = 0
-    expect(() => requestRebuild(context(serviceActor('price-model', ['content.read']), 'site-builder'), 'x')).toThrow(/Service "price-model" may not ask for a rebuild/)
-    requestRebuild(context(serviceActor('price-model', ['rebuild.request']), 'site-builder'), 'prices')
-    expect(requests).toEqual([['site-builder: prices', serviceActor('price-model', []).id]])
+    expect(() => requestRebuild(context(programActor('price-model', ['content.read']), 'site-builder'), 'x')).toThrow(/Service "price-model" may not ask for a rebuild/)
+    requestRebuild(context(programActor('price-model', ['rebuild.request']), 'site-builder'), 'prices')
+    expect(requests).toEqual([['site-builder: prices', programActor('price-model', []).id]])
   })
 })

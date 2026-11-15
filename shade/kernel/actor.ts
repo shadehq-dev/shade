@@ -14,11 +14,11 @@ export type TeamRole = z.infer<typeof TeamRole>
  * Who an actor is: a team member's role; `plugin` for a plugin doing its own work, which no editor started (decision
  * 0008): its schedules and its public and user routes, holding exactly what its manifest's `uses` lists; or `system` for
  * core's own work that no person started (decision 0006 point 14): its schedules, the queue's deliveries, reading the site's
- * addresses, holding exactly `SYSTEM_ACTIONS`; or `service` for one of the client's services calling the API with its own
+ * addresses, holding exactly `SYSTEM_ACTIONS`; or `program` for one of the client's programs calling the API with its own
  * token (decision 0002 point 14), holding exactly the actions its approved declaration `uses`. No team member ever has the
- * `plugin`, `system` or `service` role, and none of them gets a custom role.
+ * `plugin`, `system` or `program` role, and none of them gets a custom role.
  */
-export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'service'])
+export const Role = z.enum([...TeamRole.options, 'plugin', 'system', 'program'])
 export type Role = z.infer<typeof Role>
 
 /** The roles whose defaults a collection or a plugin may extend: neither admins (who have everything) nor plugins. */
@@ -81,9 +81,9 @@ export const Actor = z.object({
   grants: TokenGrants.optional(),
   /** Set for a plugin actor (`role: 'plugin'`, decision 0008): the plugin whose declared `uses` it holds. */
   plugin: z.string().optional(),
-  /** Set for a service's actor (`role: 'service'`, decision 0002 point 14): the service whose token it is. */
-  service: z.string().optional(),
-  /** Set for a service's actor: the actions its approved declaration `uses`, and nothing else (`can`). */
+  /** Set for a program's actor (`role: 'program'`, decision 0002 point 14): the program whose token it is. */
+  program: z.string().optional(),
+  /** Set for a program's actor: the actions its approved declaration `uses`, and nothing else (`can`). */
   uses: z.array(z.string()).optional(),
   /**
    * Set for an automation token (decision 0006 point 12): the actions chosen for it. It acts as its owner, with what
@@ -121,10 +121,10 @@ export function systemActor(name: string): Actor {
 }
 
 /**
- * The actor of one of the client's services, calling the API with its own token (decision 0002 point 14): `service:<name>` in
+ * The actor of one of the client's programs, calling the API with its own token (decision 0002 point 14): `program:<name>` in
  * the audit log. It holds exactly the actions its approved declaration lists in `uses`, never one that stays with
  * admins (`can`). No team member stands behind it, so it is `SYSTEM_ACTOR_ID`, never a row.
  */
-export function serviceActor(service: string, uses: readonly string[]): Actor {
-  return { id: SYSTEM_ACTOR_ID, role: 'service', name: `service:${service}`, service, uses: [...uses] }
+export function programActor(program: string, uses: readonly string[]): Actor {
+  return { id: SYSTEM_ACTOR_ID, role: 'program', name: `program:${program}`, program, uses: [...uses] }
 }

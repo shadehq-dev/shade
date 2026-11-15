@@ -125,7 +125,7 @@ export const SITE_ERROR_BODY_LIMIT = 16 * 1024
  *   (its circuit breaker, decision 0019 point 13.11), named by the feature or plugin that calls it and its host, once per
  *   stretch.
  */
-export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'feature-health', 'services', 'backups', 'email-suppressed', 'limits', 'outside-service'] as const
+export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'user-roles', 'permission-refusals', 'plugin-refusals', 'new-error', 'plugin-health', 'feature-health', 'programs', 'backups', 'email-suppressed', 'limits', 'outside-service'] as const
 export const AlertRule = z.enum(ALERT_RULES)
 export type AlertRule = z.infer<typeof AlertRule>
 

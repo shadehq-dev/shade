@@ -122,8 +122,8 @@ export interface PluginCapabilities {
   teamRoles?: CapabilityEntry
   /** Information only: asks nothing again. */
   adminPlaces?: CapabilityEntry
-  /** The client's services it calls through the host (`callService`, decision 0002 point 14), by name. Trusted plugins only. */
-  services?: CapabilityEntry & { names: string[] }
+  /** The client's programs it calls through the host (`callProgram`, decision 0002 point 14), by name. Trusted plugins only. */
+  programs?: CapabilityEntry & { names: string[] }
   /** Untrusted plugins only: admin pages described with fields. */
   adminPages?: CapabilityEntry
 }
@@ -135,14 +135,14 @@ export type CapabilityName = keyof PluginCapabilities
 export const CAPABILITY_NAMES = [
   'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'events', 'realtime', 'notify', 'email', 'payments',
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'sharedCollections', 'teamRoles', 'adminPlaces',
-  'services', 'adminPages'
+  'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
 
 /**
- * Earlier names of capabilities that stored and signed declarations may still hold (decision 0049 point 9.1): a
+ * Earlier names of capabilities that stored and signed declarations may still hold (decision 0049 points 9.1 and A5): a
  * package signed before a rename keeps its signature, so its declaration is read under the new name.
  */
-export const CAPABILITY_ALIASES: Readonly<Record<string, CapabilityName>> = { live: 'realtime' }
+export const CAPABILITY_ALIASES: Readonly<Record<string, CapabilityName>> = { live: 'realtime', services: 'programs' }
 
 /**
  * A declaration (a manifest's `capabilities`, or a package's resolved ones) with each earlier name read as the current

@@ -244,9 +244,9 @@ is preparation. Several instances stay one client's; one instance never holds se
    where SHADE is today; tens (to be built), a release script deploying in waves through the orchestrator adapter; many
    (to be built), a page listing every instance's version, health and pinned state.
 9. **No side containers** (15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.4). A plugin that needs a
-   container next to SHADE (a headless browser, another runtime) names the client service it requires in its `services`
+   container next to SHADE (a headless browser, another runtime) names the client program it requires in its `programs`
    capability ([0008](0008-one-capabilities-declaration.md)), and calls it through the host (point 14). The service is
-   registered and approved on the usual path: an admin approves it on the Services screen, and the host runs it. A
+   registered and approved on the usual path: an admin approves it on the Programs screen, and the host runs it. A
    plugin never starts a container itself. The `sideContainer` capability, its `SHADE_ORCHESTRATOR` adapters (`none`,
    `compose`, `coolify`) and its `Orchestrator` port were never built and are dropped: two ways to run the same thing.
 10. **SHADE's own site has its own images**, in the shade-site repository
@@ -285,98 +285,99 @@ is preparation. Several instances stay one client's; one instance never holds se
       followed by a build must read what it published);
     - still one client per instance: a bigger client gets more containers, never a share of another's. A client who
       wants more than one instance for a reason of their own follows point 18.
-14. **A host for client code: `shade-services`.** Services are for code in other languages, long-running work and
+14. **A host for client code: `shade-services`.** Programs ("client programs"; called client services until
+    15 November 2026, [0049](0049-what-belongs-in-core.md), batch A5) are for code in other languages, long-running work and
     anything that needs its own ports. TypeScript plugins, trusted or untrusted, stay the way to extend SHADE itself in
     small steps: routes, hooks, admin pages, starter components. A client's project may use both. The repository and
     its image are `shade-services` (Dimitri, 8 November 2026; `shade-host` from 4 November): "host" read as where
     SHADE is hosted, and `shade-sidecar` would be confused with point 9's side containers (since dropped). In running text, "the
     host". SHADE's side is built; the host is built too, and its first release waits for a rehearsal beside a test
-    instance (shade-workspace `plans/shade-services-rehearsal-2026-11-04.md`), with its `examples/echo-service` as the
-    test service.
+    instance (shade-workspace `plans/shade-services-rehearsal-2026-11-04.md`), with its `examples/echo-program` as the
+    test program.
     - **14.1 A separate, public repository** (Apache License 2.0, [0020](0020-releases-licence-and-names.md)), with its
       own image and releases. SHADE never needs it: an instance without it runs as before, and nothing in SHADE's core
       names it (point 2).
-    - **14.2 What it runs: the client's services, beside one instance.** A service is code in any language, as a
+    - **14.2 What it runs: the client's programs, beside one instance.** A program is code in any language, as a
       container with limits on CPU, memory, disk and processes. It has no inbound route: only the host's sanctioned
       calls reach the ports it declares (14.5). One host serves one instance (one client per instance), so one client's
       code never shares a host with another's. It runs client code only; SHADE keeps running as before (Compose,
       Coolify or anything else this record allows). Running SHADE too can be decided later.
     - **14.3 How code arrives: ready-made images.** A developer pushes an image to a registry and names it in the
-      service's declaration, pinned by its digest (`<image>@sha256:…`), so what was approved is exactly what runs. The
+      program's declaration, pinned by its digest (`<image>@sha256:…`), so what was approved is exactly what runs. The
       host pulls it by that digest, checks Docker holds exactly it, scans it and runs it. Building from a repository (a
       Dockerfile, buildpacks) can come later.
-    - **14.4 SHADE is where people see and approve services** (`shade/features/services`).
-      - A service declares what it needs in `service.json` (`ServiceDeclaration`, mirroring shade-services' schema),
+    - **14.4 SHADE is where people see and approve programs** (`shade/features/programs`).
+      - A program declares what it needs in `program.json` (`ProgramDeclaration`, mirroring shade-services' schema),
         in the words of the capabilities declaration ([0008](0008-one-capabilities-declaration.md)): its image, its
         limits, its ports, the hosts it calls (`network.hosts`), the SHADE actions it uses (`uses`) and the personal
         data it keeps (`personalData`).
-      - An admin registers it and approves it on the Services screen (Dutch: Diensten) after signing in again with the
+      - An admin registers it and approves it on the Programs screen (Dutch: Programma's) after signing in again with the
         password and two-factor or a passkey and typing its name, as a plugin's approval asks
         ([0007](0007-trusted-and-untrusted-plugins.md) point 6). An admin may revoke it. The actions are
-        `services.read` and `services.manage`, admins only; each step is audited (`services.register`,
-        `services.approve`, `services.revoke`, `services.start`, `services.stop`), and approving and revoking raise
-        the `services` security alert.
-      - SHADE reaches the host through a port of its own, `ServiceHost` (`ctx.serviceHost`), set when
-        `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` are (both or neither, read only by `config.ts`), not by
+        `programs.read` and `programs.manage`, admins only; each step is audited (`programs.register`,
+        `programs.approve`, `programs.revoke`, `programs.start`, `programs.stop`), and approving and revoking raise
+        the `programs` security alert.
+      - SHADE reaches the host through a port of its own, `ProgramHost` (`ctx.programHost`), set when
+        `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` are (both or neither, read only by `config.ts`), not by
         `SHADE_ORCHESTRATOR`. Its adapter, `host`, lives in `apps/api/src/orchestrators/host.ts`, so core names no
-        host. Without a host, services are approved but never run or called.
+        host. Without a host, programs are approved but never run or called.
       - Approving registers the declaration with the host without starting it. An admin starts and stops it on the
-        Services screen, which shows the host's status, a service's last log lines and its use (the latest sample and
+        Programs screen, which shows the host's status, a program's last log lines and its use (the latest sample and
         the day's highest CPU and memory). Revoking takes it off the host.
     - **14.5 How it reaches SHADE, and SHADE it.**
-      - **A token per service**, of kind `service` ([0006](0006-accounts-roles-and-permissions.md)), limited to the
+      - **A token per program**, of kind `program` ([0006](0006-accounts-roles-and-permissions.md)), limited to the
         actions it declared and never one that stays with admins, accepted on the content and data APIs only (never
-        MCP), and audited as `service:<name>`. It belongs to the approving admin and stops working when that admin's
+        MCP), and audited as `program:<name>`. It belongs to the approving admin and stops working when that admin's
         account does: when it is deactivated or removed. Demoting that admin to another role does not stop it, since the
-        token acts as the service with its declared actions, never with its owner's; revoking the service deletes it.
+        token acts as the program with its declared actions, never with its owner's; revoking the program deletes it.
       - **A new token at every start.** SHADE keeps only a token's hash, so it can hand the raw token over only when
         it makes one. Every **Start** issues a new token and sends it in the body of the host's start request; the
-        host keeps it in its state (mode 0600, in a folder of mode 0700), so restarts of the service and of the host
+        host keeps it in its state (mode 0600, in a folder of mode 0700), so restarts of the program and of the host
         keep using it, never logs it and no route answers it. The container gets `SHADE_TOKEN` and `SHADE_API_URL` as
         environment variables, passed to `docker run` by name only, never on a command line. The old token is deleted
         once the host took the new one, in a second transaction, so the call to the host never runs inside one: a
-        start the host refuses deletes the new token and leaves the old one working; a service revoked meanwhile keeps
+        start the host refuses deletes the new token and leaves the old one working; a program revoked meanwhile keeps
         no token and is stopped. A start whose approving admin is no longer active is refused
-        (`services.errors.tokenStopped`). With a host, approving shows no token; without one it is shown once, for
-        whoever runs the service elsewhere.
+        (`programs.errors.tokenStopped`). With a host, approving shows no token; without one it is shown once, for
+        whoever runs the program elsewhere.
       - It calls SHADE's versioned API ([0004](0004-the-code-and-the-api.md)). Clients for other languages are
         generated from the OpenAPI document.
-      - **SHADE reaches a service through a sanctioned call, never by plain address** (`pluginFetch` refuses private
-        addresses, [0010](0010-services-shade-gives-plugins.md)): the host's `POST /v1/services/:name/call`, only to a
-        running service, on a port it declared, at its container's address on its own network, a path only (never
-        `/.well-known/shade/`), a short list of headers (`SERVICE_CALL_HEADERS`), 1 MB of body, 10 seconds by default
-        and 60 at most, redirects returned, 5 MB of answer, each call in the service's log. Core calls it with
-        `callService(ctx, name, request)`, and so do trusted plugins through the plugin SDK, only for the services
-        their `services` capability names ([0008](0008-one-capabilities-declaration.md)). The SDK's testing entry has
-        `fakeServiceHost` for their tests.
-    - **14.6 Trust and isolation.** Services follow plugins' split ([0007](0007-trusted-and-untrusted-plugins.md)). An
-      approved service is trusted, for exactly the digest approved, and SHADE registers every service it approves with
-      the host as trusted. The host also runs untrusted services (`trusted: false`) under gVisor, a stronger boundary
+      - **SHADE reaches a program through a sanctioned call, never by plain address** (`pluginFetch` refuses private
+        addresses, [0010](0010-services-shade-gives-plugins.md)): the host's `POST /v1/programs/:name/call`, only to a
+        running program, on a port it declared, at its container's address on its own network, a path only (never
+        `/.well-known/shade/`), a short list of headers (`PROGRAM_CALL_HEADERS`), 1 MB of body, 10 seconds by default
+        and 60 at most, redirects returned, 5 MB of answer, each call in the program's log. Core calls it with
+        `callProgram(ctx, name, request)`, and so do trusted plugins through the plugin SDK, only for the programs
+        their `programs` capability names ([0008](0008-one-capabilities-declaration.md)). The SDK's testing entry has
+        `fakeProgramHost` for their tests.
+    - **14.6 Trust and isolation.** Programs follow plugins' split ([0007](0007-trusted-and-untrusted-plugins.md)). An
+      approved program is trusted, for exactly the digest approved, and SHADE registers every program it approves with
+      the host as trusted. The host also runs untrusted programs (`trusted: false`) under gVisor, a stronger boundary
       between their code and the host, and refuses to start one where Docker lacks it; nothing in SHADE registers one
-      today. Every service runs in a container with every capability dropped, `no-new-privileges`, a read-only root,
+      today. Every program runs in a container with every capability dropped, `no-new-privileges`, a read-only root,
       its limits, no mount, no published port and a network of its own, never privileged and never with the Docker
       socket.
     - **14.7 Oversight.**
       - Outgoing calls go through the host's egress with the same rules as `pluginFetch`: declared hosts only, over
         port 443, every resolved address public, the tunnel pinned to the address checked, redirects checked hop by
         hop. The one exception is the instance's own API: the host's `SHADE_API_URL` (required) is the instance's
-        address as the services reach it, on Coolify usually an internal plain-http one, and a `CONNECT` to exactly
+        address as the programs reach it, on Coolify usually an internal plain-http one, and a `CONNECT` to exactly
         that host and port, or a plain-HTTP request to exactly that origin, passes even when the address is private or
         the port isn't 443.
       - Images are scanned with Trivy before they run: a high or critical finding with a fix refuses the start.
         Signing images can come later.
-      - Logs and metrics are kept per service for a set period (`SHADE_SERVICES_KEEP_DAYS`, 14 days by default), each
+      - Logs and metrics are kept per program for a set period (`SHADE_PROGRAMS_KEEP_DAYS`, 14 days by default), each
         egress decision and each call among them.
-      - Nothing reaches the Docker socket from a service. The host itself is the one component that holds it, and runs
+      - Nothing reaches the Docker socket from a program. The host itself is the one component that holds it, and runs
         separately from SHADE's image.
-    - **14.8 Personal data.** A service that keeps personal data declares it (`personalData`, kept per `person` or per
+    - **14.8 Personal data.** A program that keeps personal data declares it (`personalData`, kept per `person` or per
       `user`), serves a port, and answers `POST /.well-known/shade/personal-data/find` (`{ records }`) and `…/erase`
       (`{ deleted }`) for `{ email }` (`kept: person`) or `{ userIds }` (`kept: user`), called only by the host.
-      Core's privacy source `services` asks every approved one ([0018](0018-privacy-and-the-european-market.md)), so a
-      lookup finds and exports what they keep. Erasing a person's data asks the services first, outside any
-      transaction, before SHADE deletes anything of its own: a service that fails stops the erase there, and asking
-      again erases the rest. Deleting a user account erases what `kept: user` services keep through a job
-      (`services.erase-accounts`). A service that keeps no personal data keeps nothing that must survive a restart
+      Core's privacy source `programs` asks every approved one ([0018](0018-privacy-and-the-european-market.md)), so a
+      lookup finds and exports what they keep. Erasing a person's data asks the programs first, outside any
+      transaction, before SHADE deletes anything of its own: a program that fails stops the erase there, and asking
+      again erases the rest. Deleting a user account erases what `kept: user` programs keep through a job
+      (`programs.erase-accounts`). A program that keeps no personal data keeps nothing that must survive a restart
       ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
 15. **Readiness and graceful shutdown**, the same on every container role.
     - **15.1 Two health answers.** `GET /health/live` answers `{ ok: true, role }` and checks nothing outside the
@@ -734,8 +735,8 @@ is preparation. Several instances stay one client's; one instance never holds se
 
 ## Threat model
 The deployment template's settings and its smoke test are in [0019](0019-errors-alerts-and-security-testing.md).
-shade-services' `test/docker.test.ts` runs only with `SHADE_SERVICES_DOCKER_TESTS=1`, and its echo test only with
-`SHADE_SERVICES_ECHO_IMAGE`; `test/store.test.ts` skips the mode check on Windows.
+shade-services' `test/docker.test.ts` runs only with `SHADE_PROGRAMS_DOCKER_TESTS=1`, and its echo test only with
+`SHADE_PROGRAMS_ECHO_IMAGE`; `test/store.test.ts` skips the mode check on Windows.
 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
@@ -748,17 +749,17 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_SERVICES_DOCKER_TEST
 | A rollback breaking on a newer database | Releases only add tables and columns; a backup before migrations | shade-workspace: `pnpm migrations:check` (point 6), in the workspace's CI (old 0017's registry pipeline was never built) |
 | A rename losing a custom role's actions | Renames are hand-written migrations; stored action names migrated with a test | `shade/test/migrations/rename-migration.test.ts`: "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing" |
 | One client's data reaching another | One database, one Redis and one set of secrets per instance; nothing shared | By construction; no test |
-| A service calling SHADE beyond what it declared (point 14) | A token per service (kind `service`), limited to its declared actions and never one that stays with admins, on the content and data APIs only (never MCP), audited as `service:<name>`; it stops with its approving admin's account and goes when the service is revoked | `shade/test/features/services/server/services.test.ts`: "checks a declaration: its shape, its ports and the actions it uses, each problem by itself", "gives an approved service a token, shown once, that does exactly what it declared, as service:<name>", "ends the token when the admin who approved it is deactivated, as every token of theirs", "revokes a service with its token: its next call is refused, and it may wait for approval again"; `e2e/tests/services.spec.ts`: "approves a service after signing in again with a passkey, starts it with its token through the host, and revokes it (decision 0002 point 14)" |
-| A service's token leaking (point 14) | Only its hash is kept in SHADE; a new one at every start replaces the last; on the host it is in the 0600 state file, never logged, never answered by a route, never on a `docker` command line (`--env NAME` without its value); audit entries hold its prefix only | `shade/test/features/services/server/host.test.ts`: "gives the service a new token at every start, through the host; the old one goes once the host has it (step H6)"; shade-services `test/services.test.ts`: "keeps SHADE's token for restarts and never shows it, and a new start brings a new one", "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network"; shade-services `test/store.test.ts`: "is kept in a JSON file and read back"; shade-services `test/docker.test.ts`: "gives the echo service its SHADE token and address, never on a command line". Not tested: that SHADE keeps only the hash, the state folder's mode 0700, and that the host never logs the token |
-| A service reaching the Docker socket or the machine (point 14) | The host alone holds the socket; a service's container drops every capability, has `no-new-privileges`, a read-only root, its limits, no mount, no published port, never privileged (checked flag by flag before every `docker run`); an untrusted one runs under gVisor | shade-services `test/services.test.ts`: "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network", "runs an untrusted service under gVisor, and refuses it when Docker has no runsc"; shade-services `test/confinement.test.ts`: "never lets a service have privileges, the socket, mounts, published ports or another network"; shade-services `test/docker.test.ts`: "pulls, scans and runs a service confined, and restarts it when it stops". Not tested: that the host alone holds the socket (how it is deployed) |
-| A service reaching other services (point 14) | A network of its own per service, internal (no way out); only the host joins it | shade-services `test/services.test.ts`: "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network", "refuses a network of its name that is not internal", "joins the host's own container to the service's network as the egress, when it runs in one"; shade-services `test/confinement.test.ts`: "never lets a service have privileges, the socket, mounts, published ports or another network"; shade-services `test/docker.test.ts`: "pulls, scans and runs a service confined, and restarts it when it stops" |
-| A service reaching the host's API (point 14) | The host joins each service's network for the egress, so its API port is reachable there: every `/v1` route needs `SHADE_SERVICES_TOKEN`, compared in constant time, which no service is given | shade-services `test/app.test.ts`: "answers its instance only, with the shared token"; shade-services `test/services.test.ts`: "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network" (the container's environment). Not tested: the comparison in constant time |
-| A service reaching SHADE other than through its token (point 14) | Only the API origin the operator set (`SHADE_API_URL` on the host) is let through the egress besides the declared hosts; the API still checks the token on every request | shade-services `test/egress.test.ts`: "opens a tunnel to exactly the API's host and port, private and not 443", "forwards plain HTTP to exactly a plain http API origin, without the proxy's headers", "still needs the service's token, and refuses plain HTTP to any other origin", "takes no plain HTTP when the API is https: only the tunnel"; `shade/test/features/services/server/services.test.ts`: "revokes a service with its token: its next call is refused, and it may wait for approval again" |
-| A service leaking data to an outside host (point 14) | Declared hosts only, over port 443 through `CONNECT`, every resolved address public, the tunnel pinned to the address checked (no DNS rebinding), redirects checked hop by hop; each decision in its log | shade-services `test/egress.test.ts`: "opens a tunnel to a declared host over 443, to the address it checked", "refuses a host the declaration does not name, another port and an address", "refuses a declared host whose DNS answers a private, loopback or metadata address", "refuses plain HTTP through it", "takes only a running service's own token"; shade-services `test/networks.test.ts`: "knows every address that is not the public internet, in IPv4 and IPv6, mapped forms included"; shade-services `test/oversight.test.ts`: "copies new lines only, both streams in order, with the host's own lines among them". Not tested: redirects checked hop by hop |
-| SHADE reaching a service by a plain address (point 14) | Never: calls go through the host, only to a running approved service, on a declared port, at its container's address on its own network; a path only (never `/.well-known/shade/`), a short list of headers, size and time limits | `shade/test/features/services/server/host.test.ts`: "calls an approved, running service through the host and answers a Response", "calls only approved services", "lets a plugin call only the services its services capability names"; shade-services `test/calls.test.ts`: "goes to the running service's declared port on its own network, and answers what it said", "returns a redirect as it is, never following it", "refuses another port, a service without one, a body on GET, and anything but a plain path", "fails a service that cannot be reached, answers too much or not in time, and logs it", "calls a running service with the token only, and takes a revoked one off the host" |
-| A service keeping personal data out of reach (point 14) | It declares it and answers find and erase; a lookup or erase that cannot reach it fails with the reason; the erase asks services before SHADE deletes its own, outside any transaction | `shade/test/features/services/server/host.test.ts`: "refuses a declaration that keeps personal data without a port to answer on", "finds and erases what a service keeps by address, with the rest of the person's data", "asks a service that keeps data by account with the ids of the person's accounts, read before the account goes", "fails the lookup rather than leaving a service's data out unseen", "erases the services first, outside a transaction: one that fails stops the erase before SHADE deletes anything", "erases what a service keeps for a deleted account through a job, once the host can be reached"; shade-services `test/calls.test.ts`: "asks the fixed paths with the person, and checks the answers", "names the person the way the service keeps them, and only for a service that keeps personal data", "refuses an answer that is not the convention's" |
-| An image other than the approved one (point 14) | Pinned by digest, the pulled digest checked, scanned by Trivy (high or critical with a fix refuses it) | `shade/test/features/services/server/services.test.ts`: "checks a declaration: its shape, its ports and the actions it uses, each problem by itself"; shade-services `test/declaration.test.ts`: "refuses an image by tag, private hosts, unknown keys, odd limits and a port twice, saying where"; shade-services `test/services.test.ts`: "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network", "refuses an image whose digest is not the approved one", "refuses the start when the scan finds a high or critical vulnerability with a fix, with the findings", "refuses the start when the scan does not finish" |
-| A compromised host (point 14) | It holds no SHADE secret beyond each running service's current token and its own `SHADE_SERVICES_TOKEN`; revoking a service deletes its token at once, and a new `SHADE_SERVICES_TOKEN` cuts the host off | `shade/test/features/services/server/services.test.ts`: "revokes a service with its token: its next call is refused, and it may wait for approval again". Not tested: that the host holds no other SHADE secret, and that a new `SHADE_SERVICES_TOKEN` cuts it off |
+| A program calling SHADE beyond what it declared (point 14) | A token per program (kind `program`), limited to its declared actions and never one that stays with admins, on the content and data APIs only (never MCP), audited as `program:<name>`; it stops with its approving admin's account and goes when the program is revoked | `shade/test/features/programs/server/programs.test.ts`: "checks a declaration: its shape, its ports and the actions it uses, each problem by itself", "gives an approved program a token, shown once, that does exactly what it declared, as program:<name>", "ends the token when the admin who approved it is deactivated, as every token of theirs", "revokes a program with its token: its next call is refused, and it may wait for approval again"; `e2e/tests/programs.spec.ts`: "approves a program after signing in again with a passkey, starts it with its token through the host, and revokes it (decision 0002 point 14)" |
+| A program's token leaking (point 14) | Only its hash is kept in SHADE; a new one at every start replaces the last; on the host it is in the 0600 state file, never logged, never answered by a route, never on a `docker` command line (`--env NAME` without its value); audit entries hold its prefix only | `shade/test/features/programs/server/host.test.ts`: "gives the program a new token at every start, through the host; the old one goes once the host has it (step H6)"; shade-services `test/programs.test.ts`: "keeps SHADE's token for restarts and never shows it, and a new start brings a new one", "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network"; shade-services `test/store.test.ts`: "is kept in a JSON file and read back"; shade-services `test/docker.test.ts`: "gives the echo program its SHADE token and address, never on a command line". Not tested: that SHADE keeps only the hash, the state folder's mode 0700, and that the host never logs the token |
+| A program reaching the Docker socket or the machine (point 14) | The host alone holds the socket; a program's container drops every capability, has `no-new-privileges`, a read-only root, its limits, no mount, no published port, never privileged (checked flag by flag before every `docker run`); an untrusted one runs under gVisor | shade-services `test/programs.test.ts`: "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network", "runs an untrusted program under gVisor, and refuses it when Docker has no runsc"; shade-services `test/confinement.test.ts`: "never lets a program have privileges, the socket, mounts, published ports or another network"; shade-services `test/docker.test.ts`: "pulls, scans and runs a program confined, and restarts it when it stops". Not tested: that the host alone holds the socket (how it is deployed) |
+| A program reaching other programs (point 14) | A network of its own per program, internal (no way out); only the host joins it | shade-services `test/programs.test.ts`: "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network", "refuses a network of its name that is not internal", "joins the host's own container to the program's network as the egress, when it runs in one"; shade-services `test/confinement.test.ts`: "never lets a program have privileges, the socket, mounts, published ports or another network"; shade-services `test/docker.test.ts`: "pulls, scans and runs a program confined, and restarts it when it stops" |
+| A program reaching the host's API (point 14) | The host joins each program's network for the egress, so its API port is reachable there: every `/v1` route needs `SHADE_PROGRAMS_TOKEN`, compared in constant time, which no program is given | shade-services `test/app.test.ts`: "answers its instance only, with the shared token"; shade-services `test/programs.test.ts`: "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network" (the container's environment). Not tested: the comparison in constant time |
+| A program reaching SHADE other than through its token (point 14) | Only the API origin the operator set (`SHADE_API_URL` on the host) is let through the egress besides the declared hosts; the API still checks the token on every request | shade-services `test/egress.test.ts`: "opens a tunnel to exactly the API's host and port, private and not 443", "forwards plain HTTP to exactly a plain http API origin, without the proxy's headers", "still needs the program's token, and refuses plain HTTP to any other origin", "takes no plain HTTP when the API is https: only the tunnel"; `shade/test/features/programs/server/programs.test.ts`: "revokes a program with its token: its next call is refused, and it may wait for approval again" |
+| A program leaking data to an outside host (point 14) | Declared hosts only, over port 443 through `CONNECT`, every resolved address public, the tunnel pinned to the address checked (no DNS rebinding), redirects checked hop by hop; each decision in its log | shade-services `test/egress.test.ts`: "opens a tunnel to a declared host over 443, to the address it checked", "refuses a host the declaration does not name, another port and an address", "refuses a declared host whose DNS answers a private, loopback or metadata address", "refuses plain HTTP through it", "takes only a running program's own token"; shade-services `test/networks.test.ts`: "knows every address that is not the public internet, in IPv4 and IPv6, mapped forms included"; shade-services `test/oversight.test.ts`: "copies new lines only, both streams in order, with the host's own lines among them". Not tested: redirects checked hop by hop |
+| SHADE reaching a program by a plain address (point 14) | Never: calls go through the host, only to a running approved program, on a declared port, at its container's address on its own network; a path only (never `/.well-known/shade/`), a short list of headers, size and time limits | `shade/test/features/programs/server/host.test.ts`: "calls an approved, running program through the host and answers a Response", "calls only approved programs", "lets a plugin call only the programs its programs capability names"; shade-services `test/calls.test.ts`: "goes to the running program's declared port on its own network, and answers what it said", "returns a redirect as it is, never following it", "refuses another port, a program without one, a body on GET, and anything but a plain path", "fails a program that cannot be reached, answers too much or not in time, and logs it", "calls a running program with the token only, and takes a revoked one off the host" |
+| A program keeping personal data out of reach (point 14) | It declares it and answers find and erase; a lookup or erase that cannot reach it fails with the reason; the erase asks programs before SHADE deletes its own, outside any transaction | `shade/test/features/programs/server/host.test.ts`: "refuses a declaration that keeps personal data without a port to answer on", "finds and erases what a program keeps by address, with the rest of the person's data", "asks a program that keeps data by account with the ids of the person's accounts, read before the account goes", "fails the lookup rather than leaving a program's data out unseen", "erases the programs first, outside a transaction: one that fails stops the erase before SHADE deletes anything", "erases what a program keeps for a deleted account through a job, once the host can be reached"; shade-services `test/calls.test.ts`: "asks the fixed paths with the person, and checks the answers", "names the person the way the program keeps them, and only for a program that keeps personal data", "refuses an answer that is not the convention's" |
+| An image other than the approved one (point 14) | Pinned by digest, the pulled digest checked, scanned by Trivy (high or critical with a fix refuses it) | `shade/test/features/programs/server/programs.test.ts`: "checks a declaration: its shape, its ports and the actions it uses, each problem by itself"; shade-services `test/declaration.test.ts`: "refuses an image by tag, private hosts, unknown keys, odd limits and a port twice, saying where"; shade-services `test/programs.test.ts`: "pulls the pinned image, checks its digest, scans it, then runs it confined on its own network", "refuses an image whose digest is not the approved one", "refuses the start when the scan finds a high or critical vulnerability with a fix, with the findings", "refuses the start when the scan does not finish" |
+| A compromised host (point 14) | It holds no SHADE secret beyond each running program's current token and its own `SHADE_PROGRAMS_TOKEN`; revoking a program deletes its token at once, and a new `SHADE_PROGRAMS_TOKEN` cuts the host off | `shade/test/features/programs/server/programs.test.ts`: "revokes a program with its token: its next call is refused, and it may wait for approval again". Not tested: that the host holds no other SHADE secret, and that a new `SHADE_PROGRAMS_TOKEN` cuts it off |
 | The readiness answer telling an outsider about the database or Redis (point 15) | Check names and up/down only; no addresses, versions or error text | `apps/api/test/bootstrap/readiness.test.ts`: "is not ready when %s, naming only that check" |
 | A flood of probes loading the database (point 15) | Outside answers kept for 2 seconds; liveness checks nothing outside the process | `apps/api/test/bootstrap/readiness.test.ts`: "keeps the outside answers for two seconds, but reads stopping fresh"; `apps/api/test/routes/web.test.ts`: "turns /health down at once when the container stops, while /health/live still answers" |
 | A shutdown that never ends, holding a schedule lease (point 15) | One deadline, then exit 1; leases given back at run end, or expiring by their TTL (`SCHEDULE_LEASE_TTL_MS`) when Redis doesn't answer | `apps/api/test/bootstrap/shutdown.test.ts`: "exits 1 at the deadline, saying what was still running", "does nothing on a second signal" |
@@ -871,3 +872,6 @@ shade-services' `test/docker.test.ts` runs only with `SHADE_SERVICES_DOCKER_TEST
 - 15 November 2026: background data tasks are data migrations, "background tasks" in the admin; the manifest part
   is `dataMigrations`, with `dataTasks` deprecated; stored names stay (point 6.1; [0049](0049-what-belongs-in-core.md)
   point 9.2).
+- 15 November 2026: client services are programs (point 14): `features/programs`, the capability `programs`, the token
+  kind `program`, actions `programs.*`, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN`; stored names moved by migration
+  0061. The host's repository becomes `shade-programs` when Dimitri renames it ([0049](0049-what-belongs-in-core.md)).

@@ -150,3 +150,6 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 15 November 2026: point 9.2's names built (batch A4): data migrations in the docs and the SDK (`dataMigrations`,
   `PluginDataMigration`), `dataTasks` read as the earlier name; the kernel part stays to be built (B1, B2). 0002
   amended.
+- 15 November 2026: batch A5 built: client services are programs (`features/programs`, the capability `programs`,
+  the token kind `program`, actions `programs.*`, migration 0061; the host's settings `SHADE_PROGRAMS_*`); 0002, 0004,
+  0006, 0008, 0010, 0018 and 0019 amended. The host's GitHub repository becomes `shade-programs` when Dimitri renames it.

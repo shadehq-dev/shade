@@ -541,7 +541,7 @@ them services), and a plugin calls one small interface.
     - **28.6 Raw TCP, SMTP, FTP and database protocols stay out.** A client service on shade-services
       ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) doesn't get them either: its outgoing calls pass the
       host's egress, to declared public hosts on port 443 only (point 14.7 there). It can hold a long-lived connection
-      over 443 in a language of its own, and a trusted plugin reaches it with `callService` (its `services`
+      over 443 in a language of its own, and a trusted plugin reaches it with `callProgram` (its `programs`
       capability). A client system that needs another protocol or a private network (an ERP over a VPN, SOAP inside
       the client's network) needs a decision of its own, on shade-services' egress, not this capability.
 29. **Bounces and complaints for SHADE's email** (built 11 November 2026, migration `0043_email_suppressions`; the code
@@ -914,3 +914,4 @@ them services), and a plugin calls one small interface.
   service it requires ([0049](0049-what-belongs-in-core.md) point 9.4).
 - 15 November 2026: the `connections` capability is `network`'s `streams` option, with today's limits; refusals are
   counted as `capability.network` (point 28; [0049](0049-what-belongs-in-core.md) point 9.5).
+- 15 November 2026: `callService` is `callProgram`, under the `programs` capability (point 28) ([0049](0049-what-belongs-in-core.md), batch A5).

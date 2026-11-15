@@ -3,7 +3,7 @@ export { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 export { hashPassword, verifyPassword } from './crypto.ts'
 export { confirmIdentity, currentSessionId, passkeyConfirmationOptions, secondFactorsOf, type ConfirmedBy, type ConfirmIdentityInput } from './confirm-identity.ts'
 export type { TeamAuth } from './auth-loader.ts'
-export { deleteServiceToken, deleteServiceTokensOf, issueServiceToken } from './service-tokens.ts'
+export { deleteProgramToken, deleteProgramTokensOf, issueProgramToken } from './program-tokens.ts'
 export { apiTokens } from './team.sql.ts'
 // Team groups (decision 0006 point 17): entries belong to groups, and limits read a member's.
 export { teamGroups } from './groups.sql.ts'

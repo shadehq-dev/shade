@@ -313,7 +313,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
 - **Schemas**: `ApiTokenKind` (was `ApiTokenScope`), `ApiToken`, `CreateApiTokenInput`, `CreatedApiToken` in
   `shade/features/team/shared/auth.ts`.
 - **Table**: `api_tokens` in `shade/features/team/server/team.sql.ts` — `id`, `user_id` (cascade), `name`,
-  `token_hash` (unique), `prefix`, `kind` (enum `api_token_kind`: `read`/`mcp`/`data`/`build`/`service`/`automation`, `automation` since migration 0029; `scope` until migration 0017, naming pull request 8), `last_used_at`, `expires_at`, `created_at`; index on
+  `token_hash` (unique), `prefix`, `kind` (enum `api_token_kind`: `read`/`mcp`/`data`/`build`/`program`/`automation`, `automation` since migration 0029; `scope` until migration 0017, naming pull request 8), `last_used_at`, `expires_at`, `created_at`; index on
   `user_id`.
 - **Admin screen**: `shade/features/team/admin/pages/tokens.vue`; texts under `users.tokens.*` in
   `shade/features/team/admin/locales/{en,nl}.json`; sidebar entry in `shade/features/team/admin/nav.ts`.
@@ -339,12 +339,12 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   (the website plugin's `server/builds.ts`) asserts `build.report`. Admin: the kind *Build* on the tokens
   screen.
 - **Automation tokens** (decision 0006 point 12):
-  - kind `automation`, its actions in `api_tokens.actions` (as a service token's), `actions` on `ApiToken` and
+  - kind `automation`, its actions in `api_tokens.actions` (as a program token's), `actions` on `ApiToken` and
     `CreateApiTokenInput`. `createApiToken` makes one only for the caller, with an expiry and at least one action of
     `automationActionsOf` (the caller's actions that `can` allows now, without `isForbiddenToAutomation`'s);
   - `resolveApiToken` accepts it only where `automation` is required, never for an ai user, and gives the owner's
     actor with `automation` (its actions); `can` (`shade/kernel/permissions.ts`) refuses anything not in that list or
-    in `AUTOMATION_FORBIDDEN_PREFIXES` (`team.`, `tokens.`, `services.`) and `AUTOMATION_FORBIDDEN_ACTIONS`
+    in `AUTOMATION_FORBIDDEN_PREFIXES` (`team.`, `tokens.`, `programs.`) and `AUTOMATION_FORBIDDEN_ACTIONS`
     (`users.roles`, `errors.manage`), then checks the owner's role as usual;
   - `assertInPerson` (`permissions.ts`) refuses it on a person's own account: two-factor, password, email, name,
     language (`team.ts`, `password-links.ts`) and signing in again (`currentSessionId`, `confirm-identity.ts`);
@@ -403,7 +403,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   - "ends sessions and removes the password when becoming ai, revokes mcp tokens when leaving it": an `mcp` token
     stops resolving after its owner becomes an editor.
 - `shade/test/features/team/server/team.test.ts`: "makes automation tokens that act as their owner, within the actions
-  chosen and never past them": what is offered (never `team.*`, `tokens.*`, `services.*`, `users.roles`,
+  chosen and never past them": what is offered (never `team.*`, `tokens.*`, `programs.*`, `users.roles`,
   `errors.manage`, `build.report`); expiry, actions and owner required; it resolves only as `automation`, within its
   actions and its owner's role as it changes, never on the owner's account or signing in again, and stops with a
   deactivated or deleted owner. "expires and revokes automation tokens like the others".

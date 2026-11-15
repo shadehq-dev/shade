@@ -278,13 +278,13 @@ const Env = z.object({
   SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192),
 
   /*
-   * The host of the client's services (decision 0002 point 14): shade-services, beside this instance. Both or neither; without
-   * them services can be approved on the Services screen, never run or called.
+   * The host of the client's programs (decision 0002 point 14): shade-services, beside this instance. Both or neither; without
+   * them programs can be approved on the Programs screen, never run or called.
    */
   /** Where shade-services' API answers, on the instance's own network: `http://shade-services:8090`. */
-  SHADE_SERVICES_URL: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default(''),
-  /** The token shade-services was started with (its own `SHADE_SERVICES_TOKEN`), at least 32 characters. */
-  SHADE_SERVICES_TOKEN: z.union([z.string().min(32, 'SHADE_SERVICES_TOKEN must be at least 32 characters'), z.literal('')]).default(''),
+  SHADE_PROGRAMS_URL: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default(''),
+  /** The token shade-services was started with (its own `SHADE_PROGRAMS_TOKEN`), at least 32 characters. */
+  SHADE_PROGRAMS_TOKEN: z.union([z.string().min(32, 'SHADE_PROGRAMS_TOKEN must be at least 32 characters'), z.literal('')]).default(''),
 
   /*
    * Backups (decision 0003 point 9): off until the operator gives a target. The worker takes one on the cron, encrypts it with
@@ -323,8 +323,8 @@ const Env = z.object({
   if (value.APP_SECRET_PREVIOUS.includes(value.APP_SECRET)) {
     context.addIssue({ code: 'custom', path: ['APP_SECRET_PREVIOUS'], message: 'APP_SECRET_PREVIOUS holds APP_SECRET itself: list only the secrets before it', params: { key: 'api.errors.appSecretPreviousCurrent' } })
   }
-  if (!value.SHADE_SERVICES_URL !== !value.SHADE_SERVICES_TOKEN) {
-    context.addIssue({ code: 'custom', path: [value.SHADE_SERVICES_URL ? 'SHADE_SERVICES_TOKEN' : 'SHADE_SERVICES_URL'], message: 'SHADE_SERVICES_URL and SHADE_SERVICES_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
+  if (!value.SHADE_PROGRAMS_URL !== !value.SHADE_PROGRAMS_TOKEN) {
+    context.addIssue({ code: 'custom', path: [value.SHADE_PROGRAMS_URL ? 'SHADE_PROGRAMS_TOKEN' : 'SHADE_PROGRAMS_URL'], message: 'SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN go together: set both to run services, or neither', params: { key: 'api.errors.hostUrlAndToken' } })
   }
   if (value.SHADE_BACKUP_URL) {
     if (!/^s3:\/\/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](\/[^\s?#]*)?$/.test(value.SHADE_BACKUP_URL)) {
@@ -448,8 +448,8 @@ export interface Config extends Env {
   storageBaseUrl: string
   /** `SHADE_SECURITY_CONTACT` as URIs, RG Digital's when it is empty (`/.well-known/security.txt`). */
   securityContacts: string[]
-  /** `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` (decision 0002 point 14), or null without a host. */
-  serviceHost: { url: string, token: string } | null
+  /** `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` (decision 0002 point 14), or null without a host. */
+  programHost: { url: string, token: string } | null
   /** The built-in backups (decision 0003 point 9), or null while SHADE_BACKUP_URL is not set. */
   backups: BackupConfig | null
   /** The metrics endpoint (decision 0019 point 11.4), or null while SHADE_METRICS_PORT is not set. */
@@ -678,6 +678,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): { config: Conf
       environment: value.SHADE_ERROR_REPORTING_ENVIRONMENT || null
     },
     backups: value.SHADE_BACKUP_URL ? backupConfig(value) : null,
-    serviceHost: value.SHADE_SERVICES_URL ? { url: value.SHADE_SERVICES_URL.replace(/\/+$/, ''), token: value.SHADE_SERVICES_TOKEN } : null
+    programHost: value.SHADE_PROGRAMS_URL ? { url: value.SHADE_PROGRAMS_URL.replace(/\/+$/, ''), token: value.SHADE_PROGRAMS_TOKEN } : null
   } }
 }

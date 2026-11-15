@@ -167,8 +167,8 @@
         "year": "Over een jaar"
       },
       "userInactive": "Teamlid gedeactiveerd",
-      "actsAsService": "De dienst {name}",
-      "revokeOnServices": "Intrekken onder Diensten",
+      "actsAsProgram": "Het programma {name}",
+      "revokeOnPrograms": "Intrekken onder Programma's",
       "expired": "Verlopen",
       "collections": "Collecties",
       "collectionsHelp": "Wat het andere systeem mag, via /api/v1/data. Binnen de rechten van het teamlid namens wie het werkt.",
@@ -183,11 +183,11 @@
         "read": "Lezen",
         "mcp": "MCP",
         "data": "Data",
-        "service": "Dienst",
+        "program": "Programma",
         "automation": "Automatisering"
       },
       "actions": "Acties",
-      "actionsHelp": "Wat het script mag, gekozen uit wat je zelf mag. Het werkt namens jou, via de admin-API, en verliest een actie zodra jij die verliest. Het team, tokens en diensten beheren en je eigen account worden nooit aangeboden.",
+      "actionsHelp": "Wat het script mag, gekozen uit wat je zelf mag. Het werkt namens jou, via de admin-API, en verliest een actie zodra jij die verliest. Het team, tokens en programma's beheren en je eigen account worden nooit aangeboden.",
       "automationActsAs": "Altijd jij: een automatiseringstoken werkt namens het teamlid dat het maakt.",
       "automationExpiry": "Een automatiseringstoken verloopt altijd.",
       "actionCount": "{count} actie | {count} acties",
@@ -320,7 +320,7 @@
     "errors": {
       "roleTaken": "Er bestaat al een rol \"{key}\"",
       "roleInUse": "Teamleden hebben deze rol nog ({count}): geef ze eerst een andere rol",
-      "serviceToken": "Het token van een dienst trek je in met de dienst zelf, op het scherm Diensten",
+      "programToken": "Het token van een programma trek je in met het programma zelf, op het scherm Programma's",
       "emailTaken": "Er is al een teamlid met dit e-mailadres",
       "aiNoPassword": "AI-accounts kunnen geen wachtwoord hebben",
       "lastAdmin": "Er moet minstens één actieve beheerder zijn",

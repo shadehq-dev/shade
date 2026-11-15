@@ -409,7 +409,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     // What it may be given: the admin's own actions, never what stays with people.
     const offered = await listAutomationActions(as(ann))
     expect(offered).toEqual(expect.arrayContaining(['media.read', 'media.upload', 'settings.update', 'plugins.manage']))
-    for (const action of ['team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'services.read', 'services.manage', 'users.roles', 'errors.manage', 'build.report']) {
+    for (const action of ['team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'programs.read', 'programs.manage', 'users.roles', 'errors.manage', 'build.report']) {
       expect(offered, action).not.toContain(action)
     }
     expect(offered.every(action => !isForbiddenToAutomation(action))).toBe(true)
@@ -442,8 +442,8 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     expect(can(actor, 'media.delete')).toBe(false)
     expect(can(actor, 'settings.update')).toBe(false)
     // Nothing that stays with people, whatever its list says.
-    const forged = { ...actor!, automation: ['team.manage', 'tokens.manage', 'tokens.read', 'services.manage', 'users.roles', 'errors.manage', 'media.read'] }
-    for (const action of ['team.manage', 'tokens.manage', 'tokens.read', 'services.manage', 'users.roles', 'errors.manage'] as const) expect(can(forged, action), action).toBe(false)
+    const forged = { ...actor!, automation: ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'users.roles', 'errors.manage', 'media.read'] }
+    for (const action of ['team.manage', 'tokens.manage', 'tokens.read', 'programs.manage', 'users.roles', 'errors.manage'] as const) expect(can(forged, action), action).toBe(false)
     await expectCode(createApiToken(context(forged, 'api'), { name: 'escalate', kind: 'read' }), 'FORBIDDEN')
     await expectCode(listApiTokens(context(forged, 'api')), 'FORBIDDEN')
     // Never its owner's own account, nor signing in again.

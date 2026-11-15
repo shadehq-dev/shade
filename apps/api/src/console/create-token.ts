@@ -32,7 +32,7 @@ import { CONSOLE_ACTOR, consoleContext } from './context.ts'
 
 const USAGE = 'usage: create-token --email <member> --kind build|read|mcp|data|automation --name <label> (--out <file> | --stdout) [--expires <date>] [--grant <collection>=read|write] [--action <action>]'
 
-/** The kinds the console makes: core's, without `service` (a service's token comes with its approval). */
+/** The kinds the console makes: core's, without `program` (a program's token comes with its approval). */
 const KINDS = CreateApiTokenInput.shape.kind.options
 
 export interface CreateTokenArgs {

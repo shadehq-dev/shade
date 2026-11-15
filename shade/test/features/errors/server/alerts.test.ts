@@ -4,7 +4,7 @@ import '../../../../features/team/server/kept-data.ts'
 import '../../../../features/team/server/alerts.ts'
 import '../../../../features/users/server/alerts.ts'
 import '../../../../features/plugin-manager/server/alerts.ts'
-import '../../../../features/services/server/alerts.ts'
+import '../../../../features/programs/server/alerts.ts'
 import { eq, sql } from 'drizzle-orm'
 import { captureLog } from '../../../testing/log.ts'
 import { holdLock } from '../../../testing/locks.ts'
@@ -265,7 +265,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
     },
     'new-token': minute => audit('tokens.manage', `Created read token Feed ${minute}`, at(minute)),
     'plugins': minute => audit('plugins.install', `Installed the plugin shop ${minute}`, at(minute)),
-    'services': minute => audit('services.approve', `Approved the service model ${minute}`, at(minute)),
+    'programs': minute => audit('programs.approve', `Approved the program model ${minute}`, at(minute)),
     'admins': minute => audit('roles.create', `Created the role Reviewer ${minute}`, at(minute)),
     'user-roles': minute => audit('users.roles', `Gave the user role shop:manager ${minute}`, at(minute), { change: 'give', role: 'shop:manager', scope: null, canGive: true }),
     'permission-refusals': async (minute) => {

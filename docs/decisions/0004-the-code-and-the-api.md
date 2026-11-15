@@ -49,8 +49,8 @@ What changed against the old records:
 - The layers are named again (Dimitri, 21 October 2026): the lowest is the **kernel** (was platform), the plugin
   manager and AI sit in **management** (was the capabilities layer), and the foundation is grouped into people, records
   and providers (point 5). The old `features/services` became the capability registry, `features/capabilities`, and
-  then the provider registry, `features/providers` (point 18, item 15); `shade/features/services/` now holds something
-  else, the client services ([0002](0002-an-instance-anywhere-docker-runs.md) point 14).
+  then the provider registry, `features/providers` (point 18, item 15); the client services it held next
+  are programs since 15 November 2026, `shade/features/programs` ([0002](0002-an-instance-anywhere-docker-runs.md) point 14).
 - `PUBLIC_URL` is replaced by `SHADE_API_URL` and `SHADE_ADMIN_URL`, and the admin may run on a subdomain of the API's
   domain (points 12 and 13). Old 0049 point 4 kept the address variables' names to spare deployments' settings; nothing
   is live, so that reason no longer holds.
@@ -323,6 +323,7 @@ What changed against the old records:
     | the table `capability_settings` (`capabilitySettings`), with its keys; the audit target type `service` of a settings change (`settings.update`) | `provider_settings` (`providerSettings`; migration 0031); `provider` | 15 (done) |
     | `features/publishing/server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`, `createPreviewToken`, `readPreviewToken`, `createPreviewTokens`, `PUBLISHED_ONLY`), `test/features/publishing/server/preview.test.ts` | `features/preview/server/preview.ts` behind `features/preview/server/index.ts` (same names; the preview part is the content layer, below publishing, so the layer map only changes its role) | 15 (done) |
     | the kernel's `setPluginServices`, `isServiceNeeded`; `servicesOfCapabilities`, `CAPABILITY_SERVICE`; `PluginInfo.missingServices` | `setPluginCapabilityNeeds`, `isCapabilityNeeded`; `settingsOfCapabilities`, `CAPABILITY_SETTINGS`; `missingCapabilities` | 13 (done) |
+    | the client services: `features/services`, the capability `services`, `callService`, `ServiceHost` and `ctx.serviceHost`, `serviceActor`, the token kind and role `service`, actions `services.*`, the table `services` (type `service_status`), the Services screen, `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` | programs: `features/programs`, `programs`, `callProgram`, `ProgramHost` and `ctx.programHost`, `programActor`, `program`, `programs.*`, `programs` (`program_status`, migration 0061), the Programs screen, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` | A5 of the core boundary batches (done, [0049](0049-what-belongs-in-core.md)) |
 
     Naming pull request 4 renamed only names nothing stores or signs. Building the capabilities declaration
     ([0008](0008-one-capabilities-declaration.md)) added the manifest's and the packages' `capabilities`, a server
@@ -637,3 +638,4 @@ What changed against the old records:
 - 13 November 2026: 0029 and 0032 folded in (points 19 and 20); statuses and paths checked against the code.
 - 14 November 2026: the promise of point 15 checked: the snapshot `api-contract.json`, `pnpm api:contract` and the
   comparison with the last release's in the release script (as built, points 15 and 16).
+- 15 November 2026: client services renamed programs (point 18's table) ([0049](0049-what-belongs-in-core.md), batch A5).

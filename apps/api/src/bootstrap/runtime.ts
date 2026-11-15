@@ -25,7 +25,7 @@ import {
   type HookRunner,
   type ErrorReporter,
   type PreviewTokens,
-  type ServiceHost,
+  type ProgramHost,
   type ThreadTasks,
   type LoadedPluginPackage,
   type FilesDriver,
@@ -146,8 +146,8 @@ export interface Runtime {
   readonly threadTasks?: ThreadTasks
   /** Copies stored errors to the operator's error endpoint (decision 0019 point 11.5): on every context. */
   readonly errorReporter: ErrorReporter
-  /** The host of the client's services (decision 0002 point 14): the adapter `host` on SHADE_SERVICES_URL, or none. */
-  readonly serviceHost?: ServiceHost
+  /** The host of the client's programs (decision 0002 point 14): the adapter `host` on SHADE_PROGRAMS_URL, or none. */
+  readonly programHost?: ProgramHost
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /**
@@ -222,7 +222,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     previews,
     ...(threadTasks ? { threadTasks } : {}),
     errorReporter: createErrorReporter(config),
-    ...(config.serviceHost ? { serviceHost: createHostAdapter(config.serviceHost) } : {}),
+    ...(config.programHost ? { programHost: createHostAdapter(config.programHost) } : {}),
     get redis() {
       // Its connection errors are logged once per outage; the client reconnects on its own.
       redis ??= options.redis ?? createRedisPorts(config.REDIS_URL, { prefix: config.REDIS_PREFIX, onError: redisErrors() })

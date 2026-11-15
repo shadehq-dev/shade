@@ -264,7 +264,7 @@ NDJSON is JSON with one value a line. Every time is in UTC.
 
 ## What is not in it
 
-Passwords and their hashes, sessions, passkeys, two-factor secrets, API and service tokens, preview tokens, webhook
+Passwords and their hashes, sessions, passkeys, two-factor secrets, API and program tokens, preview tokens, webhook
 signing secrets, every setting marked secret, the server's keys and environment, the audit log, the error log and the
 history of entries. The encrypted backup holds what an instance needs to come back.
 

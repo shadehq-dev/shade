@@ -18,7 +18,7 @@ const read = ['content.read', 'media.read'] as const satisfies readonly CoreActi
  *   `media.update` is further limited to alt text inside the media service.
  * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0008, `setPluginGrants`).
  * - system: `SYSTEM_ACTIONS`, core's own work that no person started (decision 0006 point 14).
- * - service: nothing. A service's actor holds only what its approved declaration lists in `uses` (decision 0002 point 14).
+ * - program: nothing. A program's actor holds only what its approved declaration lists in `uses` (decision 0002 point 14).
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   admin: CORE_ACTIONS,
@@ -39,7 +39,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   ],
   plugin: [],
   system: [],
-  service: []
+  program: []
 }
 
 /**
@@ -100,10 +100,10 @@ export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload'
 
 /**
  * Namespaces a plugin can never be granted anything of: the team, users and roles, tokens, the audit and error logs, plugins,
- * services (decision 0002 point 14: the same holds for a service's `uses`), and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
+ * services (decision 0002 point 14: the same holds for a program's `uses`), and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
  * data, otherwise behind `private.read`) and where a form's notifications go.
  */
-export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'services.', 'collections.forms.']
+export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'programs.', 'collections.forms.']
 
 /**
  * Actions that stay with admins (decision 0006): never part of a custom role. `can()` refuses them to an editor with a
@@ -113,7 +113,7 @@ export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'roles.', 
 export const ADMIN_ONLY_ACTIONS: readonly CoreAction[] = ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'instance.import', 'email.send']
 
 /** Namespaces that stay with admins whole: the team, roles, tokens, the audit and error logs, plugins, features, maintenance and services. */
-export const ADMIN_ONLY_PREFIXES: readonly string[] = ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'services.', 'roles.']
+export const ADMIN_ONLY_PREFIXES: readonly string[] = ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'programs.', 'roles.']
 
 /** True for an action that stays with admins: `ADMIN_ONLY_ACTIONS` and `ADMIN_ONLY_PREFIXES`. */
 export function isAdminOnly(action: string): boolean {
@@ -132,7 +132,7 @@ export function isForbiddenToPlugins(action: string): boolean {
  * sessions, email) has no action: those routes never take a token (`withSession`, apps/api), and their services refuse
  * one (`assertInPerson`). Steps that need the password again run on a session only, so a token never reaches them.
  */
-export const AUTOMATION_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'tokens.', 'services.', 'maintenance.']
+export const AUTOMATION_FORBIDDEN_PREFIXES: readonly string[] = ['team.', 'tokens.', 'programs.', 'maintenance.']
 export const AUTOMATION_FORBIDDEN_ACTIONS: readonly CoreAction[] = ['users.roles', 'errors.manage', 'backups.download', 'audit.export', 'instance.export', 'instance.import']
 
 /** True for an action no automation token may hold (decision 0006 point 12). */
@@ -216,7 +216,7 @@ export function registerActions<N extends string>(
     if (registered.has(action)) throw new Error(`Action "${action}" is already registered`)
   }
   for (const role of Object.keys(roleGrants)) {
-    if (role !== 'admin' && (role === 'plugin' || role === 'system' || role === 'service' || !grants.has(role as Role))) throw new Error(`Cannot grant actions to the ${role} role`)
+    if (role !== 'admin' && (role === 'plugin' || role === 'system' || role === 'program' || !grants.has(role as Role))) throw new Error(`Cannot grant actions to the ${role} role`)
   }
   for (const action of actions) {
     registered.add(action)
@@ -429,7 +429,7 @@ function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action:
  * that are off (decision 0007): false. A read token's actor (`readOnly`) gets only the `….read` actions of its
  * owner's role, so an admin's read token is not an admin on plugin token routes. A build token (`build`) also gets
  * `build.report`, which nothing else ever gets — not a read token, not a signed-in user. A plugin actor (decision
- * 0008) gets exactly its plugin's `uses`, and never an action that stays with admins; a service's actor (decision 0002 point 14)
+ * 0008) gets exactly its plugin's `uses`, and never an action that stays with admins; a program's actor (decision 0002 point 14)
  * exactly its declaration's `uses`, under the same rule. An automation token (decision 0006 point 12) gets what its
  * owner's role allows **and** its own actions, never one that stays with people.
  */
@@ -446,8 +446,8 @@ export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRo
     if (actor.readOnly && !action.endsWith('.read')) return false
     return !!actor.plugin && registered.has(action) && !isForbiddenToPlugins(action) && (pluginGrants.get(actor.plugin)?.has(action) ?? false)
   }
-  // A service's token (decision 0002 point 14): exactly what its approved declaration uses, never what stays with admins.
-  if (actor.role === 'service') return registered.has(action) && !isForbiddenToPlugins(action) && (actor.uses?.includes(action) ?? false)
+  // A program's token (decision 0002 point 14): exactly what its approved declaration uses, never what stays with admins.
+  if (actor.role === 'program') return registered.has(action) && !isForbiddenToPlugins(action) && (actor.uses?.includes(action) ?? false)
   // An automation token (decision 0006 point 12): only its own actions, then still within its owner's role.
   if (actor.automation && (isForbiddenToAutomation(action) || !actor.automation.includes(action))) return false
   if (action === 'build.report' ? !actor.build : actor.readOnly && !action.endsWith('.read')) return false
@@ -468,7 +468,7 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
   if (!can(actor, action)) {
     if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, actor.plugin)
     if (actor.role === 'system') throw permissionRefused(action, `Core's own work (${actor.name}) may not perform "${action}": it is not in SYSTEM_ACTIONS`)
-    if (actor.role === 'service') throw permissionRefused(action, `Service "${actor.service ?? ''}" may not perform "${action}": it is not in its declaration's uses`)
+    if (actor.role === 'program') throw permissionRefused(action, `Program "${actor.program ?? ''}" may not perform "${action}": it is not in its declaration's uses`)
     if (actor.automation) throw permissionRefused(action, `This automation token may not perform "${action}": it is not among its actions, or its owner may no longer do it`)
     throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
   }
@@ -477,14 +477,14 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
 /**
  * For services any signed-in user may call without an action of their own (their own account, the sidebar's plugin
  * list, the review queue): UNAUTHORIZED for anonymous callers, FORBIDDEN for a plugin's own actor (decision 0008),
- * which is nobody signed in and holds only what its `uses` lists, for core's own work and for a service's token
+ * which is nobody signed in and holds only what its `uses` lists, for core's own work and for a program's token
  * (decision 0002 point 14). Narrows `actor` to non-null.
  */
 export function assertSignedIn(actor: Actor | null | undefined): asserts actor is Actor {
   if (!actor) throw unauthorized()
   if (actor.role === 'plugin') throw forbidden(`Plugin "${actor.plugin ?? ''}" acts as itself, not as a signed-in user`)
   if (actor.role === 'system') throw forbidden({ key: 'common.errors.systemNotUser' }, 'Core\'s own work is not a signed-in user')
-  if (actor.role === 'service') throw forbidden({ key: 'common.errors.serviceNotUser' }, 'A service acts as itself, not as a signed-in user')
+  if (actor.role === 'program') throw forbidden({ key: 'common.errors.programNotUser' }, 'A program acts as itself, not as a signed-in user')
 }
 
 /**

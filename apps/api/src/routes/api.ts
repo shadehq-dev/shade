@@ -38,7 +38,7 @@ import * as groups from '../http/controllers/groups.ts'
 import * as roles from '../http/controllers/roles.ts'
 import * as schedules from '../http/controllers/schedules.ts'
 import * as search from '../http/controllers/search.ts'
-import * as services from '../http/controllers/services.ts'
+import * as programs from '../http/controllers/programs.ts'
 import * as settings from '../http/controllers/settings.ts'
 import * as team from '../http/controllers/team.ts'
 import * as trash from '../http/controllers/trash.ts'
@@ -60,7 +60,7 @@ import { routes } from '../http/router.ts'
  *
  * Two kinds of group (decision 0006 point 12): `api` also takes an automation token (`Authorization: Bearer`), which
  * acts as its owner within its actions; `personal` takes the session only and refuses any `Authorization` header:
- * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's services,
+ * signing in and a person's own account, the team, roles and tokens, users' accounts, the client's programs,
  * plugin packages and approvals (code that runs trusted), bulk exports (a plugin's data, a form's submissions as CSV:
  * no bulk export for a token), removing a plugin, and the email settings (where password links go). A new route joins the group it belongs to. A group of an optional
  * core feature (payments, forms, webhooks) starts with `featureOn`: its routes answer 404 while the feature is off (decision 0004 point 20).
@@ -324,20 +324,20 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.get('/outside-services', outsideServices.index)
     .post('/outside-services/retry', outsideServices.retry)
 
-  // The client's services (decision 0002 point 14): declarations, approving one after signing in again, and revoking; with a
+  // The client's programs (decision 0002 point 14): declarations, approving one after signing in again, and revoking; with a
   // host, starting and stopping them there, and their logs and metrics.
-  personal.group({ prefix: '/services' }, group => group
-    .get('', services.index)
-    .get('/host', services.host)
-    .post('', services.store)
-    .get('/approve/factors', services.factors)
-    .post('/approve/options', services.passkeyOptions)
-    .post('/:name/approve', services.approve)
-    .post('/:name/revoke', services.revoke)
-    .post('/:name/start', services.start)
-    .post('/:name/stop', services.stop)
-    .get('/:name/logs', services.logs)
-    .get('/:name/metrics', services.metrics))
+  personal.group({ prefix: '/programs' }, group => group
+    .get('', programs.index)
+    .get('/host', programs.host)
+    .post('', programs.store)
+    .get('/approve/factors', programs.factors)
+    .post('/approve/options', programs.passkeyOptions)
+    .post('/:name/approve', programs.approve)
+    .post('/:name/revoke', programs.revoke)
+    .post('/:name/start', programs.start)
+    .post('/:name/stop', programs.stop)
+    .get('/:name/logs', programs.logs)
+    .get('/:name/metrics', programs.metrics))
 
   // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0007).
   api.group({ prefix: '/plugins/catalog' }, group => group

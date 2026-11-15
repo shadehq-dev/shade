@@ -50,7 +50,7 @@ const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason
  * - Only from the plugin's own code, with the context SHADE gave it: the reason the rebuild keeps names the plugin.
  * - UNAUTHORIZED without an actor. An editor's change may ask; a read token may not, since it changes nothing. The
  *   plugin's own actor (its schedules, public and user routes) needs `rebuild.request` in the manifest's `uses`, shown on
- *   the consent screen, so a route anyone can call never rebuilds the site unless the plugin said so. A service's token
+ *   the consent screen, so a route anyone can call never rebuilds the site unless the plugin said so. A program's token
  *   (decision 0002 point 14) calling such a route likewise needs `rebuild.request` in its declaration's `uses`.
  */
 export function requestRebuild(ctx: ServiceContext, reason: string): void {
@@ -58,11 +58,11 @@ export function requestRebuild(ctx: ServiceContext, reason: string): void {
   if (!plugin) throw new Error('requestRebuild is called by a plugin\'s code, with the context SHADE gave it')
   const { actor } = ctx
   if (!actor) throw unauthorized()
-  if (actor.role === 'plugin' || actor.role === 'service' ? !can(actor, 'rebuild.request') : actor.readOnly) {
+  if (actor.role === 'plugin' || actor.role === 'program' ? !can(actor, 'rebuild.request') : actor.readOnly) {
     throw forbidden(actor.role === 'plugin'
       ? `Plugin "${plugin}" may not ask for a rebuild: rebuild.request is not in the manifest's uses`
-      : actor.role === 'service'
-        ? `Service "${actor.service ?? ''}" may not ask for a rebuild: rebuild.request is not in its declaration's uses`
+      : actor.role === 'program'
+        ? `Program "${actor.program ?? ''}" may not ask for a rebuild: rebuild.request is not in its declaration's uses`
         : 'A read token changes nothing, so it asks for no rebuild')
   }
   ctx.rebuild.request(reasonOf(plugin, reason), actor.id)

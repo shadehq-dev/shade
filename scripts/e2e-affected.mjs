@@ -55,7 +55,7 @@ export const FEATURE_SPECS = {
   'realtime': ['user-routes', 'presence'],
   'retention': ['retention', 'trash'],
   'search': ['search'],
-  'services': ['services'],
+  'programs': ['programs'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
   'usage': ['media'],
   'webhooks': ['webhooks']
@@ -70,7 +70,7 @@ export const CONTROLLER_FEATURES = {
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'],
-  'services': ['services'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
+  'programs': ['programs'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }
 
 /**

@@ -43,8 +43,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     in the hour, named, about no account (decision 0008) —, `new-error` — what browsers reported (site errors, and
     plugins' admin parts, decision 0019) only counted, server errors quoted scrubbed in 120 characters), `feature-health` (a feature paused, or a required one failing; raised by the features' health round through `raiseAlert`, registered in the plugin manager's `alerts.ts`), `plugin-health`
     — raised from outside the rules by the plugins' health checks (`raiseAlert(ctx, rule, finding)`, `errors.read`:
-    the same switch, throttle, audit and email; decision 0010 point 23) —, `backups` — raised by the backups' check on the worker when no good backup is younger than 26 hours (`raiseAlert`, decision 0003 point 9.8; `features/backups/server/status.ts`) —, `services` — `services.approve` and
-    `services.revoke` entries (decision 0002 point 14, registered by `features/services/server/alerts.ts`) —,
+    the same switch, throttle, audit and email; decision 0010 point 23) —, `backups` — raised by the backups' check on the worker when no good backup is younger than 26 hours (`raiseAlert`, decision 0003 point 9.8; `features/backups/server/status.ts`) —, `services` — `programs.approve` and
+    `programs.revoke` entries (decision 0002 point 14, registered by `features/programs/server/alerts.ts`) —,
     `checkAlerts(ctx, now)` (`errors.read`; one transaction, each rule in its own savepoint, the `alerts-checked` mark
     in the same commit, emails only after it), `alertsSchedule(db)` (`errors.alerts`, every minute, checking on the API's
     pool rather than the job runner's transaction), `getAlertRules` (`errors.read`), `updateAlertRules`

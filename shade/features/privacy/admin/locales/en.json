@@ -16,7 +16,7 @@
       "webhookDeliveries": "Webhook events that named them",
       "notifications": "Notifications to them (reminders)",
       "searchIndex": "Search index (a copy of entries; it follows them and is removed with them)",
-      "services": "What the client's services keep (through their host)",
+      "programs": "What the client's programs keep (through their host)",
       "pluginBackups": "Backups of uninstalled plugins",
       "pluginBackupsKept": "Kept as a whole until the backup is deleted (90 days after uninstalling, see Data retention); a backup also holds other people's data and is not edited.",
       "editorAccount": "Admin account",

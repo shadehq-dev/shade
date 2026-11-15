@@ -220,10 +220,10 @@ export { listDataTasks, pauseDataTask, queueDataTasks, resumeDataTask, retryData
 export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue, queueBacklog, queueNames, relayOutbox, settleJob } from '../features/queue/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
 export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'
-// The client's services (decision 0002 point 14): the Services screen's services, and their tokens.
-export { approveService, callService, listServices, registerService, revokeService, serviceApprovalFactors, serviceHostState, serviceLogs, serviceMetrics, servicePasskeyOptions, startService, stopService, NEEDS_SECOND_FACTOR_FOR_SERVICE, SERVICE_APPROVAL_ATTEMPTS, type ServiceIdentity } from '../features/services/server/index.ts'
-// The host of the client's services (decision 0002 point 14): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
-export { ServiceHostError, type HostedService, type HostedServiceStatus, type PersonalDataSubject, type ServiceHost, type ServiceHostAnswer, type ServiceHostCall, type ServiceHostErrorCode, type ServiceMetricSample } from '../kernel/ports.ts'
+// The client's programs (decision 0002 point 14): the Programs screen's programs, and their tokens.
+export { approveProgram, callProgram, listPrograms, registerProgram, revokeProgram, programApprovalFactors, programHostState, programLogs, programMetrics, programPasskeyOptions, startProgram, stopProgram, NEEDS_SECOND_FACTOR_FOR_PROGRAM, PROGRAM_APPROVAL_ATTEMPTS, type ProgramIdentity } from '../features/programs/server/index.ts'
+// The host of the client's programs (decision 0002 point 14): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).
+export { ProgramHostError, type HostedProgram, type HostedProgramStatus, type PersonalDataSubject, type ProgramHost, type ProgramHostAnswer, type ProgramHostCall, type ProgramHostErrorCode, type ProgramMetricSample } from '../kernel/ports.ts'
 // Realtime updates (decision 0010 point 24): a plugin says a route's answer changed; the API streams it to the pages.
 export { matchSocket, realtimeChannel, sendRealtimeMessage, sendRealtimeUpdate, socketChannel, socketEnvelope, socketsOf, SOCKET_CLOSE, SOCKET_LIMITS, type PluginRealtime, type PluginSocket, type SocketConnection, type SocketMessage, type SocketRequest } from '../features/realtime/server/index.ts'
 export { QUEUE_POLL_MS, QUEUE_VISIBILITY_MS, QueueConsumer, retryDelay, type ConsumedQueue, type QueueConsumerOptions } from '../kernel/queue/consumer.ts'
