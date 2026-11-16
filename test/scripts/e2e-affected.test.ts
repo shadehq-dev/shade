@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FULL_CONTROLLERS, FULL_SUITE_SPECS } from '../../scripts/e2e-affected.mjs'
+import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FULL_CONTROLLERS, FULL_SUITE_SPECS, SMOKE_SPECS } from '../../scripts/e2e-affected.mjs'
 
 const SPECS = readdirSync(fileURLToPath(new URL('../../e2e/tests', import.meta.url)))
   .filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
@@ -13,7 +13,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('runs none for docs, unit tests and scripts the harness does not use', () => {
     expect(e2eScope(['docs/decisions/0002-an-instance-anywhere-docker-runs.md', 'shade/features/media/README.md',
       'shade/test/features/media/server/media.test.ts', 'apps/api/test/http/errors.test.ts', 'scripts/decisions.mjs'], SPECS))
-      .toEqual({ full: false, reasons: [], specs: [], site: false })
+      .toEqual({ full: false, reasons: [], specs: [], site: false, smoke: [] })
   })
 
   it('runs a feature\'s specs, a changed spec itself, and a controller\'s specs', () => {
@@ -40,6 +40,28 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     expect(e2eScope(['apps/api/src/http/controllers/brand-new.ts'], SPECS)).toMatchObject({ full: true })
     expect(e2eScope(['somewhere/else.ts'], SPECS)).toMatchObject({ full: true, reasons: [expect.stringContaining('no rule places it')] })
     expect(e2eScope(['shade/features/media/server/x.ts'], ['dashboard'])).toMatchObject({ full: true, reasons: [expect.stringContaining('media.spec.ts'), expect.stringContaining('trash.spec.ts')] })
+  })
+
+  it('targeted (a batch of a series): the smoke set and the touched specs instead of the full suite, never for what it cannot place', () => {
+    // A structural batch: the kernel, a feature's declaration, the API's routes, the team's controller.
+    const scope = e2eScope(['shade/kernel/permissions.ts', 'shade/features/media/feature.ts', 'apps/api/src/routes/api.ts',
+      'apps/api/src/http/controllers/team.ts', 'apps/api/src/http/controllers/webhooks.ts', 'shade/features/search/server/query.ts'], SPECS, { targeted: true })
+    expect(scope).toMatchObject({ full: false, reasons: [] })
+    expect(scope.specs).toEqual([...new Set([...SMOKE_SPECS, ...FEATURE_SPECS.media!, 'team', 'webhooks', 'search'])].sort())
+    expect(scope.smoke).toEqual([
+      'apps/api/src/http/controllers/team.ts: a controller every spec stands on',
+      'apps/api/src/routes/api.ts: the API\'s routes, middleware, start-up or runtime',
+      'shade/features/media/feature.ts: a feature\'s declaration',
+      'shade/kernel/permissions.ts: the kernel (permissions, context, database, migrations)'
+    ])
+    // Without it: the full suite, as before.
+    expect(e2eScope(['shade/kernel/permissions.ts'], SPECS)).toMatchObject({ full: true, smoke: [] })
+    // Nothing structural: no smoke set added.
+    expect(e2eScope(['shade/features/search/server/query.ts'], SPECS, { targeted: true })).toMatchObject({ specs: ['search'], smoke: [] })
+    // What it cannot place still runs the full suite.
+    expect(e2eScope(['shade/kernel/permissions.ts', 'somewhere/else.ts'], SPECS, { targeted: true })).toMatchObject({ full: true, reasons: [expect.stringContaining('no rule places it')] })
+    expect(e2eScope(['shade/features/brand-new/server/x.ts'], SPECS, { targeted: true })).toMatchObject({ full: true })
+    for (const name of SMOKE_SPECS) expect(SPECS, name).toContain(name)
   })
 
   it('says when the site\'s browser tests must run too', () => {
@@ -82,8 +104,9 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   })
 
   it('reads its arguments: origin/main and a real run unless told otherwise', () => {
-    expect(e2eAffectedOptions([])).toEqual({ base: 'origin/main', dry: false })
-    expect(e2eAffectedOptions(['--dry', '--base', 'HEAD~1'])).toEqual({ base: 'HEAD~1', dry: true })
+    expect(e2eAffectedOptions([])).toEqual({ base: 'origin/main', dry: false, targeted: false })
+    expect(e2eAffectedOptions(['--dry', '--base', 'HEAD~1'])).toEqual({ base: 'HEAD~1', dry: true, targeted: false })
+    expect(e2eAffectedOptions(['--targeted'])).toEqual({ base: 'origin/main', dry: false, targeted: true })
     expect(() => e2eAffectedOptions(['--base'])).toThrow('--base needs a git ref')
     expect(() => e2eAffectedOptions(['--all'])).toThrow('Unknown argument --all')
   })
