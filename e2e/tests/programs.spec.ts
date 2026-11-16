@@ -3,9 +3,9 @@ import { expect, test } from '../test.ts'
 import { createTeamMember, signIn, toasts } from '../helpers.ts'
 
 /*
- * The Programs screen (decision 0002 point 14; shade-services plan step H2): an admin pastes a program's declaration, reviews
+ * The Programs screen (decision 0002 point 14; programs host plan step H2): an admin pastes a program's declaration, reviews
  * what it asks for, signs in again with the password and a passkey (Chromium's virtual authenticator), types its name
- * and approves it; on the host (a stand-in for shade-services, fake-host.ts) it is started, which hands the host a
+ * and approves it; on the host (a stand-in for shade-programs, fake-host.ts) it is started, which hands the host a
  * token of the program's own that reads the content API (step H6: never shown, since this instance has a host), its log
  * and use are read, and it is stopped; revoking takes the token away and the program off the host.
  */

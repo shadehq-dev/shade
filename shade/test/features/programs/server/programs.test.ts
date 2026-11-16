@@ -29,7 +29,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * The client's programs (decision 0002 point 14; shade-services plan step H2): an admin registers a declaration, approves it
+ * The client's programs (decision 0002 point 14; programs host plan step H2): an admin registers a declaration, approves it
  * after signing in again with the password and two-factor, and the program gets a token of its own that does exactly
  * what its declaration uses, audited as `program:<name>`; revoking takes the token away. Real team sign-in (Better
  * Auth) and real two-factor codes, as the plugin approvals' test.
@@ -266,9 +266,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs (decision 0002 point
     expect(memory.programs.has('model')).toBe(false)
 
     await registerProgram(as(ann), { declaration: declaration() })
-    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
+    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
     const again = await approveProgram(withHost(), identity(annCookie), 'model', { confirm: 'model', password: PASSWORD, code: code() })
-    expect(again).toMatchObject({ program: { status: 'approved' }, hostError: 'shade-services:8090 did not answer' })
+    expect(again).toMatchObject({ program: { status: 'approved' }, hostError: 'shade-programs:8090 did not answer' })
     expect(memory.programs.has('model')).toBe(false)
   })
 

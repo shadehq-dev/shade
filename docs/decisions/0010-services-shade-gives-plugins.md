@@ -543,12 +543,12 @@ them services), and a plugin calls one small interface.
       registry is not the API's.
     - **28.5 Not for untrusted plugins**: the sandbox has no processes; an untrusted plugin keeps request-and-answer
       calls only.
-    - **28.6 Raw TCP, SMTP, FTP and database protocols stay out.** A client service on shade-services
+    - **28.6 Raw TCP, SMTP, FTP and database protocols stay out.** A client service on shade-programs
       ([0002](0002-an-instance-anywhere-docker-runs.md) point 14) doesn't get them either: its outgoing calls pass the
       host's egress, to declared public hosts on port 443 only (point 14.7 there). It can hold a long-lived connection
       over 443 in a language of its own, and a trusted plugin reaches it with `callProgram` (its `programs`
       capability). A client system that needs another protocol or a private network (an ERP over a VPN, SOAP inside
-      the client's network) needs a decision of its own, on shade-services' egress, not this capability.
+      the client's network) needs a decision of its own, on shade-programs' egress, not this capability.
 29. **Bounces and complaints for SHADE's email** (built 11 November 2026, migration `0043_email_suppressions`; the code
     is listed in `shade/features/email/README.md`). SHADE learns which addresses bounce or complain, stops mailing them,
     and still sends what a person just asked for.
@@ -928,3 +928,5 @@ them services), and a plugin calls one small interface.
   [0049](0049-what-belongs-in-core.md), batch S1).
 - 15 November 2026: a plugin's private files hold at most 1 GB together, down from 10 GB (point 21;
   [0049](0049-what-belongs-in-core.md), batch Q1).
+- 16 November 2026: the host of the client's programs is `shade-programs` (was `shade-services`; [0002](0002-an-instance-anywhere-docker-runs.md)
+  point 14).

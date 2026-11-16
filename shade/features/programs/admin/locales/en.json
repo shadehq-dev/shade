@@ -58,7 +58,7 @@
       "startFailed": "The program could not be started",
       "stopFailed": "The program could not be stopped",
       "approvedNotOnHost": "{name} is approved, but the host did not take it: {error}. Start it to try again.",
-      "noHostTechnical": "Set SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN to run programs with shade-services."
+      "noHostTechnical": "Set SHADE_PROGRAMS_URL and SHADE_PROGRAMS_TOKEN to run programs with shade-programs."
     },
     "approval": {
       "modalTitle": "Approve {name}",
@@ -143,6 +143,6 @@
       "tokenStopped": "The admin who approved {name} is no longer active, so its token would not work: revoke it and approve it again",
       "notDeclaration": "This is not a program declaration"
     },
-    "infoTechnical": "The host is shade-services. A declaration is the program's program.json file."
+    "infoTechnical": "The host is shade-programs. A declaration is the program's program.json file."
   }
 }

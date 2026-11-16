@@ -75,7 +75,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
       facade for embeds. Proof: the browser keeps the choice and the server logs every published banner version; a
       category a plugin marks as needing proof (marketing, advertising) also stores a receipt per choice (a random id,
       no IP address or user agent, fixed retention, in privacy export and erasure). `GivenConsent` stays in core.
-   4. (built 15 November 2026, batch A2) **Containers.** `services` (shade-services, [0002](0002-an-instance-anywhere-docker-runs.md) point 14) is the one
+   4. (built 15 November 2026, batch A2) **Containers.** `services` (shade-programs, [0002](0002-an-instance-anywhere-docker-runs.md) point 14) is the one
       way to run a container next to SHADE. `sideContainer` is dropped; a plugin that needs a container names the
       service it requires, registered and approved on the usual path.
    5. (built 15 November 2026, batch A3) **Streams.** `process` and outbound streams stay as primitives for streaming
@@ -170,3 +170,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 16 November 2026: point 7 built with batch B4b: one install screen for server packages, approvals and sandbox
   packages (`PluginInstallModal`, `InstallConsent`), confirmed by typing the plugin's name where it becomes trusted and
   with a checkbox for a sandbox package (Dimitri); 0008 point 2 amended. That ends the B batches.
+- 16 November 2026: the host is `shade-programs` (was `shade-services`) in point 4.4 (Dimitri).

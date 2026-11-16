@@ -226,7 +226,7 @@ redirects checked, 10 seconds, 5 MB).
 9. **Backups with a tested restore.** A core feature, `shade/features/backups` (its `README.md` says where the code
    is), with the Node parts (`pg_dump`, `tar`, the settings, the migrations read from the journal) in
    `apps/api/src/bootstrap/backups.ts`; the engine reads no environment and starts no process. A backup holds SHADE's
-   own data: the database and the local media. A client's service run by shade-services keeps
+   own data: the database and the local media. A client's service run by shade-programs keeps
    its data in volumes of its own, which the operator's volume backups cover; the built-in backup does not copy them.
    What a service keeps of personal data is covered by the erasures an admin does again after a restore (the erase asks
    the services first, [0002](0002-an-instance-anywhere-docker-runs.md) point 14.8).
@@ -824,3 +824,5 @@ redirects checked, 10 seconds, 5 MB).
 - 15 November 2026: `doctor` built (point 13), read-only; `REDIS_URL`'s database is no longer repeated in its error.
 - 15 November 2026: the backups' settings are stored in their own table, `backup_settings` (point 9; migrations 0062
   and 0063, [0049](0049-what-belongs-in-core.md) batch S4).
+- 16 November 2026: the host of the client's programs is `shade-programs` (was `shade-services`; [0002](0002-an-instance-anywhere-docker-runs.md)
+  point 14).

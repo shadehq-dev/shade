@@ -29,7 +29,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 /*
- * The client's programs on the host (decision 0002 point 14; shade-services plan step H5): an approved program is registered
+ * The client's programs on the host (decision 0002 point 14; programs host plan step H5): an approved program is registered
  * with the host, started and stopped from the Programs screen and taken off when revoked; plugins and core call it
  * through the host only, a plugin only what its programs capability names; and what it keeps about people takes part in
  * the privacy tools (decision 0018). Every start gives the program a new token through the host, and the screen reads
@@ -109,9 +109,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
     expect((await listAudit(system(), { targetId: 'model' })).items.map(item => item.action)).toEqual(['programs.stop', 'programs.start', 'programs.register'])
 
     // A host that cannot be reached is a state on the screen, and UNAVAILABLE for a change.
-    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
-    expect(await programHostState(asAnn())).toEqual({ configured: true, reachable: false, error: 'shade-services:8090 did not answer' })
-    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
+    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
+    expect(await programHostState(asAnn())).toEqual({ configured: true, reachable: false, error: 'shade-programs:8090 did not answer' })
+    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'programs.errors.hostUnreachable' })
 
     // Only approved programs, only for admins.
@@ -149,7 +149,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
 
     // A start the host refuses (it runs already) or that cannot reach it: the new token goes, the program's stays.
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.hostRefused' })
-    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
+    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
     await expect(startProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE' })
     expect(await resolveApiToken(system(), second, 'read')).not.toBeNull()
     expect(await programTokens()).toHaveLength(1)
@@ -236,7 +236,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
     await expect(programLogs(asAnn(), 'nothing')).rejects.toMatchObject({ code: 'NOT_FOUND' })
 
     // A host that is down, or that does not have it.
-    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
+    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
     await expect(programLogs(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'programs.errors.hostUnreachable' })
     memory.failNext(new ProgramHostError('NOT_FOUND', 'No program is registered as model'))
     await expect(programMetrics(asAnn(), 'model')).rejects.toMatchObject({ code: 'CONFLICT', key: 'programs.errors.notOnHost' })
@@ -252,7 +252,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
   it('takes a revoked program off the host, and takes it off later when the host could not then', async () => {
     await approved()
     await startProgram(asAnn(), 'model')
-    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
+    memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
     // Revoked all the same: the token is gone; the host still has it, and says so.
     await expect(revokeProgram(asAnn(), 'model')).rejects.toMatchObject({ code: 'UNAVAILABLE', key: 'programs.errors.hostUnreachable' })
     expect((await test.db.select().from(programs))[0]).toMatchObject({ status: 'revoked', tokenId: null })
@@ -407,7 +407,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
       const jobs = await test.db.select().from(queueOutbox).where(eq(queueOutbox.queue, 'programs.erase-accounts'))
       expect(jobs.map(job => job.payload)).toEqual([{ userIds: [user!.id] }])
       // The worker runs it: the host is down the first time (tried again), then it erases.
-      memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-services:8090 did not answer'))
+      memory.failNext(new ProgramHostError('UNREACHABLE', 'shade-programs:8090 did not answer'))
       const run = () => programAccountErasures.handle(system(), { userIds: [user!.id] }, { attempt: 1, last: false, signal: new AbortController().signal })
       await expect(run()).rejects.toMatchObject({ code: 'UNAVAILABLE' })
       await run()

@@ -18,7 +18,7 @@ import { hostRefusal, lockPrograms, notOnHost, registerOnHost } from './host.ts'
 import { programs } from './programs.sql.ts'
 
 /*
- * The client's programs (decision 0002 point 14; shade-services plan step H2): an admin registers a program's declaration
+ * The client's programs (decision 0002 point 14; programs host plan step H2): an admin registers a program's declaration
  * (`program.json`), approves it after signing in again, and may revoke it. Approving gives the program a token of its
  * own (`api_tokens`, kind `program`), which acts as the program with exactly the actions its declaration uses
  * (`programActor`, `can`), never one a plugin may not hold (`isForbiddenToPlugins`). Revoking deletes the token. With

@@ -475,7 +475,7 @@ export interface CoordinationPorts {
 }
 
 /*
- * The client's programs (decision 0002 point 14): the host that runs them beside the instance, `shade-services`, reached through
+ * The client's programs (decision 0002 point 14): the host that runs them beside the instance, `shade-programs`, reached through
  * this port. Its adapter lives in `apps/api/src/orchestrators/host.ts`, so core never names a host; tests use
  * `memoryProgramHost` (features/programs). An instance without a host has no port: programs can be approved there,
  * never run or called.
@@ -551,7 +551,7 @@ export class ProgramHostError extends Error {
   }
 }
 
-/** The host of the client's programs (decision 0002 point 14; shade-services' API). Every method throws `ProgramHostError`. */
+/** The host of the client's programs (decision 0002 point 14; shade-programs' API). Every method throws `ProgramHostError`. */
 export interface ProgramHost {
   list(): Promise<HostedProgram[]>
   /** Registers an approved declaration; a stopped or failed program takes it, a running one is a CONFLICT. */

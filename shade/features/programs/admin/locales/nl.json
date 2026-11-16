@@ -58,7 +58,7 @@
       "startFailed": "Het programma kon niet worden gestart",
       "stopFailed": "Het programma kon niet worden gestopt",
       "approvedNotOnHost": "{name} is goedgekeurd, maar de host nam hem niet aan: {error}. Start hem om het opnieuw te proberen.",
-      "noHostTechnical": "Stel SHADE_PROGRAMS_URL en SHADE_PROGRAMS_TOKEN in om programma's met shade-services te draaien."
+      "noHostTechnical": "Stel SHADE_PROGRAMS_URL en SHADE_PROGRAMS_TOKEN in om programma's met shade-programs te draaien."
     },
     "approval": {
       "modalTitle": "{name} goedkeuren",
@@ -143,6 +143,6 @@
       "tokenStopped": "De beheerder die {name} goedkeurde is niet meer actief, dus zijn token zou niet werken: trek het programma in en keur het opnieuw goed",
       "notDeclaration": "Dit is geen beschrijving van een programma"
     },
-    "infoTechnical": "De host is shade-services. Een beschrijving is het program.json-bestand van het programma."
+    "infoTechnical": "De host is shade-programs. Een beschrijving is het program.json-bestand van het programma."
   }
 }

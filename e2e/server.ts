@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   rmSync(uploads, { recursive: true, force: true })
 
   const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
-  // A stand-in for shade-services (decision 0002 point 14): the Programs screen starts and stops programs on it.
+  // A stand-in for shade-programs (decision 0002 point 14): the Programs screen starts and stops programs on it.
   const hostToken = randomBytes(32).toString('hex')
   const host = await startFakeHost(hostToken, `http://localhost:${port}`)
   const api = spawn(process.execPath, [serverEntry], {

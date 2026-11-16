@@ -148,7 +148,7 @@ a submodule and save contributors little.
      access to `shade-docs` (public from the first stable release).
 3. **Licence** (old 0023, old 0073; Dimitri, 28 October 2026). Not legal advice.
    - **SHADE's code is under the Apache License 2.0** (`Apache-2.0`): core and the apps, the SDK and the framework
-     packages, the official plugins (`shade-plugin-*`), `shade-docs`, `shade-site` and `shade-services`
+     packages, the official plugins (`shade-plugin-*`), `shade-docs`, `shade-site` and `shade-programs`
      ([0002](0002-an-instance-anywhere-docker-runs.md) point 14). Each version is Apache-2.0 from the day it is
      published; there is no change date and no change licence. `shade-workspace` has no licence: it only gathers the
      other repositories to work on them together.
@@ -167,7 +167,7 @@ a submodule and save contributors little.
      (`git commit -s`, `CONTRIBUTING.md`); no contributor agreement, since there is no later licence choice for one to
      keep.
    - **Repositories public at the first stable release:** `shade`, `shade-docs`, `shade-site`, `shade-plugin-website`
-     and `shade-services`, and `shade-frontend` once point 5 has moved the kit there, so anyone can run SHADE with a
+     and `shade-programs`, and `shade-frontend` once point 5 has moved the kit there, so anyone can run SHADE with a
      website and client services from public code, as the docs describe (roadmap, "Public repositories and CI"). Each
      has `LICENSE`, `NOTICE`, `SECURITY.md`, `CONTRIBUTING.md` and a README, and its whole history is scanned for
      secrets, before it goes public (`shade` on 19 October 2026 with gitleaks: no real secrets; four test fixtures
@@ -383,3 +383,5 @@ a submodule and save contributors little.
   0039).
 - 13 November 2026: 0039 folded in (point 5); statuses and paths checked against the code: `shade-plugin init` depends
   on the SDK from npm, the About screen's and Better Auth's tests moved.
+- 16 November 2026: `shade-services` is renamed `shade-programs` ([0002](0002-an-instance-anywhere-docker-runs.md) point
+  14).
