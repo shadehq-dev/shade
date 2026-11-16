@@ -9,12 +9,13 @@ function inAmsterdam(minutes: number): { date: string, time: string } {
 }
 
 /*
- * Scheduled publishing (decision 0012): an editor schedules an entry from the button in the entry editor's bar; the
- * core job publishes it at that time (within about a minute), as them. A second schedule is canceled before it runs.
- * The entries are the entry-probe fixture's (decision 0013).
+ * Scheduled publishing (decision 0012): an editor schedules an entry from the button in the entry editor's bar and sees
+ * what is pending; a schedule is canceled before it runs. The entries are the entry-probe fixture's (decision 0013).
+ * The core job that runs a due schedule, as the editor who scheduled it, is proven on Postgres
+ * (`shade/test/features/publishing/server/schedules.test.ts`): waiting here for the real job's next tick took two to
+ * three minutes of every full run.
  */
-test('schedules an entry to be published, and the job publishes it', async ({ page }) => {
-  test.setTimeout(240_000)
+test('schedules an unpublish and a publish, and shows what is pending', async ({ page }) => {
   const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'Winter sale', slug: `winter-sale-${Date.now()}` } } })
   const { id } = await created.json() as { id: string }
 
@@ -35,22 +36,20 @@ test('schedules an entry to be published, and the job publishes it', async ({ pa
   await pending.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog.getByText('Nothing is scheduled.')).toBeVisible()
 
-  // A publish in two or three minutes. The time is cut to the minute: one minute ahead could already have passed
-  // when the form is sent (at hh:mm:55, under load), and the server rightly refuses a time in the past.
-  const soon = inAmsterdam(2)
+  // A publish tomorrow, still pending when the dialog is opened again.
+  const tomorrow = inAmsterdam(60 * 24)
   await dialog.getByLabel('What').click()
   await page.getByRole('option', { name: 'Publish', exact: true }).click()
-  await dialog.getByLabel('Day').fill(soon.date)
-  await dialog.getByLabel('Time').fill(soon.time)
+  await dialog.getByLabel('Day').fill(tomorrow.date)
+  await dialog.getByLabel('Time').fill(tomorrow.time)
   await dialog.getByRole('button', { name: 'Schedule' }).click()
   await expect(pending.getByText(/^Publish on /)).toBeVisible()
-
-  // The job publishes the entry, then marks the schedule done: waited for on the schedule, the last of the two.
-  const schedules = async () => (await (await page.request.get(`/api/schedules?type=entry&collection=entry-probe-pages&id=${id}`)).json() as { action: string, status: string }[])
-    .map(schedule => [schedule.action, schedule.status])
-  await expect.poll(schedules, { timeout: 200_000, intervals: [5000] }).toEqual([['publish', 'done'], ['unpublish', 'canceled']])
-  const current = await (await page.request.get(`/api/collections/entry-probe-pages/${id}`)).json() as { meta: { status: string } }
-  expect(current.meta.status).toBe('published')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.reload()
+  await page.getByTestId('publish-schedule').click()
+  await expect(pending.getByText(/^Publish on /)).toBeVisible()
+  await expect(pending.getByText(/^Unpublish on /)).toHaveCount(0)
 })
 
 test('schedules an entry from the entry editor, and cancels it', async ({ page }) => {
