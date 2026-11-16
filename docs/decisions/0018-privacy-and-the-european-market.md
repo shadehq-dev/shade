@@ -283,9 +283,14 @@ What changed against the old records:
      the country's own amount. Free shipping from an amount (0 means never) still wins over any weight.
    - **One-Stop-Shop** is a shop setting (*Charge the customer's country VAT*), off by default: under the €10,000
      threshold a Dutch shop may keep charging Dutch VAT, and must register for OSS before switching it on. With OSS a
-     product's rate is a category (standard, the main reduced rate, zero) at the delivery country's rates
-     (`server/eu-vat.ts`, as of 2026); a reduced category that differs per country is approximated by the main reduced
-     rate, so a shop checks its goods with its bookkeeper. A consumer pays the same price everywhere; only the VAT
+     product's rate is a category (standard, the main reduced rate, zero) at the delivery country's rates; a reduced
+     category that differs per country is approximated by the main reduced rate, so a shop checks its goods with its
+     bookkeeper. The rates are **defaults with a date** (`EU_VAT_RATES` and `EU_VAT_RATES_AS_OF` in
+     `server/eu-vat.ts`), which a shop may override per country and kind in its *VAT rates* settings (0–30, one
+     decimal), now or from a start date (one pending rate per country and kind, from 00:00 that day in the site's time
+     zone); the cart and checkout charge the rates in force when they compute, the Dutch ones too, and orders keep the
+     rates they were charged. Rates are never fetched: commerce's release step warns when the defaults are older than
+     12 months, and its README has the check against the European Commission's published rates. A consumer pays the same price everywhere; only the VAT
      inside it changes. One gross price is how most Dutch webshops do it, and the cart never surprises anyone.
    - **Reverse charge** (*Sell to businesses*, off by default): "I am ordering for a business", with company name and
      VAT number. A business in another EU country whose number has that country's format pays the price without Dutch
@@ -428,3 +433,5 @@ What changed against the old records:
   owner may choose to ask for (`consent.askWhen`); analytics' legal basis written down with its risk, and its *Ask for
   consent* setting (points 6 and 7; [0049](0049-what-belongs-in-core.md) point 9.3, batch B3d; Dimitri). The rejected
   alternative of proof on the server narrowed to proof with the visitor's address or browser.
+- 16 November 2026: One-Stop-Shop's rates are dated defaults a shop may override per country and kind, now or from a
+  start date, with a rate check in commerce's release step (point 9; commerce plan V1).
