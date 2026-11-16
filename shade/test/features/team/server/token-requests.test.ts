@@ -43,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('token requests', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   const call = (overrides: Partial<TokenCall> = {}): TokenCall => ({

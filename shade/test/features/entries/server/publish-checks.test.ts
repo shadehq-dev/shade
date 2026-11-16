@@ -92,7 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('publish prechecks', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   /** Holds the prechecks (`only`: of the page with that title) until the test lets them go. */
   const hold = (only?: string) => {

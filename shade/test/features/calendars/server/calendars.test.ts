@@ -48,7 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'api',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   /** The context SHADE gives a plugin's code; the bookings plugin's by default. */
   const ctx = (plugin = 'bookings'): ServiceContext => asPlugin(site(), plugin)

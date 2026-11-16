@@ -40,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
       get files(): never {
         throw new Error('unused')
       },
-      rebuild: { request: () => {}, flush: async () => {} },
+      rebuild: { request: () => {}, flush: async () => {} }
     }
   }
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })

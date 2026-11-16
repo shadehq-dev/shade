@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
+    rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} }
   })
   const expectCode = (promise: Promise<unknown>, code: string) => expect(promise).rejects.toMatchObject({ code })
 

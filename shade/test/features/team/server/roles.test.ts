@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     },
     get rebuild(): never {
       throw new Error('unused')
-    },
+    }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
 
@@ -269,7 +269,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin roles', () => {
     },
     get rebuild(): never {
       throw new Error('unused')
-    },
+    }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   /** Loads the plugins, as the API does at start, then keeps their roles. */

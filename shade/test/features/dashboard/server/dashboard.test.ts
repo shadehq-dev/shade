@@ -61,7 +61,7 @@ describe.skipIf(!TEST_DATABASE_URL)('dashboard layouts', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const as = (id: string, role: 'admin' | 'editor') => withActor({ id, role, name: role })
   const admin = () => as(adminId, 'admin')

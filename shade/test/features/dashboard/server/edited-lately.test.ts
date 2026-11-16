@@ -31,7 +31,7 @@ describe.skipIf(!TEST_DATABASE_URL)('edited lately (decision 0009 point 22.1)', 
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => withActor({ id: adminId, role: 'admin', name: 'Admin' })
   const ola = () => withActor({ id: olaId, role: 'admin', name: 'Ola' })

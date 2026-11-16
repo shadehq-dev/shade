@@ -55,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s events to webhooks (decision 0051)'
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   /** The worker's rounds: the event's delivery writes the webhook deliveries, which then go out. */
   const deliver = async () => {

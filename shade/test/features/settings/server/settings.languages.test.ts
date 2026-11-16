@@ -33,7 +33,7 @@ describe.skipIf(!TEST_DATABASE_URL)('site languages', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   it('starts with Dutch only and lets editors read the languages', async () => {

@@ -40,7 +40,6 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
   }
   const logged = () => test.db.select().from(tables.errorLog)
 
-
   it('records a job that throws as source job, with its plugin', async () => {
     let runs = 0
     withSchedules([{ name: 'shop.sync', plugin: 'shop', intervalMs: 20, run: async () => {
