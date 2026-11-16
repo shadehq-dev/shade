@@ -18,12 +18,15 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     `resendWebhookDelivery` (only a `failed` one: back to `queued` with a new job; CONFLICT otherwise), all
     `plugins.manage`, audited `webhooks.create`, `webhooks.update`, `webhooks.delete` and `webhooks.resend`. An
     event no plugin that is on declares is VALIDATION.
-  - `sendWebhookEvent(ctx, event, data)`: the plugin is the one core made `ctx` for (`pluginOfContext`; FORBIDDEN for
-    core's own contexts), with the `webhooks` capability (`requireCapability`) declaring `event`. Declared optional
-    and skipped, it sends nothing and answers 0, so the plugin's code needs no check of its own. One `queued` row per
-    enabled address that takes `<plugin>.<event>`, and a job of `webhooks.deliver` for each (`enqueue`), in `ctx.db`:
-    the change's transaction, from `inTransaction`. The worker is woken once it commits (`afterCommit`); on a
-    transaction opened by hand it refuses.
+  - The adapter (decision 0051): `subscribeAll('webhooks.send', …)` hears every catalog event with an external view,
+    on the worker, in that view. Per event: a plugin's only while it declares the `webhooks` capability (skipped
+    optional: none); `entries.entry.saved` (`externalOptIn`) only for addresses with `sendDrafts`. One `queued` row
+    per enabled address that takes the event (`event_id`, unique per address: a delivery run twice writes nothing
+    new), and a job of `webhooks.deliver` for each. No delivery is written for an event no enabled address takes
+    (`wants`). `listWebhookEvents` offers the catalog's: core's, and the plugins' that are on, with `drafts` and
+    `personal`; an address with a drafts event and no `sendDrafts` is VALIDATION `webhooks.errors.draftsNotAsked`.
+  - `sendWebhookEvent(ctx, event, data)`, deprecated for `emit`: emits `<plugin>.<event>` in the change's
+    transaction (its own when there is none) and answers how many addresses take it.
   - Each try records its outcome through `shade/kernel/deliveries.ts` (`settleDelivery(db, table, key, set, { status?, attempts? })`: a try settles its delivery only while the row is still in the claim it made, `sending` and its `attempts`; true or false), so a try cut off and claimed again that finishes late changes nothing. Tested on its own in `shade/test/kernel/deliveries.test.ts`.
   - `webhookQueue` (`webhooks.deliver`, core's queue): each try claims its delivery (`queued` → `sending`), signs the
     message and sends it with `postWebhook` (breaker owner `webhooks`, decision 0019 point 13: while the address's host has its
@@ -40,19 +43,21 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
 - `shade/features/webhooks/server/kept-data.ts`: privacy finds and erases the deliveries whose message names an
   address (`webhook-deliveries`), and retention purges the log (30 days by default, at least 7).
 - `shade/features/webhooks/server/webhooks.sql.ts`: `webhook_endpoints` (url, events, description, `secret_sealed`,
-  enabled, created_by, created_at, updated_at) and `webhook_deliveries` (endpoint → on delete cascade, plugin, event,
-  payload, status, attempts, response_status, error, created_at, at); migration `0023_webhooks`.
-- The capability (`features/plugin-manager`): `webhooks: { events: { 'order.paid': 'What it means' } }`, at least one
-  event; each event is a line of the consent, so a new one asks again.
+  enabled, `send_drafts`, created_by, created_at, updated_at) and `webhook_deliveries` (endpoint → on delete cascade,
+  plugin, event, `event_id`, payload, status, attempts, response_status, error, created_at, at); migrations
+  `0023_webhooks` and `0070_webhooks_send_drafts_and_event_id`.
+- The capability (`features/plugin-manager`): `webhooks: {}` sends the events the plugin `emits`; until 0.1.0
+  `{ events: { 'order.paid': 'What it means' } }` (at most 50) declares them too, each a line of the consent.
 - The admin screen: `shade/features/webhooks/admin/pages/webhooks.vue`, texts under `webhooks.*`.
 - API (`apps/api/src/http/controllers/webhooks.ts`, mounted at `/api/webhooks`):
   - `GET /api/webhooks/events`, `GET /api/webhooks`, `POST /api/webhooks`, `PUT /api/webhooks/:id`,
     `DELETE /api/webhooks/:id`
   - `GET /api/webhooks/:id/deliveries?page=`, `POST /api/webhooks/:id/deliveries/:delivery/resend`
-- The plugin SDK's server entry exports `sendWebhookEvent`, and the types `PluginEvent` and `PluginEventListener`.
-- Events between plugins (decision 0010 point 27): `sendWebhookEvent` also emits the event on the bus
-  (`emitEvent`, decision 0051; its subject `{ type: <plugin>, id: <event> }` until `emit` replaces it), in the same
-  transaction, so the plugins that hear it in `on` (`features/events/server/plugin-subscriptions.ts`) get it.
+- The plugin SDK's server entry exports `sendWebhookEvent` (deprecated), and the types `PluginEvent` and
+  `PluginEventListener`.
+- Tests: `shade/test/features/webhooks/server/webhooks.test.ts` (addresses, deliveries, a plugin's events) and
+  `core-events.test.ts` (core's events in their external view, an entry's address, drafts only where asked, one
+  delivery per address and event).
 
 ## The switch
 

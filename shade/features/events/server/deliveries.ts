@@ -1,11 +1,12 @@
-import { inArray } from 'drizzle-orm'
+import { and, inArray } from 'drizzle-orm'
+import type { DbOrTx } from '../../../kernel/db/index.ts'
 import type { Paginated } from '../../../kernel/common.ts'
 import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { conflict } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { normalizeUuid, pageOf, toIso } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
-import { announceJobs, failedEventDeliveries, resendEventDelivery } from '../../queue/server/index.ts'
+import { announceJobs, eventDeliveryUnfinished, failedEventDeliveries, resendEventDelivery } from '../../queue/server/index.ts'
 import type { FailedEventDelivery } from '../shared/events.ts'
 import { events } from './events.sql.ts'
 
@@ -72,4 +73,13 @@ export async function resendFailedEventDelivery(ctx: ServiceContext, id: string)
     })
     await afterCommit(tx, () => announceJobs(tx))
   })
+}
+
+/**
+ * Whether a delivery of an event named one of `names` still waits or runs (decision 0051): the rebuild trigger waits
+ * while the path moves' deliveries (the website's redirects) are under way, so a site never builds without them.
+ */
+export async function deliveriesUnfinished(db: DbOrTx, names: readonly string[]): Promise<boolean> {
+  const [row] = await db.select({ id: events.id }).from(events).where(and(inArray(events.name, [...names]), eventDeliveryUnfinished(events.id))).limit(1)
+  return !!row
 }

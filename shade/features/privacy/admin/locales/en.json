@@ -28,7 +28,8 @@
       "securityRecords": "Security records: refused actions and alerts",
       "securityRecordsKept": "Refused actions per hour and the alerts about the account (what it did, or what was done to it) are security records, kept for the error log's period (see Data retention).",
       "emailSuppressions": "Blocked email address (erasing it lets mail reach the address again)",
-      "consentReceipts": "Consent receipts of their account"
+      "consentReceipts": "Consent receipts of their account",
+      "events": "Events"
     },
     "erase": {
       "button": "Delete everything that may go",

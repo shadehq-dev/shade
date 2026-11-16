@@ -449,6 +449,8 @@
       "capabilityNotFound": "Mogelijkheid niet gevonden",
       "fileNotFound": "Bestand niet gevonden",
       "listedTwice": "Staat er twee keer in",
+      "hooksInVersion2": "Een pakket van versie 2 hoort gebeurtenissen in on, niet in hooks",
+      "onNeedsVersion2": "Gebeurtenissen horen in on vraagt formatVersion 2",
       "notContent": "Geen inhoud",
       "notWaiting": "Er wacht niets met die naam op goedkeuring",
       "realtimePublicGet": "Alleen een openbare GET-route heeft realtime updates",

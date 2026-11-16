@@ -1,4 +1,6 @@
 import { and, lt, not } from 'drizzle-orm'
+import { toIso } from '../../../kernel/service-helpers.ts'
+import { mentionsAddress, registerPersonalData } from '../../privacy/server/index.ts'
 import { eventDeliveryUnfinished } from '../../queue/server/index.ts'
 import { registerRetention } from '../../retention/server/index.ts'
 import { events } from './events.sql.ts'
@@ -8,6 +10,18 @@ import { events } from './events.sql.ts'
  * finished job; never while one of its deliveries still waits or runs (a switched-off feature's or plugin's).
  * Registered by the events feature itself, so retention never reads its table.
  */
+// A plugin's event may carry a person's address in its data (a shop's customer; decision 0018): a person's export lists
+// the events that name it, and erasing them deletes those events, so their deliveries that still wait send nothing.
+const naming = (email: string) => mentionsAddress(events.data, email)
+
+registerPersonalData({
+  key: 'events',
+  label: 'privacy.kinds.events',
+  find: async (ctx, email) => (await ctx.db.select({ name: events.name, data: events.data, at: events.at }).from(events).where(naming(email)))
+    .map(row => ({ ...row, at: toIso(row.at) })),
+  erase: async (ctx, email) => (await ctx.db.delete(events).where(naming(email)).returning({ id: events.id })).length
+})
+
 registerRetention({
   key: 'events',
   label: 'retention.kinds.events',

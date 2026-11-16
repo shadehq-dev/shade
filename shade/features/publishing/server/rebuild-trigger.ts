@@ -9,6 +9,9 @@ import { noopHooks } from '../../../kernel/hooks.ts'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
+import { deliveriesUnfinished } from '../../events/server/index.ts'
+// What asks for a rebuild on the worker: the entries' events (decision 0051).
+import './rebuild-events.ts'
 import { log } from '../../../kernel/log.ts'
 import { isMaintenanceOn, onMaintenanceChange } from '../../../kernel/maintenance.ts'
 
@@ -30,6 +33,13 @@ export interface RebuildTriggerOptions {
   network?: OutboundSeams
   /** Where to report failures (a rebuild target that throws). Default the logger. */
   onError?: (error: unknown) => void
+  /**
+   * Whether work a build must wait for is still under way: by default, a delivery of `paths.addresses.moved` (the
+   * website plugin's redirects for moved pages; decision 0051). Asked every `pendingPollMs` (default 1 000) before a
+   * burst builds, for at most `maxWaitMs`.
+   */
+  pending?: () => Promise<boolean>
+  pendingPollMs?: number
 }
 
 /**
@@ -52,6 +62,8 @@ export interface RebuildTriggerOptions {
  * - The timer must not keep the process alive (`timer.unref?.()`).
  * - In maintenance (decision 0002 point 16.2) no build hook is called: what was asked is kept, and asked once when this
  *   container leaves maintenance.
+ * - Before a burst builds, it waits while a delivery of the path moves is under way (`pending`), at most `maxWaitMs`:
+ *   a publish's redirects are written before the site builds (decision 0051).
  */
 /** The rebuild port of a rebuild target's context: what it asks for is dropped. */
 const noRebuild: RebuildTrigger = { request: () => {}, flush: async () => {} }
@@ -61,6 +73,14 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
   const debounceMs = options.debounceMs ?? 30_000
   const maxWaitMs = Math.max(debounceMs, options.maxWaitMs ?? 120_000)
   const onError = options.onError ?? ((error: unknown) => log.error('rebuild failed', { error }))
+  const pending = options.pending ?? (() => deliveriesUnfinished(db, ['paths.addresses.moved']))
+  const pendingPollMs = options.pendingPollMs ?? 1_000
+
+  /** Waits while what a build must follow is under way, at most `maxWaitMs`; a check that fails waits no longer. */
+  async function untilSettled(): Promise<void> {
+    const until = Date.now() + maxWaitMs
+    while (Date.now() < until && await pending().catch(() => false)) await new Promise(resolve => setTimeout(resolve, pendingPollMs))
+  }
 
   let reasons: string[] = []
   let actorId: string | null = null
@@ -107,7 +127,10 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
     reasons = []
     actorId = null
     firstAt = 0
-    running = running.then(() => call(burst, requestedById)).catch(onError)
+    running = running.then(async () => {
+      await untilSettled()
+      await call(burst, requestedById)
+    }).catch(onError)
     return running
   }
 

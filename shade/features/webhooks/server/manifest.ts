@@ -10,9 +10,9 @@ registerCapability<WebhooksParams>({
   untrusted: false,
   params: WebhooksParamsSchema,
   // Each event is a line: a new event asks again.
-  lines: linesWith('webhooks', params => Object.keys(params.events).map(event => `event ${event}`)),
-  words: params => Object.keys(params.events),
+  lines: linesWith('webhooks', params => Object.keys(params.events ?? {}).map(event => `event ${event}`)),
+  words: params => Object.keys(params.events ?? {}),
   canBeOptional: true,
   available: () => true,
-  wider: (prev, next) => Object.keys(next.events).filter(event => !(event in prev.events)).map(event => `sends ${event}`)
+  wider: (prev, next) => Object.keys(next.events ?? {}).filter(event => !(event in (prev.events ?? {}))).map(event => `sends ${event}`)
 })

@@ -3,9 +3,10 @@ import * as z from 'zod'
 import { inTransaction, systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
-import { defineEvent, emitEvent, subscribe } from '../../events/server/index.ts'
+import { defineEvent, emitEvent, extendExternalView, subscribe } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
-import { hasAddresses, languagesOf, publicAddresses } from './addresses.ts'
+import { rebuildReason, resolveModel } from '../../entries/server/index.ts'
+import { entryPaths, hasAddresses, languagesOf, publicAddresses } from './addresses.ts'
 import { publicPaths } from './paths.sql.ts'
 import './hooks.ts'
 
@@ -93,8 +94,27 @@ subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
 
 // An entry with an address that was published may have moved (decision 0013), whichever route published it. Durable,
 // so a publish whose request stopped after its commit still tells the plugins (decision 0051).
+//
+// The publish's rebuild is asked for here, once the addresses are followed (decision 0051): the moves' deliveries are
+// written by then, and the rebuild trigger waits for them, so a site never builds without its redirects.
 subscribe('entries.entry.published', 'paths.moves', async (ctx, event) => {
-  if (hasAddresses((event.data as { collection: string }).collection)) await followPublicPaths(ctx)
+  const { collection, title } = event.data as { collection: string, title: string }
+  if (!hasAddresses(collection)) return
+  await followPublicPaths(ctx)
+  const model = resolveModel(collection)
+  if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), event.causedBy?.kind === 'member' ? event.causedBy.id : null)
+})
+
+// What webhooks get of an entry event names its address (decision 0051; Dimitri, 16 November 2026): where it is (or was
+// last) public in the event's language, or null for an entry without one.
+extendExternalView('entries.entry.', async (ctx, event, data) => {
+  const languages = languagesOf(await readSiteSettings(ctx.db))
+  const locale = typeof data.locale === 'string' ? data.locale : languages.default
+  // Where it is public now, read as the system; else where it was last public (an unpublish, a deletion).
+  const now = (await entryPaths(systemContext(ctx, 'paths.moves', ctx.via), languages, [{ collection: String(data.collection), id: event.subject.id }], locale)).get(event.subject.id)
+  if (now) return { ...data, path: now }
+  const [row] = await ctx.db.select({ path: publicPaths.path }).from(publicPaths).where(sql`${publicPaths.key} = ${`${event.subject.id}:${locale}`}`)
+  return { ...data, path: row?.path ?? null }
 })
 
 /**

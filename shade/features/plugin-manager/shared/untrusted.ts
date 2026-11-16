@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
 import { MAX_ROUTE_CACHE_SECONDS, routeCacheProblems } from '../../../kernel/plugins/define.ts'
+import { EVENT_NAME } from '../../events/shared/index.ts'
 import { AcceptedCapabilities, PluginCapabilitiesShape, type CapabilityConsent } from './capabilities.ts'
 
 /*
@@ -20,6 +21,15 @@ export type SandboxCapability = z.infer<typeof SandboxCapability>
 export const SANDBOX_HOOKS = ['onEntryPublish', 'onEntryUnpublish', 'onPublish', 'onUnpublish'] as const
 export const SandboxHook = z.enum(SANDBOX_HOOKS)
 export type SandboxHook = z.infer<typeof SandboxHook>
+
+/**
+ * The sandbox package's format version (decision 0051): 2 hears events by name in `on`, instead of `hooks`. A file
+ * without one is version 1, accepted until 0.1.0. The version is part of the signed file.
+ */
+export const SANDBOX_FORMAT_VERSION = 2
+
+/** The most events a sandbox package hears, as a trusted plugin's subscriptions (`PLUGIN_SUBSCRIPTION_MAX`). */
+export const MAX_SANDBOX_EVENTS = 50
 
 /** The largest sandbox package SHADE accepts (manifest and code). */
 export const MAX_SANDBOX_PACKAGE_BYTES = 1024 * 1024
@@ -106,6 +116,8 @@ export const realtimeTopicParams = (topic: string): string[] => [...topic.matchA
 /** The sandbox package (format 1), `<name>.shade-plugin.json`. */
 export const SandboxPackageFile = z.object({
   format: z.literal(1),
+  /** Version 2 (`SANDBOX_FORMAT_VERSION`) hears events in `on`; left out, version 1, with `hooks` (until 0.1.0). */
+  formatVersion: z.literal(SANDBOX_FORMAT_VERSION).optional(),
   name: Name,
   version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, 'Use a version such as 1.0.0').max(40),
   description: Text(300),
@@ -121,6 +133,12 @@ export const SandboxPackageFile = z.object({
   }).strict().optional(),
   routes: z.array(SandboxRoute).max(30).default([]),
   hooks: z.array(SandboxHook).max(SANDBOX_HOOKS.length).default([]),
+  /**
+   * Version 2: the catalog events it hears (decision 0051), each by its full name, with the `subscribe` capability.
+   * SHADE posts each, in its ids view (`{ id, name, subject, at, … }`, never its data), to `POST /__shade/events/<name>`
+   * on the worker, again until the plugin answers 2xx.
+   */
+  on: z.array(z.string().regex(EVENT_NAME, 'Use an event\'s full name, such as entries.entry.published').max(200)).max(MAX_SANDBOX_EVENTS).default([]),
   /**
    * Whether it has its own health check (decision 0010 point 23): the worker asks `GET /__shade/health` every 5
    * minutes, with a 10-second limit, and expects `{ ok, note? }`. Left out, it has none.
@@ -144,6 +162,12 @@ export const SandboxPackageFile = z.object({
     if (new Set(values).size !== values.length) issue.addIssue({ code: 'custom', path: [path], message: 'Listed twice', params: { key: 'pluginManager.errors.listedTwice' } })
   }
   unique(file.hooks, 'hooks')
+  unique(file.on, 'on')
+  if (file.formatVersion === SANDBOX_FORMAT_VERSION && file.hooks.length) issue.addIssue({ code: 'custom', path: ['hooks'], message: 'A version 2 package hears events in on, not hooks', params: { key: 'pluginManager.errors.hooksInVersion2' } })
+  if (file.on.length && file.formatVersion !== SANDBOX_FORMAT_VERSION) issue.addIssue({ code: 'custom', path: ['on'], message: `Hearing events in on needs formatVersion ${SANDBOX_FORMAT_VERSION}`, params: { key: 'pluginManager.errors.onNeedsVersion2' } })
+  file.on.forEach((event, index) => {
+    if (event.startsWith(`${file.name}.`)) issue.addIssue({ code: 'custom', path: ['on', index], message: `${event} is an event of the plugin itself` })
+  })
   const fields = file.settings?.fields ?? []
   unique(fields.map(field => field.name), 'settings')
   for (const secret of file.settings?.secrets ?? []) {
@@ -188,6 +212,8 @@ export interface PluginConsent {
   hosts: string[]
   routes: { method: string, path: string, auth: 'public' | 'session' }[]
   hooks: SandboxHook[]
+  /** The events it hears (format version 2). */
+  on: string[]
   /** Admin pages it adds, by their English title. */
   adminPages: string[]
   /** The version installed now, if any. */

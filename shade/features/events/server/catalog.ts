@@ -1,6 +1,6 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
-import type { EventView, ShadeEvent } from '../shared/events.ts'
+import { EVENT_NAME, type EventView, type ShadeEvent } from '../shared/events.ts'
 
 /*
  * The catalog of events (decision 0051 point 2): every event is declared once, where its source lives: a core
@@ -41,6 +41,13 @@ export interface EventDeclaration {
   externalOptIn?: true
   /** The external view holds personal data: an address that takes it shows so on its consent. */
   personal?: true
+  /** A plugin's event (the manifest part `emits`), never a core feature's. */
+  plugin?: true
+  /**
+   * Only immediate subscribers hear it, never durable ones (decision 0051 point 6: `errors.error.reported`, so a failing
+   * subscriber can't feed itself through the error log).
+   */
+  immediateOnly?: true
 }
 
 /** A core feature's event: declared once, at import, by the feature it belongs to (`source`). */
@@ -48,8 +55,26 @@ const coreEvents = createRegistry<EventDeclaration>('event', 'refuse')
 /** The plugins' events, from the manifest part `emits`; forgotten when the catalog loads again. */
 const pluginEvents = createRegistry<EventDeclaration>('event of a plugin')
 
-/** An event's full name: a source, then at least a thing and a verb, lowercase words. */
-export const EVENT_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*){2,}$/
+/** What a part above an event's source adds to its external view (paths: an entry's address), by event name prefix. */
+const externalExtensions: { prefix: string, extend: (ctx: ServiceContext, event: ShadeEvent, data: Record<string, unknown>) => Promise<Record<string, unknown>> }[] = []
+
+/**
+ * Adds to the external view of the events whose name starts with `prefix`, from a part above their source that knows
+ * more (decision 0004: the source names no part above it): paths gives an entry event's address.
+ */
+export function extendExternalView(prefix: string, extend: (ctx: ServiceContext, event: ShadeEvent, data: Record<string, unknown>) => Promise<Record<string, unknown>>): void {
+  externalExtensions.push({ prefix, extend })
+}
+
+async function extended(ctx: ServiceContext, event: ShadeEvent): Promise<ShadeEvent> {
+  let data = event.data
+  for (const extension of externalExtensions) {
+    if (event.name.startsWith(extension.prefix) && data && typeof data === 'object') data = await extension.extend(ctx, event, data as Record<string, unknown>)
+  }
+  return { ...event, data }
+}
+
+export { EVENT_NAME }
 
 /** Declares one of a core feature's events (at import, in its `server/events.ts`). Its name starts with its source. */
 export function defineEvent(declaration: EventDeclaration): EventDeclaration {
@@ -61,7 +86,7 @@ export function defineEvent(declaration: EventDeclaration): EventDeclaration {
 
 /** Adds a plugin's declared event (the manifest part `emits`). */
 export function registerPluginEvent(declaration: EventDeclaration): void {
-  pluginEvents.register(declaration.name, declaration)
+  pluginEvents.register(declaration.name, { ...declaration, plugin: true })
 }
 
 /** Forgets the plugins' events (the catalog loading again). */
@@ -92,13 +117,13 @@ export async function eventInView(ctx: ServiceContext, event: ShadeEvent, view: 
   if (view === 'full') return declaration.full ? { ...event, data: await declaration.full(ctx, event) } : event
   const external = declaration.external
   if (!external) return null
-  if (external === true) return event
+  if (external === true) return extended(ctx, event)
   if (isSchema(external)) {
     const shaped = external.safeParse(event.data)
     if (!shaped.success) throw new Error(`The external view of ${event.name} does not fit its data: ${shaped.error.message}`)
-    return { ...event, data: shaped.data }
+    return extended(ctx, { ...event, data: shaped.data })
   }
-  return { ...event, data: await external(ctx, event) }
+  return extended(ctx, { ...event, data: await external(ctx, event) })
 }
 
 /** Whether `value` is a schema (`safeParse`), for the manifest part's checks. */

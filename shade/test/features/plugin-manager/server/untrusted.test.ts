@@ -35,6 +35,9 @@ import {
 import { generatePluginKeys, signPluginFile } from '../../../../features/plugin-manager/server/signatures.ts'
 import { getUntrustedPluginPage, listUntrustedPluginPages, saveUntrustedPluginPage } from '../../../../features/plugin-manager/server/plugin-pages.ts'
 import { log } from '../../../../kernel/log.ts'
+import { inTransaction } from '../../../../kernel/context.ts'
+import { mediaFilesDeleted } from '../../../../features/media/server/deleted-files.ts'
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 const builtIn = definePlugin({
@@ -66,7 +69,7 @@ const file = (changes: Record<string, unknown> = {}) => ({
   ...changes
 })
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, health: async () => ({ ok: true }) }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }
 
 describe('the plugin file', () => {
   it('accepts a complete file', () => {
@@ -84,6 +87,16 @@ describe('the plugin file', () => {
     expect(issues({ settings: { fields: [{ kind: 'image', name: 'logo', label: 'Logo' }], secrets: [] } }).length).toBeGreaterThan(0)
     expect(issues({ name: 'Weather App' })).toContain('Use lowercase letters, digits and dashes')
     expect(issues({ extra: true }).length).toBeGreaterThan(0)
+  })
+
+  it('hears events in on from format version 2, which leaves hooks behind (decision 0051)', () => {
+    const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
+    expect(issues({ formatVersion: 2, hooks: [], on: ['entries.entry.published'] })).toEqual([])
+    expect(issues({ on: ['entries.entry.published'] })).toContain('Hearing events in on needs formatVersion 2')
+    expect(issues({ formatVersion: 2, on: ['entries.entry.published'] })).toContain('A version 2 package hears events in on, not hooks')
+    expect(issues({ formatVersion: 2, hooks: [], on: ['weather.forecast.changed'] })).toContain('weather.forecast.changed is an event of the plugin itself')
+    expect(issues({ formatVersion: 2, hooks: [], on: ['published'] }).length).toBeGreaterThan(0)
+    expect(issues({ formatVersion: 3, hooks: [] }).length).toBeGreaterThan(0)
   })
 })
 
@@ -516,6 +529,46 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
         // Forms are public too (the site shows them); a collection SHADE doesn't know is not.
         { hook: 'onEntryPublish', payload: { collection: 'forms', id: 'e1' } }
       ])
+    } finally {
+      clearCollections()
+      registerCollections(before)
+    }
+  })
+
+  it('hears the events of its on list in their ids view, posted to its sandbox, with the subscribe capability (decision 0051)', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    const v2 = (on: string[]) => file({ formatVersion: 2, hooks: [], on, capabilities: declared({ subscribe: {} }) })
+    // Each event a line of the consent; an event heard immediately only is refused, as is hearing without the capability.
+    const consent = await checkSandboxPackage(as(), v2(['media.file.deleted', 'entries.entry.published']))
+    expect(consent.on).toEqual(['media.file.deleted', 'entries.entry.published'])
+    expect(consent.consent.capabilities.find(item => item.name === 'subscribe')?.lines).toEqual(expect.arrayContaining(['hears media.file.deleted', 'hears entries.entry.published']))
+    await expect(checkSandboxPackage(as(), v2(['errors.error.reported']))).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(checkSandboxPackage(as(), file({ formatVersion: 2, hooks: [], on: ['media.file.deleted'] }))).rejects.toMatchObject({ code: 'VALIDATION' })
+
+    await installSandboxPackage(as(), { file: v2(['media.file.deleted', 'entries.entry.published']), confirm: 'weather' })
+    const heard: { name: string, payload: unknown }[] = []
+    const sandbox = { ...noSandbox, event: async (_plugin: string, name: string, payload: unknown) => void heard.push({ name, payload }) }
+    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, sandbox)))
+    await refreshPluginSwitch(test.db)
+    await switchOn()
+    await test.db.delete(tables.queueOutbox)
+    // A deleted file's event, from a context whose files say the file's address.
+    const withFiles = Object.create(as(), { files: { value: { url: (key: string) => `/uploads/${key}` } } }) as ServiceContext
+    await inTransaction(withFiles, tx => mediaFilesDeleted(tx, ['photos/beach.jpg']))
+    for (let round = 0; round < 4 && (await runQueuedJobs(as())).length; round++);
+    // Its ids view: which event, about what, when and who caused it; never its data (the file's address).
+    expect(heard).toEqual([{ name: 'media.file.deleted', payload: expect.objectContaining({ name: 'media.file.deleted', data: null, subject: expect.objectContaining({ id: expect.any(String) }) }) }])
+
+    // An entry's events only for a collection with a public API, as its hooks.
+    const before = listCollections()
+    registerCollections([probePosts])
+    try {
+      heard.length = 0
+      const plugin = installedPlugins().find(candidate => candidate.name === 'weather')!
+      const on = plugin.on!['entries.entry.published'] as (ctx: ServiceContext, event: unknown) => Promise<void>
+      await on(as(), { name: 'entries.entry.published', subject: { type: probePosts.slug, id: 'e1' }, data: null })
+      await on(as(), { name: 'entries.entry.published', subject: { type: 'not-public', id: 'e2' }, data: null })
+      expect(heard.map(event => (event.payload as { subject: { id: string } }).subject.id)).toEqual(['e1'])
     } finally {
       clearCollections()
       registerCollections(before)

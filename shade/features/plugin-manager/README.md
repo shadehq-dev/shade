@@ -469,7 +469,8 @@ developer docs.
 - **Shared**: `shade/features/plugin-manager/shared/untrusted.ts`:
   - `SandboxPackageFile`, the sandbox package's schema with every rule above, and its parts (`SandboxRoute`,
     `SandboxBlock`, `SandboxAdminPage`, `SandboxSettingField`);
-  - the hook list (`SANDBOX_HOOKS`) and the sandbox's names for what a declaration gives beyond kv
+  - the hook list (`SANDBOX_HOOKS`, format version 1), `SANDBOX_FORMAT_VERSION` (2: `on`, the catalog events it
+    hears, at most `MAX_SANDBOX_EVENTS`, instead of `hooks`) and the sandbox's names for what a declaration gives beyond kv
     (`SANDBOX_CAPABILITIES`, `SandboxCapability`: `content:read`, `email:send`, `kv`, `network:request`, as the
     consent, the Plugins screen and the audit list them); its declaration is read by `server/sandbox-capabilities.ts` (`sandboxCapabilitiesOf`);
   - `PluginConsent`, `UntrustedPluginInfo` (`PluginInfo.untrusted`), `UntrustedPluginSettings` (`allowUntrusted`), and
@@ -504,7 +505,7 @@ developer docs.
     a name taken by a server package, installed or waiting for approval though not running before a restart, is
     refused (under the `plugin-packages` and `plugins` locks, in that order), and so is the reverse: `summaryOf` and
     `submitForApproval` read `untrusted_plugins`, not the process's catalog;
-  - catalog and sandbox wiring: `untrustedPluginOf`, which turns a stored plugin into a catalog entry whose routes and hooks go to the sandbox;
+  - catalog and sandbox wiring: `untrustedPluginOf`, which turns a stored plugin into a catalog entry whose routes and hooks go to the sandbox, and whose `on` events (each subscribed in its ids view, decision 0051) go to `SandboxCaller.event`, `POST /__shade/events/<name>`, an entry's only for a collection with a public API;
   - the bridge: `sandboxCall` (first: installed, else NOT_FOUND, and on in Postgres, else FORBIDDEN counted as
     `plugin.off`, so a plugin switched off is unreachable before its sandbox stops it; `kv.get|set|delete|list|increment` through `pluginKv` as the plugin itself, its refusals counted for the plugin; `settings.get`, `content.*`, `email.admins`, `live.send`, `notify.admins`, `notify.cancel`; each call starts with a capability check, `needCapability` or kv's own: the capability declared, allowed and, when optional, switched on, else FORBIDDEN, counted for the plugin; content read as the `ai` role) and `allowedHostsOf` (the `network` capability's hosts while it is active and the plugin is on).
 - **Catalog**: `setUntrustedPlugins` in `shade/kernel/plugins/loader.ts` adds untrusted plugins to the catalog, the
@@ -578,6 +579,7 @@ developer docs.
   - the name of a server package installed or waiting for approval refused;
   - no bridge call answered while it is off;
   - hooks only about public content, with ids;
+  - `on` from format version 2: its consent lines, an immediate-only event refused, its events in the ids view;
   - `stopUntrustedPlugin`: switched off with the reason and `plugins.limit`, cleared by switching it on;
   - a signed sandbox package installed while untrusted plugins are off, a changed file refused, an unknown key counting as unsigned,
     and an unsigned update warned about.

@@ -1,3 +1,4 @@
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Entry } from '../../../../features/entries/shared/entries.ts'
@@ -88,6 +89,10 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
   const admin = () => context()
+  /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
+  const settle = async (ctx: ServiceContext = admin()) => {
+    for (let round = 0; round < 6 && (await runQueuedJobs(ctx)).length; round++);
+  }
 
   async function expectCode(promise: Promise<unknown>, code: ErrorCode): Promise<{ message: string, issues?: { path: string, message: string }[] }> {
     const error = await promise.then(() => null, (e: unknown) => e)
@@ -129,8 +134,11 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(issues.issues?.map(issue => issue.path).sort()).toEqual(['data.slug', 'data.title'])
 
     const complete = await save(draft, { title: 'About', slug: 'about', content: tree(heading('h1', 'Hello')) })
+    await settle()
+    rebuilds.length = 0
     const published = await publishEntry(admin(), PAGES, complete.id, {})
     expect(published.meta).toMatchObject({ status: 'published', publishedVersionId: complete.meta.latestVersionId, hasUnpublishedChanges: false })
+    await settle()
     expect(rebuilds).toEqual(['publish page "About"'])
     expect(await eventNames()).toContain('entries.entry.published')
   })
@@ -208,6 +216,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
     await unpublishEntry(admin(), PAGES, page.id)
     await unpublishEntry(admin(), PAGES, page.id)
+    await settle()
     expect(rebuilds.filter(reason => reason.startsWith('unpublish'))).toHaveLength(1)
     await expectCode(getPublicEntry(admin(), PAGES, page.id), 'NOT_FOUND')
   })

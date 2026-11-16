@@ -297,8 +297,10 @@ describe('data declarations (decision 0018)', () => {
     expect(capabilityDeclarationProblems({ kv: {} })).toEqual(['capabilities.kv.data: Invalid input: expected object, received undefined'])
     expect(capabilityDeclarationProblems({ files: { maxBytes: 1024 } })[0]).toMatch(/^capabilities\.files\.data/)
     expect(capabilityDeclarationProblems({ queue: { queues: {} } })[0]).toMatch(/^capabilities\.queue\.data/)
-    // Webhooks keep nothing of the plugin's own (core's delivery log has its own retention); they list their events.
-    expect(capabilityDeclarationProblems({ webhooks: { events: {} } })[0]).toMatch(/^capabilities\.webhooks\.events/)
+    // Webhooks keep nothing of the plugin's own (core's delivery log has its own retention); their events are the
+    // plugin's `emits`, so a list of its own may be left out or empty (decision 0051).
+    expect(capabilityDeclarationProblems({ webhooks: {} })).toEqual([])
+    expect(capabilityDeclarationProblems({ webhooks: { events: {} } })).toEqual([])
     expect(capabilityDeclarationProblems({ webhooks: { events: { 'Order Paid': 'x' } } })[0]).toMatch(/^capabilities\.webhooks\.events/)
     expect(capabilityDeclarationProblems({ webhooks: { events: { 'order.paid': 'An order was paid' } } })).toEqual([])
     // Data about a person needs a retention kind, and that kind must be the plugin's own.

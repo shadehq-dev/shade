@@ -5,7 +5,8 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks, type HookRunner } from '../../../../kernel/hooks.ts'
+import { noopHooks } from '../../../../kernel/hooks.ts'
+import { subscribe } from '../../../../features/events/server/index.ts'
 import { listActions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
@@ -15,11 +16,17 @@ import { countPermissionRefusal, listErrors, PLUGIN_PART_GROUPS_PER_HOUR, record
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
+// What `onErrorReported` hears (decision 0051): the immediate event written with each record.
+let heard: { occurrence: string, count: number }[] = []
+subscribe('errors.error.reported', 'test.errors-heard', (_ctx, event) => {
+  const { group, occurrence } = event.data as { group: { count: number }, occurrence: string }
+  heard.push({ occurrence, count: group.count })
+}, { delivery: 'immediate', repair: 'a test: nothing to repair' })
+
 const HOUR = 60 * 60 * 1000
 
 describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
   let test: TestDatabase
-  let heard: { occurrence: string, count: number }[]
   beforeEach(async () => {
     test = await createTestDatabase()
     heard = []
@@ -28,14 +35,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     await test.drop()
   })
 
-  const hooks: HookRunner = {
-    run: async (_ctx, name, payload) => {
-      if (name === 'onErrorReported') {
-        const { group, occurrence } = payload as { group: { count: number }, occurrence: string }
-        heard.push({ occurrence, count: group.count })
-      }
-    }
-  }
   const context = (actor: Actor | null = null): ServiceContext => ({
     db: test.db,
     log,
@@ -44,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     via: 'admin',
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks
+    hooks: noopHooks
   })
   const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
   const editor: Actor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' }

@@ -41,8 +41,9 @@ What changed against the old records:
 **Caches in front of frontends (point 11).** When a frontend sits behind a CDN or a reverse proxy, a published change
 can stay hidden until the cached copy expires. What exists:
 - **One rebuild per burst.** Every change visitors see calls `ctx.rebuild.request(reason)`: publish, unpublish and
-  delete of a collection with a public API, a save in one without drafts, media used on a published page, the site
-  settings, a plugin switched on or off (`shade/features/entries/server/collections.ts`, `media/server/media.ts`,
+  delete of a collection with a public API, a save in one without drafts (from the entries' events on the worker,
+  `publishing/server/rebuild-events.ts`, and a publish with addresses only after its path moves, decision 0051), media
+  used on a published page, the site settings, a plugin switched on or off (`media/server/media.ts`,
   `settings/server/settings.ts`, `plugin-manager/server/plugins.ts`). Scheduled publishes and releases run the same
   publish services; a release defers the requests until its transaction commits (`publishing/server/deferred.ts`).
   The website plugin asks with `requestRebuild` for the theme, its parts and redirects. The trigger
@@ -526,7 +527,7 @@ deleted image or erased page left on a CDN for as long as it keeps it.
         signing secret and shows it once, as the Webhooks screen does, so the webhook target has no token field.
       - **What a target is in front of** (`fronts`): `site`, `frontend` (with its frontend; removed with it), `api` or
         `media` (the files' public address). A media target purges a deleted file's address when media deletes a stored
-        file (`onMediaFilesDeleted`, media's front door): forever from the trash, by retention through the orphans job,
+        file (the event `media.file.deleted`, decision 0051): forever from the trash, by retention through the orphans job,
         or replaced. Clear cache now purges a media target's whole host.
       - **The site's moment**: the website plugin's report route calls `purgeSiteCaches(ctx)` (plugin SDK, server
         entry; it needs `build.report`) after a `succeeded` report. Core's frontends report at
@@ -730,3 +731,6 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
 - 16 November 2026: a frontend's *Preview address* (Settings, Other frontends) for core's previews of entries and
   releases, on the same `/preview?token=…` contract (`readContentPreview` in `@shadestack/client/preview`; point 3;
   [0013](0013-website-editing-is-an-official-plugin.md) point 14, C14).
+- 16 November 2026: the purge and the entries' rebuilds hear events of the event bus (`publishing.build.succeeded`,
+  `media.file.deleted`, the entries' events); a publish's build waits for its path moves (point 11;
+  [0051](0051-one-event-bus.md), P2b part 4).

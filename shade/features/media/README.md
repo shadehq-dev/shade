@@ -66,6 +66,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
   `media.purge`. **Hook**
   `onMediaUpload` hears `media.file.uploaded`, written with the upload (decision 0051: a plugin's durable subscription,
   as the plugin; its full view reads the item, `media: null` once it is gone). Updates may call `ctx.rebuild.request`.
+- **Deleted files** (`server/deleted-files.ts`): `mediaFilesDeleted(ctx, keys)` writes `media.file.deleted` (data and
+  external view `{ url }`) for each stored file deleted, never throwing; the purge hears it (decision 0051).
 - **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.
 - **Site build**: `packages/astro/src/integrations/static-media.ts`, registered by `shade()` from `@shadestack/astro/integration` in `site/astro.config.mjs`.
 - Usage limits (decision 0002 point 17, `../limits/README.md`): `server/limit-counts.ts` counts originals and variants toward storage; an upload, a replacement or a crop past it is refused (a replacement only for what it grows by), and the team's uploads also at the database limit (`assertTeamRoom`).

@@ -58,12 +58,12 @@ function loadFailure(message: string): Error {
 export async function loadInstalledAndDevPlugins(
   config: Config,
   db: Database,
-  reportError: (report: ErrorReport, options: { hooks: false }) => Promise<void>
+  reportError: (report: ErrorReport) => Promise<void>
 ): Promise<{ list: ShadePlugin[], dirs: Record<string, string>, atStart: PluginsAtStart }> {
   /** A plugin or package left out: said in the log, and recorded in the error log. */
   const leaveOut = async (name: string, warning: string, message: string) => {
     log.warn(warning)
-    await reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(message) }, { hooks: false })
+    await reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(message) })
   }
   const { packages, skipped, trust } = await pluginPackagesForStart(db, config.trustedPluginKeys, { approvalsOn: config.pluginApprovals })
   for (const { name, detail } of skipped) await leaveOut(name, `not loading the ${name} package: ${detail}`, `The ${name} package was not loaded: ${detail}`)

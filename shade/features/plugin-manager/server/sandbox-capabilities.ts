@@ -16,12 +16,17 @@ import type { SandboxPackageFile } from '../shared/untrusted.ts'
  */
 
 /** What a sandbox package carries that its capabilities are read from: the stored manifest is the file without its code. */
-export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'routes' | 'adminPages'>
+export type SandboxManifest = Pick<SandboxPackageFile, 'name' | 'version' | 'description' | 'capabilities' | 'routes' | 'adminPages'> & Partial<Pick<SandboxPackageFile, 'on'>>
 
-/** The manifest as a plugin, as far as lines go: its routes, with their cache (part of their `http` lines). */
+/**
+ * The manifest as a plugin, as far as lines go: its routes, with their cache (part of their `http` lines), and the
+ * events it hears (the `subscribe` lines, "hears <event>").
+ */
 function linePlugin(manifest: SandboxManifest): ShadePlugin {
   const handler: PluginRoute['handler'] = async () => null
+  const on = manifest.on ?? []
   return {
+    ...(on.length ? { on: Object.fromEntries(on.map(event => [event, async () => {}])) } : {}),
     name: manifest.name,
     version: manifest.version,
     description: manifest.description,

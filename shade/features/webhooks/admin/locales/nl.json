@@ -37,7 +37,9 @@
       "urlHelp": "Begint met https://. Adressen binnen het eigen netwerk van deze server worden geweigerd.",
       "description": "Omschrijving",
       "events": "Gebeurtenissen",
-      "enabled": "Gebeurtenissen naar dit adres sturen"
+      "enabled": "Gebeurtenissen naar dit adres sturen",
+      "sendDrafts": "Ook concepten versturen",
+      "sendDraftsHelp": "Laat dit adres ook items ontvangen die zijn opgeslagen voordat ze gepubliceerd zijn."
     },
     "status": {
       "queued": "wacht op verzending",
@@ -65,7 +67,10 @@
       "noPluginSends": "Geen plugin die aan staat stuurt deze gebeurtenissen",
       "notInCapability": "Niet in de webhooks-mogelijkheid van de plugin",
       "addressNotFound": "Webhookadres niet gevonden",
-      "pluginsOwn": "Webhookgebeurtenissen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf"
-    }
+      "pluginsOwn": "Webhookgebeurtenissen horen bij een plugin: gebruik de context die SHADE de code van de plugin gaf",
+      "draftsNotAsked": "Deze gebeurtenissen versturen concepten: vink eerst Ook concepten versturen aan"
+    },
+    "draftsWarning": "Concepten zijn nog niet openbaar: verstuur ze alleen naar een adres dat je onaf werk toevertrouwt.",
+    "personal": "Het verstuurt persoonsgegevens."
   }
 }

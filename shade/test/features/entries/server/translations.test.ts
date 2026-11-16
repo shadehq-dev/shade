@@ -1,3 +1,4 @@
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -75,15 +76,23 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     expect(generic.data).toMatchObject({ title: 'About' })
   })
 
+  /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
+  const settle = async (ctx: ServiceContext = admin()) => {
+    for (let round = 0; round < 6 && (await runQueuedJobs(ctx)).length; round++);
+  }
+
   it('asks for a rebuild when a language of a live collection with a public API is saved (codebase review F4)', async () => {
     const rebuilds: string[] = []
     const ctx = Object.create(admin(), { rebuild: { value: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} } } }) as ServiceContext
     const note = await createEntry(ctx, NOTES, { data: { title: 'Open dag' } })
+    await settle(ctx)
     rebuilds.length = 0
     await saveEntry(ctx, NOTES, note.id, { data: { title: 'Open day' }, baseVersionId: null, locale: 'en' })
+    await settle(ctx)
     expect(rebuilds).toEqual(['update note "Open day"'])
     // Unchanged: nothing to rebuild.
     await saveEntry(ctx, NOTES, note.id, { data: { title: 'Open day' }, baseVersionId: null, locale: 'en' })
+    await settle(ctx)
     expect(rebuilds).toHaveLength(1)
   })
 

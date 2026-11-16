@@ -57,6 +57,8 @@ part and hook by the web need it serves, the safety core adds and its planned us
 8. (to be built) **Moving a part out needs its extension point first.** A part leaves core only once the platform offers what its plugin needs
    (editor slots, entry-list columns and filters, a save hook with the previous data, `publishMany` in one transaction,
    events for a finished build and a deleted media file), each built as a general extension point in its own change.
+   The events are built ([0051](0051-one-event-bus.md), 16 November 2026): `publishing.build.succeeded` and
+   `media.file.deleted`, which the purge hears and plugins may too.
 9. **The primitives, decided (Dimitri, 15 November 2026).**
    1. (built 15 November 2026, batch A1) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
       sockets, kept apart on the consent screen. Stored names keep the old one or get an alias (the feature switch
@@ -171,3 +173,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
   packages (`PluginInstallModal`, `InstallConsent`), confirmed by typing the plugin's name where it becomes trusted and
   with a checkbox for a sandbox package (Dimitri); 0008 point 2 amended. That ends the B batches.
 - 16 November 2026: the host is `shade-programs` (was `shade-services`) in point 4.4 (Dimitri).
+- 16 November 2026: the build and media events of point 8 (D5) are built as catalog events of the event bus
+  ([0051](0051-one-event-bus.md), P2b part 4).

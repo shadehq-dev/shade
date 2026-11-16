@@ -1,3 +1,4 @@
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -68,6 +69,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
   const admin = () => context()
+  /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
+  const settle = async (ctx: ServiceContext = admin()) => {
+    for (let round = 0; round < 6 && (await runQueuedJobs(ctx)).length; round++);
+  }
 
   async function expectCode(promise: Promise<unknown>, code: ErrorCode): Promise<{ message: string, key?: string, issues?: { path: string, message: string }[] }> {
     const error = await promise.then(() => null, (e: unknown) => e)
@@ -87,9 +92,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
     await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, title: 'Over ons!' }, baseVersionId: page.meta.latestVersionId })
     await publishEntry(admin(), PAGES, page.id, {})
     const versions = (await listEntryVersions(admin(), PAGES, page.id, {})).total
+    await settle()
     rebuilds.length = 0
 
     await deleteEntry(admin(), PAGES, page.id)
+    await settle()
     expect(rebuilds).toEqual(['delete page "Over ons!"'])
     expect(deleted).toEqual([page.id])
     expect(await eventNames()).toContain('entries.entry.deleted')
@@ -156,11 +163,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
 
   it('brings an entry without drafts back live, with a rebuild', async () => {
     const note = await createEntry(admin(), NOTES, { data: { title: 'Notitie' } })
+    await settle()
     rebuilds.length = 0
     await deleteEntry(admin(), NOTES, note.id)
+    await settle()
     expect((await listPublicEntries(admin(), NOTES, {})).total).toBe(0)
     await restoreEntry(admin(), NOTES, note.id)
     expect((await listPublicEntries(admin(), NOTES, {})).items.map(item => item.id)).toEqual([note.id])
+    await settle()
     expect(rebuilds).toEqual(['delete note "Notitie"', 'restore note "Notitie"'])
   })
 

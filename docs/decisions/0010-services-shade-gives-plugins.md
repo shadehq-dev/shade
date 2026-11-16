@@ -321,10 +321,15 @@ them services), and a plugin calls one small interface.
     - Each request is signed with the Standard Webhooks spec (`webhook-id`, `webhook-timestamp`, `webhook-signature`:
       HMAC-SHA256 with a secret per address, `whsec_…`, sealed with the vault and shown once), so the receiver can
       check it came from this instance.
-    - Admins set up where events go on one Webhooks screen (`plugins.manage`): an address, its events from every
-      plugin that is on, and its delivery log with Send again. A plugin's `webhooks` capability lists the events it
-      sends, each with what it means (no hosts: the addresses are the admins').
-    - `sendWebhookEvent` sends one in the transaction of the change it is about, as a job of core's queue (point 19).
+    - Admins set up where events go on one Webhooks screen (`plugins.manage`): an address, its events from core and
+      from every plugin that is on, and its delivery log with Send again. Every catalog event with an external view goes
+      ([0051](0051-one-event-bus.md)): core's (`entries.entry.published`, `media.file.uploaded`…) and a plugin's while it
+      declares the `webhooks` capability (its events in `emits`, or, until 0.1.0, listed in the capability with what
+      they mean). An entry's saved drafts (`entries.entry.saved`) go only to an address where an admin ticked "Also send
+      drafts", with a warning; an event whose view holds personal data says so beside it.
+    - The webhooks are a durable subscriber of those events: an event is written with its change, and on the worker
+      each address that takes it gets one delivery and a job of core's queue (point 19). `sendWebhookEvent` is
+      deprecated for `emit`.
       Six tries, about 1, 2, 4, 8 and 16 minutes apart, through `postWebhook` (https, public addresses only, no
       redirects, the address checked again at each try); a plugin's failed events count on its health card.
     - The delivery log is in Postgres and keeps 30 days by default (retention `webhook-deliveries`), found and erased
@@ -935,3 +940,5 @@ them services), and a plugin calls one small interface.
   `events` leaves the manifest: `emits` declares a plugin's events, `on` hears them ([0051](0051-one-event-bus.md), P2b).
 - 16 November 2026: `on` takes core's events too and is delivered through the event bus, as the listener; `PluginEvent`
   and the queue `events.deliver` are gone (point 27; [0051](0051-one-event-bus.md), P2b part 3).
+- 16 November 2026: webhooks are an adapter of the event bus: core's events with an external view can be sent, drafts
+  only where asked, and `sendWebhookEvent` is deprecated for `emit` (point 20; [0051](0051-one-event-bus.md), P2b part 4).

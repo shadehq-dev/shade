@@ -24,7 +24,7 @@ import { altTextIssues } from './alt-text.ts'
 import { collectReferences, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
-import { rebuildReason, userIdOf } from './announce.ts'
+import { userIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, stable, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
 import { listVersions, readVersion, readVersionIn } from './versions.ts'
@@ -56,8 +56,8 @@ export { deleteEntry } from './trash.ts'
  *   into nested `data` (`entries/mapping.ts`, shared by every function).
  * - Writes run in one transaction: row, child tables (delete + insert in position order), join tables,
  *   snapshot, audit (`collections.<slug>.<verb>`, entry id, version id), and the event `entries.entry.<verb>`
- *   (decision 0051: subscribers and plugins' hooks hear it). After commit: `ctx.rebuild.request(...)` when published
- *   content changed.
+ *   (decision 0051: subscribers and plugins' hooks hear it; publishing asks for the rebuild when published content
+ *   changed, on the worker).
  * - Relation targets, media and linked pages must exist (VALIDATION listing the bad `data.<path>`s); the
  *   database's `restrict` foreign keys are the backstop, never the user-facing error.
  */
@@ -419,10 +419,9 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
       meta: { versionId }
     })
     const created = (await readEntry(tx, model, key))!
-    await emitEntryEvent(withDb(ctx, tx), 'saved', model, created, created.meta.latestVersionId)
+    await emitEntryEvent(withDb(ctx, tx), 'saved', model, created, created.meta.latestVersionId, 'create')
     return created
   })
-  if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
   return shown(guard, entry)
 }
 
@@ -508,11 +507,10 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
       changed = true
     }
     const read = await withOutdated(tx, model, key, (await readEntry(tx, model, key, locale))!, guard)
-    if (changed) await emitEntryEvent(withDb(ctx, tx), 'saved', model, withLanguageMeta(read), read.meta.latestVersionId)
+    if (changed) await emitEntryEvent(withDb(ctx, tx), 'saved', model, withLanguageMeta(read), read.meta.latestVersionId, 'update')
     return read
   })
   // Without drafts the translation is public at once, as a save is.
-  if (changed && !model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
   return withLanguageMeta(shown(guard, entry))
 }
 
@@ -531,7 +529,6 @@ async function saveData(
   /** Restores: every language's text of the restored snapshot. */
   translations?: Translations
 ): Promise<Entry> {
-  let changed = false
   const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const row = await lockRow(tx, model, key)
     if (!row && !model.singleton) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
@@ -555,7 +552,6 @@ async function saveData(
     const { versionId, ids } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
     // A changed default-language text leaves its translations out of date; a restored translation is as restored.
     if (before) await trackOutdated(tx, model, key, { data: before, translations: currentText }, { data, translations: translations ?? currentText }, ids)
-    changed = true
     await recordAudit(tx, ctx, {
       action: `collections.${model.slug}.${verb}`,
       targetType: model.slug,
@@ -564,12 +560,9 @@ async function saveData(
       meta: { versionId, ...auditMeta }
     })
     const saved = (await readEntry(tx, model, key))!
-    await emitEntryEvent(withDb(ctx, tx), 'saved', model, saved, saved.meta.latestVersionId)
+    await emitEntryEvent(withDb(ctx, tx), 'saved', model, saved, saved.meta.latestVersionId, verb)
     return saved
   })
-  if (changed) {
-    if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
-  }
   return entry
 }
 
@@ -681,7 +674,6 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     await emitEntryEvent(withDb(ctx, tx), 'published', model, published, versionId)
     return published
   })
-  if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), ctx.actor?.id)
   return shown(fieldGuardOf(ctx, model), entry)
 }
 
@@ -721,9 +713,6 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise
     }
     return current
   })
-  if (changed) {
-    if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'unpublish', titleOf(model, entry.data)), ctx.actor?.id)
-  }
   return shown(fieldGuardOf(ctx, model), entry)
 }
 

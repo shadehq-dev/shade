@@ -6,7 +6,7 @@ import { BaseUpdatedAt } from '../../../kernel/common.ts'
  * Webhooks screen, the events the plugins that are on can send there, and each address's delivery log. Browser-safe.
  */
 
-/** A full event name, `<plugin>.<event>`, such as `commerce.order.paid`. */
+/** A full event name, such as `commerce.order.paid` or `entries.entry.published`. */
 export const WebhookEventKey = z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/).max(100)
 
 /** A new address, or a change to one. */
@@ -14,19 +14,26 @@ export const WebhookEndpointInput = z.strictObject({
   url: z.string().trim().url().max(2000).refine(url => url.startsWith('https://'), 'The address must start with https://'),
   events: z.array(WebhookEventKey).min(1).max(100),
   description: z.string().trim().max(200).optional(),
-  enabled: z.boolean().optional()
+  enabled: z.boolean().optional(),
+  /** It may take the events sent only when asked: an entry's saved drafts (decision 0051). */
+  sendDrafts: z.boolean().optional()
 })
 
 /** A change to an address, with its `updatedAt` as the form loaded it: a change on a form someone else saved since is refused. */
 export const UpdateWebhookEndpointInput = WebhookEndpointInput.extend({ baseUpdatedAt: BaseUpdatedAt })
 
-/** An event a plugin that is on can send. */
+/** An event an address can take: a core feature's, or one of a plugin that is on (decision 0051). */
 export interface WebhookEvent {
-  /** `<plugin>.<event>`. */
+  /** Its full name. */
   key: string
+  /** Its source: the plugin, or the core feature (`entries`). */
   plugin: string
-  /** What it means, in the plugin's words (English). */
+  /** What it means, in its source's words (English). */
   description: string
+  /** Sent only to an address that takes drafts (`sendDrafts`): an entry's saves before they are published. */
+  drafts?: true
+  /** What it sends holds personal data. */
+  personal?: true
 }
 
 /** An address events go to. Its secret is shown once, when it is made (`WebhookEndpointCreated`). */
@@ -36,6 +43,8 @@ export interface WebhookEndpoint {
   events: string[]
   description: string | null
   enabled: boolean
+  /** Whether it takes the events sent only when asked: an entry's saved drafts. */
+  sendDrafts: boolean
   createdAt: string
   /** When it was last changed: a change sends it back as `baseUpdatedAt`. */
   updatedAt: string

@@ -1,10 +1,11 @@
 # 0051 — One event bus: events written in the transaction, two kinds of delivery, everything else an adapter
 
 **Status: Accepted** (15 November 2026). Being built, batch P2b (shade-workspace: plans/core-boundary-batches-2026-11-15.md),
-in four parts: points 1 to 5 and 8 are built (part 1, 16 November 2026: the event, the catalog, `emitEvent` in the
-transaction, the entries' events; part 2: durable and immediate delivery, core's listeners on the bus, waiting while a
-plugin is off, the emit caps; part 3: plugins' `on` and the hooks as subscriptions); the adapters (point 6, part 4) are
-to be built. Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
+in four parts, all built on 16 November 2026: the event, the catalog, `emitEvent` in the transaction, the entries'
+events (part 1); durable and immediate delivery, core's listeners on the bus, waiting while a plugin is off, the emit
+caps (part 2); plugins' `on` and the hooks as subscriptions (part 3); the adapters, and untrusted plugins' `on` list
+(part 4). Left: the forms and payments adapters of point 6 come with their plugins (E3, E2), and removing the hook
+runner (`ctx.hooks`, `HookRunner`, `test.hooks`), which nothing calls any more, in the change right after. Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
 [0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it
@@ -125,6 +126,8 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | An event leaks personal data to a webhook or the sandbox | Views per audience; `external` only with a declared shape and consent; `ids` for untrusted | `emit.test.ts`: "offers each audience its view: full as declared, ids without data, external in its public shape"; entries' `events.test.ts`: the external view without the fields' data (the consent per address: to be built) |
+| An untrusted plugin learning what it may not read through an event | Its `on` list gets the ids view only (no data), an entry's only for a collection with a public API; never an immediate-only event; each event a consent line | `shade/test/features/plugin-manager/server/untrusted.test.ts`: "hears the events of its on list in their ids view…" |
+| A build starts before the redirects of the publish it is for | The publish's rebuild is asked for after the path moves, and the trigger waits while their deliveries are under way | `rebuild-events.test.ts`: "builds a publish with addresses only once its moves' redirects are written" |
 | A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | `delivery.test.ts`: "delivers after a crash between the commit and the delivery: the job waits in the outbox, and runs once" |
 | A subscriber runs twice | Every subscriber is idempotent on the event `id`; the delivery record claims it | `delivery.test.ts`: the same test, the job given again runs no second time |
 | Events loop between plugins | `causedBy` depth limit of 8 | `emit.test.ts`: "refuses the ninth event of a chain, each emitted while handling the one before (a loop)" |
@@ -171,3 +174,14 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   `plugins.plugin.settings-changed`. `sendWebhookEvent` emits on the bus until `emit` replaces it. At most 50
   subscriptions a plugin. The website and analytics plugins list `rebuild.request` in `uses`; appointments' hook needed
   no grant. A plugin that was off hears, once on again, what it missed.
+- 16 November 2026: part 4 of P2b built, the adapters. Webhooks hear every event with an external view (one delivery
+  per address and event, only when an address takes it; drafts only where asked; an entry's address added by paths).
+  The rebuild trigger hears the entries on the worker; a publish of a collection with addresses is rebuilt after its
+  path moves, and the trigger waits for their deliveries (Dimitri's note, 16 November). D5's `publishing.build.succeeded`
+  and `media.file.deleted`, with the purge subscribed; `onMediaFilesDeleted` removed. `errors.error.reported`, immediate
+  only, which `onErrorReported` hears. Realtime: `realtime.events` maps events to topics. A plugin's events are found
+  and erased with a person they name. Untrusted plugins hear events too (Dimitri, 16 November 2026): a sandbox package
+  of format version 2 lists them in `on` (instead of `hooks`; version 1 packages are read until 0.1.0), with the
+  `subscribe` capability opened to them ("hears X" lines), and gets each in its ids view at
+  `POST /__shade/events/<name>` on the worker, an entry's only for a collection with a public API. `ctx.hooks`,
+  `HookRunner` and `test.hooks` are unused and go in the change right after this one.

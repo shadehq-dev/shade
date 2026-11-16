@@ -2,7 +2,8 @@ import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, like, lte
 import type * as z from 'zod'
 import type { Actor } from '../../../kernel/actor.ts'
 import type { Paginated } from '../../../kernel/common.ts'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { defineEvent, emitEvent, outsideEvents } from '../../events/server/index.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { notFound, parseInput, refusedAction, refusedPlugin } from '../../../kernel/errors.ts'
 import { assertCan, assertSignedIn } from '../../../kernel/permissions.ts'
@@ -91,19 +92,30 @@ function prepare(report: ErrorReport, now: Date) {
 
 /**
  * Stores one error: a new group, or one more of an existing group with its sample replaced by this one. A resolved
- * group opens again. Afterwards the `onErrorReported` hook hears it (not waited for). No permission check: core's
+ * group opens again. With it, the event `errors.error.reported` (decision 0051), heard immediately only: the plugins'
+ * `onErrorReported` hears it after the commit, never waited for. No permission check: core's
  * capture points call it, never a request. Not audited: the log is its own record. Never throws (an error log that
  * fails must not turn a failure into another one): what goes wrong is written to the console, and null comes back.
  * A permission refusal of a plugin acting as itself (its job or hook failed on it) is counted for that plugin too
  * (`countPluginRefusal`, decision 0008).
  */
+// An error was recorded (decision 0051 point 6): heard immediately only, so a subscriber that fails can't feed itself
+// through the error log. The group with its latest sample, already scrubbed; never sent to webhooks.
+defineEvent({
+  name: 'errors.error.reported',
+  source: 'errors',
+  description: 'An error was recorded in the error log',
+  immediateOnly: true
+})
+
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
   const refused = refusedPlugin(report.error)
   if (refused) await countPluginRefusal(ctx.db, refused, refusedAction(report.error) ?? '', now)
-  let recorded: { row: typeof errorLog.$inferSelect, occurrence: 'new' | 'reopened' | 'repeat' }
+  let recorded: { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }
   try {
     const { print, values } = prepare(report, now)
-    recorded = await ctx.db.transaction(async (tx) => {
+    recorded = await inTransaction(ctx, async (inTx) => {
+      const tx = inTx.db
       const [before] = await tx.select({ id: errorLog.id, resolvedAt: errorLog.resolvedAt }).from(errorLog).where(eq(errorLog.fingerprint, print)).for('update')
       const [row] = before
         ? await tx.update(errorLog)
@@ -116,17 +128,17 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
             .returning()
       await tx.insert(errorLogHours).values({ groupId: row!.id, hour: hourOf(now), count: 1 })
         .onConflictDoUpdate({ target: [errorLogHours.groupId, errorLogHours.hour], set: { count: sql`${errorLogHours.count} + 1` } })
-      return { row: row!, occurrence: !before ? 'new' as const : before.resolvedAt ? 'reopened' as const : 'repeat' as const }
+      const occurrence = !before ? 'new' as const : before.resolvedAt ? 'reopened' as const : 'repeat' as const
+      const group = toGroup(row!, (await dailyCounts(tx, [row!.id], now)).get(row!.id))
+      // A chain of its own: an error met deep in a chain of events is still recorded.
+      await outsideEvents(() => emitEvent(withDb(ctx, tx), 'errors.error.reported', { type: 'error', id: group.id }, { group, occurrence }))
+      return { group, occurrence }
     })
   } catch (error) {
     log.error('could not record an error', { error })
     return null
   }
-  const group = toGroup(recorded.row, (await dailyCounts(ctx.db, [recorded.row.id], now).catch(() => new Map<string, number[]>())).get(recorded.row.id))
-  // Not waited for: a slow forwarder must never hold up the answer to the request that failed.
-  void Promise.resolve()
-    .then(() => ctx.hooks.run(ctx, 'onErrorReported', { group, occurrence: recorded.occurrence }))
-    .catch(error => log.error('the onErrorReported hooks failed', { error }))
+  const { group } = recorded
   // Then out of the instance, if the operator or a forwarding plugin says so (decision 0019 point 11.5); never waited for.
   reportOutside(ctx, group, recorded.occurrence)
   return group

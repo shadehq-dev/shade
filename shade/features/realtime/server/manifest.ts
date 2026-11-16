@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { linesWith, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
+import { forgetEventTopics, subscribeEventTopics } from './event-topics.ts'
 import { realtimeProblems, socketLines } from './sockets.ts'
 
 // The realtime capability (decision 0049 point 9.1, was `live`): realtime registers the capability it gives (review
@@ -27,6 +28,9 @@ registerCapability<Record<string, never>>({
 registerManifestPart({
   key: 'realtime',
   validate: (plugin, problems) => realtimeProblems(plugin, problems),
+  // Its events as updates (decision 0051): immediate subscriptions, forgotten when the catalog loads again.
+  reset: forgetEventTopics,
+  register: subscribeEventTopics,
   capabilityLines: (plugin) => {
     const { realtime, users } = socketLines(plugin)
     return { ...(realtime.length ? { realtime } : {}), ...(users.length ? { users } : {}) }

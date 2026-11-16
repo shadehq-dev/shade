@@ -59,7 +59,7 @@ export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin
           reportRecovered(`untrusted:${row.name}`)
         } catch (error) {
           if (reportOnce(`untrusted:${row.name}`, `the untrusted ${row.name} plugin cannot be loaded`, error)) {
-            await runtime().reportError({ source: `plugin:${row.name}`, plugin: row.name, error }, { hooks: false })
+            await runtime().reportError({ source: `plugin:${row.name}`, plugin: row.name, error })
           }
         }
       }
@@ -78,7 +78,7 @@ export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin
       reportRecovered('sandbox')
     } catch (error) {
       step('the sync that failed (queue and starts)')
-      if (reportOnce('sandbox', 'untrusted plugins could not start', error)) await runtime().reportError({ source: 'sandbox', error }, { hooks: false })
+      if (reportOnce('sandbox', 'untrusted plugins could not start', error)) await runtime().reportError({ source: 'sandbox', error })
     }
     const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
     if (warning) log.warn(warning)

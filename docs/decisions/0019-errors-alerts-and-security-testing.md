@@ -116,7 +116,8 @@ and should not pause the shop because Mollie was down for three minutes.
      Better Auth endpoints pass on every error that isn't one of Better Auth's own refusals (`onAPIError`);
    - MCP tool calls: an error that isn't a `ShadeError` (`scope: 'mcp:<tool>'`); the model still reads only "Internal
      error";
-   - the hook runner (`source: 'hook'`); a failing `onErrorReported` handler is only logged, never reported to itself;
+   - the hook runner (`source: 'hook'`); a failing `onErrorReported` handler is only logged, never reported to itself
+     (an immediate subscriber of the event bus, [0051](0051-one-event-bus.md));
    - the schedule runner (`source: 'job'`, with the schedule's plugin), for core's schedules and the plugins';
    - the plugin loader: a package left out at start, an untrusted plugin that can't be loaded (`plugin:<name>`), and a
      catalog that doesn't load at all;
@@ -208,8 +209,10 @@ and should not pause the shop because Mollie was down for three minutes.
    their hourly counts, the refusals and the alerts; the failed-sign-in audit follows the audit log's period. The error
    log registers that it holds no personal data, with the reason; refusals and alerts about an account are security
    records, found by the account's id (`security_alerts.actor_ids`) ([0018](0018-privacy-and-the-european-market.md)). A
-   hook, **`onErrorReported`**, fires after an error is stored, unawaited, with the group and whether it is `new`,
-   `reopened` or a `repeat`; trusted plugins may listen, untrusted plugins never hear it. Errors leave the instance
+   hook, **`onErrorReported`**, hears the event `errors.error.reported`, written with the error, right after it is
+   stored and unawaited ([0051](0051-one-event-bus.md): immediate only, never durable, so a failing subscriber can't feed
+   itself), with the group and whether it is `new`, `reopened` or a `repeat`; trusted plugins may listen, untrusted
+   plugins never hear it. Errors leave the instance
    only where the operator says so, in two ways that work together (point 11.5): the official forwarding plugin
    `shade-plugin-error-forwarding` (`plugins/error-forwarding`), and core's own error-reporting port. An error goes
    once, and with the port's address set, never nowhere.
@@ -599,7 +602,7 @@ and should not pause the shop because Mollie was down for three minutes.
 | Password guessing or a surge of refusals going unseen | Failed sign-ins audited one by one; burst, rate-limit, refusal, token, plugin, admin and user-role rules | `shade/test/features/team/server/team.test.ts`: "audits every failed sign-in with the address tried and the IP hashed (decision 0019)"; `alerts.test.ts`: "raises the rules over audited events: rate limits, tokens, plugins, admins", "raises a surge of permission refusals and a new error group", "raises the admins rule for custom roles and for an admin made active again, not for an editor", "raises the user-roles rule for a role that can give others when …"; `shade/test/features/plugin-manager/server/approvals.test.ts`: "records the hash, the approver and the time, audits plugins.approve and raises the plugins alert", "leaves a revoked package out at the next start, with the reason" |
 | Anyone on the internet raising the accounts' alert through a plugin's public route | A plugin actor's refusals count per plugin, with its own rule | `apps/api/test/http/errors.test.ts`: "counts a refusal of a plugin acting as itself for the plugin, never for the accounts' alert (decision 0008)"; `alerts.test.ts`: "raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0008)", "counts a plugin's refusal reported from its job or hook for that plugin" |
 | A plugin's refused outgoing calls going unseen because its code catches the refusal | `pluginFetch` and the sandbox's egress count each refusal for the plugin where they refuse, as `capability.network` | `shade/test/features/plugin-manager/server/network.test.ts`: "refuses an undeclared host, http and another port, counted for the plugin"; `apps/api/test/sandbox/bridge.test.ts`: "refuses an undeclared host, http and other ports, counted for the plugin" |
-| The log as a way to slow or break the API | `recordError` never throws; `onError` and MCP never wait; a failing forwarder is never recorded again | `errors.test.ts`: "never throws, even when the database is gone"; `apps/api/test/http/errors.test.ts`: "answers a 500 and a refusal at once, without waiting for the error log"; `apps/api/test/bootstrap/capture.test.ts`: "records nothing for an onErrorReported handler that throws…"; `shade/test/features/errors/server/forwarding.test.ts` |
+| The log as a way to slow or break the API | `recordError` never throws; `onError` and MCP never wait; a failing forwarder is never recorded again | `errors.test.ts`: "never throws, even when the database is gone"; `apps/api/test/http/errors.test.ts`: "answers a 500 and a refusal at once, without waiting for the error log"; `shade/test/features/events/server/adapters.test.ts`: "records nothing for an onErrorReported handler that throws…"; `shade/test/features/errors/server/forwarding.test.ts` |
 | A crash leaving no trace | Unhandled rejections recorded, then exit 1 after at most a second | `capture.test.ts`: "records an unhandled rejection, then stops the process with exit code 1", "stops the process even when the error log does not answer, after a short wait" |
 | The privacy screen naming the wrong person | Alerts found by the account's id | `alerts.test.ts`: "finds the alerts about an editor by the account's id, never by a name other text contains" |
 | A new or changed route that forgets its permission check | Every route against every actor; a route without an expected answer fails; every exported service refuses nobody (and an editor whose role grants nothing) first | `apps/api/test/sweep/access.test.ts` (with `access-2.test.ts` to `access-4.test.ts`, through `access-sweep.ts`): "answers every route as the table says, for every actor", "lists every route of the OpenAPI document among the routes it checks (decision 0004)", "serves none of the admin role's routes on the public role (decision 0002)", "the worker container role serves only the health checks"; `shade/test/contract/service-access.test.ts`: "has a line in the table for every service, and none for a service that is gone" |
@@ -718,3 +721,5 @@ than an outside tester would. An audit export is a copy of personal data that re
   [0049](0049-what-belongs-in-core.md), batch S2).
 - 15 November 2026: the deployment template has a small profile beside it, held by the same template test and
   smoke test ([0002](0002-an-instance-anywhere-docker-runs.md) point 3; [0049](0049-what-belongs-in-core.md), batch Q3).
+- 16 November 2026: `onErrorReported` is the immediate event `errors.error.reported` of the event bus
+  ([0051](0051-one-event-bus.md), P2b part 4).

@@ -69,12 +69,12 @@ describe.skipIf(!TEST_DATABASE_URL)('entry events (decision 0051)', () => {
 
     const events = await stored()
     expect(events.map(event => [event.name, event.data])).toEqual([
-      ['entries.entry.saved', { collection: PAGES, versionId: page.meta.latestVersionId, status: 'draft', title: 'Over ons' }],
-      ['entries.entry.saved', { collection: PAGES, versionId: saved.meta.latestVersionId, status: 'draft', title: 'Over ons!' }],
+      ['entries.entry.saved', { collection: PAGES, versionId: page.meta.latestVersionId, status: 'draft', title: 'Over ons', change: 'create' }],
+      ['entries.entry.saved', { collection: PAGES, versionId: saved.meta.latestVersionId, status: 'draft', title: 'Over ons!', change: 'update' }],
       ['entries.entry.published', { collection: PAGES, versionId: published.meta.publishedVersionId, status: 'published', title: 'Over ons!' }],
       ['entries.entry.unpublished', { collection: PAGES, versionId: published.meta.publishedVersionId, status: 'draft', title: 'Over ons!' }],
       ['entries.entry.deleted', { collection: PAGES, versionId: saved.meta.latestVersionId, status: 'draft', title: 'Over ons!' }],
-      ['entries.entry.saved', { collection: PAGES, versionId: saved.meta.latestVersionId, status: 'draft', title: 'Over ons!' }]
+      ['entries.entry.saved', { collection: PAGES, versionId: saved.meta.latestVersionId, status: 'draft', title: 'Over ons!', change: 'restore' }]
     ])
     expect(events.every(event => event.source === 'entries' && event.subject.type === PAGES && event.subject.id === page.id)).toBe(true)
     expect(events[0]!.causedBy).toEqual({ kind: 'member', id: SYSTEM_ACTOR_ID })
@@ -98,8 +98,8 @@ describe.skipIf(!TEST_DATABASE_URL)('entry events (decision 0051)', () => {
     expect(((await eventInView(admin(), second!, 'full'))!.data as { entry: { data: { title: string } } }).entry.data.title).toBe('Korter')
     // Ids only: the subject, no data.
     expect((await eventInView(admin(), first!, 'ids'))!.data).toBeNull()
-    // External: what it is and its title, never its fields.
-    expect((await eventInView(admin(), first!, 'external'))!.data).toEqual({ collection: PAGES, versionId: page.meta.latestVersionId, status: 'draft', title: 'Lang' })
+    // External: what it is, its title and address (none for a draft never published), never its fields.
+    expect((await eventInView(admin(), first!, 'external'))!.data).toEqual({ collection: PAGES, versionId: page.meta.latestVersionId, status: 'draft', title: 'Lang', path: null })
   })
 
   it('names the language of a translation, and its full view reads the entry in it', async () => {
@@ -110,7 +110,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entry events (decision 0051)', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: tree() } })
     const en = await saveEntry(admin(), PAGES, page.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' })
     const translated = (await stored()).at(-1)!
-    expect(translated.data).toEqual({ collection: PAGES, versionId: en.meta.latestVersionId, locale: 'en', status: 'draft', title: 'About us' })
+    expect(translated.data).toEqual({ collection: PAGES, versionId: en.meta.latestVersionId, locale: 'en', status: 'draft', title: 'About us', change: 'update' })
     expect(((await eventInView(admin(), translated, 'full'))!.data as { entry: { data: { title: string } } }).entry.data.title).toBe('About us')
   })
 
@@ -120,6 +120,6 @@ describe.skipIf(!TEST_DATABASE_URL)('entry events (decision 0051)', () => {
     const deleted = (await stored()).find(event => event.name === 'entries.entry.deleted')!
     expect((await eventInView(admin(), deleted, 'full'))!.data).toMatchObject({ entry: { id: page.id, data: { title: 'Weg' } } })
     await purgeEntry(admin(), PAGES, page.id)
-    expect((await eventInView(admin(), deleted, 'full'))!.data).toEqual({ collection: PAGES, entry: null })
+    expect((await eventInView(admin(), deleted, 'full'))!.data).toMatchObject({ collection: PAGES, title: 'Weg', entry: null })
   })
 })

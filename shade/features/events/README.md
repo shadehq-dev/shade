@@ -52,7 +52,17 @@ trigger, errors) come in part 4.
   own actor (`asPlugin`), handed back to wait while it is off (`QueueHandBack`), skipped when an optional `subscribe`
   is off; immediate ones run as the plugin after the commit. At most `PLUGIN_SUBSCRIPTION_MAX` (50) a plugin; an
   event heard twice (in `on` and by a hook) is refused. Untrusted plugins' hooks are subscribed the same way each time
-  they are set (`onUntrustedPlugins`, kernel). `onErrorReported` is no alias yet: it stays on the kernel's hook runner.
+  they are set (`onUntrustedPlugins`, kernel). `onErrorReported` is an immediate alias of `errors.error.reported`;
+  plugins' immediate handlers are not waited for, and a failure is only logged.
+- Adapters (part 4): `subscribeAll(key, match, handle, { feature, view, wants })` hears every catalog event `match`
+  takes (never an immediate-only one), on one queue `events:<key>`, in the `view` asked for; `wants(db, name)` skips
+  writing a delivery nobody takes (the webhooks: no enabled address takes the event). `immediateOnly` events
+  (`errors.error.reported`) refuse durable subscribers, and `outsideEvents(work)` emits outside the current chain.
+  `extendExternalView(prefix, extend)` adds to the external view of the events under a prefix (paths adds an entry's
+  `path`). `deliveriesUnfinished(db, names)` says whether a delivery of those events is still under way (the rebuild
+  trigger waits on `paths.addresses.moved`).
+- `shade/features/events/server/kept-data.ts`: privacy finds and erases the events whose data names an address
+  (`events`, any event, a plugin's included).
 - `shade/features/events/server/chain.ts`: the chain of events (`runInEvent`, `handledEvent`, `EVENT_CHAIN_MAX`).
 - `shade/features/events/server/deliveries.ts`: `listFailedEventDeliveries(ctx, page)` (`errors.read`; 50 a page, the
   event while it is kept) and `resendFailedEventDelivery(ctx, id)` (`errors.manage`; CONFLICT `events.errors.notFailed`
@@ -79,4 +89,6 @@ trigger, errors) come in part 4.
   event from `sendWebhookEvent`; waiting while the plugin is off; untrusted plugins' hooks subscribed; refused
   declarations (own events, no capability, odd entries, no repair, heard twice, too many); delivered once.
 - `shade/test/features/entries/server/events.test.ts`: the entries' events.
+- `shade/test/features/events/server/adapters.test.ts`: realtime topics from events; `errors.error.reported` immediate
+  only and outside chains; a failing forwarder never reports itself; privacy finding and erasing events.
 - `shade/test/migrations/subscribe-migration.test.ts`: the capability `events` renamed `subscribe` (migration 0068).
