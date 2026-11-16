@@ -323,7 +323,7 @@ is preparation. Several instances stay one client's; one instance never holds se
     8 November, `shade-host` from 4 November): `shade-host` read as where SHADE is hosted, and `shade-sidecar` would be
     confused with point 9's side containers (since dropped). In running text, "the host". SHADE's side is built; the
     host is built too, and its first release waits for a rehearsal beside a test instance (shade-workspace
-    `plans/shade-services-rehearsal-2026-11-04.md`), with its `examples/echo-program` as the test program.
+    `plans/shade-programs-rehearsal-2026-11-04.md`), with its `examples/echo-program` as the test program.
     - **14.1 A separate, public repository** (Apache License 2.0, [0020](0020-releases-licence-and-names.md)), with its
       own image and releases. SHADE never needs it: an instance without it runs as before, and nothing in SHADE's core
       names it (point 2).
