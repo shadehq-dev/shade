@@ -10,9 +10,12 @@ import { consentBannerHtml, consentWords, CONSENT_ROOT_CLASS, startConsent, type
  * categories) and `<ConsentSettingsLink locale={locale} />` in the footer; import `@shadestack/client/consent.css` once.
  */
 
-/** The banner for these categories in the page's language; nothing without categories. */
-export function ConsentBanner({ categories, locale }: { categories: PublishedConsentCategory[], locale: string }): ReactNode {
-  const html = useMemo(() => consentBannerHtml(categories, locale), [categories, locale])
+/**
+ * The banner for these categories in the page's language; nothing without categories. Give it the site data's
+ * `consentConfiguration` and the user API's address, so a choice needing proof is sent as a receipt.
+ */
+export function ConsentBanner({ categories, locale, configuration, userApiUrl }: { categories: PublishedConsentCategory[], locale: string, configuration?: string | null, userApiUrl?: string }): ReactNode {
+  const html = useMemo(() => consentBannerHtml(categories, locale, { configuration, ...(userApiUrl ? { userApiUrl } : {}) }), [categories, locale, configuration, userApiUrl])
   useEffect(() => {
     startConsent()
   }, [])

@@ -10,11 +10,21 @@ import type { ConsentCategoryVersion } from './store.ts'
  * - Each category has its label and description, and below them (a disclosure) why it is asked, where it loads from,
  *   the cookies it sets and for how long, and the outside party's privacy statement.
  * - Nothing is ticked; the banner starts hidden and the runtime opens it while no choice holds.
+ * - Where a category needs proof (and the site gave its configuration and the user API's address), each choice is sent
+ *   as a receipt and the banner shows the choice's reference, the receipt id, for the visitor to ask about it.
  */
 
 /** What the runtime reads from the banner: each category's key, version, declared cookies and hosts (an embed's address is checked against them). */
 export interface ConsentBannerData {
   categories: (ConsentCategoryVersion & { cookies: DeclaredCookie[], hosts: string[] })[]
+  /** Where a choice's receipt goes and the configuration it answers, when a category needs proof; else null. */
+  receipts: { url: string, configuration: string } | null
+}
+
+/** What the banner needs for receipts: the site data's `consentConfiguration` and the user API's address. */
+export interface ConsentBannerOptions {
+  configuration?: string | null
+  userApiUrl?: string
 }
 
 const DUTCH = {
@@ -32,7 +42,8 @@ const DUTCH = {
   days: (days: number) => (days === 1 ? '1 dag' : `${days} dagen`),
   firstParty: 'van deze site',
   thirdParty: 'van een andere partij',
-  privacy: 'Privacyverklaring'
+  privacy: 'Privacyverklaring',
+  receipt: 'Kenmerk van je keuze'
 }
 
 const ENGLISH: typeof DUTCH = {
@@ -50,7 +61,8 @@ const ENGLISH: typeof DUTCH = {
   days: (days: number) => (days === 1 ? '1 day' : `${days} days`),
   firstParty: 'set by this site',
   thirdParty: 'set by another party',
-  privacy: 'Privacy statement'
+  privacy: 'Privacy statement',
+  receipt: 'Reference of your choice'
 }
 
 /** The banner's words in a page's language: Dutch on Dutch pages, English otherwise. */
@@ -60,8 +72,12 @@ export const consentWords = (locale: string): typeof DUTCH => (locale.toLowerCas
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** The data the runtime reads from the banner's `data-shade-consent-data` attribute. */
-export function consentBannerData(categories: readonly PublishedConsentCategory[]): ConsentBannerData {
-  return { categories: categories.map(category => ({ key: category.key, version: category.version, cookies: category.cookies.map(cookie => ({ name: cookie.name, firstParty: cookie.firstParty })), hosts: category.hosts })) }
+export function consentBannerData(categories: readonly PublishedConsentCategory[], options: ConsentBannerOptions = {}): ConsentBannerData {
+  const proof = categories.some(category => category.needsProof) && options.configuration && options.userApiUrl
+  return {
+    categories: categories.map(category => ({ key: category.key, version: category.version, cookies: category.cookies.map(cookie => ({ name: cookie.name, firstParty: cookie.firstParty })), hosts: category.hosts })),
+    receipts: proof ? { url: `${options.userApiUrl!.replace(/\/+$/, '')}/api/v1/user/account/consent-receipt`, configuration: options.configuration! } : null
+  }
 }
 
 function categoryHtml(category: PublishedConsentCategory, index: number, words: typeof DUTCH): string {
@@ -81,10 +97,11 @@ function categoryHtml(category: PublishedConsentCategory, index: number, words: 
  * The banner's HTML for these categories in a page's language: its content, which each framework's wrapper puts in a
  * `<div class="shade-consent-root">`. Empty for no categories: the site then shows no banner.
  */
-export function consentBannerHtml(categories: readonly PublishedConsentCategory[], locale: string): string {
+export function consentBannerHtml(categories: readonly PublishedConsentCategory[], locale: string, options: ConsentBannerOptions = {}): string {
   if (!categories.length) return ''
   const words = consentWords(locale)
-  return `<section class="shade-consent" aria-labelledby="shade-consent-title" data-shade-consent-data="${escape(JSON.stringify(consentBannerData(categories)))}" hidden>`
+  const data = consentBannerData(categories, options)
+  return `<section class="shade-consent" aria-labelledby="shade-consent-title" data-shade-consent-data="${escape(JSON.stringify(data))}" hidden>`
     + `<h2 id="shade-consent-title" class="shade-consent__title">${words.title}</h2>`
     + `<p class="shade-consent__intro">${words.intro}</p>`
     + `<ul class="shade-consent__list">${categories.map((category, index) => categoryHtml(category, index, words)).join('')}</ul>`
@@ -92,7 +109,9 @@ export function consentBannerHtml(categories: readonly PublishedConsentCategory[
     + `<button type="button" class="shade-consent__button" data-consent-action="necessary">${words.necessary}</button>`
     + `<button type="button" class="shade-consent__button" data-consent-action="save">${words.save}</button>`
     + `<button type="button" class="shade-consent__button" data-consent-action="all">${words.all}</button>`
-    + '</div></section>'
+    + '</div>'
+    + (data.receipts ? `<p class="shade-consent__receipt" data-consent-receipt hidden>${words.receipt}: <code></code></p>` : '')
+    + '</section>'
     + `<button type="button" class="shade-consent__reopen" data-consent-reopen hidden>${words.settings}</button>`
 }
 

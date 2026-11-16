@@ -27,7 +27,8 @@
       "errorLogKept": "The error log keeps no personal data: no bodies, headers, cookies, addresses or query strings, and email addresses are taken out of messages.",
       "securityRecords": "Security records: refused actions and alerts",
       "securityRecordsKept": "Refused actions per hour and the alerts about the account (what it did, or what was done to it) are security records, kept for the error log's period (see Data retention).",
-      "emailSuppressions": "Blocked email address (erasing it lets mail reach the address again)"
+      "emailSuppressions": "Blocked email address (erasing it lets mail reach the address again)",
+      "consentReceipts": "Consent receipts of their account"
     },
     "erase": {
       "button": "Delete everything that may go",
@@ -40,6 +41,34 @@
     },
     "errors": {
       "signInToDownload": "Sign in to download your data"
+    },
+    "receipts": {
+      "title": "Consent receipts",
+      "intro": "Where a consent category needs proof, each visitor’s choice is kept for 3 years, without an address or browser. A visitor who was not signed in finds its reference under Privacy settings on the site; look it up here, and delete it when they ask. A signed-in visitor’s receipts are found by their email address above.",
+      "id": "Reference of the choice",
+      "none": "No receipts with this reference.",
+      "findFailed": "Could not look up the receipts",
+      "allowed": "allowed",
+      "refused": "refused",
+      "erase": "Delete these receipts",
+      "eraseTitle": "Delete these consent receipts?",
+      "eraseDescription": "The proof of these choices is gone for good. Do this only when the visitor asks.",
+      "erased": "Deleted {count} receipt | Deleted {count} receipts",
+      "errors": {
+        "configuration": "Not a banner configuration of this site",
+        "choices": "The choice must answer each category of the configuration at its version",
+        "noProof": "No category of this configuration keeps proof",
+        "notFound": "No consent receipts with that reference"
+      },
+      "search": "Find receipts"
+    },
+    "configurations": {
+      "title": "Consent banner versions",
+      "intro": "Every set of categories the site’s banner has asked about, with what each said, kept for good: what a receipt answered.",
+      "none": "The banner has not asked anything yet.",
+      "live": "Live since {from}",
+      "was": "Live from {from} to {to}",
+      "details": "What it said"
     }
   }
 }

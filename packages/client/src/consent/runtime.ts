@@ -1,7 +1,7 @@
 import type { ConsentBannerData } from './banner.ts'
 import { cookiesToExpire, expiringAssignments } from './cookies.ts'
 import { EMBED_FRAME_ATTRIBUTES, embedOrigin } from './embed.ts'
-import { CONSENT_STORAGE_KEY, makeChoice, readChoice, withdrawnKeys, type ConsentChoice } from './store.ts'
+import { CONSENT_STORAGE_KEY, makeChoice, readChoice, receiptBody, withdrawnKeys, type ConsentChoice } from './store.ts'
 
 /*
  * The consent banner in the browser (decision 0018 point 6), one module for every framework: each wrapper renders the
@@ -11,6 +11,9 @@ import { CONSENT_STORAGE_KEY, makeChoice, readChoice, withdrawnKeys, type Consen
  * - Activates what waits for consent: each `<template data-shade-consent="<plugin>.<key>">` (a plugin's site head part,
  *   rendered inert) is cloned into the page once its category is allowed. Its inline scripts were hashed with the rest
  *   of the head when the page was built, so they run under the page's policy without `'unsafe-inline'`.
+ * - Where a category needs proof, each choice is sent as a receipt (its random id, the configuration, each category and
+ *   whether it was allowed; the browser's cookie for a signed-in user, nothing else), and the banner's settings show the
+ *   id. A receipt that cannot be sent is not retried: the choice holds all the same.
  * - Taking consent back expires the withdrawn categories' declared first-party cookies and reloads the page, so nothing
  *   that was activated keeps running.
  * - Plugins' scripts ask `window.shadeConsent.has(key)` and hear the `shade:consent` event on `document`.
@@ -99,18 +102,27 @@ export function startConsent(doc: Document = document): void {
     for (const link of links()) link.hidden = false
     reopen.hidden = open || !choice || links().length > 0
     for (const box of boxes) box.checked = choice?.granted.includes(box.value) ?? false
+    const receipt = banner.querySelector<HTMLElement>('[data-consent-receipt]')
+    if (receipt && choice?.receiptId) {
+      receipt.querySelector('code')!.textContent = choice.receiptId
+      receipt.hidden = false
+    }
     if (open && focus) banner.querySelector<HTMLElement>('input, button')?.focus()
   }
 
   const decide = (granted: string[]) => {
     const before = choice
-    choice = makeChoice(data.categories, granted)
+    choice = makeChoice(data.categories, granted, new Date(), data.receipts ? (before?.receiptId ?? crypto.randomUUID()) : before?.receiptId)
     try {
       localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(choice))
     } catch {
       // Storage blocked: the choice holds for this page only.
     }
     doc.dispatchEvent(new CustomEvent('shade:consent', { detail: { granted: choice.granted } }))
+    if (data.receipts) {
+      // Kept alive, so a withdrawal's reload does not cut it off; with the cookie, so a signed-in user's is theirs.
+      void fetch(data.receipts.url, { method: 'POST', credentials: 'include', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(receiptBody(choice, data.receipts.configuration)) }).catch(() => {})
+    }
     const withdrawn = withdrawnKeys(before, choice)
     if (withdrawn.length) {
       const declared = data.categories.filter(category => withdrawn.includes(category.key)).flatMap(category => category.cookies)

@@ -12,12 +12,15 @@ export const ConsentBanner = defineComponent({
   name: 'ShadeConsentBanner',
   props: {
     categories: { type: Array as PropType<PublishedConsentCategory[]>, required: true },
-    locale: { type: String, required: true }
+    locale: { type: String, required: true },
+    /** The site data's `consentConfiguration` and the user API's address: where a choice needing proof is sent. */
+    configuration: { type: String as PropType<string | null>, default: null },
+    userApiUrl: { type: String, default: undefined }
   },
   setup(props) {
     onMounted(() => startConsent())
     return () => {
-      const html = consentBannerHtml(props.categories, props.locale)
+      const html = consentBannerHtml(props.categories, props.locale, { configuration: props.configuration, ...(props.userApiUrl ? { userApiUrl: props.userApiUrl } : {}) })
       return html ? h('div', { class: CONSENT_ROOT_CLASS, innerHTML: html }) : null
     }
   }

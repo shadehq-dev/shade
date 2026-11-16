@@ -41,7 +41,9 @@
       "expiredSessionsHelp": "Sessions and sign-in codes of team members, counted from when they expired; an expired one no longer works.",
       "expiredUserSessions": "Expired website sign-ins",
       "expiredUserSessionsHelp": "Sessions and sign-in codes of website users, counted from when they expired; an expired one no longer works.",
-      "emailSuppressions": "Blocked email addresses"
+      "emailSuppressions": "Blocked email addresses",
+      "consentReceipts": "Consent receipts",
+      "consentReceiptsHelp": "A visitor’s choice on the consent banner where a category needs proof: the categories and whether each was allowed, no address or browser. Kept 3 years, fixed."
     },
     "check": "Check what goes",
     "checkFailed": "Could not check the next clean-up",

@@ -1,4 +1,4 @@
-import { ConfirmUserAddressInput, FormSubmitInput, SiteErrorInput } from '@shadestack/core/schema'
+import { ConfirmUserAddressInput, ConsentReceiptInput, FormSubmitInput, SiteErrorInput } from '@shadestack/core/schema'
 import { LIMITS } from '../http/limits.ts'
 import { matchPluginRoute, RESERVED_NAMES, routeAuthKind } from '@shadestack/core/plugins'
 import type { Context, Hono } from 'hono'
@@ -9,6 +9,7 @@ import * as email from '../http/controllers/email.ts'
 import * as forms from '../http/controllers/forms.ts'
 import * as payments from '../http/controllers/payments.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
+import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import { isUpgrade, socketUpgrade } from '../http/controllers/sockets.ts'
 import * as users from '../http/controllers/users.ts'
@@ -91,6 +92,8 @@ export function userRoutes(app: Hono<AppEnv>, config: Config, document?: Describ
     // Confirming an address with the link's token and the account's password (decision 0006): 10 per IP a minute.
     .post('/account/confirm', doc({ summary: 'Confirms a user\'s address with the token from the email and the account\'s password, and signs in', body: ConfirmUserAddressInput }), rateLimit(LIMITS.userConfirm), users.confirm)
     // A user's own data (GDPR articles 15 and 20): never read from another site (`siteRule`).
+    // A consent choice's receipt (decision 0018 point 6): the site's origin with credentials, so a signed-in user's is theirs.
+    .post('/account/consent-receipt', doc({ summary: 'Keeps a consent choice as a receipt (a random id, the categories and whether each was allowed; no address or browser)', body: ConsentReceiptInput }), rateLimit(LIMITS.consentReceipt), consent.receipt)
     .get('/account/data', doc({ summary: 'A user\'s own data, as JSON', auth: 'userSession' }), originGuard(siteRule), rateLimit(LIMITS.userData), privacy.ownData)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
     // call Mollie endlessly.

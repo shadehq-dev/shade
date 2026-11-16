@@ -503,6 +503,62 @@
         }
       }
     },
+    "POST /api/v1/user/account/consent-receipt": {
+      "auth": "none",
+      "body": {
+        "type": "application/json",
+        "required": true,
+        "schema": {
+          "additionalProperties": false,
+          "properties": {
+            "choices": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "granted": {
+                    "type": "boolean"
+                  },
+                  "key": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "version": {
+                    "pattern": "^[0-9a-f]{16}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "granted",
+                  "key",
+                  "version"
+                ],
+                "type": "object"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            },
+            "configuration": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "receiptId": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "choices",
+            "configuration",
+            "receiptId"
+          ],
+          "type": "object"
+        }
+      }
+    },
     "GET /api/v1/user/account/data": {
       "auth": "userSession"
     },

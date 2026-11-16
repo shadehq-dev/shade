@@ -25,6 +25,7 @@
     "test/blocks/parity.test.ts",
     "src/tree/index.ts",
     "test/tree/tree.test.ts",
-    "test/site/Image.test.ts"
+    "test/site/Image.test.ts",
+    "test/site/consent.test.ts"
   ]
 }

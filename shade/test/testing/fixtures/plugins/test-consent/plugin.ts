@@ -22,7 +22,9 @@ export default definePlugin({
       purpose: { nl: 'Het voorbeeld tonen dat op de pagina staat.', en: 'Show the example placed on the page.' },
       hosts: ['https://embed.example.org'],
       cookies: [{ name: 'embed_session', firstParty: false, duration: { days: 30 } }, { name: 'shade_test_embed*', firstParty: true, duration: 'session' }],
-      privacyUrl: 'https://embed.example.org/privacy'
+      privacyUrl: 'https://embed.example.org/privacy',
+      // So its choices get receipts (decision 0018 point 6).
+      needsProof: true
     }],
     // Its head part waits for this category (decision 0018 point 6).
     head: 'embed'

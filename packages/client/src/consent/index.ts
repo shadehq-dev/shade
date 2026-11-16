@@ -10,9 +10,9 @@
  *   held to.
  * - The store (`readChoice`, `makeChoice`) and the cookie helpers, for tests and a frontend's own banner code.
  */
-export { CONSENT_ROOT_CLASS, consentBannerData, consentBannerHtml, consentSettingsLinkHtml, consentWords, type ConsentBannerData } from './banner.ts'
+export { CONSENT_ROOT_CLASS, consentBannerData, consentBannerHtml, consentSettingsLinkHtml, consentWords, type ConsentBannerData, type ConsentBannerOptions } from './banner.ts'
 export { cookiesToExpire, expiringAssignments, type DeclaredCookie } from './cookies.ts'
 export { consentEmbedHtml, EMBED_FRAME_ATTRIBUTES, embedOrigin, type ConsentEmbed } from './embed.ts'
 export { startConsent, type ShadeConsent } from './runtime.ts'
 export type { PublishedConsentCategory } from '@shadestack/core/schema'
-export { CONSENT_STORAGE_KEY, makeChoice, readChoice, withdrawnKeys, type ConsentCategoryVersion, type ConsentChoice } from './store.ts'
+export { CONSENT_STORAGE_KEY, makeChoice, readChoice, receiptBody, withdrawnKeys, type ConsentCategoryVersion, type ConsentChoice } from './store.ts'

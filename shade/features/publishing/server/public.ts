@@ -7,7 +7,7 @@ import { settingsIn } from '../../settings/shared/index.ts'
 import { publicLanguage, readSiteSettings } from '../../settings/server/index.ts'
 import { getPublicMedia } from '../../media/server/index.ts'
 import { languagesOf, type PublishedLanguages } from '../../paths/server/index.ts'
-import { publicConsentCategories } from '../../consent/server/index.ts'
+import { siteConsent } from '../../consent/server/index.ts'
 import { PublishedSiteData } from '../shared/public.ts'
 import { matchPluginRead, pluginSiteParts, runAsReader } from './read-api.ts'
 
@@ -41,9 +41,10 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const settings = await readSiteSettings(ctx.db)
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
-  const [visitorAccounts, parts] = await Promise.all([
+  const [visitorAccounts, parts, consent] = await Promise.all([
     providerStatus(ctx.db, 'user-accounts').then(status => status.enabled),
-    pluginSiteParts(ctx, code)
+    pluginSiteParts(ctx, code),
+    siteConsent(ctx, code)
   ])
   const { defaultSeo: _seo, translations: _translations, ...rest } = settings
   // The shapes SHADE's renderers read are checked (with their defaults); a plugin's other keys pass as it gave them.
@@ -53,7 +54,8 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     // The site name in this language (known issue 3.7).
     settings: { ...rest, siteName: settingsIn(settings, code).siteName, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
     plugins: pluginsOn(),
-    consent: publicConsentCategories(code),
+    consent: consent.categories,
+    consentConfiguration: consent.configuration,
     contentSources: pluginContentSources('site'),
     visitorAccounts
   }) }

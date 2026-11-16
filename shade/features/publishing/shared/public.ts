@@ -33,6 +33,8 @@ export const PublishedSiteData = z.object({
   plugins: z.array(z.string()).default([]),
   /** What switched-on plugins need consent for (decision 0018); the layout shows the banner only when not empty. */
   consent: z.array(PublishedConsentCategory).default([]),
+  /** The banner configuration those categories make (logged by SHADE, decision 0018 point 6); a receipt names it. */
+  consentConfiguration: z.string().nullable().default(null),
   /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
   contentSources: ContentSources.default({}),
   /** Whether visitors can have accounts (decision 0006): without them a server island's visitor is never signed in. */
