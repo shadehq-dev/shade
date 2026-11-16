@@ -127,12 +127,29 @@ async function revoke(id: string) {
             <UFormField :label="t('publishing.previews.lasts')" name="hours">
               <USelect v-model="hours" :items="durations" class="w-full" />
             </UFormField>
-            <UButton type="submit" class="self-start" :loading="busy" :label="t('publishing.previews.create')" />
+            <UButton
+              type="submit"
+              class="self-start"
+              :loading="busy"
+              :label="t('publishing.previews.create')"
+            />
           </form>
           <UFormField v-if="made" :label="t('publishing.previews.link')" name="link">
             <div class="flex gap-2">
-              <UInput :model-value="made" readonly class="w-full" data-testid="preview-share-link" />
-              <UButton color="neutral" variant="outline" icon="i-lucide-copy" :aria-label="t('publishing.previews.copy')" :title="t('publishing.previews.copy')" @click="copy" />
+              <UInput
+                :model-value="made"
+                readonly
+                class="w-full"
+                data-testid="preview-share-link"
+              />
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-copy"
+                :aria-label="t('publishing.previews.copy')"
+                :title="t('publishing.previews.copy')"
+                @click="copy"
+              />
             </div>
           </UFormField>
           <section class="flex flex-col gap-2">
@@ -142,15 +159,31 @@ async function revoke(id: string) {
             <p v-if="!shares.length" class="text-muted">
               {{ t('publishing.previews.noShares') }}
             </p>
-            <div v-for="item in shares" :key="item.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-default py-2" data-testid="preview-share-row">
+            <div
+              v-for="item in shares"
+              :key="item.id"
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-default py-2"
+              data-testid="preview-share-row"
+            >
               <span class="min-w-0 flex-1">
                 {{ item.frontend }}
                 <span class="block text-xs text-muted">{{ t('publishing.previews.sharedBy', { name: item.createdBy ?? '—', when: formatDate(item.createdAt) }) }}</span>
               </span>
-              <UBadge v-if="item.revokedAt" color="neutral" variant="subtle" :label="t('publishing.previews.revoked')" />
+              <UBadge
+                v-if="item.revokedAt"
+                color="neutral"
+                variant="subtle"
+                :label="t('publishing.previews.revoked')"
+              />
               <template v-else>
                 <span class="text-xs text-muted">{{ t('publishing.previews.expires', { when: formatDate(item.expiresAt) }) }}</span>
-                <UButton color="error" variant="ghost" size="sm" :label="t('publishing.previews.revoke')" @click="revoke(item.id)" />
+                <UButton
+                  color="error"
+                  variant="ghost"
+                  size="sm"
+                  :label="t('publishing.previews.revoke')"
+                  @click="revoke(item.id)"
+                />
               </template>
             </div>
           </section>

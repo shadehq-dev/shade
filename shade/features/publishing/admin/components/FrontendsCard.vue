@@ -99,7 +99,13 @@ async function remove(frontend: Frontend) {
           :label="frontend.lastRebuild.ok ? t('publishing.frontends.rebuilt', { when: formatDate(frontend.lastRebuild.at) }) : t('publishing.frontends.rebuildFailed', { when: formatDate(frontend.lastRebuild.at) })"
         />
         <span v-else-if="!frontend.buildHookUrl" class="text-xs text-dimmed">{{ t('publishing.frontends.noWebhook') }}</span>
-        <UBadge v-if="frontend.previewPath" color="neutral" variant="subtle" size="sm" :label="t('publishing.frontends.previews', { path: frontend.previewPath })" />
+        <UBadge
+          v-if="frontend.previewPath"
+          color="neutral"
+          variant="subtle"
+          size="sm"
+          :label="t('publishing.frontends.previews', { path: frontend.previewPath })"
+        />
         <!-- What its builder reported (decision 0017 point 11.2): a purge waits for a build that worked. -->
         <UBadge
           v-if="frontend.lastBuild"

@@ -4,8 +4,7 @@ import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { POSTS, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
-import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { listAudit } from '../../../../features/audit/server/audit.ts'
+import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, publishEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { createFrontend } from '../../../../features/publishing/server/frontends.ts'
@@ -145,4 +144,3 @@ describe.skipIf(!TEST_DATABASE_URL)('core previews (C14)', () => {
     await expect(readContentPreview(reader(), { token: tokenOf(link.url) })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 })
-

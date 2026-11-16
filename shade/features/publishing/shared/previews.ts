@@ -50,9 +50,9 @@ export interface PreviewShare {
 }
 
 /** What `GET /api/v1/content/preview?token=…` gives: an entry's draft, or a release, in the published shapes. */
-export type ContentPreview =
-  | { kind: 'entry', locale: string | null, entry: PublishedEntry }
-  | { kind: 'release', locale: string | null, name: string, entries: PublishedEntry[], removed: { collection: string, id: string }[] }
+export type ContentPreview
+  = | { kind: 'entry', locale: string | null, entry: PublishedEntry }
+    | { kind: 'release', locale: string | null, name: string, entries: PublishedEntry[], removed: { collection: string, id: string }[] }
 
 /** The content API's preview query. */
 export const ContentPreviewQuery = z.object({ token: z.string().min(1).max(4000) })
