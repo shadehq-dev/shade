@@ -45,10 +45,10 @@ const previewsOf = (ctx: ServiceContext): PreviewTokens => {
 
 /** The team member making a link: an admin or an editor, signed in (no token, plugin or program). */
 function makerOf(ctx: ServiceContext): string {
+  assertCan(ctx.actor, 'content.read')
   const id = teamMemberIdOf(ctx)
   const actor = ctx.actor
   if (!id || !actor || (actor.role !== 'admin' && actor.role !== 'editor') || actor.readOnly || actor.grants || actor.automation) throw forbidden()
-  assertCan(actor, 'content.read')
   return id
 }
 
@@ -215,6 +215,7 @@ export async function listPreviewShares(ctx: ServiceContext, target: PreviewShar
  * `content.preview.revoke`.
  */
 export async function revokePreviewShare(ctx: ServiceContext, id: string, now = new Date()): Promise<void> {
+  assertCan(ctx.actor, 'content.read')
   const key = normalizeUuid(id)
   const [share] = key ? await ctx.db.select().from(previewShares).where(eq(previewShares.id, key)) : []
   if (!share) throw notFound({ key: 'publishing.errors.previewShareNotFound' }, 'Share link not found')
@@ -307,6 +308,8 @@ export async function readContentPreview(ctx: ServiceContext, query: z.input<typ
  * previews.
  */
 export async function previewLinkFor(ctx: ServiceContext, input: { subject: string, versionId: string, locale?: string, frontendId?: string }): Promise<{ url: string, token: string, expiresAt: string }> {
+  if (!ctx.actor) throw unauthorized()
+  assertCan(ctx.actor, 'content.read')
   const frontend = await frontendFor(ctx, input.frontendId)
   const { token, expiresAt } = createPreviewToken(ctx, { subject: input.subject, versionId: input.versionId, ...(input.locale ? { locale: input.locale } : {}) })
   return { url: `${frontend.origin}${frontend.previewPath}?token=${encodeURIComponent(token)}`, token, expiresAt: expiresAt.toISOString() }

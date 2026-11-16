@@ -17,7 +17,7 @@ test('lists another frontend whose visitors may use the visitor routes', async (
   const card = page.getByTestId('frontends')
   await card.getByRole('button', { name: 'Add a frontend' }).click()
   await card.getByLabel('Name').fill(`App ${stamp}`)
-  await card.getByLabel('Address').fill(`${origin}/start`)
+  await card.getByLabel('Address', { exact: true }).fill(`${origin}/start`)
   // A build hook is strictly https: a public http address, and the site runner's http://…/rebuild, are refused in the form.
   const hook = card.getByLabel('Build hook')
   const refusal = card.getByText('A build hook must start with https://')
