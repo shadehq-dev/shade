@@ -37,7 +37,9 @@
       "urlHelp": "Starts with https://. Addresses inside this server's own network are refused.",
       "description": "Description",
       "events": "Events",
-      "enabled": "Send events to this address"
+      "enabled": "Send events to this address",
+      "sendDrafts": "Also send drafts",
+      "sendDraftsHelp": "Lets this address take entries saved before they are published."
     },
     "status": {
       "queued": "waiting to be sent",
@@ -65,7 +67,10 @@
       "noPluginSends": "No plugin that is on sends these events",
       "notInCapability": "Not in the plugin's webhooks capability",
       "addressNotFound": "Webhook address not found",
-      "pluginsOwn": "Webhook events are a plugin's own: use the context SHADE gave the plugin's code"
-    }
+      "pluginsOwn": "Webhook events are a plugin's own: use the context SHADE gave the plugin's code",
+      "draftsNotAsked": "These events send drafts: tick Also send drafts first"
+    },
+    "draftsWarning": "Drafts are not public yet: send them only to an address you trust with work in progress.",
+    "personal": "It sends personal data."
   }
 }

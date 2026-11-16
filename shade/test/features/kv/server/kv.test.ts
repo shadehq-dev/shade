@@ -29,7 +29,7 @@ import { holdLock } from '../../../testing/locks.ts'
  * trusted plugins (`pluginKv`) and untrusted ones (the bridge's `kv.*`), with the same checks and quotas.
  */
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, health: async () => ({ ok: true }) }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }
 const keepsNothing = { purpose: 'labels.cards', personal: 'none' } as const
 
 describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {

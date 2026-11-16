@@ -3,8 +3,9 @@ import type { TableColumn } from '@nuxt/ui'
 import type { WebhookDelivery, WebhookDeliveryPage, WebhookEndpoint, WebhookEndpointCreated, WebhookEvent } from '../../shared/webhooks'
 
 /**
- * Outgoing webhooks (decision 0010 point 20): the addresses the plugins' events go to. An
- * admin adds an address, picks its events from those the plugins that are on send, and copies its signing secret,
+ * Outgoing webhooks (decision 0010 point 20): the addresses events go to. An admin adds an address, picks its events
+ * from SHADE's own and those the plugins that are on send (decision 0051: every event with an external view), an
+ * entry's drafts only after ticking Also send drafts, and copies its signing secret,
  * shown once. Each address has its delivery log, where an event that did not get through after all its tries is sent
  * again. Admins only (`plugins.manage`): where the plugins' data goes is theirs to decide.
  */
@@ -27,7 +28,13 @@ const { data: events } = await useFetch<WebhookEvent[]>('/api/webhooks/events', 
 const formOpen = ref(false)
 /** The address being changed, or null for a new one. */
 const editing = ref<WebhookEndpoint | null>(null)
-const state = reactive({ url: '', events: [] as string[], description: '', enabled: true })
+const state = reactive({ url: '', events: [] as string[], description: '', enabled: true, sendDrafts: false })
+/** The events the form offers: drafts only while the address takes them. */
+const offered = computed(() => events.value.filter(event => !event.drafts || state.sendDrafts))
+// Drafts no longer taken: their events go from the choice too.
+watch(() => state.sendDrafts, (on) => {
+  if (!on) state.events = state.events.filter(key => !events.value.find(event => event.key === key)?.drafts)
+})
 /** A new address's secret, shown once. */
 const created = ref<WebhookEndpointCreated | null>(null)
 /** Someone else changed the address since the form was opened (the concurrency pass): saving waits for a reload. */
@@ -37,8 +44,8 @@ function openForm(endpoint: WebhookEndpoint | null) {
   editing.value = endpoint
   changedMeanwhile.value = false
   Object.assign(state, endpoint
-    ? { url: endpoint.url, events: [...endpoint.events], description: endpoint.description ?? '', enabled: endpoint.enabled }
-    : { url: '', events: [], description: '', enabled: true })
+    ? { url: endpoint.url, events: [...endpoint.events], description: endpoint.description ?? '', enabled: endpoint.enabled, sendDrafts: endpoint.sendDrafts }
+    : { url: '', events: [], description: '', enabled: true, sendDrafts: false })
   created.value = null
   formOpen.value = true
 }
@@ -48,7 +55,7 @@ function toggleEvent(key: string, on: boolean) {
 }
 
 const { busy: saving, run: save } = useApiAction(async () => {
-  const body = { url: state.url.trim(), events: state.events, description: state.description.trim() || undefined, enabled: state.enabled }
+  const body = { url: state.url.trim(), events: state.events, description: state.description.trim() || undefined, enabled: state.enabled, sendDrafts: state.sendDrafts }
   if (editing.value) {
     try {
       // With when the address was loaded: a change someone else made since is not overwritten.
@@ -319,15 +326,30 @@ const logColumns = computed<TableColumn<WebhookDelivery>[]>(() => [
                 {{ t('webhooks.noEvents') }}
               </p>
               <UCheckbox
-                v-for="event in events"
+                v-for="event in offered"
                 :key="event.key"
                 :model-value="state.events.includes(event.key)"
                 :label="event.key"
-                :description="event.description"
+                :description="event.personal ? `${event.description} ${t('webhooks.personal')}` : event.description"
                 :data-testid="`webhooks-event-${event.key}`"
                 @update:model-value="toggleEvent(event.key, $event === true)"
               />
             </fieldset>
+            <div v-if="events.some(event => event.drafts)" class="flex flex-col gap-2">
+              <UCheckbox
+                v-model="state.sendDrafts"
+                :label="t('webhooks.fields.sendDrafts')"
+                :description="t('webhooks.fields.sendDraftsHelp')"
+                data-testid="webhooks-send-drafts"
+              />
+              <UAlert
+                v-if="state.sendDrafts"
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-triangle-alert"
+                :title="t('webhooks.draftsWarning')"
+              />
+            </div>
             <USwitch v-if="editing" v-model="state.enabled" :label="t('webhooks.fields.enabled')" />
             <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="webhooks-changed" @reload="reloadForm" />
             <div class="flex justify-end gap-2">

@@ -1,6 +1,6 @@
 import { asc, eq, sql } from 'drizzle-orm'
-import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import * as z from 'zod'
+import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import type { OutboundSeams } from '../../../kernel/outbound.ts'
@@ -9,7 +9,7 @@ import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { openSealed } from '../../../kernel/vault.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
-import { onMediaFilesDeleted } from '../../media/server/index.ts'
+import { defineEvent, emitEvent, subscribe } from '../../events/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { generateWebhookSecret } from '../../webhooks/server/index.ts'
@@ -25,9 +25,9 @@ import { purgeTargets, type PendingPurge } from './purge-targets.sql.ts'
  *   cache is in front of (`fronts`), a driver with its settings, and a token sealed with the vault and never returned
  *   (a purge webhook gets a signing secret from SHADE, shown once). "Send test purge" purges a tag nothing carries.
  * - Each moment queues a purge of the targets it concerns (`queuePurges`): the rebuild burst those of the API and of
- *   frontends without a build hook (`purgeAfterBurst`); a builder's `succeeded` report those of its site
- *   (`purgeSiteCaches`, the website plugin's builder) or its frontend (`reportFrontendBuild`); a deleted media file
- *   its address on the media's targets; Clear cache now everything (`clearCachesNow`).
+ *   frontends without a build hook (`purgeAfterBurst`); a build that succeeded those of its site or frontend, and a
+ *   deleted media file its address on the media's targets, each as a durable subscriber of its event
+ *   (`publishing.build.succeeded`, `media.file.deleted`; decision 0051, 0049's extension point D5); Clear cache now everything (`clearCachesNow`).
  * - What waits is merged on the target (`pending`) and one `publishing.purge` job per target sends it, at most one a
  *   minute (`MIN_GAP_MS`): a later burst merges into the waiting job. Retries after 1, 2 and 4 minutes.
  * - A failure never fails a publish or a build: it is kept on the target (`last_purge_*`, SHADE's word for it) and,
@@ -171,24 +171,36 @@ export async function purgeAfterBurst(ctx: ServiceContext): Promise<void> {
   await queuePurges(ctx, due, everything)
 }
 
+// A build that worked (point 11.2; 0049's extension point D5, decision 0051): SHADE's own site (`{ type: 'site' }`) or a
+// listed frontend (`{ type: 'frontend', id }`). The caches in front of it are purged; plugins may hear it too.
+defineEvent({
+  name: 'publishing.build.succeeded',
+  source: 'publishing',
+  description: 'A build of the site or of a frontend succeeded',
+  data: z.strictObject({}),
+  external: true
+})
+
 /**
- * SHADE's own site was built (point 11.2): its builder reported `succeeded`, so every target in front of the site is
- * purged whole. Called by the plugin that keeps the site's builds (the website plugin's report route), with the
- * builder's context. Permission `build.report`. Never throws on the purge itself.
+ * SHADE's own site was built (point 11.2): its builder reported `succeeded`, so `publishing.build.succeeded` is
+ * written, and every target in front of the site is purged whole. Called by the plugin that keeps the site's builds
+ * (the website plugin's report route), with the builder's context. Permission `build.report`.
  */
 export async function purgeSiteCaches(ctx: ServiceContext): Promise<void> {
   assertCan(ctx.actor, 'build.report')
-  await queuePurges(ctx, await ctx.db.select().from(purgeTargets).where(eq(purgeTargets.fronts, 'site')), everything)
+  await inTransaction(ctx, tx => emitEvent(tx, 'publishing.build.succeeded', { type: 'site', id: 'site' }, {}))
 }
 
-/** A frontend's builder reported `succeeded` (`reportFrontendBuild`): its targets purged whole. */
-export async function purgeFrontendCaches(ctx: ServiceContext, frontendId: string): Promise<void> {
-  await queuePurges(ctx, await ctx.db.select().from(purgeTargets).where(eq(purgeTargets.frontendId, frontendId)), everything)
-}
+// Purged only after a build that worked: earlier, the CDN would fetch the old pages again. Durable: a crash after the
+// report still purges.
+subscribe('publishing.build.succeeded', 'publishing.purge', async (ctx, event) => {
+  const which = event.subject.type === 'site' ? eq(purgeTargets.fronts, 'site') : eq(purgeTargets.frontendId, event.subject.id)
+  await queuePurges(ctx, await ctx.db.select().from(purgeTargets).where(which), everything)
+})
 
-/** Deleted media files (point 11.3, erasure): their addresses purged on the media's targets. */
-onMediaFilesDeleted(async (ctx, urls) => {
-  await queuePurges(ctx, await ctx.db.select().from(purgeTargets).where(eq(purgeTargets.fronts, 'media')), () => ({ urls }))
+// Deleted media files (point 11.3, erasure): their addresses purged on the media's targets.
+subscribe('media.file.deleted', 'publishing.purge', async (ctx, event) => {
+  await queuePurges(ctx, await ctx.db.select().from(purgeTargets).where(eq(purgeTargets.fronts, 'media')), () => ({ urls: [(event.data as { url: string }).url] }))
 })
 
 /** `add` merged into what waits (`pending`): too many addresses become everything on the host. */

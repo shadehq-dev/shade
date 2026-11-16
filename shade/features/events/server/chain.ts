@@ -19,3 +19,11 @@ export function runInEvent<T>(event: { id: string, depth: number }, work: () => 
 export function handledEvent(): { id: string, depth: number } | undefined {
   return handling.getStore()
 }
+
+/**
+ * Runs `work` as no event's child: an event it emits starts a chain of its own (the error log's, which must never be
+ * refused because the failure it records happened deep in a chain).
+ */
+export function outsideEvents<T>(work: () => T): T {
+  return handling.exit(work)
+}

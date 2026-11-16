@@ -33,7 +33,7 @@ const sandboxPackage = {
   code: 'export default { fetch() { return new Response("{}") } }'
 }
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, health: async () => ({ ok: true }) }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }
 
 describe.skipIf(!TEST_DATABASE_URL)('trust on the Plugins page (decision 0007)', () => {
   let test: TestDatabase

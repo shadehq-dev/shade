@@ -28,7 +28,8 @@
       "securityRecords": "Beveiligingsgegevens: geweigerde acties en meldingen",
       "securityRecordsKept": "Geweigerde acties per uur en de meldingen over het account (wat het deed, of wat ermee gedaan is) zijn beveiligingsgegevens, bewaard zo lang als de foutenlog (zie Bewaartermijnen).",
       "emailSuppressions": "Geblokkeerd e-mailadres (wissen laat mail het adres weer bereiken)",
-      "consentReceipts": "Toestemmingsbewijzen van hun account"
+      "consentReceipts": "Toestemmingsbewijzen van hun account",
+      "events": "Gebeurtenissen"
     },
     "erase": {
       "button": "Alles verwijderen wat mag",

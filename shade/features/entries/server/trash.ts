@@ -8,7 +8,7 @@ import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { getCollection } from '../shared/index.ts'
 import type { Entry } from '../shared/entries.ts'
-import { rebuildReason, userIdOf } from './announce.ts'
+import { userIdOf } from './announce.ts'
 import { can, idColumn, keyOf, lockAnyRow, lockRow, readEntry, toEntry, type Key } from './entry-rows.ts'
 import { emitEntryEvent } from './events.ts'
 import { loadData } from './mapping.ts'
@@ -34,9 +34,9 @@ const notFoundIn = (model: Model) => notFound({ key: 'entries.errors.notFound', 
  * - Permission: delete. NOT_FOUND (also when it is in the trash already). Singletons cannot be deleted (VALIDATION).
  * - CONFLICT while entries outside the trash refer to it (relations, page links, links inside json fields, in working
  *   copies or published versions), listing them.
- * - Unpublishes it, and asks for a rebuild when it was live (or is live without drafts). Its title is kept for the
- *   Trash screen. Audit `collections.<slug>.trash`.
- * - After commit, `entry.deleted` (its addresses, reviews and search rows go) and the hook `onEntryDelete`.
+ * - Unpublishes it. Its title is kept for the Trash screen. Audit `collections.<slug>.trash`.
+ * - With it, `entries.entry.deleted` (decision 0051): its addresses, reviews and search rows go, the site rebuilds when
+ *   it was live, and the plugins' `onEntryDelete` hears it.
  */
 export async function deleteEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
   const model = resolveModel(slug)
@@ -50,7 +50,6 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
   if (model.singleton) throw validation({ key: 'entries.errors.cannotDelete', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} cannot be deleted`)
   const key = keyOf(model, id)
 
-  let wasLive = false
   let title = ''
   await inTransaction(ctx, async ({ db: tx }) => {
     const row = await lockRow(tx, model, key)
@@ -62,7 +61,6 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
     }
     const [data] = await loadData(tx, model.main, model.fields, [row])
     title = titleOf(model, data!)
-    wasLive = model.drafts ? !!row.publishedVersionId : true
     if (model.drafts && row.publishedVersionId) {
       await tx.update(model.main.table)
         .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: userIdOf(ctx) } as never)
@@ -80,7 +78,6 @@ export async function trash(ctx: ServiceContext, model: Model, id: string): Prom
     const deleted = toEntry(model, row, data!)
     await emitEntryEvent(withDb(ctx, tx), 'deleted', model, deleted, deleted.meta.latestVersionId)
   })
-  if (wasLive && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'delete', title), ctx.actor?.id)
 }
 
 /** The entry's trash row, locked until `tx` commits; NOT_FOUND when it isn't in the trash. */
@@ -119,10 +116,9 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
       meta: { title: trashed.title }
     })
     const restored = (await readEntry(tx, model, key))!
-    await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId)
+    await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId, 'restore')
     return restored
   })
-  if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'restore', titleOf(model, entry.data)), ctx.actor?.id)
   return entry
 }
 

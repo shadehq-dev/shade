@@ -7,6 +7,7 @@ import { matchPath, rateLimitProblems } from '../../../kernel/plugins/loader.ts'
 import type { ShadeChannel } from '../../../kernel/ports.ts'
 import { abilityRef, isList, isPlainObject, userRoleAbilities, userRolesOf } from '../../../kernel/plugins/user-roles.ts'
 import { recordError } from '../../errors/server/index.ts'
+import { eventTopicsOf, type RealtimeEventTopics } from './event-topics.ts'
 
 /**
  * Two-way connections with visitors (decision 0011 point 21), realtime's sockets channel (decision 0049 point 9.1): a
@@ -125,6 +126,11 @@ export interface PluginRealtime {
    * socket apart from the routes' updates); an untrusted plugin with this part is refused.
    */
   sockets?: readonly PluginSocket[]
+  /**
+   * Events that change the answers of its routes (decision 0051): each event's name with the topics it changes
+   * (`event => `order:${event.subject.id}``), told to the pages that keep them right after the event's change commits.
+   */
+  events?: Record<string, RealtimeEventTopics>
 }
 
 declare module '../../../kernel/plugins/define' {
@@ -214,8 +220,22 @@ export function realtimeProblems(plugin: ShadePlugin, problems: string[]): void 
     problems.push('realtime must be { sockets }')
     return
   }
-  for (const extra of Object.keys(part).filter(name => name !== 'sockets')) problems.push(`realtime: "${extra.slice(0, 40)}" is not sockets`)
+  for (const extra of Object.keys(part).filter(name => name !== 'sockets' && name !== 'events')) problems.push(`realtime: "${extra.slice(0, 40)}" is not sockets or events`)
   socketProblems(plugin, part.sockets, problems)
+  eventTopicProblems(part.events, problems)
+}
+
+/** What is wrong with `realtime.events` (decision 0051): full event names, each with a function giving its topics. */
+function eventTopicProblems(events: unknown, problems: string[]): void {
+  if (events === undefined) return
+  if (!isPlainObject(events)) {
+    problems.push('realtime.events must be { "<source>.<thing>.<verb>": event => topic }')
+    return
+  }
+  for (const [name, topics] of Object.entries(events)) {
+    if (!/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*){2,}$/.test(name)) problems.push(`realtime.events: "${name.slice(0, 80)}" is not an event's full name`)
+    if (typeof topics !== 'function') problems.push(`realtime.events: "${name.slice(0, 80)}" must be a function event => topic`)
+  }
 }
 
 /** What is wrong with `realtime.sockets` (decision 0011 point 21). */
@@ -277,7 +297,8 @@ function socketProblems(plugin: ShadePlugin, sockets: unknown, problems: string[
  * the routes' update lines, in the words packages signed before the rename carry), `users` each one that needs a user.
  */
 export function socketLines(plugin: ShadePlugin): { realtime: string[], users: string[] } {
-  const realtime: string[] = []
+  // Each mapped event: its updates go to whoever may read the routes' answers, as a route's own `realtime` does.
+  const realtime: string[] = Object.keys(eventTopicsOf(plugin)).map(event => `updates on ${event}`)
   const users: string[] = []
   for (const socket of socketsOf(plugin)) {
     if (typeof socket?.path !== 'string') continue

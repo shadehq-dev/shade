@@ -1,33 +1,31 @@
-import type { ServiceContext } from '../../../kernel/context.ts'
+import * as z from 'zod'
+import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { log } from '../../../kernel/log.ts'
+import { defineEvent, emitEvent } from '../../events/server/index.ts'
 
 /*
- * Who hears of a stored file that was deleted (decision 0017 point 11.3): publishing purges a deleted file's address
- * from a CDN in front of the media files, so an erased image (decision 0018) does not stay on it. Media names no part
- * above it: publishing registers its listener through media's front door.
+ * A stored file was deleted (decision 0017 point 11.3; 0049's extension point D5, decision 0051): one event per file,
+ * `media.file.deleted`, with its public address. Publishing's purge subscribes, so a CDN in front of the media files
+ * forgets it and an erased image (decision 0018) does not stay there; plugins may hear it too. Media names no part
+ * above it.
  */
 
-/** Hears the public addresses of files that were just deleted from storage; its errors are logged, never thrown. */
-export type DeletedFilesListener = (ctx: ServiceContext, urls: string[]) => Promise<void>
+defineEvent({
+  name: 'media.file.deleted',
+  source: 'media',
+  description: 'A media file was deleted from storage',
+  data: z.strictObject({ url: z.string() }),
+  external: z.object({ url: z.string() })
+})
 
-const listeners = new Set<DeletedFilesListener>()
-
-/** Adds a listener for deleted media files (publishing's purge, at import). */
-export function onMediaFilesDeleted(listener: DeletedFilesListener): void {
-  listeners.add(listener)
-}
-
-/** Tells every listener the addresses of the files of `keys`, just deleted. Never throws. */
+/** Writes `media.file.deleted` for each of the files of `keys`, just deleted from storage. Never throws. */
 export async function mediaFilesDeleted(ctx: ServiceContext, keys: readonly string[]): Promise<void> {
-  if (!keys.length || !listeners.size) return
-  let urls: string[]
+  if (!keys.length) return
   try {
-    urls = keys.map(key => ctx.files.url(key))
+    await inTransaction(ctx, async (tx) => {
+      for (const key of keys) await emitEvent(tx, 'media.file.deleted', { type: 'file', id: key }, { url: ctx.files.url(key) })
+    })
   } catch (error) {
-    log.error('deleted media files: no address', { error })
-    return
-  }
-  for (const listener of listeners) {
-    await listener(ctx, urls).catch((error: unknown) => log.error('deleted media files: a listener failed', { error }))
+    log.error('deleted media files: their events were not written', { error })
   }
 }

@@ -22,6 +22,7 @@ import { kvRowsOf, pluginKv, type KvValue } from '../../kv/server/index.ts'
 import { pluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { getPublicEntry, listPublicEntries } from '../../entries/server/index.ts'
 import { getCollection } from '../../entries/shared/index.ts'
+import type { ShadeEvent } from '../../events/shared/index.ts'
 import { readPluginModel } from '../../publishing/server/index.ts'
 import { switchPlugin } from './plugins.ts'
 import { agreedOptional, capabilityActive, capabilityConsent, declaredCapabilities, needCapability, optionalOn, recordCapabilityStates } from './capabilities.ts'
@@ -72,6 +73,8 @@ export interface SandboxRouteRequest {
 export interface SandboxCaller {
   route(plugin: string, request: SandboxRouteRequest): Promise<Response>
   hook(plugin: string, hook: SandboxHook, payload: unknown): Promise<void>
+  /** An event it hears (format version 2, decision 0051), in its ids view; throws unless the plugin took it. */
+  event(plugin: string, name: string, payload: unknown): Promise<void>
   /** Its own health check's answer (decision 0010 point 23); throws when it gives none SHADE can read. */
   health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }>
 }
@@ -212,6 +215,12 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
       }
     }
   }
+  // The events it hears (format version 2): each delivered durably in its ids view (decision 0051), posted to the
+  // sandbox. An entry's only for a collection with a public API, as its hooks (`hears`).
+  const on = Object.fromEntries((manifest.on ?? []).map(name => [name, async (_ctx: ServiceContext, event: ShadeEvent) => {
+    if (name.startsWith('entries.') && !publicCollection(event.subject.type)) return
+    await sandbox.event(row.name, name, event)
+  }]))
   const resolved = readCapabilities(manifest)
   return {
     name: row.name,
@@ -222,6 +231,7 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields, secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
     hooks,
+    ...(Object.keys(on).length ? { on } : {}),
     // What it hands other plugins (decision 0009): checked by the loader, and by each receiver when read.
     ...(manifest.contributes ? { contributes: manifest.contributes } : {}),
     // Its own health check (decision 0010 point 23), asked through the sandbox when its package says it has one.
@@ -332,7 +342,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
     throw validation({ key: 'pluginManager.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin', key: 'pluginManager.errors.takenByTrusted' }])
   }
   try {
-    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {}, health: async () => ({ ok: true }) }))
+    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }))
   } catch (error) {
     throw validation({ key: 'pluginManager.errors.notSandboxPackage' }, 'This is not a valid SHADE sandbox package', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
   }
@@ -368,8 +378,8 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
   // A new route (a public one most of all) or hook is more the plugin can do, so an update asks again.
   const routeKey = (route: { method: string, path: string, auth: string }) => `${route.method} ${route.path} ${route.auth}`
   const routesBefore = new Set((installed?.manifest.routes ?? []).map(routeKey))
-  const hooksBefore = new Set<string>(installed?.manifest.hooks ?? [])
-  const newRoutesOrHooks = file.routes.some(route => !routesBefore.has(routeKey(route))) || file.hooks.some(hook => !hooksBefore.has(hook))
+  const hooksBefore = new Set<string>([...installed?.manifest.hooks ?? [], ...installed?.manifest.on ?? []])
+  const newRoutesOrHooks = file.routes.some(route => !routesBefore.has(routeKey(route))) || [...file.hooks, ...file.on].some(hook => !hooksBefore.has(hook))
   return {
     name: file.name,
     version: file.version,
@@ -379,6 +389,7 @@ function consentOf(file: SandboxPackageFile, installed: UntrustedRow | undefined
     hosts,
     routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
     hooks: file.hooks,
+    on: file.on,
     adminPages: file.adminPages.map(page => page.title.en),
     installed: before,
     asksForMore: !before || capabilities.asksForMore || newRoutesOrHooks,

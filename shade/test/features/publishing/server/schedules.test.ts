@@ -1,3 +1,4 @@
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -45,6 +46,10 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })
+  /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
+  const settle = async () => {
+    for (let round = 0; round < 6 && (await runQueuedJobs(system())).length; round++);
+  }
   const editor = () => createTeamMember(system(), { email: `editor-${Math.random()}@example.test`, name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
 
   /** A moment in the site's time zone (Europe/Amsterdam), `minutes` from now. */
@@ -64,6 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
 
     expect(await runDueSchedules(system(), new Date(Date.now() + 11 * 60_000))).toBe(1)
     expect((await getPage(as(eva), page.id)).status).toBe('published')
+    await settle()
     expect(rebuilds).toEqual(['publish page "Winter sale"'])
     const [done] = await listSchedules(as(eva), { type: 'entry', collection: PAGES, id: page.id })
     expect(done).toMatchObject({ status: 'done', error: null })
@@ -186,6 +192,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     const later = new Date(Date.now() + 11 * 60_000)
     const ran = await Promise.all([runDueSchedules(system(), later), runDueSchedules(system(), later)])
     expect(ran.reduce((sum, count) => sum + count, 0)).toBe(1)
+    await settle()
     expect(rebuilds).toEqual(['publish page "Winter sale"'])
     expect(await test.db.select().from(tables.scheduledPublications)).toMatchObject([{ id: schedule.id, status: 'done' }])
 

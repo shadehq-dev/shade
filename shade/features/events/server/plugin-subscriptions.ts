@@ -7,7 +7,7 @@ import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { QueueHandBack } from '../../../kernel/queue/consumer.ts'
 import type { ShadeEvent } from '../shared/events.ts'
-import { EVENT_NAME } from './catalog.ts'
+import { EVENT_NAME, eventDeclaration } from './catalog.ts'
 import { forgetPluginSubscriptions, subscribe, type PluginSubscriber } from './subscriptions.ts'
 
 /*
@@ -19,7 +19,8 @@ import { forgetPluginSubscriptions, subscribe, type PluginSubscriber } from './s
  * - **durable** (the default): a job of the plugin's own queue, `plugin:<plugin>:on:<event>`, run on the worker as the
  *   plugin's own actor (`asPlugin`, its `uses`; never the rights of whoever caused the event), retried, recorded, and
  *   waiting while the plugin is off. Its handler gets the full view.
- * - **immediate**: right after the commit, at most once, as the plugin, without a database; it names its repair.
+ * - **immediate**: right after the commit, at most once, as the plugin, without a database; it names its repair. Never
+ *   waited for: a plugin's handler never holds up the answer to the change.
  * A plugin never hears its own events, and has at most `PLUGIN_SUBSCRIPTION_MAX` subscriptions.
  */
 
@@ -57,6 +58,8 @@ const PLUGIN_OFF_WAIT_MS = 60_000
 interface HookAlias {
   event: string
   payload: (event: ShadeEvent, plugin: string) => unknown
+  /** Delivered right after the commit instead of durably (an immediate-only event), with what puts it right. */
+  immediate?: { repair: string }
 }
 
 const aliases = new Map<string, HookAlias>()
@@ -67,8 +70,8 @@ const aliases = new Map<string, HookAlias>()
  * `payload(event, plugin)`, the hook's payload as it always was; a null payload is not delivered (an entry purged
  * meanwhile, a plugin's own switch-off).
  */
-export function registerHookAlias(hook: string, event: string, payload: (event: ShadeEvent, plugin: string) => unknown): void {
-  aliases.set(hook, { event, payload })
+export function registerHookAlias(hook: string, event: string, payload: (event: ShadeEvent, plugin: string) => unknown, immediate?: { repair: string }): void {
+  aliases.set(hook, { event, payload, ...(immediate ? { immediate } : {}) })
 }
 
 /** The event a hook is an alias of, or undefined for a hook that is not one (yet). */
@@ -98,7 +101,8 @@ function wantedOf(plugin: ShadePlugin): Wanted[] {
     if (!alias || typeof handler !== 'function') continue
     wanted.push({
       event: alias.event,
-      delivery: 'durable',
+      delivery: alias.immediate ? 'immediate' : 'durable',
+      ...(alias.immediate ? { repair: alias.immediate.repair } : {}),
       checksCapability: false,
       handle: async (ctx, event) => {
         const payload = alias.payload(event, name)
@@ -116,12 +120,17 @@ function subscribePlugin(plugin: ShadePlugin, from: PluginSubscriber['from']): v
   for (const wanted of wantedOf(plugin)) {
     const key = `plugin:${name}:on:${wanted.event}`
     if (wanted.delivery === 'immediate') {
-      subscribe(wanted.event, key, async (ctx, event) => {
+      subscribe(wanted.event, key, (ctx, event) => {
         if (!isPluginOn(name)) return
-        await wanted.handle(asPlugin(ctx as ServiceContext, name), event)
+        // Not waited for, and at most once: a failure is logged, and its repair puts it right.
+        void Promise.resolve()
+          .then(() => wanted.handle(asPlugin(ctx as ServiceContext, name), event))
+          .catch((error: unknown) => ctx.log.warn('a plugin\'s immediate subscriber failed', { plugin: name, event: event.name, error }))
       }, { delivery: 'immediate', repair: wanted.repair!, plugin: subscriber })
       continue
     }
+    // An untrusted plugin's `on` hears the ids view: who, what and when, never the data (decision 0051).
+    const view = from === 'untrusted' && wanted.checksCapability ? { view: 'ids' as const } : {}
     subscribe(wanted.event, key, async (ctx, event) => {
       // Switched off after it was sent: back to wait, its try not counted (the relay sends no more meanwhile).
       if (!isPluginOn(name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${name} plugin is off`)
@@ -129,7 +138,7 @@ function subscribePlugin(plugin: ShadePlugin, from: PluginSubscriber['from']): v
       // An optional `subscribe` an admin left off: it hears nothing, and the delivery is done.
       if (wanted.checksCapability && !await requireCapability(own, 'subscribe').then(() => true, () => false)) return
       await wanted.handle(own, event)
-    }, { plugin: subscriber })
+    }, { plugin: subscriber, ...view })
   }
 }
 
@@ -137,7 +146,13 @@ function subscribePlugin(plugin: ShadePlugin, from: PluginSubscriber['from']): v
 // of core's and other plugins' changes; a new event asks again.
 registerCapability<Record<string, never>>({
   name: 'subscribe',
-  untrusted: false,
+  // Untrusted plugins too (decision 0051, Dimitri, 16 November 2026): their sandbox package's `on` list, each event in
+  // its ids view, durably; never an event heard immediately only.
+  untrusted: (_params, lines) => lines.flatMap((line) => {
+    const event = line.startsWith('hears ') ? line.slice('hears '.length) : null
+    if (!event) return [`${line}: an untrusted plugin only hears events`]
+    return eventDeclaration(event)?.immediateOnly ? [`${event} is heard immediately only, which an untrusted plugin can't`] : []
+  }),
   params: z.strictObject({}),
   lines: linesWith('subscribe'),
   canBeOptional: true,
@@ -147,8 +162,8 @@ registerCapability<Record<string, never>>({
 registerManifestPart({
   key: 'on',
   // Each key a catalog event's full name, never the plugin's own; each value a function or { handler, delivery }. With
-  // the subscribe capability, trusted plugins' only: an untrusted plugin that listens is refused (its lines need a
-  // capability it can't have).
+  // the subscribe capability: an untrusted plugin's (its sandbox package's `on` list) each a durable function, judged by
+  // the capability's `untrusted`.
   validate: (plugin: ShadePlugin, problems: string[]) => {
     const on = (plugin as { on?: unknown }).on
     if (on !== undefined) {
@@ -160,6 +175,7 @@ registerManifestPart({
         if (!EVENT_NAME.test(event)) problems.push(`on: "${event}" is not an event's full name, <source>.<thing>.<verb>`)
         else if (event.startsWith(`${plugin.name}.`)) problems.push(`on: "${event}" is the plugin's own event; a plugin hears only core's and other plugins'`)
         const value = entry as { handler?: unknown, delivery?: unknown, repair?: unknown } | null
+        if (eventDeclaration(event)?.immediateOnly && (typeof entry === 'function' || value?.delivery !== 'immediate')) problems.push(`on: "${event}" is heard immediately only: { handler, delivery: 'immediate', repair }`)
         if (typeof entry === 'function') continue
         if (!value || typeof value !== 'object' || typeof value.handler !== 'function') {
           problems.push(`on: "${event}" must be a function (ctx, event) => …, or { handler, delivery }`)

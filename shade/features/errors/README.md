@@ -22,8 +22,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     Firefox/Safari stacks, the code's own frames before libraries' and Node's, no line numbers, hosts, folders or
     build hashes) and `fingerprint` (source, plugin, name and the top five frames, or the message with ids and numbers
     taken out; and `group`, when a report keeps groups of its own: a plugin's admin part, `admin-part widget <id>`).
-  - `server/errors.ts` — `recordError(ctx, report)` (no permission check, never throws, fires `onErrorReported`
-    without waiting), `reportSiteError(ctx, input)` (validated; the fingerprint first: a known group is always
+  - `server/errors.ts` — `recordError(ctx, report)` (no permission check, never throws; writes the event
+    `errors.error.reported` with the error, outside any chain of events, heard immediately only), `reportSiteError(ctx, input)` (validated; the fingerprint first: a known group is always
     counted, and past `SITE_GROUPS_PER_HOUR` new site groups an hour a new one goes to one overflow group),
     `countPermissionRefusal(db, actor, action)`, `countPluginRefusal(db, plugin, action)` (a plugin acting as itself,
     decision 0008; `recordError` calls it too for a reported plugin refusal: a job or hook that failed on one),
@@ -65,7 +65,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
     DSN's host.
   - `server/hooks.ts` — declares `onErrorReported` (`{ group, occurrence: 'new' | 'reopened' | 'repeat' }`) on
-    `HookPayloads`; loaded by `exports/manifest-parts.ts`.
+    `HookPayloads`, an immediate alias of `errors.error.reported` (decision 0051): a plugin's handler is not waited
+    for, and its failure is only logged, never recorded; loaded by `exports/manifest-parts.ts`.
   - `shared/errors.ts` — `ErrorGroup`, `ErrorSource`, `ErrorListQuery`, `ResolveErrorInput`, `SiteErrorInput`,
     `SITE_ERROR_BODY_LIMIT`, `ALERT_RULES`, `AlertRule`, `AlertRulesView`, `UpdateAlertRulesInput`, `SecurityAlert`,
     exported via `@shadestack/core/schema`.
@@ -89,7 +90,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   - `shade/features/ai/server/mcp/server.ts` — a tool call's refusal is counted for the ai user and an error that is
     not a `ShadeError` is recorded (`source: 'api'`, `scope: 'mcp:<tool>'`), neither waited for.
   - `apps/api/src/bootstrap/capture.ts` — the process's handlers: `hookFailures` (the hook runner's `onError`,
-    `hook`, except for `onErrorReported` itself), `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's
+    `hook`), `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's
     plugin), `sandboxCrashes` (`sandbox`) and `onUnhandledRejection` (records, waiting at most
     `UNHANDLED_REJECTION_WAIT_MS`, one second, then `process.exit(1)`).
   - `apps/api/src/bootstrap/runtime.ts` — `runtime.reportError(report, { hooks })`, wiring the handlers above;
@@ -202,7 +203,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   and the 31st report from one address; the admin routes refusing a request without a session.
 - `apps/api/test/bootstrap/capture.test.ts` (Postgres, a real runtime, its plugins stubbed so the real loader never
   runs: one report, one row) — a plugin hook that throws recorded as `hook`;
-  an `onErrorReported` handler that throws recorded nothing (no loop); a job that throws recorded as `job` with its
+  a job that throws recorded as `job` with its
   plugin; a sandbox crash recorded as `sandbox`; an unhandled rejection recorded and then exit code 1, also when the
   log does not answer.
 - `apps/api/test/sandbox/host.test.ts` — a plugin process killed from outside is recorded as `sandbox`; the watchdog's

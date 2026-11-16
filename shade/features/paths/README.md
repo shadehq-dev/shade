@@ -32,7 +32,10 @@ registers, the part that asks reads through its front door).
     advisory lock `paths.moves`, reading the addresses inside it, so two publishes finishing together tell each move once.
   - It runs as a durable subscriber (`paths.moves`, decision 0051) of `entries.entry.published` for a collection with
     addresses, on the worker. `entries.entry.deleted` removes the entry's rows, under the same lock. Entries
-    that went offline keep their last path, so republishing under a new slug is a move.
+    that went offline keep their last path, so republishing under a new slug is a move. Once the moves are written
+    it asks for the publish's rebuild (when the collection has `publicApi`), so a build never comes before them.
+  - The entries' events' external view gets the entry's `path` (`extendExternalView`): its address now, else the last
+    stored one, else null.
   - `isSitePath(db, path)`: whether a path is one of the site's addresses (true for every path until the first publish
     fills the list; analytics asks it on every hit, so `path` has an index). `hasPublicAddress(db, id)`: whether the entry was public at its last publish
     (forms ask it of the page a submission came from; anything but a UUID has none).

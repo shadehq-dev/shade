@@ -449,6 +449,8 @@
       "capabilityNotFound": "Capability not found",
       "fileNotFound": "File not found",
       "listedTwice": "Listed twice",
+      "hooksInVersion2": "A version 2 package hears events in on, not hooks",
+      "onNeedsVersion2": "Hearing events in on needs formatVersion 2",
       "notContent": "Not content",
       "notWaiting": "Nothing of that name is waiting for approval",
       "realtimePublicGet": "Only a public GET route has realtime updates",

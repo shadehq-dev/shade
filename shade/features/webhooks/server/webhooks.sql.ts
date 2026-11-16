@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 /**
  * The addresses an admin sends events to (decision 0010 point 20; the Webhooks screen), each
@@ -7,8 +8,13 @@ import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from '
 export const webhookEndpoints = pgTable('webhook_endpoints', {
   id: uuid('id').primaryKey().defaultRandom(),
   url: text('url').notNull(),
-  /** Full event names, `<plugin>.<event>`. */
+  /** Full event names (`commerce.order.paid`, `entries.entry.published`). */
   events: jsonb('events').$type<string[]>().notNull(),
+  /**
+   * Whether it may take events that go to webhooks only when asked (`externalOptIn`: an entry's saved drafts,
+   * `entries.entry.saved`), which an admin ticks on the Webhooks screen (decision 0051).
+   */
+  sendDrafts: boolean('send_drafts').notNull().default(false),
   description: text('description'),
   secretSealed: text('secret_sealed').notNull(),
   enabled: boolean('enabled').notNull().default(true),
@@ -26,8 +32,9 @@ export const webhookEndpoints = pgTable('webhook_endpoints', {
 export const webhookDeliveries = pgTable('webhook_deliveries', {
   id: uuid('id').primaryKey().defaultRandom(),
   endpointId: uuid('endpoint_id').notNull().references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
+  /** The event's source: a plugin, or a core feature (`entries`). */
   plugin: text('plugin').notNull(),
-  /** The full event name, `<plugin>.<event>`. */
+  /** The full event name. */
   event: text('event').notNull(),
   /** What the plugin sent, as the message's `data`. */
   payload: jsonb('payload').notNull(),
@@ -37,8 +44,11 @@ export const webhookDeliveries = pgTable('webhook_deliveries', {
   responseStatus: integer('response_status'),
   error: text('error'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  at: timestamp('at', { withTimezone: true }).notNull().defaultNow()
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  /** The event it sends (decision 0051): one delivery per address and event, however often the event is delivered. */
+  eventId: uuid('event_id')
 }, t => [
   index('webhook_deliveries_endpoint_idx').on(t.endpointId, t.createdAt),
-  index('webhook_deliveries_plugin_status_idx').on(t.plugin, t.status)
+  index('webhook_deliveries_plugin_status_idx').on(t.plugin, t.status),
+  uniqueIndex('webhook_deliveries_endpoint_event_idx').on(t.endpointId, t.eventId).where(sql`${t.eventId} is not null`)
 ])

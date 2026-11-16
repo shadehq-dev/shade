@@ -70,6 +70,7 @@ export async function emitEvent(ctx: ServiceContext, name: string, subject: Even
   let durable = 0
   for (const subscriber of subscribers) {
     if (subscriber.delivery !== 'durable') continue
+    if (subscriber.wants && !await subscriber.wants(ctx.db, name)) continue
     // Keyed by the event: one delivery waiting per event and subscriber, however it is asked for again.
     await enqueue(ctx.db, subscriber.queue, { event: event.id }, { key: event.id, eventId: event.id })
     durable++

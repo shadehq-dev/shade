@@ -4,8 +4,8 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isFeatureOn } from '../../../kernel/features.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
 import { defineQueue, unregisterQueue, type QueueDefinition } from '../../queue/server/index.ts'
-import type { ShadeEvent } from '../shared/events.ts'
-import { eventInView } from './catalog.ts'
+import type { EventView, ShadeEvent } from '../shared/events.ts'
+import { eventDeclaration, eventInView, type EventDeclaration } from './catalog.ts'
 import { runInEvent } from './chain.ts'
 import { events } from './events.sql.ts'
 
@@ -28,20 +28,25 @@ export type DurableHandler = (ctx: ServiceContext, event: ShadeEvent) => Promise
 export type ImmediateHandler = (ctx: Omit<ServiceContext, 'db'>, event: ShadeEvent) => void | Promise<void>
 
 export type SubscribeOptions
-  = | { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber }
+  = | { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber, view?: EventView }
     | { delivery: 'immediate', feature?: string, repair: string, plugin?: PluginSubscriber }
 
 /** A plugin's subscription (`plugin-subscriptions.ts`): which plugin, and which load registered it. */
 export interface PluginSubscriber {
   name: string
-  /** The catalog of trusted plugins, or the untrusted plugins: each forgets its own when it loads again. */
-  from: 'catalog' | 'untrusted'
+  /** The catalog of trusted plugins, the untrusted plugins, or the realtime part's events: each forgets its own when it loads again. */
+  from: 'catalog' | 'untrusted' | 'realtime'
 }
 
 /** One subscription: the event it hears, its key, how it is delivered and its handler. */
 export type Subscription
-  = | { name: string, key: string, delivery: 'durable', feature?: string, plugin?: PluginSubscriber, queue: QueueDefinition<DeliveryJob>, handle: DurableHandler }
+  = | { name: string, key: string, delivery: 'durable', feature?: string, plugin?: PluginSubscriber, view?: EventView, match?: EventMatch, wants?: EventWanted, queue: QueueDefinition<DeliveryJob>, handle: DurableHandler }
     | { name: string, key: string, delivery: 'immediate', feature?: string, plugin?: PluginSubscriber, repair: string, handle: ImmediateHandler }
+
+/** Which declared events a subscription to many hears (`subscribeAll`). */
+export type EventMatch = (declaration: EventDeclaration) => boolean
+/** Whether it wants this one now, asked in the emitting transaction: no delivery is written for nobody (no address takes it). */
+export type EventWanted = (db: DbOrTx, name: string) => Promise<boolean>
 
 /** What a delivery's job carries: the event's id. The event itself is read when it runs. */
 export interface DeliveryJob {
@@ -81,12 +86,13 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
     handle: async (ctx, { event: id }) => {
       const stored = await readEvent(ctx.db, id)
       // Purged meanwhile (past its retention), or no longer heard: nothing to do.
-      const subscription = stored && subscriptions.get(`${stored.name}#${key}`)
+      const subscription = stored && (subscriptions.get(`${stored.name}#${key}`) ?? subscriptions.get(`*#${key}`))
       if (!stored || subscription?.delivery !== 'durable') return
       const { depth, ...event } = stored
-      const full = await eventInView(ctx, event, 'full')
-      if (!full) return
-      await runInEvent({ id: event.id, depth }, () => subscription.handle(ctx, full))
+      // The view its kind allows (decision 0051 point 2): core's and trusted plugins' the full one.
+      const viewed = await eventInView(ctx, event, subscription.view ?? 'full')
+      if (!viewed) return
+      await runInEvent({ id: event.id, depth }, () => subscription.handle(ctx, viewed))
     },
     // Recorded on its outbox row (gave up, with its last error), which the feature's health counts; an admin resends it.
     giveUp: async (ctx, { event }, error) => {
@@ -101,7 +107,7 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
  * Subscribes `handle` to the event `name` under `key` (at import, by the feature that cares). A key subscribes once
  * per event; the same key may hear several events (one queue). An immediate subscription names its `repair`.
  */
-export function subscribe(name: string, key: string, handle: DurableHandler, options?: { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber }): void
+export function subscribe(name: string, key: string, handle: DurableHandler, options?: { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber, view?: EventView }): void
 export function subscribe(name: string, key: string, handle: ImmediateHandler, options: { delivery: 'immediate', feature?: string, repair: string, plugin?: PluginSubscriber }): void
 export function subscribe(name: string, key: string, handle: DurableHandler | ImmediateHandler, options: SubscribeOptions = {}): void {
   const { feature, plugin } = options
@@ -111,7 +117,9 @@ export function subscribe(name: string, key: string, handle: DurableHandler | Im
     subscriptions.register(`${name}#${key}`, { name, key, delivery: 'immediate', repair: options.repair, handle: handle as ImmediateHandler, ...extra })
     return
   }
-  subscriptions.register(`${name}#${key}`, { name, key, delivery: 'durable', queue: queueOf(key, feature, plugin?.name), handle: handle as DurableHandler, ...extra })
+  if (eventDeclaration(name)?.immediateOnly) throw new Error(`${name} is heard immediately only: ${key} subscribes with { delivery: 'immediate', repair }`)
+  const view = options.view
+  subscriptions.register(`${name}#${key}`, { name, key, delivery: 'durable', queue: queueOf(key, feature, plugin?.name), handle: handle as DurableHandler, ...extra, ...(view ? { view } : {}) })
 }
 
 /** Takes back the subscription of `key` to `name` (a test's own); its queue stays for the deliveries already written. */
@@ -132,9 +140,21 @@ export function forgetPluginSubscriptions(from: PluginSubscriber['from']): void 
   }
 }
 
-/** The subscribers of `name`, in the order they subscribed. */
+/**
+ * Subscribes `handle` durably, under `key`, to every declared event `match` takes, now and later declared (a plugin's,
+ * once it loads), in `view`: the webhooks hear every event with an external view (decision 0051 point 6). Immediate-only
+ * events are never matched.
+ */
+export function subscribeAll(key: string, match: EventMatch, handle: DurableHandler, options: { feature?: string, view?: EventView, wants?: EventWanted } = {}): void {
+  const { feature, view, wants } = options
+  subscriptions.register(`*#${key}`, { name: '*', key, delivery: 'durable', match, queue: queueOf(key, feature, undefined), handle, ...(feature ? { feature } : {}), ...(view ? { view } : {}), ...(wants ? { wants } : {}) })
+}
+
+/** The subscribers of `name`, in the order they subscribed: its own, then those to every event it matches. */
 export function subscribersOf(name: string): Subscription[] {
-  return subscriptions.values().filter(subscription => subscription.name === name)
+  const declaration = eventDeclaration(name)
+  return subscriptions.values().filter(subscription => subscription.name === name
+    || (subscription.name === '*' && subscription.delivery === 'durable' && !!declaration && !declaration.immediateOnly && !!subscription.match?.(declaration)))
 }
 
 /** Whether a subscriber runs now: an immediate one is skipped while its feature is off (a durable one waits instead). */

@@ -41,6 +41,10 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   part `realtime: { sockets }` and the consent's lines), `socketsOf`, `matchSocket`, `socketEnvelope` and `sendRealtimeMessage` (a message to a topic's connections in every
   container, on the channel `socket:<plugin>:<topic>`, whose messages carry `data`; in a transaction once it commits). `manifest.ts` registers the part
   `realtime` beside the capability, whose `untrusted` limits refuse sockets to untrusted plugins (updates are theirs too). No Node import.
+- `shade/features/realtime/server/event-topics.ts`: the part's `events` (decision 0051): `{ '<event>': event => topic }`
+  maps catalog events to the plugin's topics; each is an immediate subscription that tells the topic's pages it
+  changed right after the commit (`subscribeEventTopics`, `forgetEventTopics`). Each is a consent line, "updates on
+  <event>". Tested in `shade/test/features/events/server/adapters.test.ts`.
 - `apps/api/src/http/controllers/sockets.ts`: `socketUpgrade`, the checks before a connection opens, answered inside the
   API's own app: 204 and an admission, or the refusal's ordinary answer.
 - `apps/api/src/http/sockets.ts`: the only place that imports `ws` (`noServer`, no compression, 64 KB frames):

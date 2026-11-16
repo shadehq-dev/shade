@@ -164,8 +164,9 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `collections.website-pages.*`.
 - **Hooks** (as their events, decision 0051): `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`; an untrusted
   plugin's `onPublish` and `onUnpublish` too, through its sandbox. Only when something changed.
-- **Rebuilds**: `ctx.rebuild.request(...)` on publish, unpublish, and on every change of a live collection without
-  drafts, when the collection has `publicApi`.
+- **Rebuilds**: asked for from the entries' events by publishing (`publishing/server/rebuild-events.ts`, decision
+  0051): publish, unpublish, delete of a live entry and every change of a collection without drafts, when the
+  collection has `publicApi`. The events carry `change` (`create`, `update`, `restore`) for the reason.
 
 ### Tests
 

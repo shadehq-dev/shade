@@ -96,17 +96,25 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
   const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
   const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, hooks: noopHooks } as ServiceContext)
   const shopCtx = () => asPlugin(ctx(null), 'shop')
-  /** Sends `event` as the shop would, in a change's transaction (a context on the plugin's, with the transaction). */
-  const send = (event: string, data: unknown) => inTransaction(shopCtx(), txCtx => sendWebhookEvent(txCtx, event, data))
+  /**
+   * Sends `event` as the shop would, in a change's transaction (a context on the plugin's, with the transaction), and
+   * runs the event's delivery to the webhooks, as the worker would (decision 0051): it writes the deliveries.
+   */
+  const send = async (event: string, data: unknown) => {
+    const taking = await inTransaction(shopCtx(), txCtx => sendWebhookEvent(txCtx, event, data))
+    await runQueuedJobs(ctx())
+    return taking
+  }
 
   it('offers admins the events of the plugins that are on, and keeps addresses to admins', async () => {
-    expect(await listWebhookEvents(ctx())).toEqual([
+    const shops = async () => (await listWebhookEvents(ctx())).filter(event => event.plugin === 'shop')
+    expect(await shops()).toEqual([
       { key: 'shop.order.paid', plugin: 'shop', description: 'An order was paid' },
       { key: 'shop.order.refunded', plugin: 'shop', description: 'An order was refunded' }
     ])
     // A plugin that is off sends nothing, so offers nothing.
     setPluginSwitch(['shop', 'quiet'], ['quiet'])
-    expect(await listWebhookEvents(ctx())).toEqual([])
+    expect(await shops()).toEqual([])
     setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     // Editors may neither see nor change where events go.
     for (const run of [() => listWebhookEndpoints(ctx(editor)), () => listWebhookEvents(ctx(editor)), () => createWebhookEndpoint(ctx(editor), { url: 'https://hooks.example/in', events: ['shop.order.paid'] })]) {
@@ -151,8 +159,9 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
     await createWebhookEndpoint(ctx(), { url: 'https://other.example/in', events: ['shop.order.refunded'] })
     // Only from a plugin's own context, with the capability, for an event it declares.
     await expect(sendWebhookEvent(ctx(), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(sendWebhookEvent(asPlugin(ctx(null), 'quiet'), 'order.paid', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(send('order.lost', {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    // An event the plugin doesn't declare is refused (decision 0051: `emit`).
+    await expect(sendWebhookEvent(asPlugin(ctx(null), 'quiet'), 'order.paid', {})).rejects.toThrow('does not declare the event order.paid')
+    await expect(send('order.lost', {})).rejects.toThrow('does not declare the event order.lost')
     // Optional and skipped: nothing is sent, and the plugin's code goes on.
     await loadPlugins([shop, quiet, maybe], { db: undefined as never, migrate: false })
     setPluginSwitch(['shop', 'quiet', 'maybe'], ['shop', 'quiet', 'maybe'])

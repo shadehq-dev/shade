@@ -354,7 +354,6 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // Queues purges of the caches in front (decision 0017 point 11): the rebuild trigger's step as the system, and a
   // frontend's after reportFrontendBuild checked `build.report`. Shows nothing, changes only what waits to be purged.
   purgeAfterBurst: open(CORE_WORK),
-  purgeFrontendCaches: open('called by reportFrontendBuild after its `build.report` check: queues a purge of that frontend\'s caches'),
   assignUserRole: open(PLUGIN_CONTEXT),
   assignUserRoleAs: open(`${PLUGIN_CONTEXT}, for the user of its request (decision 0011)`),
   availableSlots: open(`${PLUGIN_CONTEXT}; it checks the plugin's calendars capability first, and reaches only its own calendars and bookings (decision 0010 point 8)`),

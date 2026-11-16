@@ -1,3 +1,4 @@
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -48,6 +49,10 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     hooks: { run: async (_ctx, name) => void hooks.push(name) }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
+  /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
+  const settle = async () => {
+    for (let round = 0; round < 6 && (await runQueuedJobs(system())).length; round++);
+  }
   let eva: ServiceContext
   beforeEach(async () => {
     const user = await createTeamMember(system(), { email: 'eva@example.test', name: 'Eva', role: 'editor', password: 'a-long-enough-password' })
@@ -60,6 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     const winter = await createPage(eva, { title: 'Winter sale', slug: 'winter-sale' })
     await publishPage(eva, winter.id, {})
     const news = await post('Spring is here', 'spring-is-here')
+    await settle()
     rebuilds = []
     hooks = []
 
@@ -80,6 +86,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     expect((await getPage(eva, sale.id)).status).toBe('published')
     expect((await getPage(eva, winter.id)).status).toBe('draft')
     expect((await getEntry(eva, POSTS, news.id)).meta.status).toBe('published')
+    await settle()
     expect(rebuilds.length).toBeGreaterThan(0)
     expect(await eventNames()).toEqual(expect.arrayContaining(['entries.entry.published', 'entries.entry.unpublished']))
     const audit = await test.db.select().from(tables.auditLog)
@@ -118,6 +125,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     const goneItem = (await addToRelease(asPia, release.id, { collection: PAGES, id: gone.id })).items[1]!
     const newsItem = (await addToRelease(asPia, release.id, { collection: POSTS, id: news.id })).items[2]!
     await deletePage(eva, gone.id)
+    await settle()
     rebuilds = []
     const eventsBefore = (await eventNames()).length
 
@@ -128,6 +136,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     expect(issues.find(issue => issue.path === newsItem.id)?.message).toMatch(/^Opening news: .*collections\.entry-probe-posts\.publish/)
 
     expect((await getPage(eva, page.id)).status).toBe('draft')
+    await settle()
     expect(rebuilds).toEqual([])
     // Nothing went live, so nothing was said: the items' events rolled back with them.
     expect((await eventNames()).slice(eventsBefore)).toEqual([])

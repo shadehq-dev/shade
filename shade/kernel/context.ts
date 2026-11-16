@@ -20,7 +20,10 @@ export interface ServiceContext {
   via: Via
   files: FilesDriver
   rebuild: RebuildTrigger
-  /** Module lifecycle hooks. Services call `ctx.hooks.run(ctx, 'onPublish', …)` after commit. */
+  /**
+   * The hook runner, which nothing calls any more: every hook is an alias of an event of the event bus (decision 0051).
+   * To be removed, with `HookRunner` and `test.hooks`, in the change right after P2b part 4.
+   */
   hooks: HookRunner
   /**
    * The id of the request this work started from (decision 0019 point 11.1): set when the API makes the context for a

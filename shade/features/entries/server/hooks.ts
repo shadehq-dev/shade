@@ -17,7 +17,8 @@ declare module '../../../kernel/hooks' {
 
 /** The full view of an entry event (`events.ts`): the entry at its version, or null once purged. */
 const full = (event: ShadeEvent) => event.data as { collection: string, entry: Entry | null }
-const withEntry = (event: ShadeEvent) => (full(event).entry ? full(event) : null)
+// The hooks' payloads as they always were: the collection and the entry.
+const withEntry = (event: ShadeEvent) => (full(event).entry ? { collection: full(event).collection, entry: full(event).entry } : null)
 
 registerHookAlias('onEntrySave', 'entries.entry.saved', withEntry)
 registerHookAlias('onEntryPublish', 'entries.entry.published', withEntry)

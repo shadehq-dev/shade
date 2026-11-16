@@ -13,7 +13,7 @@ import { testRuntime } from '../testing/runtime.ts'
 
 /*
  * The capture points of the API process (decision 0019), each on a real runtime whose error log is a test database:
- * what fails ends up in the log with its source, and a failing forwarder never feeds itself.
+ * what fails ends up in the log with its source.
  */
 describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 0019)', () => {
   let test: TestDatabase
@@ -26,8 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     // Redis's ports in memory (the scheduler's leases, the worker's heartbeat).
     runtime = testRuntime({}, { redis: memoryRedis() })
     Object.assign(runtime, { db: test.db })
-    // No plugins until a test loads its own: a report's onErrorReported hooks never reach the real loader, whose
-    // failure (on the unused pool) would be a second row in the log.
+    // No plugins until a test loads its own: the real loader would fail on the unused pool.
     withPlugins([])
   })
   afterEach(async () => {
@@ -52,22 +51,6 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'hook', plugin: 'shop', scope: 'onEntryPublish', message: 'The shop could not rebuild its feed', count: 1 }]))
   })
 
-  it('records nothing for an onErrorReported handler that throws, so a broken forwarder never reports itself', async () => {
-    const forwarded: string[] = []
-    withPlugins([{ name: 'forwarder', hooks: { onErrorReported: async (_ctx, { group }) => {
-      forwarded.push(group.message)
-      throw new Error('GlitchTip is down')
-    } } }])
-    const reports = vi.spyOn(runtime, 'reportError')
-    await runtime.reportError({ source: 'api', error: new Error('Saving failed') })
-    await vi.waitFor(() => expect(captured.lines).toContainEqual(expect.objectContaining({ msg: 'hook onErrorReported failed', plugin: 'forwarder', level: 'error' })))
-    // The failure is logged and would be reported in the same step (bootstrap/capture.ts, hookFailures): no second
-    // report started, so no loop; still the one error, heard once.
-    expect(reports).toHaveBeenCalledTimes(1)
-    expect(await logged()).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
-    expect(forwarded).toEqual(['Saving failed'])
-  })
-
   it('records a job that throws as source job, with its plugin', async () => {
     let runs = 0
     withPlugins([], [{ name: 'shop.sync', plugin: 'shop', intervalMs: 20, run: async () => {
@@ -83,19 +66,6 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     }
     expect(runs).toBeGreaterThan(0)
     expect(captured.lines).toContainEqual(expect.objectContaining({ msg: 'job shop.sync failed', plugin: 'shop', level: 'error' }))
-  })
-
-  it('runs a report\'s hooks on the test\'s plugins, never the real loader: one report, one row', async () => {
-    let heard = 0
-    withPlugins([{ name: 'listener', hooks: { onErrorReported: async () => void heard++ } }])
-    const reports = vi.spyOn(runtime, 'reportError')
-    await runtime.reportError({ source: 'api', error: new Error('Saving failed') })
-    // The hooks ran, on the test's plugins: the real loader (which would fail on the unused pool and report that too)
-    // was never asked.
-    await vi.waitFor(() => expect(heard).toBe(1))
-    expect(reports).toHaveBeenCalledTimes(1)
-    expect(await logged()).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
-    expect(captured.lines.filter(line => line.level === 'error')).toEqual([])
   })
 
   it('records an uploaded plugin\'s process that stopped by itself as source sandbox', async () => {

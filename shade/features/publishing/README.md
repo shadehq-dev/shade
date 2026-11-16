@@ -58,6 +58,12 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   `SITE_KEEP_BUILDS` (2), `SITE_MEDIA_CACHE` (`<builds>/media-cache`, media kept between builds)),
   `site/Caddyfile.runner`, `site/Dockerfile` (target `runner`).
 - To make a new change rebuild: call `ctx.rebuild.request(reason, ctx.actor.id)` after the transaction commits.
+- The entries' rebuilds (decision 0051): `server/rebuild-events.ts`, a durable subscriber of the entries' events
+  (`publishing.rebuild`), asks for them on the worker: unpublish, delete of a live entry, a save without drafts, and a
+  publish of a collection without addresses. A publish with addresses is asked for by paths once its moves are written
+  (`paths/server/moves.ts`), and the trigger waits while a `paths.addresses.moved` delivery is under way (`pending`,
+  at most its max wait), so a build never starts before the website's redirects of that publish
+  (`test/features/publishing/server/rebuild-events.test.ts`).
 - **Scheduled publish** (decision 0012):
   - shared: `shade/features/publishing/shared/schedules.ts` (`CreateScheduleInput`, `ScheduleQuery`, `Schedule`);
     a target is `{ type: 'entry', collection, id }` (pages too: cleanup step 4) or
@@ -134,9 +140,10 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   sealed token, what waits in `pending` and `last_purge_*`), `server/purge/` (the drivers: `cloudflare.ts`,
   `webhook.ts`, both through `send.ts`'s `postPurge` on `guardedFetch`), `server/purge-targets.ts` (the services,
   `queuePurges` merging into one `publishing.purge` job per target at most once a minute, the queue). The moments: the
-  rebuild trigger's `purgeAfterBurst` (the API, frontends without a build hook), `reportFrontendBuild` and the
-  website plugin's `purgeSiteCaches` after a `succeeded` report, media's `onMediaFilesDeleted` (a deleted file's
-  address), `clearCachesNow`. Routes `/api/purge-targets` (`controllers/purge-targets.ts`, which also reads whether
+  rebuild trigger's `purgeAfterBurst` (the API, frontends without a build hook), the event
+  `publishing.build.succeeded` (`reportFrontendBuild`, and the website plugin's `purgeSiteCaches` after a `succeeded`
+  report), the event `media.file.deleted` (a deleted file's address), `clearCachesNow`; the purge hears both events
+  as durable subscribers. Routes `/api/purge-targets` (`controllers/purge-targets.ts`, which also reads whether
   the request came through a CDN for the "no purge" warning); admin `admin/components/PurgeTargetsCard.vue` on the
   settings page (admins), and **Clear cache now** on the website plugin's Builds screen. The API tags cacheable plugin
   answers `shade-routes` (`apps/api/src/http/plugin-answers.ts`) and answers the content API `private, no-store`

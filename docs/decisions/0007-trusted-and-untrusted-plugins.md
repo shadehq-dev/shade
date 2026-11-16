@@ -172,7 +172,9 @@ What changed against the old records:
    - **The sandbox package**: one JSON file, `<name>.shade-plugin.json` (format 1): `name` (kebab-case, not a trusted
      plugin's name), `version`, `description`, `author`, its declaration (its hosts among it), `settings` in SHADE's
      settings format with `secrets`, `routes` (`{ method, path, auth: 'public' | 'session', rateLimit }`), `hooks`
-     (`onEntryPublish`, `onEntryUnpublish`, `onPublish`, `onUnpublish`), `adminPages`, what it hands other plugins
+     (`onEntryPublish`, `onEntryUnpublish`, `onPublish`, `onUnpublish`; format version 1, read until 0.1.0) or, from
+     `formatVersion: 2`, `on` (the catalog events it hears, with the `subscribe` capability, each in its ids view at
+     `POST /__shade/events/<name>`; [0051](0051-one-event-bus.md)), `adminPages`, what it hands other plugins
      (`contributes`, plain JSON), and `code`: one ES module in the Workers format
      (`export default { fetch(request, env) }`), which may import `shade`, a small module SHADE adds (`connect(env)`),
      to call SHADE.
@@ -208,7 +210,8 @@ What changed against the old records:
      ([0008](0008-one-capabilities-declaration.md) point 12). Schedules are decided and still to be built
      ([0008](0008-one-capabilities-declaration.md) point 11). A later decision may open another of these as a
      capability of its own (old 0034's "later" list named writing content and jobs); never what a trusted plugin can do.
-     Its page hooks hear only public content, by id, for entries of collections with an address.
+     Its page hooks hear only public content, by id, for entries of collections with an address; its `on` events
+     carry ids only, an entry's only for a collection with a public API.
    - **Decided by its capabilities** (16 November 2026, batch B4a of [0049](0049-what-belongs-in-core.md) point 7):
      what an untrusted plugin may have is one property of each capability
      ([0008](0008-one-capabilities-declaration.md) point 1), not a second path through the manifest. Its parts are
@@ -428,3 +431,5 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
   process; running them out of process too joins the rejected alternatives.
 - 16 November 2026: what an untrusted plugin may have is decided by its capabilities, the parts that need none kept
   open (point 7; [0049](0049-what-belongs-in-core.md) point 7, batch B4a; Dimitri).
+- 16 November 2026: sandbox packages of format version 2 hear catalog events in `on`, in their ids view, with the
+  `subscribe` capability opened to untrusted plugins ([0051](0051-one-event-bus.md), P2b part 4).

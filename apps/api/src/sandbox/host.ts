@@ -428,6 +428,22 @@ export class SandboxHost implements SandboxCaller {
   }
 
   /**
+   * An event the plugin hears (sandbox format version 2, decision 0051), in its ids view: `POST /__shade/events/<name>`.
+   * Throws unless it answers 2xx, so the delivery is tried again and, at its last try, listed among the failed ones.
+   */
+  async event(plugin: string, name: string, payload: unknown): Promise<void> {
+    const address = this.addressOf(plugin)
+    if (!address) throw new Error(`the ${plugin} plugin is not running in the sandbox`)
+    const answer = await fetch(`http://127.0.0.1:${address.port}/__shade/events/${encodeURIComponent(name)}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-shade-inbound': address.inbound },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS)
+    })
+    if (!answer.ok) throw new Error(`the ${plugin} plugin answered ${answer.status} to ${name}`)
+  }
+
+  /**
    * An untrusted plugin's own health check (decision 0010 point 23): `GET /__shade/health`, answered with
    * `{ ok, note? }` (at most 4 KB). `signal` is the round's limit; anything else throws, which counts as unhealthy.
    */

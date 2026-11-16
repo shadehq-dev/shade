@@ -90,6 +90,11 @@ describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 p
   /** A build token's actor: reads, and reports builds. */
   const builder = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Builder', readOnly: true, build: true })
   const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'system', name: 'System' })
+  // A build or a deleted file is an event, which the purge hears on the worker and turns into purge jobs (decision
+  // 0051): two rounds of queued work, as the worker runs them.
+  const runAll = async () => {
+    for (let round = 0; round < 5 && (await runQueuedJobs(system())).length; round++);
+  }
 
   const cloudflareTarget = (fronts: 'site' | 'api' | 'media' = 'site', name = 'Cloudflare') => createPurgeTarget(admin(), { name, fronts, driver: 'cloudflare', zoneId: ZONE.toUpperCase(), token: TOKEN })
   const bodies = () => received.map(call => JSON.parse(call.body) as Record<string, unknown>)
@@ -131,7 +136,7 @@ describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 p
     const { target } = await cloudflareTarget('media')
     const urls = Array.from({ length: CLOUDFLARE_PER_CALL * 2 + 10 }, (_, index) => `https://media.example.org/media/${index}.jpg`)
     await mediaFilesDeleted(ctx(), urls.map(url => url.replace('https://media.example.org/', '')))
-    await runQueuedJobs(system())
+    await runAll()
 
     expect(received.map(call => call.url)).toEqual(Array(3).fill(`https://api.cloudflare.com/client/v4/zones/${ZONE}/purge_cache`))
     expect(received.every(call => call.headers.authorization === `Bearer ${TOKEN}`)).toBe(true)
@@ -210,7 +215,7 @@ describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 p
 
     // Then a build that worked: its own cache is purged, everything on its host.
     await reportFrontendBuild(builder(), built.id, { ok: true })
-    await runQueuedJobs(system())
+    await runAll()
     expect(bodies()).toEqual([{ hosts: ['built.example.org'] }])
     expect((await listFrontends(admin())).find(frontend => frontend.id === built.id)).toMatchObject({ lastBuild: { ok: true, error: null } })
     await expect(reportFrontendBuild(builder(), '00000000-0000-4000-8000-0000000000a1', { ok: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -223,7 +228,7 @@ describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 p
     await expect(purgeSiteCaches(editor())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(purgeSiteCaches(admin())).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await purgeSiteCaches(builder())
-    await runQueuedJobs(system())
+    await runAll()
     expect(bodies()).toEqual([{ hosts: ['localhost:4321'] }])
   })
 
@@ -231,7 +236,7 @@ describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 p
     await cloudflareTarget('media', 'Media CDN')
     await cloudflareTarget('site', 'Site CDN')
     await mediaFilesDeleted(ctx(), ['media/2026/11/a.jpg', 'media/2026/11/a-320.webp'])
-    await runQueuedJobs(system())
+    await runAll()
     expect(bodies()).toEqual([{ files: ['https://media.example.org/media/2026/11/a.jpg', 'https://media.example.org/media/2026/11/a-320.webp'] }])
   })
 

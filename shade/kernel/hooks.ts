@@ -17,7 +17,7 @@ export type HookHandler<K extends HookName> = (ctx: ServiceContext, payload: Hoo
 
 export type HookHandlers = { [K in HookName]?: HookHandler<K> }
 
-/** What services call. Provided through `ServiceContext.hooks`. */
+/** What services called, through `ServiceContext.hooks`; unused since decision 0051's part 4, to be removed. */
 export interface HookRunner {
   /**
    * Runs every registered handler for `name`, in module order. A failing handler is logged and does

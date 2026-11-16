@@ -78,7 +78,7 @@ describe('createUntrustedSync', () => {
       await sync.reload(undefined)
       // The version changed, so it was tried again: it is still reported only the first time.
       expect(fake.rows).toHaveBeenCalledTimes(2)
-      expect(reportError).toHaveBeenCalledExactlyOnceWith({ source: 'plugin:refused-two', plugin: 'refused-two', error: expect.any(Error) }, { hooks: false })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith({ source: 'plugin:refused-two', plugin: 'refused-two', error: expect.any(Error) })
     })
 
     it('keeps the plugins loaded before the failing one, each checked together with them', async () => {
@@ -121,7 +121,7 @@ describe('createUntrustedSync', () => {
     it('reports a sandbox that cannot sync, without failing the reload', async () => {
       fake.sync.mockRejectedValue(new Error('workerd would not start'))
       await expect(create().reload(undefined)).resolves.toBeUndefined()
-      expect(reportError).toHaveBeenCalledExactlyOnceWith({ source: 'sandbox', error: expect.any(Error) }, { hooks: false })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith({ source: 'sandbox', error: expect.any(Error) })
     })
   })
 

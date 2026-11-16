@@ -10,14 +10,11 @@ import { log, loggerFor } from '@shadestack/core/services'
 /** Records an error in the error log. Never throws. */
 export type ReportError = (report: ErrorReport) => Promise<void>
 
-/** The hook a forwarding plugin listens to: a failure in it is only logged, or it would report itself again. */
-export const FORWARDING_HOOK = 'onErrorReported'
-
 /** The hook runner's `onError`: a plugin's hook that failed (`source: 'hook'`), with the plugin and the hook. */
 export function hookFailures(report: ReportError): (plugin: string, hook: string, error: unknown) => void {
   return (plugin, hook, error) => {
     loggerFor(plugin).error(`hook ${hook} failed`, { error })
-    if (hook !== FORWARDING_HOOK) void report({ source: 'hook', plugin, scope: hook, error })
+    void report({ source: 'hook', plugin, scope: hook, error })
   }
 }
 

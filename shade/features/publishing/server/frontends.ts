@@ -1,6 +1,6 @@
 import { asc, eq, isNotNull } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -10,10 +10,11 @@ import type { OutboundSeams } from '../../../kernel/outbound.ts'
 import { postWebhook } from '../../../kernel/post-webhook.ts'
 import { isMaskedWebhook, maskWebhook } from '../../../kernel/webhook-addresses.ts'
 import { recordAudit } from '../../audit/server/index.ts'
+import { emitEvent } from '../../events/server/index.ts'
 import { buildHookRedirectMessage } from '../shared/build-hooks.ts'
 import { buildHookProblem, FrontendInput, UpdateFrontendInput, type Frontend } from '../shared/frontends.ts'
 import { ReportFrontendBuildInput } from '../shared/purge-targets.ts'
-import { purgeFrontendCaches } from './purge-targets.ts'
+import './purge-targets.ts'
 import { frontends as frontendsTable } from './frontends.sql.ts'
 
 /*
@@ -117,7 +118,8 @@ export async function deleteFrontend(ctx: ServiceContext, id: string): Promise<v
 
 /**
  * A frontend's builder reports how a build went (decision 0017 point 11.2), with a build token: the outcome is kept on
- * the frontend beside its last rebuild, and a build that `succeeded` purges the caches in front of it.
+ * the frontend beside its last rebuild, and a build that `succeeded` writes `publishing.build.succeeded`, which
+ * purges the caches in front of it (decision 0051).
  * - Permission `build.report`, which only a build token gets. NOT_FOUND for a frontend that isn't listed.
  * - Audit `build.report` with the outcome.
  */
@@ -125,15 +127,15 @@ export async function reportFrontendBuild(ctx: ServiceContext, id: string, input
   assertCan(ctx.actor, 'build.report')
   const { ok, error } = parseInput(ReportFrontendBuildInput, input)
   const key = normalizeUuid(id)
-  const row = await ctx.db.transaction(async (tx) => {
+  const row = await inTransaction(ctx, async (inTx) => {
+    const tx = inTx.db
     const buildError = ok ? null : (error ?? 'The build failed')
     const [updated] = key ? await tx.update(frontendsTable).set({ lastBuildAt: new Date(), lastBuildOk: ok, lastBuildError: buildError }).where(eq(frontendsTable.id, key)).returning() : []
     if (!updated) throw notFound({ key: 'publishing.errors.frontendNotFound' }, 'Frontend not found')
     await recordAudit(tx, ctx, { action: 'build.report', targetType: 'frontend', targetId: updated.id, summary: ok ? `Build of ${updated.name} succeeded` : `Build of ${updated.name} failed: ${buildError!.slice(0, 200)}`, meta: { ok } })
+    if (ok) await emitEvent(inTx, 'publishing.build.succeeded', { type: 'frontend', id: updated.id }, {})
     return updated
   })
-  // Purged only after a build that worked: earlier, the CDN would fetch the old pages again.
-  if (ok) await purgeFrontendCaches(ctx, row.id)
   return frontendOf(row)
 }
 

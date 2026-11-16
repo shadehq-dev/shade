@@ -25,7 +25,9 @@ export const EntryEventData = z.strictObject({
   versionId: z.string().nullable(),
   locale: z.string().optional(),
   status: z.enum(['draft', 'published']),
-  title: z.string()
+  title: z.string(),
+  /** A save's kind: created, saved (or translated), or restored from the trash. */
+  change: z.enum(['create', 'update', 'restore']).optional()
 })
 export type EntryEventData = z.infer<typeof EntryEventData>
 
@@ -39,16 +41,16 @@ const EntryEventExternal = z.object({
 })
 
 /**
- * The full view (decision 0051 point 2): `{ collection, entry }`, the entry with the data of the event's version (in its
- * language), so a subscriber that runs later gets what was saved then; without a version, the entry as it is now. A
+ * The full view (decision 0051 point 2): the stored data and `entry`, the entry with the data of the event's version (in
+ * its language), so a subscriber that runs later gets what was saved then; without a version, the entry as it is now. A
  * deleted entry is read from the trash; one purged since is `entry: null`.
  */
-async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<{ collection: string, entry: Entry | null }> {
+async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<EntryEventData & { entry: Entry | null }> {
   const { collection, versionId, locale } = event.data as EntryEventData
   const model = resolveModel(collection)
   const key = keyOf(model, event.subject.id)
   const rows = await ctx.db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
-  if (!rows[0]) return { collection, entry: null }
+  if (!rows[0]) return { ...event.data as EntryEventData, entry: null }
   const [current] = await readEntries(ctx.db, model, rows)
   let entry = current!
   let translations = locale ? (await loadTranslations(ctx.db, model.main, model.fields, rows))[0] ?? {} : {}
@@ -57,7 +59,7 @@ async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<{ coll
     entry = { ...entry, data: version.data }
     translations = version.translations
   }
-  return { collection, entry: locale ? withLanguageMeta(inLanguage(model, entry, locale, translations)) : entry }
+  return { ...event.data as EntryEventData, entry: locale ? withLanguageMeta(inLanguage(model, entry, locale, translations)) : entry }
 }
 
 const common = { source: 'entries', data: EntryEventData, full: fullEntry, external: EntryEventExternal }
@@ -74,13 +76,14 @@ export type EntryEventVerb = 'saved' | 'published' | 'unpublished' | 'deleted'
  * Emits `entries.entry.<verb>` for `entry` in the transaction `ctx` is on (`withDb(ctx, tx)`), about `versionId`
  * (`EntryEventData`); a translation saved names its language (`entry.meta.locale`).
  */
-export async function emitEntryEvent(ctx: ServiceContext, verb: EntryEventVerb, model: Model, entry: Entry, versionId: string | null): Promise<void> {
+export async function emitEntryEvent(ctx: ServiceContext, verb: EntryEventVerb, model: Model, entry: Entry, versionId: string | null, change?: EntryEventData['change']): Promise<void> {
   const data: EntryEventData = {
     collection: model.slug,
     versionId,
     ...(entry.meta.locale ? { locale: entry.meta.locale } : {}),
     status: entry.meta.status,
-    title: titleOf(model, entry.data)
+    title: titleOf(model, entry.data),
+    ...(change ? { change } : {})
   }
   await emitEvent(ctx, `entries.entry.${verb}`, { type: model.slug, id: entry.id }, data)
 }

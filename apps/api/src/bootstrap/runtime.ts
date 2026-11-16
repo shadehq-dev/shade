@@ -12,7 +12,6 @@ import {
   syncPluginRoles,
   refreshFeatureSwitch,
   limitPasswordHashing,
-  noopHooks,
   recordError,
   type ErrorReport,
   type ServiceContext,
@@ -159,10 +158,10 @@ export interface Runtime {
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /**
-   * Records an error in the error log (decision 0019); the capture point logs it to the console itself. Never throws.
-   * `hooks: false` while the plugins load: the `onErrorReported` hook waits for them, so it would wait for itself.
+   * Records an error in the error log (decision 0019); the capture point logs it to the console itself. Never throws,
+   * and never waits for the plugins: `onErrorReported` hears the error's event immediately (decision 0051).
    */
-  reportError(report: ErrorReport, options?: { hooks?: boolean }): Promise<void>
+  reportError(report: ErrorReport): Promise<void>
   /**
    * API tokens' calls waiting to be written (decision 0006 point 12): recorded by `recordTokenRequests` as each call is
    * answered, written in batches every few seconds, and at shutdown (`close`). Made on first use.
@@ -267,7 +266,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     plugins() {
       // The server packages (decision 0007); in development, plugin folders from SHADE_DEV_PLUGINS join them or
       // replace one of the same name.
-      plugins ??= loadInstalledAndDevPlugins(config, db, (error, options) => runtime.reportError(error, options)).then(async ({ list, dirs, atStart: found }) => {
+      plugins ??= loadInstalledAndDevPlugins(config, db, error => runtime.reportError(error)).then(async ({ list, dirs, atStart: found }) => {
         atStart = found
         // Only the admin role migrates, like core, after the backup; the others wait for its plugins' migrations too
         // (decision 0002 point 15.2), not ready meanwhile.
@@ -276,7 +275,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         return loadPlugins(list, { db, migrate, pluginDirs: dirs, onHookError, ...migrate ? { backup: runtime.upgradeBackup } : {} })
       }).catch(async (error: unknown) => {
         // Start-up stops here; the log keeps why.
-        await runtime.reportError({ source: 'api', scope: 'loading the plugins', error }, { hooks: false })
+        await runtime.reportError({ source: 'api', scope: 'loading the plugins', error })
         throw error
       }).then(async (loaded) => {
         // The plugins' roles, kept as their custom roles, by the admin container role (decision 0006).
@@ -317,10 +316,9 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     pluginTrust() {
       return atStart.pluginTrust
     },
-    async reportError(error, options = {}) {
+    async reportError(error) {
       try {
-        const ctx = baseContext(runtime, 'api')
-        await recordError(options.hooks === false ? Object.create(ctx, { hooks: { value: noopHooks } }) as ServiceContext : ctx, error)
+        await recordError(baseContext(runtime, 'api'), error)
       } catch (failure) {
         log.error('could not record an error', { error: failure })
       }
