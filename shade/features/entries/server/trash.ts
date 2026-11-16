@@ -41,11 +41,11 @@ const notFoundIn = (model: Model) => notFound({ key: 'entries.errors.notFound', 
 export async function deleteEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
   const model = resolveModel(slug)
   can(ctx, model, 'delete')
-  return trash(ctx, model, id, true)
+  return trash(ctx, model, id)
 }
 
-/** `deleteEntry` without its permission check; `hooks: false` for the facades, which run them themselves. */
-export async function trash(ctx: ServiceContext, model: Model, id: string, hooks: boolean): Promise<void> {
+/** `deleteEntry` without its permission check. */
+export async function trash(ctx: ServiceContext, model: Model, id: string): Promise<void> {
   const slug = model.slug
   if (model.singleton) throw validation({ key: 'entries.errors.cannotDelete', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} cannot be deleted`)
   const key = keyOf(model, id)
@@ -81,7 +81,6 @@ export async function trash(ctx: ServiceContext, model: Model, id: string, hooks
     await emitEntryEvent(withDb(ctx, tx), 'deleted', model, deleted, deleted.meta.latestVersionId)
   })
   if (wasLive && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'delete', title), ctx.actor?.id)
-  if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
 }
 
 /** The entry's trash row, locked until `tx` commits; NOT_FOUND when it isn't in the trash. */
@@ -123,7 +122,6 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
     await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId)
     return restored
   })
-  await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
   if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'restore', titleOf(model, entry.data)), ctx.actor?.id)
   return entry
 }

@@ -1,10 +1,10 @@
 # 0051 — One event bus: events written in the transaction, two kinds of delivery, everything else an adapter
 
 **Status: Accepted** (15 November 2026). Being built, batch P2b (shade-workspace: plans/core-boundary-batches-2026-11-15.md),
-in four parts: points 1 to 4 and 8 are built, and point 5 for core's features (part 1, 16 November 2026: the event,
-the catalog, `emitEvent` in the transaction, the entries' events; part 2, 16 November 2026: durable and immediate
-delivery, core's listeners on the bus, waiting while a plugin is off, the emit caps); plugin subscriptions (point 5,
-part 3) and the adapters (point 6, part 4) are to be built. Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
+in four parts: points 1 to 5 and 8 are built (part 1, 16 November 2026: the event, the catalog, `emitEvent` in the
+transaction, the entries' events; part 2: durable and immediate delivery, core's listeners on the bus, waiting while a
+plugin is off, the emit caps; part 3: plugins' `on` and the hooks as subscriptions); the adapters (point 6, part 4) are
+to be built. Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
 [0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it
@@ -128,8 +128,8 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 | A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | `delivery.test.ts`: "delivers after a crash between the commit and the delivery: the job waits in the outbox, and runs once" |
 | A subscriber runs twice | Every subscriber is idempotent on the event `id`; the delivery record claims it | `delivery.test.ts`: the same test, the job given again runs no second time |
 | Events loop between plugins | `causedBy` depth limit of 8 | `emit.test.ts`: "refuses the ninth event of a chain, each emitted while handling the one before (a loop)" |
-| A durable hook acts with rights the caller lost | Durable plugin subscriptions run as the plugin, under its grants | (to be built) a test with a demoted caller |
-| A plugin floods the queue | Emit and subscription caps, counted toward the queued-jobs limit | `emit.test.ts`: "counts its deliveries toward the instance's queued-jobs limit" (the subscription caps come with plugin subscriptions, part 3) |
+| A durable hook acts with rights the caller lost | Durable plugin subscriptions run as the plugin, under its grants | `plugin-subscriptions.test.ts`: "runs as the plugin whatever the caller may do"; the SDK's "runs another plugin's hook as that plugin, with its own uses" |
+| A plugin floods the queue | Emit and subscription caps, counted toward the queued-jobs limit | `emit.test.ts`: "counts its deliveries toward the instance's queued-jobs limit"; `plugin-subscriptions.test.ts`: at most 50 subscriptions a plugin |
 
 ## Consequences
 - Core events and hooks survive a crash; the search index job and path moves no longer depend on the request finishing.
@@ -163,3 +163,11 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   search, path moves, review withdrawal, cache tag clearing and team presence moved onto the bus and the kernel's core
   events removed; every job of a switched-off plugin waits (Dimitri, 16 November 2026); a plugin's deliveries count
   toward the queued-jobs limit.
+- 16 November 2026: part 3 of P2b built. `on` takes core's and other plugins' events, durable by default (the plugin's
+  queue `plugin:<plugin>:on:<event>`) or immediate with a repair, as the plugin's own actor; the eight hooks are their
+  events' aliases until 0.1.0 (`registerHookAlias`, payloads unchanged), untrusted plugins' entry hooks included, and
+  `onErrorReported` stays a hook until part 4. New catalog events: `media.file.uploaded`, `paths.addresses.moved` (100
+  moves an event), `plugins.plugin.switched` (300 item paths an event; a plugin never hears its own switch-off) and
+  `plugins.plugin.settings-changed`. `sendWebhookEvent` emits on the bus until `emit` replaces it. At most 50
+  subscriptions a plugin. The website and analytics plugins list `rebuild.request` in `uses`; appointments' hook needed
+  no grant. A plugin that was off hears, once on again, what it missed.

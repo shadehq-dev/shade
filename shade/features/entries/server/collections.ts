@@ -55,8 +55,9 @@ export { deleteEntry } from './trash.ts'
  * - Reading a row means: main/version row + child rows (ordered by position) + join-table ids, assembled
  *   into nested `data` (`entries/mapping.ts`, shared by every function).
  * - Writes run in one transaction: row, child tables (delete + insert in position order), join tables,
- *   snapshot, audit (`collections.<slug>.<verb>`, entry id, version id). After commit: `ctx.hooks.run(...)`,
- *   and `ctx.rebuild.request(...)` when published content changed.
+ *   snapshot, audit (`collections.<slug>.<verb>`, entry id, version id), and the event `entries.entry.<verb>`
+ *   (decision 0051: subscribers and plugins' hooks hear it). After commit: `ctx.rebuild.request(...)` when published
+ *   content changed.
  * - Relation targets, media and linked pages must exist (VALIDATION listing the bad `data.<path>`s); the
  *   database's `restrict` foreign keys are the backstop, never the user-facing error.
  */
@@ -291,7 +292,7 @@ async function readSingleton(ctx: ServiceContext, model: Model, options: { local
 export async function createEntry(ctx: ServiceContext, slug: string, input: z.input<typeof CreateEntryInput>): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'create')
-  return create(ctx, model, input, true)
+  return create(ctx, model, input)
 }
 
 /**
@@ -393,7 +394,7 @@ export async function checkEntryWrite(ctx: ServiceContext, slug: string, id: str
   return data
 }
 
-async function create(ctx: ServiceContext, model: Model, input: z.input<typeof CreateEntryInput>, hooks: boolean): Promise<Entry> {
+async function create(ctx: ServiceContext, model: Model, input: z.input<typeof CreateEntryInput>): Promise<Entry> {
   const slug = model.slug
   const { data: raw, note } = parseInput(CreateEntryInput, input)
   const guard = fieldGuardOf(ctx, model)
@@ -421,7 +422,6 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     await emitEntryEvent(withDb(ctx, tx), 'saved', model, created, created.meta.latestVersionId)
     return created
   })
-  if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
   if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
   return shown(guard, entry)
 }
@@ -438,18 +438,18 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
 export async function saveEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'update')
-  return save(ctx, model, id, input, true)
+  return save(ctx, model, id, input)
 }
 
-async function save(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof SaveEntryInput>, hooks: boolean): Promise<Entry> {
+async function save(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof SaveEntryInput>): Promise<Entry> {
   const key = keyOf(model, id)
   const { data: raw, baseVersionId, baseUpdatedAt, note, locale: requested } = parseInput(SaveEntryInput, input)
   const base = { versionId: baseVersionId, updatedAt: baseUpdatedAt }
   const locale = await languageOf(ctx.db, requested)
   const guard = fieldGuardOf(ctx, model)
-  if (locale) return saveLanguage(ctx, model, key, locale, raw, base, note ?? null, hooks, guard)
+  if (locale) return saveLanguage(ctx, model, key, locale, raw, base, note ?? null, guard)
   const data = await savedData(ctx, model, guard, key, raw)
-  return shown(guard, await saveData(ctx, model, key, data, base, note ?? null, 'update', {}, hooks, guard))
+  return shown(guard, await saveData(ctx, model, key, data, base, note ?? null, 'update', {}, guard))
 }
 
 /** What the editor started from: the latest version with drafts, the last save's time without (concurrency pass CP1). */
@@ -478,7 +478,7 @@ function assertBase(model: Model, row: Row | undefined, base: Base): void {
  * only). Same guard as a save; the entry's structure and default-language text stay as they are; a new snapshot holds
  * every language. Unchanged → no snapshot.
  */
-async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, base: Base, note: string | null, hooks: boolean, guard: FieldGuard): Promise<Entry> {
+async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, base: Base, note: string | null, guard: FieldGuard): Promise<Entry> {
   let changed = false
   const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const row = await lockRow(tx, model, key)
@@ -511,7 +511,6 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     if (changed) await emitEntryEvent(withDb(ctx, tx), 'saved', model, withLanguageMeta(read), read.meta.latestVersionId)
     return read
   })
-  if (changed && hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry: withLanguageMeta(entry) })
   // Without drafts the translation is public at once, as a save is.
   if (changed && !model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
   return withLanguageMeta(shown(guard, entry))
@@ -527,7 +526,6 @@ async function saveData(
   note: string | null,
   verb: 'update' | 'restore',
   auditMeta: Record<string, unknown>,
-  hooks: boolean,
   /** The fields the actor's role locks (decision 0006 point 16): written as the locked row holds them. */
   guard: FieldGuard,
   /** Restores: every language's text of the restored snapshot. */
@@ -570,7 +568,6 @@ async function saveData(
     return saved
   })
   if (changed) {
-    if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry })
     if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
   }
   return entry
@@ -590,7 +587,7 @@ async function saveData(
 export async function publishEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'publish')
-  return publish(ctx, model, id, input, true)
+  return publish(ctx, model, id, input)
 }
 
 /**
@@ -638,7 +635,7 @@ async function precheck(ctx: ServiceContext, model: Model, id: string, input: z.
 export async function publishEntryPrechecked(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>, prechecked: Prechecked | null): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'publish')
-  return publish(ctx, model, id, input, true, prechecked)
+  return publish(ctx, model, id, input, prechecked)
 }
 
 /**
@@ -647,7 +644,7 @@ export async function publishEntryPrechecked(ctx: ServiceContext, slug: string, 
  * the version must still be the one they checked: an entry saved meanwhile and published without naming a version
  * refuses with CONFLICT.
  */
-async function publish(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>, hooks: boolean, given?: Prechecked | null): Promise<Entry> {
+async function publish(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>, given?: Prechecked | null): Promise<Entry> {
   const slug = model.slug
   const key = keyOf(model, id)
   const { versionId: requested, note } = parseInput(PublishEntryInput, input)
@@ -685,7 +682,6 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     return published
   })
   if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), ctx.actor?.id)
-  if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
   return shown(fieldGuardOf(ctx, model), entry)
 }
 
@@ -693,10 +689,10 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
 export async function unpublishEntry(ctx: ServiceContext, slug: string, id: string): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'publish')
-  return unpublish(ctx, model, id, true)
+  return unpublish(ctx, model, id)
 }
 
-async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: boolean): Promise<Entry> {
+async function unpublish(ctx: ServiceContext, model: Model, id: string): Promise<Entry> {
   const slug = model.slug
   const key = keyOf(model, id)
   if (!model.versions) throw validation({ key: 'entries.errors.cannotUnpublish', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} cannot be unpublished`)
@@ -727,7 +723,6 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
   })
   if (changed) {
     if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'unpublish', titleOf(model, entry.data)), ctx.actor?.id)
-    if (hooks) await ctx.hooks.run(ctx, 'onEntryUnpublish', { collection: slug, entry })
   }
   return shown(fieldGuardOf(ctx, model), entry)
 }
@@ -746,10 +741,10 @@ export async function restoreEntryVersion(
 ): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'update')
-  return restore(ctx, model, id, versionId, input, true)
+  return restore(ctx, model, id, versionId, input)
 }
 
-async function restore(ctx: ServiceContext, model: Model, id: string, versionId: string, input: { baseVersionId: string | null }, hooks: boolean): Promise<Entry> {
+async function restore(ctx: ServiceContext, model: Model, id: string, versionId: string, input: { baseVersionId: string | null }): Promise<Entry> {
   const key = keyOf(model, id)
   const version = await readVersion(ctx.db, model, key, versionId)
   const stored = async () => (await readEntry(ctx.db, model, key))?.data
@@ -760,16 +755,15 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
   const data = await validateData(ctx, ctx.db, model, restored, 'draft', { entryId: String(key), storedData: stored })
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
-  return shown(guard, await saveData(ctx, model, key, data, { versionId: input.baseVersionId }, note, 'restore', { restoredFrom: version.id }, hooks, guard, version.translations))
+  return shown(guard, await saveData(ctx, model, key, data, { versionId: input.baseVersionId }, note, 'restore', { restoredFrom: version.id }, guard, version.translations))
 }
 
 // ─── for facades ─────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The entry operations without the `collections.<slug>.*` permission check and without entry hooks, for the
- * typed facades in this package (layout). A facade checks its own permission first and runs
- * the hooks itself, with the caller's context. Everything else is the same as the public functions:
- * validation, conflicts, references, rebuilds, and audit entries in the real user's name.
+ * The entry operations without the `collections.<slug>.*` permission check, for the typed facades in this package
+ * (layout). A facade checks its own permission first. Everything else is the same as the public functions:
+ * validation, conflicts, references, events, rebuilds, and audit entries in the real user's name.
  *
  * Not exported from `@shadestack/core/services` (`exports/core.ts`): routes, MCP and modules only see the checked functions.
  */
@@ -777,11 +771,11 @@ export const uncheckedEntries = {
   list: (ctx: ServiceContext, slug: string, query: EntryListOptions) => list(ctx, resolveModel(slug), query),
   get: (ctx: ServiceContext, slug: string, id: string, options?: { depth?: number, locale?: string }) => readOne(ctx, resolveModel(slug), id, options),
   getSingleton: (ctx: ServiceContext, slug: string, options?: { locale?: string }) => readSingleton(ctx, resolveModel(slug), options),
-  create: (ctx: ServiceContext, slug: string, input: z.input<typeof CreateEntryInput>) => create(ctx, resolveModel(slug), input, false),
-  save: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>) => save(ctx, resolveModel(slug), id, input, false),
-  publish: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>) => publish(ctx, resolveModel(slug), id, input, false),
-  unpublish: (ctx: ServiceContext, slug: string, id: string) => unpublish(ctx, resolveModel(slug), id, false),
-  remove: (ctx: ServiceContext, slug: string, id: string) => trash(ctx, resolveModel(slug), id, false),
+  create: (ctx: ServiceContext, slug: string, input: z.input<typeof CreateEntryInput>) => create(ctx, resolveModel(slug), input),
+  save: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>) => save(ctx, resolveModel(slug), id, input),
+  publish: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>) => publish(ctx, resolveModel(slug), id, input),
+  unpublish: (ctx: ServiceContext, slug: string, id: string) => unpublish(ctx, resolveModel(slug), id),
+  remove: (ctx: ServiceContext, slug: string, id: string) => trash(ctx, resolveModel(slug), id),
   listVersions: (ctx: ServiceContext, slug: string, id: string, query: z.input<typeof ListQuery>) => listVersions(ctx, resolveModel(slug), id, query),
   getVersion: (ctx: ServiceContext, slug: string, id: string, versionId: string) => {
     const model = resolveModel(slug)
@@ -796,5 +790,5 @@ export const uncheckedEntries = {
   getVersionIn: (ctx: ServiceContext, slug: string, id: string, versionId: string, locale: string | undefined) =>
     readVersionIn(ctx.db, resolveModel(slug), id, versionId, locale),
   restore: (ctx: ServiceContext, slug: string, id: string, versionId: string, input: { baseVersionId: string | null }) =>
-    restore(ctx, resolveModel(slug), id, versionId, input, false)
+    restore(ctx, resolveModel(slug), id, versionId, input)
 }

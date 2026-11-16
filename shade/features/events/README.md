@@ -3,10 +3,10 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-One event bus (decision 0051), built in batch P2b in four parts. Parts 1 and 2 are here: the event, the catalog,
-emitting in the transaction, and delivering to subscribers, durable or immediate, with the delivery records. Plugin
-subscriptions (`on` and the hooks, part 3) and the adapters (webhooks, the sandbox, realtime, the rebuild trigger,
-part 4) come next.
+One event bus (decision 0051), built in batch P2b in four parts. Parts 1 to 3 are here: the event, the catalog,
+emitting in the transaction, delivering to subscribers (durable or immediate) with the delivery records, and plugins'
+subscriptions (`on`, and the hooks as their aliases). The adapters (webhooks, the sandbox, realtime, the rebuild
+trigger, errors) come in part 4.
 
 ## Code
 
@@ -43,6 +43,16 @@ part 4) come next.
   wait while an admin has it off. **Immediate**: run by `emitEvent` after the commit (`afterCommit`), at most once,
   with the event as stored and no `db`; it must name its `repair`; one that fails is logged and the next still runs;
   skipped while its feature is off.
+- `shade/features/events/server/plugin-subscriptions.ts`: plugins' subscriptions. The manifest part `on` (each key a
+  catalog event's full name, never the plugin's own; a `PluginEventListener` or `{ handler, delivery, repair }`,
+  `PluginSubscription`) with the capability `subscribe` (moved here from webhooks; its lines `hears <event>`).
+  `registerHookAlias(hook, event, payload)`: a feature makes a hook an alias of one of its events until 0.1.0, the
+  payload made from the full view for the plugin that hears it (null: not delivered). Each plugin's `on` and aliased
+  hooks become subscriptions under `plugin:<plugin>:on:<event>`, its queue: durable by default, run as the plugin's
+  own actor (`asPlugin`), handed back to wait while it is off (`QueueHandBack`), skipped when an optional `subscribe`
+  is off; immediate ones run as the plugin after the commit. At most `PLUGIN_SUBSCRIPTION_MAX` (50) a plugin; an
+  event heard twice (in `on` and by a hook) is refused. Untrusted plugins' hooks are subscribed the same way each time
+  they are set (`onUntrustedPlugins`, kernel). `onErrorReported` is no alias yet: it stays on the kernel's hook runner.
 - `shade/features/events/server/chain.ts`: the chain of events (`runInEvent`, `handledEvent`, `EVENT_CHAIN_MAX`).
 - `shade/features/events/server/deliveries.ts`: `listFailedEventDeliveries(ctx, page)` (`errors.read`; 50 a page, the
   event while it is kept) and `resendFailedEventDelivery(ctx, id)` (`errors.manage`; CONFLICT `events.errors.notFailed`
@@ -64,5 +74,9 @@ part 4) come next.
   twice; waiting while a feature is off; retries, the delivery that gave up listed and resent (audited), refused for a
   purged event and for those without the rights; a subscriber's event as its parent's child; retention waiting for
   deliveries; an immediate subscription without a repair refused; core's events never held by the limit.
+- `shade/test/features/events/server/plugin-subscriptions.test.ts`: core's events delivered to `on` and to the hooks,
+  as the plugin, after the change, with the hooks' payloads; as the plugin whatever the caller may do; another plugin's
+  event from `sendWebhookEvent`; waiting while the plugin is off; untrusted plugins' hooks subscribed; refused
+  declarations (own events, no capability, odd entries, no repair, heard twice, too many); delivered once.
 - `shade/test/features/entries/server/events.test.ts`: the entries' events.
 - `shade/test/migrations/subscribe-migration.test.ts`: the capability `events` renamed `subscribe` (migration 0068).

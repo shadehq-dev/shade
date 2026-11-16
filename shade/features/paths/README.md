@@ -26,8 +26,9 @@ registers, the part that asks reads through its front door).
   link to what has an address without reading this part.
 - Moves: `server/moves.ts` and the table `server/paths.sql.ts` (`public_paths`: `<id>:<locale>` to the path last
   public).
-  - `followPublicPaths(ctx)` compares the addresses now with the stored ones, stores only those that changed and runs the hook
-    `onAddressesMoved` (`server/hooks.ts`: `{ moves, live }`) after the change is stored. One at a time under the
+  - `followPublicPaths(ctx)` compares the addresses now with the stored ones, stores only those that changed and emits
+    `paths.addresses.moved` in the same transaction (`MOVES_PER_EVENT` 100 moves an event; decision 0051); the hook
+    `onAddressesMoved` (`server/hooks.ts`: `{ moves, live }`) hears it, `live` read when it is delivered. One at a time under the
     advisory lock `paths.moves`, reading the addresses inside it, so two publishes finishing together tell each move once.
   - It runs as a durable subscriber (`paths.moves`, decision 0051) of `entries.entry.published` for a collection with
     addresses, on the worker. `entries.entry.deleted` removes the entry's rows, under the same lock. Entries

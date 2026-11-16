@@ -19,6 +19,8 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   let test: TestDatabase
   let rebuilds: string[]
   let hooks: string[]
+  /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
+  const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
     resetEntryProbe()
@@ -53,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   })
   const post = (title: string, slug: string) => createEntry(eva, POSTS, { data: { title, slug, date: '2026-12-01' } })
 
-  it('publishes and unpublishes everything in it at once, with rebuilds and hooks after the commit', async () => {
+  it('publishes and unpublishes everything in it at once, with rebuilds after the commit and the events of its items', async () => {
     const sale = await createPage(eva, { title: 'Spring sale', slug: 'spring-sale' })
     const winter = await createPage(eva, { title: 'Winter sale', slug: 'winter-sale' })
     await publishPage(eva, winter.id, {})
@@ -79,7 +81,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     expect((await getPage(eva, winter.id)).status).toBe('draft')
     expect((await getEntry(eva, POSTS, news.id)).meta.status).toBe('published')
     expect(rebuilds.length).toBeGreaterThan(0)
-    expect(hooks).toEqual(expect.arrayContaining(['onEntryPublish', 'onEntryUnpublish']))
+    expect(await eventNames()).toEqual(expect.arrayContaining(['entries.entry.published', 'entries.entry.unpublished']))
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.map(entry => entry.action)).toEqual(expect.arrayContaining(['releases.create', 'releases.add', 'releases.publish', 'collections.entry-probe-pages.publish', 'collections.entry-probe-posts.publish']))
     expect(audit.find(entry => entry.action === 'collections.entry-probe-pages.publish' && entry.targetId === sale.id)?.summary).toContain('Release "Spring campaign": Campaign start')
@@ -117,7 +119,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     const newsItem = (await addToRelease(asPia, release.id, { collection: POSTS, id: news.id })).items[2]!
     await deletePage(eva, gone.id)
     rebuilds = []
-    hooks = []
+    const eventsBefore = (await eventNames()).length
 
     const error = await publishRelease(asPia, release.id).catch((cause: unknown) => cause)
     expect(error).toMatchObject({ code: 'VALIDATION', message: 'Nothing was published: some pages or entries cannot go live yet' })
@@ -127,7 +129,8 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
 
     expect((await getPage(eva, page.id)).status).toBe('draft')
     expect(rebuilds).toEqual([])
-    expect(hooks).toEqual([])
+    // Nothing went live, so nothing was said: the items' events rolled back with them.
+    expect((await eventNames()).slice(eventsBefore)).toEqual([])
     const after = await getRelease(asPia, release.id)
     expect(after).toMatchObject({ status: 'open' })
     expect(after.error).toContain('Opening news')

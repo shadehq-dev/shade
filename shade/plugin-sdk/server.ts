@@ -268,8 +268,9 @@ export type { DataMigration as PluginDataMigration, DataMigrationBatch, DataMigr
 export { emit } from '../features/events/server/emit.ts'
 export type { EventPrincipal, EventSubject, ShadeEvent } from '../features/events/shared/events.ts'
 export type { PluginEventDeclaration } from '../features/events/server/manifest.ts'
-// Events between plugins (decision 0010 point 27): what a listener in the manifest part `on` gets.
-export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events.ts'
+// What it hears (decision 0051 point 5): the manifest part `on`, each entry a `PluginEventListener` (or `{ handler, delivery }`,
+// `PluginSubscription`), run as the plugin with the event's full view.
+export type { PluginEventListener, PluginSubscription } from '../features/events/server/plugin-subscriptions.ts'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
 export { sendWebhookEvent } from '../features/webhooks/server/webhooks.ts'
 // Realtime (decision 0049 point 9.1, was `live`), its updates channel (decision 0010 point 24): `sendRealtimeUpdate(ctx,

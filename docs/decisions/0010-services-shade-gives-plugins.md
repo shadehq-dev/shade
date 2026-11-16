@@ -473,21 +473,22 @@ them services), and a plugin calls one small interface.
       `events` (point 20) already names each event with what it means; a separate declaration would only repeat it. A
       plugin with events but no addresses on the Webhooks screen still has listeners.
     - **27.2 A plugin listens with `on`**, a manifest part: `on: { 'commerce.order.paid': (ctx, event) => … }`, each key
-      `<sender>.<event>`, never the plugin's own, each value `(ctx, event) => Promise<void>`. It needs the capability
+      a catalog event's full name ([0051](0051-one-event-bus.md): core's events too), never the plugin's own, each value
+      `(ctx, event) => Promise<void>` or `{ handler, delivery }`. It needs the capability
       `subscribe` (`events` until 16 November 2026, [0051](0051-one-event-bus.md)), whose lines are the events it hears ("hears commerce.order.paid"), so the consent says what it learns of
       another plugin's changes; a new event asks again. It may be optional. Trusted plugins only.
       (to be built) Untrusted plugins listen later, with the sandbox called at `POST /__shade/events/<event>` as for
       their schedules ([0008](0008-one-capabilities-declaration.md) point 11), when an untrusted plugin needs it.
-    - **27.3 Delivery goes through the queue** (point 19, the queue `events.deliver`), one job per listener, written
-      with the webhook deliveries by `sendWebhookEvent` in the change's transaction and run after the commit: a
-      listener never sees a change that rolled back, never slows the change down, and is retried with backoff when it
-      throws (five retries, a minute doubling to an hour, 30 seconds a try). Each runs on the worker container role, as
-      the listener itself (`asPlugin`).
-    - **27.4 What a listener gets** is `{ name, plugin, data, at }` (`PluginEvent` in the SDK): the event's `data` as the
-      sender wrote it, the sender's name and the time. It reaches nothing of the sender's beyond that: no tables, no
-      settings, no context.
-    - **27.5 Failures.** A listener that is off, lost the capability or is gone hears nothing. A job past its retries is
-      in the error log as `plugin:<listener>`, scope `events`, which its health card counts (point 23).
+    - **27.3 Delivery goes through the event bus** ([0051](0051-one-event-bus.md) point 4): `sendWebhookEvent` emits
+      the event in the change's transaction, and each listener's delivery is a job of its queue
+      (`plugin:<listener>:on:<event>`) written with it, run after the commit: a listener never sees a change that rolled
+      back, never slows the change down, and is retried with backoff when it throws (five retries, from 30 seconds).
+      Each runs on the worker container role, as the listener itself (`asPlugin`), and waits while it is off.
+    - **27.4 What a listener gets** is the event (`ShadeEvent` in the SDK): its `data` as the sender wrote it, its
+      `source` (the sender), its subject, who caused it and when. It reaches nothing of the sender's beyond that: no
+      tables, no settings, no context.
+    - **27.5 Failures.** A listener that lost the capability or is gone hears nothing. A delivery past its retries is
+      recorded on its job, which its health card counts (point 23), and is on the Errors screen's failed deliveries.
 28. **Long-lived connections for processes** (built 11 November 2026, ahead of a first client; the `streams` option of
     `network` since 15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.5, was the capability `connections`). A trusted plugin's process may hold WebSockets and https streams without stepping outside SHADE's
     rules for leaving the instance. Thread tasks (point 26) don't fit: they run at most a minute; a process (point 16)
@@ -932,3 +933,5 @@ them services), and a plugin calls one small interface.
   point 14).
 - 16 November 2026: the capability to hear other plugins' events (point 27.2) is `subscribe` (was `events`), so the word
   `events` leaves the manifest: `emits` declares a plugin's events, `on` hears them ([0051](0051-one-event-bus.md), P2b).
+- 16 November 2026: `on` takes core's events too and is delivered through the event bus, as the listener; `PluginEvent`
+  and the queue `events.deliver` are gone (point 27; [0051](0051-one-event-bus.md), P2b part 3).

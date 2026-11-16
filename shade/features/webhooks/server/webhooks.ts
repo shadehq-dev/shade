@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { afterCommit, type ServiceContext } from '../../../kernel/context.ts'
+import { PgTransaction } from 'drizzle-orm/pg-core'
+import { afterCommit, inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { settleDelivery } from '../../../kernel/deliveries.ts'
 import { assertUnchangedSince, conflict, forbidden, isShadeError, notFound, parseInput, validation } from '../../../kernel/errors.ts'
@@ -16,7 +17,7 @@ import { webhookRedirectMessage } from '../../../kernel/webhook-addresses.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { announceJobs, defineQueue, enqueue } from '../../queue/server/index.ts'
-import { queueEvent } from './events.ts'
+import { emitEvent } from '../../events/server/index.ts'
 import { UpdateWebhookEndpointInput, WebhookEndpointInput, type WebhookDelivery, type WebhookDeliveryPage, type WebhookDeliveryStatus, type WebhookEndpoint, type WebhookEndpointCreated, type WebhookEvent } from '../shared/webhooks.ts'
 import { generateWebhookSecret, webhookHeaders } from './signing.ts'
 import { webhookDeliveries, webhookEndpoints } from './webhooks.sql.ts'
@@ -246,6 +247,8 @@ export async function resendWebhookDelivery(ctx: ServiceContext, endpointId: str
  *   capability doesn't list.
  */
 export async function sendWebhookEvent(ctx: ServiceContext, event: string, data: unknown): Promise<number> {
+  // Called outside a transaction (it always was allowed): it opens its own, as the event needs one (decision 0051).
+  if (!(ctx.db instanceof PgTransaction)) return inTransaction(ctx, tx => sendWebhookEvent(tx, event, data))
   const plugin = pluginOf(ctx, () => forbidden({ key: 'webhooks.errors.pluginsOwn' }, 'Webhook events are a plugin\'s own: use the context SHADE gave the plugin\'s code'))
   const optional = installedPlugins().find(candidate => candidate.name === plugin)?.capabilities?.webhooks?.need === 'optional'
   let params: { events?: Record<string, string> } | null
@@ -258,15 +261,16 @@ export async function sendWebhookEvent(ctx: ServiceContext, event: string, data:
   if (!params?.events || !(event in params.events)) throw validation(`The ${plugin} plugin does not declare the webhook event ${event}`, [{ path: 'event', message: 'Not in the plugin\'s webhooks capability', key: 'webhooks.errors.notInCapability' }])
   const key = `${plugin}.${event}`
   const payload = JSON.parse(JSON.stringify(data ?? null)) as unknown
-  // The plugins that listen hear it too (decision 0010 point 27), each through a job written with the change.
-  const heard = await queueEvent(ctx.db, plugin, key, payload)
+  // The plugins that hear it (decision 0010 point 27): the event on the bus (decision 0051), written with the change,
+  // which its subscribers' deliveries go with. Its subject is the event itself until `emit` replaces this (P2b part 4).
+  await emitEvent(ctx, key, { type: plugin, id: event }, payload)
   const endpoints = await ctx.db.select({ id: webhookEndpoints.id }).from(webhookEndpoints)
     .where(and(eq(webhookEndpoints.enabled, true), sql`${webhookEndpoints.events} ? ${key}`))
   for (const endpoint of endpoints) {
     const [delivery] = await ctx.db.insert(webhookDeliveries).values({ id: randomUUID(), endpointId: endpoint.id, plugin, event: key, payload: payload as object, status: 'queued' }).returning({ id: webhookDeliveries.id })
     await enqueue(ctx.db, webhookQueue, { deliveryId: delivery!.id })
   }
-  if (endpoints.length || heard) await afterCommit(ctx, () => announceJobs(ctx))
+  if (endpoints.length) await afterCommit(ctx, () => announceJobs(ctx))
   return endpoints.length
 }
 

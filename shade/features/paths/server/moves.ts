@@ -1,8 +1,9 @@
 import { like, sql } from 'drizzle-orm'
-import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
+import * as z from 'zod'
+import { inTransaction, systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
-import { subscribe } from '../../events/server/index.ts'
+import { defineEvent, emitEvent, subscribe } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { hasAddresses, languagesOf, publicAddresses } from './addresses.ts'
 import { publicPaths } from './paths.sql.ts'
@@ -16,6 +17,26 @@ import './hooks.ts'
  * slug is a move too.
  */
 
+/** The moves one `paths.addresses.moved` carries: a template's slug may move thousands, and an event is at most 64 KB. */
+export const MOVES_PER_EVENT = 100
+
+const AddressMoveData = z.strictObject({ collection: z.string(), id: z.string(), locale: z.string(), title: z.string(), from: z.string().nullable(), to: z.string() })
+
+// Entries with an address are not where they were (decision 0013), after a publish: each move. The full view adds every
+// path that is a public address now (`live`), read when it is delivered (decision 0051).
+defineEvent({
+  name: 'paths.addresses.moved',
+  source: 'paths',
+  description: 'Pages or items with an address moved: each from where it was to where it is now',
+  data: z.strictObject({ moves: z.array(AddressMoveData).max(MOVES_PER_EVENT) }),
+  full: async (ctx, event) => {
+    // Read as the system, as the follow read them: every address that is public now.
+    const addresses = await publicAddresses(systemContext(ctx, 'paths.moves', ctx.via), languagesOf(await readSiteSettings(ctx.db)))
+    return { ...(event.data as object), live: [...new Set(addresses.map(address => address.path))] }
+  },
+  external: true
+})
+
 /** One entry whose address in a language is not where it was: `from` is null for one that has an address for the first time. */
 export interface AddressMove {
   collection: string
@@ -27,14 +48,15 @@ export interface AddressMove {
 }
 
 /**
- * Compares where every entry with an address is with where it was, remembers where it is now, and fires
- * `onAddressesMoved` with what changed (after the change is stored). Reads as the system (every public address).
+ * Compares where every entry with an address is with where it was, remembers where it is now, and emits
+ * `paths.addresses.moved` with what changed, in the same transaction (`MOVES_PER_EVENT` moves an event; the hook
+ * `onAddressesMoved` is its alias). Reads as the system (every public address).
  * One at a time (an advisory lock), reading the addresses inside it: two publishes finishing together (two editors, a
  * release's items) tell each move once, and the second finds what the first stored.
  */
 export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMove[]> {
   const moves: AddressMove[] = []
-  const current = await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async ({ db: tx }) => {
     await advisoryLock(tx, 'paths.moves')
     // The caller's context with the system as actor, on this transaction; the rest is read through, only when used.
     const here = withDb(ctx, tx)
@@ -51,9 +73,10 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMov
       await tx.insert(publicPaths).values(rows.slice(at, at + 500))
         .onConflictDoUpdate({ target: publicPaths.key, set: { path: sql`excluded.path`, updatedAt: new Date() } })
     }
-    return addresses
+    for (let at = 0; at < moves.length; at += MOVES_PER_EVENT) {
+      await emitEvent(here, 'paths.addresses.moved', { type: 'paths', id: 'addresses' }, { moves: moves.slice(at, at + MOVES_PER_EVENT) })
+    }
   })
-  if (moves.length) await ctx.hooks.run(ctx, 'onAddressesMoved', { moves, live: [...new Set(current.map(address => address.path))] })
   return moves
 }
 

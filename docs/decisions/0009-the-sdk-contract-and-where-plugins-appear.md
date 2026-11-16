@@ -116,7 +116,8 @@ where plugins add modules.
    `dataTasks`), `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
    16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
-   P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal` and `PluginEventDeclaration`. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal`, `PluginEventDeclaration`,
+   `PluginEventListener` and `PluginSubscription`. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -497,3 +498,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
   plugin uses it (point 6).
 - 16 November 2026: the manifest part `emits` and the export `emit` with its types are experimental while the event bus
   is built ([0051](0051-one-event-bus.md), P2b part 1; point 6).
+- 16 November 2026: `PluginEventListener` and `PluginSubscription` are experimental while the event bus is built, and
+  `PluginEvent` is gone ([0051](0051-one-event-bus.md), P2b part 3; point 6).

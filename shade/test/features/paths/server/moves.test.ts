@@ -71,8 +71,11 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     rebuild: { request: () => {}, flush: async () => {} },
     hooks
   })
-  // Paths hear publishes and deletions durably (decision 0051): their deliveries run as the worker would run them.
-  const deliver = async () => void await runQueuedJobs(admin())
+  // Paths hear publishes and deletions durably, and the plugins hear the moves the same way (decision 0051): the
+  // deliveries run as the worker would run them, round after round while one writes more.
+  const deliver = async () => {
+    for (let round = 0; round < 5 && (await runQueuedJobs(admin())).length; round++);
+  }
   const rename = async (id: string, slug: string) => {
     const current = await getEntry(admin(), PAGES, id)
     await saveEntry(admin(), PAGES, id, { data: { ...current.data, slug }, baseVersionId: current.meta.latestVersionId })
@@ -102,6 +105,7 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     const racing = () => Object.create(admin(), { db: { value: db } }) as ServiceContext
     const runs = await Promise.all([followPublicPaths(racing()), followPublicPaths(racing())])
     expect(runs.flat().map(move => move.to).sort()).toEqual(['/een', '/twee'])
+    await deliver()
     expect(heard.flatMap(told => told.moves)).toHaveLength(2)
     expect(await test.db.$count(tables.publicPaths)).toBe(2)
   })
