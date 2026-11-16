@@ -8,7 +8,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { verifyPassword } from '../../../../features/team/server/crypto.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { assertInPerson, can, isForbiddenToAutomation } from '../../../../kernel/permissions.ts'
+import { assertInPerson, can, mayHold } from '../../../../kernel/permissions.ts'
 import { requestEmailChange } from '../../../../features/team/server/password-links.ts'
 import { currentSessionId } from '../../../../features/team/server/confirm-identity.ts'
 import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -410,7 +410,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     for (const action of ['team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'programs.read', 'programs.manage', 'users.roles', 'errors.manage', 'build.report']) {
       expect(offered, action).not.toContain(action)
     }
-    expect(offered.every(action => !isForbiddenToAutomation(action))).toBe(true)
+    expect(offered.every(action => mayHold('token', action))).toBe(true)
     await expectCode(listAutomationActions(as(ed)), 'FORBIDDEN')
 
     // It must expire, name at least one action, take only offered ones, and belong to whoever makes it.

@@ -1,8 +1,9 @@
 # 0050 — One permission model: principals, roles of grants, ceilings by action class
 
-**Status: Accepted** (15 November 2026). Not built yet: points 1 to 10 are to be built. Batch P1 of the 0049 plan (shade-workspace:
-plans/core-boundary-batches-2026-11-15.md); built before phase E, so the payments, forms, editorial and import plugins
-are written against it. It would amend [0006](0006-accounts-roles-and-permissions.md),
+**Status: Accepted** (15 November 2026). Partly built: points 4 and 7 (the classes, `CEILINGS` and `decide()`, batch P1b
+part 1, 16 November 2026); points 1 to 3, 5, 6 and 8 to 10 are to be built in P1b's parts 2 to 4. Batch P1 of the 0049
+plan (shade-workspace: plans/core-boundary-batches-2026-11-15.md); built before phase C (Dimitri, 17 November 2026), so
+the primitives and the payments, forms, editorial and import plugins are written against it. It would amend [0006](0006-accounts-roles-and-permissions.md),
 [0008](0008-one-capabilities-declaration.md) point 2 (`uses`), [0011](0011-visitors-routes-and-groups.md) (user roles,
 in shape only) and [0022](0022-what-each-editor-role-may-change.md) (how its roles are named).
 
@@ -28,6 +29,15 @@ Who may do what is decided in 19 places today (read in the code on 15 November 2
   (`plugin_capabilities`, each capability's `untrusted`); hard-coded role checks (`assertSignedIn`, `assertInPerson`,
   AI special cases such as alt text only); the plugin and feature switches; the maintenance gate; origin and the
   session/token split.
+- **Found later** (the mess review of 16 November 2026, section 3a): signing in again for one step (`confirmIdentity`:
+  a backup's download, the instance and audit exports, approving a plugin package or a program); which collections a
+  data token may never have (`pageCollections`, the site's pages); `ownedBy` for a user's own rows (0011); the
+  published-only reader of a plugin's read models (`PUBLISHED_ONLY`); and `rebuild.request` with a branch of its own in
+  `requestRebuild`. The first is the `reauth` class (point 4) on the actions every use of which signs in again, the step
+  itself staying in `confirmIdentity`; the page collections are the data surface's rule (point 5); `ownedBy` stays with
+  the users' abilities (point 9); the published-only reader is a plugin read model's scope, not a permission; and a
+  team member's change asks for a rebuild without a grant (it rides on the change it made), while a plugin or program
+  needs `rebuild.request` through `decide()`.
 
 `can()` (`kernel/permissions.ts`) walks nine branches in order, one per kind of actor or token. Each new feature has
 had to pick which lists its actions go on, and the four new official plugins of 0049 would add more.
@@ -50,28 +60,37 @@ had to pick which lists its actions go on, and the four new official plugins of 
    as today.
 4. **Ceilings come from the action, not from lists.** Every action is registered with **classes**, declared where the
    action is declared (core features, collections, plugins through `permissions.actions`):
-   - `admin`: only roles of origin `core` may hold it (today's admin-only list);
+   - `admin`: only the `admin` role may hold it (today's admin-only list), and core's own work within its fixed set;
+     never another team role (the built-in `editor` and `ai` included), a plugin or a program;
    - `in-person`: needs a signed-in person, never a token (today's automation list plus `assertInPerson`);
-   - `reauth`: also needs a fresh second factor (backup download, exports, approvals; `confirmIdentity`);
+   - `reauth`: every use signs in again first (`confirmIdentity`: the backup download, the instance and audit exports),
+     so no token, plugin or program holds it; approving a plugin package or a program is one step of `plugins.manage`
+     and `programs.manage`, which keep `confirmIdentity` for that step;
    - `never-plugin`: never in a plugin's or program's grants (today's plugin-forbidden list);
    - `never-ai`: never for an `ai` member or MCP (today's MCP-forbidden list; publish and delete of every collection).
 
-   One table, `CEILINGS`, says which classes each principal kind may hold. The seven lists become this table and the
-   classes on each action; a test fails when an action has no classes decided.
+   One table, `CEILINGS`, says which classes each holder may never hold: the `admin` role none, any other team role
+   `admin`, an `ai` member `admin` and `never-ai`, a token `in-person` and `reauth` (and its member's row too), a plugin
+   and a program `admin`, `never-plugin`, `in-person` and `reauth`, core's own work none. The seven lists become this
+   table and the classes on each action: core's in `CORE_ACTION_CLASSES` (`kernel/actions.ts`), a collection's from its
+   verb (publish and delete are `never-ai`) and its definition's `classes` (forms: `never-plugin`), a plugin's in
+   `permissions.actions` (`{ '<action>': [<classes>] }`). The type refuses a core action without classes, the loader a
+   plugin's, and a test checks that the classes give exactly what the lists gave.
 5. **Tokens are their member's grants intersected with the token's own.** A token stores its own grant set (a list of
    actions, with collection grants as actions) and its **surface** (which API accepts it: content, data, admin, MCP).
    The six kinds stay as stored names and become presets: `read` = every `*.read` on the content surface; `build` =
    `read` plus `build.report`; `data` = chosen collection grants on the data surface; `automation` = chosen actions on
    the admin surface, never `in-person`; `mcp` = the `ai` member's grants on the MCP surface. At run time a token holds
-   what both its member and its own set allow, so a demoted member's tokens shrink at once (as automation tokens do
-   today, now for all kinds).
+   what both its member and its own set allow, so a demoted member's tokens shrink at once. Every kind already reads its
+   member's role at each request (found 16 November 2026); part 3 stores the shape and proves it with a test.
 6. **Plugins, programs and the system hold grants directly.** A plugin's `uses` and a program's declared uses are their
    grant sets, under the `plugin` and `program` ceilings. The system principal's grant set is `SYSTEM_ACTIONS` with
    read on every collection, as today. A program stays its own principal, not its approving admin's token, as decided
    for client programs (0002 point 14); its token only carries the principal.
 7. **One decision function.** `decide(principal, action, target?)` replaces the branches of `can()` and returns
-   `allowed`, or `refused` with a reason: `switched-off` (plugin, feature, maintenance), `ceiling` (the class),
-   `not-granted`, or `condition` (field or entry). It checks in that order. `can()` and `assertCan` become thin
+   `allowed`, or `refused` with a reason: `switched-off` (plugin, feature), `ceiling` (the class), `not-granted` (an
+   unknown action too), or `condition` (field or entry). It checks in that order. Maintenance stays a request's check,
+   before any service (`allowTeamMember`). `can()` and `assertCan` become thin
    wrappers; `canOnEntry` passes the entry as target. The reason feeds the refusal messages, the refusal counters and
    a "why can't I" line on the Roles screen.
 8. **What new plugins build on.** A plugin declares its actions with classes (`permissions.actions`), default grants
@@ -113,12 +132,13 @@ had to pick which lists its actions go on, and the four new official plugins of 
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| An action registered without a ceiling class reaches plugins, tokens or AI | Registration refuses an action without decided classes | (to be built) a test over every registered action |
+| An action registered without a ceiling class reaches plugins, tokens or AI | The type refuses a core action without classes; registration refuses a plugin's | `shade/test/kernel/permissions.test.ts`: "decides the classes of every registered action: core's, collections' and plugins'", "refuses an action without decided classes, or with unknown ones (decision 0050 point 4)" |
 | The migration widens a custom role | Rows are converted one to one; the access sweep runs before and after | (to be built) a migration test on data, and the existing access sweep (`apps/api/test/sweep`) |
 | A token outlives its member's demotion | Token grants are intersected with the member's at every request | (to be built) a test: demote the member, the token loses the action |
 | A plugin role grants a core action | Plugin roles may only hold the plugin's own actions | `teamRoleProblems` today; (to be built) the same rule on the unified roles |
 | `manages` lets a member hand out a role above their own | `team.roles.give` only names roles of the same plugin and never `admin` | (to be built) a scope test |
-| AI publishes | `never-ai` on publish and delete of every collection, in the ceiling, not in a tool list | (to be built) a publishing test (also 0049's threat model) |
+| AI publishes | `never-ai` on publish and delete of every collection, in the ceiling, not in a tool list | `shade/test/kernel/permissions.test.ts`: "refuses to the AI exactly what MCP never reached, with publishing and deleting every collection", "refuses a collection that grants the AI publishing or deleting, or names unknown classes" |
+| The classes widen what a list refused | Each list is checked against the classes it became | `shade/test/kernel/permissions.test.ts`: "refuses to custom roles exactly what stayed with admins", "refuses to plugins and programs exactly what was forbidden to plugins", "refuses to tokens exactly what was forbidden to automation tokens"; the access sweep (`apps/api/test/sweep`) before and after |
 
 ## Consequences
 - `can()` becomes one function with one order; the seven lists become one table and a class per action.
@@ -136,3 +156,8 @@ had to pick which lists its actions go on, and the four new official plugins of 
 ## History
 - 15 November 2026: proposed (batch P1 of the 0049 plan), from a reading of the code at workspace `e8dffef`.
 - 15 November 2026: accepted by Dimitri.
+- 16 November 2026: built in part (batch P1b part 1): the classes on every action, `CEILINGS` and `decide()`. Amended
+  from the code: the `admin` class is the admin role's alone (point 4), tokens already read their member's role
+  (point 5), maintenance stays a request's check (point 7), and the five places the mess review found are in the
+  Context. Decided with it: a read or build token never holds the `in-person` reads (`team.read`, `tokens.read`,
+  `programs.read`), and no collection may give the `ai` role publishing or deleting (Dimitri, 16 November 2026).

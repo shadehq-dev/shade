@@ -2,7 +2,7 @@ import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 // Its alert rules register with the errors part (review foundation 9).
 import './alerts.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { declaredActionsOf, type ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { repeatProblems } from '../../../kernel/plugins/names.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { builtinCollections, holdsJson, type FieldDescriptor } from '../../entries/shared/index.ts'
@@ -76,7 +76,7 @@ const CORE = new Set<string>(CORE_ACTIONS)
  */
 function requiresProblem(plugin: ShadePlugin, where: string, action: string, collections: ReadonlySet<string>): string | null {
   if (action.startsWith(`${plugin.name}.`)) {
-    return (plugin.permissions?.actions as readonly string[] | undefined)?.includes(action) ? null : `${where}: "${action}" is not one of the plugin's own actions (permissions.actions)`
+    return declaredActionsOf(plugin.permissions).includes(action) ? null : `${where}: "${action}" is not one of the plugin's own actions (permissions.actions)`
   }
   if (CORE.has(action)) return null
   const collection = /^collections\.([a-z0-9-]+)\.([a-z]+)$/.exec(action)

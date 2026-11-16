@@ -9,7 +9,7 @@ import { builtinCollections, clearCollections, registerCollectionActions, regist
 import { withDb, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { can, isForbiddenToAutomation, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
+import { can, mayHold } from '../../../../kernel/permissions.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -149,8 +149,8 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 
     expect(can({ role: 'editor' }, 'instance.export')).toBe(false)
     expect(can({ role: 'ai' }, 'instance.export')).toBe(false)
     expect(isAssignable('instance.export')).toBe(false)
-    expect(isForbiddenToPlugins('instance.export')).toBe(true)
-    expect(isForbiddenToAutomation('instance.export')).toBe(true)
+    expect(!mayHold('plugin', 'instance.export')).toBe(true)
+    expect(!mayHold('token', 'instance.export')).toBe(true)
     expect(isMcpForbidden('instance.export')).toBe(true)
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
     await expect(instanceExportFactors(as(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })

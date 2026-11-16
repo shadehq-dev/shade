@@ -28,8 +28,8 @@ What [Audit log](https://docs.shadehq.dev/guide/users-and-security/audit) in the
     audited and emailed with its count, size and SHA-256 before the first byte, the body's hash checked at its end).
     Both refuse with CONFLICT (`audit.export.errors.emailNotSetUp`) until email is set up, so every admin is always told;
     the factors say `email`.
-    Action `audit.export`: the admin role only, in `AUTOMATION_FORBIDDEN_ACTIONS` and `MCP_FORBIDDEN_ACTIONS`; `audit.`
-    is already in `PLUGIN_FORBIDDEN_PREFIXES` and the admin-only prefixes of custom roles.
+    Action `audit.export`: the admin role only; classes `admin`, `in-person` and `reauth`, so no
+    custom role, plugin, token or AI holds it.
   - Admin: the Export button on `admin/pages/audit.vue` opens `admin/components/AuditExportModal.vue`, which posts a
     form so the browser saves the file as it streams, then shows its count and SHA-256 from `POST /api/audit/export/result`
     (`auditExportResult`, the same admin and session, five minutes). On a phone the list keeps only What: who and when
@@ -118,7 +118,7 @@ Facts the guide used to give, kept here for developers.
   `from` and `to` (days as `2026-10-01`, UTC, both inclusive); `search` matches the summary case-insensitively with `%`
   and `_` taken literally. Paginated: `page`, `perPage` 1–100 (default 20), the answer carries `total`; `sort` from the
   shared list query is accepted but ignored. `listAuditActions` (`GET /api/audit/actions`) gives the actions recorded
-  so far, A–Z. `audit.read` is in `MCP_FORBIDDEN_ACTIONS` (`shade/features/ai/server/mcp/tools.ts`); editors are
+  so far, A–Z. `audit.read` is in the `admin` class (the AI's ceiling refuses it); editors are
   explicitly excluded in `shade/kernel/permissions.ts` ("no audit log").
 - Target types and meta per action: content `collections.<slug>.*` target `<slug>` (meta `versionId`; a language save
   also `locale`; restore `restoredFrom`; publish the `note`; delete `title`); `forms.submit` target `form` (via `api`,

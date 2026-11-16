@@ -8,8 +8,8 @@ import type { ServiceContext } from '../context.ts'
 import type { Database } from '../db/index.ts'
 import { runMigrations } from '../db/migrate.ts'
 import { teamRoleProblems } from './team-roles.ts'
-import { clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
-import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeRealtimeProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
+import { actionClassesProblem, clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
+import { CORE_PARTS, declaredActionsOf, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeRealtimeProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names.ts'
 import { manifestParts } from './manifest-parts.ts'
 import { capabilityProblems, settingsOfCapabilities, untrustedPartProblems } from './capabilities/index.ts'
@@ -349,9 +349,12 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
     if (sources && !ContentSources.safeParse(sources).success) problems.push(`allowedSources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font), and a script source one host, without *.`)
   }
 
-  const actions = new Set<string>(plugin.permissions?.actions ?? [])
+  if (plugin.permissions !== undefined && (typeof plugin.permissions.actions !== 'object' || plugin.permissions.actions === null || Array.isArray(plugin.permissions.actions))) {
+    problems.push('permissions.actions must name each action with its classes: { "<plugin>.<action>": [] }')
+  }
+  const actions = new Set<string>(Array.isArray(plugin.permissions?.actions) ? [] : declaredActionsOf(plugin.permissions))
   for (const action of actions) {
-    const problem = namespaceProblem(name, 'action', action, 'dot')
+    const problem = namespaceProblem(name, 'action', action, 'dot') ?? actionClassesProblem(action, (plugin.permissions!.actions as Readonly<Record<string, unknown>>)[action])
     if (problem) problems.push(problem)
   }
   for (const schedule of plugin.schedules ?? []) {
@@ -524,7 +527,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     if (plugin.shade !== undefined && !satisfiesVersion(SHADE_VERSION, plugin.shade)) {
       throw new Error(`Plugin "${plugin.name}" works with SHADE ${plugin.shade}, this is SHADE ${SHADE_VERSION}`)
     }
-    for (const action of plugin.permissions?.actions ?? []) {
+    for (const action of declaredActionsOf(plugin.permissions)) {
       if (taken.has(action)) throw new Error(`Plugin "${plugin.name}": action "${action}" is already registered`)
     }
     for (const part of manifestParts()) {
@@ -596,8 +599,8 @@ function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string,
   clearPluginGrants()
   for (const plugin of plugins) {
     if (plugin.permissions) {
-      registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
-      loadedActions.push(...plugin.permissions.actions)
+      registerActions(plugin.name, plugin.permissions.actions as never, plugin.permissions.grants as never)
+      loadedActions.push(...declaredActionsOf(plugin.permissions))
     }
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     for (const schedule of plugin.schedules ?? []) schedules.push({ ...schedule, name: pluginKey(plugin.name, schedule.name), plugin: plugin.name })

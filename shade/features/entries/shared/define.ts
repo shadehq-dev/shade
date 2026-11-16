@@ -1,4 +1,5 @@
 import type { FieldDescriptor } from '../../../fields/index.ts'
+import type { ActionClass } from '../../../kernel/actions.ts'
 import type { GrantableRole } from '../../../kernel/actor.ts'
 
 /** What can be done with a collection's entries. Each verb is a permission: `collections.<slug>.<verb>`. */
@@ -68,6 +69,12 @@ export interface CollectionConfig<
 
   /** Default grants for non-admin roles (admins can do everything). Missing = editor gets every verb. */
   access?: Partial<Record<GrantableRole, readonly CollectionVerb[]>>
+
+  /**
+   * Classes every verb of this collection carries besides its own (decision 0050 point 4; publishing and deleting are
+   * always `never-ai`): `never-plugin` for entries holding personal data no plugin or program may reach.
+   */
+  classes?: readonly ActionClass[]
 
   /** Exposed through the read API to the site build: published entries only, optionally only some fields. */
   publicApi?: false | { fields?: readonly F[number]['name'][] }

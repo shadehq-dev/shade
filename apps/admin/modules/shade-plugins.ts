@@ -58,7 +58,8 @@ export interface ClientPluginCollections {
 
 export interface ClientPluginPermissions {
   plugin: string
-  actions: string[]
+  /** Each action with its classes (decision 0050 point 4). */
+  actions: Record<string, string[]>
   grants: Record<string, string[]>
 }
 
@@ -171,7 +172,7 @@ function permissionsOf(plugins: CachedDevPlugin['plugin'][]): ClientPluginPermis
     .filter(plugin => plugin.permissions)
     .map(plugin => ({
       plugin: plugin.name,
-      actions: [...plugin.permissions!.actions],
+      actions: Object.fromEntries(Object.entries(plugin.permissions!.actions).map(([action, classes]) => [action, [...classes]])),
       grants: Object.fromEntries(Object.entries(plugin.permissions!.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]]))
     }))
 }

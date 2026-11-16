@@ -27,7 +27,7 @@ export const accessProbe = definePlugin({
   name: 'access-probe',
   version: '1.0.0',
   description: 'Test only',
-  permissions: { actions: ['access-probe.read'] as never },
+  permissions: { actions: { 'access-probe.read': [] } as never },
   settings: { fields: [{ kind: 'text', name: 'signing', label: 'Signing secret' }] as never, secrets: ['signing'] },
   server: {
     routes: [

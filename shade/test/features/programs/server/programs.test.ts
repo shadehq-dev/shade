@@ -5,7 +5,8 @@ import { pluginActor, programActor, systemActor } from '../../../../kernel/actor
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { can, isForbiddenToPlugins, setCustomRoles } from '../../../../kernel/permissions.ts'
+import { can, mayHold, registerCollectionActions, setCustomRoles } from '../../../../kernel/permissions.ts'
+import { formsCollection } from '../../../../features/entries/shared/builtin/forms.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { checkAlerts, listAlerts } from '../../../../features/errors/server/alerts.ts'
@@ -105,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs (decision 0002 point
   it('stays with admins: never a custom role\'s, a plugin\'s, a program\'s, MCP\'s or the system\'s', async () => {
     for (const action of ['programs.read', 'programs.manage'] as const) {
       expect(isAssignable(action)).toBe(false)
-      expect(isForbiddenToPlugins(action)).toBe(true)
+      expect(!mayHold('program', action)).toBe(true)
       expect(isMcpForbidden(action)).toBe(true)
     }
     // No custom role may hold them; a declaration's `uses` gives a program's actor nothing of them either.
@@ -140,7 +141,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs (decision 0002 point
     expect((await problems(declaration({ image: 'ghcr.io/acme/model:latest' }))).map(issue => issue.path)).toEqual(['image'])
     expect((await problems({ ...declaration(), extra: true })).length).toBe(1)
     expect(await problems(declaration({ ports: [8080, 8080] }))).toMatchObject([{ path: 'ports', key: 'programs.errors.portTwice' }])
-    // What stays with admins, and what SHADE doesn't know.
+    // What stays with admins, and what SHADE doesn't know. The forms collection is never a program's (its class).
+    registerCollectionActions([formsCollection])
     expect(await problems(declaration({ capabilities: { uses: ['content.read', 'team.manage', 'programs.manage', 'settings.update', 'collections.forms.read', 'nobody.knows'] } }))).toMatchObject([
       { path: 'capabilities.uses.1', key: 'programs.errors.useForbidden' },
       { path: 'capabilities.uses.2', key: 'programs.errors.useForbidden' },

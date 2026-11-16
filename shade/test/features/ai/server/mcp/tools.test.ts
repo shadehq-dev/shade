@@ -29,7 +29,6 @@ import {
   listMediaWithoutAltTextTool,
   MCP_ALLOWED_ACTIONS,
   MCP_COLLECTION_VERBS,
-  MCP_FORBIDDEN_ACTIONS,
   MCP_TOOLS,
   searchMediaTool,
   setAltTextTool
@@ -81,13 +80,13 @@ describe('MCP tool surface (static)', () => {
   })
 
   it('never uses a forbidden action', () => {
-    for (const action of MCP_FORBIDDEN_ACTIONS) expect(MCP_ALLOWED_ACTIONS.has(action)).toBe(false)
+    for (const action of CORE_ACTIONS.filter(isMcpForbidden)) expect(MCP_ALLOWED_ACTIONS.has(action)).toBe(false)
   })
 
   it('classifies every action as allowed or forbidden (new actions must be decided explicitly)', () => {
     const readOnlyExtras = ['content.read', 'media.read'] // read-only, may be unused
     for (const action of CORE_ACTIONS) {
-      const classified = MCP_ALLOWED_ACTIONS.has(action) || MCP_FORBIDDEN_ACTIONS.includes(action) || readOnlyExtras.includes(action)
+      const classified = MCP_ALLOWED_ACTIONS.has(action) || isMcpForbidden(action) || readOnlyExtras.includes(action)
       expect(classified, action).toBe(true)
     }
   })

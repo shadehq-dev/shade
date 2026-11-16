@@ -9,7 +9,7 @@ import type { ClientPluginPermissions } from '~~/modules/shade-plugins'
 export default defineNuxtPlugin(() => {
   for (const entry of useRuntimeConfig().public.pluginPermissions as ClientPluginPermissions[]) {
     // Values come from the manifests at build time; the manifest types already checked them.
-    registerActions(entry.plugin, entry.actions as never[], entry.grants as Record<string, Action[]> as never)
+    registerActions(entry.plugin, entry.actions as never, entry.grants as Record<string, Action[]> as never)
   }
   registerCollectionActions(useCollections().all)
   // Their translations of their definitions' texts and error messages (utils/plugin-texts.ts).

@@ -46,7 +46,7 @@ code, and its tests. Decision [0003 point 11](../../../docs/decisions/0003-postg
     `exportedTeamMembers` (`team/server/export.ts`), `exportedUsers` (`users/server/export.ts`), and `exportedPlugins`,
     `pluginSettingsWithoutSecrets`, `pluginTables`, `pluginOwnedRows` (`plugin-manager/server/export-data.ts`).
   - Action `instance.export` (`kernel/actions.ts`): the admin role only; never a custom role's (`team/shared/roles.ts`),
-    a plugin's (`PLUGIN_FORBIDDEN_ACTIONS`), an automation token's (`AUTOMATION_FORBIDDEN_ACTIONS`) or MCP's.
+    a plugin's, a token's or MCP's (classes `admin`, `in-person` and `reauth`; `CEILINGS`).
   - Admin: `admin/components/InstanceExportCard.vue` on the Settings screen (under Backups), and
     `InstanceExportModal.vue`: the warning, signing in again, then a form post the browser saves as it streams.
 - **Console:** `apps/api/src/console/export.ts` (`export --content --out <file>|-`) and `import.ts`

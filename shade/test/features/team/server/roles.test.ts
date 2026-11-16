@@ -245,7 +245,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin roles', () => {
     name,
     version: '1.0.0',
     description: 'Test shop',
-    permissions: { actions: actions as never[], grants: { editor: [actions[0]] as never[] }, roles: roles as never }
+    permissions: { actions: Object.fromEntries(actions.map(action => [action, []])) as never, grants: { editor: [actions[0]] as never[] }, roles: roles as never }
   })
 
   beforeEach(async () => {

@@ -1,6 +1,6 @@
 import type { PgTable } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
-import type { Action, PluginActionName } from '../actions.ts'
+import type { Action, ActionClass, PluginActionName } from '../actions.ts'
 import type { GrantableRole } from '../actor.ts'
 import type { ContentSources } from '../content-sources.ts'
 import type { ServiceContext } from '../context.ts'
@@ -15,7 +15,7 @@ export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>
 /**
  * An action a plugin's own actor may be granted (decision 0008): a core action, a collection's
  * (`collections.posts.read`) or one of the plugin's own. The loader refuses an unknown one, and one that stays with
- * admins (`isForbiddenToPlugins`).
+ * admins (`CEILINGS.plugin`).
  */
 export type PluginUse<N extends string = string> = Action | PluginAction<N> | `collections.${string}.${'read' | 'create' | 'update' | 'publish' | 'delete'}`
 
@@ -74,6 +74,11 @@ export type PluginRouteAuthKind = 'session' | 'token' | 'public' | 'user'
 
 /** The plugin routes' auth modes, for the loader's check of a manifest written in plain JavaScript. */
 export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuthKind[] = ['session', 'token', 'public', 'user']
+
+/** The actions a manifest declares (`permissions.actions`, each with its classes), by name. */
+export function declaredActionsOf(permissions: { actions: Readonly<Record<string, unknown>> } | undefined): string[] {
+  return Object.keys(permissions?.actions ?? {})
+}
 
 /**
  * How a route authenticates: its `auth`, `{ user: '<ability>' }` being a user route. An auth this SHADE does not know
@@ -311,8 +316,12 @@ export interface ShadePlugin<N extends string = string> {
   }
 
   permissions?: {
-    /** Every action the plugin checks. Must also be declared in `ActionRegistry` (declaration merging). */
-    actions: readonly PluginAction<N>[]
+    /**
+     * Every action the plugin checks, with its classes (decision 0050 point 4): what may never hold it (`admin`,
+     * `in-person`, `reauth`, `never-plugin`, `never-ai`; `[]` for none). Each must also be declared in
+     * `ActionRegistry` (declaration merging).
+     */
+    actions: Readonly<Partial<Record<PluginAction<N>, readonly ActionClass[]>>>
     /** Default grants for editors and AI accounts (admin gets all; a plugin's actor only what `uses` lists). */
     grants?: Partial<Record<GrantableRole, readonly PluginAction<N>[]>>
     /**

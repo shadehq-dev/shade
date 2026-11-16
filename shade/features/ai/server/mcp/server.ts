@@ -25,7 +25,7 @@ export const MCP_MAX_TOOL_INPUT_ELEMENTS = 100_000
 export interface McpServerOptions {
   /**
    * Tools to register. Default `MCP_TOOLS`; the module loader passes `[...MCP_TOOLS, ...safe module tools]`.
-   * Refuse (throw at creation) any tool whose action is in MCP_FORBIDDEN_ACTIONS or whose name is duplicated.
+   * Refuse (throw at creation) any tool whose action MCP may never reach (`isMcpForbidden`) or whose name is duplicated.
    */
   tools?: readonly McpToolSpec[]
 }

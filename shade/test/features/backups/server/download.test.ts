@@ -6,7 +6,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { can, isForbiddenToAutomation, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
+import { can, mayHold } from '../../../../kernel/permissions.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
@@ -125,8 +125,8 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0003 point 1
     expect(can({ role: 'admin' }, 'backups.download')).toBe(true)
     expect(can({ role: 'editor' }, 'backups.download')).toBe(false)
     expect(isAssignable('backups.download')).toBe(false)
-    expect(isForbiddenToPlugins('backups.download')).toBe(true)
-    expect(isForbiddenToAutomation('backups.download')).toBe(true)
+    expect(!mayHold('plugin', 'backups.download')).toBe(true)
+    expect(!mayHold('token', 'backups.download')).toBe(true)
     expect(isMcpForbidden('backups.download')).toBe(true)
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
     await expect(listDownloadableBackups(as(editor), source())).rejects.toMatchObject({ code: 'FORBIDDEN' })

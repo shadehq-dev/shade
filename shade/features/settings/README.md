@@ -81,7 +81,7 @@ What [Maintenance mode](https://docs.shadehq.dev/run/maintenance-mode) in the do
   `api.errors.maintenance`, the admin's message in `params.message`). Every container re-reads it on the channel and every
   5 seconds (`apps/api/src/bootstrap/follow.ts`).
 - **Who**: the action `maintenance.manage` (`kernel/actions.ts`): the admin role only; never a custom role's
-  (`features/team/shared/roles.ts`), a plugin's (`PLUGIN_FORBIDDEN_PREFIXES`), an automation token's or MCP's.
+  (`features/team/shared/roles.ts`), a plugin's, a token's or MCP's (class `admin`, `CEILINGS`).
 - **The gate**: `apps/api/src/http/middleware/maintenance.ts`: `maintenanceGate` (app-wide, `bootstrap/app.ts`),
   `refuseVisitors` (the user API, after CORS, `routes/user.ts`), `allowTeamMember` (the team's API, once the session is
   read, `http/middleware/auth.ts`). `http/errors.ts` sets `Retry-After: 120` and reports nothing.

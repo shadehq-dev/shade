@@ -1,13 +1,13 @@
 import * as z from 'zod'
 import { BaseUpdatedAt } from '../../../kernel/common.ts'
-import { isAdminOnly, type EntryLimits, type FieldRules } from '../../../kernel/permissions.ts'
+import { mayHold, type EntryLimits, type FieldRules } from '../../../kernel/permissions.ts'
 import { RoleKey } from './auth.ts'
 
 /* Custom roles (decision 0006): a named set of actions, for editors. */
 
-/** Whether an action may be part of a custom role: every action except those that stay with admins (the kernel's list). */
+/** Whether an action may be part of a custom role: every action under the team roles' ceiling (`CEILINGS.member`). */
 export function isAssignable(action: string): boolean {
-  return !isAdminOnly(action)
+  return mayHold('member', action)
 }
 
 /** A role's field rules as a form sends them: `edit` is accepted and dropped. */

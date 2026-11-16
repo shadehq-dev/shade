@@ -32,7 +32,7 @@ const shop = (name: string): ShadePlugin => ({
   version: '1.0.0',
   description: 'Test shop',
   permissions: {
-    actions: [`${name}.orders.read`, `${name}.stock.manage`] as never[],
+    actions: { [`${name}.orders.read`]: [], [`${name}.stock.manage`]: [] } as never,
     roles: {
       manager: { label: 'Manager', required: [`${name}.orders.read`], manages: ['manager', 'clerk'] },
       clerk: { label: 'Clerk', required: [`${name}.stock.manage`] },

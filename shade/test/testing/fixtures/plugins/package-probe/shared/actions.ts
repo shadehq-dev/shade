@@ -1,5 +1,5 @@
 /** Its one permission; the loader registers it (manifest `permissions`). */
-export const ACTIONS = ['dev-probe.read'] as const
+export const ACTIONS = { 'dev-probe.read': [] } as const
 
 declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {

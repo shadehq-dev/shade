@@ -279,9 +279,10 @@ What changed against the old records:
       `team.*`, `roles.*`, `tokens.*`, `audit.*`, `errors.*`, `plugins.*`, `features.*`, `maintenance.*`, `services.*`,
       `settings.update`, `private.read`, `users.roles` (giving users' roles), `backups.download`, `instance.export` and
       `email.send` (core's own email, point 14.3). `settings.read` may be held (for the settings screens), never the
-      records behind `private.read`. The list is the kernel's (`ADMIN_ONLY_ACTIONS`, `ADMIN_ONLY_PREFIXES` in
-      `kernel/permissions.ts`): the Roles service refuses these actions when a role is written, and `can()` refuses them
-      to a custom role whatever its stored row lists (a role saved before an action became admin-only).
+      records behind `private.read`. These are the actions of class `admin` ([0050](0050-one-permission-model.md)
+      point 4: `CORE_ACTION_CLASSES` in `kernel/actions.ts`, `CEILINGS.member` in `kernel/permissions.ts`): the Roles
+      service refuses them when a role is written, and `decide()` refuses them to a custom role whatever its stored row
+      lists (a role saved before an action became admin-only).
     - Deny by default stays: an action a role does not list is refused, actions of plugins that are off are refused, and
       an action that no longer exists (a removed plugin) is ignored.
     - It takes effect at once: the API reads the roles at start and after each change, and announces the change; the
@@ -310,8 +311,10 @@ What changed against the old records:
       list of actions chosen from their own. It is accepted only on the admin API, with `Authorization: Bearer`, and
       acts as its owner: what the owner's role allows now **and** what its list allows, so a right the owner loses, or
       an owner deactivated or removed, ends it too. What stays with people is enforced twice: actions no automation
-      token can hold (`isForbiddenToAutomation`, `kernel/permissions.ts`: `team.*`, `tokens.*`, `services.*`,
-      `maintenance.*`, `users.roles`, `errors.manage`, `backups.download`, `audit.export`, `instance.export`), and route
+      token can hold (the class `in-person`, under `CEILINGS.token`, [0050](0050-one-permission-model.md) point 4:
+      `team.*`, `tokens.*`, `programs.*`, `maintenance.*`, `users.roles`, `errors.manage`, `backups.download`,
+      `audit.export`, `instance.export`, `instance.import`; since 16 November 2026 no token of any kind holds them, so a
+      read or build token no longer reads the team, tokens or programs), and route
       groups that take a session only and refuse any `Authorization` header (`apps/api/src/routes/api.ts`: signing in
       and a person's own account, the team, roles and tokens, users' accounts, privacy's find and erase, the client's
       services, plugin packages and approvals). A person's own-account services and signing in again refuse a token as
@@ -337,10 +340,11 @@ What changed against the old records:
     - Better Auth's API keys plugin is not used: it would add a plugin without adding anything needed.
 13. **The AI drafts, a person decides.** MCP is a route group of the API with its own token, actor and rate limit
     ([0004](0004-the-code-and-the-api.md)). Its safety comes from these permission checks, not from a process: deny by
-    default, drafts only, and `MCP_FORBIDDEN_ACTIONS` (`shade/features/ai/server/mcp/tools.ts`), which no tool may use
-    whatever the `ai` role becomes: plugins, releases, uploading and deleting media, settings, `private.read`,
-    `users.roles` (user roles), the team, tokens, the audit and error logs, rebuilds; and publishing or deleting any
-    collection's entries, a plugin's included (`isMcpForbidden`). The AI cannot draft the site's header and footer: the
+    default, drafts only, and the ceiling of the AI ([0050](0050-one-permission-model.md) point 4: the classes `admin`
+    and `never-ai`, `CEILINGS.ai`), which no tool may use and no grant gives the `ai` role: plugins, releases, uploading
+    and deleting media, settings, `private.read`, `users.roles` (user roles), the team, tokens, the audit and error
+    logs, rebuilds; and publishing or deleting any collection's entries, a plugin's included (`isMcpForbidden` reads
+    it). A collection whose `access` gives the `ai` role publishing or deleting is refused when it is registered. The AI cannot draft the site's header and footer: the
     website plugin's navigation and footer give it `read` only.
 14. **A system actor for core's own work.** Work that no person started acts as the system, never as a made-up admin
     or as nobody, so the audit log tells it from a person and a bug in it cannot do what an admin can.
@@ -634,7 +638,7 @@ used).
 | An account given the `plugin` role to escape custom roles, or a person passing as a plugin | `TeamRole` refuses `plugin`; `TeamMemberName` refuses `plugin:` names | `permissions.test.ts`: "cannot be given to an account, so it never gets a custom role either (0006)"; `team.test.ts`: "never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0008)" |
 | A token doing more than its kind | Read tokens only read; only build tokens report builds; data tokens reach their collections within their owner's role | `permissions.test.ts`: "only read, whatever the owner may do", "never report builds; only a build token does", "reach only their collections, read or write, within the role of their owner"; `apps/api/test/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token"; `team.test.ts`: "creates, limits by kind, expires and revokes API tokens" |
 | An automation token doing what stays with people, outliving its owner's rights, or mixed with a session | The actions no automation token holds; its owner's role **and** its list; session-only route groups; never a token and a cookie together | `team.test.ts`: "makes automation tokens that act as their owner, within the actions chosen and never past them (decision 0006 point 12)", "expires and revokes automation tokens like the others"; `apps/api/test/sweep/access-sweep.ts` (run by `access.test.ts`): "takes an automation token or a session on the admin API, never both, and never mixes them up (decision 0006 point 12)"; `e2e/tests/tokens.spec.ts`: "creates an automation token that may use the admin API with only the actions chosen" |
-| The AI publishing, deleting or touching configuration | `MCP_FORBIDDEN_ACTIONS` and `isMcpForbidden`; the `ai` role drafts only | `shade/test/features/ai/server/mcp/tools.test.ts`: "never uses a forbidden action", "classifies every action as allowed or forbidden (new actions must be decided explicitly)", "never lets MCP publish or delete entries of any collection, a plugin's too", "drafts entries, never publishing them" |
+| The AI publishing, deleting or touching configuration | The AI's ceiling (`CEILINGS.ai`, classes `admin` and `never-ai`), read by `decide()` and `isMcpForbidden`; the `ai` role drafts only | `shade/test/features/ai/server/mcp/tools.test.ts`: "never uses a forbidden action", "classifies every action as allowed or forbidden (new actions must be decided explicitly)", "never lets MCP publish or delete entries of any collection, a plugin's too", "drafts entries, never publishing them" |
 | An account step called on a visitor's behalf by a page: signing out, deleting, or reading who is signed in for another site | The account action reaches only SHADE's own routes, by fixed steps; only reading who is signed in runs on load; the user API answers the site's origin only ([0011](0011-visitors-routes-and-groups.md)) | `packages/render/test/account.test.ts`: "reaches only SHADE's own account routes"; `packages/tree/test/events.test.ts`: "account reads who is signed in on load, and changes the account only from a form a visitor sends with its fields" |
 | An email link's token reaching the page, a binding, the state, analytics or the history | Read once by the island runtime, taken off the address bar at once (also an older `?token=`), kept in memory, given only to its step | `account.test.ts`: "takes an email link's token off the address bar at once, and gives it only to its own step"; the site's `e2e/site.spec.ts`: "the account pages keep the token of a link off the address bar, and out of the page" |
 | More of the visitor than their name and email in the page | The account state holds `name` and `email` only, whatever the session answers | `account.test.ts`: "reads who is signed in, their name and email only, with the visitor's cookie" |
@@ -726,3 +730,7 @@ check it.
   `0057_team_groups_and_entry_limits`.
 - 15 November 2026: the token kind and role `service` are `program`, `serviceActor` is `programActor`, actions
   `programs.*` (points 10 and 12) ([0049](0049-what-belongs-in-core.md), batch A5).
+- 16 November 2026: the admin-only, automation and MCP lists are classes on each action under one `CEILINGS` table
+  (points 3, 12 and 13; [0050](0050-one-permission-model.md) point 4, batch P1b part 1); a read or build token no
+  longer holds `team.read`, `tokens.read` or `programs.read`, and no collection gives the `ai` role publishing or
+  deleting (Dimitri, 16 November 2026).

@@ -260,7 +260,7 @@ describe('team role lines (plugin roles)', () => {
   it('lists each role with what it holds and manages, so an update that changes one asks again', () => {
     const manifest = (roles: Record<string, unknown>) => plugin({
       name: 'readme-cards',
-      permissions: { actions: ['readme-cards.cards.read', 'readme-cards.cards.manage'] as never[], roles: roles as never },
+      permissions: { actions: { 'readme-cards.cards.read': [], 'readme-cards.cards.manage': [] } as never, roles: roles as never },
       capabilities: { teamRoles: {} }
     })
     const first = manifest({ curator: { label: 'Curator', required: ['readme-cards.cards.read'], actions: ['readme-cards.cards.manage'], manages: ['curator'] } })

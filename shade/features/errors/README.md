@@ -72,8 +72,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     exported via `@shadestack/core/schema`.
   - `admin/pages/errors.vue` (the Errors screen; Resolve with `errors.manage`), `admin/components/ErrorAlertSettings.vue`
     (the Settings card; switches with `errors.manage`), `admin/locales/{en,nl}.json`.
-- **Kernel:** `errors.read` and `errors.manage` in `shade/kernel/actions.ts` (admin only; `isAssignable` refuses
-  `errors.` for custom roles; both in `MCP_FORBIDDEN_ACTIONS`; `errors.manage` is not a read action, so read tokens
+- **Kernel:** `errors.read` and `errors.manage` in `shade/kernel/actions.ts` (class `admin`, so `CEILINGS.member`
+  refuses them for custom roles and `CEILINGS.ai` for the AI; `errors.manage` is not a read action, so read tokens
   never have it). `assertCan` throws `permissionRefused(action, …, plugin?)`, and `refusedAction(error)` reads the
   action back, `refusedPlugin(error)` the plugin acting as itself that was refused (`shade/kernel/errors.ts`).
   The table `plugin_refusals` (`plugin`, `hour`, `count`, `last_action`, `last_at`; migration

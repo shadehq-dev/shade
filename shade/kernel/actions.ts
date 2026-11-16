@@ -111,6 +111,62 @@ export const CORE_ACTIONS = [
 export type CoreAction = (typeof CORE_ACTIONS)[number]
 
 /**
+ * What can never hold an action, whatever its grants say (decision 0050 point 4). Every action is declared with its
+ * classes: core's below, a collection's from its verb and its definition, a plugin's in `permissions.actions`. Which
+ * principal may hold which class is `CEILINGS` (`permissions.ts`).
+ * - `admin`: only the admin role (and core's own work, within its fixed set): never a custom or plugin role, the editor
+ *   or AI role, a plugin or a program.
+ * - `in-person`: a team member who signed in, never a token.
+ * - `reauth`: every use signs in again first (`confirmIdentity`), so never a token, a plugin or a program.
+ * - `never-plugin`: never a plugin's own actor or a program.
+ * - `never-ai`: never an AI team member or MCP.
+ */
+export const ACTION_CLASSES = ['admin', 'in-person', 'reauth', 'never-plugin', 'never-ai'] as const
+export type ActionClass = (typeof ACTION_CLASSES)[number]
+
+/**
+ * The classes of every core action (decision 0050 point 4). An empty list is a decision too: nothing beyond grants
+ * limits who holds it. The type makes a new core action fail to compile until its classes are decided here.
+ */
+export const CORE_ACTION_CLASSES: Readonly<Record<CoreAction, readonly ActionClass[]>> = {
+  'content.read': [],
+  'media.read': [],
+  'media.upload': ['never-ai'],
+  'media.update': [],
+  'media.delete': ['never-plugin', 'never-ai'],
+  'settings.read': ['never-plugin', 'never-ai'],
+  'settings.update': ['admin'],
+  'private.read': ['admin'],
+  'users.roles': ['admin', 'in-person'],
+  'team.read': ['admin', 'in-person'],
+  'team.manage': ['admin', 'in-person'],
+  'tokens.read': ['admin', 'in-person'],
+  'tokens.manage': ['admin', 'in-person'],
+  'audit.read': ['admin'],
+  'audit.export': ['admin', 'in-person', 'reauth'],
+  'errors.read': ['admin'],
+  'errors.manage': ['admin', 'in-person'],
+  'rebuild.read': ['never-plugin', 'never-ai'],
+  'rebuild.trigger': ['never-plugin', 'never-ai'],
+  'build.report': ['never-plugin', 'never-ai'],
+  'rebuild.request': ['never-ai'],
+  'email.send': ['admin'],
+  'plugins.read': ['admin'],
+  // Approving a package signs in again (`confirmIdentity`), but switching plugins on and off doesn't: no `reauth`.
+  'plugins.manage': ['admin'],
+  'features.manage': ['admin'],
+  'maintenance.manage': ['admin', 'in-person'],
+  'programs.read': ['admin', 'in-person'],
+  // Approving a program signs in again (`confirmIdentity`), registering and revoking don't: no `reauth`.
+  'programs.manage': ['admin', 'in-person'],
+  'backups.download': ['admin', 'in-person', 'reauth'],
+  'instance.export': ['admin', 'in-person', 'reauth'],
+  'instance.import': ['admin', 'in-person'],
+  'releases.read': ['never-plugin', 'never-ai'],
+  'releases.manage': ['never-plugin', 'never-ai']
+}
+
+/**
  * Registry of every action name, core and module. Modules add theirs by declaration merging, next to
  * the runtime registration in their manifest (`permissions.actions`):
  *

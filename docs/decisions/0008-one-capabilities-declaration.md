@@ -38,8 +38,8 @@ services refused them and plugins avoided core's services or made up an actor. N
 built. The plugin actor below replaced both.
 
 The review of 20 October 2026 found two things the old records never said, recorded here: old 0059 made `deploy.request`
-(now `rebuild.request`) grantable to plugins (`PLUGIN_GRANTABLE_MCP_FORBIDDEN = ['media.upload', 'rebuild.request']` in
-`shade/kernel/permissions.ts`), and the grants to publish and delete the site's pages (`collections.pages.publish`,
+(now `rebuild.request`) grantable to plugins (then a list, `PLUGIN_GRANTABLE_MCP_FORBIDDEN`; since 16 November 2026
+the classes of the two actions, `never-ai` without `never-plugin`, [0050](0050-one-permission-model.md) point 4), and the grants to publish and delete the site's pages (`collections.pages.publish`,
 `collections.pages.delete`) went with the pages: they are now the website plugin's own collection actions, which only it
 can hold. The theme and redirect actions likewise became the website plugin's own
 ([0013](0013-website-editing-is-an-official-plugin.md)).
@@ -181,17 +181,20 @@ reasons (point 12).
    - **Grantable core actions** (`PLUGIN_GRANTABLE_CORE_ACTIONS`): `content.read`, `media.read`, `media.upload`,
      `media.update` and `rebuild.request`. Publishing and deleting entries of any collection but forms (core's, the
      plugin's own, a required plugin's shared ones) are grantable: the content services are for them.
-   - **Never grantable** (`isForbiddenToPlugins`), refused by the loader and by `can` whatever was set:
-     - everything under `team.`, `roles.`, `tokens.`, `audit.`, `errors.` and `plugins.`;
+   - **Never grantable** (the classes `admin`, `never-plugin`, `in-person` and `reauth`, under `CEILINGS.plugin`,
+     [0050](0050-one-permission-model.md) point 4; a program's `uses` the same, `CEILINGS.program`), refused by the
+     loader and by `decide()` whatever was set:
+     - everything under `team.`, `tokens.`, `audit.`, `errors.`, `plugins.`, `features.`, `maintenance.` and
+       `programs.`;
      - `settings.read`, `settings.update`, `private.read` and `users.roles` (giving user roles);
-     - the forms collection, `collections.forms.*` (the submissions' actions once the form builder moves to the forms
+     - the forms collection, `collections.forms.*` (its definition's `classes: ['never-plugin']`; the submissions' actions once the form builder moves to the forms
        plugin, [0010](0010-services-shade-gives-plugins.md)): its read lists and exports every visitor's form
        submissions (personal data, otherwise behind `private.read`), its delete removes them, and its update changes
        where a form's notifications go;
      - the rest of MCP's forbidden list ([0006](0006-accounts-roles-and-permissions.md)): `media.delete`,
-       `releases.read`, `releases.manage`, `rebuild.read`, `rebuild.trigger` and `build.report`. Of that list only
-       `media.upload` and `rebuild.request` are grantable (`PLUGIN_GRANTABLE_MCP_FORBIDDEN`), each with consent words of
-       its own; `loader.test.ts` checks that the rest stays refused.
+       `releases.read`, `releases.manage`, `rebuild.read`, `rebuild.trigger` and `build.report` (`never-plugin`). Of
+       what MCP never reaches only `media.upload` and `rebuild.request` are grantable (`never-ai` alone), each with
+       consent words of its own; `loader.test.ts` checks that the rest stays refused.
    - A plugin's `permissions.grants` cannot grant to the `plugin` role (one plugin cannot grant every plugin), and
      `registerActions` refuses it; a collection's `access` has no `plugin` key.
    - Untrusted plugins have no `uses`: their reach is their capabilities.
@@ -476,3 +479,5 @@ reasons (point 12).
 - 16 November 2026: one install screen for server packages, approvals and sandbox packages; typing the plugin's name
   confirms where it becomes trusted, a checkbox a sandbox package (point 2; [0049](0049-what-belongs-in-core.md) point
   7, batch B4b; Dimitri, 17 November 2026).
+- 16 November 2026: what a plugin may never be granted is the classes on each action under `CEILINGS.plugin`, and
+  `PLUGIN_GRANTABLE_MCP_FORBIDDEN` is gone (point 2; [0050](0050-one-permission-model.md) point 4, batch P1b part 1).

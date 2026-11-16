@@ -3,9 +3,10 @@ import { sql } from 'drizzle-orm'
 import { pgTable, serial, text } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../../features/ai/server/mcp/tools.ts'
+import { isMcpForbidden, MCP_TOOLS } from '../../../features/ai/server/mcp/tools.ts'
 import { createTestDatabase, TEST_DATABASE_URL } from '../../../kernel/db/testing.ts'
-import { can, isForbiddenToPlugins, listActions, PLUGIN_GRANTABLE_MCP_FORBIDDEN, pluginGrantsOf, resetPermissions } from '../../../kernel/permissions.ts'
+import { can, listActions, mayHold, pluginGrantsOf, registerCollectionActions, resetPermissions, setPluginGrants } from '../../../kernel/permissions.ts'
+import { formsCollection } from '../../../features/entries/shared/builtin/forms.ts'
 import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 import { pluginActor } from '../../../kernel/actor.ts'
 import type { PluginRoute, ShadePlugin } from '../../../kernel/plugins/define.ts'
@@ -30,7 +31,7 @@ function testPlugin(name: string, extra: Partial<ShadePlugin> = {}): ShadePlugin
     version: '1.0.0',
     description: 'Test plugin',
     permissions: {
-      actions: [`${name}.items.read`, `${name}.items.manage`] as never[],
+      actions: { [`${name}.items.read`]: [], [`${name}.items.manage`]: [] } as never,
       grants: { editor: [`${name}.items.read`] as never[], ai: [`${name}.items.read`] as never[] }
     },
     server: {
@@ -81,14 +82,14 @@ describe('validatePlugin', () => {
   })
 
   it('rejects actions outside the plugin namespace and grants of foreign actions', () => {
-    expect(() => validatePlugin(testPlugin('my-shop', { permissions: { actions: ['pages.publish'] as never[] } }))).toThrow(/must start with "my-shop."/)
+    expect(() => validatePlugin(testPlugin('my-shop', { permissions: { actions: { 'pages.publish': [] } as never } }))).toThrow(/must start with "my-shop."/)
     expect(() => validatePlugin(testPlugin('my-shop', {
-      permissions: { actions: ['my-shop.items.read'] as never[], grants: { editor: ['pages.publish'] as never[] } }
+      permissions: { actions: { 'my-shop.items.read': [] } as never, grants: { editor: ['pages.publish'] as never[] } }
     }))).toThrow(/not one of the plugin's own actions/)
   })
 
   it('rejects a team role naming a core action, another plugin\'s action or another plugin\'s role (plugin roles)', () => {
-    const withRoles = (roles: unknown) => testPlugin('my-shop', { permissions: { actions: ['my-shop.items.read', 'my-shop.items.manage'] as never[], roles: roles as never } })
+    const withRoles = (roles: unknown) => testPlugin('my-shop', { permissions: { actions: { 'my-shop.items.read': [], 'my-shop.items.manage': [] } as never, roles: roles as never } })
     expect(() => validatePlugin(withRoles({
       manager: { label: 'Manager', required: ['my-shop.items.read'], actions: ['my-shop.items.manage'], manages: ['manager', 'clerk'] },
       clerk: { label: 'Clerk', required: ['my-shop.items.read'] }
@@ -654,7 +655,7 @@ describe('one way to register (cleanup step 6)', () => {
     const one = testPlugin('one', { mcp: { tools: [tool('one_list')] } })
     await loadPlugins([one], { db: unusedDb, migrate: false, pluginsDir })
     await expect(loadPlugins([one, testPlugin('one-more', {
-      permissions: { actions: ['one-more.items.read'] as never[], grants: { ai: ['one-more.items.read'] as never[] } },
+      permissions: { actions: { 'one-more.items.read': [] } as never, grants: { ai: ['one-more.items.read'] as never[] } },
       mcp: { tools: [{ ...tool('one_list'), spec: { ...tool('one_list').spec, action: 'one-more.items.read' as never } }] }
     })], { db: unusedDb, migrate: false, pluginsDir })).rejects.toThrow(/MCP tool "one_list" must start with "one_more_"/)
   })
@@ -707,24 +708,34 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
   })
 
   it('can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, forms, the rest of MCP’s forbidden list', () => {
-    const named = ['team.manage', 'team.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'programs.read', 'programs.manage']
+    const named = ['team.manage', 'team.read', 'tokens.manage', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read', 'programs.read', 'programs.manage']
     // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
     const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
     // Everything MCP never reaches either, but uploading media and asking for a rebuild of the
     // site (a website plugin's own changes, decision 0013).
-    const mcp = MCP_FORBIDDEN_ACTIONS.filter(action => !PLUGIN_GRANTABLE_MCP_FORBIDDEN.includes(action))
-    expect(MCP_FORBIDDEN_ACTIONS.length - mcp.length).toBe(2)
-    for (const action of [...named, ...forms, ...mcp]) {
-      expect(isForbiddenToPlugins(action), action).toBe(true)
+    const mcpForbidden = CORE_ACTIONS.filter(action => isMcpForbidden(action))
+    const mcp = mcpForbidden.filter(action => !['media.upload', 'rebuild.request'].includes(action))
+    expect(mcpForbidden.length - mcp.length).toBe(2)
+    for (const action of [...named, ...mcp]) {
+      expect(mayHold('plugin', action), action).toBe(false)
       expect(() => validatePlugin(testPlugin('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
     }
+    // The forms collection's class (`never-plugin`) is known once it is registered: the load refuses it then
+    // (`setPluginGrants`), and the plugins loaded before come back.
+    registerCollectionActions([formsCollection])
+    for (const action of forms) {
+      expect(mayHold('plugin', action), action).toBe(false)
+      expect(() => setPluginGrants('greedy', [action]), action).toThrow(`"${action}" can never be granted to a plugin`)
+    }
+    // An action SHADE doesn't have, in core's namespaces, is no plugin's either.
+    expect(() => validatePlugin(testPlugin('greedy', { uses: ['roles.create'] as never[] }))).toThrow('"roles.create" in uses is not a core action')
     // And `can` refuses them, whatever was set.
     expect(can(pluginActor('greedy'), 'team.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
-    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
+    expect(CORE_ACTIONS.filter(action => mayHold('plugin', action))).toEqual(['content.read', 'media.read', 'media.upload', 'media.update', 'rebuild.request'])
     // Collections' publish and delete are grantable: the content services are for them.
     for (const action of ['collections.publisher-items.publish', 'collections.publisher-items.delete']) {
-      expect(isForbiddenToPlugins(action), action).toBe(false)
+      expect(mayHold('plugin', action), action).toBe(true)
       expect(() => validatePlugin(testPlugin('publisher', { uses: [action] as never[] })), action).not.toThrow()
     }
     expect(() => validatePlugin(testPlugin('uploader', { uses: ['media.upload'] as never[] }))).not.toThrow()
@@ -759,7 +770,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
   })
 
   it('refuses default grants to the plugin role: no plugin grants every plugin', () => {
-    expect(() => validatePlugin(testPlugin('lavish', { permissions: { actions: ['lavish.items.read'] as never[], grants: { plugin: ['lavish.items.read'] } as never } })))
+    expect(() => validatePlugin(testPlugin('lavish', { permissions: { actions: { 'lavish.items.read': [] } as never, grants: { plugin: ['lavish.items.read'] } as never } })))
       .toThrow('cannot grant to the plugin role')
   })
 
