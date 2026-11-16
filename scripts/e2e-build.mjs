@@ -3,14 +3,18 @@
 //   node scripts/e2e-build.mjs   → builds the admin, then the API, each unless nothing it is built from changed
 //
 // `pnpm test:e2e` and `pnpm test:e2e:affected` run it before the specs, and CI's browser test jobs after taking the
-// build job's output. After a build it records, next to the output (`e2e-build.json`), a hash of every file the build
-// may read (the sources, committed or not, the lockfile, the installed packages' lockfile and Node's version) and a
-// hash of the output itself. The next run builds again unless both still match. A wrong skip is worse than a slow
-// build: it builds whenever it can't tell (no record, no git, an output changed since, by hand or otherwise).
+// build job's output. After a build it records, next to the output (`e2e-build.json`), a hash of everything the build
+// may read (`inputHash`: the sources, committed or not, the lockfile, the installed packages' lockfile, the admin's
+// `.env`, the environment variables a build reads, and Node's version and platform) and a hash of the output itself.
+// The next run builds again unless both still match. A build is also kept in the machine's cache (`CACHE`, by that
+// input hash), so another checkout (a fresh worktree) with the same inputs copies it instead of building. A wrong skip
+// is worse than a slow build: it builds whenever it can't tell (no record, no git, an output changed since, by hand or
+// otherwise, a cached copy that is not what was kept).
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,6 +22,21 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 
 /** The record's name, in the output's folder. */
 const RECORD = 'e2e-build.json'
+
+/** Where this machine keeps builds for every checkout: a folder per build and input hash (`api-<hash>`). */
+export const CACHE = join(tmpdir(), 'shade-e2e-builds')
+
+/** How many builds of each app the cache keeps (the API's is about 100 MB): the ones used last. */
+const KEEP = 3
+
+/**
+ * The environment variables a build reads besides its files: Nuxt's, Nitro's and Vite's own (`NUXT_*`, `NITRO_*`,
+ * `VITE_*`), `NODE_ENV`, and `SHADE_DEV_PLUGINS` (the admin's plugins module).
+ */
+const BUILD_ENV = /^(NUXT_|NITRO_|VITE_)|^(NODE_ENV|SHADE_DEV_PLUGINS)$/
+
+/** Files a build reads that git ignores: the admin's `.env`, which Nuxt loads when it builds. */
+const IGNORED_INPUTS = { admin: ['apps/admin/.env'], api: ['apps/admin/.env'] }
 
 /**
  * What no build reads (paths from the repository's root): docs, the browser tests, every package's tests, Markdown, CI,
@@ -72,14 +91,23 @@ function installedLockfile(checkout) {
   }
 }
 
-/** A hash of what build `name` may read: its input files' paths and content, the installed packages and Node's version. */
-export function inputHash(checkout, name) {
-  const hash = createHash('sha256').update(`node ${process.version}\n`)
+/** The variables of `env` a build reads (`BUILD_ENV`), as `NAME=value`, sorted. */
+export function buildEnv(env = process.env) {
+  return Object.keys(env).filter(key => BUILD_ENV.test(key)).sort().map(key => `${key}=${env[key]}`)
+}
+
+/**
+ * A hash of what build `name` may read: Node's version and platform, the build's environment variables (`env`), the
+ * installed packages, the ignored files it reads and its input files' paths and content.
+ */
+export function inputHash(checkout, name, env = process.env) {
+  const hash = createHash('sha256').update(`node ${process.version} ${process.platform} ${process.arch}\n`)
+  hash.update(`${buildEnv(env).join('\n')}\n`)
   const lockfile = installedLockfile(checkout)
   hash.update(lockfile ? readFileSync(lockfile) : 'no installed lockfile').update('\n')
-  for (const file of buildInputs(checkout, name)) {
+  for (const file of [...IGNORED_INPUTS[name], ...buildInputs(checkout, name)]) {
     const path = join(checkout, file)
-    // A deleted file that git still lists counts as deleted.
+    // A deleted file that git still lists counts as deleted, as does an ignored input that is not there.
     hash.update(`${file}\n`).update(existsSync(path) ? readFileSync(path) : '<deleted>').update('\n')
   }
   return hash.digest('hex')
@@ -129,8 +157,67 @@ export function recordBuild(checkout, name, inputs = inputHash(checkout, name)) 
   writeFileSync(recordFile(checkout, name), `${JSON.stringify({ inputs, output }, null, 2)}\n`)
 }
 
-/** Builds the admin, then the API, each when needed (see the top of this file). Throws when a build fails. */
-export function buildForE2e(checkout = root) {
+const cacheEntry = (cache, name, inputs) => join(cache, `${name}-${inputs}`)
+
+/**
+ * Copies build `name` from the cache into `checkout` when the cache holds one built from `inputs`, and records it.
+ * False when it holds none, or one whose files are not what was kept (removed, so it is built again).
+ */
+export function restoreBuild(checkout, name, inputs, cache = CACHE) {
+  const entry = cacheEntry(cache, name, inputs)
+  let kept
+  try {
+    kept = JSON.parse(readFileSync(join(entry, RECORD), 'utf8'))
+  } catch {
+    return false
+  }
+  const target = join(checkout, BUILDS[name].record)
+  rmSync(target, { recursive: true, force: true })
+  cpSync(join(entry, 'files'), target, { recursive: true })
+  if (kept.inputs !== inputs || outputHash(join(checkout, BUILDS[name].output)) !== kept.output) {
+    rmSync(target, { recursive: true, force: true })
+    rmSync(entry, { recursive: true, force: true })
+    return false
+  }
+  recordBuild(checkout, name, inputs)
+  // Used now: the last to be dropped.
+  const now = new Date()
+  utimesSync(entry, now, now)
+  return true
+}
+
+/**
+ * Keeps build `name` of `checkout`, built from `inputs`, in the cache for other checkouts, then drops all but the
+ * `KEEP` builds of that app used last. Written beside its place and moved there in one step, so a checkout never
+ * copies half of one; when another checkout kept the same build first, that one stays.
+ */
+export function saveBuild(checkout, name, inputs, cache = CACHE) {
+  const entry = cacheEntry(cache, name, inputs)
+  if (!existsSync(entry)) {
+    const partial = `${entry}.partial-${process.pid}`
+    rmSync(partial, { recursive: true, force: true })
+    mkdirSync(partial, { recursive: true })
+    const from = join(checkout, BUILDS[name].record)
+    cpSync(from, join(partial, 'files'), { recursive: true, filter: source => resolve(source) !== resolve(from, RECORD) })
+    writeFileSync(join(partial, RECORD), `${JSON.stringify({ inputs, output: outputHash(join(checkout, BUILDS[name].output)) }, null, 2)}\n`)
+    try {
+      renameSync(partial, entry)
+    } catch {
+      rmSync(partial, { recursive: true, force: true })
+    }
+  }
+  const builds = readdirSync(cache)
+    .filter(folder => new RegExp(`^${name}-[0-9a-f]{64}$`).test(folder))
+    .map(folder => ({ folder, used: statSync(join(cache, folder)).mtimeMs }))
+    .sort((a, b) => b.used - a.used)
+  for (const { folder } of builds.slice(KEEP)) rmSync(join(cache, folder), { recursive: true, force: true })
+}
+
+/**
+ * Builds the admin, then the API, each when needed (see the top of this file), copying a build from the cache when it
+ * holds one from the same inputs. Throws when a build fails. `run` builds one (the real builds unless a test gives it).
+ */
+export function buildForE2e(checkout = root, { cache = CACHE, run = name => BUILDS[name].run(checkout) } = {}) {
   for (const name of ['admin', 'api']) {
     const { build, reason } = buildState(checkout, name)
     const { label } = BUILDS[name]
@@ -138,9 +225,8 @@ export function buildForE2e(checkout = root) {
       console.info(`[e2e] not building ${label}: ${reason}`)
       continue
     }
-    console.info(`[e2e] building ${label}: ${reason}`)
     // A build that fails halfway leaves no record, so the next run builds again. The inputs are hashed first: a file
-    // changed while it builds makes the next run build again. Without git there is nothing to record.
+    // changed while it builds makes the next run build again. Without git there is nothing to record or reuse.
     rmSync(recordFile(checkout, name), { force: true })
     let inputs
     try {
@@ -148,9 +234,16 @@ export function buildForE2e(checkout = root) {
     } catch {
       inputs = undefined
     }
-    const run = BUILDS[name].run(checkout)
-    if (run.status !== 0) throw new Error(`${label} did not build${run.error ? `: ${run.error.message}` : ''}`)
-    if (inputs !== undefined) recordBuild(checkout, name, inputs)
+    if (inputs !== undefined && restoreBuild(checkout, name, inputs, cache)) {
+      console.info(`[e2e] not building ${label}: copied the build of the same inputs from ${cache} (${reason})`)
+      continue
+    }
+    console.info(`[e2e] building ${label}: ${reason}`)
+    const result = run(name)
+    if (result.status !== 0) throw new Error(`${label} did not build${result.error ? `: ${result.error.message}` : ''}`)
+    if (inputs === undefined) continue
+    recordBuild(checkout, name, inputs)
+    saveBuild(checkout, name, inputs, cache)
   }
 }
 
