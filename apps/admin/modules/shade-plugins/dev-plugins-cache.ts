@@ -11,7 +11,7 @@ import type { PluginAdmin } from '@shadestack/core/schema'
 
 /** What the admin's build reads of a development plugin: plain data only. */
 export interface CachedDevPlugin {
-  plugin: { name: string, admin?: PluginAdmin, permissions?: { actions: readonly string[], grants?: Partial<Record<string, readonly string[]>> }, collections?: unknown[] }
+  plugin: { name: string, admin?: PluginAdmin, permissions?: { actions: Readonly<Record<string, readonly string[]>>, grants?: Partial<Record<string, readonly string[]>> }, collections?: unknown[] }
   dir: string
 }
 
@@ -27,7 +27,7 @@ export interface DevPluginsCache {
 }
 
 /** Raised when what the cache keeps, or how it is checked, changes: an older cache is then not used. */
-export const DEV_PLUGINS_CACHE_VERSION = 1
+export const DEV_PLUGINS_CACHE_VERSION = 2
 
 /** The part of a plugin the cache keeps, as plain data (what JSON keeps of it, the same whether loaded or cached). */
 export function cachedPlugin(plugin: { name: string, admin?: unknown, permissions?: unknown, collections?: unknown }, dir: string): CachedDevPlugin {

@@ -30,7 +30,7 @@ const billing = definePlugin({
     ],
     secrets: ['apiKey']
   },
-  permissions: { actions: ['billing.read' as never] }
+  permissions: { actions: { 'billing.read': [] } as never }
 })
 const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells things.', requires: { billing: '^1.0.0' } })
 

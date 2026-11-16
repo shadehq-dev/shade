@@ -89,7 +89,7 @@ describe('the development plugins cache', () => {
   })
 
   it('keeps only the plain data of a plugin, the same as JSON gives', () => {
-    const loaded = { ...plugin, collections: [{ slug: 'x', hooks: { beforeChange: () => {} } }], server: { routes: [] }, permissions: { actions: ['probe.read'] } }
-    expect(cachedPlugin(loaded, dir)).toEqual({ plugin: { name: 'probe', admin: plugin.admin, collections: [{ slug: 'x', hooks: {} }], permissions: { actions: ['probe.read'] } }, dir })
+    const loaded = { ...plugin, collections: [{ slug: 'x', hooks: { beforeChange: () => {} } }], server: { routes: [] }, permissions: { actions: { 'probe.read': [] } } }
+    expect(cachedPlugin(loaded, dir)).toEqual({ plugin: { name: 'probe', admin: plugin.admin, collections: [{ slug: 'x', hooks: {} }], permissions: { actions: { 'probe.read': [] } } }, dir })
   })
 })

@@ -1,4 +1,5 @@
 import type { Action } from '../../../../kernel/actions.ts'
+import { mayHold } from '../../../../kernel/permissions.ts'
 import { listDataSources } from '../../../data/server/index.ts'
 import { listMedia, updateMedia } from '../../../media/server/index.ts'
 import type { Media } from '../../../media/shared/index.ts'
@@ -110,43 +111,10 @@ export const MCP_ALLOWED_ACTIONS: ReadonlySet<Action> = new Set(
 export const MCP_COLLECTION_VERBS = ['read', 'create', 'update'] as const
 
 /**
- * Must never be reachable over MCP, whatever the ai role's permissions become: publishing and deleting any
- * collection's entries (`isMcpForbidden`), uploads, users, roles, tokens, settings, webhooks/rebuilds, audit log.
+ * Whether MCP may never reach `action`, whatever the ai role's grants become: what an AI team member may never hold
+ * (`CEILINGS.ai`: the `admin` and `never-ai` classes, decision 0050 point 4), which includes publishing and deleting
+ * any collection's entries, uploads, settings, rebuilds and releases.
  */
-export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
-  'email.send',
-  'plugins.read',
-  'plugins.manage',
-  'features.manage',
-  'maintenance.manage',
-  'backups.download',
-  'instance.export',
-  'instance.import',
-  'programs.read',
-  'programs.manage',
-  'releases.read',
-  'releases.manage',
-  'media.upload',
-  'media.delete',
-  'settings.read',
-  'settings.update',
-  'private.read',
-  'users.roles',
-  'team.read',
-  'team.manage',
-  'tokens.read',
-  'tokens.manage',
-  'audit.read',
-  'audit.export',
-  'errors.read',
-  'errors.manage',
-  'rebuild.read',
-  'rebuild.trigger',
-  'build.report',
-  'rebuild.request'
-]
-
-/** Whether MCP may never reach `action`: one of `MCP_FORBIDDEN_ACTIONS`, or publishing or deleting any collection's entries. */
 export function isMcpForbidden(action: string): boolean {
-  return (MCP_FORBIDDEN_ACTIONS as readonly string[]).includes(action) || /^collections\.[^.]+\.(?:publish|delete)$/.test(action)
+  return !mayHold('ai', action)
 }

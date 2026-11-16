@@ -8,7 +8,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, parseInput, ShadeError, validation } from '../../../kernel/errors.ts'
 import type { ValidationIssue } from '../../../kernel/common.ts'
-import { assertCan, assertSignedIn, isForbiddenToPlugins, listActions } from '../../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, listActions, mayHold } from '../../../kernel/permissions.ts'
 import { hitRateLimit } from '../../../kernel/protection/protection.ts'
 import { toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -21,7 +21,7 @@ import { programs } from './programs.sql.ts'
  * The client's programs (decision 0002 point 14; programs host plan step H2): an admin registers a program's declaration
  * (`program.json`), approves it after signing in again, and may revoke it. Approving gives the program a token of its
  * own (`api_tokens`, kind `program`), which acts as the program with exactly the actions its declaration uses
- * (`programActor`, `can`), never one a plugin may not hold (`isForbiddenToPlugins`). Revoking deletes the token. With
+ * (`programActor`, `can`), never one a plugin may not hold (`mayHold('program', …)`). Revoking deletes the token. With
  * a host (`ctx.programHost`, step H5: host.ts), approving also registers the declaration there, to be started from the
  * Programs screen, and revoking takes it off the host; every start gives the program a new token through the host
  * (step H6), so the approval shows a token only on an instance without a host.
@@ -89,7 +89,7 @@ function usesProblems(uses: readonly string[]): ValidationIssue[] {
   const known = new Set(listActions())
   return uses.flatMap((action, index): ValidationIssue[] => {
     const path = `capabilities.uses.${index}`
-    if (isForbiddenToPlugins(action)) return [{ path, message: `"${action}" stays with admins: a program can never be given it`, key: 'programs.errors.useForbidden', params: { action } }]
+    if (!mayHold('program', action)) return [{ path, message: `"${action}" stays with admins: a program can never be given it`, key: 'programs.errors.useForbidden', params: { action } }]
     if (!known.has(action)) return [{ path, message: `"${action}" is not an action SHADE knows`, key: 'programs.errors.useUnknown', params: { action } }]
     return []
   })

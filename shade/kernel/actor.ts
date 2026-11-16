@@ -87,7 +87,7 @@ export const Actor = z.object({
   uses: z.array(z.string()).optional(),
   /**
    * Set for an automation token (decision 0006 point 12): the actions chosen for it. It acts as its owner, with what
-   * the owner's role allows now **and** only these, never one that stays with people (`isForbiddenToAutomation`).
+   * the owner's role allows now **and** only these, never one that stays with people (the `in-person` class).
    */
   automation: z.array(z.string()).optional()
 })

@@ -5,7 +5,7 @@ import * as z from 'zod'
  * Its permissions: admins have them, editors don't (no grants), so the parts that need `read` show to admins only.
  * `write` is checked nowhere: an action its roles may hold beyond their required one.
  */
-export const ACTIONS = ['slot-probe.read', 'slot-probe.write'] as const
+export const ACTIONS = { 'slot-probe.read': [], 'slot-probe.write': [] } as const
 
 declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {

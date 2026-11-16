@@ -16,7 +16,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - `shade/features/programs/server/programs.ts` (management layer, `scripts/architecture/map.ts`):
   - `listPrograms` (`programs.read`).
   - `registerProgram` (`programs.manage`): VALIDATION for a declaration that doesn't parse (one issue per problem), a
-    port listed twice (`programs.errors.portTwice`) or a use a plugin may never hold (`isForbiddenToPlugins`,
+    port listed twice (`programs.errors.portTwice`) or a use a plugin may never hold (`mayHold('plugin', …)`,
     `programs.errors.useForbidden`) or SHADE doesn't know (`programs.errors.useUnknown`); CONFLICT for an approved
     program (`programs.errors.approvedAlready`). A pending or revoked one is replaced and waits. Audited
     `programs.register`.
@@ -95,8 +95,8 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
   (the approving admin) is active. `revokeApiToken` refuses one (FORBIDDEN): it goes with its program.
 - The actor, in the kernel: `Role` gains `program`; `programActor` (`kernel/actor.ts`, id `SYSTEM_ACTOR_ID`, name
   `program:<name>`, with `program` and `uses`); `can()` gives it exactly its `uses`, registered and never
-  `isForbiddenToPlugins`; `assertSignedIn` refuses it. `programs.read` and `programs.manage` are core actions,
-  in `PLUGIN_FORBIDDEN_PREFIXES` (`programs.`), the kernel's `ADMIN_ONLY_PREFIXES` and `MCP_FORBIDDEN_ACTIONS`. A person's name
+  above `CEILINGS.program`; `assertSignedIn` refuses it. `programs.read` and `programs.manage` are core actions
+  in the `admin` and `in-person` classes, so no plugin, program, token or AI holds them. A person's name
   may not start with `program:`. The API does not count a program's refusals as an account's.
 - The admin screen: `shade/features/programs/admin/pages/programs.vue` and
   `components/ProgramApprovalModal.vue` (the passkey through `usePasskeyAssertion`), texts under `programs.*`; its

@@ -30,8 +30,8 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   (decision 0008), which no account can have: the team schemas take `TeamRole`.
 - **Permissions**: `shade/kernel/actions.ts` (`CORE_ACTIONS`, the `ActionRegistry` interface that plugins extend
   by declaration merging), `shade/kernel/permissions.ts` (`ROLE_PERMISSIONS`, `can`, `assertCan`,
-  `registerActions`, `registerCollectionActions`, `listActions`; for plugin actors `setPluginGrants` and
-  `isForbiddenToPlugins`, decision 0008). `assertCan` throws UNAUTHORIZED without an actor and FORBIDDEN when the
+  `registerActions`, `registerCollectionActions`, `listActions`; for plugin actors `setPluginGrants`,
+  `CEILINGS`, `mayHold`, `decide`, decisions 0008 and 0050). `assertCan` throws UNAUTHORIZED without an actor and FORBIDDEN when the
   role lacks the action; a plugin actor holds only its plugin's `uses`. `can` also returns false for actions of plugins that are off
   (`isAvailable` in `shade/kernel/plugins/switch.ts`).
 - **Plugin permissions**: a plugin's manifest has `permissions: { actions, grants }`; the plugin loader calls
@@ -41,13 +41,13 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   (`apps/admin/app/plugins/plugin-permissions.ts`, from `apps/admin/modules/shade-plugins.ts`). See
   [Writing a plugin](https://docs.shadehq.dev/developers/plugins).
 - **Custom roles** (decision 0006):
-  - shared: `shared/roles.ts` (`isAssignable`: every action but the kernel's `isAdminOnly`; `CustomRole`, the inputs); `RoleKey` and the `customRole` fields of
+  - shared: `shared/roles.ts` (`isAssignable`: every action but the kernel's `admin` class; `CustomRole`, the inputs); `RoleKey` and the `customRole` fields of
     `TeamMember`, `Actor`, `CreateTeamMemberInput` and `UpdateTeamMemberInput` in `shared/auth.ts`;
   - table: `custom_roles` and the column `team_members.custom_role` (FK, restrict) in `kernel/identity/identity.sql.ts`;
   - service: `server/roles.ts`, which lists, creates, changes and deletes roles (audit `roles.*`);
     `loadCustomRoles` hands them to the permission check;
   - permission check: `setCustomRoles` and `customRoleOf` in `shade/kernel/permissions.ts`. `can` checks an
-    editor with a custom role against that role's actions only, never one that stays with admins (`isAdminOnly`,
+    editor with a custom role against that role's actions only, never one that stays with admins (`CEILINGS.member`,
     whatever the stored row lists);
   - session and tokens: Better Auth's `additionalFields.customRole`, and `actorOf` / `resolveApiToken` carry it in
     the actor;
@@ -307,7 +307,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   - `revokeApiToken(ctx, id)` — `tokens.manage`; deletes the row (NOT_FOUND for unknown or malformed ids), audits.
   - `resolveApiToken(ctx, raw, kind)` — turns a bearer token into an actor or `null`; touches `last_used_at`.
   - `listAutomationActions(ctx)` — `tokens.manage`; what the caller may give an automation token (their own actions,
-    without `isForbiddenToAutomation`'s).
+    without the `in-person` class).
   - `updateTeamMember` deletes a user's `mcp` tokens when they stop being `ai`.
 - **Hashing**: `generateToken`, `hashToken` in `shade/features/team/server/crypto.ts`.
 - **Schemas**: `ApiTokenKind` (was `ApiTokenScope`), `ApiToken`, `CreateApiTokenInput`, `CreatedApiToken` in
@@ -343,11 +343,11 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
 - **Automation tokens** (decision 0006 point 12):
   - kind `automation`, its actions in `api_tokens.actions` (as a program token's), `actions` on `ApiToken` and
     `CreateApiTokenInput`. `createApiToken` makes one only for the caller, with an expiry and at least one action of
-    `automationActionsOf` (the caller's actions that `can` allows now, without `isForbiddenToAutomation`'s);
+    `automationActionsOf` (the caller's actions that `can` allows now, without the `in-person` class);
   - `resolveApiToken` accepts it only where `automation` is required, never for an ai user, and gives the owner's
     actor with `automation` (its actions); `can` (`shade/kernel/permissions.ts`) refuses anything not in that list or
-    in `AUTOMATION_FORBIDDEN_PREFIXES` (`team.`, `tokens.`, `programs.`) and `AUTOMATION_FORBIDDEN_ACTIONS`
-    (`users.roles`, `errors.manage`), then checks the owner's role as usual;
+    in `CEILINGS.token` (classes `in-person` and `reauth`: `team.`, `tokens.`, `programs.` reads, `users.roles`,
+    `errors.manage`), then checks the owner's role as usual;
   - `assertInPerson` (`permissions.ts`) refuses it on a person's own account: two-factor, password, email, name,
     language (`team.ts`, `password-links.ts`) and signing in again (`currentSessionId`, `confirm-identity.ts`);
   - the admin API (`apps/api/src/routes/api.ts`) has two groups: `api` with `withSession({ tokens: true })`, which

@@ -1,7 +1,7 @@
 import { CreateTeamMemberInput, UpdateTeamMemberInput, type Actor } from '../../features/team/shared/auth.ts'
-import { CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
+import { ACTION_CLASSES, CORE_ACTION_CLASSES, CORE_ACTIONS, type Action } from '../../kernel/actions.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, assertSignedIn, can, canOnEntry, customRoleOf, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
+import { assertCan, assertSignedIn, can, canOnEntry, CEILINGS, ceilingOf, classesOf, customRoleOf, decide, listActions, mayHold, entryLimitOf, entryLimitProblem, fieldRuleProblem, fieldRulesOf, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setCustomRoles, setPluginGrants, SYSTEM_ACTIONS } from '../../kernel/permissions.ts'
 import { isAssignable } from '../../features/team/shared/roles.ts'
 import { pluginActor, systemActor } from '../../kernel/actor.ts'
 import { ShadeError } from '../../kernel/errors.ts'
@@ -95,9 +95,10 @@ describe('admin role', () => {
 })
 
 describe('read tokens', () => {
-  it('only read, whatever the owner may do', () => {
+  it('only read, whatever the owner may do, and never what a person reads only in person (decision 0050)', () => {
     const token = { ...actor('admin'), readOnly: true as const }
-    for (const action of CORE_ACTIONS) expect(can(token, action)).toBe(action.endsWith('.read'))
+    const inPerson = ['team.read', 'tokens.read', 'programs.read']
+    for (const action of CORE_ACTIONS) expect(can(token, action), action).toBe(action.endsWith('.read') && !inPerson.includes(action))
     expect(() => assertCan(token, 'team.manage')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(can({ ...actor('ai'), readOnly: true }, 'rebuild.read')).toBe(false) // never more than the role
   })
@@ -107,7 +108,7 @@ describe('read tokens', () => {
     expect(can(actor('admin'), 'build.report')).toBe(false) // a session is not a build either
     expect(can(actor('editor'), 'build.report')).toBe(false)
     const build = { ...actor('admin'), readOnly: true as const, build: true as const }
-    for (const action of CORE_ACTIONS) expect(can(build, action), action).toBe(action.endsWith('.read') || action === 'build.report')
+    for (const action of CORE_ACTIONS) expect(can(build, action), action).toBe((action.endsWith('.read') && mayHold('token', action)) || action === 'build.report')
     expect(can({ ...actor('editor'), readOnly: true, build: true }, 'build.report')).toBe(true)
     expect(can({ ...actor('ai'), readOnly: true, build: true }, 'build.report')).toBe(false) // never more than the role
   })
@@ -140,7 +141,7 @@ describe('registerActions (modules)', () => {
   afterEach(() => resetPermissions())
 
   it('grants module actions to admin automatically and to other roles only when listed', () => {
-    registerActions('test-module', ['test-module.things.read', 'test-module.things.manage'], {
+    registerActions('test-module', { 'test-module.things.read': [], 'test-module.things.manage': [] }, {
       editor: ['test-module.things.read']
     })
     expect(can(actor('admin'), 'test-module.things.manage')).toBe(true)
@@ -154,10 +155,27 @@ describe('registerActions (modules)', () => {
   })
 
   it('refuses actions outside the module namespace and duplicates', () => {
-    // @ts-expect-error — the type system already rejects foreign namespaces
-    expect(() => registerActions('other', ['test-module.things.read'])).toThrow()
-    registerActions('test-module', ['test-module.things.read'])
-    expect(() => registerActions('test-module', ['test-module.things.read'])).toThrow()
+    expect(() => registerActions('other', { 'test-module.things.read': [] })).toThrow()
+    registerActions('test-module', { 'test-module.things.read': [] })
+    expect(() => registerActions('test-module', { 'test-module.things.read': [] })).toThrow()
+  })
+
+  it('refuses an action without decided classes, or with unknown ones (decision 0050 point 4)', () => {
+    expect(() => registerActions('test-module', { 'test-module.things.read': undefined as never })).toThrow('"test-module.things.read" needs its classes')
+    expect(() => registerActions('test-module', { 'test-module.things.read': ['sometimes'] as never })).toThrow('unknown classes: sometimes')
+    expect(listActions()).not.toContain('test-module.things.read')
+  })
+
+  it('keeps each action\'s classes, and refuses a default grant above the role\'s ceiling', () => {
+    registerActions('test-module', { 'test-module.things.read': [], 'test-module.things.manage': ['admin'] })
+    expect(classesOf('test-module.things.manage')).toEqual(['admin'])
+    resetPermissions()
+    expect(() => registerActions('test-module', { 'test-module.things.read': ['never-ai'], 'test-module.things.manage': ['admin'] }, { editor: ['test-module.things.manage'] }))
+      .toThrow('Cannot grant "test-module.things.manage" to the editor role: it is admin')
+    expect(() => registerActions('test-module', { 'test-module.things.read': ['never-ai'] }, { ai: ['test-module.things.read'] }))
+      .toThrow('Cannot grant "test-module.things.read" to the ai role: it is never-ai')
+    // A refused grant registers nothing.
+    expect(listActions()).not.toContain('test-module.things.read')
   })
 })
 
@@ -194,7 +212,7 @@ describe('plugin actors (decision 0008)', () => {
   })
 
   it('are never given actions through a plugin\'s or a collection\'s default grants', () => {
-    expect(() => registerActions('lavish', ['lavish.things.read' as never], { plugin: ['lavish.things.read'] } as never)).toThrow('Cannot grant actions to the plugin role')
+    expect(() => registerActions('lavish', { 'lavish.things.read': [] } as never, { plugin: ['lavish.things.read'] } as never)).toThrow('Cannot grant actions to the plugin role')
     registerCollectionActions([{ slug: 'notes', access: { plugin: ['read'], editor: ['read'] } }] as never)
     expect(can(pluginActor('lavish'), 'collections.notes.read' as Action)).toBe(false)
   })
@@ -215,12 +233,12 @@ describe('the system actor (decision 0006 point 14)', () => {
 
   it('reads every collection but never writes, publishes or deletes, and gets no plugin\'s actions', () => {
     registerCollectionActions(probeCollections)
-    registerActions('probe', ['probe.read' as never], { editor: ['probe.read' as never] })
+    registerActions('probe', { 'probe.read': [] } as never, { editor: ['probe.read' as never] })
     const slug = probeCollections[0]!.slug
     expect(can(system, `collections.${slug}.read` as Action)).toBe(true)
     for (const verb of ['create', 'update', 'publish', 'delete']) expect(can(system, `collections.${slug}.${verb}` as Action)).toBe(false)
     expect(can(system, 'probe.read' as Action)).toBe(false)
-    expect(() => registerActions('other', ['other.read' as never], { system: ['other.read'] } as never)).toThrow('Cannot grant actions to the system role')
+    expect(() => registerActions('other', { 'other.read': [] } as never, { system: ['other.read'] } as never)).toThrow('Cannot grant actions to the system role')
   })
 
   it('is nobody signed in', () => {
@@ -346,5 +364,107 @@ describe('entry limits of custom roles (decision 0006 point 17)', () => {
     expect(entryLimitProblem({ nope: 'own' })).toContain('"nope" is not a collection')
     // A singleton has one entry, which nobody owns: it has no limit.
     expect(entryLimitProblem({ 'entry-probe-menu': 'own' })).toContain('single entry')
+  })
+})
+
+/*
+ * The lists `CEILINGS` and the classes replaced (decision 0050 point 4), as they were at shade 2bb5da1f. Each must come
+ * out of the classes exactly: the same actions refused to custom roles, plugins and programs, automation tokens and MCP.
+ * Two changes were decided with 0050 (16 November 2026): a read or build token is a token too, so never holds the
+ * `in-person` reads (`read tokens` above), and a collection never grants the ai role publishing or deleting.
+ */
+const OLD = {
+  adminOnly: { actions: ['settings.update', 'private.read', 'users.roles', 'backups.download', 'instance.export', 'instance.import', 'email.send'], prefixes: ['team.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'programs.', 'roles.'] },
+  pluginForbidden: { actions: ['email.send', 'backups.download', 'instance.export', 'instance.import', 'settings.read', 'settings.update', 'private.read', 'users.roles', 'media.delete', 'releases.read', 'releases.manage', 'rebuild.read', 'rebuild.trigger', 'build.report'], prefixes: ['team.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'features.', 'maintenance.', 'programs.', 'collections.forms.'] },
+  automationForbidden: { actions: ['users.roles', 'errors.manage', 'backups.download', 'audit.export', 'instance.export', 'instance.import'], prefixes: ['team.', 'tokens.', 'programs.', 'maintenance.'] },
+  mcpForbidden: { actions: ['email.send', 'plugins.read', 'plugins.manage', 'features.manage', 'maintenance.manage', 'backups.download', 'instance.export', 'instance.import', 'programs.read', 'programs.manage', 'releases.read', 'releases.manage', 'media.upload', 'media.delete', 'settings.read', 'settings.update', 'private.read', 'users.roles', 'team.read', 'team.manage', 'tokens.read', 'tokens.manage', 'audit.read', 'audit.export', 'errors.read', 'errors.manage', 'rebuild.read', 'rebuild.trigger', 'build.report', 'rebuild.request'], prefixes: [] as string[] }
+}
+const onList = (list: { actions: readonly string[], prefixes: readonly string[] }, action: string) => list.actions.includes(action) || list.prefixes.some(prefix => action.startsWith(prefix))
+const catalog = [{ slug: 'forms', classes: ['never-plugin'] }, { slug: 'notes' }] as never
+
+describe('the classes of every action (decision 0050 point 4)', () => {
+  afterEach(() => resetPermissions())
+
+  it('decides the classes of every core action, from the known ones', () => {
+    expect(Object.keys(CORE_ACTION_CLASSES).sort()).toEqual([...CORE_ACTIONS].sort())
+    for (const [action, classes] of Object.entries(CORE_ACTION_CLASSES)) {
+      for (const cls of classes) expect(ACTION_CLASSES, action).toContain(cls)
+    }
+  })
+
+  it('decides the classes of every registered action: core\'s, collections\' and plugins\'', () => {
+    registerCollectionActions(probeCollections)
+    registerActions('probe', { 'probe.read': [] } as never)
+    for (const action of listActions()) expect(Array.isArray(classesOf(action)), action).toBe(true)
+    // Publishing and deleting are never the AI's, in every collection, registered or not.
+    expect(classesOf('collections.anything.publish')).toEqual(['never-ai'])
+    expect(classesOf('collections.anything.delete')).toEqual(['never-ai'])
+    expect(classesOf('collections.anything.update')).toEqual([])
+  })
+
+  it('refuses to custom roles exactly what stayed with admins', () => {
+    registerCollectionActions(catalog)
+    for (const action of listActions()) expect(mayHold('member', action), action).toBe(!onList(OLD.adminOnly, action))
+  })
+
+  it('refuses to plugins and programs exactly what was forbidden to plugins', () => {
+    registerCollectionActions(catalog)
+    for (const action of listActions()) {
+      expect(mayHold('plugin', action), action).toBe(!onList(OLD.pluginForbidden, action))
+      expect(mayHold('program', action), action).toBe(!onList(OLD.pluginForbidden, action))
+    }
+  })
+
+  it('refuses to tokens exactly what was forbidden to automation tokens', () => {
+    registerCollectionActions(catalog)
+    for (const action of listActions()) expect(mayHold('token', action), action).toBe(!onList(OLD.automationForbidden, action))
+  })
+
+  it('refuses to the AI exactly what MCP never reached, with publishing and deleting every collection', () => {
+    registerCollectionActions(catalog)
+    for (const action of listActions()) {
+      const old = onList(OLD.mcpForbidden, action) || /^collections\.[^.]+\.(?:publish|delete)$/.test(action)
+      expect(mayHold('ai', action), action).toBe(!old)
+    }
+  })
+
+  it('keeps nothing from the admin role or core\'s own work', () => {
+    expect(CEILINGS.admin).toEqual([])
+    expect(CEILINGS.system).toEqual([])
+    for (const action of CORE_ACTIONS) expect(ceilingOf('admin', action)).toBeNull()
+  })
+
+  it('refuses a collection that grants the AI publishing or deleting, or names unknown classes', () => {
+    expect(() => registerCollectionActions([{ slug: 'notes', access: { ai: ['read', 'publish'] } }] as never)).toThrow('Cannot grant "collections.notes.publish" to the ai role: it is never-ai')
+    expect(() => registerCollectionActions([{ slug: 'notes', classes: ['private'] }] as never)).toThrow('unknown classes: private')
+  })
+})
+
+describe('decide (decision 0050 point 7)', () => {
+  afterEach(() => resetPermissions())
+
+  it('says why it refuses: the ceiling with its class, before the grants', () => {
+    expect(decide(actor('editor'), 'settings.update')).toEqual({ allowed: false, reason: 'ceiling', class: 'admin' })
+    expect(decide({ ...actor('admin'), automation: ['team.manage'] }, 'team.manage')).toEqual({ allowed: false, reason: 'ceiling', class: 'in-person' })
+    expect(decide(pluginActor('quiet'), 'settings.read')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-plugin' })
+    expect(decide(actor('ai'), 'media.upload')).toEqual({ allowed: false, reason: 'ceiling', class: 'never-ai' })
+  })
+
+  it('refuses what no grant holds, and what SHADE doesn\'t know, as not granted', () => {
+    expect(decide(actor('editor'), 'media.read')).toEqual({ allowed: true })
+    expect(decide(pluginActor('quiet'), 'media.read')).toEqual({ allowed: false, reason: 'not-granted' })
+    expect(decide(actor('admin'), 'nobody.knows')).toEqual({ allowed: false, reason: 'not-granted' })
+  })
+
+  it('refuses an entry outside the grant\'s condition, and only for the verbs it limits', () => {
+    registerCollectionActions([{ slug: 'notes' }] as never)
+    setCustomRoles([{ key: 'own-notes', actions: ['collections.notes.read', 'collections.notes.update'], entryLimits: { notes: 'own' } }])
+    const editor = { ...actor('editor'), customRole: 'own-notes' }
+    const theirs = { entry: { createdBy: 'someone-else', groups: [] }, groups: [] }
+    expect(decide(editor, 'collections.notes.update', theirs)).toEqual({ allowed: false, reason: 'condition' })
+    expect(decide(editor, 'collections.notes.update', { ...theirs, entry: { createdBy: editor.id, groups: [] } })).toEqual({ allowed: true })
+    expect(decide(editor, 'collections.notes.read', theirs)).toEqual({ allowed: true })
+    // Without the entry, the grant alone decides.
+    expect(decide(editor, 'collections.notes.update')).toEqual({ allowed: true })
   })
 })

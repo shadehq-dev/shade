@@ -144,7 +144,7 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
  * and data APIs, acting as the service with exactly the actions its declaration uses.
  * `automation`: a trusted script of an admin's (decision 0006 point 12), such as the workspace's `pnpm site:content`,
  * on the admin API with `Authorization: Bearer`: it acts as the admin who made it, with only the actions chosen for
- * it, never one that stays with people (`isForbiddenToAutomation`), and always expires.
+ * it, never one that stays with people (the `in-person` class), and always expires.
  */
 export const ApiTokenKind = z.enum(['read', 'mcp', 'data', 'build', 'program', 'automation'])
 export type ApiTokenKind = z.infer<typeof ApiTokenKind>

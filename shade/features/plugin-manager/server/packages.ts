@@ -9,6 +9,7 @@ import { conflict, forbidden, fromZodError, INVALID_INPUT, isShadeError, notFoun
 import { assertCan, assertSignedIn, can } from '../../../kernel/permissions.ts'
 import { capabilitiesBeyond, derivedCapabilities, describeCapabilities, hasCapabilities, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 import { satisfiesVersion } from '../../../kernel/plugins/compat.ts'
+import type { ActionClass } from '../../../kernel/actions.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { requiredPlugins, requirementCycles, requiresRangeProblem } from '../../../kernel/plugins/requires.ts'
@@ -648,7 +649,7 @@ export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
       ...(entry.area ? { area: entry.area } : {})
     })),
     permissions: plugin.permissions
-      ? { actions: [...plugin.permissions.actions], grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }
+      ? { actions: Object.fromEntries(Object.entries(plugin.permissions.actions).map(([action, classes]) => [action, [...classes as readonly ActionClass[]]])), grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }
       : null,
     collections: JSON.parse(JSON.stringify(plugin.collections ?? [])) as unknown[],
     messages: textsOf(plugin, pkg),

@@ -6,7 +6,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { can, isForbiddenToAutomation, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
+import { can, mayHold } from '../../../../kernel/permissions.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
 import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -105,8 +105,8 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0019 poin
     expect(can({ role: 'editor' }, 'audit.export')).toBe(false)
     expect(can({ role: 'ai' }, 'audit.export')).toBe(false)
     expect(isAssignable('audit.export')).toBe(false)
-    expect(isForbiddenToPlugins('audit.export')).toBe(true)
-    expect(isForbiddenToAutomation('audit.export')).toBe(true)
+    expect(!mayHold('plugin', 'audit.export')).toBe(true)
+    expect(!mayHold('token', 'audit.export')).toBe(true)
     expect(isMcpForbidden('audit.export')).toBe(true)
     const editor = await createTeamMember(system(), { email: 'ed@example.com', name: 'Ed', role: 'editor', password: PASSWORD })
     await expect(auditExportFactors(as(editor))).rejects.toMatchObject({ code: 'FORBIDDEN' })

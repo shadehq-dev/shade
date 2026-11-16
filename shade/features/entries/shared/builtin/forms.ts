@@ -6,6 +6,9 @@ import { defineCollection } from '../define.ts'
  */
 export const formsCollection = defineCollection({
   slug: 'forms',
+  // Its actions reach the visitors' submissions (names, addresses, messages) and where a form's notifications go:
+  // never a plugin's or a program's (decision 0008).
+  classes: ['never-plugin'],
   labels: { singular: 'Form', plural: 'Forms' },
   titleField: 'title',
   fields: [

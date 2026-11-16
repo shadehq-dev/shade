@@ -9,7 +9,7 @@ import { loadPlugins, loadDevPlugins, type ShadePlugin } from '../../../../expor
 import { forPlugin, bindRequestUser } from '../../../../kernel/context.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { can, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
+import { can, mayHold } from '../../../../kernel/permissions.ts'
 import { assignUserRole, inScope } from '../../../../plugin-sdk/server.ts'
 import { checkAlerts } from '../../../../features/errors/server/alerts.ts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
     const ann = await user('ann@example.test')
     await expect(giveUserRole(ctx('editor'), ann.id, { role: 'user-probe:member' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(isAssignable('users.roles')).toBe(false)
-    expect(isForbiddenToPlugins('users.roles')).toBe(true)
+    expect(!mayHold('plugin', 'users.roles')).toBe(true)
     expect(can({ role: 'admin' }, 'users.roles')).toBe(true)
 
     const given = await giveUserRole(ctx(), ann.id, { role: 'user-probe:keeper', scope: places.a })

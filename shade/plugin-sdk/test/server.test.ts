@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe('assertPluginAdmin', () => {
   it('lets admins through, and refuses everyone else, the plugin’s own actions or not', () => {
-    registerActions('shop', ['shop.manage'] as never[], { editor: ['shop.manage'] as never[] })
+    registerActions('shop', { 'shop.manage': [] } as never, { editor: ['shop.manage'] as never[] })
     setCustomRoles([{ key: 'shop-keeper', actions: ['shop.manage', 'settings.read', 'settings.update'] }])
     expect(() => assertPluginAdmin({ actor: { id: 'a', role: 'admin', name: 'Ada' } })).not.toThrow()
     expect(() => assertPluginAdmin({ actor: { id: 'e', role: 'editor', name: 'Eva' } })).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))

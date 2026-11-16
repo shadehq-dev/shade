@@ -119,9 +119,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
 - **A plugin acting as itself** (decision 0008): `pluginActor` and `SYSTEM_ACTOR_ID` in `shade/kernel/actor.ts`
   (`Role` is `TeamRole` plus `plugin`); in `shade/kernel/permissions.ts` the grants of each plugin's actor
   (`setPluginGrants`, `clearPluginGrants`, `pluginGrantsOf`, checked by `can`), what can never be granted
-  (`PLUGIN_FORBIDDEN_ACTIONS`, MCP's forbidden list but `PLUGIN_GRANTABLE_MCP_FORBIDDEN` (`media.upload`,
-  `collections.website-pages.publish`, `collections.website-pages.delete`), `PLUGIN_FORBIDDEN_PREFIXES`, the forms collection
-  included, `isForbiddenToPlugins`), what a use may be (`pluginUseProblem`) and `assertSignedIn` for services any
+  (`CEILINGS.plugin`: classes `admin`, `never-plugin`, `in-person`, `reauth`; `media.upload` and `rebuild.request` are
+  `never-ai` but not `never-plugin`; the forms collection is `never-plugin`; checked with `mayHold`), what a use may be (`pluginUseProblem`) and `assertSignedIn` for services any
   signed-in user may call. The manifest's `uses` (`PluginUse`, `define.ts`) is checked by `validatePlugin`, another
   plugin's collection by the collections feature part's `validateAll` (`features/entries/server/manifest.ts`), and granted
   by `registerCatalog` once every action is registered; the `Scheduler` gives a plugin's schedule its actor, the

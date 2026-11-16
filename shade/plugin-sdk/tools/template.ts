@@ -159,8 +159,11 @@ describe('__NAME__', () => {
   })
 })
 `,
-  'shared/schema.ts': `/** The plugin's permission names; the loader registers them (manifest \`permissions\`). */
-export const ACTIONS = ['__NAME__.read'] as const
+  'shared/schema.ts': `/**
+ * The plugin's permission names, each with its classes: what may never hold it (\`admin\`, \`in-person\`, \`reauth\`,
+ * \`never-plugin\`, \`never-ai\`; none here). The loader registers them (manifest \`permissions\`).
+ */
+export const ACTIONS = { '__NAME__.read': [] } as const
 
 declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {

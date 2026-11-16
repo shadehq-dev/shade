@@ -13,7 +13,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { isAuthRefusal, type AuthRefusal, type TeamAuth } from './auth-loader.ts'
 import { generateToken, hashPassword, hashToken } from './crypto.ts'
 import { assertUnchangedSince, conflict, forbidden, INVALID_INPUT, notFound, parseInput, permissionRefused, unauthorized, validation } from '../../../kernel/errors.ts'
-import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, isForbiddenToAutomation, listActions } from '../../../kernel/permissions.ts'
+import { assertCan, assertInPerson, assertSignedIn, can, customRoleOf, isDataTokenCollection, listActions, mayHold } from '../../../kernel/permissions.ts'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { isEmailConfigured } from '../../email/server/index.ts'
@@ -853,12 +853,12 @@ function automationActionsOf(actor: Actor): string[] {
   // Only a team member who signed in: not the CLI's system actor, a plugin, a service or another token.
   if (actor.role !== 'admin' && actor.role !== 'editor') return []
   if (actor.readOnly || actor.grants || actor.automation) return []
-  return listActions().filter(action => !isForbiddenToAutomation(action) && can(actor, action as Action))
+  return listActions().filter(action => mayHold('token', action) && can(actor, action as Action))
 }
 
 /**
  * The actions the caller may give an automation token they make (decision 0006 point 12): their own, now, without
- * those that stay with people (`isForbiddenToAutomation`). Permission: `tokens.manage`.
+ * those that stay with people (the `in-person` class). Permission: `tokens.manage`.
  */
 export async function listAutomationActions(ctx: ServiceContext): Promise<string[]> {
   assertCan(ctx.actor, 'tokens.manage')

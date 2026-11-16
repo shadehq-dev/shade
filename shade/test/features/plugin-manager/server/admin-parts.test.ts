@@ -32,7 +32,7 @@ function withAdmin(admin: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugi
     name: 'slot-test',
     version: '1.0.0',
     description: 'Test',
-    permissions: { actions: ['slot-test.read'] as never[] },
+    permissions: { actions: { 'slot-test.read': [] } as never },
     admin: admin as PluginAdmin,
     ...extra
   }

@@ -11,7 +11,7 @@ What [AI assistants (MCP)](https://docs.shadehq.dev/guide/ai/assistants) in the 
   - `spec.ts`: `McpToolSpec` (name, description, `action` fixed or computed from input, `readOnly`, `destructive`,
     Zod input, handler) and `defineTool`.
   - `tools.ts`: the core tools, `MCP_TOOLS`, `MCP_ALLOWED_ACTIONS` (derived), `MCP_COLLECTION_VERBS`,
-    `MCP_FORBIDDEN_ACTIONS`; `editDraft` is the shared load-edit-save for page tools.
+    `isMcpForbidden`; `editDraft` is the shared load-edit-save for page tools.
   - `collection-tools.ts`: the generic collection tools and `aiCollection` (the `ai` option check).
   - `server.ts`: `createMcpServer` (refuses forbidden actions and duplicate names at creation; per-call checks;
     `readOnlyHint` from `readOnly`, `destructiveHint` from `destructive`); `http.ts`: `handleMcpHttpRequest`.
@@ -81,7 +81,7 @@ Facts the guide used to give, kept here for developers.
   `get_entry`; `website_add_node` takes `list: slot:<name>` for an instance's slot; `commerce-products` has `ai: {
   read: true, write: true }`. Plugin tools come from the manifest's `mcp.tools` with exposure `safe-for-ai` (never
   `admin-only`).
-- Hard limits are `MCP_FORBIDDEN_ACTIONS`: the server refuses to start if a tool uses one, and collection tools may
+- Hard limits are the AI's ceiling (`CEILINGS.ai`: classes `admin` and `never-ai`): the server refuses to start if a tool uses one, and collection tools may
   only compute `read`, `create` or `update`. The media service refuses focal point or filename changes from an AI user
   with FORBIDDEN; alt text on an image used by published content is CONFLICT ("This image is on the live site…"). The
   AI changes screen is `/ai-changes`; revert is `POST /api/ai-changes/:versionId/revert?collection=…`, allowed with

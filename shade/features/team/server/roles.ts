@@ -6,7 +6,7 @@ import { announce } from '../../../kernel/coordination/follow.ts'
 import { advisoryLock, type Database, type DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { assertCan, entryLimitProblem, fieldRuleProblem, listActions, setCustomRoles, type EntryLimits, type FieldRules } from '../../../kernel/permissions.ts'
-import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
+import { declaredActionsOf, type ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins } from '../../../kernel/plugins/loader.ts'
 import { declaredTeamRoles, teamRoleKey } from '../../../kernel/plugins/team-roles.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -211,7 +211,7 @@ export async function syncPluginRoles(db: Database, plugins: readonly Pick<Shade
     // One container at a time.
     await advisoryLock(tx, 'plugin-roles')
     for (const plugin of plugins) {
-      const own = new Set<string>(plugin.permissions?.actions ?? [])
+      const own = new Set<string>(declaredActionsOf(plugin.permissions))
       const rows = await tx.select().from(customRoles).where(eq(customRoles.plugin, plugin.name)).for('update')
       const keys = new Set<string>()
       for (const [name, role] of declaredTeamRoles(plugin.permissions)) {
