@@ -64,6 +64,10 @@ export function packedProblems(plan: StagePlan, listed: string[], plans: Map<str
 export function tarballPaths(file: string): string[]
 /** The files in a gzipped tarball: path → text. */
 export function tarballEntries(file: string): Map<string, string>
+/** The licence a packed package carries: its `license` field, its LICENSE and whether it has SHADE's NOTICE. */
+export function tarballLicence(packed: Map<string, string>): { field: string | null, file: 'Apache-2.0' | null, notice: boolean }
+/** What is wrong with a packed package's files: a licence other than SHADE's, LICENSE or NOTICE missing, TypeScript source. */
+export function tarballProblems(name: string, packed: Map<string, string>): string[]
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
 export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, adapters?: readonly string[], log?: (message: string) => void, contracts?: boolean }): { name: string, version: string, licence: { field: string | null, file: 'Apache-2.0' | null, notice: boolean }, files: number, paths: string[], copied: string[], through: string[], tarball: string, dependencies: Record<string, string> }[]
 export function releaseOptions(args: readonly string[]): { dryRun: boolean, registry: string, adapters: string[] }

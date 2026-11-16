@@ -821,12 +821,8 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
       if (missing.length) problems.push(`${each.manifest.name}: the tarball leaves out ${missing.join(', ')}`)
       problems.push(...packedProblems(plan, sourcePaths(listed, plan), plans, workspace, version, repo))
       const packed = tarballEntries(join(out, tarball))
-      const packedLicence = {
-        field: JSON.parse(packed.get('package/package.json') ?? '{}').license ?? null,
-        file: packed.has('package/LICENSE') && isApacheLicence(packed.get('package/LICENSE')) ? LICENCE : null,
-        notice: packed.get('package/NOTICE')?.split(/\r?\n/, 1)[0] === NOTICE_TITLE
-      }
-      if (packedLicence.field !== LICENCE || packedLicence.file !== LICENCE || !packedLicence.notice) problems.push(`${each.manifest.name}: packed with license ${packedLicence.field}, LICENSE ${packedLicence.file ?? 'missing or not the Apache License'} and ${packedLicence.notice ? 'NOTICE' : 'no NOTICE of SHADE\'s'}, not ${LICENCE} with both (decision 0020)`)
+      const packedLicence = tarballLicence(packed)
+      problems.push(...tarballProblems(each.manifest.name, packed))
       const through = [...new Set(plan.imports.map(entry => entry.provider))]
       results.push({ name: each.manifest.name, version: plan.packageJson.version, licence: packedLicence, files: listed.length, paths: listed, copied: plan.copied, through, tarball: join(out, tarball), dependencies: published.dependencies, peerDependencies: published.peerDependencies, exports: published.exports, bin: published.bin })
       const line = ownVersionLine(each.manifest) ? ` (its own version line, for SHADE ${plan.packageJson.peerDependencies?.['@shadestack/client']})` : ''
@@ -845,6 +841,28 @@ export function releasePackages({ dryRun = true, registry = NPM_REGISTRY, repo =
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
+}
+
+/** The licence a packed package carries (decision 0020): its `license` field, its LICENSE and whether it has SHADE's NOTICE. */
+export function tarballLicence(packed) {
+  return {
+    field: JSON.parse(packed.get('package/package.json') ?? '{}').license ?? null,
+    file: packed.has('package/LICENSE') && isApacheLicence(packed.get('package/LICENSE')) ? LICENCE : null,
+    notice: packed.get('package/NOTICE')?.split(/\r?\n/, 1)[0] === NOTICE_TITLE
+  }
+}
+
+/**
+ * What is wrong with a packed package's files (`packed`, from `tarballEntries`): a licence other than SHADE's, its
+ * LICENSE or NOTICE missing, and TypeScript source left in it, which Node won't run from node_modules (decision 0020).
+ */
+export function tarballProblems(name, packed) {
+  const problems = []
+  const licence = tarballLicence(packed)
+  if (licence.field !== LICENCE || licence.file !== LICENCE || !licence.notice) problems.push(`${name}: packed with license ${licence.field}, LICENSE ${licence.file ?? 'missing or not the Apache License'} and ${licence.notice ? 'NOTICE' : 'no NOTICE of SHADE\'s'}, not ${LICENCE} with both (decision 0020)`)
+  const sources = [...packed.keys()].map(path => path.replace(/^package\//, '')).filter(isTypeScript)
+  if (sources.length) problems.push(`${name}: packed with TypeScript source (${sources.join(', ')}), not built JavaScript (decision 0020)`)
+  return problems
 }
 
 /** A file as a tag holds it (`git show <ref>:<path>`), or null when the tag or the file is not there. */
