@@ -79,7 +79,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   /** What a plugin's user route gets: its own actor, in a context core made for it. */
   const pluginCtx = (plugin: string) => forPlugin(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, plugin)

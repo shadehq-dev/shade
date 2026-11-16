@@ -81,7 +81,7 @@ describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 p
     via: 'admin',
     vault,
     files: { url: (key: string) => `https://media.example.org/${key}` } as unknown as ServiceContext['files'],
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => ctx()
   const editor = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' })

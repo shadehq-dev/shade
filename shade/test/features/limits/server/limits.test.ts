@@ -44,7 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)('usage limits', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const snapshot = (limit: string, used: number, takenAt = new Date()) => test.db.insert(limitUsage).values({ limit, period: '', used, takenAt })

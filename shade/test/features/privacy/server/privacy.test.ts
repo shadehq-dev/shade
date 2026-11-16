@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   async function seed() {

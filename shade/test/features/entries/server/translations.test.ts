@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   const createPage = (title: string, slug: string) =>

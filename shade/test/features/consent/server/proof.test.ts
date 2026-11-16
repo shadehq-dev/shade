@@ -42,7 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('proof of consent', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   it('logs each distinct configuration once, live until the next one, and none without categories', async () => {

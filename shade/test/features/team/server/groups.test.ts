@@ -30,7 +30,7 @@ describe.skipIf(!TEST_DATABASE_URL)('team groups (decision 0006 point 17)', () =
     },
     get rebuild(): never {
       throw new Error('unused')
-    },
+    }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const member = async (name: string) => (await test.db.insert(tables.teamMembers).values({ email: `${name.toLowerCase()}@example.test`, name, role: 'editor' }).returning())[0]!

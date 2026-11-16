@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   async function published(title: string, slug: string, english?: string, noindex = false) {

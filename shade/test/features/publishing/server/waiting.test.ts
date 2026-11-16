@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('versions waiting to be published', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const later = localParts(new Date(Date.now() + 7 * 24 * 3_600_000), 'Europe/Amsterdam')
 

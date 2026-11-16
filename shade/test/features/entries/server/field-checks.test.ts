@@ -82,7 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('json fields', () => {
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   /** Loads the fixture with its cards collection replaced (in its manifest too), checked by `recording`, and `plugins`. */

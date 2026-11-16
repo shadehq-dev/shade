@@ -114,7 +114,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   beforeAll(async () => {

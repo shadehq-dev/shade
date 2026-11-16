@@ -68,7 +68,7 @@ describe.skipIf(!TEST_DATABASE_URL)('importing entries (decision 0005 point 15)'
     actor,
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const as = (actor: Actor = editor) => context(actor)
   const admin = () => context({ ...editor, role: 'admin' })

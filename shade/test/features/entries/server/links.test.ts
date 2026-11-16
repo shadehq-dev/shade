@@ -36,7 +36,7 @@ describe.skipIf(!TEST_DATABASE_URL)('links to entries', () => {
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   // A json field's value holds a link to an entry wherever it stands: here a tree's component property.

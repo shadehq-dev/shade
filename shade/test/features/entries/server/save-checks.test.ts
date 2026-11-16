@@ -66,7 +66,7 @@ describe.skipIf(!TEST_DATABASE_URL)('save checks', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   it('runs on create, save and restore, with the caller\'s context, and refuses with its issues', async () => {

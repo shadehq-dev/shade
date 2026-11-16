@@ -55,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the rebuild as a subscriber (decision 0051)
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: trigger,
+    rebuild: trigger
   })
   const settle = () => new Promise(resolve => setTimeout(resolve, 100))
 

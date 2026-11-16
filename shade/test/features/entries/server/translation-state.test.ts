@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('out-of-date translations', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
+    rebuild: { request: () => {}, flush: async () => {} }
   })
 
   /** A page with Dutch text and its English title and slug. */
