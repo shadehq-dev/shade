@@ -13,6 +13,8 @@
       "webhookDeliveriesHelp": "Wat elke gebeurtenis naar een webhookadres meestuurde, en hoe het ging.",
       "notifications": "Verstuurde meldingen",
       "notificationsHelp": "Berichten die plugins voor een vast moment plannen (herinneringen aan afspraken), als ze verstuurd, afgeblazen of overgeslagen zijn.",
+      "events": "Gebeurtenissen",
+      "eventsHelp": "Wijzigingen waarover SHADE en plugins hun abonnees vertelden (opgeslagen, gepubliceerd, betaald), met wie ze veroorzaakte.",
       "queueJobs": "Afgeronde achtergrondtaken",
       "queueJobsHelp": "Werk dat SHADE later deed (bezorgingen, e-mails, herinneringen), afgerond of opgegeven, zonder wat het meenam.",
       "formSubmissions": "Formulierinzendingen",

@@ -41,6 +41,8 @@ export const FEATURE_SPECS = {
   'email': ['email', 'email-bounces', 'email-messages'],
   'entries': ['entries', 'lists', 'history', 'unsaved', 'languages', 'search', 'trash', 'presence', 'field-rules', 'entry-limits', 'entry-imports', 'translation-state'],
   'errors': ['errors', 'outside-services'],
+  // The event bus (decision 0051): entries emit its first events.
+  'events': ['entries', 'trash'],
   'files': ['plugins-processes'],
   'forms': ['forms'],
   'health': ['features', 'outside-services', 'plugins', 'data-tasks'],

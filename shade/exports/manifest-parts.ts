@@ -17,6 +17,8 @@ import '../features/data/server/manifest.ts'
 // The email capability (decision 0008): email registers the capability it gives.
 import '../features/email/server/manifest.ts'
 import '../features/entries/server/manifest.ts'
+// The events plugins publish (decision 0051): the manifest part `emits`.
+import '../features/events/server/manifest.ts'
 // Forwarding errors (decision 0019 point 11.5): errors registers the part a trusted plugin forwards them with.
 import '../features/errors/server/manifest.ts'
 // The capabilities of files, realtime updates, notify and webhooks (decision 0010 points 20, 21, 24, 25).

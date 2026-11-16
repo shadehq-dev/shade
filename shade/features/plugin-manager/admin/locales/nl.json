@@ -245,7 +245,7 @@
         "networkStreams": "Houdt verbindingen open met deze internetadressen (WebSocket met wss://, stream met https://)",
         "files": "Bewaart eigen, niet-openbare bestanden",
         "webhooks": "Stuurt deze gebeurtenissen als ondertekende berichten (webhooks) naar de adressen die een beheerder instelt op het scherm Webhooks",
-        "events": "Hoort deze gebeurtenissen van andere plugins, en doet er iets mee",
+        "subscribe": "Hoort deze gebeurtenissen van andere plugins, en doet er iets mee",
         "realtime": "Laat pagina’s die deze antwoorden tonen weten wanneer ze veranderen, zodat ze meteen opnieuw vragen (realtime updates)",
         "realtimeSockets": "Houdt tweerichtingsverbindingen met bezoekers (sockets), die berichten sturen en ontvangen zolang een pagina openstaat",
         "notify": "Stuurt meldingen",

@@ -37,7 +37,7 @@ declare module '../../../kernel/plugins/define' {
     /**
      * What it does when another plugin sends one of its declared webhook events (decision 0010 point 27): `{ '<sender>.<event>':
      * (ctx, event) => … }`, run on the worker after the sender's change commits, as this plugin's own actor, retried
-     * with backoff. Trusted plugins only, with the `events` capability (`capabilities: { events: {} }`); each event a
+     * with backoff. Trusted plugins only, with the `subscribe` capability (`capabilities: { subscribe: {} }`); each event a
      * line of its consent.
      */
     on?: Record<string, PluginEventListener>
@@ -74,7 +74,7 @@ export const eventQueue = defineQueue<{ listener: string, event: PluginEvent }>(
     const entry = listeners.get(event.name)?.find(candidate => candidate.plugin === listener)
     if (!entry || !isPluginOn(listener)) return
     const own = asPlugin(ctx, listener)
-    if (!await requireCapability(own, 'events').then(() => true, () => false)) return
+    if (!await requireCapability(own, 'subscribe').then(() => true, () => false)) return
     await entry.listen(own, event)
   },
   giveUp: async (ctx, { listener, event }, error) => {
@@ -90,20 +90,21 @@ export async function queueEvent(tx: DbOrTx, sender: string, event: string, data
   return heard.length
 }
 
-// The events capability (decision 0010 point 27): what a plugin hears of other plugins' changes; a new event asks again.
+// The subscribe capability (decision 0010 point 27; `events` until 16 November 2026, decision 0051): what a plugin hears
+// of other plugins' changes; a new event asks again.
 registerCapability<Record<string, never>>({
-  name: 'events',
+  name: 'subscribe',
   feature: 'webhooks',
   untrusted: false,
   params: z.strictObject({}),
-  lines: linesWith('events'),
+  lines: linesWith('subscribe'),
   canBeOptional: true,
   available: () => true
 })
 
 registerManifestPart({
   key: 'on',
-  // Each key a full event name of another plugin, each value a function, with the events capability, trusted
+  // Each key a full event name of another plugin, each value a function, with the subscribe capability, trusted
   // plugins' only: an untrusted plugin that listens is refused (decision 0010 point 27: trusted plugins first).
   validate: (plugin: ShadePlugin, problems: string[]) => {
     const on = (plugin as { on?: unknown }).on
@@ -117,12 +118,12 @@ registerManifestPart({
       else if (event.startsWith(`${plugin.name}.`)) problems.push(`on: "${event}" is the plugin's own event; a plugin hears only other plugins'`)
       if (typeof listen !== 'function') problems.push(`on: "${event}" must be a function (ctx, event) => …`)
     }
-    if (Object.keys(on).length && !plugin.capabilities?.events) problems.push('listening to other plugins\' events needs the events capability: capabilities: { events: {} }')
+    if (Object.keys(on).length && !plugin.capabilities?.subscribe) problems.push('listening to other plugins\' events needs the subscribe capability: capabilities: { subscribe: {} }')
   },
   reset: () => listeners.clear(),
   register: (plugin: ShadePlugin) => {
     for (const [event, listen] of Object.entries(plugin.on ?? {})) listeners.set(event, [...listeners.get(event) ?? [], { plugin: plugin.name, listen }])
   },
-  // On the consent screen, under the events capability: each event it hears.
-  capabilityLines: plugin => (plugin.on && Object.keys(plugin.on).length ? { events: Object.keys(plugin.on).map(event => `hears ${event}`) } : {})
+  // On the consent screen, under the subscribe capability: each event it hears.
+  capabilityLines: plugin => (plugin.on && Object.keys(plugin.on).length ? { subscribe: Object.keys(plugin.on).map(event => `hears ${event}`) } : {})
 })

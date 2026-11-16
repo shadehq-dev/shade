@@ -70,8 +70,11 @@
       "DataSource": { "since": "0.1.0", "kind": "type" },
       "DataSourceInfo": { "since": "0.1.0", "kind": "type" },
       "DbOrTx": { "since": "0.1.0", "kind": "type" },
+      "emit": { "since": "0.1.0", "kind": "value", "experimental": true },
       "Entry": { "since": "0.1.0", "kind": "type" },
       "EntryVersion": { "since": "0.1.0", "kind": "type" },
+      "EventPrincipal": { "since": "0.1.0", "kind": "type", "experimental": true },
+      "EventSubject": { "since": "0.1.0", "kind": "type", "experimental": true },
       "FieldDescriptor": { "since": "0.1.0", "kind": "type" },
       "GivenConsent": { "since": "0.1.0", "kind": "value" },
       "HookHandler": { "since": "0.1.0", "kind": "type" },
@@ -98,6 +101,7 @@
       "PluginAdminPage": { "since": "0.1.0", "kind": "type" },
       "PluginCapabilities": { "since": "0.1.0", "kind": "type" },
       "PluginContribution": { "since": "0.1.0", "kind": "type" },
+      "PluginEventDeclaration": { "since": "0.1.0", "kind": "type", "experimental": true },
       "PluginFetchInit": { "since": "0.1.0", "kind": "type" },
       "PluginFormSubmission": { "since": "0.1.0", "kind": "type" },
       "PluginThreadTask": { "since": "0.1.0", "kind": "type" },
@@ -105,6 +109,7 @@
       "ErrorForwardAnswer": { "since": "0.1.0", "kind": "type" },
       "PluginRealtime": { "since": "0.1.0", "kind": "type" },
       "PluginSocket": { "since": "0.1.0", "kind": "type" },
+      "ShadeEvent": { "since": "0.1.0", "kind": "type", "experimental": true },
       "SocketConnection": { "since": "0.1.0", "kind": "type" },
       "SocketMessage": { "since": "0.1.0", "kind": "type" },
       "SocketRequest": { "since": "0.1.0", "kind": "type" },
@@ -484,6 +489,7 @@
       "dataSources": { "since": "0.1.0", "kind": "part" },
       "db": { "since": "0.1.0", "kind": "part" },
       "description": { "since": "0.1.0", "kind": "part" },
+      "emits": { "since": "0.1.0", "kind": "part", "experimental": true },
       "export": { "since": "0.1.0", "kind": "part", "experimental": true },
       "forms": { "since": "0.1.0", "kind": "part", "experimental": true },
       "guards": { "since": "0.1.0", "kind": "part" },
@@ -734,7 +740,8 @@
         "A head part that waits for consent (decision 0049 point 9.3, batch B3b, 15 November 2026): a plugin with consent categories and a site head part names the category that gates it, `consent: { categories, head: '<key>' }`; `shade-plugin build` and the API refuse it without. The site renders that head part inert until the visitor allows the category.",
         "Consent in the manifest (decision 0049 point 9.3, batch B3a, 15 November 2026): a consent category also says why (`purpose`), which outside hosts it loads from (`hosts`, each one of the plugin's site `allowedSources`), which cookies it sets and for how long (`cookies: [{ name, firstParty, duration }]`), the outside party's privacy statement (`privacyUrl`, required with hosts) and whether a choice needs a receipt (`needsProof`). A plugin with site `allowedSources` or a site head part declares categories that cover them, or `consent: { exempt: { reason } }`; `shade-plugin build` and the API refuse it otherwise, and the categories or the exemption become lines of the new `consent` capability entry, declared as `capabilities: { consent: {} }`. The testing entry gains `folderProblems(plugin, dir)`, the check of a plugin's files.",
         "Contract marks (decision 0049 point 9.2, batch B2, 15 November 2026): the manifest part `contractAfter` (`{ <data migration>: <version> }`, experimental) names the plugin's own data migrations that must be done before this version runs. `shade-plugin build` signs it into the package; installing is refused, and the API leaves the package out at start, until they are done at that version or a later one. A first install has nothing to wait for.",
-        "Experimental manifest parts (decision 0009 point 6; batch Q4 of decision 0049, 15 November 2026): `consent`, `dataMigrations` (and its alias `dataTasks`), `processes`, `searchText`, `on`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments` are marked `experimental` in the contract. They work, but may change in a minor version, from 1.0 too: `shade-plugin build` and the API, when it loads a plugin, print a notice naming the plugin and the experimental parts it uses."
+        "Experimental manifest parts (decision 0009 point 6; batch Q4 of decision 0049, 15 November 2026): `consent`, `dataMigrations` (and its alias `dataTasks`), `processes`, `searchText`, `on`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments` are marked `experimental` in the contract. They work, but may change in a minor version, from 1.0 too: `shade-plugin build` and the API, when it loads a plugin, print a notice naming the plugin and the experimental parts it uses.",
+        "One event bus, first part (decision 0051, batch P2b, 16 November 2026; experimental while it is built): a plugin declares the events it publishes in the new manifest part `emits` (`{ 'order.paid': { description, data?, external?, personal? } }`, `PluginEventDeclaration`: a zod schema of its data, checked when it is emitted, and of its public shape for webhooks, or `true` for the data as it is) and emits one with `emit(ctx, 'order.paid', subject, data)` in the transaction of its change, as `<plugin>.order.paid`; outside a transaction, undeclared, over 64 KB or past a chain of 8 events it is refused. Every subscriber gets a `ShadeEvent` (`{ id, name, source, subject, at, causedBy, requestId, data }`, with `EventSubject` and `EventPrincipal`). The `webhooks` capability's `events` map is read as `emits` until 0.1.0, so `sendWebhookEvent` keeps working. The capability `events` (to hear other plugins' events in `on`) is renamed `subscribe`, directly, since 0.1.0 is not released (decision 0009); a declaration that still says `events` is read as `subscribe` until 0.1.0. Delivery to subscribers comes in the next parts."
       ]
     }
   }

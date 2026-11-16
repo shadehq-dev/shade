@@ -16,6 +16,7 @@ import dataTasks from '../features/data-tasks/feature.ts'
 import email from '../features/email/feature.ts'
 import entries from '../features/entries/feature.ts'
 import errors from '../features/errors/feature.ts'
+import events from '../features/events/feature.ts'
 import files from '../features/files/feature.ts'
 import forms from '../features/forms/feature.ts'
 import health from '../features/health/feature.ts'
@@ -58,6 +59,7 @@ registerFeatures({
   email,
   entries,
   errors,
+  events,
   files,
   forms,
   health,

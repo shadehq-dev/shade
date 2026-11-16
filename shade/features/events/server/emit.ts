@@ -1,0 +1,88 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { PgTransaction } from 'drizzle-orm/pg-core'
+import type { Actor } from '../../../kernel/actor.ts'
+import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { forbidden } from '../../../kernel/errors.ts'
+import { currentRequestId } from '../../../kernel/log-context.ts'
+import type { EventPrincipal, EventSubject, ShadeEvent } from '../shared/events.ts'
+import { eventDeclaration } from './catalog.ts'
+import { events } from './events.sql.ts'
+
+/*
+ * Emitting is writing, in the transaction (decision 0051 point 3): `emitEvent` writes the event in the transaction of
+ * the change it is about, so it exists exactly when the change committed, and a change that rolls back leaves none.
+ * Outside a transaction it is refused. The limits (point 8): at most 64 KB of data (larger things go by id), and a chain
+ * of at most 8 events, each emitted by a subscriber of the one before (a loop between plugins stops there).
+ */
+
+/** The most an event's data may be, as JSON (decision 0051 point 8). */
+export const EVENT_DATA_MAX_BYTES = 64 * 1024
+/** The longest chain of events, each emitted while a subscriber handles the one before (decision 0051 point 8). */
+export const EVENT_CHAIN_MAX = 8
+
+/** The event a subscriber is handling, so an event it emits knows its parent. */
+const handling = new AsyncLocalStorage<{ id: string, depth: number }>()
+
+/** Runs `work` (a subscriber) while it handles `event`: what it emits is that event's child. */
+export function runInEvent<T>(event: { id: string, depth: number }, work: () => T): T {
+  return handling.run({ id: event.id, depth: event.depth }, work)
+}
+
+/** Who caused what `actor` does (decision 0050 point 1), or null for nobody signed in. */
+export function principalOf(actor: Actor | null): EventPrincipal | null {
+  if (!actor) return null
+  if (actor.role === 'plugin') return { kind: 'plugin', id: actor.plugin ?? actor.name }
+  if (actor.role === 'program') return { kind: 'program', id: actor.program ?? actor.name }
+  if (actor.role === 'system') return { kind: 'system', id: actor.name }
+  // A token acts as its member, narrowed: read, build, data and automation tokens.
+  const token = actor.readOnly || actor.grants || actor.automation
+  return { kind: token ? 'token' : 'member', id: actor.id }
+}
+
+/**
+ * Writes the event `name` about `subject` with `data`, in the transaction `ctx` is on, and gives it back. Refused (an
+ * error: these are mistakes in the code that emits) outside a transaction, for an event nobody declares, for data that
+ * doesn't fit its declaration or is over 64 KB, and for a chain of more than 8 events. Core's features emit their own
+ * events with it; a plugin emits through `emit`, which names its own.
+ */
+export async function emitEvent(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown): Promise<ShadeEvent> {
+  if (!(ctx.db instanceof PgTransaction)) throw new Error(`The event ${name} is emitted outside a transaction: emit it in the transaction of the change it is about`)
+  const declaration = eventDeclaration(name)
+  if (!declaration) throw new Error(`The event ${name} is not declared`)
+  if (declaration.data) {
+    const checked = declaration.data.safeParse(data)
+    if (!checked.success) throw new Error(`The data of ${name} does not fit its declaration: ${checked.error.message}`)
+  }
+  const json = JSON.stringify(data ?? null)
+  if (Buffer.byteLength(json) > EVENT_DATA_MAX_BYTES) throw new Error(`The data of ${name} is over 64 KB: refer to what is large by its id`)
+  const parent = handling.getStore()
+  const depth = parent ? parent.depth + 1 : 0
+  if (depth >= EVENT_CHAIN_MAX) throw new Error(`The event ${name} would be the ${depth + 1}th in a chain of events, more than ${EVENT_CHAIN_MAX}: do subscribers emit each other's events in a loop?`)
+  const requestId = ctx.requestId ?? currentRequestId() ?? null
+  const causedBy = principalOf(ctx.actor)
+  const [row] = await ctx.db.insert(events).values({
+    name,
+    source: declaration.source,
+    subjectType: subject.type,
+    subjectId: subject.id,
+    causedBy,
+    parentId: parent?.id ?? null,
+    depth,
+    requestId,
+    data: JSON.parse(json) as object
+  }).returning({ id: events.id, at: events.at })
+  return { id: row!.id, name, source: declaration.source, subject: { type: subject.type, id: subject.id }, at: row!.at.toISOString(), causedBy, requestId, data: JSON.parse(json) as unknown }
+}
+
+/**
+ * A plugin emits one of its declared events (the manifest part `emits`) by its name there (`order.paid`, emitted as
+ * `<plugin>.order.paid`), in the transaction of its change. FORBIDDEN outside a plugin's own context; otherwise as
+ * `emitEvent`.
+ */
+export async function emit(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown): Promise<ShadeEvent> {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw forbidden({ key: 'events.errors.pluginsOwn' }, 'emit is for a plugin\'s own events: use the context SHADE gave the plugin\'s code')
+  const full = `${plugin}.${name}`
+  if (eventDeclaration(full)?.source !== plugin) throw new Error(`The ${plugin} plugin does not declare the event ${name} in emits`)
+  return emitEvent(ctx, full, subject, data)
+}

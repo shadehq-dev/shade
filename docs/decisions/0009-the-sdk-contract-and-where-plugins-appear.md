@@ -113,9 +113,10 @@ where plugins add modules.
    change without notice; its removal still needs a deprecation, kept for a minor version rather than until the next
    major (`earliestRemoval(version, true)`). In 0.1 these manifest parts are experimental, because work planned in
    0049 will reshape them or they have no official plugin using them yet: `consent`, `contractAfter`, `dataMigrations` (and its alias
-   `dataTasks`), `processes`, `searchText`, `on`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
+   `dataTasks`), `processes`, `searchText`, `on`, `emits`, `shares`, `requires`, `export`, `sandbox`, `forms` and `payments`.
    One export is too, by the same rule: `previewLinkFor` (a plugin's preview link at a frontend's preview route; C14,
-   16 November 2026), until a second plugin uses it. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   16 November 2026), until a second plugin uses it; and, while the event bus is built ([0051](0051-one-event-bus.md),
+   P2b), `emit` with the types `ShadeEvent`, `EventSubject`, `EventPrincipal` and `PluginEventDeclaration`. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -494,3 +495,5 @@ part from breaking a screen, not a hostile one from doing what the team member m
   manifest parts (point 6; [0049](0049-what-belongs-in-core.md) point 9.2, batch B2).
 - 16 November 2026: the export `previewLinkFor` (core previews, C14) is experimental by point 6's rule, until a second
   plugin uses it (point 6).
+- 16 November 2026: the manifest part `emits` and the export `emit` with its types are experimental while the event bus
+  is built ([0051](0051-one-event-bus.md), P2b part 1; point 6).

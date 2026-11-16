@@ -30,7 +30,7 @@ const points = definePlugin({
   name: 'points',
   version: '1.0.0',
   description: 'Gives points for paid orders',
-  capabilities: { events: {} },
+  capabilities: { subscribe: {} },
   on: {
     'shop.order.paid': async (ctx, event) => {
       if (failing) throw new Error('The points table is locked')
@@ -90,10 +90,10 @@ describe.skipIf(!TEST_DATABASE_URL)('events between plugins (decision 0010 point
   })
 
   it('refuses a listener of its own events, one without the capability, and odd listeners', async () => {
-    const plugin = (on: unknown, capabilities: object | undefined = { events: {} }) => ({ name: 'odd', version: '1.0.0', description: 'Odd listener', capabilities, on }) as never
+    const plugin = (on: unknown, capabilities: object | undefined = { subscribe: {} }) => ({ name: 'odd', version: '1.0.0', description: 'Odd listener', capabilities, on }) as never
     for (const [on, capabilities, problem] of [
       [{ 'odd.thing': async () => {} }, undefined, 'the plugin\'s own event'],
-      [{ 'shop.order.paid': async () => {} }, {}, 'needs the events capability'],
+      [{ 'shop.order.paid': async () => {} }, {}, 'needs the subscribe capability'],
       [{ orderPaid: async () => {} }, undefined, 'not an event\'s full name'],
       [{ 'shop.order.paid': 'points' }, undefined, 'must be a function']
     ] as const) {

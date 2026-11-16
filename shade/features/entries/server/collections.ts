@@ -4,7 +4,7 @@ import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveE
 import type { ListQuery, Paginated, ValidationIssue } from '../../../kernel/common.ts'
 import { and, count, eq, ne, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { pageOf } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -32,7 +32,7 @@ import { populate } from './published.ts'
 import { trash } from './trash.ts'
 import { outdatedIn, outdatedLanguages, trackOutdated } from './translation-state.ts'
 import { assertWithinLimit, copyCreatorGroups, markLimited } from './entry-groups.ts'
-import './events.ts'
+import { emitEntryEvent } from './events.ts'
 import './hooks.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
@@ -417,7 +417,9 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
       summary: `Created ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
       meta: { versionId }
     })
-    return (await readEntry(tx, model, key))!
+    const created = (await readEntry(tx, model, key))!
+    await emitEntryEvent(withDb(ctx, tx), 'saved', model, created, created.meta.latestVersionId)
+    return created
   })
   await announce(ctx, 'entry.saved', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
@@ -506,7 +508,9 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
       }
       changed = true
     }
-    return withOutdated(tx, model, key, (await readEntry(tx, model, key, locale))!, guard)
+    const read = await withOutdated(tx, model, key, (await readEntry(tx, model, key, locale))!, guard)
+    if (changed) await emitEntryEvent(withDb(ctx, tx), 'saved', model, withLanguageMeta(read), read.meta.latestVersionId)
+    return read
   })
   if (changed) await announce(ctx, 'entry.saved', { collection: model.slug, entry: withLanguageMeta(entry) })
   if (changed && hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry: withLanguageMeta(entry) })
@@ -563,7 +567,9 @@ async function saveData(
       summary: `${verb === 'restore' ? 'Restored an earlier version of' : 'Saved'} ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
       meta: { versionId, ...auditMeta }
     })
-    return (await readEntry(tx, model, key))!
+    const saved = (await readEntry(tx, model, key))!
+    await emitEntryEvent(withDb(ctx, tx), 'saved', model, saved, saved.meta.latestVersionId)
+    return saved
   })
   if (changed) {
     await announce(ctx, 'entry.saved', { collection: model.slug, entry })
@@ -677,7 +683,9 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       summary: `Published ${model.config.labels.singular.toLowerCase()} "${title}"${note ? `: ${note}` : ''}`,
       meta: { versionId, ...(note ? { note } : {}) }
     })
-    return (await readEntry(tx, model, key))!
+    const published = (await readEntry(tx, model, key))!
+    await emitEntryEvent(withDb(ctx, tx), 'published', model, published, versionId)
+    return published
   })
   if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), ctx.actor?.id)
   // Publishing and redirects follow (an item page whose slug changed redirects from its old address, decision 0013).
@@ -703,7 +711,8 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
     const row = await lockRow(tx, model, key)
     if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'publish')
-    if (row.publishedVersionId) {
+    const wasLive = (row.publishedVersionId as string | null) ?? null
+    if (wasLive) {
       await tx.update(model.main.table)
         .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: userIdOf(ctx) } as never)
         .where(eq(idColumn(model), key))
@@ -717,6 +726,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
         targetId: String(key),
         summary: `Unpublished ${model.config.labels.singular.toLowerCase()} "${titleOf(model, current.data)}"`
       })
+      await emitEntryEvent(withDb(ctx, tx), 'unpublished', model, current, wasLive)
     }
     return current
   })

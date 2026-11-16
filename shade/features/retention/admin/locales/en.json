@@ -13,6 +13,8 @@
       "webhookDeliveriesHelp": "What each event sent to a webhook address carried, and how it went.",
       "notifications": "Notifications sent",
       "notificationsHelp": "Messages plugins planned for a set time (booking reminders), once sent, called off or skipped.",
+      "events": "Events",
+      "eventsHelp": "Changes SHADE and plugins told their subscribers about (saved, published, paid), with who caused them.",
       "queueJobs": "Finished background jobs",
       "queueJobsHelp": "Work SHADE did later (deliveries, emails, reminders), once done or given up, without what it carried.",
       "formSubmissions": "Form submissions",

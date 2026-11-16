@@ -263,6 +263,11 @@ export { cancelPluginJob, enqueueJob, type PluginJob } from '../features/queue/s
 // manifest part `dataMigrations`, each a `PluginDataMigration` whose `run(ctx, input)` does one batch
 // (`DataMigrationInput`) and answers where it got (`DataMigrationBatch`).
 export type { DataMigration as PluginDataMigration, DataMigrationBatch, DataMigrationInput } from '../kernel/upgrades/data-migrations.ts'
+// One event bus (decision 0051, experimental while it is built): a plugin declares its events in the manifest part `emits`
+// (`PluginEventDeclaration`) and emits one with `emit(ctx, 'order.paid', subject, data)` in its change's transaction.
+export { emit } from '../features/events/server/emit.ts'
+export type { EventPrincipal, EventSubject, ShadeEvent } from '../features/events/shared/events.ts'
+export type { PluginEventDeclaration } from '../features/events/server/manifest.ts'
 // Events between plugins (decision 0010 point 27): what a listener in the manifest part `on` gets.
 export type { PluginEvent, PluginEventListener } from '../features/webhooks/server/events.ts'
 // Outgoing signed webhooks (decision 0010 point 20): `sendWebhookEvent(ctx, 'order.paid', data)`, in the change's transaction.
