@@ -53,10 +53,10 @@ export const FEATURE_SPECS = {
   'payments': ['payments'],
   'plugin-manager': ['plugins', 'plugins-approvals', 'plugins-packages', 'plugins-processes', 'plugins-untrusted', 'slots'],
   'presence': ['presence'],
-  'preview': ['frontends'],
+  'preview': ['frontends', 'previews'],
   'privacy': ['privacy'],
   'providers': ['email', 'payments', 'settings'],
-  'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets'],
+  'publishing': ['releases', 'reviews', 'scheduled-publishing', 'frontends', 'history', 'purge-targets', 'previews'],
   'queue': ['webhooks', 'forms'],
   'realtime': ['user-routes', 'presence'],
   'references': ['media'],
@@ -75,7 +75,7 @@ export const CONTROLLER_FEATURES = {
   'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
   'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
-  'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
+  'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'],
   'programs': ['programs'], 'settings': ['settings'], 'trash': ['trash'], 'untrusted-plugins': ['plugins-untrusted'], 'webhooks': ['webhooks']
 }

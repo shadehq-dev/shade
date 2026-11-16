@@ -1,5 +1,5 @@
-import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, searchPublished, matchPluginRead, notFound, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
-import { Id, PublishedEntryListQuery, SearchQuery } from '@shadestack/core/schema'
+import { dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, searchPublished, matchPluginRead, notFound, readContentPreview, readPluginModel, READ_CONTENT_TYPES } from '@shadestack/core/services'
+import { ContentPreviewQuery, Id, PublishedEntryListQuery, SearchQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env.ts'
 import { param, query } from '../input.ts'
@@ -51,6 +51,12 @@ export const search = async (c: Ctx) => c.json(await searchPublished(c.var.ctx, 
 export const entries = async (c: Ctx) => c.json(await listPublicEntries(c.var.ctx, param(c, 'slug'), query(c, PublishedEntryListQuery)))
 /** One published entry by id or by the collection's slug field (`?locale=en`: translated slugs and text). */
 export const entry = async (c: Ctx) => c.json(await getPublicEntry(c.var.ctx, param(c, 'slug'), param(c, 'idOrSlug'), query(c, Locale)))
+/** What a core preview link shows (`?token=…`, C14): an entry's version or a release, never kept by a cache. */
+export const preview = async (c: Ctx) => {
+  c.header('cache-control', 'no-store')
+  c.header('x-robots-tag', 'noindex, nofollow')
+  return c.json(await readContentPreview(c.var.ctx, query(c, ContentPreviewQuery)))
+}
 
 /**
  * A plugin's read model (decision 0013): the route a plugin that is on registered for this path under its prefix

@@ -544,6 +544,8 @@ watch([headerWidth, buttonsWidth, title], async () => {
             />
             <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :key="`schedule-${refreshes}`" :target="{ type: 'entry', collection: slug, id: entry.id }" />
             <ReleaseAdd v-if="drafts && !isNew && entry && can('releases.manage')" :id="entry.id" :collection="slug" />
+            <!-- Core previews (C14): a collection with a public API, on a frontend with a preview route. -->
+            <PreviewButton v-if="drafts && !isNew && entry && collection?.publicApi && can('content.read')" :target="{ collection: slug, id: entry.id, locale: language }" :save="saveFirst" />
             <UButton
               v-if="drafts && verb('publish')"
               :label="t(`entries.actions.${publishButton.label}`)"

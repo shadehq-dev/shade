@@ -7,6 +7,8 @@ export { forms } from './collections.generated.sql.ts'
 export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections.ts'
 export { column, resolveModel } from './model.ts'
 export { writtenByAi } from './ai-versions.ts'
+// Core previews (C14): a version, a draft too, in the published shape, for publishing's preview read.
+export { previewEntryVersion } from './published.ts'
 export { entryBriefs, type EntryBrief } from './briefs.ts'
 export { recentEntries, type RecentEntry } from './recent.ts'
 export { titleOf } from './title.ts'

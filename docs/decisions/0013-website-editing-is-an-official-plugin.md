@@ -290,6 +290,14 @@ What changed from the old records:
       **`onAddressesMoved`**.
     - **preview tokens per plugin** (`createPreviewToken`, `readPreviewToken`): signed with the API's secret, naming the
       plugin that made them. A token is read back only by that plugin, in code SHADE called as it.
+    - **core's own previews of collection entries and releases** (C14, built in T1, 16 November 2026): a team member
+      makes a link to a frontend's *Preview address* (Settings, Other frontends) for an entry's version or an open
+      release; the token, signed with a key of its own, names the target, the frontend, the language and its maker, and
+      lives 10 minutes, or 1 hour to 7 days as a **share link**, kept (never its token), listed and revocable. The
+      content API's `GET /api/v1/content/preview` shows it in the published shapes, checking every time, as the maker,
+      that they may still read it. Making and revoking are audited; the token travels in the query, which no log keeps.
+      A plugin's own records get a link at the same address with `previewLinkFor` (experimental). The website plugin's
+      pages keep their own preview for now.
     - **a rebuild target** (capability `rebuild`): a plugin's `rebuild` target runs once per burst of rebuild requests,
       after the other frontends' build hooks, as the plugin. What a target asks for itself is dropped, so rebuilds can't
       loop. `requestRebuild` asks for one after a change of the plugin's own and needs `rebuild.request` in the `uses`
@@ -494,3 +502,4 @@ can't be written the plugin is off without them, and the hook's error goes to th
 - 11 November 2026: importing from WordPress accepted, to be built: the package gains a server entry for its redirects
   (point 20; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11).
 - 13 November 2026: statuses and paths checked against the code.
+- 16 November 2026: core previews of collection entries and releases, with share links (point 14; C14, built in T1).

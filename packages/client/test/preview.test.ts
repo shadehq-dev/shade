@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ShadeApiError } from '@shadestack/core/sdk'
 import type { PublishedPage } from '@shadestack/render'
-import { isPreviewPath, previewHeaders, previewPolicyFromEnv, readPreview } from '../src/preview.ts'
+import { isPreviewPath, previewHeaders, previewPolicyFromEnv, readContentPreview, readPreview } from '../src/preview.ts'
 
 const page = { id: 'p1', title: 'About' } as unknown as PublishedPage
 
@@ -34,6 +34,24 @@ describe('a frontend\'s preview route (decision 0017)', () => {
       throw new ShadeApiError(503, 'maintenance', 'UNAVAILABLE')
     })
     await expect(readPreview({ preview }, 'signed')).rejects.toThrow('maintenance')
+  })
+
+  it('reads a core preview (C14) the same way: 400 without a token, the expiry message for 401 and 404, other failures thrown', async () => {
+    const shown = { kind: 'entry' as const, locale: null, entry: { id: 'e1' } as never }
+    const preview = vi.fn(async () => shown)
+    expect(await readContentPreview({ contentPreview: preview }, 'signed')).toEqual({ preview: shown })
+    expect(await readContentPreview({ contentPreview: preview }, ['a'])).toEqual({ status: 400, message: 'Missing preview token' })
+    expect(preview).toHaveBeenCalledTimes(1)
+    for (const status of [401, 404]) {
+      const refused = vi.fn(async () => {
+        throw new ShadeApiError(status, 'no', 'UNAUTHORIZED')
+      })
+      expect(await readContentPreview({ contentPreview: refused }, 'old')).toEqual({ status, message: 'This preview link has expired. Open the preview again from the editor.' })
+    }
+    const away = vi.fn(async () => {
+      throw new ShadeApiError(503, 'maintenance', 'UNAVAILABLE')
+    })
+    await expect(readContentPreview({ contentPreview: away }, 'signed')).rejects.toThrow('maintenance')
   })
 
   it('keeps the draft out of caches and search engines, and its address (with the token) from other sites', () => {

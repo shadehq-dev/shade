@@ -463,6 +463,13 @@
       "when": 1794792565261,
       "tag": "0065_consent_configurations_and_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1794849281487,
+      "tag": "0066_publishing_preview_shares",
+      "breakpoints": true
     }
   ]
 }

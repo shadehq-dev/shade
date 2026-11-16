@@ -44,6 +44,7 @@ DELETE /api/plugins/approvals/:id                                  401       401
 DELETE /api/plugins/catalog/backups/:id                            401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/plugins/packages/:name                                 401       401  403    403    401  401   401  401       401         401 401       401        404
 DELETE /api/plugins/user-probe/notes/:id                           404       404  404    404    404  404   404  404       404         404 404       404        404
+DELETE /api/previews/shares/:id                                    401       401  404    403    401  401   401  401       401         401 401       401        404
 DELETE /api/purge-targets/:id                                      401       401  403    403    401  401   401  401       401         401 401       403        404
 DELETE /api/releases/:id                                           401       401  404    403    401  401   401  401       401         401 401       403        404
 DELETE /api/releases/:id/items/:itemId                             401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -83,6 +84,8 @@ GET /api/collections/:slug/:id/groups                              401       401
 GET /api/collections/:slug/:id/groups#pages                        401       401  403    403    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/:id/presence                            401       401  404    404    401  401   401  401       401         401 401       401        404
 GET /api/collections/:slug/:id/presence#pages                      401       401  404    403    401  401   401  401       401         401 401       401        404
+GET /api/collections/:slug/:id/preview-shares                      401       401  404    404    401  401   401  401       401         401 401       404        404
+GET /api/collections/:slug/:id/preview-shares#pages                401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions                            401       401  404    404    401  401   401  401       401         401 401       404        404
 GET /api/collections/:slug/:id/versions#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/collections/:slug/:id/versions/:versionId                 401       401  404    404    401  401   401  401       401         401 401       404        404
@@ -151,9 +154,11 @@ GET /api/plugins/user-probe/members/ping                           404       404
 GET /api/plugins/user-probe/notes                                  404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/plugins/user-probe/ping                                   404       404  404    404    404  404   404  404       404         404 404       404        404
 GET /api/plugins/user-probe/tasks                                  404       404  404    404    404  404   404  404       404         404 404       404        404
+GET /api/previews/frontends                                        401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/purge-targets                                             401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/releases                                                  401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/releases/:id                                              401       401  404    403    401  401   401  401       401         401 401       403        404
+GET /api/releases/:id/preview-shares                               401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/releases/for                                              401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/releases/for#pages                                        401       401  200    403    401  401   401  401       401         401 401       403        200
 GET /api/dashboard/edited-lately                                   401       401  200    200    401  401   401  401       401         401 401       403        200
@@ -198,6 +203,7 @@ GET /api/v1/content/collections/:slug/:idOrSlug#pages              401       401
 GET /api/v1/content/data/:name                                     401       401  401    401    404  404   401  401       401         401 401       401        401
 GET /api/v1/content/media                                          401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/content/plugin-sites                                   401       401  401    401    200  200   401  401       401         401 401       401        401
+GET /api/v1/content/preview                                        401       401  401    401    401  401   401  401       401         401 401       401        401
 GET /api/v1/content/search                                       401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/content/site                                           401       401  401    401    200  200   401  401       401         401 401       401        401
 GET /api/v1/data/collections/:slug                                 401       401  401    401    401  401   200  200       200         401 401       401        401
@@ -257,6 +263,8 @@ POST /api/collections/:slug                                        401       401
 POST /api/collections/:slug#pages                                  401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/collections/:slug/:id/presence                           401       401  404    404    401  401   401  401       401         401 401       401        404
 POST /api/collections/:slug/:id/presence#pages                     401       401  404    403    401  401   401  401       401         401 401       401        404
+POST /api/collections/:slug/:id/preview                            401       401  404    403    401  401   401  401       401         401 401       401        404
+POST /api/collections/:slug/:id/preview#pages                      401       401  404    403    401  401   401  401       401         401 401       401        404
 POST /api/collections/:slug/:id/publish                            401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/publish#pages                      401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/collections/:slug/:id/unpublish                          401       401  404    403    401  401   401  401       401         401 401       403        404
@@ -322,6 +330,7 @@ POST /api/purge-targets/clear                                      401       401
 POST /api/releases                                                 401       401  201    403    401  401   401  401       401         401 401       403        201
 POST /api/releases/:id/items                                       401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/releases/:id/items#pages                                 401       401  404    403    401  401   401  401       401         401 401       403        404
+POST /api/releases/:id/preview                                     401       401  404    403    401  401   401  401       401         401 401       401        404
 POST /api/releases/:id/publish                                     401       401  404    403    401  401   401  401       401         401 401       403        404
 POST /api/retention/run                                            401       401  403    403    401  401   401  401       401         401 401       403        200
 POST /api/reviews                                                  401       401  404    403    401  401   401  401       401         401 401       404        404

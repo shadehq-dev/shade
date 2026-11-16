@@ -33,9 +33,9 @@ describe('the plugin SDK’s contract (decision 0009)', () => {
     expect(Object.keys(await import('../contract.ts')).sort()).toEqual(values('@shadestack/plugin-sdk/contract'))
   }, 30_000)
 
-  it('marks as experimental exactly the manifest parts decision 0009 point 6 names', () => {
+  it('marks as experimental exactly the manifest parts and the export decision 0009 point 6 names', () => {
     const experimental = Object.entries(SDK_CONTRACT.entries).flatMap(([entry, names]) => Object.entries(names).filter(([, name]) => name.experimental).map(([name]) => `${entry}: ${name}`))
-    expect(experimental.sort()).toEqual(['consent', 'contractAfter', 'dataMigrations', 'dataTasks', 'export', 'forms', 'on', 'payments', 'processes', 'requires', 'sandbox', 'searchText', 'shares'].map(part => `manifest: ${part}`))
+    expect(experimental.sort()).toEqual(['@shadestack/plugin-sdk/server: previewLinkFor', ...['consent', 'contractAfter', 'dataMigrations', 'dataTasks', 'export', 'forms', 'on', 'payments', 'processes', 'requires', 'sandbox', 'searchText', 'shares'].map(part => `manifest: ${part}`)])
   })
 
   it('has a changelog that says what the contract says', () => {

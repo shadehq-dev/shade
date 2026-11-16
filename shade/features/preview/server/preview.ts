@@ -3,15 +3,60 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { pluginOfContext } from '../../../kernel/context.ts'
 import { unauthorized } from '../../../kernel/errors.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
-import type { PreviewTokenClaims, PreviewTokens } from '../../../kernel/ports.ts'
-import { PreviewTokenPayload } from '../shared/index.ts'
+import type { CorePreviewClaims, PreviewTokenClaims, PreviewTokens } from '../../../kernel/ports.ts'
+import { CorePreviewPayload, PreviewTokenPayload } from '../shared/index.ts'
 
 /** Preview links are valid for 10 minutes. */
 export const PREVIEW_TOKEN_TTL_SECONDS = 10 * 60
 
-/** The key preview tokens are signed with: derived from the secret for this purpose only (HKDF, as kernel/vault.ts does). */
-const keyOf = (secret: string) => Buffer.from(hkdfSync('sha256', secret, 'shade', 'shade:preview-tokens', 32))
-const sign = (secret: string, data: string) => createHmac('sha256', keyOf(secret)).update(data).digest('base64url')
+/** A core share link lives at most 7 days (C14); a plain core preview as long as a plugin's, 10 minutes. */
+export const PREVIEW_SHARE_MAX_SECONDS = 7 * 24 * 60 * 60
+
+/**
+ * The keys preview tokens are signed with: derived from the secret for each purpose only (HKDF, as kernel/vault.ts
+ * does). Plugins' tokens and core's own (C14) have a key each, so neither is ever read as the other.
+ */
+const PURPOSES = { plugin: 'shade:preview-tokens', core: 'shade:preview-tokens:core' } as const
+type Purpose = keyof typeof PURPOSES
+const keyOf = (secret: string, purpose: Purpose) => Buffer.from(hkdfSync('sha256', secret, 'shade', PURPOSES[purpose], 32))
+const sign = (secret: string, data: string, purpose: Purpose = 'plugin') => createHmac('sha256', keyOf(secret, purpose)).update(data).digest('base64url')
+
+/** What a payload schema gives: its parsed data, or a failure. */
+interface PayloadSchema<T> { safeParse: (value: unknown) => { success: true, data: T } | { success: false } }
+
+/** The payload of a token signed with `purpose`'s key, checked by `schema`, unexpired; null for anything else. */
+function verifySigned<T extends { exp: number }>(secret: string, token: string, purpose: Purpose, schema: PayloadSchema<T>, now: Date): T | null {
+  try {
+    const [body, signature, extra] = token.split('.')
+    if (!body || !signature || extra !== undefined) return null
+    const expected = Buffer.from(sign(secret, body, purpose))
+    const given = Buffer.from(signature)
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null
+    const parsed = schema.safeParse(JSON.parse(Buffer.from(body, 'base64url').toString('utf8')))
+    if (!parsed.success || parsed.data.exp <= Math.floor(now.getTime() / 1000)) return null
+    return parsed.data
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Signs a core preview token (C14) valid until `expiresAt`, after `now` and at most `PREVIEW_SHARE_MAX_SECONDS` from
+ * it, with core's own key. The same format as a plugin's token.
+ */
+export function signCorePreviewToken(secret: string, claims: CorePreviewClaims, expiresAt: Date, now: Date = new Date()): { token: string, expiresAt: Date } {
+  if (secret.length < 32) throw new Error('The preview secret must be at least 32 characters')
+  const exp = Math.floor(expiresAt.getTime() / 1000)
+  const at = Math.floor(now.getTime() / 1000)
+  if (exp <= at || exp > at + PREVIEW_SHARE_MAX_SECONDS) throw new Error('A preview token lives from now up to 7 days')
+  const body = Buffer.from(JSON.stringify(CorePreviewPayload.parse({ ...claims, exp }))).toString('base64url')
+  return { token: `${body}.${sign(secret, body, 'core')}`, expiresAt: new Date(exp * 1000) }
+}
+
+/** The payload of a valid, unexpired core preview token; null for anything else. Never throws. */
+export function verifyCorePreviewToken(secret: string, token: string, now: Date = new Date()): CorePreviewPayload | null {
+  return verifySigned(secret, token, 'core', CorePreviewPayload, now)
+}
 
 /**
  * Signs a preview token for one version of a plugin's record (decision 0013).
@@ -40,18 +85,7 @@ export function signPreviewToken(
  * comparison), payload fails `PreviewTokenPayload`, or `exp` ≤ now. Never throws.
  */
 export function verifyPreviewToken(secret: string, token: string, now: Date = new Date()): PreviewTokenPayload | null {
-  try {
-    const [body, signature, extra] = token.split('.')
-    if (!body || !signature || extra !== undefined) return null
-    const expected = Buffer.from(sign(secret, body))
-    const given = Buffer.from(signature)
-    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null
-    const parsed = PreviewTokenPayload.safeParse(JSON.parse(Buffer.from(body, 'base64url').toString('utf8')))
-    if (!parsed.success || parsed.data.exp <= Math.floor(now.getTime() / 1000)) return null
-    return parsed.data
-  } catch {
-    return null
-  }
+  return verifySigned(secret, token, 'plugin', PreviewTokenPayload, now)
 }
 
 /**
@@ -67,6 +101,14 @@ export function createPreviewTokens(secret: string, previous: readonly string[] 
     verify: (token, now) => {
       for (const each of secrets) {
         const claims = verifyPreviewToken(each, token, now)
+        if (claims) return claims
+      }
+      return null
+    },
+    signCore: (claims, expiresAt, now) => signCorePreviewToken(secret, claims, expiresAt, now),
+    verifyCore: (token, now = new Date()) => {
+      for (const each of secrets) {
+        const claims = verifyCorePreviewToken(each, token, now)
         if (claims) return claims
       }
       return null

@@ -116,6 +116,8 @@ async function destroy() {
           />
         </template>
         <template #right>
+          <!-- Core previews (C14): the release as it would publish, on a frontend with a preview route. -->
+          <PreviewButton v-if="release && release.status === 'open' && release.items.length && can('content.read')" :target="{ release: release.id }" />
           <template v-if="manage">
             <UButton
               color="neutral"

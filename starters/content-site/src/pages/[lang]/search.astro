@@ -1,0 +1,48 @@
+---
+/**
+ * Search in the articles (`?q=…`) with SHADE's full-text search: word endings, ranking, and the matching words of
+ * each hit marked. Highlights come as text with ranges, never HTML, and are written escaped. `?after=` is the next
+ * page's cursor.
+ */
+import Layout from '../../layouts/Layout.astro'
+import { ARTICLES, articlePath, isLanguage, languages } from '../../lib/content'
+import { highlightParts } from '../../lib/search'
+import { cached, shade } from '../../lib/shade'
+import { wordsIn } from '../../lib/words'
+
+const lang = Astro.params.lang!
+if (!(await isLanguage(lang))) return new Response('Not found', { status: 404 })
+const query = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 200)
+const after = Astro.url.searchParams.get('after') ?? undefined
+const result = query
+  ? await cached(`search:${lang}:${query}:${after ?? ''}`, () => shade.search(query, { locale: lang, collections: [ARTICLES], limit: 20, ...(after ? { cursor: after } : {}) }))
+  : null
+const words = wordsIn(lang)
+const { all } = await languages()
+---
+
+<Layout title={words.search} locale={lang} alternates={Object.fromEntries(all.map(code => [code, `/${code}/search`]))}>
+  <h1>{words.search}</h1>
+  <form role="search" method="get">
+    <input type="search" name="q" value={query} aria-label={words.searchLabel} />
+    <button type="submit">{words.search}</button>
+  </form>
+  {result && result.items.length === 0 && <p>{words.noResults}</p>}
+  {result && result.items.length > 0 && (
+    <ul class="hits">
+      {result.items.map(hit => (
+        <li>
+          <h2><a href={articlePath(lang, hit.slug ?? hit.id)}>{hit.title}</a></h2>
+          {hit.highlights.slice(0, 1).map(highlight => (
+            <p>{highlightParts(highlight).map(part => (part.mark ? <mark>{part.text}</mark> : part.text))}</p>
+          ))}
+        </li>
+      ))}
+    </ul>
+  )}
+  {result?.next && <p><a href={`/${lang}/search?q=${encodeURIComponent(query)}&after=${encodeURIComponent(result.next)}`}>{words.moreResults}</a></p>}
+</Layout>
+
+<style>
+  .hits { list-style: none; padding: 0; }
+</style>

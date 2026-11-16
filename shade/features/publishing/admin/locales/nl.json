@@ -135,7 +135,10 @@
       "webhookAddress": "Gebruik een adres zoals https://www.example.com",
       "built": "Gebouwd {when}",
       "buildFailed": "Build mislukt {when}",
-      "noReport": "De builder heeft nog geen build gemeld"
+      "noReport": "De builder heeft nog geen build gemeld",
+      "previewPath": "Voorbeeldadres",
+      "previewPathHelp": "Optioneel: het pad van de voorbeeldroute, zoals /preview. De knop Voorbeeld en deellinks van voorbeelden van items en releases openen het met ?token=…",
+      "previews": "Voorbeelden op {path}"
     },
     "errors": {
       "alreadyInRelease": "Staat al in de release \"{release}\"",
@@ -169,7 +172,13 @@
       "purgeToken": "Plak het API-token",
       "purgeWebhookHttps": "Een purge-webhook moet met https:// beginnen",
       "purgeFrontend": "Kies de frontend",
-      "purgeTargetNotFound": "Cache niet gevonden"
+      "purgeTargetNotFound": "Cache niet gevonden",
+      "noPreviewFrontend": "Geen frontend heeft een voorbeeldroute: voeg er een toe onder Instellingen, Andere frontends",
+      "choosePreviewFrontend": "Kies een frontend met een voorbeeldroute",
+      "notPreviewable": "Alleen items van een collectie met een publieke API en concepten hebben een voorbeeld",
+      "previewShareNotFound": "Deellink niet gevonden",
+      "previewExpired": "Deze voorbeeldlink is verlopen. Open het voorbeeld opnieuw vanuit de beheeromgeving.",
+      "previewPathExample": "Gebruik een pad zoals /preview"
     },
     "purge": {
       "title": "CDN-caches",
@@ -242,6 +251,32 @@
       },
       "noneSet": "Er zijn geen CDN-caches ingesteld",
       "noneSetHelp": "Er is niets geleegd. Voeg een cache toe onder Instellingen › CDN-caches."
+    },
+    "previews": {
+      "preview": "Voorbeeld",
+      "openOn": "Voorbeeld op {name}",
+      "share": "Een voorbeeldlink delen…",
+      "shareTitle": "Een voorbeeld delen",
+      "shareHelp": "Een link voor iemand buiten het team, zonder aan te melden. Hij toont de laatst opgeslagen versie zoals jij die mag zien, en werkt niet meer als hij verloopt, als je hem intrekt of als jij dit niet meer mag lezen.",
+      "frontend": "Frontend",
+      "lasts": "Werkt",
+      "day": "1 dag",
+      "days": "{count} dagen",
+      "create": "Link maken",
+      "link": "Link",
+      "copy": "Link kopiëren",
+      "copied": "Link gekopieerd",
+      "shares": "Deellinks",
+      "noShares": "Nog geen deellinks.",
+      "sharedBy": "Door {name}, {when}",
+      "expires": "Werkt tot {when}",
+      "revoked": "Ingetrokken",
+      "revoke": "Intrekken",
+      "revokeTitle": "Deze deellink intrekken?",
+      "revokeDescription": "Wie hem heeft, kan het voorbeeld niet meer openen. Dit kan niet ongedaan worden gemaakt.",
+      "revokedDone": "Deellink ingetrokken",
+      "failed": "Het voorbeeld kon niet worden gemaakt",
+      "revokeFailed": "De deellink is niet ingetrokken"
     }
   }
 }

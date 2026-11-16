@@ -120,7 +120,8 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      route for the build hook that takes only `SHADE_REBUILD_TOKEN`, compared in constant time: Next revalidates every
      page (`revalidateRoute`), Nuxt's module clears Nitro's cached pages (`POST /shade-rebuild`). SvelteKit has no
      revalidation of its own: a prerendered SvelteKit site, like any static export, is rebuilt through the host's
-     deploy hook. Nuxt's module registers `<ShadeTree>` and the rendering core's stylesheet. For Astro, one
+     deploy hook. Core's own previews of entries and releases (C14) use the same contract at a frontend's *Preview
+     address* (`readContentPreview`; [0013](0013-website-editing-is-an-official-plugin.md) point 14). Nuxt's module registers `<ShadeTree>` and the rendering core's stylesheet. For Astro, one
      `shade()` integration in `astro.config` takes the site's address (point 5), copies media, builds the search index
      (point 10), adds the Content-Security-Policy (point 6), fetches the plugins' site parts (only their `head`) and
      writes a static host's files; it compiles every `@shadestack` package in SSR (they ship TypeScript), so
@@ -726,3 +727,6 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   user (Dimitri; [0049](0049-what-belongs-in-core.md) point 2).
 - 16 November 2026: `shade:embed`, an outside player or map behind its consent category (point 6's widgets;
   [0018](0018-privacy-and-the-european-market.md) point 6, [0049](0049-what-belongs-in-core.md) batch B3c).
+- 16 November 2026: a frontend's *Preview address* (Settings, Other frontends) for core's previews of entries and
+  releases, on the same `/preview?token=…` contract (`readContentPreview` in `@shadestack/client/preview`; point 3;
+  [0013](0013-website-editing-is-an-official-plugin.md) point 14, C14).

@@ -1,4 +1,5 @@
 import { ShadeApiError } from '@shadestack/core/sdk'
+import type { ContentPreview } from '@shadestack/core/schema'
 import type { PublishedPage } from '@shadestack/render'
 import { policyDirectives, policyText } from './policy.ts'
 import type { SiteReads } from './pages.ts'
@@ -30,6 +31,26 @@ export async function readPreview(client: Pick<SiteReads, 'preview'>, token: unk
   if (typeof token !== 'string' || !token) return { status: 400, message: PREVIEW_MESSAGES.missing }
   try {
     return { page: await client.preview(token) }
+  } catch (error) {
+    if (error instanceof ShadeApiError && (error.status === 401 || error.status === 404)) return { status: error.status, message: PREVIEW_MESSAGES.expired }
+    throw error
+  }
+}
+
+/** What a core preview route reads (C14): the content, or the status and message to answer with. */
+export type ContentPreviewRead = { preview: ContentPreview } | { status: 400 | 401 | 404, message: string }
+
+/**
+ * What a core preview link shows (C14), for a site's own preview route: an entry's draft or a release, in the
+ * published shapes (`client.contentPreview(token)`). The same contract as `readPreview`: 400 without a token, never asking
+ * SHADE; 401 or 404, with the expiry message, for a link SHADE refuses (expired, revoked, its maker may no longer read
+ * it) or whose content is gone. Any other failure is thrown. Answer with `previewHeaders()`: the token is in the
+ * address, which must never be cached, indexed or sent on as a referrer.
+ */
+export async function readContentPreview(client: { contentPreview: (token: string) => Promise<ContentPreview> }, token: unknown): Promise<ContentPreviewRead> {
+  if (typeof token !== 'string' || !token) return { status: 400, message: PREVIEW_MESSAGES.missing }
+  try {
+    return { preview: await client.contentPreview(token) }
   } catch (error) {
     if (error instanceof ShadeApiError && (error.status === 401 || error.status === 404)) return { status: error.status, message: PREVIEW_MESSAGES.expired }
     throw error

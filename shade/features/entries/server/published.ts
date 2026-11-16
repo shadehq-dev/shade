@@ -20,8 +20,9 @@ import { searchCondition } from './search-registry.ts'
 import { loadData, type Data, type Row } from './mapping.ts'
 import { column, resolveModel, type Model, type Side } from './model.ts'
 import { entryLinks } from './outside.ts'
-import { fieldGuardOf, withoutHidden } from './field-rules.ts'
+import { fieldGuardOf, shown, withoutHidden } from './field-rules.ts'
 import { collectReferences, findEntryLinks } from './refs.ts'
+import { readVersionIn } from './versions.ts'
 import { applyTranslation, loadTranslations } from './translations.ts'
 
 /*
@@ -280,4 +281,21 @@ export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug
   const [row] = await readPublished(ctx.db, model, condition, [asc(idColumn(model))], { limit: 1, offset: 0 }, locale)
   if (!row) throw notFound()
   return (await toPublicEntries(ctx, model, [row], locale))[0]!
+}
+
+/**
+ * One version of an entry, a draft too, in the shape of a published entry (C14: core previews): what the content API
+ * would give once it is published. For the preview read only, with the context of the preview's maker, so it shows
+ * nothing they could not read in the admin.
+ * - The collection must have `publicApi` and drafts (NOT_FOUND otherwise); permission: the collection's read action.
+ * - The maker's hidden fields (decision 0006 point 16) and the fields outside `publicApi.fields` are left out.
+ * - `locale` may be a hidden language: a preview shows a language being prepared. Media and page links as published;
+ *   `publishedAt` and `updatedAt` are the version's time. NOT_FOUND unless the version belongs to the entry.
+ */
+export async function previewEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string, locale?: string): Promise<PublishedEntry> {
+  const model = publicModel(ctx, slug)
+  if (!model.versions) throw notFound()
+  const version = shown(fieldGuardOf(ctx, model), await readVersionIn(ctx.db, model, id, versionId, locale))
+  const at = new Date(version.createdAt)
+  return (await toPublicEntries(ctx, model, [{ id: version.entryId, data: version.data, publishedAt: at, updatedAt: at }], locale))[0]!
 }

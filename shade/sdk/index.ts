@@ -1,6 +1,6 @@
 import type { DataResult } from '../features/data/shared/index.ts'
 import type { EntryFilter, PublishedEntry } from '../features/entries/shared/index.ts'
-import type { PublishedMedia, PublishedSiteData } from '../features/publishing/shared/index.ts'
+import type { ContentPreview, PublishedMedia, PublishedSiteData } from '../features/publishing/shared/index.ts'
 import type { SearchResult } from '../features/search/shared/index.ts'
 import type { ApiErrorBody, ApiErrorCode, Paginated, ValidationIssue } from '../kernel/common.ts'
 
@@ -75,6 +75,12 @@ export interface ShadeClient {
    */
   search(query: string, options?: SearchOptions): Promise<SearchResult>
   /**
+   * What a core preview link shows (C14): the `token` of the link a team member opened (`<preview route>?token=…`),
+   * read with the site's read token. An entry's version, a draft too, or a release's entries, in the published shapes.
+   * Throws ShadeApiError 401 for a link that expired or was revoked, 404 when what it shows is gone.
+   */
+  contentPreview(token: string): Promise<ContentPreview>
+  /**
    * A plugin's read model at `path` under `/api/v1/content` (`/<plugin>/…`, decision 0013), as the plugin gives it:
    * core knows no plugin's shapes, so the caller names the answer's type (`@shadestack/client/render`'s site client
    * reads the website plugin's pages this way). Throws ShadeApiError for an error answer.
@@ -147,6 +153,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     site: locale => get<PublishedSiteData>('/site', locale ? { locale } : {}),
     media: (ids, locale) => ids.length ? get<PublishedMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     data: (source, parameters = {}, locale, page) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}), ...(page ? { page } : {}) }),
+    contentPreview: token => get<ContentPreview>('/preview', { token }),
     search: (query, options = {}) => get<SearchResult>('/search', {
       q: query,
       ...(options.locale ? { lang: options.locale } : {}),

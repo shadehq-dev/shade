@@ -1,0 +1,42 @@
+---
+/** The articles in a language, newest first, ten to a page (`?page=2`). 404 for a language the site doesn't show. */
+import Layout from '../../layouts/Layout.astro'
+import { articlePath, articlesPage, dateIn, isLanguage, languages, siteIn } from '../../lib/content'
+import { wordsIn } from '../../lib/words'
+
+const lang = Astro.params.lang!
+if (!(await isLanguage(lang))) return new Response('Not found', { status: 404 })
+const page = Math.max(1, Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10) || 1)
+const [list, site, { all }] = await Promise.all([articlesPage(lang, page), siteIn(lang), languages()])
+const words = wordsIn(lang)
+const pages = Math.max(1, Math.ceil(list.total / list.perPage))
+const pageLink = (number: number) => (number === 1 ? `/${lang}/` : `/${lang}/?page=${number}`)
+---
+
+<Layout title={site.settings.siteName} locale={lang} alternates={Object.fromEntries(all.map(code => [code, `/${code}/`]))}>
+  <h1>{words.articles}</h1>
+  {list.items.length === 0 ? <p>{words.nothingYet}</p> : (
+    <ul class="articles">
+      {list.items.map(entry => (
+        <li>
+          <h2><a href={articlePath(lang, entry.data.slug)}>{entry.data.title}</a></h2>
+          {entry.data.date && <p class="date"><time datetime={entry.data.date}>{dateIn(lang, entry.data.date)}</time></p>}
+          {entry.data.excerpt && <p>{entry.data.excerpt}</p>}
+        </li>
+      ))}
+    </ul>
+  )}
+  {pages > 1 && (
+    <nav class="pages">
+      {page > 1 && <a href={pageLink(page - 1)} rel="prev">{words.newer}</a>}
+      {page < pages && <a href={pageLink(page + 1)} rel="next">{words.older}</a>}
+    </nav>
+  )}
+</Layout>
+
+<style>
+  .articles { list-style: none; padding: 0; }
+  .articles li { margin-bottom: 2rem; }
+  .date { color: #666; margin: 0; }
+  .pages { display: flex; justify-content: space-between; }
+</style>
