@@ -50,13 +50,9 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
     `DELETE /api/webhooks/:id`
   - `GET /api/webhooks/:id/deliveries?page=`, `POST /api/webhooks/:id/deliveries/:delivery/resend`
 - The plugin SDK's server entry exports `sendWebhookEvent`, and the types `PluginEvent` and `PluginEventListener`.
-- Events between plugins (decision 0010 point 27), `shade/features/webhooks/server/events.ts`: the manifest part `on`
-  (`{ '<sender>.<event>': (ctx, event) => … }`; never the plugin's own events; trusted plugins only), the `subscribe`
-  capability (a line `hears <event>` per event, may be optional) and the queue `events.deliver` (`EVENT_RETRIES` 5
-  after the first, `EVENT_BACKOFF_MS` a minute, 30 seconds a try). `sendWebhookEvent` writes one job per listener
-  (`queueEvent`) with the deliveries, in the same transaction, and wakes the worker once it commits if there is any.
-  A listener runs as itself (`asPlugin`) with `{ name, plugin, data, at }`; off, without the capability or gone, it
-  hears nothing; past its tries it is in the error log (`plugin:<listener>`, scope `events`).
+- Events between plugins (decision 0010 point 27): `sendWebhookEvent` also emits the event on the bus
+  (`emitEvent`, decision 0051; its subject `{ type: <plugin>, id: <event> }` until `emit` replaces it), in the same
+  transaction, so the plugins that hear it in `on` (`features/events/server/plugin-subscriptions.ts`) get it.
 
 ## The switch
 

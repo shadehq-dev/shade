@@ -38,6 +38,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
   let root: string
   let rebuilds: string[]
   let hooks: string[]
+  /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
+  const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
     resetEntryProbe()
@@ -90,7 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
     await deleteEntry(admin(), PAGES, page.id)
     expect(rebuilds).toEqual(['delete page "Over ons!"'])
     expect(deleted).toEqual([page.id])
-    expect(hooks).toContain('onEntryDelete')
+    expect(await eventNames()).toContain('entries.entry.deleted')
     await expectCode(getEntry(admin(), PAGES, page.id), 'NOT_FOUND')
     await expectCode(listEntryVersions(admin(), PAGES, page.id, {}), 'NOT_FOUND')
     await expectCode(saveEntry(admin(), PAGES, page.id, { data: page.data, baseVersionId: null }), 'NOT_FOUND')
@@ -104,11 +106,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
       items: [{ type: 'entry', collection: PAGES, collectionLabel: 'Page', id: page.id, title: 'Over ons!', deletedBy: null }]
     })
 
-    hooks.length = 0
+    const before = (await eventNames()).length
     const restored = await restoreEntry(admin(), PAGES, page.id)
     expect(restored.meta).toMatchObject({ status: 'draft', publishedVersionId: null, latestVersionId: (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId })
     expect(restored.data.title).toBe('Over ons!')
-    expect(hooks).toEqual(['onEntrySave'])
+    expect((await eventNames()).slice(before)).toEqual(['entries.entry.saved'])
     expect((await listEntryVersions(admin(), PAGES, page.id, {})).total).toBe(versions)
     expect((await listTrash(admin(), {})).total).toBe(0)
     await expectCode(restoreEntry(admin(), PAGES, page.id), 'NOT_FOUND')

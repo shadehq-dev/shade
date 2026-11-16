@@ -193,6 +193,15 @@ export function isUntrustedPlugin(name: string): boolean {
  * its parts included (`untrustedPartProblems`: what its capabilities allow). A name a plugin loaded at start has, or
  * one that fails `validatePlugin`, is refused (Error) and nothing changes.
  */
+/** What follows the untrusted plugins whenever they are set (the event bus subscribes their hooks), at import. */
+const untrustedFollowers: ((plugins: readonly ShadePlugin[]) => void)[] = []
+
+/** Calls `follow` with the untrusted plugins each time they are set (`setUntrustedPlugins`), and with today's at once. */
+export function onUntrustedPlugins(follow: (plugins: readonly ShadePlugin[]) => void): void {
+  untrustedFollowers.push(follow)
+  follow(untrusted)
+}
+
 export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => log.error(`${pluginName} hook ${hook} failed`, { error })): void {
   for (const plugin of plugins) {
     if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Untrusted plugin "${plugin.name}" has the name of a trusted plugin`)
@@ -211,6 +220,7 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
   for (const plugin of plugins) setPluginGrants(plugin.name, untrustedUses(plugin))
   setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
   untrustedHooks = createHookRunner(plugins, onHookError)
+  for (const follow of untrustedFollowers) follow(plugins)
 }
 
 export interface LoadPluginsOptions {

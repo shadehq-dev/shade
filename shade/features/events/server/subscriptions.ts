@@ -3,7 +3,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { isFeatureOn } from '../../../kernel/features.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
-import { defineQueue, type QueueDefinition } from '../../queue/server/index.ts'
+import { defineQueue, unregisterQueue, type QueueDefinition } from '../../queue/server/index.ts'
 import type { ShadeEvent } from '../shared/events.ts'
 import { eventInView } from './catalog.ts'
 import { runInEvent } from './chain.ts'
@@ -28,13 +28,20 @@ export type DurableHandler = (ctx: ServiceContext, event: ShadeEvent) => Promise
 export type ImmediateHandler = (ctx: Omit<ServiceContext, 'db'>, event: ShadeEvent) => void | Promise<void>
 
 export type SubscribeOptions
-  = | { delivery?: 'durable', feature?: string }
-    | { delivery: 'immediate', feature?: string, repair: string }
+  = | { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber }
+    | { delivery: 'immediate', feature?: string, repair: string, plugin?: PluginSubscriber }
+
+/** A plugin's subscription (`plugin-subscriptions.ts`): which plugin, and which load registered it. */
+export interface PluginSubscriber {
+  name: string
+  /** The catalog of trusted plugins, or the untrusted plugins: each forgets its own when it loads again. */
+  from: 'catalog' | 'untrusted'
+}
 
 /** One subscription: the event it hears, its key, how it is delivered and its handler. */
 export type Subscription
-  = | { name: string, key: string, delivery: 'durable', feature?: string, queue: QueueDefinition<DeliveryJob>, handle: DurableHandler }
-    | { name: string, key: string, delivery: 'immediate', feature?: string, repair: string, handle: ImmediateHandler }
+  = | { name: string, key: string, delivery: 'durable', feature?: string, plugin?: PluginSubscriber, queue: QueueDefinition<DeliveryJob>, handle: DurableHandler }
+    | { name: string, key: string, delivery: 'immediate', feature?: string, plugin?: PluginSubscriber, repair: string, handle: ImmediateHandler }
 
 /** What a delivery's job carries: the event's id. The event itself is read when it runs. */
 export interface DeliveryJob {
@@ -49,8 +56,8 @@ const subscriptions = createRegistry<Subscription>('subscription', 'refuse')
 /** The durable subscribers' queues by key: one queue per key, which may hear several events. */
 const queues = new Map<string, QueueDefinition<DeliveryJob>>()
 
-/** The queue of the subscriber `key`. */
-export const deliveryQueue = (key: string): string => `events:${key}`
+/** The queue of the subscriber `key`: a plugin's key is its queue already (`plugin:<plugin>:on:<event>`). */
+export const deliveryQueue = (key: string): string => (key.startsWith('plugin:') ? key : `events:${key}`)
 
 /** The event stored as `id`, or null once it is purged. */
 export async function readEvent(db: DbOrTx, id: string): Promise<(ShadeEvent & { depth: number }) | null> {
@@ -59,12 +66,14 @@ export async function readEvent(db: DbOrTx, id: string): Promise<(ShadeEvent & {
   return { id: row.id, name: row.name, source: row.source, subject: { type: row.subjectType, id: row.subjectId }, at: row.at.toISOString(), causedBy: row.causedBy, requestId: row.requestId, data: row.data, depth: row.depth }
 }
 
-function queueOf(key: string, feature: string | undefined): QueueDefinition<DeliveryJob> {
+function queueOf(key: string, feature: string | undefined, plugin: string | undefined): QueueDefinition<DeliveryJob> {
   const known = queues.get(key)
   if (known) return known
   const queue = defineQueue<DeliveryJob>({
     name: deliveryQueue(key),
     ...(feature ? { feature } : {}),
+    // A plugin's deliveries wait while it is off (decision 0051 point 5), as its jobs do.
+    ...(plugin ? { plugin } : {}),
     concurrency: 2,
     retries: DELIVERY_RETRIES,
     backoffMs: DELIVERY_BACKOFF_MS,
@@ -92,21 +101,35 @@ function queueOf(key: string, feature: string | undefined): QueueDefinition<Deli
  * Subscribes `handle` to the event `name` under `key` (at import, by the feature that cares). A key subscribes once
  * per event; the same key may hear several events (one queue). An immediate subscription names its `repair`.
  */
-export function subscribe(name: string, key: string, handle: DurableHandler, options?: { delivery?: 'durable', feature?: string }): void
-export function subscribe(name: string, key: string, handle: ImmediateHandler, options: { delivery: 'immediate', feature?: string, repair: string }): void
+export function subscribe(name: string, key: string, handle: DurableHandler, options?: { delivery?: 'durable', feature?: string, plugin?: PluginSubscriber }): void
+export function subscribe(name: string, key: string, handle: ImmediateHandler, options: { delivery: 'immediate', feature?: string, repair: string, plugin?: PluginSubscriber }): void
 export function subscribe(name: string, key: string, handle: DurableHandler | ImmediateHandler, options: SubscribeOptions = {}): void {
-  const feature = options.feature
+  const { feature, plugin } = options
+  const extra = { ...(feature ? { feature } : {}), ...(plugin ? { plugin } : {}) }
   if (options.delivery === 'immediate') {
     if (!options.repair?.trim()) throw new Error(`The immediate subscription ${key} to ${name} must name its repair: what puts it right when it is lost`)
-    subscriptions.register(`${name}#${key}`, { name, key, delivery: 'immediate', repair: options.repair, handle: handle as ImmediateHandler, ...(feature ? { feature } : {}) })
+    subscriptions.register(`${name}#${key}`, { name, key, delivery: 'immediate', repair: options.repair, handle: handle as ImmediateHandler, ...extra })
     return
   }
-  subscriptions.register(`${name}#${key}`, { name, key, delivery: 'durable', queue: queueOf(key, feature), handle: handle as DurableHandler, ...(feature ? { feature } : {}) })
+  subscriptions.register(`${name}#${key}`, { name, key, delivery: 'durable', queue: queueOf(key, feature, plugin?.name), handle: handle as DurableHandler, ...extra })
 }
 
 /** Takes back the subscription of `key` to `name` (a test's own); its queue stays for the deliveries already written. */
 export function unsubscribe(name: string, key: string): void {
   subscriptions.unregister(`${name}#${key}`)
+}
+
+/**
+ * Forgets the plugins' subscriptions one load registered (the catalog, or the untrusted plugins), with their queues, so
+ * a plugin that is gone is heard no more and the next load registers again. Deliveries already written for a plugin
+ * still installed wait for its queue to come back; an uninstalled plugin's go with its jobs.
+ */
+export function forgetPluginSubscriptions(from: PluginSubscriber['from']): void {
+  for (const [id, subscription] of subscriptions.entries()) {
+    if (subscription.plugin?.from !== from) continue
+    subscriptions.unregister(id)
+    if (subscription.delivery === 'durable' && queues.delete(subscription.key)) unregisterQueue(subscription.queue.name)
+  }
 }
 
 /** The subscribers of `name`, in the order they subscribed. */

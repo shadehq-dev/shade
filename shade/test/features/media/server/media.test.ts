@@ -38,6 +38,8 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
   let root: string
   let rebuilds: string[]
   let hooks: string[]
+  /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
+  const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   /** The media item a plugin says it uses beyond its collections (the `mediaUsers` feature part): a theme's web font. */
   let fontInUse: string | null = null
@@ -96,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
 
     const stored = await context().files.get(media.storageKey)
     expect(Buffer.from(stored!).includes('GPS 52.37N')).toBe(false)
-    expect(hooks).toEqual(['onMediaUpload'])
+    expect(await eventNames()).toEqual(['media.file.uploaded'])
     expect(await getMedia(admin(), media.id)).toEqual(media)
   })
 

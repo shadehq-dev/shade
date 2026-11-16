@@ -12,6 +12,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../test/testing/fixtures/plugins/entry-probe/testing.ts'
 import * as tables from '../../exports/tables.ts'
 import { resolveDataSource } from '../../features/data/server/sources.ts'
+import { runQueuedJobs } from '../../features/queue/server/index.ts'
 import {
   actAsPlugin,
   createEntry,
@@ -240,6 +241,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   it('runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log', async () => {
     heard.clear()
     await createEntry(context(pluginActor(writer.name), writer.name, true), POSTS, { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
+    // The hooks hear it on the worker (decision 0051), each as its own plugin.
+    await runQueuedJobs(context(pluginActor(writer.name), writer.name, true))
     // The writer may add posts; the mute plugin's hook may not, though the writer caused it.
     expect(heard.get('sdk-mute')).toEqual({ actor: 'plugin:sdk-mute', created: 'FORBIDDEN' })
     expect(heard.get('sdk-echo')).toEqual({ actor: 'plugin:sdk-echo', created: 'created' })

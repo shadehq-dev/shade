@@ -7,7 +7,7 @@ import type { ServiceContext } from '../../../kernel/context.ts'
 import { clearContentTags, entryTags } from '../../cache/server/index.ts'
 import { defineEvent, emitEvent, subscribe, type ShadeEvent } from '../../events/server/index.ts'
 import type { Entry } from '../shared/entries.ts'
-import { idColumn, inLanguage, keyOf, readEntries } from './entry-rows.ts'
+import { idColumn, inLanguage, keyOf, readEntries, withLanguageMeta } from './entry-rows.ts'
 import type { Row } from './mapping.ts'
 import { resolveModel, type Model } from './model.ts'
 import { titleOf } from './title.ts'
@@ -57,7 +57,7 @@ async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<{ coll
     entry = { ...entry, data: version.data }
     translations = version.translations
   }
-  return { collection, entry: locale ? inLanguage(model, entry, locale, translations) : entry }
+  return { collection, entry: locale ? withLanguageMeta(inLanguage(model, entry, locale, translations)) : entry }
 }
 
 const common = { source: 'entries', data: EntryEventData, full: fullEntry, external: EntryEventExternal }

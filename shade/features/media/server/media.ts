@@ -5,7 +5,8 @@ import { ALLOWED_IMAGE_MIME, CropMediaInput, MAX_SVG_BYTES, SVG_MIME, type SvgRe
 import type { Paginated } from '../../../kernel/common.ts'
 import { and, asc, count, desc, eq, ilike, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { defineEvent, emitEvent } from '../../events/server/index.ts'
 import { conflict, forbidden, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { createVariants, cropImage, isAnimated, readImageInfo, stripMetadata, type ImageInfo } from './images.ts'
 import { checkSvg, looksLikeXml, type SvgCheck } from './svg.ts'
@@ -56,6 +57,19 @@ const EXTENSION: Record<string, string> = {
 const VARIANT_EXTENSION: Record<VariantFormat, string> = { avif: 'avif', webp: 'webp', jpeg: 'jpg', png: 'png' }
 
 type Translations = Media['translations']
+
+// A file was uploaded to the media library (decision 0051): its name and type; the full view reads the item.
+defineEvent({
+  name: 'media.file.uploaded',
+  source: 'media',
+  description: 'A file was uploaded to the media library',
+  data: z.strictObject({ filename: z.string(), mime: z.string() }),
+  full: async (ctx, event) => {
+    const [row] = await ctx.db.select().from(mediaTable).where(eq(mediaTable.id, event.subject.id))
+    return { ...(event.data as object), media: row ? toMedia(ctx.files, row) : null }
+  },
+  external: z.object({ filename: z.string(), mime: z.string() })
+})
 
 function toMedia(storage: FilesDriver, row: MediaRow, translations: Translations = {}): Media {
   return {
@@ -265,7 +279,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   await ctx.files.put(storageKey, file.data, { contentType: mime })
   let row: MediaRow
   try {
-    row = await ctx.db.transaction(async (tx) => {
+    row = await inTransaction(ctx, async ({ db: tx }) => {
       // The instance's limits (decision 0002 point 17): its storage, and the database for what the team adds.
       await assertRoom(tx, 'storage', file.data.byteLength)
       await assertTeamRoom(tx, ctx.actor)
@@ -273,6 +287,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
         id, filename, storageKey, mime, size: file.data.byteLength, width: size.width, height: size.height, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
       await recordAudit(tx, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength, ...(mime === SVG_MIME ? size : {}) } })
+      await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime })
       return inserted!
     })
   } catch (error) {
@@ -281,7 +296,6 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   }
   const media = toMedia(ctx.files, row)
   await clearContentTags(ctx, ['media'])
-  await ctx.hooks.run(ctx, 'onMediaUpload', { media })
   return media
 }
 
@@ -356,7 +370,7 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
       await storage.put(variant.storageKey, generated[index]!.data, { contentType: `image/${variant.format}` })
       stored.push(variant.storageKey)
     }
-    row = await ctx.db.transaction(async (tx) => {
+    row = await inTransaction(ctx, async ({ db: tx }) => {
       // The instance's limits (decision 0002 point 17): the original and every variant, and the database for what the team adds.
       await assertRoom(tx, 'storage', data.byteLength + variants.reduce((total, variant) => total + variant.size, 0))
       await assertTeamRoom(tx, ctx.actor)
@@ -381,6 +395,7 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
         summary: `Uploaded "${filename}"`,
         meta: { mime: info.mime, size: data.byteLength, width: info.width, height: info.height }
       })
+      await emitEvent(withDb(ctx, tx), 'media.file.uploaded', { type: 'media', id }, { filename, mime: info.mime })
       return inserted!
     })
   } catch (error) {
@@ -390,7 +405,6 @@ async function storeUpload(ctx: ServiceContext, file: UploadedFile, kept?: KeptM
 
   const media = toMedia(storage, row)
   await clearContentTags(ctx, ['media'])
-  await ctx.hooks.run(ctx, 'onMediaUpload', { media })
   return media
 }
 

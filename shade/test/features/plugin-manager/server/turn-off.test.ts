@@ -16,6 +16,7 @@ import { refreshPluginSwitch, updatePluginSettings } from '../../../../features/
 import { setPluginEnabled, turnOffPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 
 /*
  * The plugin switch as a hook (decision 0013: plugin-manager → redirects became `onPluginSwitch`): the plugins
@@ -69,18 +70,34 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
     rebuild: { request: () => {}, flush: async () => {} },
     hooks
   })
+  /** The plugins' deliveries, as the worker runs them. */
+  const deliver = async () => void await runQueuedJobs(admin())
 
-  it('tells the plugins that are on after the switch, with the item pages\' redirect when switched off', async () => {
+  it('tells the plugins about the switch, with the item pages\' redirect when switched off', async () => {
     await setPluginEnabled(admin(), 'listener', { enabled: true })
+    await deliver()
     heard.length = 0
     await setPluginEnabled(admin(), 'shop', { enabled: true })
+    await deliver()
     const on = { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] }
-    expect(heard).toEqual([{ by: 'shop', payload: on }, { by: 'listener', payload: on }])
+    // The shop was off when the listener was switched on: it hears that now, once it is on.
+    expect(heard).toHaveLength(3)
+    expect(heard).toEqual(expect.arrayContaining([
+      { by: 'shop', payload: { plugin: 'listener', enabled: true, redirectItemsTo: null, itemPaths: [] } },
+      { by: 'shop', payload: on },
+      { by: 'listener', payload: on }
+    ]))
 
     heard.length = 0
     await turnOffPlugin(admin(), 'shop', { redirectItemsTo: '/winkel' })
+    await deliver()
     // No item pages without a plugin that gives them addresses; the target still goes along.
     expect(heard).toEqual([{ by: 'listener', payload: { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: [] } }])
+    // On again, the shop hears its own switching on, never its switch-off.
+    heard.length = 0
+    await setPluginEnabled(admin(), 'shop', { enabled: true })
+    await deliver()
+    expect(heard.filter(entry => entry.by === 'shop')).toEqual([{ by: 'shop', payload: on }])
   })
 
   it('tells the other admins in the wording an admin edited, in the language of each, else the default (decision 0010 point 30)', async () => {
@@ -123,11 +140,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
   it('tells the plugins that are on which settings of a plugin changed, after the save, and nothing for a save that changes none', async () => {
     await setPluginEnabled(admin(), 'shop', { enabled: true })
     await setPluginEnabled(admin(), 'listener', { enabled: true })
+    await deliver()
     settingsHeard.length = 0
     await updatePluginSettings(admin(), 'shop', { values: { hours: 2 } })
+    await deliver()
     expect(settingsHeard).toEqual([{ by: 'shop', payload: { plugin: 'shop', changed: ['hours'] } }, { by: 'listener', payload: { plugin: 'shop', changed: ['hours'] } }])
     settingsHeard.length = 0
     await updatePluginSettings(admin(), 'shop', { values: { hours: 2 } })
+    await deliver()
     expect(settingsHeard).toEqual([])
   })
 })

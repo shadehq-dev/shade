@@ -36,7 +36,7 @@ export const PARTS: Record<string, Part> = {
   'providers': { layer: 'foundation', uses: ['audit', 'team'], role: 'the provider registry: which providers (email, payments, user accounts) are set up and which plugins need them, and their settings and secrets' },
   'team': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'errors', 'limits'], role: 'the team: team members, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'providers', 'privacy', 'queue', 'retention', 'limits'], role: 'sending email and its log' },
-  'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'references', 'limits'], role: 'the media library' },
+  'media': { layer: 'foundation', uses: ['audit', 'cache', 'settings', 'team', 'references', 'limits', 'events'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings'], role: 'the registry of what is deleted after a period' },
   // Who uses what, answered by the parts that know (decision 0004): uses nothing but the kernel.
@@ -55,7 +55,7 @@ export const PARTS: Record<string, Part> = {
   // One event bus (decision 0051): the catalog of events, each written in its change's transaction.
   'events': { layer: 'foundation', uses: ['audit', 'limits', 'queue', 'retention'], role: 'the event bus: the catalog of events, emitting one in the transaction of its change, subscriptions and their delivery' },
   // Outgoing signed webhooks (decision 0010 point 20): addresses, events from plugins, the delivery log, on the queue.
-  'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
+  'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'events', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Core features' health and fault boundary (decision 0004 point 20.6) and the outside services SHADE stopped calling (decision 0019 point 13.10); the plugins' health shares its measures.
   'health': { layer: 'foundation', uses: ['audit', 'errors', 'queue', 'settings'], role: 'health: the health round of each core feature, pausing a failing optional feature, and the outside services SHADE stopped calling for a while' },
   // Realtime (decision 0049 point 9.1, was `live`): updates (decision 0010 point 24, a plugin tells the pages that keep a route's answer that it changed) and sockets (decision 0011 point 21).

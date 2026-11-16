@@ -55,6 +55,8 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   let test: TestDatabase
   let rebuilds: string[]
   let hooks: string[]
+  /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
+  const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   afterAll(() => {
     resetEntryProbe()
@@ -109,9 +111,9 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
       const page = await createPage('Over', 'over')
       const published = await publishEntry(admin(), PAGES, page.id, {})
       expect(published.meta.status).toBe('published')
-      // The subscribers after the failing one still ran, and so did the plugins' hooks.
+      // The subscribers after the failing one still ran, and the plugins' hooks hear the event it wrote.
       expect(heard).toEqual(['published'])
-      expect(hooks).toContain('onEntryPublish')
+      expect(await eventNames()).toContain('entries.entry.published')
     } finally {
       unsubscribe('entries.entry.published', 'test.fails')
       unsubscribe('entries.entry.published', 'test.hears')
@@ -130,7 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     const published = await publishEntry(admin(), PAGES, complete.id, {})
     expect(published.meta).toMatchObject({ status: 'published', publishedVersionId: complete.meta.latestVersionId, hasUnpublishedChanges: false })
     expect(rebuilds).toEqual(['publish page "About"'])
-    expect(hooks).toContain('onEntryPublish')
+    expect(await eventNames()).toContain('entries.entry.published')
   })
 
   it('stores a json field as its check gives it back, and refuses what the check refuses (decision 0005)', async () => {
@@ -291,7 +293,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     // Old menu history and unpublished history never block a delete.
     await deleteEntry(admin(), PAGES, target.id)
     await expectCode(getEntry(admin(), PAGES, target.id), 'NOT_FOUND')
-    expect(hooks).toContain('onEntryDelete')
+    expect(await eventNames()).toContain('entries.entry.deleted')
   })
 
   it('refuses a link to a page whose delete is under way, rather than linking to a page in the trash (concurrency pass)', async () => {

@@ -1,8 +1,8 @@
 import { advisoryLock } from '../../../kernel/db/index.ts'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
-import type * as z from 'zod'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import * as z from 'zod'
+import { inTransaction, pluginOfContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { assertUnchangedSince, conflict, forbidden, fromZodError, notFound, parseInput } from '../../../kernel/errors.ts'
@@ -21,6 +21,7 @@ import { resolveModel } from '../../entries/server/index.ts'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins.ts'
 import type { UntrustedPluginInfo } from '../shared/untrusted.ts'
 import { deliverMissedPaymentStatuses } from '../../payments/server/index.ts'
+import { defineEvent, emitEvent } from '../../events/server/index.ts'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data.ts'
 import './hooks.ts'
@@ -45,6 +46,26 @@ function pluginNamed(name: string): ShadePlugin {
   if (!plugin) throw notFound({ key: 'pluginManager.errors.pluginNotFound' }, 'Plugin not found')
   return plugin
 }
+
+/** The item paths one `plugins.plugin.switched` carries: a plugin may have thousands, and an event is at most 64 KB. */
+export const ITEM_PATHS_PER_EVENT = 300
+
+// A plugin was switched on or off (decisions 0007, 0013, 0051): with a switch-off's item pages and where they go.
+defineEvent({
+  name: 'plugins.plugin.switched',
+  source: 'plugins',
+  description: 'A plugin was switched on or off',
+  data: z.strictObject({ plugin: z.string(), enabled: z.boolean(), redirectItemsTo: z.string().nullable(), itemPaths: z.array(z.string()).max(ITEM_PATHS_PER_EVENT) }),
+  external: z.object({ plugin: z.string(), enabled: z.boolean() })
+})
+// A plugin's settings were saved: the names of those that changed, never a value (decision 0051).
+defineEvent({
+  name: 'plugins.plugin.settings-changed',
+  source: 'plugins',
+  description: 'A plugin\'s settings were saved',
+  data: z.strictObject({ plugin: z.string(), changed: z.array(z.string()) }),
+  external: true
+})
 
 async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
   return new Map((await db.select().from(pluginsTable)).map(row => [row.name, row]))
@@ -174,7 +195,7 @@ export async function switchPlugin(
 ): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
-  const changed = await ctx.db.transaction(async (tx) => {
+  const changed = await inTransaction(ctx, async ({ db: tx }) => {
     // One switch at a time, so two admins cannot switch a plugin and its requirement off together; and none while a
     // provider it may need is switched or set up (the provider lock, decision 0010), always taken in this order.
     await advisoryLock(tx, 'plugins')
@@ -210,6 +231,12 @@ export async function switchPlugin(
       ...(meta ? { meta } : {})
     })
     await alsoInTransaction?.(tx)
+    // The other plugins hear it (decision 0013): its item pages are gone or back. A switch-off's paths in parts, each
+    // event under 64 KB (decision 0051).
+    const paths = enabled ? [] : turnOff.itemPaths
+    for (let at = 0; at === 0 || at < paths.length; at += ITEM_PATHS_PER_EVENT) {
+      await emitEvent(withDb(ctx, tx), 'plugins.plugin.switched', { type: 'plugin', id: name }, { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths: paths.slice(at, at + ITEM_PATHS_PER_EVENT) })
+    }
     return true
   })
 
@@ -224,8 +251,6 @@ export async function switchPlugin(
     }
     // Payments that changed while it was off: the provider does not repeat its webhooks.
     if (enabled) await deliverMissedPaymentStatuses(ctx, name)
-    // The other plugins hear it (decision 0013): its item pages are gone or back.
-    await ctx.hooks.run(ctx, 'onPluginSwitch', { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths: enabled ? [] : turnOff.itemPaths })
     const onSite = !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.rebuild.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }
@@ -281,7 +306,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
   const checkedSecrets = (secretSchema as z.ZodType<Record<string, string | null>>).safeParse(secretInput)
   if (!checkedSecrets.success) throw fromZodError(checkedSecrets.error)
 
-  const saved = await ctx.db.transaction(async (tx) => {
+  const saved = await inTransaction(ctx, async ({ db: tx }) => {
     await advisoryLock(tx, 'plugins')
     const [row] = await tx.select().from(pluginsTable).where(eq(pluginsTable.name, name))
     assertUnchangedSince(baseUpdatedAt, row?.updatedAt ?? null)
@@ -318,14 +343,14 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       summary: `Changed the settings of the ${name} plugin`,
       meta: { settings: changed }
     })
+    // The plugins hear which settings changed (a plugin follows its own: planned reminders move with their hours).
+    await emitEvent(withDb(ctx, tx), 'plugins.plugin.settings-changed', { type: 'plugin', id: name }, { plugin: name, changed })
     return changed
   })
   // A plugin's settings may hold an address the admin frames (the website plugin's Preview address, `adminFrames`):
   // every container reads the framed origins again (decision 0003 point 3).
   if (saved) {
     announce(ctx, 'site', 'plugin-settings')
-    // The plugins hear which settings changed (a plugin follows its own: planned reminders move with their hours).
-    await ctx.hooks.run(ctx, 'onPluginSettings', { plugin: name, changed: saved })
   }
   return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyProviders(ctx.db), {})
 }

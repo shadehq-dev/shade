@@ -1,6 +1,8 @@
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { forgetPluginEvents, isEventDataSchema, registerPluginEvent, type EventDataSchema } from './catalog.ts'
+// The manifest part `on`, the subscribe capability and the hooks as aliases: plugins' subscriptions (decision 0051 point 5).
+import './plugin-subscriptions.ts'
 
 /*
  * The manifest part `emits` (decision 0051 points 2 and 9): the events a plugin publishes, each declared once, with

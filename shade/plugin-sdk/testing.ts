@@ -180,8 +180,9 @@ export interface TestInstance {
    */
   ctx: (role?: 'admin' | 'editor' | 'ai' | null, options?: { plugin?: string, extra?: Partial<ServiceContext> }) => ServiceContext
   /**
-   * The loaded plugins' hooks, as the API runs them. `ctx` runs none; a test that needs a change's hooks (say
-   * `onPluginSettings` after `updatePluginSettings`) gives these: `ctx('admin', { extra: { hooks: test.hooks } })`.
+   * The loaded plugins' `onErrorReported` hooks, as the API runs them (`ctx('admin', { extra: { hooks: test.hooks } })`).
+   * Every other hook, and `on`, is a subscription to an event (decision 0051): a test runs it as the worker would, with
+   * `runQueuedJobs(ctx)` after the change (say `onPluginSettings` after `updatePluginSettings`).
    */
   hooks: ServiceContext['hooks']
   /** Switches the plugins off, forgets their collections and permissions, and drops the database. */

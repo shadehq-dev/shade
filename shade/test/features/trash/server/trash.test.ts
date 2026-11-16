@@ -134,8 +134,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the Trash screen and its period (decision 0
     await deleteMedia(admin(), image.id)
     const now = Date.now()
 
-    // The changes' events (decision 0051) are kept while their deliveries wait (none ran here); the trash 30 days.
-    expect(await purgeExpired(admin(), new Date(now + 29 * DAY_MS))).toEqual({})
+    // The changes' events (decision 0051) are kept 7 days, and longer while their deliveries wait (none ran here): only
+    // the upload's, which nothing here hears, goes. The trash is kept 30 days.
+    expect(await purgeExpired(admin(), new Date(now + 29 * DAY_MS))).toEqual({ events: 1 })
     // Both pages go in one run: the one that links first, then the one it linked to.
     expect(await purgeExpired(admin(), new Date(now + 31 * DAY_MS))).toEqual({ trash: 3 })
     expect(await test.db.select().from(tables.entryTrash)).toEqual([])
