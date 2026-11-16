@@ -5,7 +5,7 @@ plans/core-boundary-batches-2026-11-15.md); built before phase E, so the payment
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
 [0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it
-is how 0049's door D5 (events for a finished build and a deleted media file) gets built.
+is how 0049's extension point D5 (events for a finished build and a deleted media file) gets built.
 
 ## Context
 "Something happened" travels on nine separate fan-outs today (read in the code on 15 November 2026), with the queue,
@@ -74,7 +74,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
      direct `sendRealtimeUpdate` and `sendRealtimeMessage` stay for what is not an event.
    - **The rebuild trigger**: a durable subscriber to the publishing events with its debounce, so a request that dies
      after publishing still rebuilds.
-   - **0049's door D5**: `publishing.build.succeeded` and `media.file.deleted` are catalog events; purge subscribes to
+   - **0049's extension point D5**: `publishing.build.succeeded` and `media.file.deleted` are catalog events; purge subscribes to
      them, and plugins can too. `onMediaFilesDeleted` goes.
    - **Form deliveries** (after E3) and **payments' status** (after E2): the forms plugin's per-form delivery is a
      subscription with a filter on the form; the payments plugin emits `payments.payment.<status>` and commerce
@@ -97,7 +97,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 - **An external broker** (NATS, Kafka, RabbitMQ): a second store of record beside Postgres and Redis (0003), and a
   service every instance must run.
 - **Delivering inside the transaction**: a slow or failing subscriber would block or roll back the change it hears
-  about; blocking checks already have their own doors.
+  about; blocking checks already have their own extension points.
 - **Everything durable**: presence and realtime signals would go through Postgres for no gain, and cache clears would
   lag behind the answer that caused them.
 - **Hooks keeping the caller's rights when durable**: a job running later would act on rights the caller may since
@@ -131,3 +131,4 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 ## History
 - 15 November 2026: proposed (batch P2 of the 0049 plan), from a reading of the code at workspace `e8dffef`.
 - 15 November 2026: accepted by Dimitri.
+- 16 November 2026: "door" renamed "extension point", as in [0049](0049-what-belongs-in-core.md) (Dimitri).

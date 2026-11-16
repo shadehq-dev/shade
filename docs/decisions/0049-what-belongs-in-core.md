@@ -44,7 +44,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
    Purging the caches in front of the API and frontends stays in core with frontends and rebuilds: it serves every
    frontend, the content API and media, not one plugin (Dimitri, 15 November 2026). Core knows draft and published;
    one guarantee stays core's: what the AI writes is a draft, and a person publishes it.
-4. **Strict inside, general doors outside.** Core offers general extension points (collections, json fields with a
+4. **Strict inside, general extension points outside.** Core offers general extension points (collections, json fields with a
    plugin's check, hooks, one event bus, routes, admin and editor slots, data sources) rather than a manifest part per
    need.
 5. **Optional means removable.** What an instance can do without can be switched off without its code running.
@@ -54,9 +54,9 @@ part and hook by the web need it serves, the safety core adds and its planned us
    stay (Dimitri, 15 November 2026) and are refactored: trust becomes one property of a capability instead of a second
    path through every capability and manifest part, and consent becomes one install screen with a switch per optional
    capability.
-8. (to be built) **Moving a part out needs its door first.** A part leaves core only once the platform offers what its plugin needs
+8. (to be built) **Moving a part out needs its extension point first.** A part leaves core only once the platform offers what its plugin needs
    (editor slots, entry-list columns and filters, a save hook with the previous data, `publishMany` in one transaction,
-   events for a finished build and a deleted media file), each built as a general door in its own change.
+   events for a finished build and a deleted media file), each built as a general extension point in its own change.
 9. **The primitives, decided (Dimitri, 15 November 2026).**
    1. (built 15 November 2026, batch A1) **Realtime.** `live` is renamed `realtime`: one part and capability with two channels, SSE updates and WebSocket
       sockets, kept apart on the consent screen. Stored names keep the old one or get an alias (the feature switch
@@ -128,7 +128,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
   the consent part, kv, cache, events, process, notify, `onDisable`, `onUninstall`, `onSecretsRotated`, `searchText`,
   `export`.
 - Renamed: `live` to `realtime`, data tasks to data migrations; dropped: `sideContainer`, `sendForm`.
-- New in core: `kernel/upgrades`, consent enforcement and proof, the doors of point 8, and the gaps of point 9.9.
+- New in core: `kernel/upgrades`, consent enforcement and proof, the extension points of point 8, and the gaps of point 9.9.
 - Changes other records once accepted: 0001 and 0008 (`sideContainer`), 0002 (upgrades), 0005, 0010, 0013 and 0017
   (forms), 0008, 0010 and 0011 (`live`), 0018 point 6 (consent proof).
 - Simplifications proposed by the first review are judged per batch against point 6: one permission model, refusals as
@@ -165,3 +165,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 16 November 2026: point 7's trust built with batch B4a: one `untrusted` property per capability replaces
   `allowedFor` and `trustProblems`, and decides an untrusted plugin's parts (capability-free parts kept open,
   Dimitri); 0004, 0007, 0008, 0010 and 0050 amended. The one install screen follows in B4b.
+- 16 November 2026: "door" renamed "extension point" (points 4 and 8), one word for one thing; "front door" keeps
+  meaning a part's `index.ts` ([0004](0004-the-code-and-the-api.md)) (Dimitri).
