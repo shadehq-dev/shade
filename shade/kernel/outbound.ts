@@ -286,8 +286,6 @@ async function fetchGuarded(input: string | URL, init: RequestInit, policy: Outb
   const maxBytes = options.maxBytes ?? OUTBOUND_MAX_BYTES
   const maxRedirects = options.maxRedirects ?? OUTBOUND_MAX_REDIRECTS
   const redirect = options.redirect ?? 'follow'
-  const deadline = AbortSignal.timeout(options.timeoutMs ?? OUTBOUND_TIMEOUT_MS)
-  const signal = init.signal ? AbortSignal.any([deadline, init.signal]) : deadline
   let url = parseTarget(input)
 
   // The caller's headers and body as `fetch` would send them (a content type for form data and the like).
@@ -297,6 +295,12 @@ async function fetchGuarded(input: string | URL, init: RequestInit, policy: Outb
   const headers = new Headers(prepared.headers)
   for (const name of CONNECTION_HEADERS) headers.delete(name)
 
+  // The deadline, on a timer rather than `AbortSignal.timeout`, which no fake clock reaches (the tests prove the limit
+  // without waiting for it); cleared when the call ends.
+  const timeout = new AbortController()
+  const timer = setTimeout(() => timeout.abort(new DOMException('The operation timed out.', 'TimeoutError')), options.timeoutMs ?? OUTBOUND_TIMEOUT_MS)
+  const deadline = timeout.signal
+  const signal = init.signal ? AbortSignal.any([deadline, init.signal]) : deadline
   try {
     for (let hop = 0; ; hop++) {
       const verdict = policy.check(url, hop)
@@ -329,5 +333,7 @@ async function fetchGuarded(input: string | URL, init: RequestInit, policy: Outb
     if (init.signal?.aborted) throw init.signal.reason
     if (error instanceof OutboundFailure) throw error
     throw new OutboundFailure('connection', targetOf(url))
+  } finally {
+    clearTimeout(timer)
   }
 }

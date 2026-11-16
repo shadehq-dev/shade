@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { memoryCoordination, noopHooks, type Counters } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { testRedis } from '../testing/redis.ts'
 import { createBridge, egressVerdict } from '../../src/sandbox/bridge.ts'
 
@@ -154,7 +154,22 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     const large = await egress('https://api.example.test/large')
     expect(large.status).toBe(422)
     expect(await message(large)).toBe('The answer is larger than 5 MB')
-    const silent = await egress('https://api.example.test/silent')
+    // On a fake clock: still waiting a millisecond before 10 seconds, given up at 10.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let silent: Response
+    try {
+      const answer = egress('https://api.example.test/silent')
+      const settled = vi.fn()
+      answer.then(settled, settled)
+      // Until the call is out (vi.waitFor would move the fake clock); the test's own timeout ends the loop.
+      while (!sent.includes('https://api.example.test/silent')) await new Promise(resolve => setImmediate(resolve))
+      await vi.advanceTimersByTimeAsync(9_999)
+      expect(settled).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      silent = await answer
+    } finally {
+      vi.useRealTimers()
+    }
     // The outside host's failure, not the plugin's: a 5xx, as for a plugin that does not answer.
     expect(silent.status).toBe(504)
     expect(await silent.json()).toEqual({ error: { code: 'BAD_GATEWAY', message: 'The request took longer than 10 seconds' } })
@@ -162,7 +177,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     expect(refused.status).toBe(502)
     expect(await refused.json()).toEqual({ error: { code: 'BAD_GATEWAY', message: 'The request failed' } })
     expect(await refusals()).toBe(0)
-  }, 20_000)
+  })
 
   /*
    * The call limit (decision 0007; decision 0003 point 3): 600 calls and requests per plugin a minute, counted in Redis

@@ -3,7 +3,7 @@ import '../../../../exports/manifest-parts.ts'
 import { createServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { eq } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
@@ -214,9 +214,21 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginFetch (decision 0008 point 3)', () =>
   it('gives up on an answer over 5 MB or after 10 seconds, without counting a refusal', async () => {
     await expect(pluginFetch(own(), 'https://api.example.test/large')).rejects.toBeInstanceOf(OutboundFailure)
     await expect(pluginFetch(own(), 'https://api.example.test/large')).rejects.toMatchObject({ reason: 'size', message: 'The answer from https://api.example.test is larger than 5 MB' })
-    const started = Date.now()
-    await expect(pluginFetch(own(), 'https://api.example.test/silent')).rejects.toMatchObject({ reason: 'timeout', message: 'The request to https://api.example.test took longer than 10 seconds' })
-    expect(Date.now() - started).toBeGreaterThanOrEqual(9_500)
+    // On a fake clock: still waiting a millisecond before 10 seconds, given up at 10.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const silent = pluginFetch(own(), 'https://api.example.test/silent')
+      const settled = vi.fn()
+      silent.then(settled, settled)
+      // Until the call is out (vi.waitFor would move the fake clock); the test's own timeout ends the loop.
+      while (!seen.includes('https://api.example.test/silent')) await new Promise(resolve => setImmediate(resolve))
+      await vi.advanceTimersByTimeAsync(9_999)
+      expect(settled).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(silent).rejects.toMatchObject({ reason: 'timeout', message: 'The request to https://api.example.test took longer than 10 seconds' })
+    } finally {
+      vi.useRealTimers()
+    }
     expect(await refusals()).toBe(0)
-  }, 20_000)
+  })
 })
