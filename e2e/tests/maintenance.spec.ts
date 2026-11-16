@@ -5,7 +5,9 @@ import { createTeamMember, signIn } from '../helpers.ts'
 /*
  * Maintenance mode (decision 0002 point 16): an admin switches it on in Settings with a message, after a question. Admins keep
  * working under a banner; visitors get 503 with the message and `Retry-After: 120`; an editor who signs in gets the
- * "back soon" screen with the message, until an admin switches it off from the banner.
+ * "back soon" screen with the message, until an admin switches it off from the banner. What visitors and the health
+ * check get, and the audit entries, are proven below the browser (apps/api/test/http/middleware/maintenance.test.ts,
+ * shade/test/features/settings/server/maintenance.test.ts).
  */
 test('closes the instance from Settings: admins work under the banner, an editor gets "back soon", visitors 503', async ({ page, browser }) => {
   const stamp = Date.now()
@@ -26,7 +28,8 @@ test('closes the instance from Settings: admins work under the banner, an editor
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('Switch maintenance mode on?')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
-    expect(await (await page.request.get('/api/maintenance')).json()).toMatchObject({ on: false })
+    await expect(dialog).toBeHidden()
+    await expect(card.getByTestId('maintenance-state')).toHaveCount(0)
 
     await card.getByRole('button', { name: 'Switch on' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Switch on' }).click()
@@ -41,15 +44,6 @@ test('closes the instance from Settings: admins work under the banner, an editor
     await expectAccessible(page)
     await page.goto('/media')
     await expect(page.getByTestId('maintenance-banner')).toBeVisible()
-
-    // Visitors: 503 with the message; the health check stays 200 and says so.
-    const visitor = await page.request.post('/api/v1/user/forms/00000000-0000-4000-8000-000000000001/submit', { data: {}, headers: { 'x-forwarded-for': '203.0.113.91' } })
-    expect(visitor.status()).toBe(503)
-    expect(visitor.headers()['retry-after']).toBe('120')
-    expect(await visitor.json()).toMatchObject({ error: { code: 'UNAVAILABLE', key: 'api.errors.maintenance', params: { message } } })
-    const health = await page.request.get('/health')
-    expect(health.status()).toBe(200)
-    expect(await health.json()).toMatchObject({ checks: { maintenance: 'on' } })
 
     // An editor signs in and gets "back soon" with the message, also when they try again.
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.92' } })
@@ -73,10 +67,6 @@ test('closes the instance from Settings: admins work under the banner, an editor
     await expect(ed).not.toHaveURL(/\/maintenance/)
     await expect(ed.getByRole('link', { name: 'Media' }).first()).toBeVisible()
     await context.close()
-
-    // Each switch is in the audit log.
-    const audit = await (await page.request.get('/api/audit', { params: { targetType: 'maintenance', perPage: 10 } })).json() as { items: { action: string }[] }
-    expect(audit.items.slice(0, 2).map(item => item.action)).toEqual(['maintenance.off', 'maintenance.on'])
   } finally {
     await page.request.put('/api/maintenance', { data: { on: false } })
   }
