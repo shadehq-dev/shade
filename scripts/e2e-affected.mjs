@@ -1,6 +1,6 @@
 // The browser tests a branch needs (AGENTS.md, "Which browser tests"):
 //
-//   pnpm test:e2e:affected [--base <git ref>] [--dry]   → against origin/main; --dry only prints the choice
+//   pnpm test:e2e:affected [--base <git ref>] [--dry] [--targeted]   → against origin/main; --dry only prints the choice
 //
 // It reads the files the branch changed (committed since the base, uncommitted and untracked) and picks one of three:
 // no browser tests (docs, unit tests, scripts the browser tests don't use), the specs of the features it touched, or
@@ -8,6 +8,10 @@
 // The full suite always runs for what every spec stands on: the kernel, signing in (team, users), the API's routes and
 // middleware, the admin's shell, the e2e harness, migrations, dependencies and the deploy files. It also says when the
 // site's browser tests (`pnpm test:e2e` in site/) must run: when what the site reads changed.
+//
+// `--targeted` is for each batch of a series (AGENTS.md): instead of the full suite for what every spec stands on, it
+// runs the specs of the features, controllers and specs the batch touched, plus the smoke set (`SMOKE_SPECS`); the
+// full suite then runs on the series' last batch. A path it can't place still runs the full suite.
 import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -85,6 +89,12 @@ export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets',
 /** Specs no feature or controller above leads to: what every spec stands on reaches them, so the full suite runs them. */
 export const FULL_SUITE_SPECS = ['login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'token-calls', 'tokens', 'user-roles', 'users', 'zz-a11y']
 
+/**
+ * The smoke set `--targeted` runs instead of the full suite for what every spec stands on: signing in, editing and
+ * publishing, switching plugins, and uploading a plugin, consenting to it and running it in the sandbox.
+ */
+export const SMOKE_SPECS = ['entries', 'login', 'plugins', 'plugins-untrusted']
+
 /** What the renderers' specs cover, for a change in the frontend packages. */
 const RENDER_SPECS = ['render-deferred', 'render-dom', 'render-frameworks', 'render-preview', 'interactions', 'slots']
 
@@ -126,19 +136,29 @@ const SITE = [
 
 /**
  * The browser tests for a set of changed files (paths from the shade repository's root, with `/`): `full` with its
- * reasons, or the specs (names without `.spec.ts`, sorted), and whether the site's tests must run too.
+ * reasons, or the specs (names without `.spec.ts`, sorted), and whether the site's tests must run too. `targeted`
+ * (`--targeted`): what every spec stands on adds the smoke set and the specs of the feature or controller it is in,
+ * listed in `smoke` with its reason, instead of running the full suite.
  */
-export function e2eScope(changed, specs) {
+export function e2eScope(changed, specs, { targeted = false } = {}) {
   const known = new Set(specs)
   const reasons = new Set()
+  const smoke = new Set()
   const picked = new Set()
   let site = false
   for (const file of changed) {
     if (SITE.some(pattern => pattern.test(file))) site = true
     if (NONE.some(pattern => pattern.test(file))) continue
     const full = FULL.find(([pattern]) => pattern.test(file))
-    if (full) {
+    if (full && !targeted) {
       reasons.add(`${file}: ${full[1]}`)
+      continue
+    }
+    if (full) {
+      smoke.add(`${file}: ${full[1]}`)
+      // A feature's declaration, or the team's or the users' code: that feature's specs too.
+      const feature = /^shade\/features\/([^/]+)\//.exec(file)?.[1]
+      if (feature !== undefined) (Object.hasOwn(FEATURE_SPECS, feature) ? FEATURE_SPECS[feature] : known.has(feature) ? [feature] : []).forEach(name => picked.add(name))
       continue
     }
     const spec = /^e2e\/tests\/([^/]+)\.spec\.ts$/.exec(file)?.[1]
@@ -160,7 +180,10 @@ export function e2eScope(changed, specs) {
     const controller = /^apps\/api\/src\/http\/controllers\/([^/]+)\.ts$/.exec(file)?.[1]
     if (controller) {
       if (Object.hasOwn(CONTROLLER_FEATURES, controller)) CONTROLLER_FEATURES[controller].forEach(name => picked.add(name))
-      else if (FULL_CONTROLLERS.includes(controller)) reasons.add(`${file}: a controller every spec stands on`)
+      else if (FULL_CONTROLLERS.includes(controller) && targeted) {
+        smoke.add(`${file}: a controller every spec stands on`)
+        if (known.has(controller)) picked.add(controller)
+      } else if (FULL_CONTROLLERS.includes(controller)) reasons.add(`${file}: a controller every spec stands on`)
       else reasons.add(`${file}: the controller "${controller}" has no specs listed (CONTROLLER_FEATURES)`)
       continue
     }
@@ -170,23 +193,26 @@ export function e2eScope(changed, specs) {
     }
     reasons.add(`${file}: no rule places it`)
   }
+  if (smoke.size) SMOKE_SPECS.forEach(name => picked.add(name))
   for (const name of picked) if (!known.has(name)) reasons.add(`the spec "${name}" is listed but e2e/tests/${name}.spec.ts doesn't exist`)
-  if (reasons.size) return { full: true, reasons: [...reasons].sort(), specs: [], site }
-  return { full: false, reasons: [], specs: [...picked].sort(), site }
+  if (reasons.size) return { full: true, reasons: [...reasons].sort(), specs: [], site, smoke: [] }
+  return { full: false, reasons: [], specs: [...picked].sort(), site, smoke: [...smoke].sort() }
 }
 
-/** The options: the git ref to compare with, and whether only to print the choice. */
+/** The options: the git ref to compare with, whether only to print the choice, and whether targeted (a series' batch). */
 export function e2eAffectedOptions(args) {
   let base = 'origin/main'
   let dry = false
+  let targeted = false
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--base') {
       base = args[++i]
       if (!base || base.startsWith('-')) throw new Error('--base needs a git ref')
     } else if (args[i] === '--dry') dry = true
-    else throw new Error(`Unknown argument ${args[i]}: use [--base <git ref>] [--dry]`)
+    else if (args[i] === '--targeted') targeted = true
+    else throw new Error(`Unknown argument ${args[i]}: use [--base <git ref>] [--dry] [--targeted]`)
   }
-  return { base, dry }
+  return { base, dry, targeted }
 }
 
 function git(args) {
@@ -206,16 +232,19 @@ function pnpm(args) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { base, dry } = e2eAffectedOptions(process.argv.slice(2))
+    const { base, dry, targeted } = e2eAffectedOptions(process.argv.slice(2))
     const changed = [...new Set([
       ...git(['diff', '--name-only', `${base}...HEAD`]),
       ...git(['diff', '--name-only', 'HEAD']),
       ...git(['ls-files', '--others', '--exclude-standard'])
     ])]
     const specs = readdirSync(resolve(root, 'e2e/tests')).filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
-    const scope = e2eScope(changed, specs)
+    const scope = e2eScope(changed, specs, { targeted })
     if (scope.full) console.info(`The full suite, because:\n${scope.reasons.map(reason => `  - ${reason}`).join('\n')}`)
-    else if (scope.specs.length) console.info(`These specs: ${scope.specs.join(', ')}`)
+    else if (scope.smoke.length) {
+      console.info(`Targeted (a batch of a series; the full suite runs on its last batch): the smoke set and these specs, instead of the full suite for:\n${scope.smoke.map(reason => `  - ${reason}`).join('\n')}`)
+      console.info(`These specs: ${scope.specs.join(', ')}`)
+    } else if (scope.specs.length) console.info(`These specs: ${scope.specs.join(', ')}`)
     else console.info(`No browser tests: nothing the specs exercise changed since ${base}.`)
     if (scope.site) console.info('The site reads what changed: run its browser tests too (pnpm test:e2e in site/).')
     if (!dry && (scope.full || scope.specs.length)) {
