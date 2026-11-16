@@ -100,7 +100,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   signing in again through the `checks` and `confirm` slots) and a sandbox package (`PluginUntrustedPanel.vue`). Each
   path's answer is read as one `InstallConsent` (`shared/install.ts`: `packageInstallConsent`,
   `sandboxInstallConsent`, `acceptedCapabilities`, `optionalSwitches`; tested in
-  `test/features/plugin-manager/shared/install.test.ts`); every path is confirmed by typing the plugin's name. Test
+  `test/features/plugin-manager/shared/install.test.ts`). Where the plugin becomes trusted (a signed server package,
+  an approval) the admin types its name; a sandbox package is confirmed with a checkbox (`plugin-install-accept`). Test
   ids `plugin-install-*` (e2e `plugins-packages`, `plugins-approvals`, `plugins-untrusted`); texts under
   `pluginManager.install`.
   A package's admin screens and site part (see *Writing a plugin*): `pluginPackagesAdmin`,

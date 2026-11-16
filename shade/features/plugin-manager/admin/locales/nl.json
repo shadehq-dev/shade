@@ -521,7 +521,8 @@
       "typeName": "Typ {name} om te bevestigen",
       "install": "Installeren",
       "update": "Bijwerken",
-      "approve": "Goedkeuren"
+      "approve": "Goedkeuren",
+      "accept": "Ik heb gelezen wat deze plugin vraagt, en installeer hem"
     }
   }
 }

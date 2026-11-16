@@ -5,7 +5,7 @@ import { MAX_SANDBOX_PACKAGE_BYTES, type PluginConsent, type UntrustedPluginSett
 /**
  * Untrusted plugins (decision 0007): the admin's switch that allows them (off by default, with a warning) and the
  * upload of sandbox packages. A chosen file is checked by the API first; what it asks for is shown on the install
- * screen (PluginInstallModal), where the admin installs it by typing its name. With untrusted plugins off, sandbox packages signed with a key
+ * screen (PluginInstallModal), where the admin installs it by ticking that they read what it asks for. With untrusted plugins off, sandbox packages signed with a key
  * this instance trusts can still be uploaded (decision 0007).
  */
 const emit = defineEmits<{ installed: [], changed: [] }>()
@@ -52,7 +52,7 @@ async function chosen(event: Event) {
   }
 }
 
-/** Typing its name agrees to its required capabilities; its optional ones are on as switched. It is installed switched off. */
+/** Ticking the box agrees to its required capabilities; its optional ones are on as switched. It is installed switched off. */
 const { busy: installing, run: install } = useApiAction(async (accepted: Record<string, { on: boolean }>) => {
   if (!pending.value) return
   const { file, consent } = pending.value

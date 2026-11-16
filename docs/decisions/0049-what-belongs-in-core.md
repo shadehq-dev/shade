@@ -168,5 +168,5 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 16 November 2026: "door" renamed "extension point" (points 4 and 8), one word for one thing; "front door" keeps
   meaning a part's `index.ts` ([0004](0004-the-code-and-the-api.md)) (Dimitri).
 - 16 November 2026: point 7 built with batch B4b: one install screen for server packages, approvals and sandbox
-  packages (`PluginInstallModal`, `InstallConsent`), confirmed by typing the plugin's name; 0008 point 2 amended. That
-  ends the B batches.
+  packages (`PluginInstallModal`, `InstallConsent`), confirmed by typing the plugin's name where it becomes trusted and
+  with a checkbox for a sandbox package (Dimitri); 0008 point 2 amended. That ends the B batches.

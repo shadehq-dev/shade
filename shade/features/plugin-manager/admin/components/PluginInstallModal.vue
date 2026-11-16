@@ -8,7 +8,9 @@ import { pluginUseText } from '../../shared/packages'
  * a server package signed by a trusted key, one an admin approves, and a sandbox package. In one order: the plugin and
  * who vouches for it, what trusting it means, its capabilities generated from its declaration with what an update
  * newly asks for marked and a switch for each optional one, what its own actor may do, what it builds on, where it
- * shows in the admin, and the admin typing its name. An approval adds its checks (`checks`) and signing in again
+ * shows in the admin, and the admin confirming: by typing its name where it becomes trusted (a signed server package,
+ * an approval), with a checkbox for a sandbox package, which stays in the sandbox (Dimitri, 17 November 2026). An
+ * approval adds its checks (`checks`) and signing in again
  * (`confirm`); `notice` stands in for the consent while it loads or can't be shown. `confirm` is emitted with the
  * capabilities agreed to, required ones on and optional ones as switched.
  */
@@ -30,6 +32,8 @@ watch(open, (value) => {
 })
 
 const typedName = ref('')
+/** A sandbox package's confirmation: it stays untrusted, so a checkbox, not its name. */
+const agreed = ref(false)
 /** The optional capabilities switched on; an update starts from what was on. */
 const optionalOn = ref<Record<string, boolean>>({})
 watch(() => props.consent, (consent) => {
@@ -41,7 +45,10 @@ const trusted = computed(() => props.consent?.capabilities.trust === 'trusted')
 const title = computed(() => props.consent?.path === 'approval'
   ? t('pluginManager.install.approveTitle', { name: props.name })
   : t(update.value ? 'pluginManager.install.updateTitle' : 'pluginManager.install.title', { name: props.name }))
-const canConfirm = computed(() => !!props.consent && !props.consent.capabilities.refused.length && props.ready && typedName.value.trim() === props.consent.name)
+/** Typing its name where the plugin becomes trusted; the checkbox for a sandbox package. */
+const byName = computed(() => props.consent?.path !== 'sandbox')
+const confirmed = computed(() => byName.value ? typedName.value.trim() === props.consent?.name : agreed.value)
+const canConfirm = computed(() => !!props.consent && !props.consent.capabilities.refused.length && props.ready && confirmed.value)
 
 /** What a granted action lets the plugin do, in plain words (decision 0008); a collection by its name when known. */
 const collections = useCollections()
@@ -214,7 +221,7 @@ function confirm() {
 
           <slot name="confirm" />
 
-          <UFormField :label="t('pluginManager.install.typeName', { name: consent.name })" name="typedName">
+          <UFormField v-if="byName" :label="t('pluginManager.install.typeName', { name: consent.name })" name="typedName">
             <UInput
               v-model="typedName"
               autocomplete="off"
@@ -222,6 +229,12 @@ function confirm() {
               data-testid="plugin-install-name"
             />
           </UFormField>
+          <UCheckbox
+            v-else
+            v-model="agreed"
+            :label="t('pluginManager.install.accept')"
+            data-testid="plugin-install-accept"
+          />
         </template>
       </div>
     </template>

@@ -521,7 +521,8 @@
       "typeName": "Type {name} to confirm",
       "install": "Install",
       "update": "Update",
-      "approve": "Approve"
+      "approve": "Approve",
+      "accept": "I have read what this plugin asks for, and install it"
     }
   }
 }
