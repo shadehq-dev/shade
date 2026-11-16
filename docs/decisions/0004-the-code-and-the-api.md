@@ -100,14 +100,17 @@ What changed against the old records:
      `runThreadTask`; [0010](0010-services-shade-gives-plugins.md) point 26) run trusted plugins' code in a worker
      thread with a budget, made by the API (`apps/api/src/threads/task-threads.ts`); they replaced the thread checks;
    - **foundation**: people (the team, users); records (audit, errors, health, settings, privacy, retention, consent, references,
-     media, limits); providers (the provider registry, email, payments, calendars, kv, queue, files, notify, live,
+     media, limits); providers (the provider registry, email, payments, calendars, kv, queue, files, notify, realtime,
      webhooks), each behind its capability ([0010](0010-services-shade-gives-plugins.md));
    - **content**: fields, entries, search, data, forms, preview, paths, presence, trash;
    - **publishing**: publishing; delivery (the content API, rebuilds, frontends); rendering;
-   - **management** (was the capabilities layer): the plugin manager, AI, the dashboard, the client services, backups
+   - **management** (was the capabilities layer): the plugin manager, AI, the dashboard, programs, backups
      and the instance export;
    - **entry**: `exports`, `plugin-sdk` and `sdk`.
    A part may use any part in a lower layer and the parts of its own layer it lists; the kernel uses nothing.
+   The layers say where a part's code lives; [0049](0049-what-belongs-in-core.md) point 1's four kinds (the content
+   model, the guarantees, the plugin platform, the safe primitives) say why it belongs in core. The two cut across
+   each other.
    The provider registry is `features/providers` (point 18). `scripts/architecture/map.ts` is the map: every part, its
    layer, what it may use and what it is for. Payments, calendars and users moved from management to foundation on 24
    October 2026. Changing the map is a change in review, with its reason in the pull request.
@@ -652,3 +655,5 @@ What changed against the old records:
   [0049](0049-what-belongs-in-core.md), batch S3).
 - 15 November 2026: the alerts', retention's and backups' settings left `provider_settings` for their parts' tables
   (point 18; migrations 0062 and 0063, [0049](0049-what-belongs-in-core.md) batch S4).
+- 16 November 2026: point 5 names `realtime` and programs (renamed in batches A1 and A5) and says how the layers relate
+  to [0049](0049-what-belongs-in-core.md)'s four kinds (Dimitri).
