@@ -5,7 +5,7 @@ import { PROGRAM_CALL_MAX_BODY_BYTES, ProgramRequest, type ProgramsParams } from
 import { approvedProgram, hostOf, hostRefusal } from './host.ts'
 
 /*
- * SHADE calling one of the client's programs (decision 0002 point 14.5; shade-services plan step H5): through the host,
+ * SHADE calling one of the client's programs (decision 0002 point 14.5; programs host plan step H5): through the host,
  * never by a plain address (`pluginFetch` refuses private ones). For trusted plugins (`callProgram` in the plugin SDK)
  * and core alike:
  * - a plugin calls only the programs its `programs` capability names (`capabilities: { programs: { names: ['…'] } }`,

@@ -279,12 +279,12 @@ const Env = z.object({
   SHADE_PROCESSES_MEMORY_MB: z.coerce.number().int().min(16).max(16_384).default(192),
 
   /*
-   * The host of the client's programs (decision 0002 point 14): shade-services, beside this instance. Both or neither; without
+   * The host of the client's programs (decision 0002 point 14): shade-programs, beside this instance. Both or neither; without
    * them programs can be approved on the Programs screen, never run or called.
    */
-  /** Where shade-services' API answers, on the instance's own network: `http://shade-services:8090`. */
+  /** Where shade-programs' API answers, on the instance's own network: `http://shade-programs:8090`. */
   SHADE_PROGRAMS_URL: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).default(''),
-  /** The token shade-services was started with (its own `SHADE_PROGRAMS_TOKEN`), at least 32 characters. */
+  /** The token shade-programs was started with (its own `SHADE_PROGRAMS_TOKEN`), at least 32 characters. */
   SHADE_PROGRAMS_TOKEN: z.union([z.string().min(32, 'SHADE_PROGRAMS_TOKEN must be at least 32 characters'), z.literal('')]).default(''),
 
   /*

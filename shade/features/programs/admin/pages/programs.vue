@@ -3,9 +3,9 @@ import type { TableColumn } from '@nuxt/ui'
 import type { HostedProgram, ProgramHostState, ProgramView } from '../../shared/programs'
 
 /**
- * The client's programs (decision 0002 point 14; shade-services plan step H2): an admin pastes a program's declaration
+ * The client's programs (decision 0002 point 14; programs host plan step H2): an admin pastes a program's declaration
  * (`program.json`), reviews what it asks for, approves it after signing in again, and, without a host, copies its token,
- * shown once. Revoking takes the token away at once and takes the program off the host. With a host (shade-services
+ * shown once. Revoking takes the token away at once and takes the program off the host. With a host (shade-programs
  * plan steps H5 and H6), each program's state there, Start (which gives it a new token through the host) and Stop, and
  * its log and use (**Logs**, `programs.read`). Admins only (`programs.read`, `programs.manage`).
  */

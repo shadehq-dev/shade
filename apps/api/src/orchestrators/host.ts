@@ -1,7 +1,7 @@
 import { readCapped, ProgramHostError, type HostedProgram, type PersonalDataSubject, type ProgramHost, type ProgramHostCall, type ProgramHostErrorCode, type ProgramMetricSample } from '@shadestack/core/services'
 
 /*
- * The adapter `host` (decision 0002 points 9 and 14; shade-services plan step H5): SHADE's side of shade-services'
+ * The adapter `host` (decision 0002 points 9 and 14; programs host plan step H5): SHADE's side of shade-programs'
  * API, on `SHADE_PROGRAMS_URL` with `SHADE_PROGRAMS_TOKEN` (config.ts). Every request carries the token; the host is
  * the operator's own, on the instance's network, so this is a plain `fetch`, never `pluginFetch`. A host that cannot be
  * reached, refuses the token or answers something else than its API is UNREACHABLE; its own refusals keep their code
@@ -48,7 +48,7 @@ export function createHostAdapter(options: HostAdapterOptions): ProgramHost {
     try {
       parsed = JSON.parse(new TextDecoder().decode(bytes))
     } catch {
-      throw new ProgramHostError('UNREACHABLE', `it answered ${response.status} without JSON: is SHADE_PROGRAMS_URL shade-services' address?`)
+      throw new ProgramHostError('UNREACHABLE', `it answered ${response.status} without JSON: is SHADE_PROGRAMS_URL shade-programs' address?`)
     }
     if (response.ok) return parsed as T
     const error = (parsed as { error?: { code?: unknown, message?: unknown } } | null)?.error

@@ -5,7 +5,7 @@ import { callProgram } from '../server.ts'
 import { fakeProgramHost, testInstance, type TestInstance } from '../testing.ts'
 
 /*
- * The testing entry's `fakeProgramHost` (decision 0002 point 14, shade-services plan step H6): a plugin's tests call the
+ * The testing entry's `fakeProgramHost` (decision 0002 point 14, programs host plan step H6): a plugin's tests call the
  * client's programs through a stand-in host, with the answers they choose, and the plugin's `programs` capability still
  * decides what it may call.
  */

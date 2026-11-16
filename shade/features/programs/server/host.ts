@@ -10,7 +10,7 @@ import { ProgramLogsQuery, ProgramMetricsQuery, ProgramName, type ProgramHostSta
 import { programs } from './programs.sql.ts'
 
 /*
- * The client's programs on the host (decision 0002 point 14; shade-services plan step H5): `ctx.programHost`, the port the API sets
+ * The client's programs on the host (decision 0002 point 14; programs host plan step H5): `ctx.programHost`, the port the API sets
  * when `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` are (its adapter, `apps/api/src/orchestrators/host.ts`).
  * Approving a program registers its declaration there and revoking takes it off (programs.ts); an admin starts and
  * stops it from the Programs screen (`programs.manage`, audited `programs.start` and `programs.stop`). Without a host,

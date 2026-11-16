@@ -8,7 +8,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 ## Code
 
 - `shade/features/programs/shared/programs.ts`: `ProgramDeclaration`, the schema of `program.json`, mirroring
-  shade-services' `src/declaration.ts` (keep both in step): `ProgramName`, `PinnedImage`, `limits`, `ports`,
+  shade-programs' `src/declaration.ts` (keep both in step): `ProgramName`, `PinnedImage`, `limits`, `ports`,
   `capabilities` (`network.hosts`, `uses`, `personalData`). Also `ProgramStatus` (`pending`, `approved`, `revoked`),
   `ProgramView`, `RegisterProgramInput`, `ApproveProgramInput` (the typed name, the password, and a code or a passkey
   assertion, exactly one) and `ApprovedProgram` (the view, and the raw token only without a host), `ProgramLogsQuery` (`lines`, 1 to 1000,
@@ -75,7 +75,7 @@ What [Programs](https://docs.shadehq.dev/guide/plugins/programs) in the docs is 
 - The port, in the kernel (`kernel/ports.ts`): `ProgramHost` (`list`, `register`, `start(name, token)`, `stop`,
   `remove`, `logs`, `metrics`, `call`, `personalData`), `HostedProgram`, `ProgramMetricSample`, `ProgramHostCall`, `ProgramHostAnswer`, `PersonalDataSubject`, `ProgramHostError`
   with its codes; `ctx.programHost` (`kernel/context.ts`).
-- The adapter `host`: `apps/api/src/orchestrators/host.ts` (`createHostAdapter({ url, token })`): shade-services' API
+- The adapter `host`: `apps/api/src/orchestrators/host.ts` (`createHostAdapter({ url, token })`): shade-programs' API
   with `Authorization: Bearer <SHADE_PROGRAMS_TOKEN>` (the program's token in the start's body `{ token }`, never the
   address; `GET …/logs?lines=N` and `…/metrics?since=…`), 15 seconds per request beyond a call's own time; no answer, a
   refused token or an answer without JSON is UNREACHABLE, the host's own refusals keep their code and message. Made once

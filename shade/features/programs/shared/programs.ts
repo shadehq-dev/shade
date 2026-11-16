@@ -5,7 +5,7 @@ export type { HostedProgram, ProgramMetricSample }
 
 /*
  * The client's programs (decision 0002 point 14): programs in any language that run beside the instance, approved here before
- * anything runs. A program's declaration, `program.json`, mirrors shade-services' (`src/declaration.ts`): what one
+ * anything runs. A program's declaration, `program.json`, mirrors shade-programs' (`src/declaration.ts`): what one
  * program is and what it needs, in the words of the capabilities declaration (decision 0008): the hosts it calls
  * (`network`), the SHADE actions its token may perform (`uses`) and the personal data it keeps (`personalData`). Keep
  * both in step.
@@ -110,7 +110,7 @@ export interface ProgramSecondFactors {
 }
 
 /**
- * The host as the Programs screen sees it (decision 0002 point 14; shade-services plan step H5): not set up (no
+ * The host as the Programs screen sees it (decision 0002 point 14; programs host plan step H5): not set up (no
  * `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN`), not reachable (with why), or the programs it holds, by name.
  */
 export type ProgramHostState
@@ -119,13 +119,13 @@ export type ProgramHostState
     | { configured: true, reachable: true, programs: Record<string, HostedProgram> }
 
 /**
- * The `programs` capability (decision 0002 point 14.5; shade-services plan step H5): the programs a trusted plugin may
+ * The `programs` capability (decision 0002 point 14.5; programs host plan step H5): the programs a trusted plugin may
  * call with `callProgram`, by name. A new name is a new line, so an update that adds one asks again.
  */
 export const ProgramsParamsSchema = z.strictObject({ names: z.array(ProgramName).min(1).max(20) })
 export type ProgramsParams = z.infer<typeof ProgramsParamsSchema>
 
-/** The request headers a call may carry to a program (shade-services' list); any other is refused. */
+/** The request headers a call may carry to a program (shade-programs' list); any other is refused. */
 export const PROGRAM_CALL_HEADERS = ['accept', 'accept-language', 'content-type', 'if-match', 'if-modified-since', 'if-none-match'] as const
 
 /** The most a call's body may be: 1 MB, as the host takes. */

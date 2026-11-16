@@ -71,7 +71,7 @@ export interface ServiceContext {
   /** Signs and reads preview tokens with the instance's secret (decision 0013); the API sets it. */
   previews?: PreviewTokens
   /**
-   * The host of the client's programs (decision 0002 point 14): `shade-services`, set by the API when `SHADE_PROGRAMS_URL` and
+   * The host of the client's programs (decision 0002 point 14): `shade-programs`, set by the API when `SHADE_PROGRAMS_URL` and
    * `SHADE_PROGRAMS_TOKEN` are; without it services can be approved, never run or called.
    */
   programHost?: ProgramHost
