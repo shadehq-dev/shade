@@ -432,7 +432,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `shade` range and a plugin made for another SHADE version.
 - `shade/test/kernel/plugins/loader.test.ts`: manifest validation (names, prefixes, MCP tool safety, routes,
   collections), duplicate names, registration of actions and retention kinds, safe-for-ai tools only, schedule names,
-  all-or-nothing loading, refusing a plugin without migrations, route matching, the hook runner, and schedules
+  all-or-nothing loading, refusing a plugin without migrations, route matching, and schedules
   (intervals, no overlap, the cross-process lock, error reporting).
 - `shade-plugin-appointments` `test/server/turn-off.test.ts` (Postgres): export, then uninstall
   with a backup; its user roles taken with it; a blocking guard.

@@ -3,7 +3,6 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -45,7 +44,6 @@ describe.skipIf(!TEST_DATABASE_URL)('token requests', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
 
   const call = (overrides: Partial<TokenCall> = {}): TokenCall => ({

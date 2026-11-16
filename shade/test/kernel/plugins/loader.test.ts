@@ -5,7 +5,6 @@ import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../../features/ai/server/mcp/tools.ts'
 import { createTestDatabase, TEST_DATABASE_URL } from '../../../kernel/db/testing.ts'
-import { createHookRunner } from '../../../kernel/hooks.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { can, isForbiddenToPlugins, listActions, PLUGIN_GRANTABLE_MCP_FORBIDDEN, pluginGrantsOf, resetPermissions } from '../../../kernel/permissions.ts'
 import { CORE_ACTIONS } from '../../../kernel/actions.ts'
@@ -579,47 +578,6 @@ describe('matchPluginRoute', () => {
     expect(matchPluginRoute(routes, 'GET', 'match-c', '/nope')).toBeNull()
     expect(matchPluginRoute(routes, 'DELETE', 'match-c', '/items')).toBeNull()
     expect(matchPluginRoute(routes, 'GET', 'match-c', '/items/1/extra')).toBeNull()
-  })
-})
-
-describe('createHookRunner', () => {
-  it('runs handlers in plugin order and keeps going after a failing one', async () => {
-    const calls: string[] = []
-    const onError = vi.fn()
-    const runner = createHookRunner([
-      { name: 'first', hooks: { onMediaUpload: async () => { calls.push('first') } } },
-      { name: 'broken', hooks: { onMediaUpload: async () => { throw new Error('boom') } } },
-      { name: 'last', hooks: { onMediaUpload: async () => { calls.push('last') } } }
-    ], onError)
-    await runner.run({} as ServiceContext, 'onMediaUpload', { media: {} as never })
-    expect(calls).toEqual(['first', 'last'])
-    expect(onError).toHaveBeenCalledWith('broken', 'onMediaUpload', expect.any(Error))
-  })
-
-  it('tells each handler which plugin it runs as (decision 0009)', async () => {
-    const seen: (string | undefined)[] = []
-    const runner = createHookRunner([
-      { name: 'first', hooks: { onMediaUpload: async (ctx) => { seen.push(ctx.plugin) } } },
-      { name: 'second', hooks: { onMediaUpload: async (ctx) => { seen.push(ctx.plugin) } } }
-    ], vi.fn())
-    const ctx = {} as ServiceContext
-    await runner.run(ctx, 'onMediaUpload', { media: {} as never })
-    expect(seen).toEqual(['first', 'second'])
-    expect(ctx.plugin).toBeUndefined()
-  })
-
-  it('runs another plugin’s hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0008)', async () => {
-    const seen: Record<string, ServiceContext['actor']> = {}
-    const runner = createHookRunner([
-      { name: 'alpha', hooks: { onMediaUpload: async (ctx) => { seen.alpha = ctx.actor } } },
-      { name: 'beta', hooks: { onMediaUpload: async (ctx) => { seen.beta = ctx.actor } } }
-    ], vi.fn())
-    await runner.run({ actor: pluginActor('alpha') } as ServiceContext, 'onMediaUpload', { media: {} as never })
-    expect(seen).toEqual({ alpha: pluginActor('alpha'), beta: pluginActor('beta') })
-    // An editor caused it: every plugin's hook keeps the editor, with the editor's own rights.
-    const editor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' } as const
-    await runner.run({ actor: editor } as ServiceContext, 'onMediaUpload', { media: {} as never })
-    expect(seen).toEqual({ alpha: editor, beta: editor })
   })
 })
 

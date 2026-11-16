@@ -42,8 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core previews (C14)', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   /** A site's read token, as the content API's caller. */

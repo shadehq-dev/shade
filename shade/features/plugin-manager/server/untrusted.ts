@@ -515,7 +515,7 @@ export async function exportUntrustedPluginData(ctx: ServiceContext, name: strin
  * What the bridge needs from the API: no actor (it acts as the plugin), the database, the vault, rebuilds, and the
  * counters its call limit counts on (decision 0003 point 3).
  */
-export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'hooks' | 'files' | 'apiUrl' | 'counters' | 'messages' | 'mail'>
+export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'rebuild' | 'files' | 'apiUrl' | 'counters' | 'messages' | 'mail'>
 
 /** Whether the untrusted plugin is installed, and switched on in Postgres (not what this container last read). */
 async function untrustedState(db: DbOrTx, plugin: string): Promise<'missing' | 'off' | 'on'> {

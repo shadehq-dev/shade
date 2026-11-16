@@ -10,14 +10,6 @@ import { log, loggerFor } from '@shadestack/core/services'
 /** Records an error in the error log. Never throws. */
 export type ReportError = (report: ErrorReport) => Promise<void>
 
-/** The hook runner's `onError`: a plugin's hook that failed (`source: 'hook'`), with the plugin and the hook. */
-export function hookFailures(report: ReportError): (plugin: string, hook: string, error: unknown) => void {
-  return (plugin, hook, error) => {
-    loggerFor(plugin).error(`hook ${hook} failed`, { error })
-    void report({ source: 'hook', plugin, scope: hook, error })
-  }
-}
-
 /**
  * The `Scheduler`'s `onError` (bootstrap/worker.ts): a plugin's schedule or a core job that failed, with its plugin (none for core's jobs) or the core feature it belongs to (decision 0004 point 20.6).
  * The error log keeps `source: 'job'` for both.

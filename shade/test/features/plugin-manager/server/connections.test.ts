@@ -8,7 +8,6 @@ import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../../../testing/fixtures/outbound-tls.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { localConnectionLimiter } from '../../../../kernel/connections.ts'
 import { connectionRefusal } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, loadPlugins } from '../../../../kernel/plugins/index.ts'
@@ -102,7 +101,6 @@ describe.skipIf(!TEST_DATABASE_URL)('ctx.connections (decision 0010 point 28)', 
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   const own = (plugin = 'feeds') => asPlugin(as(), plugin)
   const refusals = async (plugin = 'feeds') =>

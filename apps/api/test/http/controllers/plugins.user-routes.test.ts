@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { createApiToken, createTeamMember, erasePersonalData, noopHooks, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, erasePersonalData, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, findVisitorRoute, loadDevPlugins, loadPlugins, visitorRouteList, type LoadedPlugins } from '@shadestack/core/plugins'
 import { eq, sql } from 'drizzle-orm'
@@ -328,7 +328,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for users (decision 0011)
     expect(mine.headers.get('cache-control')).toBe('no-store')
     for (const name of ['cdn-cache-control', 'surrogate-control', 'expires']) expect(mine.headers.get(name), name).toBeNull()
 
-    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const admin = await createTeamMember(system, { email: 'cache-admin@example.test', name: 'Admin', role: 'admin', password: TEST_PASSWORD })
     const token = await createApiToken(system, { name: 'build', kind: 'read', userId: admin.id })
     const exported = await api.request('/api/plugins/user-echo/export', { headers: { 'authorization': `Bearer ${token.raw}`, 'x-forwarded-for': '203.0.113.14' } })

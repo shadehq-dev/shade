@@ -5,7 +5,6 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { subscribe } from '../../../../features/events/server/index.ts'
 import { listActions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -43,7 +42,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     via: 'admin',
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
   const editor: Actor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' }
@@ -262,7 +260,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     await recordError(context(), { source: 'api', error: new Error('long ago') }, old)
     await recordError(context(), { source: 'api', error: sameError() })
     await countPermissionRefusal(test.db, editor, 'x.y', old)
-    const deleted = await purgeExpired({ ...context(admin), hooks: noopHooks })
+    const deleted = await purgeExpired({ ...context(admin) })
     expect(deleted['error-log']).toBe(2)
     expect(await test.db.select().from(tables.errorLog)).toHaveLength(1)
     expect(await test.db.select().from(tables.errorLogHours)).toHaveLength(1)

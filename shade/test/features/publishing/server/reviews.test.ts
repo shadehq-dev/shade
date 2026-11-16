@@ -8,7 +8,6 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
@@ -55,7 +54,6 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
         throw new Error('unused')
       },
       rebuild: { request: () => {}, flush: async () => {} },
-      hooks: noopHooks
     }
   }
   function system() {

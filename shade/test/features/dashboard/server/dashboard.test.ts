@@ -3,7 +3,6 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../../../../features/dashboard/server/dashboard.ts'
 import type { DashboardModule } from '../../../../features/dashboard/shared/dashboard.ts'
@@ -63,7 +62,6 @@ describe.skipIf(!TEST_DATABASE_URL)('dashboard layouts', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   const as = (id: string, role: 'admin' | 'editor') => withActor({ id, role, name: role })
   const admin = () => as(adminId, 'admin')

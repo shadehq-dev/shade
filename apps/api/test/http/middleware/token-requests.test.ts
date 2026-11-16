@@ -26,7 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('recording tokens\' calls', () => {
   beforeAll(async () => {
     test = await createTestDatabase()
     const [admin] = await test.db.insert(tables.teamMembers).values({ email: 'calls@example.test', name: 'Admin', role: 'admin' }).returning()
-    const ctx = { db: test.db, actor: { id: admin!.id, role: 'admin', name: 'Admin' }, via: 'admin', hooks: { run: async () => {} } } as never
+    const ctx = { db: test.db, actor: { id: admin!.id, role: 'admin', name: 'Admin' }, via: 'admin' } as never
     const made = await createApiToken(ctx, { name: 'site', kind: 'read' })
     read = { id: made.token.id, raw: made.raw }
     const script = await createApiToken(ctx, { name: 'script', kind: 'automation', actions: ['media.read'], expiresAt: new Date(Date.now() + 86_400_000).toISOString() })
@@ -40,7 +40,6 @@ describe.skipIf(!TEST_DATABASE_URL)('recording tokens\' calls', () => {
     const runtime = {
       db: test.db,
       config: { APP_SECRET: SECRET, apiUrl: 'https://admin.example.test', adminUrl: 'https://admin.example.test' },
-      hooks: { run: async () => {} },
       reportError: async () => {},
       tokenRequests: { record, flush: async () => {} }
     } as unknown as Runtime

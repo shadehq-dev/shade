@@ -38,7 +38,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
-  let hooks: string[]
   /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
@@ -51,7 +50,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
     await loadEntryProbe(test.db)
     root = await mkdtemp(path.join(tmpdir(), 'shade-trash-'))
     rebuilds = []
-    hooks = []
   })
   afterEach(async () => {
     await test.drop()
@@ -65,8 +63,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
     actor,
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
-    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
-    hooks: { run: async (_ctx, name) => void hooks.push(name) }
+    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
   const admin = () => context()
   /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */

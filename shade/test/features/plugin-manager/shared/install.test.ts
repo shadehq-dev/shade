@@ -44,6 +44,7 @@ const sandbox: PluginConsent = {
   hosts: [],
   routes: [],
   hooks: ['onPublish'],
+  on: [],
   adminPages: [],
   installed: null,
   asksForMore: true,

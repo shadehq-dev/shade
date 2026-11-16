@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -68,7 +67,6 @@ describe.skipIf(!TEST_DATABASE_URL)('save checks', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
 
   it('runs on create, save and restore, with the caller\'s context, and refuses with its issues', async () => {

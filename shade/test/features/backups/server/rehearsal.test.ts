@@ -11,7 +11,6 @@ import '../../../../features/backups/server/alerts.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { chunks, fakeTarget, rowsDump, rowsSink, stampedMigrations } from '../../../testing/backups.ts'
@@ -22,7 +21,7 @@ describe.skipIf(!TEST_DATABASE_URL)('restoring backups and the weekly rehearsal 
   const key = randomBytes(32)
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.rehearse' }
   const context = (actor: Actor | null = system): ServiceContext => ({
-    db: live.db, log, trace, actor, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks
+    db: live.db, log, trace, actor, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }
   })
   beforeEach(async () => {
     live = await createTestDatabase()

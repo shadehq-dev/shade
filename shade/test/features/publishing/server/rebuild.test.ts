@@ -24,8 +24,7 @@ describe('requestRebuild', () => {
       get files(): never {
         throw new Error('unused')
       },
-      rebuild: { request: (reason: string, by?: string | null) => void requests.push([reason, by]), flush: async () => {} },
-      hooks: { run: async () => {} }
+      rebuild: { request: (reason: string, by?: string | null) => void requests.push([reason, by]), flush: async () => {} }
     } as ServiceContext
     return plugin ? forPlugin(ctx, plugin) : ctx
   }

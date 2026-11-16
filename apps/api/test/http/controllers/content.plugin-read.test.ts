@@ -1,4 +1,4 @@
-import { createApiToken, createTeamMember, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, type LoadedPlugins } from '@shadestack/core/plugins'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -43,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s read models on the read API', (
     const runtime = testRuntime()
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => loaded })
     api = createApp(runtime)
-    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'build@example.test', name: 'Build', role: 'editor', password: 'a-long-enough-password' })
     token = (await createApiToken(system, { name: 'Site', kind: 'read', userId: owner.id })).raw
   })

@@ -11,7 +11,6 @@ import { SYSTEM_ACTOR_ID } from '../kernel/actor.ts'
 import { forPlugin } from '../kernel/context.ts'
 import type { Database } from '../kernel/db/index.ts'
 import { createTestDatabase } from '../kernel/db/testing.ts'
-import { noopHooks } from '../kernel/hooks.ts'
 import { registerCollectionActions, resetPermissions } from '../kernel/permissions.ts'
 import { setPluginSwitch } from '../kernel/plugins/switch.ts'
 import { createVault } from '../kernel/vault.ts'
@@ -27,7 +26,6 @@ import { loadCustomRoles, syncPluginRoles } from '../features/team/server/roles.
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../kernel/db/testing.ts'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0009).
 export * as tables from '../exports/tables.ts'
-export { noopHooks } from '../kernel/hooks.ts'
 export { log } from '../kernel/log.ts'
 export { trace } from '../kernel/trace.ts'
 /**
@@ -179,12 +177,6 @@ export interface TestInstance {
    * default the first given), with files refused, a rebuild that does nothing and the harness's vault.
    */
   ctx: (role?: 'admin' | 'editor' | 'ai' | null, options?: { plugin?: string, extra?: Partial<ServiceContext> }) => ServiceContext
-  /**
-   * The loaded plugins' `onErrorReported` hooks, as the API runs them (`ctx('admin', { extra: { hooks: test.hooks } })`).
-   * Every other hook, and `on`, is a subscription to an event (decision 0051): a test runs it as the worker would, with
-   * `runQueuedJobs(ctx)` after the change (say `onPluginSettings` after `updatePluginSettings`).
-   */
-  hooks: ServiceContext['hooks']
   /** Switches the plugins off, forgets their collections and permissions, and drops the database. */
   close: () => Promise<void>
 }
@@ -202,9 +194,8 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   registerCollectionActions(collections)
   const test = await createTestDatabase()
   const names = plugins.map(plugin => plugin.name)
-  let hooks: ServiceContext['hooks']
   try {
-    hooks = (await loadPlugins(plugins, { db: test.db, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })).hooks
+    await loadPlugins(plugins, { db: test.db, migrate: true, ...(options.pluginDirs ? { pluginDirs: options.pluginDirs } : {}), ...(options.pluginsDir ? { pluginsDir: options.pluginsDir } : {}) })
     // Their team roles (plugin roles), as the API keeps them at start: a context's actor may hold one.
     await syncPluginRoles(test.db, plugins)
     await loadCustomRoles(test.db)
@@ -221,7 +212,6 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   return {
     db: test.db,
-    hooks,
     ctx: (role = 'admin', { plugin = names[0]!, extra = {} } = {}) => forPlugin({
       db: test.db,
       actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Test' } : null,
@@ -230,7 +220,6 @@ export async function testInstance(plugins: readonly ShadePlugin[], options: Tes
         throw new Error('The test instance has no files driver: give one in extra')
       },
       rebuild: { request: () => {}, flush: async () => {} },
-      hooks: noopHooks,
       vault,
       apiUrl: 'https://admin.example.org',
       ...options.context?.(),

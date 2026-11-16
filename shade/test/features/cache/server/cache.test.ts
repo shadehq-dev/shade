@@ -66,7 +66,6 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginCache (decision 0003 point 3)', () =>
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} },
     ...(cache ? { cache } : {})
   })
   /** The plugin's cache, as core makes its context for its routes (another container than the admin's, same Redis). */

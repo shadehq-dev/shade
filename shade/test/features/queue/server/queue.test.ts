@@ -6,7 +6,6 @@ import { SYSTEM_ACTOR_ID } from '../../../../kernel/actor.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { currentRequestId, runWithRequestId } from '../../../../kernel/log-context.ts'
 import { span as traceSpan } from '../../../../kernel/trace.ts'
 import { recordSpans } from '../../../testing/trace.ts'
@@ -81,7 +80,7 @@ describe.skipIf(!TEST_DATABASE_URL)('core\'s queues (decision 0010 point 19)', (
     requests.length = 0
     failures = 0
   })
-  const ctx = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'queue' }, via: 'cli', hooks: noopHooks } as ServiceContext)
+  const ctx = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'queue' }, via: 'cli' } as ServiceContext)
   /** The jobs not finished, by their data. */
   const waiting = async () => (await test.db.select().from(tables.queueOutbox)).filter(row => !row.finishedAt).map(row => row.payload)
 

@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { setCustomRoles, type FieldRules } from '../../../../kernel/permissions.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -61,7 +60,6 @@ describe.skipIf(!TEST_DATABASE_URL)('field rules of custom roles (decision 0006 
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const writer = () => context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Wim', customRole: 'writer' })

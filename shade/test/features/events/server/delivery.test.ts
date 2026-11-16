@@ -4,7 +4,6 @@ import * as tables from '../../../../exports/tables.ts'
 import { inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { defineEvent, DELIVERY_RETRIES, emitEvent, listFailedEventDeliveries, resendFailedEventDelivery, subscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
@@ -53,8 +52,8 @@ describe.skipIf(!TEST_DATABASE_URL)('delivering events (decision 0051)', () => {
     setFeatureSwitch([])
     for (const table of [tables.queueOutbox, tables.events, tables.auditLog]) await test.db.delete(table)
   })
-  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', hooks: noopHooks, log } as unknown as ServiceContext, 'probe')
-  const admin = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin', hooks: noopHooks, log } as unknown as ServiceContext)
+  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', log } as unknown as ServiceContext, 'probe')
+  const admin = (): ServiceContext => ({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin', log } as unknown as ServiceContext)
   const parcel = { type: 'parcel', id: 'P-1' }
   const send = (data: object = { weight: 2 }) => inTransaction(ctx(), tx => emitEvent(tx, 'probe.parcel.sent', parcel, data))
   const deliveries = () => test.db.select().from(tables.queueOutbox).orderBy(tables.queueOutbox.queue)

@@ -14,7 +14,6 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { assertCan, listActions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -73,7 +72,6 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
       via: 'cli',
       files: undefined as never,
       rebuild: { request: () => {}, flush: async () => {} },
-      hooks: noopHooks,
       mail: { send: async (message) => {
         sent.push(message)
       } }

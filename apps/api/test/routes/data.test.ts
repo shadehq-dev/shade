@@ -1,6 +1,6 @@
 // Collections with tables beside forms (decision 0013: the built-in collections are forms only): the entry-probe fixture's.
 import { loadEntryProbe, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
-import { createApiToken, createTeamMember, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/bootstrap/app.ts'
@@ -24,7 +24,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {
     // No plugins: the document adds the public and user routes of those that are on (plugin-user-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     api = createApp(runtime)
-    const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'crm@example.test', name: 'CRM', role: 'editor', password: 'a-long-enough-password' })
     writer = (await createApiToken(system, { name: 'CRM', kind: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'write' } })).raw
     reader = (await createApiToken(system, { name: 'Dashboard', kind: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'read' } })).raw
@@ -56,7 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {
   })
 
   it('needs collections for a data token, and only for a data token', async () => {
-    const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     await expect(createApiToken(system, { name: 'x', kind: 'data', grants: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createApiToken(system, { name: 'x', kind: 'data', grants: { nonsense: 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     // Entries with an address of their own (a website's pages, `linkable`) are the site's, never a data token's.

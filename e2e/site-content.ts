@@ -16,7 +16,6 @@ import {
   createUserAuth,
   updateUserAccountSettings,
   createTeamMember,
-  noopHooks,
   publishEntry,
   createEntry,
   registerCollectionActions,
@@ -24,7 +23,8 @@ import {
   updateMedia,
   updateSettings,
   uploadMedia,
-  log, trace,
+  log,
+  trace,
   type ServiceContext
 } from '@shadestack/core/services'
 import { builtinCollections, registerCollections } from '@shadestack/core/collections'
@@ -58,7 +58,6 @@ export function siteSeedContext(db: Database, instance: SiteInstance): ServiceCo
     via: 'cli',
     files: createLocalFiles({ root: instance.uploads, publicBaseUrl: `${instance.apiUrl}/uploads` }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     log,
     trace,
     // The API's own vault, so the email and payment settings it reads are the ones sealed here.

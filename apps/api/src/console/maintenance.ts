@@ -16,7 +16,7 @@
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb } from '@shadestack/core/db'
-import { isShadeError, log, noopHooks, switchMaintenanceAsSystem, systemContext, trace, type ServiceContext } from '@shadestack/core/services'
+import { isShadeError, log, switchMaintenanceAsSystem, systemContext, trace, type ServiceContext } from '@shadestack/core/services'
 import { readDatabaseUrl, readRedisUrl } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { createRedisPorts } from '../redis/driver.ts'
@@ -79,7 +79,6 @@ async function main(argv: string[]): Promise<number> {
     get rebuild(): never {
       throw new Error('Rebuild is not available in the console')
     },
-    hooks: noopHooks,
     log,
     trace,
     ...(redis ? { messages: redis.ports.messages } : {})

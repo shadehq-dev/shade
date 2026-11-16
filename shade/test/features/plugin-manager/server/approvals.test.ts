@@ -6,7 +6,6 @@ import { pluginActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination, type ManualClock } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { packageHash } from '../../../../kernel/plugins/signing.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { checkAlerts, listAlerts } from '../../../../features/errors/server/alerts.ts'
@@ -72,7 +71,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     cache: ports.cache,
     messages: ports.messages,
     counters: ports.counters,

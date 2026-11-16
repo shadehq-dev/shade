@@ -3,7 +3,6 @@ import '../../../../exports/manifest-parts.ts'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import type { RebuildTrigger } from '../../../../kernel/ports.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -57,7 +56,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the rebuild as a subscriber (decision 0051)
       throw new Error('unused')
     },
     rebuild: trigger,
-    hooks: noopHooks
   })
   const settle = () => new Promise(resolve => setTimeout(resolve, 100))
 

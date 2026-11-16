@@ -43,7 +43,7 @@ import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb, type Database } from '@shadestack/core/db'
-import { checkBackup, createS3Objects, parseBackupKey, log, noopHooks, switchMaintenanceAsSystem, systemContext, trace, workerHeartbeatFresh, type ServiceContext, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
+import { checkBackup, createS3Objects, parseBackupKey, log, switchMaintenanceAsSystem, systemContext, trace, workerHeartbeatFresh, type ServiceContext, emptyDatabase, erasuresSince, isDatabaseEmpty, listBackups, missingMediaKeys, readMediaKeys, restoreBackup, verifyRestored, type RestoredChecks, type RestoreSource } from '@shadestack/core/services'
 import type { BackupManifest } from '@shadestack/core/schema'
 import { appliedMigrations, extractMediaInto, restoreDatabaseInto, restoreSourceFor } from '../bootstrap/backups.ts'
 import { loadRestoreConfig, readBackupKey, type Config } from '../config.ts'
@@ -385,7 +385,6 @@ function consoleContext(db: Database): ServiceContext {
     get rebuild(): never {
       throw new Error('Rebuild is not available in the console')
     },
-    hooks: noopHooks,
     log,
     trace
   }

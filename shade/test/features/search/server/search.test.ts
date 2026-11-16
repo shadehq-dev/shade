@@ -46,8 +46,7 @@ describe.skipIf(!TEST_DATABASE_URL)('search (decision 0005 point 12)', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => context()
   /** A read token's actor: it reads published content (`content.read`) and the collections' published entries. */

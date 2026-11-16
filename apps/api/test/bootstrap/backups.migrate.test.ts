@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { noopHooks, SYSTEM_ACTOR_ID, log, trace, type BackupTarget, type ServiceContext } from '@shadestack/core/services'
+import { SYSTEM_ACTOR_ID, log, trace, type BackupTarget, type ServiceContext } from '@shadestack/core/services'
 import { auditLog, backupRuns } from '@shadestack/core/tables'
 import { sql } from 'drizzle-orm'
 import { resolve } from 'node:path'
@@ -25,7 +25,7 @@ const ENV = {
 describe.skipIf(!TEST_DATABASE_URL)('the backup before migrations, core\'s and the plugins\' (decisions 0002 point 6, 0003 point 9.5)', () => {
   let test: TestDatabase
   const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.migrate' } as const
-  const context = (): ServiceContext => ({ db: test.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks })
+  const context = (): ServiceContext => ({ db: test.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} } })
   beforeEach(async () => {
     test = await createTestDatabase()
   })

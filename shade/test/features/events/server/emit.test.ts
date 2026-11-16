@@ -6,7 +6,6 @@ import * as tables from '../../../../exports/tables.ts'
 import { systemActor, pluginActor } from '../../../../kernel/actor.ts'
 import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { defineEvent, emit, emitEvent, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
@@ -48,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('emitting an event (decision 0051)', () => {
   beforeEach(async () => {
     await test.db.delete(tables.events)
   })
-  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', hooks: noopHooks } as unknown as ServiceContext, 'probe')
+  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli' } as unknown as ServiceContext, 'probe')
   const thing = { type: 'thing', id: 't-1' }
   const stored = () => test.db.select().from(tables.events)
 

@@ -8,7 +8,6 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import type { OutgoingEmail } from '../../../../kernel/ports.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -53,7 +52,7 @@ describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 poi
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
   function ctx(actor: Actor | null = null): ServiceContext {
-    return { db: test.db, actor, via: actor ? 'admin' : 'api', vault, hooks: noopHooks, mail: { send: async (message: OutgoingEmail) => void sent.push(message) } } as ServiceContext
+    return { db: test.db, actor, via: actor ? 'admin' : 'api', vault, mail: { send: async (message: OutgoingEmail) => void sent.push(message) } } as ServiceContext
   }
   const salonCtx = () => asPlugin(ctx(), 'salon')
   const reminder = (to = 'ann@example.org') => ({ to: { email: to }, subject: 'Je afspraak morgen', text: 'Tot morgen om 10:00.' })

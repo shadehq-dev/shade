@@ -6,7 +6,6 @@ import { pluginActor } from '../../../../kernel/actor.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { eq } from 'drizzle-orm'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { can, resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -66,7 +65,6 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
       throw new Error('unused')
     },
     rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
-    hooks: noopHooks,
     vault
   })
 

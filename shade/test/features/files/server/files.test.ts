@@ -7,7 +7,6 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -59,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('private files of plugins (decision 0010 poi
   })
 
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
-  const ctx = (actor: Actor | null = null): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', hooks: noopHooks } as ServiceContext)
+  const ctx = (actor: Actor | null = null): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api' } as ServiceContext)
   const files = (plugin: string) => pluginFiles(asPlugin(ctx(), plugin))
 
   it('keeps a plugin\'s files, replaces one by its key, lists them by prefix, and gives each plugin only its own', async () => {

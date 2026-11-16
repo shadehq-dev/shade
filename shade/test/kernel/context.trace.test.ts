@@ -2,7 +2,6 @@ import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { afterCommit, asPlugin, forPlugin, inTransaction, systemContext, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
-import { createHookRunner } from '../../kernel/hooks.ts'
 import { trace } from '../../kernel/trace.ts'
 import { log } from '../../kernel/log.ts'
 import { recordSpans } from '../testing/trace.ts'
@@ -27,7 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('spans on a context', () => {
     await test.drop()
   })
 
-  const base = (): ServiceContext => ({ db: test.db, actor: null, via: 'test', hooks: { run: async () => {} }, log, trace } as unknown as ServiceContext)
+  const base = (): ServiceContext => ({ db: test.db, actor: null, via: 'test', log, trace } as unknown as ServiceContext)
 
   it('makes a transaction a span, with the plugin when it is one\'s', async () => {
     recording = recordSpans()
@@ -84,14 +83,5 @@ describe.skipIf(!TEST_DATABASE_URL)('spans on a context', () => {
     const ctx = asPlugin(base(), 'shop')
     expect(ctx.db).toBe(test.db)
     expect(await systemContext(ctx, 'x').trace('noop', async () => 'ran')).toBe('ran')
-  })
-
-  it('runs a plugin\'s hook in a span with the hook and the plugin, and ctx.trace inside it as its child', async () => {
-    recording = recordSpans()
-    const runner = createHookRunner([{ name: 'shop', hooks: { onTest: async (ctx: ServiceContext) => void await ctx.trace('work', async () => {}, { rows: 2 }) } as never }], () => {})
-    await runner.run(base(), 'onTest' as never, {} as never)
-    const [hook, work] = recording.spans
-    expect(hook).toMatchObject({ name: 'hook onTest', attributes: { hook: 'onTest', plugin: 'shop' } })
-    expect(work).toMatchObject({ name: 'work', attributes: { rows: 2, plugin: 'shop' }, parentSpanId: hook!.spanId })
   })
 })

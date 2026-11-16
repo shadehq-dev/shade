@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createTeamMember, log, trace, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createTeamMember, log, trace, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createDb } from '@shadestack/core/db'
 import { copyOfTemplate } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
@@ -68,7 +68,6 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     get rebuild() {
       return unavailable()
     },
-    hooks: noopHooks,
     log,
     trace
   }

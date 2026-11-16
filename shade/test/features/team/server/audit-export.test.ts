@@ -6,7 +6,6 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { can, isForbiddenToAutomation, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
@@ -58,7 +57,6 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting the audit log (decision 0019 poin
     via: 'admin',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     cache: ports.cache,
     messages: ports.messages,
     counters: ports.counters,

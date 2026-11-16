@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../../kernel/hooks.ts'
 import { log } from '../../../../../kernel/log.ts'
 import type { EmailDriver } from '../../../../../kernel/ports.ts'
 import { trace } from '../../../../../kernel/trace.ts'
@@ -24,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the chosen email driver', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, vault, ...(mail ? { mail } : {})
+    rebuild: { request: () => {}, flush: async () => {} }, vault, ...(mail ? { mail } : {})
   })
   const save = (settings: unknown, secrets: Record<string, string> = {}) =>
     test.db.insert(providerSettings).values({ name: PROVIDER, settings: settings as Record<string, unknown>, secrets }).onConflictDoUpdate({ target: providerSettings.name, set: { settings: settings as Record<string, unknown>, secrets } })

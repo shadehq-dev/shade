@@ -45,11 +45,10 @@ const listener = listening('listener')
 
 describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
   let test: TestDatabase
-  let hooks: ServiceContext['hooks']
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    hooks = (await loadPlugins([shop, listener], { db: test.db, migrate: false, pluginsDir: '.' })).hooks
+    await loadPlugins([shop, listener], { db: test.db, migrate: false, pluginsDir: '.' })
     await refreshPluginSwitch(test.db)
   })
   afterAll(async () => {
@@ -67,8 +66,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin switch as a hook', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   /** The plugins' deliveries, as the worker runs them. */
   const deliver = async () => void await runQueuedJobs(admin())

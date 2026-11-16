@@ -5,7 +5,6 @@ import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -63,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the bus\'s adapters (decision 0051)', () =>
     setPluginSwitch(['shop', 'forwarder'], ['shop', 'forwarder'])
     await test.db.delete(tables.events)
   })
-  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, log, messages: coordination.messages } as unknown as ServiceContext, 'test')
+  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', log, messages: coordination.messages } as unknown as ServiceContext, 'test')
   const pay = () => inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1', email: 'Klant@Example.org' }))
 
   it('tells the pages of a topic an event maps to that it changed, right after the commit', async () => {

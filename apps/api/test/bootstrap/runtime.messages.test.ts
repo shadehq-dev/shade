@@ -5,7 +5,6 @@ import {
   customRoleOf,
   latestRestartRequest,
   manualClock,
-  noopHooks,
   requestRestart,
   resetPermissions,
   SAFETY_REREAD_MS,
@@ -14,7 +13,8 @@ import {
   setPluginEnabled,
   SYSTEM_ACTOR_ID,
   updateSettings,
-  log, trace,
+  log,
+  trace,
   type ManualClock,
   type ServiceContext
 } from '@shadestack/core/services'
@@ -74,7 +74,6 @@ const adminOn = (runtime: Runtime): ServiceContext => ({
     throw new Error('unused')
   },
   rebuild: { request: () => {}, flush: async () => {} },
-  hooks: noopHooks,
   log,
   trace,
   messages: runtime.redis.ports.messages

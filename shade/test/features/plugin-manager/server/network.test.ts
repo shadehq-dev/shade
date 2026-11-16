@@ -8,7 +8,6 @@ import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../../../testing/fixtures/outbound-tls.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { networkRefusal } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, loadPlugins } from '../../../../kernel/plugins/index.ts'
 import { OutboundFailure } from '../../../../kernel/outbound.ts'
@@ -130,7 +129,6 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginFetch (decision 0008 point 3)', () =>
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault
   })
   const own = (plugin = 'fetcher') => asPlugin(as(), plugin)

@@ -27,7 +27,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0019)', (
   /** The real app on the test database, with two routes that fail the way a bug and a refusal do. */
   function app(overrides: Record<string, unknown> = {}) {
     const runtime = testRuntime({}, { redis })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }), ...overrides })
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }), ...overrides })
     const app = createApp(runtime)
     app.post('/test/boom', async (c) => {
       await c.req.json()

@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm'
-import { memoryCoordination, noopHooks, recordError } from '@shadestack/core/services'
+import { memoryCoordination, recordError } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { captureLog } from '../testing/log.ts'
@@ -82,11 +82,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       name: 'counter',
       version: '1.0.0',
       code: CODE,
-      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test'] } }, routes: [], hooks: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
+      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test'] } }, routes: [], hooks: [], on: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
     // The call limit counts on the instance's counters (Redis), here in memory.
-    host = new SandboxHost({ db: test.db, hooks: noopHooks, counters: memoryCoordination().counters } as never, {
+    host = new SandboxHost({ db: test.db, counters: memoryCoordination().counters } as never, {
       fetch: async (target) => {
         seen.push(String(target))
         return new Response('fine', { status: 200, headers: { 'content-type': 'text/plain' } })
@@ -99,7 +99,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       onLimit: (plugin, reason) => void stopped.push([plugin, reason]),
       // What the runtime does with a crash (decision 0019): the error log, here the test database's.
       onCrash: sandboxCrashes(async (report) => {
-        await recordError({ db: test.db, hooks: noopHooks, actor: null, via: 'api' } as never, report)
+        await recordError({ db: test.db, actor: null, via: 'api' } as never, report)
       })
     })
     await host.sync([{ name: 'counter', code: CODE }])
@@ -248,7 +248,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
   it('leaves a plugin out whose process does not start, and still starts the others (state machines S1)', async () => {
     const logged = captureLog()
     const crashes: string[] = []
-    const other = new SandboxHost({ db: test.db, hooks: noopHooks, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000, onCrash: plugin => void crashes.push(plugin) })
+    const other = new SandboxHost({ db: test.db, counters: memoryCoordination().counters } as never, { watchIntervalMs: 3_600_000, onCrash: plugin => void crashes.push(plugin) })
     try {
       // Code workerd can't load: its process exits before it answers.
       await other.sync([{ name: 'broken', code: 'export default {' }, { name: 'counter', code: CODE }])

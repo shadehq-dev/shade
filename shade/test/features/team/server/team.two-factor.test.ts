@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
@@ -40,7 +39,6 @@ describe.skipIf(!TEST_DATABASE_URL)('two-factor', () => {
     get rebuild(): never {
       throw new Error('unused')
     },
-    hooks: noopHooks,
     counters: ports.counters
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })

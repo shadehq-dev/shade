@@ -5,7 +5,6 @@ import * as tables from '../../../../exports/tables.ts'
 // Through the entry that loads every feature's manifest part first, as the API does.
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -77,7 +76,6 @@ describe.skipIf(!TEST_DATABASE_URL)('managing a plugin\'s team members', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault,
     adminUrl: 'https://admin.example.org',
     mail: { send: async message => void sent.push(message) }

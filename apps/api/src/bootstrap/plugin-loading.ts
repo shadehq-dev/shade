@@ -53,7 +53,7 @@ function loadFailure(message: string): Error {
 /**
  * The plugins to start: the installed server packages (decision 0007) and, in development, the folders of
  * SHADE_DEV_PLUGINS, which join them or replace one of the same name. What is left out is said in the log and recorded
- * through `reportError` (without hooks: they wait for the plugins to load).
+ * through `reportError`.
  */
 export async function loadInstalledAndDevPlugins(
   config: Config,

@@ -36,7 +36,6 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
-  let hooks: string[]
   /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
@@ -59,7 +58,6 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await loadEntryProbe(test.db, { plugins: [fontProbe] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-media-'))
     rebuilds = []
-    hooks = []
   })
   afterEach(async () => {
     await test.drop()
@@ -73,8 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     actor,
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
-    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
-    hooks: { run: async (_ctx, name) => void hooks.push(name) }
+    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
   const admin = () => context()
   const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })

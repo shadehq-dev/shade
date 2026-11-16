@@ -68,8 +68,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins\' subscriptions (decision 0051)', (
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const deliver = () => runQueuedJobs(context())
 

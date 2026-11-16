@@ -6,7 +6,6 @@ import { pluginActor, programActor } from '../../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
 import { ProgramHostError } from '../../../../kernel/ports.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -63,7 +62,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decisio
     via: 'admin',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     ...memoryCoordination(manualClock(Date.now())),
     ...(withHost ? { programHost: memory.programHost } : {})
   })

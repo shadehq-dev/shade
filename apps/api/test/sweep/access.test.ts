@@ -18,7 +18,7 @@ accessSweep(import.meta.url)
 /** A runtime of `role` on the memory ports and a test clock; its database is never reached (port 1). */
 function scheduledRuntime(role: TestRole, clock: ManualClock, schedules: LoadedPlugins['schedules'] = []): Runtime {
   const runtime = roleRuntime(role, { redis: memoryRedis(clock), clock })
-  return Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules }) })
+  return Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), schedules }) })
 }
 
 describe('the approval flow\'s setting (decision 0007 point 6)', () => {

@@ -2,7 +2,7 @@
  * What a console command acts with: the database and an actor, `via: 'cli'`, so its changes are audited as the
  * console's. Storage and site rebuilds are not available outside the API: a service that needs one says so.
  */
-import { log, noopHooks, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '@shadestack/core/services'
+import { log, SYSTEM_ACTOR_ID, trace, type ServiceContext } from '@shadestack/core/services'
 import type { Actor } from '@shadestack/core/schema'
 
 /** The console as an admin with no row of its own (`create-admin`'s actor): its changes are audited as `CLI`. */
@@ -29,7 +29,6 @@ export function consoleContext(
     get rebuild(): never {
       return unavailable('Rebuild', command)()
     },
-    hooks: noopHooks,
     log,
     trace,
     ...extra

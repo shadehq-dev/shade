@@ -7,7 +7,6 @@ import { CORE_ACTIONS } from '../actions.ts'
 import type { ServiceContext } from '../context.ts'
 import type { Database } from '../db/index.ts'
 import { runMigrations } from '../db/migrate.ts'
-import { createHookRunner, type HookRunner } from '../hooks.ts'
 import { teamRoleProblems } from './team-roles.ts'
 import { clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions.ts'
 import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeRealtimeProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
@@ -23,7 +22,6 @@ import { parseCron, timeZoneProblem } from '../schedules/cron.ts'
 import * as z from 'zod'
 import { answerType, type AnswerType } from './answers.ts'
 import { contributionsAmong, contributionShapeProblems, type ContributionIssue, type PluginContribution } from './contributions.ts'
-import { log } from '../log.ts'
 import type { UpgradeBackup } from '../upgrades/backup.ts'
 import { pendingMigrations, pluginMigrationsTable, type MigrationSources } from '../upgrades/migrations.ts'
 
@@ -31,7 +29,6 @@ export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
   /** Route table keyed by `<METHOD> /<plugin-name><path>`, matched by the API's dispatcher. */
   routes: ReadonlyMap<string, { plugin: string, route: PluginRoute }>
-  hooks: HookRunner
   /** Schedules of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */
   schedules: readonly BackgroundSchedule[]
   /** The plugins' migrations this load applied, by plugin (only those that had any; empty without `migrate`). */
@@ -87,7 +84,6 @@ let startPlugins: readonly ShadePlugin[] = []
 let untrusted: readonly ShadePlugin[] = []
 /** The route table of the last `loadPlugins`, which `setUntrustedPlugins` adds the untrusted plugins' routes to. */
 let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
-let untrustedHooks: HookRunner = { run: async () => {} }
 /** The actions the last load registered, forgotten before the plugins load again (like every feature part's registrations). */
 let loadedActions: string[] = []
 
@@ -202,7 +198,7 @@ export function onUntrustedPlugins(follow: (plugins: readonly ShadePlugin[]) => 
   follow(untrusted)
 }
 
-export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => log.error(`${pluginName} hook ${hook} failed`, { error })): void {
+export function setUntrustedPlugins(plugins: readonly ShadePlugin[]): void {
   for (const plugin of plugins) {
     if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Untrusted plugin "${plugin.name}" has the name of a trusted plugin`)
     // Its parts and capabilities against its trust (decision 0008): a sandbox package asking for what only trusted
@@ -219,7 +215,6 @@ export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError
   untrusted = plugins
   for (const plugin of plugins) setPluginGrants(plugin.name, untrustedUses(plugin))
   setPluginCapabilityNeeds(installedPlugins().map(plugin => [plugin.name, settingsOfCapabilities(plugin.capabilities)] as const))
-  untrustedHooks = createHookRunner(plugins, onHookError)
   for (const follow of untrustedFollowers) follow(plugins)
 }
 
@@ -231,7 +226,6 @@ export interface LoadPluginsOptions {
   pluginDirs?: Readonly<Record<string, string>>
   /** Otherwise a folder holding one folder per plugin (`<pluginsDir>/<name>/`), as core's tests keep their fixtures. */
   pluginsDir?: string
-  onHookError?: (pluginName: string, hook: string, error: unknown) => void
   /**
    * With `migrate`: the kernel's port for the backup before migrations (decision 0002 point 6), called with the plugins'
    * pending migrations once every check passed and before any runs. When it throws, nothing is migrated or loaded.
@@ -500,7 +494,7 @@ export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit:
  *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0008),
  *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/user/<name>/*`).
- * 6. Hooks: `createHookRunner(plugins, onHookError)`.
+ * 6. Hooks: each an alias of a catalog event, subscribed by the events' manifest part `on` (decision 0051).
  * 7. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
  * 8. Every feature part registers itself (data sources, collection tables, publish checks, payments, MCP tools,
  *    retention, personal data, consent; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
@@ -579,16 +573,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   setPluginRequirements(plugins.map(plugin => [plugin.name, Object.keys(requiredPlugins(plugin))] as const))
   routeTable = routes
 
-  const onHookError = options.onHookError ?? ((pluginName, hook, error) => log.error(`${pluginName} hook ${hook} failed`, { error }))
-  const loadedHooks = createHookRunner(plugins, onHookError)
-  // Untrusted plugins hear the same events, after the ones loaded at start (setUntrustedPlugins).
-  const hooks: HookRunner = {
-    async run(ctx, name, payload) {
-      await loadedHooks.run(ctx, name, payload)
-      await untrustedHooks.run(ctx, name, payload)
-    }
-  }
-  return { plugins, routes, hooks, schedules, migrated }
+  return { plugins, routes, schedules, migrated }
 }
 
 /**

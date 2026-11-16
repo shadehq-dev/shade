@@ -6,7 +6,6 @@ import { pluginActor } from '../../../../kernel/actor.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { holdLock } from '../../../testing/locks.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../../plugin-sdk/tools/package.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { loadDevPlugins } from '../../../../kernel/plugins/dev.ts'
@@ -116,7 +115,6 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
 
   beforeAll(async () => {
@@ -183,7 +181,6 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     trustedPluginKeys: trusted
   })
   const signed = (changes: Partial<PluginPackage> = {}) => signPluginPackage({ ...pkg, ...changes }, keys.privateKeyPem, 'rg-digital')

@@ -6,7 +6,6 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { holdLock } from '../../../testing/locks.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { installedPlugins, definePlugin, isUntrustedPlugin, loadPlugins, setPluginSwitch, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -134,7 +133,6 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault,
     trustedPluginKeys: [{ name: 'rg-digital', publicKey: keys.publicKey }]
   })
@@ -227,7 +225,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     const saved = await saveUntrustedPluginPage(as(), 'weather', 'stations', { values: { station: 'De Bilt', refreshMinutes: 15, sneaky: 'dropped' } })
     expect(saved.values).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
     // The plugin reads it from its own kv.
-    expect(await sandboxCall({ db: test.db, hooks: noopHooks } as never, 'weather', 'kv.get', { key: 'admin:stations' })).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
+    expect(await sandboxCall({ db: test.db } as never, 'weather', 'kv.get', { key: 'admin:stations' })).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.filter(entry => entry.action === 'plugins.page').at(-1)).toMatchObject({ targetId: 'weather', meta: { page: 'stations' } })
 
@@ -334,7 +332,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await reload()
     await switchOn()
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
-    const bridge = { db: test.db, vault, hooks: noopHooks } as never
+    const bridge = { db: test.db, vault } as never
 
     expect(await sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).toBeNull()
     await sandboxCall(bridge, 'weather', 'kv.set', { key: 'last', value: { temp: 12 } })
@@ -377,7 +375,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(route.realtime?.({ params: { id: '42' }, query: {}, headers: {} } as never)).toBe('order:42')
 
     const ports = memoryCoordination(manualClock())
-    const bridge = { db: test.db, vault, hooks: noopHooks, messages: ports.messages } as never
+    const bridge = { db: test.db, vault, messages: ports.messages } as never
     const heard: string[] = []
     await ports.messages.subscribe(realtimeChannel('weather', 'order:42'), message => void heard.push(message.kind))
     await sandboxCall(bridge, 'weather', 'realtime.send', { topic: 'order:42' })
@@ -411,7 +409,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
     await switchOn()
-    const bridge = { db: test.db, vault, hooks: noopHooks, messages: memoryCoordination(manualClock()).messages } as never
+    const bridge = { db: test.db, vault, messages: memoryCoordination(manualClock()).messages } as never
     await expect(sandboxCall(bridge, 'weather', 'realtime.send', { topic: 'order:42' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(sandboxCall(bridge, 'weather', 'notify.admins', { subject: 'Hi', text: 'Hello' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
@@ -422,7 +420,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await test.db.insert(tables.plugins).values({ name: 'billing', enabled: true })
     await reload()
     await switchOn()
-    const bridge = { db: test.db, vault, hooks: noopHooks } as never
+    const bridge = { db: test.db, vault } as never
     expect(await sandboxCall(bridge, 'weather', 'content.read', { path: '/billing/invoices', query: { year: '2026' } })).toEqual({ query: { year: '2026' } })
     // Only under the plugin's prefix: core serves no plugin's path without it.
     await expect(sandboxCall(bridge, 'weather', 'content.read', { path: '/invoices' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -452,7 +450,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     await reload()
-    const bridge = { db: test.db, vault, hooks: noopHooks } as never
+    const bridge = { db: test.db, vault } as never
     await expect(sandboxCall(bridge, 'weather', 'kv.get', { key: 'last' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'The weather plugin is switched off' })
     await expect(sandboxCall(bridge, 'weather', 'settings.get')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await allowedHostsOf(test.db, 'weather')).toEqual([])
@@ -489,7 +487,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await test.db.delete(tables.notifications)
     await test.db.insert(tables.teamMembers).values({ email: 'ann@example.org', name: 'Ann', role: 'admin' })
     try {
-      const bridge = { db: test.db, vault, hooks: noopHooks } as never
+      const bridge = { db: test.db, vault } as never
       await sandboxCall(bridge, 'weather', 'notify.admins', { subject: 'Storm', text: 'A storm tomorrow', at: new Date(Date.now() + 3600_000).toISOString(), key: 'storm' })
       expect(await test.db.select().from(tables.notifications)).toHaveLength(1)
       await removeUntrustedPlugin(as(), 'weather', { confirm: 'weather' })

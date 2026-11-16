@@ -5,7 +5,6 @@ import type { OutboundSeams } from '../../../kernel/outbound.ts'
 import { systemActor } from '../../../kernel/actor.ts'
 import { forPlugin, type ServiceContext } from '../../../kernel/context.ts'
 import type { Database } from '../../../kernel/db/index.ts'
-import { noopHooks } from '../../../kernel/hooks.ts'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { recordError } from '../../errors/server/index.ts'
 import { rebuildTargets } from './rebuild.ts'
@@ -91,7 +90,7 @@ export function createRebuildTrigger(options: RebuildTriggerOptions): RebuildTri
 
   /** The system's context, or `{ db }` as the system with no hooks when there is none (decision 0006 point 14). */
   // Kept: the fallback is a partial context (no files, log or trace); see the core review notes.
-  const systemContext = () => options.context?.() ?? ({ db, actor: systemActor('rebuild'), via: 'cli', hooks: noopHooks } as unknown as ServiceContext)
+  const systemContext = () => options.context?.() ?? ({ db, actor: systemActor('rebuild'), via: 'cli' } as unknown as ServiceContext)
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0017); their outcome is kept on each frontend, and a failure goes to the

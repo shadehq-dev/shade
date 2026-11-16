@@ -52,7 +52,6 @@ const channelContext = (ctx: ServiceContext): ServiceContext => ({
   db: ctx.db,
   actor: systemActor('notify'),
   via: ctx.via,
-  hooks: ctx.hooks,
   ...(ctx.vault ? { vault: ctx.vault } : {}),
   ...(ctx.mail ? { mail: ctx.mail } : {})
 }) as ServiceContext

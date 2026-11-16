@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -45,7 +44,6 @@ describe.skipIf(!TEST_DATABASE_URL)('adding a passkey', () => {
     get rebuild(): never {
       throw new Error('unused')
     },
-    hooks: noopHooks,
     counters: ports.counters
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })

@@ -61,7 +61,7 @@ The decision records (docs/decisions: 0001 to 0022, all accepted; the later reco
 
 ## Architecture rules
 - API routes stay thin: parse input with a schema, call a core service, return.
-- Services take a `ServiceContext` ({ db, actor, via, files, rebuild, hooks }, plus optional ones such as vault and mail) as first argument. No globals or env reads inside core.
+- Services take a `ServiceContext` ({ db, actor, via, files, rebuild }, plus optional ones such as vault and mail) as first argument. No globals or env reads inside core.
 - Every service starts with a permission check, validates input, writes in a transaction, records an audit entry.
 - Core throws its own `ShadeError` (NOT_FOUND, FORBIDDEN, UNAUTHORIZED, VALIDATION, CONFLICT); the API maps it to HTTP (`apps/api/src/http/errors.ts`).
 - The site never imports core or db — only the sdk over HTTP.

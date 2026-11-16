@@ -26,7 +26,6 @@ import { useBreakers } from '../../../../kernel/breaker.ts'
 import { QUEUE_VISIBILITY_MS } from '../../../../kernel/queue/consumer.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import type { OutboundRequest } from '../../../../kernel/outbound.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -83,7 +82,6 @@ describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 p
     vault,
     files: { url: (key: string) => `https://media.example.org/${key}` } as unknown as ServiceContext['files'],
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   const admin = () => ctx()
   const editor = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' })

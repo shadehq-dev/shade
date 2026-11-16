@@ -3,7 +3,6 @@ import * as z from 'zod'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { createVault, type Vault } from '../../../../kernel/vault.ts'
@@ -36,7 +35,6 @@ describe.skipIf(!TEST_DATABASE_URL)('provider settings storage', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     ...(withVault ? { vault: withVault } : {})
   })
   const write = (secrets: Record<string, string | null | undefined>, settings: Record<string, unknown> = { host: 'smtp.example.org' }, ctx = context()) =>

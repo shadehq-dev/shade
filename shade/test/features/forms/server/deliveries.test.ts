@@ -8,7 +8,6 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import { pluginActor, type Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -104,7 +103,6 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     mail: { send: async () => {} }
   })
 

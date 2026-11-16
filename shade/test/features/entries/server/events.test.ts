@@ -48,8 +48,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entry events (decision 0051)', () => {
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const stored = async (): Promise<ShadeEvent[]> => (await test.db.select().from(tables.events).orderBy(asc(tables.events.at), asc(tables.events.depth))).map(row => ({
     id: row.id, name: row.name, source: row.source, subject: { type: row.subjectType, id: row.subjectId }, at: row.at.toISOString(), causedBy: row.causedBy, requestId: row.requestId, data: row.data

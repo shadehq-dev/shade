@@ -47,13 +47,12 @@ describe('the paths slot (static)', () => {
 
 describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
   let test: TestDatabase
-  let hooks: ServiceContext['hooks']
 
   afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
     heard.length = 0
-    hooks = (await loadEntryProbe(test.db, { plugins: [listener] })).hooks
+    await loadEntryProbe(test.db, { plugins: [listener] })
   })
   afterEach(async () => {
     await test.drop()
@@ -68,8 +67,7 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   // Paths hear publishes and deletions durably, and the plugins hear the moves the same way (decision 0051): the
   // deliveries run as the worker would run them, round after round while one writes more.

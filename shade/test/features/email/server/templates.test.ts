@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import { listEmailLog, updateEmailSettings } from '../../../../features/email/server/email.ts'
@@ -80,7 +79,6 @@ describe.skipIf(!TEST_DATABASE_URL)('email templates', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault,
     mail: { send: async (message) => {
       sent.push(message)

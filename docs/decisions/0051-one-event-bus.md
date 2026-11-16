@@ -4,8 +4,8 @@
 in four parts, all built on 16 November 2026: the event, the catalog, `emitEvent` in the transaction, the entries'
 events (part 1); durable and immediate delivery, core's listeners on the bus, waiting while a plugin is off, the emit
 caps (part 2); plugins' `on` and the hooks as subscriptions (part 3); the adapters, and untrusted plugins' `on` list
-(part 4). Left: the forms and payments adapters of point 6 come with their plugins (E3, E2), and removing the hook
-runner (`ctx.hooks`, `HookRunner`, `test.hooks`), which nothing calls any more, in the change right after. Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
+(part 4); the hook runner removed right after (`ctx.hooks`, `HookRunner`, `noopHooks`, `test.hooks`). Left: the
+forms and payments adapters of point 6 come with their plugins (E3, E2). Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
 [0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it
@@ -185,3 +185,5 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   `subscribe` capability opened to them ("hears X" lines), and gets each in its ids view at
   `POST /__shade/events/<name>` on the worker, an entry's only for a collection with a public API. `ctx.hooks`,
   `HookRunner` and `test.hooks` are unused and go in the change right after this one.
+- 16 November 2026: the hook runner is removed (`ServiceContext.hooks`, `HookRunner`, `createHookRunner`, `noopHooks`,
+  the testing entry's `test.hooks`): every hook is an alias of an event, heard as a subscription (Dimitri's Q2 (b)).

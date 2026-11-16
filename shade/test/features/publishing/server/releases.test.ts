@@ -19,7 +19,6 @@ import { trace } from '../../../../kernel/trace.ts'
 describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
   let test: TestDatabase
   let rebuilds: string[]
-  let hooks: string[]
   /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
@@ -30,7 +29,6 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
     rebuilds = []
-    hooks = []
   })
   afterEach(async () => {
     await test.drop()
@@ -45,8 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
-    hooks: { run: async (_ctx, name) => void hooks.push(name) }
+    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */
@@ -67,7 +64,6 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     const news = await post('Spring is here', 'spring-is-here')
     await settle()
     rebuilds = []
-    hooks = []
 
     const release = await createRelease(eva, { name: 'Spring campaign', description: 'Goes live on 1 March' })
     await addToRelease(eva, release.id, { collection: PAGES, id: sale.id })

@@ -8,7 +8,6 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -19,7 +18,7 @@ describe.skipIf(!TEST_DATABASE_URL)('"Back up now" (decision 0003 point 9, step 
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'queue.backups.manual' }
   const coordination = memoryCoordination()
   const context = (actor: Actor | null = admin): ServiceContext => ({
-    db: test.db, log, trace, actor, via: 'api', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, leases: coordination.leases
+    db: test.db, log, trace, actor, via: 'api', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, leases: coordination.leases
   })
   beforeEach(async () => {
     test = await createTestDatabase()

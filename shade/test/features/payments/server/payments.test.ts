@@ -8,7 +8,6 @@ import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { loadPlugins } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -84,7 +83,6 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     via: 'api',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault: createVault('a-secret-that-is-long-enough-for-tests', 'shade:plugin-settings'),
     apiUrl: 'https://admin.example.org',
     ...(provider ? { payments: provider } : {})

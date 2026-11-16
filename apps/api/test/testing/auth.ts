@@ -1,4 +1,4 @@
-import { noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import type { TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
@@ -15,7 +15,7 @@ export const TEST_PASSWORD = 'een-lang-genoeg-wachtwoord'
 
 /** The service context of the command line (the system admin), for making team members and users' roles. */
 export function systemContext(db: TestDatabase['db']): ServiceContext {
-  return { db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+  return { db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
 }
 
 /** Signs a team member in (the response, whatever it is). */

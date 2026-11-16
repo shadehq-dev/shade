@@ -8,7 +8,7 @@ import { builtinCollections, registerCollections } from '@shadestack/core/collec
 import { createDb, runMigrations, type Database } from '@shadestack/core/db'
 import { TEST_DATABASE_URL } from '@shadestack/core/db/testing'
 import { registerCollectionActions } from '@shadestack/core/permissions'
-import { createApiToken, createEntry, createLocalFiles, createTeamMember, createVault, log, noopHooks, openSealed, publishEntry, runBackup, SYSTEM_ACTOR_ID, trace, updateEmailSettings, uploadMedia, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createEntry, createLocalFiles, createTeamMember, createVault, log, openSealed, publishEntry, runBackup, SYSTEM_ACTOR_ID, trace, updateEmailSettings, uploadMedia, type ServiceContext } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appliedMigrations, backupOptionsFor, extractMediaInto, pgDumpArgs, pgEnvironment, pgRestoreArgs, pipeInto, restoreDatabaseInto, streamOf } from '../../src/bootstrap/backups.ts'
@@ -124,7 +124,6 @@ describe.skipIf(!pg)('the restore drill: pg_dump, pg_restore and the media tar i
       via: 'cli',
       files: createLocalFiles({ root: folders.from, publicBaseUrl: `${ADMIN}/uploads` }),
       rebuild: { request: () => {}, flush: async () => {} },
-      hooks: noopHooks,
       log,
       trace,
       vault
