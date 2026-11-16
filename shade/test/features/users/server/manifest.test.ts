@@ -124,8 +124,8 @@ describe('user roles in the manifest (decision 0011)', () => {
 
   it('is no part of an uploaded plugin, which keeps public and session routes (platform plan rule 3)', () => {
     const uploaded = { name: 'up', version: '1.0.0', description: 'x', sandbox: { author: null, capabilities: [], hosts: [], installedAt: new Date().toISOString() } }
-    expect(() => setUntrustedPlugins([{ ...uploaded, users: { roles: { fan: {} } } } as ShadePlugin])).toThrow('may only have settings, routes, hooks and email')
-    expect(() => setUntrustedPlugins([{ ...uploaded, server: { routes: [{ method: 'GET', path: '/x', auth: { user: 'x' }, handler: async () => null }] } } as ShadePlugin])).toThrow('may only have public and session routes')
+    expect(() => setUntrustedPlugins([{ ...uploaded, users: { roles: { fan: {} } } } as ShadePlugin])).toThrow('users needs the users capability, which needs a trusted plugin')
+    expect(() => setUntrustedPlugins([{ ...uploaded, server: { routes: [{ method: 'GET', path: '/x', auth: { user: 'x' }, handler: async () => null }] } } as ShadePlugin])).toThrow('server: user and token routes need a trusted plugin: GET /x (user: x)')
   })
 
   it('lists the roles on the consent, one line per scope, ability and canGive, so an update that widens them asks again', () => {

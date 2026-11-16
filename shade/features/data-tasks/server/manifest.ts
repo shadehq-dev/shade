@@ -48,7 +48,7 @@ function migrationsOf(plugin: ShadePlugin): { key: 'dataMigrations' | 'dataTasks
 
 registerManifestPart({
   key: 'dataMigrations',
-  // Each `<name>: { version, run, pauseMs? }`. No `untrusted`: an untrusted plugin with migrations (under either name) is refused.
+  // Each `<name>: { version, run, pauseMs? }`. An untrusted plugin with migrations (under either name) is refused: the part needs no capability it may have.
   validate: (plugin, problems) => {
     const found = migrationsOf(plugin)
     if (!found) return
@@ -89,7 +89,7 @@ registerManifestPart({
 // The earlier name, known so a plugin that still uses it loads; `dataMigrations` above checks and registers it.
 registerManifestPart({ key: 'dataTasks' })
 
-// What must be done before this version runs; no `untrusted`: an untrusted plugin has no data migrations to wait for.
+// What must be done before this version runs; an untrusted plugin has none (`untrustedPartProblems`).
 registerManifestPart({
   key: 'contractAfter',
   validate: (plugin, problems) => {

@@ -169,7 +169,7 @@ const categories = registerPluginValues<RegisteredConsent>({
 // optional: the site parts it covers come with the plugin.
 registerCapability<Record<string, never>>({
   name: 'consent',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'consent'),
   canBeOptional: false,

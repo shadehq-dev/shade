@@ -75,7 +75,7 @@ them services), and a plugin calls one small interface.
 5. **A plugin declares each capability it uses**, with its parameters, in its `capabilities` declaration
    ([0008](0008-one-capabilities-declaration.md)), and the consent shows them. Needing email, payments or user accounts
    is a capability (`email`, `payments`, `users`); the manifest has no `services` key. Which capabilities untrusted
-   plugins may have is said per capability below, and is enforced by each definition's `allowedFor`: `queue`,
+   plugins may have is said per capability below, and is enforced by each definition's `untrusted` ([0008](0008-one-capabilities-declaration.md) point 1): `queue`,
    `webhooks`, `files`, `events` and `process` are for trusted plugins only, and so are `network`'s streams (point 28); `realtime` and `notify` are for
    both ([0008](0008-one-capabilities-declaration.md) point 12); cache headers (point 22) are part of a route's `http`
    line and hold for both; health (point 23) is no capability and covers both.

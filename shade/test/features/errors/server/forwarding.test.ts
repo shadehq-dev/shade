@@ -176,7 +176,7 @@ describe('the manifest part errorForwarding', () => {
   })
 
   it('refuses an untrusted plugin as a forwarder', () => {
-    expect(() => setUntrustedPlugins([definePlugin({ name: 'fwd-c', version: '1.0.0', description: 'x', errorForwarding: forwarding })])).toThrow('Untrusted plugin "fwd-c" may only have')
+    expect(() => setUntrustedPlugins([definePlugin({ name: 'fwd-c', version: '1.0.0', description: 'x', errorForwarding: forwarding })])).toThrow('an untrusted plugin may not have errorForwarding')
     setUntrustedPlugins([])
   })
 

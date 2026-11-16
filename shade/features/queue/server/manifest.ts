@@ -22,7 +22,7 @@ declare module '../../../kernel/plugins/define' {
 type QueueParams = z.infer<typeof QueueParamsSchema>
 registerCapability<QueueParams>({
   name: 'queue',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: QueueParamsSchema,
   lines: linesWith('queue', params => Object.keys(params.queues)),
   words: params => Object.entries(params.queues).map(([name, queue]) => `${name}: ${queue.retries} retries, ${queue.concurrency} at a time`),
@@ -40,8 +40,8 @@ registerCapability<QueueParams>({
 
 registerManifestPart({
   key: 'jobs',
-  // Each `{ name, run, giveUp? }` once, with its parameters in the queue capability, which names no other job. No
-  // `untrusted`: an untrusted plugin with jobs is refused.
+  // Each `{ name, run, giveUp? }` once, with its parameters in the queue capability, which names no other job. An
+  // untrusted plugin with jobs is refused: the part gives no lines, and the queue capability is trusted plugins' only.
   validate: (plugin, problems) => {
     const jobs = (plugin as { jobs?: unknown }).jobs
     if (jobs === undefined) return

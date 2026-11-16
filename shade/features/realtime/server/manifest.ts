@@ -11,15 +11,19 @@ import { realtimeProblems, socketLines } from './sockets.ts'
 registerCapability<Record<string, never>>({
   name: 'realtime',
   feature: 'realtime',
-  allowedFor: 'both',
+  // Untrusted plugins: updates only; a socket carries data, so it needs a trusted plugin.
+  untrusted: (_params, lines) => {
+    const sockets = lines.filter(line => line.startsWith('socket '))
+    return sockets.length ? [`sockets need a trusted plugin: ${sockets.join(', ')}`] : []
+  },
   params: z.strictObject({}),
   lines: linesWith('realtime'),
   canBeOptional: true,
   available: () => true
 })
 
-// The manifest part `realtime` (decision 0011 point 21; `PluginRealtime` is declared in sockets.ts): its `sockets`. No
-// `untrusted`: an untrusted plugin with this part is refused at load and install, because socket messages carry data.
+// The manifest part `realtime` (decision 0011 point 21; `PluginRealtime` is declared in sockets.ts): its `sockets`. An
+// untrusted plugin with sockets is refused at load and install by the capability's limits, since socket messages carry data.
 registerManifestPart({
   key: 'realtime',
   validate: (plugin, problems) => realtimeProblems(plugin, problems),

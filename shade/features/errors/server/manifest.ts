@@ -43,5 +43,5 @@ registerManifestPart({
     registerErrorForwarder(plugin.name, plugin.errorForwarding.forward)
     registered = plugin.name
   }
-  // No `untrusted`: an untrusted plugin with this part is refused.
+  // An untrusted plugin with this part is refused: it needs no capability an untrusted plugin may have.
 })

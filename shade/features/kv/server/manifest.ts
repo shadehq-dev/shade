@@ -47,12 +47,11 @@ export function kvCapability(): CapabilityDefinition<KvParams> {
   return {
     name: 'kv',
     sandboxName: 'kv',
-    allowedFor: 'both',
+    // Untrusted plugins keep nothing about a person in kv.
+    untrusted: params => params.data.personal !== 'none' ? ['an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'] : [],
     params: KvParamsSchema,
     lines: plugin => derivedLinesOf(plugin, 'kv'),
     words: kvWords,
-    trustProblems: (params, _lines, trust) =>
-      trust === 'untrusted' && params.data.personal !== 'none' ? ['an untrusted plugin keeps nothing about a person in kv (data.personal must be none)'] : [],
     canBeOptional: true,
     available: () => true,
     wider: (prev, next) => [

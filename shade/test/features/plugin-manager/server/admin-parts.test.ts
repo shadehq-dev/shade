@@ -153,7 +153,7 @@ describe('the admin slot (decision 0009)', () => {
   it('leaves admin parts to plugins with full access: an uploaded plugin may not have them', () => {
     const uploaded = { name: 'uploaded-slots', version: '1.0.0', description: 'Test' }
     for (const admin of [{ widgets: [widget] }, { panels: [panel] }, { settings: [section] }, { sidebar: { group: { label: 'X' }, entries: [] } }]) {
-      expect(() => setUntrustedPlugins([{ ...uploaded, admin } as ShadePlugin]), Object.keys(admin)[0]).toThrow(/may only have/)
+      expect(() => setUntrustedPlugins([{ ...uploaded, admin } as ShadePlugin]), Object.keys(admin)[0]).toThrow(/an untrusted plugin may not have admin|admin needs the adminPlaces capability, which needs a trusted plugin/)
     }
     setUntrustedPlugins([])
   })

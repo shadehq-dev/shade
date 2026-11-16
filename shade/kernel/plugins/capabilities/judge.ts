@@ -1,4 +1,6 @@
 import type { ShadePlugin } from '../define.ts'
+import { manifestParts } from '../manifest-parts.ts'
+import { derivedCapabilities } from './lines.ts'
 import type { PluginTrustLevel } from '../trust.ts'
 import { isPlainObject } from '../user-roles.ts'
 import { resolveCapabilities, capabilityDeclarationProblems } from './resolve.ts'
@@ -18,9 +20,10 @@ export type CapabilityVerdict
 /**
  * One capability against the plugin's trust and this instance (plugin platform design §3.5):
  * - a capability or parameter this SHADE doesn't know, or an optional one that cannot be: refused (`invalid`);
- * - its "allowed for" excludes the trust: refused when required, in one sentence (`capabilityRefusal`), else skipped
- *   (`trust`);
- * - its definition's `trustProblems` are not empty: refused with them when required, else skipped (`invalid`);
+ * - its `untrusted` excludes the trust (`false` for an untrusted plugin, `'only'` for a trusted one): refused when
+ *   required, in one sentence (`capabilityRefusal`), else skipped (`trust`);
+ * - for an untrusted plugin, its `untrusted` limits find something it may not have: refused with them when required,
+ *   else skipped (`invalid`);
  * - this SHADE does not offer it yet: refused when required, else skipped (`unavailable`);
  * - otherwise active. Whether an admin left an optional one off is the instance's record (`plugin_capabilities`).
  * `plugin` names the plugin in the sentences.
@@ -37,10 +40,11 @@ export function judgeCapability(name: string, entry: ResolvedCapability, trust: 
   if (optional && !mayBeOptional) return { state: 'refused', reason: 'invalid', sentences: [`${plugin} declares the ${name} capability as optional, and it cannot be`] }
   const verdict = (reason: Exclude<CapabilitySkipReason, 'admin'>, sentences: string[]): CapabilityVerdict =>
     optional ? { state: 'skipped', reason, sentences } : { state: 'refused', reason, sentences }
-  if (definition.allowedFor !== 'both' && definition.allowedFor !== trust) {
-    return verdict('trust', [capabilityRefusal(plugin, name, definition.allowedFor === 'trusted' ? 'trusted-only' : 'untrusted-only')])
+  const { untrusted } = definition
+  if (trust === 'untrusted' ? untrusted === false : untrusted === 'only') {
+    return verdict('trust', [capabilityRefusal(plugin, name, trust === 'untrusted' ? 'trusted-only' : 'untrusted-only')])
   }
-  const problems = definition.trustProblems?.(parsed.data as never, entry.lines, trust) ?? []
+  const problems = trust === 'untrusted' && typeof untrusted === 'function' ? untrusted(parsed.data as never, entry.lines) : []
   if (problems.length) return verdict('invalid', problems.map(problem => `${plugin}: ${problem}`))
   if (!definition.available(env)) {
     return verdict('unavailable', [capabilityRefusal(plugin, name, 'unavailable')])
@@ -64,6 +68,46 @@ export function validateCapabilities(resolved: ResolvedCapabilities, trust: Plug
     else result.active.push(name)
   }
   return result
+}
+
+/**
+ * The parts an untrusted plugin may have that need no capability (decision 0007; kept open, Dimitri, 16 November 2026):
+ * who it is, its declaration, its sandbox, its settings, hooks, health check and contributions.
+ */
+export const UNTRUSTED_OPEN_PARTS: readonly string[] = ['name', 'version', 'description', 'shade', 'capabilities', 'sandbox', 'settings', 'hooks', 'health', 'contributes']
+
+/** Core parts whose whole content becomes capability lines (`derivedCapabilities`): routes, schedules, processes, sources, shares. */
+const CORE_LINE_PARTS: readonly string[] = ['server', 'schedules', 'processes', 'allowedSources', 'shares']
+
+/**
+ * What an untrusted plugin may not have of its manifest's parts (decision 0007; batch B4a of decision 0049): trust is
+ * one property of a capability (`CapabilityDefinition.untrusted`), so a part is its capabilities' to allow. A part is
+ * allowed when it is open (`UNTRUSTED_OPEN_PARTS`), or when each capability it needs (the lines it gives,
+ * `derivedCapabilities` of the part alone) is one an untrusted plugin may have, within its limits: a user route, a
+ * socket or a read model is refused by its capability. Any other part is refused, deny by default, as is one that
+ * gives no lines here (admin pages, tables, an empty list), since lines may not cover all a part does; only `server`
+ * may give none (a plugin without routes).
+ */
+export function untrustedPartProblems(plugin: ShadePlugin, parts: readonly string[]): string[] {
+  const problems: string[] = []
+  const lineParts = new Set([...CORE_LINE_PARTS, ...manifestParts().filter(part => part.capabilityLines).map(part => part.key)])
+  for (const key of parts) {
+    if (UNTRUSTED_OPEN_PARTS.includes(key)) continue
+    // The part alone, with the plugin's name: what it needs, apart from the other parts.
+    const alone: ShadePlugin = { name: plugin.name, version: plugin.version, description: plugin.description, ...Object.fromEntries(Object.entries(plugin).filter(([part]) => part === key)) }
+    const needed = lineParts.has(key) ? Object.entries(derivedCapabilities(alone)) : []
+    if (!needed.length && key !== 'server') {
+      problems.push(`an untrusted plugin may not have ${key}: it needs no capability an untrusted plugin may have`)
+      continue
+    }
+    // Trust only: a part's lines, never parameters (those are the declaration's, judged by `capabilityProblems`).
+    for (const [name, entry] of needed) {
+      const untrusted = capabilityDefinition(name)?.untrusted
+      if (untrusted === false) problems.push(`${key} needs the ${name} capability, which needs a trusted plugin`)
+      else if (typeof untrusted === 'function') problems.push(...untrusted(entry!.params as never, entry!.lines).map(problem => `${key}: ${problem}`))
+    }
+  }
+  return problems
 }
 
 /**

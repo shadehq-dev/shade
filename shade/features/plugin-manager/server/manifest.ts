@@ -62,9 +62,7 @@ registerManifestPart({
     for (const route of plugin.server?.routes ?? []) {
       if (route.webhook && !secrets.has(route.webhook.secret)) problems.push(`webhook route ${route.path}: "${route.webhook.secret}" is not a secret setting`)
     }
-  },
-  // Untrusted plugins have settings too; stored like any plugin's.
-  untrusted: () => {}
+  }
 })
 
 const COLLECTION_VERBS = new Set(['read', 'create', 'update', 'publish', 'delete'])
@@ -89,7 +87,7 @@ function requiresProblem(plugin: ShadePlugin, where: string, action: string, col
 /*
  * The admin's parts of a plugin (decision 0009): checked like every part of the manifest (decision 0004), all at
  * once and before anything loads. Nothing is registered on the server: the admin reads the parts (development
- * plugins' at build time, server packages' from the API). Untrusted plugins may not have this part (no `untrusted`):
+ * plugins' at build time, server packages' from the API). Untrusted plugins may not have this part (its admin places' capability is trusted plugins' only):
  * they describe their admin pages with fields (decision 0007), and admin slots for them would need a decision of
  * their own (platform plan, rule 3).
  */

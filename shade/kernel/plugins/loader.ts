@@ -13,7 +13,7 @@ import { clearPluginGrants, forgetPluginGrants, listActions, pluginUseProblem, r
 import { CORE_PARTS, PLUGIN_ROUTE_AUTHS, routeAuthKind, routeCacheProblems, routeRealtimeProblems, type AnyPlugin, type PluginRoute, type PluginRouteAuthKind, type PluginThreadTask, type ShadePlugin } from './define.ts'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names.ts'
 import { manifestParts } from './manifest-parts.ts'
-import { capabilityProblems, settingsOfCapabilities } from './capabilities/index.ts'
+import { capabilityProblems, settingsOfCapabilities, untrustedPartProblems } from './capabilities/index.ts'
 import { trustClaimProblems, TRUST_CLAIM_KEYS, type PluginTrustLevel } from './trust.ts'
 import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires.ts'
 import { isPluginOn, setPluginRequirements, setPluginCapabilityNeeds } from './switch.ts'
@@ -188,41 +188,17 @@ export function isUntrustedPlugin(name: string): boolean {
 }
 
 /**
- * What an untrusted plugin may have (decision 0007): these core parts, and the feature parts that accept untrusted
- * plugins (settings, routes, hooks, email). An allowlist, so a part added to plugins later stays closed
- * to untrusted ones until it is allowed.
- */
-const UNTRUSTED_CORE_PARTS = ['name', 'version', 'description', 'shade', 'capabilities', 'server', 'hooks', 'sandbox', 'health', 'contributes']
-const untrustedParts = () => new Set([...UNTRUSTED_CORE_PARTS, ...manifestParts().filter(part => part.untrusted).map(part => part.key)])
-
-/**
  * Replaces the untrusted plugins (decision 0007): they join the plugins loaded at start (the Plugins screen, the switch, settings),
- * the route table and the hooks, without a restart. They may only have what an untrusted plugin can have
- * (`untrustedParts`): settings, routes, hooks and email. A name a plugin loaded at start has, or one that fails
- * `validatePlugin`, is refused (Error) and nothing changes.
+ * the route table and the hooks, without a restart. What each may have is `validatePlugin`'s for an untrusted plugin,
+ * its parts included (`untrustedPartProblems`: what its capabilities allow). A name a plugin loaded at start has, or
+ * one that fails `validatePlugin`, is refused (Error) and nothing changes.
  */
 export function setUntrustedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => log.error(`${pluginName} hook ${hook} failed`, { error })): void {
   for (const plugin of plugins) {
     if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Untrusted plugin "${plugin.name}" has the name of a trusted plugin`)
-    const allowed = untrustedParts()
-    const other = partsOf(plugin).filter(key => !allowed.has(key))
-    if (other.length) {
-      throw new Error(`Untrusted plugin "${plugin.name}" may only have settings, routes, hooks and email`)
-    }
-    // User identity is for trusted plugins only (decision 0011; 0007 unchanged).
-    if (plugin.server?.routes.some(route => route.auth !== 'public' && route.auth !== 'session')) {
-      throw new Error(`Untrusted plugin "${plugin.name}" may only have public and session routes`)
-    }
-    // Its capabilities against its trust (decision 0008): a sandbox package asking for one only trusted plugins have is
-    // refused at install already; this is the second wall.
+    // Its parts and capabilities against its trust (decision 0008): a sandbox package asking for what only trusted
+    // plugins have is refused at install already; this is the second wall.
     validatePlugin(plugin, 'untrusted')
-  }
-  // All or nothing: the feature parts first, back to the plugins before when one throws; the route table only after.
-  try {
-    for (const part of manifestParts()) part.untrusted?.(plugins)
-  } catch (error) {
-    for (const part of manifestParts()) part.untrusted?.(untrusted)
-    throw error
   }
   if (routeTable) {
     for (const [key, entry] of routeTable) if (untrusted.some(plugin => plugin.name === entry.plugin)) routeTable.delete(key)
@@ -357,6 +333,8 @@ export function validatePlugin(plugin: ShadePlugin, trust: PluginTrustLevel = pl
   // The capabilities declaration (decision 0008): strict, and checked against the plugin's trust (§3.5 of the plugin
   // platform design): a required capability its trust doesn't allow, or this SHADE doesn't offer yet, is refused.
   problems.push(...capabilityProblems(plugin, trust))
+  // An untrusted plugin's parts, by what their capabilities allow (decision 0007; batch B4a of decision 0049).
+  if (trust === 'untrusted') problems.push(...untrustedPartProblems(plugin, partsOf(plugin).filter(key => !(TRUST_CLAIM_KEYS as readonly string[]).includes(key))))
 
   for (const table of Object.values(plugin.db?.tables ?? {})) {
     const problem = namespaceProblem(name, 'table', getTableName(table), 'snake')

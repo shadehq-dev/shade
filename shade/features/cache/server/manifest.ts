@@ -23,7 +23,7 @@ export type CacheParams = z.infer<typeof CacheParamsSchema>
  */
 registerCapability<CacheParams>({
   name: 'cache',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: CacheParamsSchema,
   lines: linesWith('cache'),
   words: params => [

@@ -9,7 +9,7 @@ type WebhooksParams = z.infer<typeof WebhooksParamsSchema>
 registerCapability<WebhooksParams>({
   name: 'webhooks',
   feature: 'webhooks',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: WebhooksParamsSchema,
   // Each event is a line: a new event asks again.
   lines: linesWith('webhooks', params => Object.keys(params.events).map(event => `event ${event}`)),

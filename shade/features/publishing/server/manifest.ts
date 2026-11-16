@@ -104,10 +104,9 @@ registerManifestPart({
 registerCapability<Record<string, never>>({
   name: 'content',
   sandboxName: 'content:read',
-  allowedFor: 'both',
+  untrusted: (_params, lines) => (lines.length ? [`an untrusted plugin may only read content, not serve it: ${lines.join(', ')}`] : []),
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'content'),
-  trustProblems: (_params, lines, trust) => (trust === 'untrusted' && lines.length ? [`an untrusted plugin may only read content, not serve it: ${lines.join(', ')}`] : []),
   canBeOptional: lines => lines.length === 0,
   available: () => true
 })
@@ -115,7 +114,7 @@ registerCapability<Record<string, never>>({
 // The rebuild capability: it takes part in every rebuild of the frontends. Trusted plugins only, never optional.
 registerCapability<Record<string, never>>({
   name: 'rebuild',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'rebuild'),
   canBeOptional: false,

@@ -28,22 +28,20 @@ const hostLines = (params: { hosts?: readonly string[], fromSettings?: readonly 
 
 registerCapability<NoParams>({
   name: 'http',
-  allowedFor: 'both',
-  params: NoCapabilityParams,
-  lines: linesWith('http'),
   // Untrusted plugins: public and session routes only (decision 0011; 0007 unchanged).
-  trustProblems: (_params, lines, trust) => {
-    if (trust === 'trusted') return []
+  untrusted: (_params, lines) => {
     const closed = lines.filter(line => / \((user|user: .+|token)\)$/.test(line))
     return closed.length ? [`user and token routes need a trusted plugin: ${closed.join(', ')}`] : []
   },
+  params: NoCapabilityParams,
+  lines: linesWith('http'),
   canBeOptional: true,
   available: always
 })
 
 registerCapability<NoParams>({
   name: 'schedule',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: NoCapabilityParams,
   lines: linesWith('schedule'),
   canBeOptional: true,
@@ -53,7 +51,7 @@ registerCapability<NoParams>({
 type ProcessCapabilityParams = z.infer<typeof ProcessCapabilityParamsSchema>
 registerCapability<ProcessCapabilityParams>({
   name: 'process',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: ProcessCapabilityParamsSchema,
   lines: linesWith('process', params => Object.keys(params.processes)),
   words: params => Object.entries(params.processes).map(([name, process]) => `${name}: ${process.mode}, ${process.memoryMb ?? 64} MB, at most ${process.maxRestarts ?? 10} restarts`),
@@ -75,14 +73,8 @@ type NetworkParams = z.infer<typeof NetworkParamsSchema>
 registerCapability<NetworkParams>({
   name: 'network',
   sandboxName: 'network:request',
-  allowedFor: 'both',
-  params: NetworkParamsSchema,
-  // Each stream with its protocol is a line too (decision 0010 point 28), so a new one asks again.
-  lines: linesWith('network', params => [...hostLines(params), ...(params.streams ?? []).map(stream => `stream ${stream}`)]),
-  words: params => params.streams?.length ? ['streams: at most 8 open at once, 1 MB per message, closed after 2 minutes without data'] : [],
   // Untrusted plugins: named public hosts only, behind the gate (decision 0007); streams are for trusted plugins' processes.
-  trustProblems: (params, _lines, trust) => {
-    if (trust === 'trusted') return []
+  untrusted: (params) => {
     const problems: string[] = []
     const wildcards = (params.hosts ?? []).filter(host => host.startsWith('*.'))
     if (wildcards.length) problems.push(`hosts with a wildcard need a trusted plugin: ${wildcards.join(', ')}`)
@@ -90,19 +82,23 @@ registerCapability<NetworkParams>({
     if (params.streams?.length) problems.push(`streams need a trusted plugin: ${params.streams.join(', ')}`)
     return problems
   },
+  params: NetworkParamsSchema,
+  // Each stream with its protocol is a line too (decision 0010 point 28), so a new one asks again.
+  lines: linesWith('network', params => [...hostLines(params), ...(params.streams ?? []).map(stream => `stream ${stream}`)]),
+  words: params => params.streams?.length ? ['streams: at most 8 open at once, 1 MB per message, closed after 2 minutes without data'] : [],
   canBeOptional: true,
   available: always
 })
 
 // The entries carried from the manifest's parts (decision 0008 point 1, second table): lines only, never optional.
 for (const name of ['allowedSources', 'sharedCollections', 'teamRoles'] as const) {
-  registerCapability<NoParams>({ name, allowedFor: 'trusted', params: NoCapabilityParams, lines: linesWith(name), canBeOptional: false, available: always })
+  registerCapability<NoParams>({ name, untrusted: false, params: NoCapabilityParams, lines: linesWith(name), canBeOptional: false, available: always })
 }
 
 // Where it shows in the admin (decision 0009): for information, asks nothing again (`asksForMore` leaves it out).
 registerCapability<NoParams>({
   name: 'adminPlaces',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: NoCapabilityParams,
   lines: linesWith('adminPlaces'),
   canBeOptional: false,
@@ -110,7 +106,7 @@ registerCapability<NoParams>({
 })
 
 // The sandbox's own (decision 0007): lines from the sandbox package (its pages' titles).
-registerCapability<NoParams>({ name: 'adminPages', allowedFor: 'untrusted', params: NoCapabilityParams, lines: linesWith('adminPages'), canBeOptional: false, available: always })
+registerCapability<NoParams>({ name: 'adminPages', untrusted: 'only', params: NoCapabilityParams, lines: linesWith('adminPages'), canBeOptional: false, available: always })
 
 /** Where a plugin shows in the admin, as `adminPlaces` lines: `widgets to-ship`, `panels posts`, `settings general`. */
 export function adminPlaceLines(admin: Parameters<typeof adminPlacesOf>[0]): string[] {

@@ -64,9 +64,13 @@ reasons (point 12).
 ## Decision
 1. **One `capabilities` declaration in the manifest** (and in a sandbox package) replaces the sandbox's three
    capabilities and the signed abilities kinds. Each entry names a capability, says whether it is **required** or
-   **optional**, and gives its **parameters**. SHADE fixes for each capability whether it is allowed for **untrusted**
-   plugins, **trusted** plugins or **both**; a declaration asking for one its kind may not have is refused at load and
-   at install. The schema is strict: a capability or parameter this SHADE doesn't know is refused, never ignored, so
+   **optional**, and gives its **parameters**. SHADE fixes for each capability, in one property of its definition
+   (`untrusted`), what an untrusted plugin may have of it: nothing (trusted plugins only), all of it, all of it and a
+   trusted plugin nothing (`'only'`), or all of it within limits on its parameters and lines (no user routes, no
+   wildcard hosts, no sockets); a declaration asking for what its kind may not have is refused at load and at install.
+   The same property decides which manifest parts an untrusted plugin may have
+   ([0007](0007-trusted-and-untrusted-plugins.md) point 7; 16 November 2026, batch B4a of
+   [0049](0049-what-belongs-in-core.md)), so trust is no second path through the manifest. The schema is strict: a capability or parameter this SHADE doesn't know is refused, never ignored, so
    nothing goes unshown.
 
    The capabilities, with the names Dimitri settled on 21 October 2026 and those added since:
@@ -320,7 +324,7 @@ reasons (point 12).
 - **A consent that says only that the plugin can do anything.** True for trusted plugins, but it hides what a plugin
   does when nobody is signed in, and to whom it reaches; the consent lists the declaration as well.
 - **Capabilities in two or three lists** (the sandbox's, the signed abilities, `adminPlaces`). Two consent screens to
-  keep apart, and nothing to say what a capability means for each kind. One declaration, with "allowed for".
+  keep apart, and nothing to say what a capability means for each kind. One declaration, with what each capability gives an untrusted plugin.
 - **Granting `collections.forms.*` for leads.** It reaches every submission and where notifications go; plugins get the
   forms an admin connects instead.
 - **Team members with the editor role connecting forms to plugins** (`collections.forms.update`). Sending personal
@@ -388,7 +392,7 @@ reasons (point 12).
 
 ## Consequences
 - The consent screen and the Plugins page read one declaration for both kinds of plugin: the manifest part and its
-  schema, "allowed for" per capability, optional capabilities and the generated screens. The abilities list, the
+  schema, what each capability gives an untrusted plugin, optional capabilities and the generated screens. The abilities list, the
   sandbox's capabilities and the manifest's `services` were migrated into it; a package without a signed declaration is
   refused.
 - The official plugins' schedules, public routes and payment handlers use their own tables, settings and core's
@@ -459,3 +463,5 @@ reasons (point 12).
   `programs` (point 1) ([0049](0049-what-belongs-in-core.md), batch A5).
 - 15 November 2026: point 11 is built before the first release, not with its first user
   ([0049](0049-what-belongs-in-core.md) point 2, batch A6).
+- 16 November 2026: trust is one property of a capability (`untrusted`, replacing `allowedFor` and `trustProblems`),
+  and it decides an untrusted plugin's parts too (point 1; [0049](0049-what-belongs-in-core.md) point 7, batch B4a).
