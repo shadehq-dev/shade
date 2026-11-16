@@ -88,3 +88,38 @@ export const ConsentText = z.string().trim().min(1).max(300)
 /** Consent as kept on a record (a form submission, a message, an appointment, an order): the text and when. */
 export const GivenConsent = z.object({ text: z.string(), at: z.string() })
 export type GivenConsent = z.infer<typeof GivenConsent>
+
+/** One category of a choice as the visitor's browser sends it: its key, the version asked about, and whether allowed. */
+export const ConsentReceiptChoice = z.object({ key: z.string().min(1).max(120), version: z.string().regex(/^[0-9a-f]{16}$/), granted: z.boolean() }).strict()
+
+/**
+ * A choice's receipt as the banner sends it (decision 0018 point 6): the random id its browser keeps with the choice,
+ * the banner configuration it answered, and each category asked. Nothing else: no address, browser or page.
+ */
+export const ConsentReceiptInput = z.object({
+  receiptId: z.uuid(),
+  configuration: z.uuid(),
+  choices: z.array(ConsentReceiptChoice).min(1).max(100)
+}).strict()
+export type ConsentReceiptInput = z.infer<typeof ConsentReceiptInput>
+
+/** A receipt as admins and the person see it. */
+export interface ConsentReceiptView {
+  receiptId: string
+  configurationId: string
+  choices: { key: string, version: string, granted: boolean }[]
+  signedIn: boolean
+  createdAt: string
+}
+
+/** A logged banner configuration as admins see it. */
+export interface ConsentConfigurationView {
+  id: string
+  categories: { key: string, version: string, [field: string]: unknown }[]
+  shadeVersion: string
+  liveFrom: string
+  liveTo: string | null
+}
+
+/** An admin's lookup of a visitor's receipts, by the id the banner's settings showed them. */
+export const ConsentReceiptLookup = z.object({ receiptId: z.uuid() }).strict()

@@ -19,7 +19,7 @@ import { capabilityWords, derivedLinesOf, resolveCapabilities } from '../../../k
 import { withProcessDefaults } from '../../../kernel/processes/supervisor.ts'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../../features/retention/server/retention.ts'
 import { clearCollections, getCollection } from '../../../features/entries/shared/index.ts'
-import { publicConsentCategories } from '../../../features/consent/server/consent.ts'
+import { activeConsentCategories, publicConsentCategories } from '../../../features/consent/server/consent.ts'
 import { userReference } from '../../../plugin-sdk/server.ts'
 
 const pluginsDir = fileURLToPath(new URL('../../testing/fixtures/plugins', import.meta.url))
@@ -633,11 +633,11 @@ describe('consent categories', () => {
 
   it('gives the site the categories of plugins that are on, in the page language', async () => {
     await loadPlugins([testPlugin('consent-maps', { consent: { categories: [maps] } })], { db: unusedDb, migrate: false, pluginsDir })
-    expect(publicConsentCategories('nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.', purpose: 'De kaart op de pagina tonen.', hosts: [], cookies: [], privacyUrl: null, needsProof: false, head: false, version: expect.stringMatching(/^[0-9a-f]{16}$/) }])
-    expect(publicConsentCategories('en')[0]?.label).toBe('Maps')
+    expect(publicConsentCategories(await activeConsentCategories({} as never), 'nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.', purpose: 'De kaart op de pagina tonen.', hosts: [], cookies: [], privacyUrl: null, needsProof: false, head: false, version: expect.stringMatching(/^[0-9a-f]{16}$/) }])
+    expect(publicConsentCategories(await activeConsentCategories({} as never), 'en')[0]?.label).toBe('Maps')
     setPluginSwitch(['consent-maps'], [])
     try {
-      expect(publicConsentCategories('nl')).toEqual([])
+      expect(await activeConsentCategories({} as never)).toEqual([])
     } finally {
       setPluginSwitch([], [])
     }

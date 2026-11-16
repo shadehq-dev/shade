@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import * as z from 'zod'
 import { CONTENT_SOURCE_KINDS } from '../../../kernel/content-sources.ts'
 import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capabilities/index.ts'
+import type { ServiceContext } from '../../../kernel/context.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { pluginKey } from '../../../kernel/plugins/names.ts'
 import { registerPluginValues } from '../../../kernel/plugins/manifest-parts.ts'
@@ -23,9 +24,11 @@ declare module '../../../kernel/plugins/define' {
      * why instead: `exempt: { reason }`. A plugin with site `allowedSources` or a site head part declares one or the
      * other; `shade-plugin build` and the API refuse it otherwise. A plugin with categories and a site head part names
      * the category that gates the head part (`head: '<key>'`): the site renders it inert until the visitor allows that
-     * category (decision 0018 point 6).
+     * category (decision 0018 point 6). A plugin whose owner may choose to ask (analytics) declares both its exemption
+     * and its categories with `askWhen(ctx)`, which reads its own settings: while it answers true the categories apply
+     * (and gate the head part), otherwise the exemption does.
      */
-    consent?: { categories?: ConsentCategory[], exempt?: ConsentExemption, head?: string }
+    consent?: { categories?: ConsentCategory[], exempt?: ConsentExemption, head?: string, askWhen?: (ctx: ServiceContext) => boolean | Promise<boolean> }
   }
 }
 
@@ -35,8 +38,14 @@ export type DeclaredConsentCategory = z.output<typeof ConsentCategory>
 /** A category as kept per plugin: its key as `<plugin>.<key>`, and whether it gates the plugin's site head part. */
 export type RegisteredConsentCategory = DeclaredConsentCategory & { head: boolean }
 
-/** Each plugin's consent categories, keys registered as `<plugin>.<key>` (`publicConsentCategories` keeps those that are on). */
-export function pluginConsentCategories(): ReadonlyMap<string, readonly RegisteredConsentCategory[]> {
+/** A plugin's consent as kept: its categories (keys `<plugin>.<key>`), and when they apply if the plugin decides. */
+export interface RegisteredConsent {
+  categories: readonly RegisteredConsentCategory[]
+  askWhen?: (ctx: ServiceContext) => boolean | Promise<boolean>
+}
+
+/** Each plugin's consent categories (`activeConsentCategories` keeps those of plugins that are on and ask). */
+export function pluginConsentCategories(): ReadonlyMap<string, RegisteredConsent> {
   return new Map(categories.entries())
 }
 
@@ -83,16 +92,17 @@ const durationText = (duration: DeclaredConsentCategory['cookies'][number]['dura
  */
 function consentLines(plugin: ShadePlugin): string[] {
   const exempt = ConsentExemption.safeParse(plugin.consent?.exempt)
-  if (plugin.consent?.exempt !== undefined && exempt.success) return [`exempt: ${exempt.data.reason}`]
-  return parsedCategories(plugin).flatMap(category => [
+  const asking = typeof plugin.consent?.askWhen === 'function'
+  if (plugin.consent?.exempt !== undefined && exempt.success && !asking) return [`exempt: ${exempt.data.reason}`]
+  return [...asking && exempt.success ? [`exempt: ${exempt.data.reason}`, 'asks for consent instead while its settings say so'] : [], ...parsedCategories(plugin).flatMap(category => [
     `category ${category.key}${category.needsProof ? ' (keeps proof of each choice)' : ''}`,
     ...plugin.consent?.head === category.key ? [`category ${category.key} gates its site head part`] : [],
     ...category.hosts.map(host => `category ${category.key} loads from ${host}`),
     ...category.cookies.map(cookie => `category ${category.key} sets ${cookie.firstParty ? 'first-party' : 'third-party'} cookie ${cookie.name} ${durationText(cookie.duration)}`)
-  ])
+  ])]
 }
 
-const categories = registerPluginValues<readonly RegisteredConsentCategory[]>({
+const categories = registerPluginValues<RegisteredConsent>({
   key: 'consent',
   validate: (plugin, problems) => {
     const consent = plugin.consent
@@ -102,7 +112,10 @@ const categories = registerPluginValues<readonly RegisteredConsentCategory[]>({
       return
     }
     if (exempt && !ConsentExemption.safeParse(consent?.exempt).success) problems.push('consent.exempt must be { reason }, a reason of 10 to 300 characters')
-    if (exempt && consent?.categories?.length) problems.push('declare consent categories or consent.exempt, not both')
+    const asking = consent?.askWhen !== undefined
+    if (asking && typeof consent?.askWhen !== 'function') problems.push('consent.askWhen must be a function (ctx) answering whether to ask')
+    if (asking && (!exempt || !consent?.categories?.length)) problems.push('consent.askWhen needs both consent.exempt (while it does not ask) and consent categories (while it does)')
+    if (exempt && consent?.categories?.length && !asking) problems.push('declare consent categories or consent.exempt, not both (or both with consent.askWhen)')
     if (consent?.head !== undefined && (typeof consent.head !== 'string' || !consent.categories?.some(category => category.key === consent.head))) {
       problems.push(`consent.head names "${String(consent.head)}", which is not one of its consent categories`)
     }
@@ -143,7 +156,12 @@ const categories = registerPluginValues<readonly RegisteredConsentCategory[]>({
   },
   of: (plugin) => {
     const declared = parsedCategories(plugin)
-    return declared.length ? declared.map(category => ({ ...category, key: pluginKey(plugin.name, category.key), head: plugin.consent?.head === category.key })) : undefined
+    if (!declared.length) return undefined
+    const askWhen = plugin.consent?.askWhen
+    return {
+      categories: declared.map(category => ({ ...category, key: pluginKey(plugin.name, category.key), head: plugin.consent?.head === category.key })),
+      ...typeof askWhen === 'function' ? { askWhen } : {}
+    }
   }
 })
 

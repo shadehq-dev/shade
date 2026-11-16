@@ -42,6 +42,48 @@ function download() {
   URL.revokeObjectURL(link.href)
 }
 
+/*
+ * Consent receipts (decision 0018 point 6): a visitor who was not signed in reads their receipt's reference in the
+ * banner's settings; with it an admin finds what they chose, and deletes it when they ask. The banner's configurations
+ * show what each choice was answering.
+ */
+// What the consent part's routes answer (`ConsentReceiptView`, `ConsentConfigurationView`): written out here, since
+// consent stands on privacy and privacy may not import it back.
+interface Receipt { choices: { key: string, granted: boolean }[], createdAt: string }
+interface Configuration { id: string, categories: { key: string }[], liveFrom: string, liveTo: string | null }
+
+const receiptId = ref('')
+const receipts = ref<Receipt[] | null>(null)
+const lookingUp = ref(false)
+const { data: configurations } = useFetch<Configuration[]>('/api/consent/configurations', { default: () => [] })
+
+async function findReceipts() {
+  if (!receiptId.value.trim()) return
+  lookingUp.value = true
+  try {
+    receipts.value = await $fetch<Receipt[]>('/api/consent/receipts/find', { method: 'POST', body: { receiptId: receiptId.value.trim() } })
+  } catch (error) {
+    receipts.value = null
+    toast.add({ title: t('privacy.receipts.findFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    lookingUp.value = false
+  }
+}
+
+async function eraseReceipts() {
+  const ok = await confirm({ title: t('privacy.receipts.eraseTitle'), description: t('privacy.receipts.eraseDescription'), confirmLabel: t('privacy.erase.confirm'), danger: true })
+  if (!ok) return
+  try {
+    const { deleted } = await $fetch<{ deleted: number }>('/api/consent/receipts/erase', { method: 'POST', body: { receiptId: receiptId.value.trim() } })
+    toast.add({ title: t('privacy.receipts.erased', { count: deleted }, deleted), color: 'success' })
+    receipts.value = []
+  } catch (error) {
+    toast.add({ title: t('privacy.erase.failed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+const when = (iso: string) => new Date(iso).toLocaleString()
+
 async function erase() {
   if (!found.value) return
   const ok = await confirm({
@@ -118,6 +160,68 @@ async function erase() {
             </div>
           </UPageCard>
         </template>
+
+        <section class="flex flex-col gap-3" aria-labelledby="privacy-receipts">
+          <h2 id="privacy-receipts" class="text-lg font-semibold">
+            {{ t('privacy.receipts.title') }}
+          </h2>
+          <p class="text-sm text-muted">
+            {{ t('privacy.receipts.intro') }}
+          </p>
+          <form class="flex gap-2" @submit.prevent="findReceipts">
+            <UInput
+              v-model="receiptId"
+              required
+              :aria-label="t('privacy.receipts.id')"
+              :placeholder="t('privacy.receipts.id')"
+              class="flex-1"
+            />
+            <UButton type="submit" :label="t('privacy.receipts.search')" :loading="lookingUp" />
+          </form>
+          <template v-if="receipts">
+            <UEmpty v-if="!receipts.length" icon="i-lucide-search-x" :description="t('privacy.receipts.none')" />
+            <UPageCard v-else variant="subtle">
+              <ul class="flex flex-col gap-2">
+                <li v-for="(receipt, index) in receipts" :key="index" class="flex flex-col">
+                  <span class="font-medium">{{ when(receipt.createdAt) }}</span>
+                  <span class="text-sm">
+                    {{ receipt.choices.map(choice => `${choice.key}: ${choice.granted ? t('privacy.receipts.allowed') : t('privacy.receipts.refused')}`).join(', ') }}
+                  </span>
+                </li>
+              </ul>
+              <div class="flex justify-end">
+                <UButton
+                  color="error"
+                  icon="i-lucide-trash-2"
+                  :label="t('privacy.receipts.erase')"
+                  @click="eraseReceipts"
+                />
+              </div>
+            </UPageCard>
+          </template>
+        </section>
+
+        <section class="flex flex-col gap-3" aria-labelledby="privacy-configurations">
+          <h2 id="privacy-configurations" class="text-lg font-semibold">
+            {{ t('privacy.configurations.title') }}
+          </h2>
+          <p class="text-sm text-muted">
+            {{ t('privacy.configurations.intro') }}
+          </p>
+          <UEmpty v-if="!configurations?.length" icon="i-lucide-shield-check" :description="t('privacy.configurations.none')" />
+          <ul v-else class="flex flex-col gap-2">
+            <li v-for="configuration in configurations" :key="configuration.id" class="flex flex-col rounded-md border border-default p-3">
+              <span class="font-medium">
+                {{ configuration.liveTo ? t('privacy.configurations.was', { from: when(configuration.liveFrom), to: when(configuration.liveTo) }) : t('privacy.configurations.live', { from: when(configuration.liveFrom) }) }}
+              </span>
+              <span class="text-sm">{{ configuration.categories.map(category => category.key).join(', ') }}</span>
+              <details class="text-sm">
+                <summary>{{ t('privacy.configurations.details') }}</summary>
+                <pre class="overflow-x-auto whitespace-pre-wrap">{{ JSON.stringify(configuration, null, 2) }}</pre>
+              </details>
+            </li>
+          </ul>
+        </section>
       </AdminPage>
     </template>
   </UDashboardPanel>

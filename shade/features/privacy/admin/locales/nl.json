@@ -27,7 +27,8 @@
       "errorLogKept": "De foutenlog bewaart geen persoonsgegevens: geen inhoud van verzoeken, headers, cookies, adressen of querystrings, en e-mailadressen worden uit meldingen gehaald.",
       "securityRecords": "Beveiligingsgegevens: geweigerde acties en meldingen",
       "securityRecordsKept": "Geweigerde acties per uur en de meldingen over het account (wat het deed, of wat ermee gedaan is) zijn beveiligingsgegevens, bewaard zo lang als de foutenlog (zie Bewaartermijnen).",
-      "emailSuppressions": "Geblokkeerd e-mailadres (wissen laat mail het adres weer bereiken)"
+      "emailSuppressions": "Geblokkeerd e-mailadres (wissen laat mail het adres weer bereiken)",
+      "consentReceipts": "Toestemmingsbewijzen van hun account"
     },
     "erase": {
       "button": "Alles verwijderen wat mag",
@@ -40,6 +41,34 @@
     },
     "errors": {
       "signInToDownload": "Log in om je gegevens te downloaden"
+    },
+    "receipts": {
+      "title": "Toestemmingsbewijzen",
+      "intro": "Waar een toestemmingscategorie bewijs vraagt, wordt de keuze van elke bezoeker 3 jaar bewaard, zonder adres of browser. Een bezoeker die niet was ingelogd vindt het kenmerk onder Privacy-instellingen op de site; zoek het hier op, en verwijder het als diegene erom vraagt. Bewijzen van ingelogde bezoekers vind je hierboven via hun e-mailadres.",
+      "id": "Kenmerk van de keuze",
+      "none": "Geen bewijzen met dit kenmerk.",
+      "findFailed": "De bewijzen konden niet worden opgezocht",
+      "allowed": "toegestaan",
+      "refused": "geweigerd",
+      "erase": "Deze bewijzen verwijderen",
+      "eraseTitle": "Deze toestemmingsbewijzen verwijderen?",
+      "eraseDescription": "Het bewijs van deze keuzes is dan voorgoed weg. Doe dit alleen als de bezoeker erom vraagt.",
+      "erased": "{count} bewijs verwijderd | {count} bewijzen verwijderd",
+      "errors": {
+        "configuration": "Geen bannerversie van deze site",
+        "choices": "De keuze moet elke categorie van de bannerversie beantwoorden, in die versie",
+        "noProof": "Geen categorie van deze bannerversie bewaart bewijs",
+        "notFound": "Geen toestemmingsbewijzen met dat kenmerk"
+      },
+      "search": "Bewijzen zoeken"
+    },
+    "configurations": {
+      "title": "Versies van de toestemmingsbanner",
+      "intro": "Elke set categorieën waar de banner van de site naar vroeg, met wat elk zei, voorgoed bewaard: waar een bewijs antwoord op gaf.",
+      "none": "De banner heeft nog niets gevraagd.",
+      "live": "Actief sinds {from}",
+      "was": "Actief van {from} tot {to}",
+      "details": "Wat er stond"
     }
   }
 }

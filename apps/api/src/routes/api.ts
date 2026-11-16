@@ -16,6 +16,7 @@ import * as payments from '../http/controllers/payments.ts'
 import * as pluginCatalog from '../http/controllers/plugin-catalog.ts'
 import { pluginDispatcher } from '../http/controllers/plugins.ts'
 import * as presence from '../http/controllers/presence.ts'
+import * as consent from '../http/controllers/consent.ts'
 import * as privacy from '../http/controllers/privacy.ts'
 import * as pluginPackages from '../http/controllers/plugin-packages.ts'
 import * as pluginApprovals from '../http/controllers/plugin-approvals.ts'
@@ -432,6 +433,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   // user account with it; neither is for a token, as no bulk export is (decision 0006 point 12).
   personal.post('/privacy/find', privacy.find)
     .post('/privacy/erase', privacy.erase)
+    // Proof of consent (decision 0018 point 6): a visitor's receipts by the id their banner showed them, session only too.
+    .post('/consent/receipts/find', consent.findReceipts)
+    .post('/consent/receipts/erase', consent.eraseReceipts)
+  // The banner configurations the site has had (admins).
+  api.get('/consent/configurations', consent.configurations)
 
   // The error log and security alerts (decision 0019). Plugins' admin parts that failed in an editor's browser
   // (decision 0019): any signed-in editor, 16 KB, 30 per account in ten minutes.

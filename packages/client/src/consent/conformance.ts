@@ -37,8 +37,11 @@ export const CONSENT_FIXTURE_CATEGORIES: PublishedConsentCategory[] = [
 
 export const CONSENT_FIXTURE_LOCALE = 'nl'
 
+/** What the site gives the banner for receipts: one category (`maps.embed`) needs proof. */
+export const CONSENT_FIXTURE_OPTIONS = { configuration: '00000000-0000-4000-8000-0000000000c1', userApiUrl: 'https://api.example.org/' }
+
 /** What a `ConsentBanner` renders for the fixture: its root element with the banner's HTML inside. */
-export const CONSENT_FIXTURE_BANNER = `<div class="${CONSENT_ROOT_CLASS}">${consentBannerHtml(CONSENT_FIXTURE_CATEGORIES, CONSENT_FIXTURE_LOCALE)}</div>`
+export const CONSENT_FIXTURE_BANNER = `<div class="${CONSENT_ROOT_CLASS}">${consentBannerHtml(CONSENT_FIXTURE_CATEGORIES, CONSENT_FIXTURE_LOCALE, CONSENT_FIXTURE_OPTIONS)}</div>`
 
 /** What a `ConsentSettingsLink` renders in the fixture's language. */
 export const CONSENT_FIXTURE_SETTINGS_LINK = consentSettingsLinkHtml(CONSENT_FIXTURE_LOCALE)

@@ -92,6 +92,7 @@ const UNTYPED_FILES = [
   'packages/astro/src/blocks/index.ts', 'packages/astro/src/blocks/components.ts', 'packages/astro/src/blocks/code.ts',
   'packages/astro/test/blocks/code.test.ts', 'packages/astro/src/site/index.ts', 'packages/astro/test/blocks/parity.test.ts',
   'packages/astro/src/tree/index.ts', 'packages/astro/test/tree/tree.test.ts', 'packages/astro/test/site/Image.test.ts',
+  'packages/astro/test/site/consent.test.ts',
   // packages/nuxt/tsconfig.json holds its source only.
   'packages/nuxt/test/**'
 ]

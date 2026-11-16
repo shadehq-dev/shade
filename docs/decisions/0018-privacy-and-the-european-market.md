@@ -166,7 +166,7 @@ What changed against the old records:
      outside hosts it loads from (`hosts`, each one of the plugin's site `allowedSources`), the cookies it sets with
      whether the site sets them itself and how long they live (`cookies`), the outside party's privacy statement
      (`privacyUrl`, required once it names hosts) and whether each choice needs a receipt kept as proof (`needsProof`,
-     kept from batch B3d). Each category has a version, a hash of everything it declares in both languages, which the
+     see *Proof* below). Each category has a version, a hash of everything it declares in both languages, which the
      site gets with it, so a change can ask again.
    - **Declared, or refused.** A plugin with site `allowedSources`, or with a site part that has a head part, declares
      the categories that load from each of those sources, or an exemption with a reason (`consent.exempt: { reason }`,
@@ -174,6 +174,12 @@ What changed against the old records:
      refuse it otherwise, and it may not declare both. The categories or the exemption are lines of the `consent`
      capability entry, so the install consent, the Plugins page and the approval show them, and a change asks the admin
      again. Admin sources need no consent: only the site's visitors are asked. The legal texts are the site owner's.
+   - **Asked when the owner chooses** (16 November 2026, [0049](0049-what-belongs-in-core.md) point 9.3, batch B3d). A
+     plugin that needs no consent as built may also declare the categories an owner can put it behind, with
+     `consent.askWhen(ctx)`, called as the plugin, answering whether to ask now (from its own settings). Then the
+     exemption applies while it answers false, and the categories, which gate its head part, while it answers true or
+     when it fails. `askWhen` needs both an exemption and categories; both without it are refused. The consent entry
+     shows both, saying which applies when. Analytics is the first user (point 7).
    - The site shows the banner only when at least one category exists, never in the editor's preview. Without such
      plugins there is no banner and no banner script.
    - Nothing is allowed before the visitor chooses. *Only necessary*, *Save choice* and *Allow all* sit side by side
@@ -204,8 +210,22 @@ What changed against the old records:
    - **Withdrawal.** Taking a category back expires the first-party cookies it declared (an exact name, or a prefix for
      `name*`), on the site's host and its parent domains, and reloads the page, so nothing it loaded keeps running.
    - The choice stays in the visitor's browser (localStorage `shade-consent`) with the categories and versions it
-     covered; a new category, or a changed one (another version), asks again. Nothing is sent to SHADE and no cookie is
-     set.
+     covered; a new category, or a changed one (another version), asks again. No cookie is set, and nothing is sent to
+     SHADE unless a category needs proof.
+   - **Proof** (16 November 2026, [0049](0049-what-belongs-in-core.md) point 9.3, batch B3d). Every distinct banner
+     configuration is logged (`consent_configurations`): its categories as declared, in both languages, with hosts,
+     cookies, privacy statement, proof mark and version, SHADE's version, and when it was live, from and to. It is
+     logged when the site first reads it, one row per stretch it was live, kept for good; admins read it under Privacy.
+     The site gets the live configuration's id with the categories. Where an asked category needs proof
+     (`needsProof`), each choice is also sent to the user API (`/api/v1/user/account/consent-receipt`, rate limited)
+     and kept as a receipt (`consent_receipts`): a random id the browser makes once and keeps with the choice (every
+     choice of that visitor shares it), the configuration's id, each asked category with its version and whether it
+     was allowed, and the time. Nothing else: no IP address, no browser string; the account id only when a signed-in
+     user chose. A receipt must answer exactly the configuration's categories at their versions. Receipts are kept 3
+     years after the choice, purged by retention, a period nobody changes (`consent-receipts`). A signed-in user's
+     receipts are their account's data (in the download, found and erased by email, erased with the account); anyone
+     else reads their receipt's id in the banner's settings, and an admin finds and deletes it by that id on the
+     Privacy screen (audited without the id).
    - Plugin scripts ask before loading: `window.shadeConsent.has('<plugin>.<key>')`, and the `shade:consent` event on
      `document` (detail `{ granted }`) when the visitor chooses.
    - Texts follow the page's language: Dutch on Dutch pages, English otherwise.
@@ -234,6 +254,18 @@ What changed against the old records:
    - **Its screen** (`/plugins/analytics/analytics`, a sidebar entry for those with `content.read`): totals, a daily
      chart, the top pages and the top referrers over 7, 30 or 90 days, one site at a time. The team's routes for it are
      the plugin's session routes under `/api/plugins/analytics/…` (`/report`, `/sites`).
+   - **Its legal basis** (16 November 2026, batch B3d, Dimitri). SHADE's position: counting needs no consent under the
+     Telecommunicatiewet, article 11.7a, the Dutch form of the ePrivacy Directive's article 5(3), because nothing is
+     stored on or read from the visitor's device: no cookie, no local storage, and the request is one the page makes
+     anyway. The one-day keyed hash of IP address, browser and date is personal data for a day, processed on legitimate
+     interest (GDPR article 6(1)(f)): knowing which pages are used is a real interest of the site owner; counting
+     needs only that day's hash, never the address or the browser string; it is gone the next day and is never
+     combined across days or sites; the visitor expects a site to know its visits, and Do Not Track and Global Privacy
+     Control stop it. The risk is named too: the EDPB's Guidelines 2/2023 on the technical scope of article 5(3) read
+     the rule more widely, and techniques that recognise a device without storing anything on it, as fingerprinting
+     does, can count. So the site owner confirms the position with their own counsel, and the plugin has a setting,
+     *Ask for consent* (`askConsent`, off by default), that puts its counting behind the category `analytics.statistics`
+     through `consent.askWhen` (point 6): while it is on, nothing is counted until a visitor allows it.
 8. **EU-first providers** behind SHADE's capabilities ([0010](0010-services-shade-gives-plugins.md)): Mollie for
    payments (Dutch; card data never touches the instance), SMTP as the default email (any EU host, Microsoft 365,
    Scaleway TEM) with Brevo (France) as a second driver, and error forwarding only to a server the client picks
@@ -289,8 +321,9 @@ What changed against the old records:
 - **Anonymising instead of deleting** (old 0026): the audit log's counts are enough to show the deletion happened, and
   anonymised data is often still personal.
 - **A consent banner per plugin** (old 0019, old 0027): visitors would get several, each its own way.
-- **Proof of consent on the server** (old 0027): it would make SHADE keep a record per visitor. A plugin that needs
-  proof (marketing email) records it itself.
+- **Proof of consent with the visitor's address or browser** (old 0027, narrowed in batch B3d): a receipt keeps only
+  a random id the visitor can read, and only where a category needs proof. A plugin that needs other proof (marketing
+  email) records it itself.
 - **Analytics in core** (old 0025, replaced by old 0047): not every client wants it and no other part of core needs it.
 - **OSS on by default**, or without the threshold (old 0029): a shop under it may keep Dutch VAT and must register
   first.
@@ -342,7 +375,7 @@ What changed against the old records:
 - A client needs B2B prices excluding VAT, a maximum weight per parcel, or heavy orders split into several parcels.
 - A client's bookkeeping software has no connector and no import for SHADE's invoices.
 - A client needs analytics or error reports in a service outside the instance.
-- A plugin needs proof of consent kept on the server.
+- A regulator or court settles whether recognising a visitor without storing anything needs consent (point 7).
 
 ## History
 - 20 October 2026: written, consolidating old 0019, 0026, 0027, 0028, 0029, 0030, 0012, 0025, 0041 section 2, 0047,
@@ -390,3 +423,8 @@ What changed against the old records:
 - 16 November 2026: embeds behind consent, the `shade:embed` widget and `consentEmbedHtml`, with the website
   plugin's YouTube, Vimeo and OpenStreetMap categories as their first user (point 6; [0049](0049-what-belongs-in-core.md)
   point 9.3, batch B3c).
+- 16 November 2026: proof of consent: the banner's configurations logged for good, receipts for categories that need
+  proof with a random id and no address or browser, kept 3 years, in privacy's find, download and erase; categories an
+  owner may choose to ask for (`consent.askWhen`); analytics' legal basis written down with its risk, and its *Ask for
+  consent* setting (points 6 and 7; [0049](0049-what-belongs-in-core.md) point 9.3, batch B3d; Dimitri). The rejected
+  alternative of proof on the server narrowed to proof with the visitor's address or browser.

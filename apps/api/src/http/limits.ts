@@ -43,6 +43,8 @@ export const LIMITS = {
   formSubmit: { limit: 5, windowMs: 10 * MINUTE, key: 'ip', name: 'forms.submit' },
   /** Browser errors from the site's own pages, per IP. */
   siteErrors: { limit: 30, windowMs: 10 * MINUTE, key: 'ip', name: 'errors.report' },
+  /** Consent receipts from the site's banner (decision 0018 point 6), per IP: 20 choices in ten minutes. */
+  consentReceipt: { limit: 20, windowMs: 10 * MINUTE, key: 'ip', name: 'consent.receipt' },
   /** The payment provider's webhook, per IP. */
   paymentsWebhook: { limit: 300, windowMs: MINUTE, key: 'ip', name: 'payments.webhook' },
   // Brevo's bounce webhook (decision 0010 point 29): far above what bounces need, so a flood never reaches Brevo's API.

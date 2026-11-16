@@ -68,7 +68,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
       become **data migrations** (admin label "background tasks"): registry, types and version rule in the kernel, the
       runner on the queue, and a plugin's `contractAfter` mark so a later version can require one to be done. Stored
       names stay (`data_tasks`, `data-tasks.run`, audit actions); the manifest part `dataTasks` gets an alias.
-   3. (to be built; the manifest built 15 November 2026, batch B3a; the banner for every framework, batch B3b; embeds behind consent, batch B3c) **Consent.** Enforced, not only declared: a plugin with site `allowedSources` or a site `head` part declares
+   3. (built: the manifest 15 November 2026, batch B3a; the banner for every framework, batch B3b; embeds behind consent, batch B3c; proof 16 November 2026, batch B3d, [0018](0018-privacy-and-the-european-market.md) point 6) **Consent.** Enforced, not only declared: a plugin with site `allowedSources` or a site `head` part declares
       consent categories, or an exemption with a reason, at load and at `shade-plugin build`. Categories carry purpose,
       hosts, cookies with durations and a privacy link, and a version that asks again when anything changes. One
       framework-neutral banner for every frontend, with equal buttons, withdrawal that stops what loaded, and a consent
@@ -117,7 +117,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 | --- | --- | --- |
 | A move to a plugin loses a check core made (permissions, field rules, audit) | The plugin calls the same SDK checks (`assertCan`, `recordAudit`, the entry service's save path); a move keeps its tests and adds a permission sweep for the plugin's routes | (to be built) per batch |
 | AI drafts published without a person once reviews leave core | The rule stays in core's publish path, not in the editorial plugin (point 3) | (to be built) a publishing test: an AI-written version can't be published by the AI or a token |
-| A plugin loads trackers without consent | Load and build refuse site `allowedSources` or `head` parts without a category or exemption; head parts stay inert until granted (point 9.3) | (to be built) loader and build tests, a banner conformance fixture |
+| A plugin loads trackers without consent | Load and build refuse site `allowedSources` or `head` parts without a category or exemption; head parts stay inert until granted (point 9.3) | loader and build tests (`test/features/consent/server/manifest.test.ts`), the banner conformance fixture (`@shadestack/client/consent/conformance`) |
 | A forged or replayed provider webhook | Core's verification with timestamps, a replay window and dedupe by delivery id (points 9.7, 9.9) | (to be built) protection tests |
 | An unused primitive rots | Each has a fixture plugin and a test (point 2) | (to be built) one fixture per primitive |
 
@@ -159,3 +159,6 @@ part and hook by the web need it serves, the safety core adds and its planned us
   0006, 0008, 0010, 0018 and 0019 amended. The host's GitHub repository becomes `shade-programs` when Dimitri renames it.
 - 15 November 2026: point 2 settled (batch A6): core builds the common web's primitives ahead of their users;
   "when a first plugin needs it" applies to product features only. 0008 point 11, 0010 point 3 and the index amended.
+- 16 November 2026: point 9.3 built with batch B3d: the banner's configurations logged, receipts for categories that
+  need proof (a random id, no IP address or user agent, 3 years, in privacy's find, download and erase); 0018 points
+  6 and 7 amended, with analytics' legal basis and its *Ask for consent* setting.

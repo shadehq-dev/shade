@@ -16,6 +16,7 @@
     "src/tree",
     "test/tree",
     "test/site/Image.test.ts",
+    "test/site/consent.test.ts",
     "test/testing"
   ]
 }

@@ -11,10 +11,13 @@ import '@shadestack/client/consent.css'
 interface Props {
   categories: PublishedConsentCategory[]
   locale: string
+  /** The site data's `consentConfiguration` and the user API's address: where a choice needing proof is sent. */
+  configuration?: string | null
+  userApiUrl?: string
 }
 
-const { categories, locale } = Astro.props
-const html = consentBannerHtml(categories, locale)
+const { categories, locale, configuration, userApiUrl } = Astro.props
+const html = consentBannerHtml(categories, locale, { configuration, ...(userApiUrl ? { userApiUrl } : {}) })
 ---
 {html && <div class={CONSENT_ROOT_CLASS} set:html={html} />}
 

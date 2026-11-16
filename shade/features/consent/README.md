@@ -23,8 +23,25 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   `document` (`event.detail.granted`) before loading anything.
 - `consent.head: '<key>'`: the category that gates the plugin's site head part, required when it has categories and a
   head part (`validateFolder`); published as the category's `head: true`.
+- `consent.askWhen(ctx)` (decision 0018 point 7, batch B3d): beside an exemption, the categories an owner may choose
+  to ask for; `askWhen` answers, as the plugin, whether they apply now (refused without both an exemption and
+  categories, and both without it). The entry's lines show both.
 - Core: `shade/features/consent/` with `shared/consent.ts` (schemas, `siteText`; its front door is `shared/index.ts`),
-  `server/consent.ts` (`publicConsentCategories(locale)`, front door `server/index.ts`, used by `getPublicSite` as `site.consent`).
+  `server/consent.ts` (`activeConsentCategories(ctx)`: the categories of plugins that are on, a plugin with `askWhen`
+  only while it asks or when asking fails; `publicConsentCategories(categories, locale)`; `siteConsent(ctx, locale)`,
+  used by `getPublicSite` as `site.consent` and `site.consentConfiguration`; front door `server/index.ts`).
+- Proof (decision 0018 point 6, batch B3d): `server/proof.ts` with the tables in `server/consent.sql.ts`
+  (migration 0065). `recordConsentConfiguration` logs a new configuration (a hash of the categories and SHADE's
+  version) when the site first reads it, closing the live one, under an advisory lock; `storeConsentReceipt` keeps a
+  receipt that answers exactly the configuration's categories and versions where one needs proof (the user API's
+  `POST /api/v1/user/account/consent-receipt`, rate limit `consent.receipt`, the account of a signed-in caller only);
+  `findConsentReceipts` and `eraseConsentReceipts` by receipt id (`settings.update`, audited as `privacy.erase` on a
+  `consent-receipt` without the id) and `listConsentConfigurations` (`settings.update`) for the Privacy screen
+  (`features/privacy/admin/pages/privacy.vue`; admin API `POST /api/consent/receipts/find`, `…/erase`,
+  `GET /api/consent/configurations`). A signed-in user's receipts are account data (`registerAccountData`,
+  `consent-receipts`); retention kind `consent-receipts`, fixed at 3 years (`RECEIPT_DAYS`). In the browser: the
+  banner's `configuration` and `userApiUrl` options (`ConsentBannerOptions`), the receipt id kept with the choice
+  (`ConsentChoice.receiptId`), `receiptBody`, and the reference shown in the settings (`data-consent-receipt`).
 - The banner (not in this folder): `packages/client/src/consent/` (`@shadestack/client/consent`): `banner.ts`
   (`consentBannerHtml`, `consentSettingsLinkHtml`), `runtime.ts` (`startConsent`: the buttons, the stored choice,
   activating `<template data-shade-consent>` head parts, withdrawal), `store.ts`, `cookies.ts`, `consent.css` and
@@ -55,13 +72,21 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   hosts the sources do not name; both declared; a head part found and refused without consent; the entry's lines; the
   version changing with anything declared and not with key order. The analytics plugin (`test/plugin.test.ts`) and
   `package-probe` are exempt; `test-consent` declares a full category.
+- `shade/test/features/consent/server/proof.test.ts`: a configuration logged once per stretch it is live, also when
+  two readers see it at once; a receipt only for a choice answering the configuration where a category needs proof,
+  with nothing else kept; found and erased by its id, admins only, audited without it; erased with the account; 3
+  years, fixed. The `askWhen` cases are in `manifest.test.ts`, and analytics' setting in its own tests.
+- `e2e/tests/privacy.spec.ts`, "an admin finds and deletes a visitor's consent receipts …": receipts sent through the
+  user API with the published configuration, found by their reference on the Privacy screen, deleted, and the
+  banner's versions listed.
 - `shade/test/kernel/plugins/loader.test.ts`: invalid and duplicate categories are refused; the site gets the
   categories of plugins that are on, in the page's language, and none when the plugin is off.
 - `site/e2e/site.spec.ts`, "consent banner: …": the banner asks with nothing ticked; saving a choice sends
   `shade:consent` and stores it in the browser only; the next page does not ask again and `shadeConsent.has` is true;
   the three buttons look the same; the footer's *Privacy-instellingen* reopens it with the choice (the floating button
   stays hidden); *Alleen noodzakelijk* takes it back, expires the category's own cookie and reloads; without the
-  footer's link the floating button shows; English on English pages. "a plugin's head part waits inert …": the
+  footer's link the floating button shows; English on English pages; the category needs proof, so saving also sends
+  a receipt (204, only its id, the configuration and the choices) and the settings show its reference. "a plugin's head part waits inert …": the
   fixture's head part is a template until allowed, then its inline script runs under the page's policy.
   The category comes from `shade/test/testing/fixtures/plugins/test-consent`, a fixture plugin the site tests install as
   a package (see [Writing a plugin](https://docs.shadehq.dev/developers/plugins/background-and-services#consent)). The other site tests

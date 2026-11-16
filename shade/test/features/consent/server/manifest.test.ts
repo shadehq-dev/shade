@@ -7,7 +7,8 @@ import { consentCategoryVersion, hasSiteHead } from '../../../../features/consen
 import { ConsentCategory } from '../../../../features/consent/shared/consent.ts'
 import { derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
-import { folderProblems, validatePlugin } from '../../../../kernel/plugins/loader.ts'
+import { folderProblems, loadPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
+import { activeConsentCategories } from '../../../../features/consent/server/consent.ts'
 
 /*
  * Consent in the manifest (decisions 0018 point 6, 0049 point 9.3, batch B3a): a plugin with site sources or a site
@@ -80,6 +81,41 @@ describe('consent for a site head part (decision 0049 point 9.3)', () => {
   })
 })
 
+describe('consent an owner may choose to ask for (decision 0018 point 7, batch B3d)', () => {
+  const statistics = { key: 'statistics', label: text, description: text, purpose: text }
+  const asking = (askWhen: unknown, more: Record<string, unknown> = {}) => plugin({ consent: { exempt: { reason: 'Counts page views here, no cookies.' }, categories: [statistics], askWhen, ...more } as never })
+
+  it('takes an exemption and categories together only with askWhen, a function', () => {
+    expect(() => validatePlugin(asking(() => false))).not.toThrow()
+    expect(() => validatePlugin(asking('yes'))).toThrow('consent.askWhen must be a function (ctx) answering whether to ask')
+    expect(() => validatePlugin(plugin({ consent: { exempt: { reason: 'Counts page views here, no cookies.' }, categories: [statistics] } }))).toThrow('declare consent categories or consent.exempt, not both (or both with consent.askWhen)')
+    expect(() => validatePlugin(plugin({ consent: { categories: [statistics], askWhen: () => true } }))).toThrow('consent.askWhen needs both consent.exempt')
+  })
+
+  it('shows the exemption and the categories on the consent entry, saying which applies when', () => {
+    expect(derivedCapabilities(asking(() => false)).consent?.lines).toEqual(['asks for consent instead while its settings say so', 'category statistics', 'exempt: Counts page views here, no cookies.'])
+  })
+
+  it('applies the categories only while the plugin asks, and when asking fails', async () => {
+    const answers: unknown[] = [false]
+    const ask = () => {
+      const answer = answers[0]
+      if (answer instanceof Error) throw answer
+      return answer as boolean
+    }
+    await loadPlugins([asking(ask)], { db: {} as never, migrate: false })
+    try {
+      expect(await activeConsentCategories({} as never)).toEqual([])
+      answers[0] = true
+      expect((await activeConsentCategories({} as never)).map(category => category.key)).toEqual(['videos.statistics'])
+      answers[0] = new Error('settings unreadable')
+      expect((await activeConsentCategories({} as never)).map(category => category.key)).toEqual(['videos.statistics'])
+    } finally {
+      await loadPlugins([], { db: {} as never, migrate: false })
+    }
+  })
+})
+
 describe('the consent entry and the version (decision 0049 point 9.3)', () => {
   it('lists the categories\' hosts, cookies and proof, or the exemption, as lines of the consent entry', () => {
     expect(derivedCapabilities(plugin({ allowedSources: sources, consent: { categories: [{ ...video, needsProof: true }] } })).consent?.lines).toEqual([
@@ -95,7 +131,7 @@ describe('the consent entry and the version (decision 0049 point 9.3)', () => {
     const base = ConsentCategory.parse(video)
     const version = consentCategoryVersion(base)
     expect(version).toMatch(/^[0-9a-f]{16}$/)
-    expect(consentCategoryVersion(ConsentCategory.parse({ purpose: video.purpose, ...video }))).toBe(version)
+    expect(consentCategoryVersion(ConsentCategory.parse(Object.fromEntries(Object.entries(video).reverse())))).toBe(version)
     for (const changed of [
       { ...video, purpose: { ...video.purpose, nl: 'Anders.' } },
       { ...video, cookies: [{ ...video.cookies[0]!, duration: { days: 365 } }] },

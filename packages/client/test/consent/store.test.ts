@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeChoice, readChoice, withdrawnKeys } from '../../src/consent/store.ts'
+import { makeChoice, readChoice, receiptBody, withdrawnKeys } from '../../src/consent/store.ts'
 
 const maps = { key: 'maps.embed', version: 'v1' }
 const video = { key: 'videos.player', version: 'v1' }
@@ -21,6 +21,14 @@ describe('the stored consent choice (decision 0018 point 6)', () => {
     const choice = JSON.stringify(makeChoice([maps, video], ['maps.embed', 'videos.player']))
     expect(readChoice(choice, [maps])?.granted).toEqual(['maps.embed'])
     for (const raw of [null, '', '{', '[]', '{"asked":["maps.embed"],"granted":[],"at":"x"}', '{"asked":{"maps.embed":"v1"},"granted":"maps.embed","at":"x"}']) expect(readChoice(raw, [maps]), String(raw)).toBeNull()
+  })
+
+  it('keeps the browser\'s receipt id with the choice, and sends each category asked with whether it was allowed (decision 0018 point 6)', () => {
+    const id = '0d8f6c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f'
+    const choice = makeChoice([maps, video], ['maps.embed'], new Date('2026-11-16T10:00:00Z'), id)
+    expect(readChoice(JSON.stringify(choice), [maps, video])?.receiptId).toBe(id)
+    expect(readChoice(JSON.stringify({ ...choice, receiptId: 'not an id' }), [maps, video])?.receiptId).toBeUndefined()
+    expect(receiptBody(choice, 'c1')).toEqual({ receiptId: id, configuration: 'c1', choices: [{ key: 'maps.embed', version: 'v1', granted: true }, { key: 'videos.player', version: 'v1', granted: false }] })
   })
 
   it('says which categories were taken back', () => {

@@ -44,7 +44,7 @@ export const PARTS: Record<string, Part> = {
   // Usage limits per instance (decision 0002 point 17): uses nothing but the kernel; the parts that count register with it.
   'limits': { layer: 'foundation', role: 'usage limits per instance: the operator\'s limits, the counts and the check before a write' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
-  'consent': { layer: 'foundation', role: 'consent categories' },
+  'consent': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'consent categories, the banner configurations and receipts' },
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'limits'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.

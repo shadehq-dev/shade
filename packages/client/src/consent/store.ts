@@ -18,6 +18,11 @@ export interface ConsentChoice {
   granted: string[]
   /** When the visitor chose (ISO). */
   at: string
+  /**
+   * The random id every choice of this browser shares (decision 0018 point 6): a receipt sent for a category needing
+   * proof carries it, and the banner's settings show it, so the visitor can ask for their receipts.
+   */
+  receiptId?: string
 }
 
 const sorted = (keys: readonly string[]) => [...new Set(keys)].sort()
@@ -34,16 +39,26 @@ export function readChoice(raw: string | null, categories: readonly ConsentCateg
     if (!asked || typeof asked !== 'object' || Array.isArray(asked) || !Array.isArray(value.granted) || typeof value.at !== 'string') return null
     if (!categories.every(category => (asked as Record<string, unknown>)[category.key] === category.version)) return null
     const keys = categories.map(category => category.key)
-    return { asked: Object.fromEntries(categories.map(category => [category.key, category.version])), granted: sorted(value.granted.map(String).filter(key => keys.includes(key))), at: value.at }
+    const receiptId = typeof value.receiptId === 'string' && /^[0-9a-f-]{36}$/.test(value.receiptId) ? value.receiptId : undefined
+    return { asked: Object.fromEntries(categories.map(category => [category.key, category.version])), granted: sorted(value.granted.map(String).filter(key => keys.includes(key))), at: value.at, ...receiptId ? { receiptId } : {} }
   } catch {
     return null
   }
 }
 
-/** A new choice: only categories that were asked about can be allowed. */
-export function makeChoice(categories: readonly ConsentCategoryVersion[], granted: readonly string[], now = new Date()): ConsentChoice {
+/** A new choice: only categories that were asked about can be allowed; it keeps the browser's receipt id, if any. */
+export function makeChoice(categories: readonly ConsentCategoryVersion[], granted: readonly string[], now = new Date(), receiptId?: string): ConsentChoice {
   const keys = categories.map(category => category.key)
-  return { asked: Object.fromEntries(categories.map(category => [category.key, category.version])), granted: sorted(granted.filter(key => keys.includes(key))), at: now.toISOString() }
+  return { asked: Object.fromEntries(categories.map(category => [category.key, category.version])), granted: sorted(granted.filter(key => keys.includes(key))), at: now.toISOString(), ...receiptId ? { receiptId } : {} }
+}
+
+/** What a receipt sends (`POST /api/v1/user/account/consent-receipt`): no address, browser or page. */
+export function receiptBody(choice: ConsentChoice, configuration: string): { receiptId: string, configuration: string, choices: { key: string, version: string, granted: boolean }[] } {
+  return {
+    receiptId: choice.receiptId!,
+    configuration,
+    choices: Object.entries(choice.asked).map(([key, version]) => ({ key, version, granted: choice.granted.includes(key) }))
+  }
 }
 
 /** The categories allowed before and not any more: withdrawing one reloads the page and expires its cookies. */
