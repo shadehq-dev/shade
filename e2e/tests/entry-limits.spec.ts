@@ -5,7 +5,9 @@ import { createTeamMember, signIn } from '../helpers.ts'
  * Team groups and entry limits of custom roles (decision 0006 point 17): an admin makes a group on the Team screen and a
  * custom role limited to "Their group's entries" on the Roles screen, and puts a post in the group from the entry
  * editor. A member of another group can view the post but not change it; a member of the same group can. The posts are
- * the entry-probe fixture's (decision 0013).
+ * the entry-probe fixture's (decision 0013). What the API stores and refuses is proven on Postgres: the role's limits
+ * (shade/test/features/team/server/roles.test.ts), an entry's groups and a save refused to another group
+ * (shade/test/features/entries/server/entry-limits.test.ts).
  */
 test('a custom role limited to the group\'s entries: another group views, the same group edits', async ({ page, browser }) => {
   const stamp = Date.now()
@@ -23,8 +25,6 @@ test('a custom role limited to the group\'s entries: another group views, the sa
   await dialog.getByTestId('role-entries-entry-probe-posts').getByRole('radio', { name: 'Their group’s entries' }).check()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByTestId(`role-${key}`)).toBeVisible()
-  const role = (await (await page.request.get('/api/roles')).json() as { key: string, entryLimits: unknown }[]).find(found => found.key === key)
-  expect(role?.entryLimits).toEqual({ 'entry-probe-posts': 'group' })
 
   await createTeamMember(page.request, { email: `ann-${stamp}@example.test`, name: `Ann ${stamp}`, role: 'editor', password, customRole: key })
   const bob = await createTeamMember(page.request, { email: `bob-${stamp}@example.test`, name: `Bob ${stamp}`, role: 'editor', password, customRole: key })
@@ -45,15 +45,13 @@ test('a custom role limited to the group\'s entries: another group views, the sa
   // A post by the admin, put in North from the entry editor.
   const created = await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: `Fietsen ${stamp}`, slug: `fietsen-${stamp}` } } })
   expect(created.status()).toBe(201)
-  const post = await created.json() as { id: string, meta: { latestVersionId: string } }
+  const post = await created.json() as { id: string }
   await page.goto(`/collections/entry-probe-posts/${post.id}`)
   await page.getByTestId('entry-groups').click()
   await page.getByRole('option', { name: north }).click()
   await expect(page.getByText('Groups saved', { exact: true })).toBeVisible()
-  const groups = await (await page.request.get('/api/team/groups')).json() as { id: string, name: string }[]
-  expect(await (await page.request.get(`/api/collections/entry-probe-posts/${post.id}/groups`)).json()).toEqual([groups.find(group => group.name === north)!.id])
 
-  // Bob, of South, views the post, marked, with nothing that changes it; the API refuses a save.
+  // Bob, of South, views the post, marked, with nothing that changes it.
   const bobPage = await memberPage(browser, `bob-${stamp}@example.test`, password, '203.0.113.171')
   await bobPage.goto('/collections/entry-probe-posts')
   await expect(bobPage.getByRole('row').filter({ hasText: `Fietsen ${stamp}` }).getByTestId('entry-limited')).toBeVisible()
@@ -62,9 +60,6 @@ test('a custom role limited to the group\'s entries: another group views, the sa
   await expect(bobPage.getByTestId('entry-limited')).toContainText('You can view this post, not change it')
   await expect(bobPage.getByLabel('Title')).toBeDisabled()
   await expect(bobPage.getByTestId('entry-publish')).toHaveCount(0)
-  const refused = await bobPage.request.put(`/api/collections/entry-probe-posts/${post.id}`, { data: { data: { title: 'Mine now', slug: `fietsen-${stamp}` }, baseVersionId: post.meta.latestVersionId } })
-  expect(refused.status()).toBe(403)
-  expect(await refused.text()).toContain('of your groups')
   await bobPage.context().close()
 
   // Ann, of North, edits it.

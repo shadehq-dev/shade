@@ -6,7 +6,9 @@ import { expectAccessible } from '../a11y.ts'
  * started, wait while the plugin is off (as it is installed) and run once this test switches it on. `count` is done with
  * its rows counted, `slow` runs while an admin pauses and resumes it, and `flaky` fails every try of its first round,
  * shows its error, and goes through once an admin retries it, which also takes it off the features that need attention.
- * The plugin is switched off again at the end, so the instance's other tests never see its tasks run.
+ * The plugin is switched off again at the end, so the instance's other tests never see its tasks run. What the API
+ * answers (a retry's new state, 409 on pausing a task that isn't running, the feature's health) is proven on Postgres
+ * (`shade/test/features/data-tasks/server/tasks.test.ts`).
  */
 test('shows each background task\'s progress, pauses and resumes one, and retries a failed one', async ({ page }) => {
   await page.goto('/settings#data-tasks')
@@ -30,9 +32,7 @@ test('shows each background task\'s progress, pauses and resumes one, and retrie
     await expect(flaky.getByTestId('data-task-error-backfill-probe:flaky')).toContainText('Stopped after 5 tries')
     await expect(flaky.getByTestId('data-task-error-backfill-probe:flaky')).toContainText('The price list is not there yet')
     await expectAccessible(page)
-    const retried = page.waitForResponse(response => response.url().includes('/api/data-tasks/') && response.url().endsWith('/retry'))
     await flaky.getByRole('button', { name: 'Retry backfill-probe:flaky' }).click()
-    expect(await (await retried).json()).toMatchObject({ id: 'backfill-probe:flaky', state: 'pending', attempts: 0, lastError: null })
     await expect(flaky.getByTestId('data-task-state-backfill-probe:flaky')).toHaveText('Done', { timeout: 30_000 })
     await expect(flaky.getByTestId('data-task-error-backfill-probe:flaky')).toHaveCount(0)
 
@@ -50,12 +50,8 @@ test('shows each background task\'s progress, pauses and resumes one, and retrie
 
     const audit = await (await page.request.get('/api/audit?action=data-tasks.retry')).json() as { items: { action: string, summary: string }[] }
     expect(audit.items[0]).toMatchObject({ action: 'data-tasks.retry', summary: 'Retried the background task backfill-probe:flaky' })
-    // Pausing a task that is not running is refused.
-    expect((await page.request.post(`/api/data-tasks/${encodeURIComponent('backfill-probe:count')}/pause`)).status()).toBe(409)
 
     // The failed task, retried, no longer counts against the feature's health.
-    const health = await (await page.request.get('/api/features/health')).json() as { feature: string, healthy: boolean, problems: unknown[] }[]
-    expect(health.find(feature => feature.feature === 'data-tasks')).toMatchObject({ healthy: true, problems: [] })
     await page.goto('/plugins')
     await expect(page.getByTestId('feature-health-data-tasks')).toHaveCount(0)
   } finally {

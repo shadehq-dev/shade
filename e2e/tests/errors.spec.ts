@@ -17,9 +17,8 @@ const reportFromSite = (request: APIRequestContext, origin: string, message: str
 test('an admin reads the site\'s errors, resolves one, and sees it open again when it happens again', async ({ page }) => {
   const origin = await siteOrigin(page.request)
   const message = `Checkout broke ${Date.now()}`
+  // From another site, or without an origin, it is refused (apps/api/test/http/errors.test.ts).
   expect((await reportFromSite(page.request, origin, message)).status()).toBe(204)
-  // From another site, or without an origin: refused.
-  expect((await reportFromSite(page.request, 'https://evil.example', message)).status()).toBe(403)
 
   await page.goto('/errors')
   await expect(page.getByRole('heading', { name: 'Errors' }).first()).toBeVisible()
@@ -66,11 +65,9 @@ test('editors never see the error log, and a failed sign-in is audited', async (
   await ed.getByLabel('Password').fill(password)
   await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(ed).not.toHaveURL(/\/login/)
+  // No link; the API refuses them the log, the alerts and their rules, and resolving (the route sweep,
+  // apps/api/test/sweep/access-table.ts; errors.test.ts and alerts.test.ts in shade/test/features/errors/server).
   await expect(ed.getByRole('link', { name: 'Errors', exact: true })).toHaveCount(0)
-  for (const path of ['/api/errors', '/api/errors/alerts', '/api/errors/alert-rules']) expect((await ed.request.get(path)).status()).toBe(403)
-  expect((await ed.request.patch('/api/errors/alert-rules', { data: { rules: { 'new-error': false } } })).status()).toBe(403)
-  // Resolving needs errors.manage, which editors never have.
-  expect((await ed.request.put('/api/errors/00000000-0000-4000-8000-000000000001/resolved', { data: { resolved: true } })).status()).toBe(403)
   await context.close()
 
   const failed = await (await page.request.get('/api/audit', { params: { action: 'team.login-failed', perPage: 100 } })).json() as { items: { meta: { email: string, ipHash: string | null } }[] }
