@@ -1,4 +1,4 @@
-import { createApiToken, createFrontend, createTeamMember, listFrontends, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import { createApiToken, createFrontend, createTeamMember, listFrontends, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app.ts'
@@ -31,7 +31,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a frontend’s build report (decision 0017 
     const runtime = testRuntime({}, { redis: memoryRedis() })
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
     api = createApp(runtime)
-    system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'builder@example.test', name: 'Builder', role: 'admin', password: 'a-long-enough-password' })
     tokens.build = (await createApiToken(system, { name: 'App builder', kind: 'build', userId: owner.id })).raw
     tokens.read = (await createApiToken(system, { name: 'App', kind: 'read', userId: owner.id })).raw

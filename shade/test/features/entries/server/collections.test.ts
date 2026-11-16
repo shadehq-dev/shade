@@ -55,7 +55,6 @@ function withoutIds(value: unknown): unknown {
 describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   let test: TestDatabase
   let rebuilds: string[]
-  let hooks: string[]
   /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
@@ -70,7 +69,6 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     // These tests are of the lists' own text filter, which a list uses while the search feature is off (the index is tested in search.test.ts).
     setFeatureSwitch(['search'])
     rebuilds = []
-    hooks = []
   })
   afterEach(async () => {
     await test.drop()
@@ -85,8 +83,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: vi.fn((reason: string) => void rebuilds.push(reason)), flush: async () => {} },
-    hooks: { run: async (_ctx, name) => void hooks.push(name) }
+    rebuild: { request: vi.fn((reason: string) => void rebuilds.push(reason)), flush: async () => {} }
   })
   const admin = () => context()
   /** The worker's rounds: the entries' events reach the rebuild (decision 0051), and paths' moves ask for theirs. */

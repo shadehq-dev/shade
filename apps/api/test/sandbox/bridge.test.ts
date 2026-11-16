@@ -1,6 +1,6 @@
 import { useBreakers } from '@shadestack/core/services'
 import { eq } from 'drizzle-orm'
-import { memoryCoordination, noopHooks, type Counters } from '@shadestack/core/services'
+import { memoryCoordination, type Counters } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -45,7 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
       name: 'counter',
       version: '1.0.0',
       code: 'export default {}',
-      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test', 'other.example.test'] } }, routes: [], hooks: [], adminPages: [], settings: { fields: [], secrets: [] } }
+      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test', 'other.example.test'] } }, routes: [], hooks: [], on: [], adminPages: [], settings: { fields: [], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: {} })
   })
@@ -61,7 +61,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
   })
 
   const bridge = () => createBridge({
-    ctx: { db: test.db, hooks: noopHooks, counters } as never,
+    ctx: { db: test.db, counters } as never,
     tokens: () => new Map([['token', 'counter']]),
     fetch: async (target, init) => {
       const url = new URL(String(target))
@@ -98,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
   it('answers SHADE’s own failure on a call with 503, never as the plugin’s mistake (a 4xx)', async () => {
     const broken = createBridge({
       // Postgres away: every query throws.
-      ctx: { db: { select: () => { throw new Error('connection refused') } }, hooks: noopHooks, counters } as never,
+      ctx: { db: { select: () => { throw new Error('connection refused') } }, counters } as never,
       tokens: () => new Map([['token', 'counter']])
     })
     const answer = await broken.request('/rpc', { method: 'POST', headers: { 'x-shade-token': 'token', 'content-type': 'application/json' }, body: JSON.stringify({ method: 'kv.get', params: { key: 'x' } }) })

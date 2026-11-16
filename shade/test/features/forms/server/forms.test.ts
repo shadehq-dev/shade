@@ -4,7 +4,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -51,7 +50,6 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault: createVault('a-test-secret-that-is-long-enough-to-use'),
     mail: { send: async (message) => {
       sent.push(message)

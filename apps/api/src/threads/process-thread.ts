@@ -120,8 +120,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     const loaded = await loadPlugins(plugins, {
       db,
       migrate: false,
-      pluginDirs: Object.fromEntries(data.plugins.map(({ name, dir }) => [name, dir])),
-      onHookError: (plugin, hook, error) => log.error(`the ${plugin} plugin's ${hook} hook failed`, { error })
+      pluginDirs: Object.fromEntries(data.plugins.map(({ name, dir }) => [name, dir]))
     })
     await refreshPluginSwitch(db)
     await refreshFeatureSwitch(db)
@@ -157,7 +156,6 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
         rebuild ??= createRebuildTrigger({ db, debounceMs: config.REBUILD_DEBOUNCE_MS, maxWaitMs: config.REBUILD_MAX_WAIT_MS, context: () => system })
         return rebuild
       },
-      hooks: loaded.hooks,
       vault,
       apiUrl: config.apiUrl,
       adminUrl: config.adminUrl,

@@ -9,7 +9,6 @@ import { builtinCollections, clearCollections, registerCollectionActions, regist
 import { withDb, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { can, isForbiddenToAutomation, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
 import type { ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
@@ -94,7 +93,6 @@ describe.skipIf(!TEST_DATABASE_URL)('exporting an instance (decision 0003 point 
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     cache: ports.cache,
     messages: ports.messages,
     counters: ports.counters,

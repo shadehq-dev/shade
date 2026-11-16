@@ -6,7 +6,6 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { can, isForbiddenToAutomation, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -77,7 +76,6 @@ describe.skipIf(!TEST_DATABASE_URL)('downloading a backup (decision 0003 point 1
     via: 'admin',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     cache: ports.cache,
     messages: ports.messages,
     counters: ports.counters,

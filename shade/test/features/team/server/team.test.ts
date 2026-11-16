@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTeamAuth, SESSION_TTL_SECONDS, type TeamAuth } from '../../../../features/team/server/auth-loader.ts'
 import { verifyPassword } from '../../../../features/team/server/crypto.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { assertInPerson, can, isForbiddenToAutomation } from '../../../../kernel/permissions.ts'
 import { requestEmailChange } from '../../../../features/team/server/password-links.ts'
@@ -72,7 +71,6 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     get rebuild(): never {
       throw new Error('unused')
     },
-    hooks: noopHooks,
     counters: ports.counters
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'cli')

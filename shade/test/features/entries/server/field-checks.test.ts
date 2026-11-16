@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { ShadeError } from '../../../../kernel/errors.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -84,7 +83,6 @@ describe.skipIf(!TEST_DATABASE_URL)('json fields', () => {
     via: 'admin',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
 
   /** Loads the fixture with its cards collection replaced (in its manifest too), checked by `recording`, and `plugins`. */

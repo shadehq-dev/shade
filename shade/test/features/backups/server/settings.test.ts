@@ -8,7 +8,6 @@ import { getBackupOverview, updateBackupSettings, type BackupEnvironment } from 
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { chunks, fakeTarget, stampedMigrations } from '../../../testing/backups.ts'
@@ -33,7 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what an admin sets about backups, and the w
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' }
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }
   const context = (actor: Actor | null = system): ServiceContext => ({
-    db: test.db, log, trace, actor, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks
+    db: test.db, log, trace, actor, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }
   })
   beforeEach(async () => {
     test = await createTestDatabase()

@@ -30,7 +30,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the Trash screen and its period (decision 0
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
-  let hooks: string[]
 
   afterAll(() => {
     resetEntryProbe()
@@ -41,7 +40,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the Trash screen and its period (decision 0
     await loadEntryProbe(test.db)
     root = await mkdtemp(path.join(tmpdir(), 'shade-trash-'))
     rebuilds = []
-    hooks = []
   })
   afterEach(async () => {
     await test.drop()
@@ -55,8 +53,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the Trash screen and its period (decision 0
     actor,
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
-    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
-    hooks: { run: async (_ctx, name) => void hooks.push(name) }
+    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
   const admin = () => context()
 

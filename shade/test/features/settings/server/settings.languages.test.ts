@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { createEntry } from '../../../../features/entries/server/collections.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
@@ -35,7 +34,6 @@ describe.skipIf(!TEST_DATABASE_URL)('site languages', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
 
   it('starts with Dutch only and lets editors read the languages', async () => {

@@ -5,7 +5,6 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { readTarHeader, TAR_BLOCK } from '../../../../kernel/tar.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -84,7 +83,6 @@ describe.skipIf(!TEST_DATABASE_URL)('importing a content export (decision 0003 p
     via,
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault,
     adminUrl: 'https://admin.example.com'
   })

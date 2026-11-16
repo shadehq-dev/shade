@@ -8,7 +8,6 @@ import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -70,7 +69,6 @@ describe.skipIf(!TEST_DATABASE_URL)('importing entries (decision 0005 point 15)'
     via: 'admin',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   const as = (actor: Actor = editor) => context(actor)
   const admin = () => context({ ...editor, role: 'admin' })

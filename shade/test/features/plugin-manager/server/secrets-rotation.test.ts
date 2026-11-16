@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { definePlugin, type AnyPlugin } from '../../../../kernel/plugins/define.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -44,7 +43,6 @@ describe.skipIf(!TEST_DATABASE_URL)('rotating APP_SECRET', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault
   })
 

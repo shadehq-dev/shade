@@ -3,7 +3,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -110,7 +109,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   /** A read token's context, as the read API's middleware makes it. */
   const token = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', readOnly: true })

@@ -5,7 +5,6 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { featureState, isFeatureOn, offFeatures, optionalFeatures, pausedFeatures, setFeatureSwitch } from '../../../../kernel/features.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import type { Messages, ShadeChannel, ShadeMessage } from '../../../../kernel/ports.ts'
@@ -46,7 +45,6 @@ describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     messages
   })
   const auditOf = () => test.db.select({ action: tables.auditLog.action, targetType: tables.auditLog.targetType, targetId: tables.auditLog.targetId })

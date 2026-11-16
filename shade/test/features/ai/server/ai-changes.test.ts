@@ -1,7 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { PAGES, POSTS, createPage, getPage, loadEntryProbe, publishPage, resetEntryProbe, saveDraft } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
@@ -42,7 +41,6 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
         throw new Error('unused')
       },
       rebuild: { request: () => {}, flush: async () => {} },
-      hooks: noopHooks
     }
   }
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })

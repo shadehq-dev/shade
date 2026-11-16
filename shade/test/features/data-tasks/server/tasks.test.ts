@@ -46,8 +46,7 @@ describe.skipIf(!TEST_DATABASE_URL)('background data tasks (decision 0002 point 
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   } as ServiceContext)
   const system = () => systemContext(context(null), 'queue.data-tasks.run')
   const row = async (id = ID) => (await test.db.select().from(tables.dataTasks).where(eq(tables.dataTasks.id, id)))[0]

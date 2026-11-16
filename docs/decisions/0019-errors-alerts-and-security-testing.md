@@ -116,8 +116,9 @@ and should not pause the shop because Mollie was down for three minutes.
      Better Auth endpoints pass on every error that isn't one of Better Auth's own refusals (`onAPIError`);
    - MCP tool calls: an error that isn't a `ShadeError` (`scope: 'mcp:<tool>'`); the model still reads only "Internal
      error";
-   - the hook runner (`source: 'hook'`); a failing `onErrorReported` handler is only logged, never reported to itself
-     (an immediate subscriber of the event bus, [0051](0051-one-event-bus.md));
+   - plugins' hooks and `on` ([0051](0051-one-event-bus.md)): a delivery that fails is tried again and, after its last
+     try, listed under the failed deliveries; a failing `onErrorReported` handler (an immediate subscriber) is only
+     logged, never reported to itself. Rows of `source: 'hook'` from before the event bus keep their source;
    - the schedule runner (`source: 'job'`, with the schedule's plugin), for core's schedules and the plugins';
    - the plugin loader: a package left out at start, an untrusted plugin that can't be loaded (`plugin:<name>`), and a
      catalog that doesn't load at all;
@@ -723,3 +724,5 @@ than an outside tester would. An audit export is a copy of personal data that re
   smoke test ([0002](0002-an-instance-anywhere-docker-runs.md) point 3; [0049](0049-what-belongs-in-core.md), batch Q3).
 - 16 November 2026: `onErrorReported` is the immediate event `errors.error.reported` of the event bus
   ([0051](0051-one-event-bus.md), P2b part 4).
+- 16 November 2026: a plugin's failing hook is a failed delivery of the event bus, no longer `source: 'hook'` (the hook
+  runner is removed, [0051](0051-one-event-bus.md)).

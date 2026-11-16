@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { configureLog, log } from '../../../../kernel/log.ts'
 import { loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/loader.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -22,7 +21,7 @@ const group = (over: Partial<ErrorGroup> = {}): ErrorGroup => ({
 
 const context = (errorReporter?: ErrorReporter): ServiceContext => ({
   db: {} as never, log, trace, actor: null, via: 'api', files: undefined as never,
-  rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks,
+  rebuild: { request: () => {}, flush: async () => {} },
   ...(errorReporter ? { errorReporter } : {})
 })
 

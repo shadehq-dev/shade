@@ -3,7 +3,6 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -33,7 +32,6 @@ describe.skipIf(!TEST_DATABASE_URL)('edited lately (decision 0009 point 22.1)', 
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   const admin = () => withActor({ id: adminId, role: 'admin', name: 'Admin' })
   const ola = () => withActor({ id: olaId, role: 'admin', name: 'Ola' })

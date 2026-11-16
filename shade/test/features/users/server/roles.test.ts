@@ -9,7 +9,6 @@ import { loadPlugins, loadDevPlugins, type ShadePlugin } from '../../../../expor
 import { forPlugin, bindRequestUser } from '../../../../kernel/context.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { createHookRunner, noopHooks } from '../../../../kernel/hooks.ts'
 import { can, isForbiddenToPlugins } from '../../../../kernel/permissions.ts'
 import { assignUserRole, inScope } from '../../../../plugin-sdk/server.ts'
 import { checkAlerts } from '../../../../features/errors/server/alerts.ts'
@@ -81,7 +80,6 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   /** What a plugin's user route gets: its own actor, in a context core made for it. */
   const pluginCtx = (plugin: string) => forPlugin(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, plugin)
@@ -214,24 +212,20 @@ describe.skipIf(!TEST_DATABASE_URL)('user roles (decision 0011)', () => {
     expect(await rolesOf(cy.id)).toEqual(['user-probe:helper@a'])
   })
 
-  it('never lets another plugin\'s hook, run inside a plugin\'s user request, give roles as that request\'s user', async () => {
+  it('never lets another plugin\'s code, run inside a plugin\'s user request, give roles as that request\'s user', async () => {
     const kim = await user('kim@example.test')
     const cy = await user('cy@example.test')
     await giveUserRole(ctx(), kim.id, { role: 'user-probe:keeper', scope: places.a })
     const change = { user: { id: cy.id }, role: 'helper', scope: places.a }
     const outcomes: unknown[] = []
-    // The probe's hook tries to give as whichever user the request it runs in is bound to.
-    const hooks = createHookRunner([{
-      name: 'user-probe',
-      hooks: { onEntrySave: async (hookCtx) => {
-        outcomes.push(await assignUserRole(hookCtx, { id: kim.id }, change).catch((error: { code?: string }) => error.code))
-      } }
-    }], () => {})
-    const payload = { collection: 'x', entry: {} } as never
-    // Kim calls a user route of flat-roles; something it does fires a hook the probe listens to.
-    await hooks.run(userCtx('flat-roles', kim.id), 'onEntrySave', payload)
-    // The same hook inside the probe's own user request of Kim's: hers to give.
-    await hooks.run(userCtx('user-probe', kim.id), 'onEntrySave', payload)
+    // The probe's code, run for it inside a request (`forPlugin`), tries to give as whichever user that request is bound to.
+    const probe = async (requestCtx: ServiceContext) => {
+      outcomes.push(await assignUserRole(forPlugin(requestCtx, 'user-probe'), { id: kim.id }, change).catch((error: { code?: string }) => error.code))
+    }
+    // Kim calls a user route of flat-roles, which runs the probe's code.
+    await probe(userCtx('flat-roles', kim.id))
+    // The same code inside the probe's own user request of Kim's: hers to give.
+    await probe(userCtx('user-probe', kim.id))
     expect(outcomes).toEqual(['FORBIDDEN', { changed: true }])
     expect(await rolesOf(cy.id)).toEqual(['user-probe:helper@a'])
   })

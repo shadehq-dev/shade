@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a user’s link to choose a password', () =
     const sendMail = (mail: UserMail) => sendUserMail(ctx, mail)
     const userAuth = await createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN, siteOrigin: async () => SITE, sendMail })
     const auth = await createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: ADMIN })
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }) })
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     Object.defineProperty(runtime, 'userAuth', { value: userAuth })
     Object.defineProperty(runtime, 'auth', { value: auth })
     return { api: createApp(runtime), runtime, userAuth }

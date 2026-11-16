@@ -89,8 +89,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     not its own refusals on to it (`onAPIError` and `handleUserAuth`, `shade/features/users/server/auth.ts`).
   - `shade/features/ai/server/mcp/server.ts` — a tool call's refusal is counted for the ai user and an error that is
     not a `ShadeError` is recorded (`source: 'api'`, `scope: 'mcp:<tool>'`), neither waited for.
-  - `apps/api/src/bootstrap/capture.ts` — the process's handlers: `hookFailures` (the hook runner's `onError`,
-    `hook`), `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's
+  - `apps/api/src/bootstrap/capture.ts` — the process's handlers: `jobFailures` (the `Scheduler`'s `onError`, `job` with the schedule's
     plugin), `sandboxCrashes` (`sandbox`) and `onUnhandledRejection` (records, waiting at most
     `UNHANDLED_REJECTION_WAIT_MS`, one second, then `process.exit(1)`).
   - `apps/api/src/bootstrap/runtime.ts` — `runtime.reportError(report, { hooks })`, wiring the handlers above;

@@ -1,7 +1,6 @@
 import { systemActor } from '../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
-import { noopHooks } from '../../../kernel/hooks.ts'
 import { log } from '../../../kernel/log.ts'
 import { trace } from '../../../kernel/trace.ts'
 import { registerAddressWatcher } from '../../email/server/index.ts'
@@ -15,7 +14,7 @@ import type { FormData } from '../shared/forms.ts'
  */
 
 /** A reading context on `db`, as the system: only the entries' own reads are made with it. */
-const reader = (db: DbOrTx): ServiceContext => ({ db, log, trace, actor: systemActor('forms'), via: 'cli', hooks: noopHooks, get files(): never {
+const reader = (db: DbOrTx): ServiceContext => ({ db, log, trace, actor: systemActor('forms'), via: 'cli', get files(): never {
   throw new Error('Not used to read forms')
 }, get rebuild(): never {
   throw new Error('Not used to read forms')

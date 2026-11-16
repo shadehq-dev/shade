@@ -12,7 +12,6 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { runWithRequestId } from '../../../../kernel/log-context.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -94,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)'
 
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
   const editor: Actor = { id: '00000000-0000-0000-0000-000000000001', role: 'editor', name: 'Eve' }
-  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault, hooks: noopHooks } as ServiceContext)
+  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: actor ? 'admin' : 'api', vault } as ServiceContext)
   const shopCtx = () => asPlugin(ctx(null), 'shop')
   /**
    * Sends `event` as the shop would, in a change's transaction (a context on the plugin's, with the transaction), and

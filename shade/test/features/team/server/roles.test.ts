@@ -3,7 +3,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import type { Action } from '../../../../kernel/actions.ts'
 import { can, entryLimitOf, fieldRulesOf, registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -64,7 +63,6 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     get rebuild(): never {
       throw new Error('unused')
     },
-    hooks: noopHooks
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
 
@@ -272,7 +270,6 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin roles', () => {
     get rebuild(): never {
       throw new Error('unused')
     },
-    hooks: noopHooks
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   /** Loads the plugins, as the API does at start, then keeps their roles. */

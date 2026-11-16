@@ -12,7 +12,6 @@ import { BackupManifest } from '../../../../features/backups/shared/backups.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { captureLog } from '../../../testing/log.ts'
@@ -23,7 +22,7 @@ describe.skipIf(!TEST_DATABASE_URL)('backups (decision 0003 point 9)', () => {
   const key = randomBytes(32)
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' }
   const context = (actor: Actor | null = system): ServiceContext => ({
-    db: test.db, log, trace, actor, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks
+    db: test.db, log, trace, actor, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }
   })
   beforeEach(async () => {
     test = await createTestDatabase()

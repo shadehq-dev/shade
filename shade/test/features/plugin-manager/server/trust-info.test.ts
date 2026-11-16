@@ -3,7 +3,6 @@ import '../../../../exports/manifest-parts.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, loadPlugins, setPluginSwitch, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { keyFingerprint } from '../../../../kernel/plugins/signing.ts'
@@ -51,7 +50,6 @@ describe.skipIf(!TEST_DATABASE_URL)('trust on the Plugins page (decision 0007)',
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     trustedPluginKeys
   })
 

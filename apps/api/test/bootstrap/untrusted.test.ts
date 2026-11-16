@@ -41,7 +41,7 @@ const row = (name: string): Row => ({ name, code: `code of ${name}` })
 describe('createUntrustedSync', () => {
   const reportError = vi.fn<(report: { source: string, plugin?: string }) => Promise<void>>()
   const runtime = { config: { SANDBOX_MEMORY_MB: 128, SANDBOX_CPU_PERCENT: 50 }, db: {}, reportError } as unknown as Runtime
-  const create = () => createUntrustedSync(() => runtime, () => {}, async () => {})
+  const create = () => createUntrustedSync(() => runtime, async () => {})
   /** The plugins the last `setUntrustedPlugins` got. */
   const lastSet = () => fake.setUntrusted.mock.lastCall![0].map(plugin => plugin.name)
 

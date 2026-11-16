@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { emptyDatabase, isDatabaseEmpty, noopHooks, runBackup, SYSTEM_ACTOR_ID, log, trace, type ServiceContext } from '@shadestack/core/services'
+import { emptyDatabase, isDatabaseEmpty, runBackup, SYSTEM_ACTOR_ID, log, trace, type ServiceContext } from '@shadestack/core/services'
 import { auditLog, maintenance, media, pluginFileData, teamMembers } from '@shadestack/core/tables'
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -21,7 +21,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the restore command (decision 0003 point 9.
   const key = randomBytes(32)
   const config = loadConfig(BASE)
   const system = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' } as const
-  const context = (): ServiceContext => ({ db: live.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks })
+  const context = (): ServiceContext => ({ db: live.db, log, trace, actor: system, via: 'cli', files: undefined as never, rebuild: { request: () => {}, flush: async () => {} } })
   beforeEach(async () => {
     live = await createTestDatabase()
     other = await createTestDatabase()

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { EmailRejectedError, type EmailDriver, type SentEmail } from '../../../../kernel/ports.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -40,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('blocked addresses', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} }, hooks: noopHooks, vault, mail
+    rebuild: { request: () => {}, flush: async () => {} }, vault, mail
   })
   const settings = { driver: 'smtp' as const, fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } }
 

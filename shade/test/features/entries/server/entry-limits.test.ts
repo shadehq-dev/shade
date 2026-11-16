@@ -68,8 +68,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entry limits and entry groups (decision 000
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const member = async (name: string): Promise<Actor> => {

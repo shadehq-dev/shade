@@ -4,7 +4,6 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { setUntrustedPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
@@ -76,7 +75,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s data tasks (decision 0002 point
     setPluginSwitch([], [])
     await test.drop()
   })
-  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', hooks: noopHooks } as unknown as ServiceContext, 'queue')
+  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli' } as unknown as ServiceContext, 'queue')
 
   it('queues the task at start, runs it batch by batch as the plugin, and forgets it when the plugin is uninstalled', async () => {
     expect(dataMigrationIds()).toContain('shop:prices')

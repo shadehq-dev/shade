@@ -3,7 +3,6 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import { memoryBreakers, throughBreaker, useBreakers } from '../../../../kernel/breaker.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { listOutsideServices, retryOutsideService } from '../../../../features/health/server/outside-services.ts'
 
@@ -26,7 +25,7 @@ describe.skipIf(!TEST_DATABASE_URL)('outside services (decision 0019 point 13)',
     useBreakers(null)
     await test.drop()
   })
-  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: 'admin', hooks: noopHooks } as ServiceContext)
+  const ctx = (actor: Actor | null = admin): ServiceContext => ({ db: test.db, actor, via: 'admin' } as ServiceContext)
 
   it('lists the services SHADE stopped calling, with who calls them and the last failure only', async () => {
     expect(await listOutsideServices(ctx())).toEqual([])

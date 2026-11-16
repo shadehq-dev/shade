@@ -61,7 +61,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
   async function app() {
     const runtime = testRuntime({}, { redis })
     const auth = createTeamAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
-    Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, schedules: [] }) })
+    Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), schedules: [] }) })
     Object.defineProperty(runtime, 'auth', { value: auth })
     const userAuth = createUserAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
     Object.defineProperty(runtime, 'userAuth', { value: userAuth })

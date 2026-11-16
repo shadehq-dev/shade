@@ -20,7 +20,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP endpoint tokens', () => {
   })
 
   function app() {
-    const runtime = { db: test.db, config: { apiUrl: 'https://admin.example.test', adminUrl: 'https://admin.example.test' }, hooks: { run: async () => {} } } as unknown as Runtime
+    const runtime = { db: test.db, config: { apiUrl: 'https://admin.example.test', adminUrl: 'https://admin.example.test' } } as unknown as Runtime
     return new Hono<AppEnv>()
       .use(async (c, next) => {
         c.set('runtime', runtime)
@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP endpoint tokens', () => {
    */
   async function tokenFor(role: 'ai' | 'editor', kind: 'mcp' | 'read'): Promise<string> {
     const [user] = await test.db.insert(tables.teamMembers).values({ email: `${role}-${kind}@example.test`, name: role, role: 'ai' }).returning()
-    const admin = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin', hooks: { run: async () => {} } } as never
+    const admin = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'admin' } as never
     const { raw } = await createApiToken(admin, { name: 'test', kind, userId: user!.id })
     if (role === 'editor') await test.db.$client`update team_members set role = 'editor' where id = ${user!.id}`
     return raw

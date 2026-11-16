@@ -21,7 +21,6 @@ import {
   type TokenRequestLog,
   type Follower,
   type TeamAuth,
-  type HookRunner,
   type ErrorReporter,
   type PreviewTokens,
   type ProgramHost,
@@ -40,7 +39,7 @@ import type { Config } from '../config.ts'
 import { createHostAdapter } from '../orchestrators/host.ts'
 import { baseContext } from '../http/context.ts'
 import { createRedisPorts, type RedisPorts } from '../redis/driver.ts'
-import { hookFailures, reportOnce, reportRecovered, type ReportError } from './capture.ts'
+import { reportOnce, type ReportError } from './capture.ts'
 import { upgradeBackupFor } from './backups.ts'
 import { createFilesFor } from './files.ts'
 import { waitForMigrations } from './migrations.ts'
@@ -155,8 +154,6 @@ export interface Runtime {
   readonly errorReporter: ErrorReporter
   /** The host of the client's programs (decision 0002 point 14): the adapter `host` on SHADE_PROGRAMS_URL, or none. */
   readonly programHost?: ProgramHost
-  /** Hook runner that waits for the plugins to load. */
-  hooks: HookRunner
   /**
    * Records an error in the error log (decision 0019); the capture point logs it to the console itself. Never throws,
    * and never waits for the plugins: `onErrorReported` hears the error's event immediately (decision 0051).
@@ -216,8 +213,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
     : undefined
   // What fails is recorded in the error log (decision 0019; capture.ts).
   const report: ReportError = error => runtime.reportError(error)
-  const onHookError = hookFailures(report)
-  const untrusted = createUntrustedSync(() => runtime, onHookError, report)
+  const untrusted = createUntrustedSync(() => runtime, report)
 
   const runtime: Runtime = {
     config,
@@ -272,7 +268,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         // (decision 0002 point 15.2), not ready meanwhile.
         const migrate = config.MIGRATE_ON_START && config.serveAdmin
         if (!migrate) await waitForMigrations(runtime, { plugins: pluginMigrationSources(list, { pluginDirs: dirs }) }, { waitMs: config.SHADE_MIGRATION_WAIT_MS })
-        return loadPlugins(list, { db, migrate, pluginDirs: dirs, onHookError, ...migrate ? { backup: runtime.upgradeBackup } : {} })
+        return loadPlugins(list, { db, migrate, pluginDirs: dirs, ...migrate ? { backup: runtime.upgradeBackup } : {} })
       }).catch(async (error: unknown) => {
         // Start-up stops here; the log keeps why.
         await runtime.reportError({ source: 'api', scope: 'loading the plugins', error })
@@ -321,18 +317,6 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
         await recordError(baseContext(runtime, 'api'), error)
       } catch (failure) {
         log.error('could not record an error', { error: failure })
-      }
-    },
-    hooks: {
-      // Hooks run after the change committed: a failure (including plugins that cannot load) is logged and never
-      // turns a successful save into an error for the user.
-      run: async (ctx, name, payload) => {
-        try {
-          await (await runtime.plugins()).hooks.run(ctx, name, payload)
-          reportRecovered(`hooks:${name}`)
-        } catch (error) {
-          reportOnce(`hooks:${name}`, `${name} hooks did not run`, error)
-        }
       }
     },
     async close() {

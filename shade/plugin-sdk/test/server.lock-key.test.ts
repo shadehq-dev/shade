@@ -28,7 +28,6 @@ describe.skipIf(!TEST_DATABASE_URL)('lockKey', () => {
     via: 'admin',
     files: undefined as never,
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} } as never,
     log,
     trace
   })

@@ -2,7 +2,6 @@ import { PgTransaction } from 'drizzle-orm/pg-core'
 import { pluginActor, systemActor, type Actor, type Via } from './actor.ts'
 import type { Database, DbOrTx } from './db/index.ts'
 import { tracedDb } from './db/traced.ts'
-import type { HookRunner } from './hooks.ts'
 import { log, loggerFor, type Logger } from './log.ts'
 import { span, traceFor, type TraceFn } from './trace.ts'
 import type { Cache, Connections, Counters, ErrorReporter, RebuildTrigger, EmailDriver, Leases, Messages, PaymentProvider, PreviewTokens, FilesDriver, ProgramHost, ThreadTasks, WorkQueue } from './ports.ts'
@@ -20,11 +19,6 @@ export interface ServiceContext {
   via: Via
   files: FilesDriver
   rebuild: RebuildTrigger
-  /**
-   * The hook runner, which nothing calls any more: every hook is an alias of an event of the event bus (decision 0051).
-   * To be removed, with `HookRunner` and `test.hooks`, in the change right after P2b part 4.
-   */
-  hooks: HookRunner
   /**
    * The id of the request this work started from (decision 0019 point 11.1): set when the API makes the context for a
    * request, and carried by the work the request starts (a queued job runs with it). Absent outside any request.

@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createDb } from '@shadestack/core/db'
 import { loadPlugins, type AnyPlugin } from '@shadestack/core/plugins'
-import { createVault, log, noopHooks, rotateSecrets, RESEAL_BATCH_SIZE, systemContext, trace, type RotateSecretsResult, type ServiceContext } from '@shadestack/core/services'
+import { createVault, log, rotateSecrets, RESEAL_BATCH_SIZE, systemContext, trace, type RotateSecretsResult, type ServiceContext } from '@shadestack/core/services'
 import { loadConfig, type Config } from '../config.ts'
 import { loadEnvFiles } from '../env-file.ts'
 import { loadInstalledAndDevPlugins } from '../bootstrap/plugin-loading.ts'
@@ -102,7 +102,6 @@ async function main(argv: string[]): Promise<number> {
     get rebuild(): never {
       throw new Error('Rebuild is not available in rotate-secrets')
     },
-    hooks: noopHooks,
     log,
     trace,
     vault

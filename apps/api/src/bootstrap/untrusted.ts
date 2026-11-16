@@ -23,7 +23,7 @@ export interface ReloadCause {
  * The untrusted plugins' sync with the sandbox (decision 0007): reads them and the switch from Postgres and brings the
  * sandbox in line. `runtime` is read when a reload runs, as it is made after this.
  */
-export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin: string, hook: string, error: unknown) => void, report: ReportError) {
+export function createUntrustedSync(runtime: () => Runtime, report: ReportError) {
   let sandbox: SandboxHost | undefined
   let untrustedVersion: string | undefined
   let untrustedRows: Awaited<ReturnType<typeof listUntrustedPluginRows>> = []
@@ -54,7 +54,7 @@ export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin
       for (const row of rows) {
         const plugin = untrustedPluginOf(row, sandbox)
         try {
-          setUntrustedPlugins([...accepted, plugin], onHookError)
+          setUntrustedPlugins([...accepted, plugin])
           accepted.push(plugin)
           reportRecovered(`untrusted:${row.name}`)
         } catch (error) {
@@ -63,7 +63,7 @@ export function createUntrustedSync(runtime: () => Runtime, onHookError: (plugin
           }
         }
       }
-      setUntrustedPlugins(accepted, onHookError)
+      setUntrustedPlugins(accepted)
       untrustedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
       untrustedVersion = version
     }

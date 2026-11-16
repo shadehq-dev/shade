@@ -100,11 +100,10 @@ const photo = async () => new Uint8Array(await sharp({ create: { width: 40, heig
 describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decision 0008)', () => {
   let test: TestDatabase
   let root: string
-  let hooks: ServiceContext['hooks']
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    hooks = (await loadEntryProbe(test.db, { plugins: [writer, idle, viewer, publisher, mute, echo, shelf] })).hooks
+    await loadEntryProbe(test.db, { plugins: [writer, idle, viewer, publisher, mute, echo, shelf] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-sdk-content-'))
   })
   afterAll(async () => {
@@ -117,15 +116,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   })
 
   /** A context as core hands a plugin's code: `ctx.plugin` set, with this actor. */
-  const context = (actor: Actor, plugin = actor.plugin ?? writer.name, withHooks = false): ServiceContext => forPlugin({
+  const context = (actor: Actor, plugin = actor.plugin ?? writer.name): ServiceContext => forPlugin({
     db: test.db,
     log,
     trace,
     actor,
     via: 'api',
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.test/uploads' }),
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: withHooks ? hooks : { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   }, plugin)
   const asWriter = () => context(pluginActor(writer.name))
   const asIdle = () => context(pluginActor(idle.name))
@@ -240,9 +238,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
 
   it('runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log', async () => {
     heard.clear()
-    await createEntry(context(pluginActor(writer.name), writer.name, true), POSTS, { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
+    await createEntry(context(pluginActor(writer.name), writer.name), POSTS, { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
     // The hooks hear it on the worker (decision 0051), each as its own plugin.
-    await runQueuedJobs(context(pluginActor(writer.name), writer.name, true))
+    await runQueuedJobs(context(pluginActor(writer.name), writer.name))
     // The writer may add posts; the mute plugin's hook may not, though the writer caused it.
     expect(heard.get('sdk-mute')).toEqual({ actor: 'plugin:sdk-mute', created: 'FORBIDDEN' })
     expect(heard.get('sdk-echo')).toEqual({ actor: 'plugin:sdk-echo', created: 'created' })

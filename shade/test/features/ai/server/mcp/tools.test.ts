@@ -164,8 +164,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     actor,
     via,
     files: createLocalFiles({ root, publicBaseUrl: 'https://admin.example.com/uploads' }),
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
   const mcp = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'mcp')

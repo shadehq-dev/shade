@@ -1,10 +1,8 @@
-import { createHookRunner, type HookHandlers } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import type { BackgroundSchedule } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baseContext } from '../../src/http/context.ts'
-import { hookFailures, onUnhandledRejection, reportOnce, reportRecovered, sandboxCrashes } from '../../src/bootstrap/capture.ts'
+import { onUnhandledRejection, reportOnce, reportRecovered, sandboxCrashes } from '../../src/bootstrap/capture.ts'
 import type { Runtime } from '../../src/bootstrap/runtime.ts'
 import { startBackground } from '../../src/bootstrap/worker.ts'
 import { captureLog } from '../testing/log.ts'
@@ -27,7 +25,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     runtime = testRuntime({}, { redis: memoryRedis() })
     Object.assign(runtime, { db: test.db })
     // No plugins until a test loads its own: the real loader would fail on the unused pool.
-    withPlugins([])
+    withSchedules()
   })
   afterEach(async () => {
     await runtime.close()
@@ -36,24 +34,16 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     await test.drop()
   })
 
-  /** The runtime with these plugins loaded: their hooks run through the runtime's hook runner and its `onError`. */
-  function withPlugins(plugins: { name: string, hooks?: HookHandlers }[], schedules: BackgroundSchedule[] = []) {
-    const hooks = createHookRunner(plugins, hookFailures(report => runtime.reportError(report)))
-    Object.assign(runtime, { plugins: vi.fn(async () => ({ plugins: [], routes: new Map(), hooks, schedules })) })
+  /** The runtime with no plugins but these schedules loaded. */
+  function withSchedules(schedules: BackgroundSchedule[] = []) {
+    Object.assign(runtime, { plugins: vi.fn(async () => ({ plugins: [], routes: new Map(), schedules })) })
   }
   const logged = () => test.db.select().from(tables.errorLog)
 
-  it('records a plugin hook that throws as source hook, with the plugin and the hook', async () => {
-    withPlugins([{ name: 'shop', hooks: { onEntryPublish: async () => {
-      throw new Error('The shop could not rebuild its feed')
-    } } }])
-    await runtime.hooks.run(baseContext(runtime, 'admin'), 'onEntryPublish', { collection: 'forms', entry: {} } as never)
-    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'hook', plugin: 'shop', scope: 'onEntryPublish', message: 'The shop could not rebuild its feed', count: 1 }]))
-  })
 
   it('records a job that throws as source job, with its plugin', async () => {
     let runs = 0
-    withPlugins([], [{ name: 'shop.sync', plugin: 'shop', intervalMs: 20, run: async () => {
+    withSchedules([{ name: 'shop.sync', plugin: 'shop', intervalMs: 20, run: async () => {
       runs++
       throw new Error('The stock sync failed')
     } }])

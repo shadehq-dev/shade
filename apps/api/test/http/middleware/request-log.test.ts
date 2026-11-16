@@ -117,7 +117,7 @@ describe('the request span', () => {
     app.onError(onError)
     app.get('/api/items/:id', async (c) => {
       log.info('handled', { count: 1 })
-      const plugin = asPlugin({ db: {} as never, actor: null, via: 'api', hooks: { run: async () => {} }, log, trace } as unknown as ServiceContext, 'shop')
+      const plugin = asPlugin({ db: {} as never, actor: null, via: 'api', log, trace } as unknown as ServiceContext, 'shop')
       await plugin.trace('price check', async () => {}, { items: 2 })
       return c.json({ ok: true })
     })

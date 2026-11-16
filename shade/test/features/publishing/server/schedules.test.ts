@@ -41,8 +41,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: (reason: string) => void rebuilds.push(reason), flush: async () => {} }
   })
   const system = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
   const as = (user: TeamMember) => context({ id: user.id, role: user.role, name: user.name })

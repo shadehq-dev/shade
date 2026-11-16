@@ -5,7 +5,6 @@ import type { EmailDriver } from '../../../../features/email/server/drivers/type
 import * as tables from '../../../../exports/tables.ts'
 import { advisoryLock } from '../../../../kernel/db/index.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
@@ -47,7 +46,6 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
 
   const auth = () => createUserAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
@@ -462,7 +460,6 @@ describe.skipIf(!TEST_DATABASE_URL)('user emails', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     mail: { send: async message => void sent.push(message) }
   })
 

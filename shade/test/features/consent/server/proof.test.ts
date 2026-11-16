@@ -8,7 +8,6 @@ import { eraseAccountData } from '../../../../features/privacy/server/privacy.ts
 import { retentionTargets } from '../../../../features/retention/server/retention.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
@@ -44,7 +43,6 @@ describe.skipIf(!TEST_DATABASE_URL)('proof of consent', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
 
   it('logs each distinct configuration once, live until the next one, and none without categories', async () => {

@@ -43,8 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rebuilding the search index (decision 0005 
     get files(): never {
       throw new Error('unused')
     },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    rebuild: { request: () => {}, flush: async () => {} }
   })
   const admin = () => context()
   const editor = () => context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Eva' })

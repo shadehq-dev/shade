@@ -6,7 +6,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { forPlugin, asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -59,10 +58,9 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault
   })
-  const bridge = () => ({ db: test.db, vault, hooks: noopHooks }) as never
+  const bridge = () => ({ db: test.db, vault }) as never
 
   /** Trusted plugins (development folders) with these kv declarations. */
   async function load(...plugins: ReturnType<typeof definePlugin>[]) {

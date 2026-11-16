@@ -52,7 +52,6 @@ describe.skipIf(!TEST_DATABASE_URL)('who else has an entry open', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} },
     messages: ports.messages,
     cache: ports.cache
   })

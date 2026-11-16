@@ -4,7 +4,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -50,7 +49,6 @@ describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
     via: 'api',
     files: createLocalFiles({ root: '.', publicBaseUrl: 'https://admin.example.org/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
   })
   /** The context SHADE gives a plugin's code; the bookings plugin's by default. */
   const ctx = (plugin = 'bookings'): ServiceContext => asPlugin(site(), plugin)

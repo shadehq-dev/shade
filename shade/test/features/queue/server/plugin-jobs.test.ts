@@ -4,7 +4,6 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
@@ -53,7 +52,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins\' jobs (decision 0003 point 8)', ()
     setPluginSwitch(['shop', 'quiet'], ['shop', 'quiet'])
     await test.db.delete(tables.queueOutbox)
   })
-  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli', hooks: noopHooks } as unknown as ServiceContext, 'queue')
+  const ctx = (): ServiceContext => systemContext({ db: test.db, actor: null, via: 'cli' } as unknown as ServiceContext, 'queue')
 
   it('runs a job the plugin asked for in its change later, as the plugin\'s own actor, once it is due', async () => {
     const at = new Date(Date.now() + 3600_000)

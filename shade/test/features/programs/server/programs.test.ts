@@ -5,7 +5,6 @@ import { pluginActor, programActor, systemActor } from '../../../../kernel/actor
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { can, isForbiddenToPlugins, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -66,7 +65,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs (decision 0002 point
     via: 'admin',
     files: createLocalFiles({ root: tmpdir(), publicBaseUrl: 'https://admin.example.com/uploads' }),
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     cache: ports.cache,
     messages: ports.messages,
     counters: ports.counters

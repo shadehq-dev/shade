@@ -6,7 +6,6 @@ import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { refusedPlugin } from '../../../../kernel/errors.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { requireCapability } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -65,10 +64,9 @@ describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
       throw new Error('unused')
     },
     rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
     vault
   })
-  const bridge = () => ({ db: test.db, vault, hooks: noopHooks }) as never
+  const bridge = () => ({ db: test.db, vault }) as never
 
   /** As the runtime does after an install, with the plugins switched on: the bridge answers only a plugin that is on. */
   async function reload() {

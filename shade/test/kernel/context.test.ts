@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
-import { noopHooks } from '../../kernel/hooks.ts'
 
 describe.skipIf(!TEST_DATABASE_URL)('a context on a transaction', () => {
   let test: TestDatabase
@@ -18,7 +17,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a context on a transaction', () => {
   /** A plugin's context with a lazy part, as core makes them: reading `files` counts. */
   const plugin = () => {
     let opened = 0
-    const base = { db: test.db, actor: null, via: 'test', hooks: noopHooks } as unknown as ServiceContext
+    const base = { db: test.db, actor: null, via: 'test' } as unknown as ServiceContext
     Object.defineProperty(base, 'files', {
       get: () => {
         opened++
@@ -94,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a context on a transaction', () => {
 
 describe('systemContext over a plugin’s context', () => {
   it('is no plugin’s: core’s own work never carries the plugin it was called in', () => {
-    const base = { db: {}, actor: null, via: 'test', hooks: noopHooks } as unknown as ServiceContext
+    const base = { db: {}, actor: null, via: 'test' } as unknown as ServiceContext
     for (const pluginCtx of [asPlugin(base, 'shop'), forPlugin(base, 'shop')]) {
       const system = systemContext(pluginCtx, 'mail', pluginCtx.via)
       expect(system.actor?.role).toBe('system')

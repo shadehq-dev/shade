@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { noopHooks } from '../../../../kernel/hooks.ts'
 import { registerCollectionActions, resetPermissions } from '../../../../kernel/permissions.ts'
 import { builtinCollections, clearCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -40,7 +39,6 @@ describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {
       throw new Error('unused')
     },
     rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
-    hooks: noopHooks
   })
   const expectCode = (promise: Promise<unknown>, code: string) => expect(promise).rejects.toMatchObject({ code })
 
