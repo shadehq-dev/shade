@@ -46,6 +46,22 @@ describe('the request log', () => {
     expect(JSON.stringify(lines)).not.toMatch(/6f1c2d3e|eva@example/)
   })
 
+  it('never logs a preview link\'s token, which travels in the query (C14), answered or refused', async () => {
+    const token = 'eyJ2IjoxfQ.c2lnbmVkLXByZXZpZXctdG9rZW4'
+    const preview = new Hono<AppEnv>()
+    preview.use(requestLog(false))
+    preview.onError(onError)
+    preview.get('/api/v1/content/preview', c => (c.req.query('token') === token ? c.json({ kind: 'entry' }) : c.json({}, 401)))
+    preview.get('/api/v1/content/broken-preview', () => {
+      throw new Error('The preview failed')
+    })
+    expect((await preview.request(`/api/v1/content/preview?token=${token}`)).status).toBe(200)
+    expect((await preview.request(`/api/v1/content/preview?token=${token}x`)).status).toBe(401)
+    expect((await preview.request(`/api/v1/content/broken-preview?token=${token}`)).status).toBe(500)
+    expect(lines.filter(line => line.msg === 'request').map(line => line.route)).toEqual(['/api/v1/content/preview', '/api/v1/content/preview', '/api/v1/content/broken-preview'])
+    expect(JSON.stringify(lines)).not.toContain(token)
+  })
+
   it('ignores an incoming X-Request-Id unless the proxy in front is trusted', async () => {
     const response = await app(false).request('/api/items/1', { headers: { 'X-Request-Id': 'chosen-by-visitor' } })
     expect(response.headers.get('X-Request-Id')).not.toBe('chosen-by-visitor')

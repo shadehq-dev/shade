@@ -286,6 +286,7 @@
       "publishedVersionCheck": { "since": "0.1.0", "kind": "value" },
       "publishingColumns": { "since": "0.1.0", "kind": "value" },
       "purgeSiteCaches": { "since": "0.1.0", "kind": "value" },
+      "previewLinkFor": { "since": "0.1.0", "kind": "value", "experimental": true },
       "readPreviewToken": { "since": "0.1.0", "kind": "value" },
       "readPublishedForm": { "since": "0.1.0", "kind": "value" },
       "readSiteSettings": { "since": "0.1.0", "kind": "value" },

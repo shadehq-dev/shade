@@ -135,7 +135,10 @@
       "webhookAddress": "Use an address such as https://www.example.com",
       "built": "Built {when}",
       "buildFailed": "Build failed {when}",
-      "noReport": "Its builder has not reported a build"
+      "noReport": "Its builder has not reported a build",
+      "previewPath": "Preview address",
+      "previewPathHelp": "Optional: the path of its preview route, such as /preview. The Preview button and preview share links of entries and releases open it with ?token=…",
+      "previews": "Previews at {path}"
     },
     "errors": {
       "alreadyInRelease": "Already in the release \"{release}\"",
@@ -169,7 +172,13 @@
       "purgeToken": "Paste the API token",
       "purgeWebhookHttps": "A purge webhook must start with https://",
       "purgeFrontend": "Choose the frontend",
-      "purgeTargetNotFound": "Cache not found"
+      "purgeTargetNotFound": "Cache not found",
+      "noPreviewFrontend": "No frontend has a preview route: add one under Settings, Other frontends",
+      "choosePreviewFrontend": "Choose a frontend with a preview route",
+      "notPreviewable": "Only entries of a collection with a public API and drafts can be previewed",
+      "previewShareNotFound": "Share link not found",
+      "previewExpired": "This preview link has expired. Open the preview again from the admin.",
+      "previewPathExample": "Use a path such as /preview"
     },
     "purge": {
       "title": "CDN caches",
@@ -242,6 +251,32 @@
       },
       "noneSet": "No CDN caches are set",
       "noneSetHelp": "Nothing was cleared. Add a cache under Settings › CDN caches."
+    },
+    "previews": {
+      "preview": "Preview",
+      "openOn": "Preview on {name}",
+      "share": "Share a preview link…",
+      "shareTitle": "Share a preview",
+      "shareHelp": "A link for someone outside the team, without signing in. It shows the latest saved version as you may see it, and stops working when it expires, when you revoke it, or when you may no longer read this.",
+      "frontend": "Frontend",
+      "lasts": "Works for",
+      "day": "1 day",
+      "days": "{count} days",
+      "create": "Make the link",
+      "link": "Link",
+      "copy": "Copy the link",
+      "copied": "Link copied",
+      "shares": "Share links",
+      "noShares": "No share links yet.",
+      "sharedBy": "By {name}, {when}",
+      "expires": "Works until {when}",
+      "revoked": "Revoked",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke this share link?",
+      "revokeDescription": "Whoever has it can no longer open the preview. This cannot be undone.",
+      "revokedDone": "Share link revoked",
+      "failed": "The preview could not be made",
+      "revokeFailed": "The share link was not revoked"
     }
   }
 }

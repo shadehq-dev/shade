@@ -27,6 +27,10 @@ are the website plugin's (`server/preview.ts`, `server/read.ts`); core keeps onl
 - `PUBLISHED_ONLY`: a reader marked with it (an untrusted plugin's `content` capability) gets `null` from
   `readPreviewToken` whatever it passes, so no token opens a draft for it.
 - `shared/preview.ts` also has `PreviewLink` (`{ token, url, expiresAt }`, `<previewUrl>/preview?token=…`).
+- Core's own tokens (C14): `signCorePreviewToken` and `verifyCorePreviewToken` (`CorePreviewPayload` in
+  `shared/preview.ts`: an entry's version or a release, the frontend, the language, the maker, a share's id), signed
+  with a key of their own (`shade:preview-tokens:core`), up to 7 days; the port's `signCore` and `verifyCore`. Only
+  publishing's preview service uses them (`publishing/server/previews.ts`).
 - Front door: `server/index.ts`. Nothing is stored: no table, hook or route of its own.
 
 ## Tests
@@ -35,3 +39,5 @@ are the website plugin's (`server/preview.ts`, `server/read.ts`); core keeps onl
   malformed tokens are refused without throwing; a token goes back only to the plugin that issued it and only to code
   SHADE called as that plugin; a published-only reader gets no draft even with a valid token of the issuer.
 - `e2e/tests/render-preview.spec.ts`: a frontend's preview route with a token.
+- The same file's `core preview tokens (C14)`: core's tokens round-trip until they expire, up to 7 days, are read with
+  a previous secret, and never cross with plugins' tokens.

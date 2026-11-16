@@ -1,0 +1,26 @@
+{
+  "name": "@shadestack/starter-content-site",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "A content site on SHADE in Astro (a blog or news, in the site's languages): lists, article pages, search, a sitemap, rebuild on publish and the consent banner, written by hand on the read client, without the website plugin.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.11",
+    "@shadestack/astro": "workspace:*",
+    "@shadestack/client": "workspace:*",
+    "@shadestack/expressions": "workspace:*",
+    "@shadestack/render": "workspace:*",
+    "astro": "^7.4.6"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}

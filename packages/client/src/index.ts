@@ -17,6 +17,7 @@
 export { createShadeClient, ShadeApiError } from '@shadestack/core/sdk'
 export type { CollectionClient, CollectionListOptions, SearchOptions, ShadeClient, ShadeClientOptions } from '@shadestack/core/sdk'
 export type { SearchHighlight, SearchHit, SearchResult } from '@shadestack/core/schema'
+export type { ContentPreview, PublishedEntry } from '@shadestack/core/schema'
 export type { DataItem, DataResult, ImageValue, ItemField, LinkValue, PublishedMedia, PublishedPageSummary, PublishedSiteData } from '@shadestack/core/schema'
 export { callUserRoute } from './user.ts'
 export type { UserCallOptions } from './user.ts'

@@ -5,7 +5,7 @@ import { noopHooks } from '../../../../kernel/hooks.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
-import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signPreviewToken, verifyPreviewToken } from '../../../../features/preview/server/preview.ts'
+import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signCorePreviewToken, signPreviewToken, verifyCorePreviewToken, verifyPreviewToken } from '../../../../features/preview/server/preview.ts'
 import { runAsReader } from '../../../../features/publishing/server/read-api.ts'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
@@ -91,5 +91,25 @@ describe('preview tokens', () => {
     const ctx = { ...base, db, actor: { id: 'ai', role: 'ai', name: 'AI' } } as unknown as ServiceContext
     const seen = (options?: { publishedOnly?: boolean }) => runAsReader(ctx, 'pages-probe', async reader => readPreviewToken(reader, token), options)
     expect(await seen({ publishedOnly: true })).toBeNull()
+  })
+})
+
+describe('core preview tokens (C14)', () => {
+  const claims = { v: 1 as const, target: { kind: 'entry' as const, collection: 'articles', entryId: PAGE, versionId: VERSION }, frontend: PAGE, by: VERSION }
+  const now = new Date('2026-11-16T12:00:00Z')
+
+  it('round-trip until they expire, up to 7 days, and never cross with plugin tokens', () => {
+    const { token, expiresAt } = signCorePreviewToken(SECRET, claims, new Date(now.getTime() + 7 * 24 * 3_600_000), now)
+    expect(verifyCorePreviewToken(SECRET, token, now)).toMatchObject({ ...claims, exp: expiresAt.getTime() / 1000 })
+    expect(verifyCorePreviewToken(SECRET, token, expiresAt)).toBeNull()
+    expect(() => signCorePreviewToken(SECRET, claims, new Date(now.getTime() + 7 * 24 * 3_600_000 + 1000), now)).toThrow('up to 7 days')
+    // Each kind is signed with a key of its own: one is never read as the other.
+    expect(verifyPreviewToken(SECRET, token, now)).toBeNull()
+    const plugin = signPreviewToken(SECRET, { plugin: 'website', subject: PAGE, versionId: VERSION }, now).token
+    expect(verifyCorePreviewToken(SECRET, plugin, now)).toBeNull()
+    // The port reads a core token signed with the previous secret while it is rotated.
+    const old = signCorePreviewToken(`${SECRET}-old`, claims, new Date(now.getTime() + 60_000), now).token
+    expect(createPreviewTokens(SECRET, [`${SECRET}-old`]).verifyCore(old, now)).toMatchObject({ target: claims.target })
+    expect(createPreviewTokens(SECRET).verifyCore(old, now)).toBeNull()
   })
 })

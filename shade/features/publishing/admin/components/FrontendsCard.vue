@@ -13,7 +13,7 @@ const can = useCan()
 const { data: frontends, refresh } = await useFetch<Frontend[]>('/api/frontends', { default: () => [] })
 
 const editing = ref<Frontend | 'new' | null>(null)
-const form = reactive({ name: '', address: '', buildHookUrl: '' })
+const form = reactive({ name: '', address: '', buildHookUrl: '', previewPath: '' })
 /** Whether saving was tried: an address that isn't one yet is pointed out only then, not while typing. */
 const tried = ref(false)
 /** Someone else changed the frontend since the form was opened (the concurrency pass): saving waits for a reload. */
@@ -23,8 +23,8 @@ function open(frontend: Frontend | 'new') {
   tried.value = false
   changedMeanwhile.value = false
   Object.assign(form, frontend === 'new'
-    ? { name: '', address: '', buildHookUrl: '' }
-    : { name: frontend.name, address: frontend.origin, buildHookUrl: frontend.buildHookUrl ?? '' })
+    ? { name: '', address: '', buildHookUrl: '', previewPath: '' }
+    : { name: frontend.name, address: frontend.origin, buildHookUrl: frontend.buildHookUrl ?? '', previewPath: frontend.previewPath ?? '' })
 }
 
 /**
@@ -44,7 +44,7 @@ const webhookError = computed(() => {
 async function save() {
   tried.value = true
   if (webhookError.value || changedMeanwhile.value) return
-  const body = { name: form.name, address: form.address, buildHookUrl: form.buildHookUrl.trim() || null }
+  const body = { name: form.name, address: form.address, buildHookUrl: form.buildHookUrl.trim() || null, previewPath: form.previewPath.trim() || null }
   const target = editing.value
   try {
     if (target === 'new') await $fetch('/api/frontends', { method: 'POST', body })
@@ -99,6 +99,7 @@ async function remove(frontend: Frontend) {
           :label="frontend.lastRebuild.ok ? t('publishing.frontends.rebuilt', { when: formatDate(frontend.lastRebuild.at) }) : t('publishing.frontends.rebuildFailed', { when: formatDate(frontend.lastRebuild.at) })"
         />
         <span v-else-if="!frontend.buildHookUrl" class="text-xs text-dimmed">{{ t('publishing.frontends.noWebhook') }}</span>
+        <UBadge v-if="frontend.previewPath" color="neutral" variant="subtle" size="sm" :label="t('publishing.frontends.previews', { path: frontend.previewPath })" />
         <!-- What its builder reported (decision 0017 point 11.2): a purge waits for a build that worked. -->
         <UBadge
           v-if="frontend.lastBuild"
@@ -153,6 +154,13 @@ async function remove(frontend: Frontend) {
         :error="webhookError"
       >
         <UInput v-model="form.buildHookUrl" class="w-full" />
+      </UFormField>
+      <UFormField
+        :label="t('publishing.frontends.previewPath')"
+        name="previewPath"
+        :help="t('publishing.frontends.previewPathHelp')"
+      >
+        <UInput v-model="form.previewPath" placeholder="/preview" class="w-full" />
       </UFormField>
       <ChangedMeanwhileAlert v-if="changedMeanwhile" test-id="frontends-changed" @reload="reloadForm" />
       <div class="flex gap-2">

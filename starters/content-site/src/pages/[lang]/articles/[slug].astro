@@ -1,0 +1,25 @@
+---
+/**
+ * One article, by its slug in the page's language (or its id), with links to the same article in the other languages
+ * it is published in. 404 when there is none.
+ */
+import ArticleView from '../../../components/Article.astro'
+import Layout from '../../../layouts/Layout.astro'
+import { article, articlePath, isLanguage, languages } from '../../../lib/content.ts'
+import { wordsIn } from '../../../lib/words.ts'
+
+const { lang = '', slug = '' } = Astro.params
+if (!(await isLanguage(lang))) return new Response('Not found', { status: 404 })
+const entry = await article(slug, lang)
+if (!entry) return new Response('Not found', { status: 404 })
+// Its address in every language: its slug may be translated, so each language's version is read by id.
+const { all } = await languages()
+const versions = await Promise.all(all.map(async code => [code, code === lang ? entry : await article(entry.id, code)] as const))
+const alternates = Object.fromEntries(versions.flatMap(([code, version]) => (version ? [[code, articlePath(code, version.data.slug)]] : [])))
+const words = wordsIn(lang)
+---
+
+<Layout title={entry.data.title} locale={lang} description={entry.data.excerpt} alternates={alternates}>
+  <ArticleView entry={entry} locale={lang} />
+  <p><a href={`/${lang}/`}>{words.allArticles}</a></p>
+</Layout>

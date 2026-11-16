@@ -25,3 +25,29 @@ export const PreviewLink = z.object({
   expiresAt: Timestamp
 })
 export type PreviewLink = z.infer<typeof PreviewLink>
+
+/**
+ * What a core preview shows (C14, built in T1, 16 November 2026): one entry at one version, of a collection with a
+ * public API, or a whole release as it stands when read.
+ */
+export const CorePreviewTarget = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('entry'), collection: z.string().min(1).max(64), entryId: z.string().min(1).max(200), versionId: Id }),
+  z.object({ kind: z.literal('release'), releaseId: Id })
+])
+export type CorePreviewTarget = z.infer<typeof CorePreviewTarget>
+
+/**
+ * Payload inside a core preview token: what it shows, for which frontend, in which language, made by whom (`by`, whose
+ * rights every read checks again), a share link's id when it is one (revocable), and its expiry (seconds). Signed with a
+ * key of its own, so a plugin's token is never read as a core one, nor the other way round.
+ */
+export const CorePreviewPayload = z.object({
+  v: z.literal(1),
+  target: CorePreviewTarget,
+  frontend: Id,
+  locale: z.string().max(10).optional(),
+  by: Id,
+  share: Id.optional(),
+  exp: z.number().int()
+})
+export type CorePreviewPayload = z.infer<typeof CorePreviewPayload>

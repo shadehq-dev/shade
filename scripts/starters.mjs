@@ -1,9 +1,9 @@
 // The template sites in starters/ (Desk copies one into a new site) built by SHADE's own checks, so a starter never
 // drifts from the packages it shows:
 //
-//   pnpm test:starters [<starter>…]   → every starter, or those named (astro, next, nuxt, sveltekit)
+//   pnpm test:starters [<starter>…]   → every starter, or those named (astro, content-site, next, nuxt, sveltekit)
 //
-// Each starter's `typecheck`, when it has one, then its `build`. A starter reads SHADE per request, so its build needs
+// Each starter's `typecheck` and its own `test`, when it has them, then its `build`. A starter reads SHADE per request, so its build needs
 // no running SHADE: only stand-in values for the variables a build reads.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -25,10 +25,10 @@ export function starters(repo = root) {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** pnpm's commands for a starter: its typecheck when it has one, then its build. */
+/** pnpm's commands for a starter: its typecheck and its tests when it has them, then its build. */
 export function commandsOf(manifest) {
   if (!manifest.scripts?.build) throw new Error(`${manifest.name} has no build script`)
-  return [...(manifest.scripts.typecheck ? [['--filter', manifest.name, 'typecheck']] : []), ['--filter', manifest.name, 'build']]
+  return [...['typecheck', 'test'].filter(script => manifest.scripts[script]).map(script => ['--filter', manifest.name, script]), ['--filter', manifest.name, 'build']]
 }
 
 /** Runs pnpm: the one running this script, else the one on the path. */

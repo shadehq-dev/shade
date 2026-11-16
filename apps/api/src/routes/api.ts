@@ -32,6 +32,7 @@ import * as instanceExport from '../http/controllers/instance-export.ts'
 import * as retention from '../http/controllers/retention.ts'
 import * as dashboard from '../http/controllers/dashboard.ts'
 import * as frontends from '../http/controllers/frontends.ts'
+import * as previews from '../http/controllers/previews.ts'
 import * as purgeTargets from '../http/controllers/purge-targets.ts'
 import * as releases from '../http/controllers/releases.ts'
 import * as reviews from '../http/controllers/reviews.ts'
@@ -122,6 +123,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/collections/:slug/:id/groups', collections.groups)
     .put('/collections/:slug/:id/groups', collections.setGroups)
 
+  // Core previews (C14): a team member signed in makes a preview or share link of an entry or a release, or revokes a
+  // share; never with a token.
+  personal.post('/collections/:slug/:id/preview', previews.entry)
+    .post('/releases/:id/preview', previews.release)
+    .delete('/previews/shares/:id', previews.revoke)
+
   // Custom roles (decision 0006).
   personal.get('/roles', roles.index)
     .get('/roles/actions', roles.actions)
@@ -188,6 +195,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/releases/:id/items', releases.addItem)
     .delete('/releases/:id/items/:itemId', releases.removeItem)
     .post('/releases/:id/publish', releases.publish)
+  // Core previews (C14): the frontends that preview, and the share links of an entry or a release.
+  api.get('/previews/frontends', previews.frontends)
+    .get('/collections/:slug/:id/preview-shares', previews.entryShares)
+    .get('/releases/:id/preview-shares', previews.releaseShares)
 
   // AI changes.
   api.get('/ai-changes', ai.changes)

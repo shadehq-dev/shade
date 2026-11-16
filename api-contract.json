@@ -162,6 +162,19 @@
     "GET /api/v1/content/plugin-sites": {
       "auth": "readToken"
     },
+    "GET /api/v1/content/preview": {
+      "auth": "readToken",
+      "parameters": {
+        "query token": {
+          "required": true,
+          "schema": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      }
+    },
     "GET /api/v1/content/search": {
       "auth": "readToken",
       "parameters": {

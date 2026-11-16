@@ -23,6 +23,8 @@ export interface Frontend {
    * before build hooks had to be https. The form shows it; the rebuild fails.
    */
   buildHookProblem: 'address' | 'https' | null
+  /** Its preview route's path (`/preview`, C14), where core's preview links go; null for none. */
+  previewPath: string | null
   lastRebuild: { at: string, ok: boolean, error: string | null } | null
   /**
    * The builder's last report on a build (decision 0017 point 11.2), null until it reports: a frontend with a build hook
@@ -54,6 +56,10 @@ export const FrontendInput = z.object({
     .refine(value => httpUrl.safeParse(value).success, { message: 'Use an address such as https://www.example.com', params: { key: 'publishing.errors.addressExample' } }).max(2000)
     .refine(value => isMaskedWebhook(value) || buildHookProblem(value) !== 'address', { message: 'Use an address such as https://www.example.com', params: { key: 'publishing.errors.addressExample' } })
     .refine(value => isMaskedWebhook(value) || buildHookProblem(value) !== 'https', { message: 'A build hook must start with https://', params: { key: 'publishing.errors.buildHookHttps' } })
+    .nullable().default(null),
+  /** Its preview route's path (C14): starts with `/`, no query or fragment (the link adds `?token=…`). */
+  previewPath: z.string().trim()
+    .refine(value => /^\/[^?#\s]*$/.test(value), { message: 'Use a path such as /preview', params: { key: 'publishing.errors.previewPathExample' } }).max(200)
     .nullable().default(null)
 })
 export type FrontendInput = z.infer<typeof FrontendInput>

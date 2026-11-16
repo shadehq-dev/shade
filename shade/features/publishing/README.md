@@ -108,7 +108,27 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   ([Redis and the ports](https://docs.shadehq.dev/developers/redis#messages-replacing-polling)). Routes `/api/frontends` (`controllers/frontends.ts`); admin
   `admin/components/FrontendsCard.vue` on the settings page. A frontend's builder reports its builds with a build
   token (`reportFrontendBuild`, `POST /api/frontends/:id/builds/report`, `controllers/purge-targets.ts`), kept as
-  `last_build_*` and shown on the card beside the last rebuild.
+  `last_build_*` and shown on the card beside the last rebuild. A frontend may name its preview route
+  (`preview_path`, *Preview address*, migration 0066), where core's previews go.
+- **Core previews of entries and releases** (C14, built in T1; decisions 0013 point 14 and 0017 point 3):
+  `shared/previews.ts` (`CreatePreviewInput`, `CreateEntryPreviewInput`, `PreviewLinkResult`, `PreviewShare`,
+  `ContentPreview`, `ContentPreviewQuery`), `server/previews.sql.ts` (`preview_shares`: share links, never their token),
+  `server/previews.ts`:
+  - `createEntryPreview` and `createReleasePreview` (a signed-in admin or editor with `content.read` and the read
+    actions of what it shows; a collection with a public API and drafts; an open release) sign core's token
+    (`PreviewTokens.signCore`, preview part) for `<origin><previewPath>?token=…`: 10 minutes, or `shareHours` (1 to
+    168) for a share link kept in `preview_shares`. Audited as `content.preview`.
+  - `readContentPreview` (`GET /api/v1/content/preview`, read token): verifies the token, a share not revoked, the
+    frontend still previewing, and its maker (`readingActorOf`, team) still active; then reads as the maker, so
+    their role, custom role and field rules apply now (`previewEntryVersion`, entries). A release gives its items'
+    versions and what it unpublishes; FORBIDDEN as the maker becomes the expiry message (UNAUTHORIZED).
+  - `listPreviewShares`, `revokePreviewShare` (its maker, or the collection's update action / `releases.manage`;
+    audited as `content.preview.revoke`), `previewFrontends` (for the button), `previewLinkFor` (a plugin's own token
+    at a frontend's preview route; SDK, experimental).
+  - Routes: `POST /api/collections/:slug/:id/preview`, `POST /api/releases/:id/preview`, `DELETE
+    /api/previews/shares/:id` (session only); `GET /api/previews/frontends`, `GET …/preview-shares`
+    (`controllers/previews.ts`). Admin: `admin/components/PreviewButton.vue` in the entry editor's bar and on a
+    release's page. The token is in the query string, which the request log, the error log and spans never keep.
 - **Purging caches in front** (decision 0017 point 11): `shared/purge-targets.ts` (`PurgeTargetInput`, `PurgeTarget`,
   the fronts, drivers and error words), `server/purge-targets.sql.ts` (`purge_targets`: the driver's settings, the
   sealed token, what waits in `pending` and `last_purge_*`), `server/purge/` (the drivers: `cloudflare.ts`,
@@ -155,6 +175,11 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 
 ### Tests
 
+- `shade/test/features/publishing/server/previews.test.ts` (Postgres): a draft in the published shape through a
+  10-minute link pinned to its version, audited without the token; forged, plugin and expired tokens and a switched-off
+  maker refused; share links of up to 7 days listed and revoked; an open release with what it unpublishes; no link
+  without a frontend that previews or from a read token; a plugin's `previewLinkFor`. `apps/api/test/http/middleware/request-log.test.ts`:
+  the token never in a log line.
 - `shade/test/features/publishing/server/rebuild.test.ts`: `requestRebuild` asks for an editor's change with the
   plugin's name and one line of reason, needs `rebuild.request` in the uses of the plugin's own actor or of a service
   calling a plugin's route with its token, and refuses a read token and no actor. The builds' log, bursts, Rebuild now

@@ -31,6 +31,7 @@ function frontendOf(row: Row): Frontend {
     // Its path usually holds a token: shown masked, and sending the mask back keeps it (as the site settings' webhook).
     buildHookUrl: maskWebhook(row.buildHookUrl),
     buildHookProblem: row.buildHookUrl ? buildHookProblem(row.buildHookUrl) : null,
+    previewPath: row.previewPath,
     lastRebuild: row.lastRebuildAt ? { at: row.lastRebuildAt.toISOString(), ok: row.lastRebuildOk ?? false, error: row.lastRebuildError } : null,
     lastBuild: row.lastBuildAt ? { at: row.lastBuildAt.toISOString(), ok: row.lastBuildOk ?? false, error: row.lastBuildError } : null,
     updatedAt: row.updatedAt.toISOString(),
@@ -57,11 +58,11 @@ async function checkOrigin(ctx: ServiceContext, origin: string, except?: string)
 /** Adds a frontend. Permission `settings.update`. CONFLICT for an address listed already. Audit `settings.update`. */
 export async function createFrontend(ctx: ServiceContext, input: z.input<typeof FrontendInput>): Promise<Frontend> {
   assertCan(ctx.actor, 'settings.update')
-  const { name, address, buildHookUrl } = parseInput(FrontendInput, input)
+  const { name, address, buildHookUrl, previewPath } = parseInput(FrontendInput, input)
   const origin = new URL(address).origin
   await checkOrigin(ctx, origin)
   const row = await ctx.db.transaction(async (tx) => {
-    const [created] = await tx.insert(frontendsTable).values({ name, origin, buildHookUrl }).returning()
+    const [created] = await tx.insert(frontendsTable).values({ name, origin, buildHookUrl, previewPath }).returning()
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: created!.id, summary: `Added the frontend ${name} (${origin})` })
     return created!
   })
@@ -77,7 +78,7 @@ export async function createFrontend(ctx: ServiceContext, input: z.input<typeof 
  */
 export async function updateFrontend(ctx: ServiceContext, id: string, input: z.input<typeof UpdateFrontendInput>): Promise<Frontend> {
   assertCan(ctx.actor, 'settings.update')
-  const { name, address, buildHookUrl, baseUpdatedAt } = parseInput(UpdateFrontendInput, input)
+  const { name, address, buildHookUrl, previewPath, baseUpdatedAt } = parseInput(UpdateFrontendInput, input)
   const origin = new URL(address).origin
   await checkOrigin(ctx, origin, id)
   const row = await ctx.db.transaction(async (tx) => {
@@ -93,7 +94,7 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
       }
     }
     const [updated] = await tx.update(frontendsTable)
-      .set({ name, origin, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }), updatedAt: new Date() })
+      .set({ name, origin, previewPath, ...(isMaskedWebhook(input.buildHookUrl) ? {} : { buildHookUrl }), updatedAt: new Date() })
       .where(eq(frontendsTable.id, stored.id))
       .returning()
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: stored.id, summary: `Changed the frontend ${name} (${origin})` })

@@ -1,0 +1,26 @@
+---
+/** An article's title, date, image and text: its page and the preview show it alike. */
+import type { PublishedEntry } from '@shadestack/client'
+import { ShadeNodes } from '@shadestack/astro/tree'
+import { dateIn, imageOf, type Article } from '../lib/content.ts'
+import { richText } from '../lib/richtext.ts'
+
+interface Props {
+  entry: PublishedEntry<Article>
+  locale: string
+}
+
+const { entry, locale } = Astro.props
+const image = imageOf(entry)
+---
+
+<article>
+  <h1>{entry.data.title}</h1>
+  {entry.data.date && <p class="date"><time datetime={entry.data.date}>{dateIn(locale, entry.data.date)}</time></p>}
+  {image && <img src={image.url} alt={image.alt} width={image.width} height={image.height} />}
+  {entry.data.body ? <ShadeNodes nodes={richText(entry.data.body, locale)} /> : null}
+</article>
+
+<style>
+  .date { color: #666; }
+</style>

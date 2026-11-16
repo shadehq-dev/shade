@@ -1,0 +1,6 @@
+---
+/** The site's address: on to the default language's list of articles. Every page is under its language (`/en/…`). */
+import { languages } from '../lib/content'
+
+return Astro.redirect(`/${(await languages()).default}/`, 302)
+---

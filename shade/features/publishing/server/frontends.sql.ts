@@ -7,6 +7,11 @@ export const frontends = pgTable('frontends', {
   name: text('name').notNull(),
   origin: text('origin').notNull().unique(),
   buildHookUrl: text('build_hook_url'),
+  /**
+   * Its preview route's path (`/preview`, C14): core's preview links of entries and releases go to
+   * `<origin><previewPath>?token=…`. Null: no previews on this frontend.
+   */
+  previewPath: text('preview_path'),
   lastRebuildAt: timestamp('last_rebuild_at', { withTimezone: true }),
   lastRebuildOk: boolean('last_rebuild_ok'),
   lastRebuildError: text('last_rebuild_error'),

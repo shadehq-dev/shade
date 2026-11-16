@@ -19,7 +19,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
   it('runs a feature\'s specs, a changed spec itself, and a controller\'s specs', () => {
     expect(e2eScope(['shade/features/publishing/server/releases.ts', 'e2e/tests/media.spec.ts',
       'apps/api/src/http/controllers/webhooks.ts', 'shade/features/search/server/query.ts'], SPECS).specs)
-      .toEqual(['frontends', 'history', 'media', 'purge-targets', 'releases', 'reviews', 'scheduled-publishing', 'search', 'webhooks'])
+      .toEqual(['frontends', 'history', 'media', 'previews', 'purge-targets', 'releases', 'reviews', 'scheduled-publishing', 'search', 'webhooks'])
     expect(e2eScope(['shade/fields/money/shared.ts'], SPECS).specs).toEqual(['entries', 'lists'])
     expect(e2eScope(['packages/render/src/island.ts'], SPECS)).toMatchObject({ full: false, site: true, specs: expect.arrayContaining(['render-dom', 'interactions']) })
   })

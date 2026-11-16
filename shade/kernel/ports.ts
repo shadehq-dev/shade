@@ -167,6 +167,23 @@ export interface PreviewTokens {
   sign(claims: PreviewTokenClaims, now?: Date): { token: string, expiresAt: Date }
   /** The claims of a valid, unexpired token; null for anything else. Never throws. */
   verify(token: string, now?: Date): (PreviewTokenClaims & { exp: number }) | null
+  /**
+   * Core's own preview tokens (C14: an entry or a release), valid until `expiresAt` (at most 7 days), signed with a key
+   * of their own. Only publishing's preview service calls these.
+   */
+  signCore(claims: CorePreviewClaims, expiresAt: Date, now?: Date): { token: string, expiresAt: Date }
+  /** The claims of a valid, unexpired core token; null for anything else (a plugin's token too). Never throws. */
+  verifyCore(token: string, now?: Date): (CorePreviewClaims & { exp: number }) | null
+}
+
+/** What a core preview token says (C14): the preview part's `CorePreviewPayload` without its expiry. */
+export interface CorePreviewClaims {
+  v: 1
+  target: { kind: 'entry', collection: string, entryId: string, versionId: string } | { kind: 'release', releaseId: string }
+  frontend: string
+  locale?: string | undefined
+  by: string
+  share?: string | undefined
 }
 
 /** How a thread task ended (decision 0010 point 26): what it returned, or past its time budget, or it failed. */
