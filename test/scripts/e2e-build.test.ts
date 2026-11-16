@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildInputs, buildState, inputHash, recordBuild } from '../../scripts/e2e-build.mjs'
+import { buildEnv, buildForE2e, buildInputs, buildState, inputHash, recordBuild, restoreBuild, saveBuild } from '../../scripts/e2e-build.mjs'
 
 /** A checkout with the files given (path → content), committed, and `.gitignore`'s outputs. */
 function checkout(files: Record<string, string>): string {
@@ -83,6 +83,80 @@ describe('building the admin and the API only when what they are built from chan
     // A record that can't be read.
     write(root, { 'apps/api/dist/e2e-build.json': '{' })
     expect(buildState(root, 'api')).toMatchObject({ build: true })
+  })
+
+  it('hashes the environment a build reads, the admin\'s .env and the installed packages, and nothing else of the environment', () => {
+    const root = checkout(SOURCES)
+    expect(buildEnv({ NUXT_PUBLIC_X: '1', NODE_ENV: 'production', VITE_Y: '2', NITRO_PRESET: 'static', SHADE_DEV_PLUGINS: 'a', PATH: '/bin', SHADE_TEST_SLOT: '6' }))
+      .toEqual(['NITRO_PRESET=static', 'NODE_ENV=production', 'NUXT_PUBLIC_X=1', 'SHADE_DEV_PLUGINS=a', 'VITE_Y=2'])
+    const before = inputHash(root, 'admin', {})
+    expect(inputHash(root, 'admin', { PATH: '/bin', SHADE_TEST_SLOT: '6' })).toBe(before)
+    expect(inputHash(root, 'admin', { NUXT_PUBLIC_X: '1' })).not.toBe(before)
+    expect(inputHash(root, 'admin', { NODE_ENV: 'development' })).not.toBe(before)
+    // Ignored by git, read anyway.
+    write(root, { 'apps/admin/.env': 'NUXT_PUBLIC_X=1', '.gitignore': 'node_modules\n.output\ndist\n.env\n' })
+    const withEnv = inputHash(root, 'admin', {})
+    expect(withEnv).not.toBe(before)
+    write(root, { 'node_modules/.pnpm/lock.yaml': 'lockfileVersion: 9' })
+    expect(inputHash(root, 'admin', {})).not.toBe(withEnv)
+  })
+
+  it('copies a build another checkout made from the same inputs, and builds when an input differs', () => {
+    const cache = mkdtempSync(join(tmpdir(), 'shade-e2e-cache-'))
+    const runs: string[] = []
+    const run = (root: string) => (name: 'admin' | 'api') => {
+      runs.push(`${root}:${name}`)
+      built(root, name, `built in ${root}`)
+      return { status: 0 }
+    }
+    // A first worktree builds both and keeps them.
+    const first = checkout(SOURCES)
+    buildForE2e(first, { cache, run: run(first) })
+    expect(runs).toEqual([`${first}:admin`, `${first}:api`])
+    // A fresh one with the same sources copies them: nothing built, its own record written.
+    const second = checkout(SOURCES)
+    buildForE2e(second, { cache, run: run(second) })
+    expect(runs).toHaveLength(2)
+    expect(readFileSync(join(second, 'apps/api/dist/server.mjs'), 'utf8')).toBe(`built in ${first}`)
+    expect(buildState(second, 'api')).toMatchObject({ build: false })
+    expect(buildState(second, 'admin')).toMatchObject({ build: false })
+    // One that changed a source of the API only: the admin copied, the API built.
+    const third = checkout({ ...SOURCES, 'apps/api/src/server.ts': 'export const changed = 1' })
+    buildForE2e(third, { cache, run: run(third) })
+    expect(runs).toEqual([`${first}:admin`, `${first}:api`, `${third}:api`])
+    // An environment variable the build reads: both built.
+    const fourth = checkout(SOURCES)
+    process.env.NUXT_PUBLIC_E2E_BUILD_TEST = '1'
+    try {
+      buildForE2e(fourth, { cache, run: run(fourth) })
+    } finally {
+      delete process.env.NUXT_PUBLIC_E2E_BUILD_TEST
+    }
+    expect(runs.slice(3)).toEqual([`${fourth}:admin`, `${fourth}:api`])
+  })
+
+  it('builds again over a kept build whose files changed, and keeps only the three builds of each app used last', () => {
+    const cache = mkdtempSync(join(tmpdir(), 'shade-e2e-cache-'))
+    const first = checkout(SOURCES)
+    built(first, 'api')
+    const inputs = inputHash(first, 'api')
+    recordBuild(first, 'api', inputs)
+    saveBuild(first, 'api', inputs, cache)
+    // Someone changed the kept copy: not used, and gone.
+    write(cache, { [`api-${inputs}/files/server.mjs`]: 'changed' })
+    const second = checkout(SOURCES)
+    expect(restoreBuild(second, 'api', inputHash(second, 'api'), cache)).toBe(false)
+    expect(existsSync(join(cache, `api-${inputs}`))).toBe(false)
+    expect(buildState(second, 'api')).toMatchObject({ build: true })
+    // Five builds kept one after the other: the three used last stay.
+    const hashes = ['1', '2', '3', '4', '5'].map(digit => digit.repeat(64))
+    hashes.forEach((hash, index) => {
+      saveBuild(first, 'api', hash, cache)
+      const at = new Date(Date.now() - (10 - index) * 60_000)
+      utimesSync(join(cache, `api-${hash}`), at, at)
+    })
+    saveBuild(first, 'api', hashes[4]!, cache)
+    expect(readdirSync(cache).sort()).toEqual(hashes.slice(2).map(hash => `api-${hash}`))
   })
 
   it('builds when it cannot tell: outside a git checkout', () => {
