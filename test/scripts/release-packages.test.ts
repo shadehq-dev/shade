@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, publishSelection, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from '../../scripts/release-packages.mjs'
+import { builtExports, builtPath, closureOf, exportedAs, exportTarget, importedModules, LICENCE, licenceProblems, NPM_REGISTRY, packedProblems, publishSelection, releaseContractProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballLicence, tarballPaths, tarballProblems, workspacePackages } from '../../scripts/release-packages.mjs'
 
 /*
  * The release of the SDK and the framework packages (decisions 0009, 0020; `pnpm release:packages`). Publishing needs
@@ -325,18 +325,25 @@ describe('licences (decision 0020)', () => {
     expect(licenceProblems(licensed)).toEqual(['NOTICE does not start with SHADE'])
   })
 
-  it('holds for SHADE\'s own packages, and their dry-run tarballs carry LICENSE and NOTICE', () => {
+  it('holds for SHADE\'s own packages', () => {
     expect(licenceProblems(shadeRepo)).toEqual([])
-    // The dry run also builds every package and loads each, as packed, on plain Node from node_modules.
-    const results = releasePackages({ dryRun: true, repo: shadeRepo, log: () => {} })
-    expect(results.length).toBeGreaterThan(1)
-    for (const result of results) {
-      expect({ name: result.name, ...result.licence }).toEqual({ name: result.name, field: LICENCE, file: LICENCE, notice: true })
-      expect(result.paths).toEqual(expect.arrayContaining(['LICENSE', 'NOTICE']))
-      const sources = result.paths.filter((path: string) => /\.(ts|tsx|mts)$/.test(path) && !/\.d\.[cm]?ts$/.test(path))
-      expect({ name: result.name, sources }).toEqual({ name: result.name, sources: [] })
-    }
-  }, 600_000)
+  })
+
+  // SHADE's own packages are packed, checked this way and loaded on plain Node by the release check
+  // (`pnpm release:packages --dry-run`, and before every `--publish`), not here: packing them all takes over a minute.
+  it('refuses a tarball without LICENSE and NOTICE, with another licence, or with TypeScript source', () => {
+    const packed = (files: Record<string, string>) => new Map(Object.entries(files).map(([path, text]) => [`package/${path}`, text]))
+    const good = { 'package.json': json({ name: '@x/client', license: LICENCE }), 'LICENSE': apache, 'NOTICE': 'SHADE\nCopyright\n', 'index.js': '', 'index.d.ts': '' }
+    expect(tarballLicence(packed(good))).toEqual({ field: LICENCE, file: LICENCE, notice: true })
+    expect(tarballProblems('@x/client', packed(good))).toEqual([])
+    const { LICENSE: _licence, NOTICE: _notice, ...bare } = good
+    expect(tarballProblems('@x/client', packed({ ...bare, 'package.json': json({ name: '@x/client', license: 'MIT' }) }))).toEqual([
+      '@x/client: packed with license MIT, LICENSE missing or not the Apache License and no NOTICE of SHADE\'s, not Apache-2.0 with both (decision 0020)'
+    ])
+    expect(tarballProblems('@x/client', packed({ ...good, 'src/index.ts': '', 'cli.mts': '' }))).toEqual([
+      '@x/client: packed with TypeScript source (src/index.ts, cli.mts), not built JavaScript (decision 0020)'
+    ])
+  })
 })
 
 describe('the contracts before a release (decisions 0004 point 15 and 0009 point 6)', () => {
