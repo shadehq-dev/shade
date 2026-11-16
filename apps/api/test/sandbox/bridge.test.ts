@@ -158,7 +158,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox\'s egress (decision 0008 point 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     let silent: Response
     try {
-      const answer = egress('https://api.example.test/silent')
+      const answer = Promise.resolve(egress('https://api.example.test/silent'))
       const settled = vi.fn()
       answer.then(settled, settled)
       // Until the call is out (vi.waitFor would move the fake clock); the test's own timeout ends the loop.
