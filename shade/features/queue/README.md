@@ -38,12 +38,16 @@ docs, and [Jobs](https://docs.shadehq.dev/developers/plugins/background-and-serv
 ## Code
 
 - `shade/features/queue/server/queue.sql.ts`: `queue_outbox`, migrations `0022_queue_outbox`, `0026_later_work`,
-  `0027_email_on_the_queue`, `0035_queue_outbox_caused_by` and `0036_queue_outbox_trace_parent`.
+  `0027_email_on_the_queue`, `0035_queue_outbox_caused_by`, `0036_queue_outbox_trace_parent` and `0069_queue_outbox_event_id` (the event a job
+  delivers, decision 0051).
 - `shade/features/queue/server/queue.ts` (foundation): `defineQueue`, `enqueue`, `cancelJob`, `jobUnfinished`,
   `markJobsRetried` (gave-up jobs an admin tried again, no longer counted in health), `announceJobs`, `relayOutbox`, `consumedQueues`, `settleJob`, `runQueuedJobs` (tests), `queueBacklog` (metrics),
-  `failedJobsOfFeature` (health).
+  `failedJobsOfFeature` (health); for the event bus (decision 0051) `EnqueueOptions.eventId`, `eventDeliveryUnfinished`,
+  `failedEventDeliveries` and `resendEventDelivery`. A queue's `plugin`: while that plugin is off its jobs are neither
+  sent nor run (`mayRun`), as a switched-off feature's.
 - `shade/features/queue/server/plugin-jobs.ts`: `enqueueJob`, `cancelPluginJob`, `failedJobsOf`, registering and
-  forgetting plugins' job queues; `manifest.ts`: the manifest part `jobs` and the `queue` capability
+  forgetting plugins' job queues (a job of a plugin switched off while it was sent is handed back, `QueueHandBack`,
+  its try not counted: it waits, never given up); `manifest.ts`: the manifest part `jobs` and the `queue` capability
   (`shared/capability.ts`).
 - `shade/features/queue/server/kept-data.ts` (retention kind `queue-jobs`) and `limit-counts.ts` (`queued-jobs`).
 - The ports: `WorkQueue` in `shade/kernel/ports.ts`, on Redis in `apps/api/src/redis/queue.ts` (with the Lua scripts

@@ -16,6 +16,7 @@ import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, sendBackReview, submitForReview, withdrawReview } from '../../../../features/publishing/server/reviews.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 
 /** A page's tree of one heading. */
 const hero = (id: string, headline: string) => ({ version: 2, nodes: [{ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: headline } } }] }] })
@@ -119,6 +120,8 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     const page = await createPage(asWriter(), { title: 'Gone', slug: 'gone' })
     const request = await submitForReview(asWriter(), { collection: PAGES, id: page.id })
     await deletePage(asReviewer(), page.id)
+    // Heard durably (decision 0051): the worker withdraws them.
+    await runQueuedJobs(asReviewer())
     const [row] = await test.db.select().from(tables.reviewRequests).where(eq(tables.reviewRequests.id, request.id))
     expect(row!.status).toBe('withdrawn')
     expect(await countReviewQueue(asReviewer())).toEqual({ count: 0 })

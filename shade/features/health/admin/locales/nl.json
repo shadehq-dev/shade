@@ -4,7 +4,8 @@
       "title": "Onderdelen die aandacht vragen",
       "paused": "gepauzeerd na herhaalde fouten; het achtergrondwerk is gestopt en de adressen antwoorden \"probeer het later opnieuw\". Wat er misging:",
       "failing": "blijft falen, maar SHADE heeft het nodig, dus het blijft draaien. Wat er misgaat:",
-      "resume": "Hervat het onder Instellingen"
+      "resume": "Hervat het onder Instellingen",
+      "seeDeliveries": "Open de mislukte bezorgingen"
     },
     "outsideServices": {
       "title": "Externe diensten die SHADE even niet belt",

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
+import type { FailedEventDelivery } from '../../../events/shared'
 import type { ErrorGroup, ErrorStatus, SecurityAlert } from '../../shared/errors'
 
 // The route refuses what the sidebar hides (the API refuses it anyway).
@@ -8,7 +9,8 @@ definePageMeta({ can: 'errors.read' })
 /**
  * The error log and security alerts (decision 0019): error groups, last seen first, with their source, how often they
  * happened over the last 14 days and the latest sample; Resolve, and a resolved group opens again when its error
- * happens again. Below, the security alerts the rules raised. Admins only (`errors.read`); resolving needs
+ * happens again. Below, the deliveries of events that gave up (decision 0051 point 4), each sent again with Resend, and
+ * the security alerts the rules raised. Admins only (`errors.read`); resolving needs
  * `errors.manage`.
  */
 const { t } = useI18n()
@@ -24,6 +26,22 @@ const { list, page, error, refresh } = useApiList<ErrorGroup>('/api/errors', {
   perPage: 50
 })
 const { data: alerts, refresh: refreshAlerts } = await useFetch<SecurityAlert[]>('/api/errors/alerts', { default: () => [] })
+const { list: deliveries, page: deliveriesPage, error: deliveriesError, refresh: refreshDeliveries } = useApiList<FailedEventDelivery>('/api/errors/deliveries', { perPage: 50 })
+
+/** Sends a delivery that gave up again: its subscriber gets the event once more, on the worker. */
+const resending = ref<string | null>(null)
+async function resend(delivery: FailedEventDelivery) {
+  resending.value = delivery.id
+  try {
+    await $fetch(`/api/errors/deliveries/${delivery.id}/resend`, { method: 'POST' })
+    toast.add({ title: t('errors.deliveries.resent'), color: 'success' })
+    await refreshDeliveries()
+  } catch (failure) {
+    toast.add({ title: t('errors.deliveries.resendFailed'), description: apiErrorMessage(failure), color: 'error' })
+  } finally {
+    resending.value = null
+  }
+}
 
 const statusItems = computed(() => (['open', 'resolved', 'all'] as const).map(value => ({ label: t(`errors.statuses.${value}`), value })))
 const sourceItems = computed(() => [
@@ -113,6 +131,37 @@ const columns = computed<TableColumn<ErrorGroup>[]>(() => [
   }
 ])
 
+const deliveryColumns = computed<TableColumn<FailedEventDelivery>[]>(() => [
+  {
+    id: 'event',
+    header: t('errors.deliveries.columns.event'),
+    cell: ({ row }) => h('div', { class: 'flex flex-col items-start gap-1 whitespace-normal' }, [
+      h('span', { class: 'font-mono text-sm text-highlighted break-all' }, row.original.event?.name ?? t('errors.deliveries.eventGone')),
+      row.original.event ? h('span', { class: 'text-xs text-muted break-all' }, `${row.original.event.subject.type} ${row.original.event.subject.id}`) : null,
+      phoneLine([`${row.original.subscriber} · ${t('errors.deliveries.tries', { count: row.original.attempts }, row.original.attempts)}`])
+    ])
+  },
+  { accessorKey: 'subscriber', header: t('errors.deliveries.columns.subscriber'), meta: wideOnly },
+  { accessorKey: 'attempts', header: t('errors.deliveries.columns.tries'), meta: wideOnly },
+  { id: 'error', header: t('errors.deliveries.columns.error'), cell: ({ row }) => h('span', { class: 'block max-w-md whitespace-normal break-all text-sm' }, row.original.error ?? ''), meta: wideOnly },
+  { id: 'failedAt', header: t('errors.deliveries.columns.failedAt'), cell: ({ row }) => (row.original.failedAt ? h(RelativeTime, { value: row.original.failedAt }) : ''), meta: wideOnly },
+  {
+    id: 'actions',
+    header: '',
+    cell: ({ row }) => (mayChange.value && row.original.event
+      ? h('div', { class: 'flex justify-end' }, [h(UButton, {
+          'label': t('errors.deliveries.resend'),
+          'aria-label': t('errors.deliveries.resendOne', { event: row.original.event.name, subscriber: row.original.subscriber }),
+          'color': 'neutral',
+          'variant': 'outline',
+          'size': 'sm',
+          'loading': resending.value === row.original.id,
+          'onClick': () => resend(row.original)
+        })])
+      : null)
+  }
+])
+
 const fields = computed(() => {
   const group = selected.value
   if (!group) return []
@@ -175,6 +224,24 @@ onBeforeUnmount(() => clearInterval(timer))
               </template>
             </UTable>
             <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
+          </template>
+        </section>
+
+        <section id="failed-deliveries" class="flex flex-col gap-2" aria-labelledby="errors-deliveries">
+          <h2 id="errors-deliveries" class="font-semibold text-highlighted">
+            {{ t('errors.deliveries.title') }}
+          </h2>
+          <p class="text-sm text-muted">
+            {{ t('errors.deliveries.intro') }}
+          </p>
+          <ListError v-if="deliveriesError" :error="deliveriesError" @retry="refreshDeliveries()" />
+          <template v-else>
+            <UTable :data="deliveries.items" :columns="deliveryColumns" data-testid="failed-deliveries">
+              <template #empty>
+                <ListEmpty icon="i-lucide-send" :title="t('errors.deliveries.empty')" />
+              </template>
+            </UTable>
+            <ListPager v-model:page="deliveriesPage" :total="deliveries.total" :per-page="deliveries.perPage" />
           </template>
         </section>
 

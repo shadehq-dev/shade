@@ -22,9 +22,8 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
     read in, the row lock) and `validate.ts` (entry data, json fields, save checks, references, a free published slug).
   - `uncheckedEntries` (for the layout facade, without the collection permission check).
   - Save checks: `registerSaveCheck` (`save-checks.ts`), rules a collection's owner adds for every write (pages:
-    reserved paths, item templates); core events `entry.saved`, `entry.published`, `entry.unpublished`,
-    `entry.deleted`, and the bus's `entries.entry.saved`, `.published`, `.unpublished` and `.deleted` with their
-    views (`events.ts`, decision 0051; `emitEntryEvent`).
+    reserved paths, item templates); the bus's `entries.entry.saved`, `.published`, `.unpublished` and `.deleted`
+    with their views (`events.ts`, decision 0051; `emitEntryEvent`).
   - Field checks: `registerFieldCheck` (`field-checks.ts`, the manifest's `fieldChecks`, decision 0005 point 6a): a
     plugin's check of a json field (`check: '<plugin>:<name>'`), run by `validate.ts` on every create, save, restore and
     publish (`runFieldCheck`), with the entry's other values (`data`); the value it gives back is stored. An unknown
@@ -128,8 +127,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `saveData`), `publishEntry`, `unpublishEntry`, `restoreEntryVersion`; `versions.ts`: `listEntryVersions`,
   `getEntryVersion` (with `locale`), `compareEntryVersions` (with `since` and `locale`). Snapshots: `writeEntry` / `insertSnapshot`. `uncheckedEntries` gives the same functions
   without the `collections.*` check, for the layout facade.
-- **The plugins' cache**: `announce` (`server/announce.ts`) clears the tags `collection:<slug>` and `entry:<slug>:<id>`
-  of the plugins' cache (`../cache/README.md`) after every entry event, before the core events go out.
+- **The plugins' cache**: an immediate subscriber of the entry events (`server/events.ts`, `cache.entries`) clears the
+  tags `collection:<slug>` and `entry:<slug>:<id>` of the plugins' cache (`../cache/README.md`) right after the commit.
 - **Pages** are the website plugin's collection (decision 0013): its `server/pages.ts` has typed views over the same
   checked collection service.
 - **Schemas**: `SaveEntryInput`, `PublishEntryInput`, `EntryVersion`, `EntryVersionSummary`
@@ -526,9 +525,11 @@ Facts the guide used to give, kept here for developers.
   unpublish (null in a collection without drafts), with the language of a translation, its status and title. Its
   `full` view reads that version (`{ collection, entry }`, `entry: null` once purged); its `external` view leaves the
   fields' data out. A change refused or rolled back writes none. Tested in `shade/test/features/entries/server/events.test.ts`.
-- After a change commits, the parts above hear of it through core events (`entry.saved`, `entry.published`,
-  `entry.unpublished`, `entry.deleted`), until they move to the bus (P2b part 2). A listener that fails is logged in the
-  error log (source `hook`) and the others still run: the caller gets the committed change, never an error to retry.
+- The parts above subscribe to these events instead of being called (decision 0051): search, path moves and review
+  withdrawal durably (on the worker, retried, recorded), presence and the plugins' cache immediately (right after the
+  commit). The entry services run their transactions with `inTransaction`, so immediate subscribers run once the
+  outermost transaction commits (a release's or an approved review's, whose items publish inside it). A subscriber
+  that fails never reaches the caller: the change committed.
 - A language save in a collection without drafts asks for a rebuild, as a save does: the translation is public at once.
 - Publishing checks each translated slug as well as the default one: no two published entries share an address in a
   language. Live slugs have no unique index, so each is locked first (`entries.slug:<collection>:<language>:<slug>`):

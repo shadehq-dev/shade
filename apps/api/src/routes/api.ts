@@ -458,6 +458,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/errors/alerts', errors.alerts)
     .get('/errors/alert-rules', errors.alertRules)
     .patch('/errors/alert-rules', errors.updateRules)
+    // The event bus's deliveries that gave up, and sending one again (decision 0051 point 4).
+    .get('/errors/deliveries', errors.deliveries)
+    .post('/errors/deliveries/:id/resend', errors.resendDelivery)
   // Whether a worker container answers (decision 0002 point 3): every admin screen asks.
   api.get('/health/worker', health.backgroundWork)
   // When the last good backup and restore rehearsal were (decision 0003 point 9.8): admins.

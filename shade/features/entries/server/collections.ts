@@ -4,7 +4,7 @@ import { CreateEntryInput, EntryFilter, EntryListQuery, PublishEntryInput, SaveE
 import type { ListQuery, Paginated, ValidationIssue } from '../../../kernel/common.ts'
 import { and, count, eq, ne, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
-import { withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import { assertUnchangedSince, conflict, INVALID_INPUT, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { pageOf } from '../../../kernel/service-helpers.ts'
 import { recordAudit } from '../../audit/server/index.ts'
@@ -24,7 +24,7 @@ import { altTextIssues } from './alt-text.ts'
 import { collectReferences, missingReferenceIssues } from './refs.ts'
 import { titleOf } from './title.ts'
 import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks.ts'
-import { announce, rebuildReason, userIdOf } from './announce.ts'
+import { rebuildReason, userIdOf } from './announce.ts'
 import { can, idColumn, keyOf, languageOf, lockRow, notTrashed, readEntries, stable, trashedIds, readEntry, SINGLETON_ID, toEntry, withLanguageMeta, type Key } from './entry-rows.ts'
 import { assertReferencesExist, assertSaveChecks, publishedSlugIssues, underData, validateData } from './validate.ts'
 import { listVersions, readVersion, readVersionIn } from './versions.ts'
@@ -399,7 +399,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const guard = fieldGuardOf(ctx, model)
   const data = await createdData(ctx, model, guard, raw)
 
-  const entry = await ctx.db.transaction(async (tx) => {
+  const entry = await inTransaction(ctx, async ({ db: tx }) => {
     // Its text is in the default language: that doesn't change until this entry is stored (or not).
     await holdDefaultLanguage(tx)
     // The instance's limits (decision 0002 point 17): one more entry, and the database for what the team creates.
@@ -421,7 +421,6 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     await emitEntryEvent(withDb(ctx, tx), 'saved', model, created, created.meta.latestVersionId)
     return created
   })
-  await announce(ctx, 'entry.saved', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
   if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
   return shown(guard, entry)
@@ -481,7 +480,7 @@ function assertBase(model: Model, row: Row | undefined, base: Base): void {
  */
 async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, base: Base, note: string | null, hooks: boolean, guard: FieldGuard): Promise<Entry> {
   let changed = false
-  const entry = await ctx.db.transaction(async (tx) => {
+  const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const row = await lockRow(tx, model, key)
     if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'update')
@@ -512,7 +511,6 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     if (changed) await emitEntryEvent(withDb(ctx, tx), 'saved', model, withLanguageMeta(read), read.meta.latestVersionId)
     return read
   })
-  if (changed) await announce(ctx, 'entry.saved', { collection: model.slug, entry: withLanguageMeta(entry) })
   if (changed && hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry: withLanguageMeta(entry) })
   // Without drafts the translation is public at once, as a save is.
   if (changed && !model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
@@ -536,7 +534,7 @@ async function saveData(
   translations?: Translations
 ): Promise<Entry> {
   let changed = false
-  const entry = await ctx.db.transaction(async (tx) => {
+  const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const row = await lockRow(tx, model, key)
     if (!row && !model.singleton) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     // Saving and restoring a version are edits: within the actor's entry limit (decision 0006 point 17).
@@ -572,7 +570,6 @@ async function saveData(
     return saved
   })
   if (changed) {
-    await announce(ctx, 'entry.saved', { collection: model.slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry })
     if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
   }
@@ -658,7 +655,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
   const prechecked = given !== undefined ? given : await precheck(ctx, model, id, input)
 
   let title = ''
-  const entry = await ctx.db.transaction(async (tx) => {
+  const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const { versionId, data } = await versionToPublish(ctx, tx, model, key, requested, true)
     if (prechecked && prechecked.versionId !== versionId) {
       throw conflict({ key: 'entries.errors.savedWhileChecked' }, 'This was saved again while it was being checked: publish it again')
@@ -688,8 +685,6 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     return published
   })
   if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), ctx.actor?.id)
-  // Publishing and redirects follow (an item page whose slug changed redirects from its old address, decision 0013).
-  await announce(ctx, 'entry.published', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
   return shown(fieldGuardOf(ctx, model), entry)
 }
@@ -707,7 +702,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
   if (!model.versions) throw validation({ key: 'entries.errors.cannotUnpublish', params: { items: model.config.labels.plural } }, `${model.config.labels.plural} cannot be unpublished`)
 
   let changed = false
-  const entry = await ctx.db.transaction(async (tx) => {
+  const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const row = await lockRow(tx, model, key)
     if (!row) throw notFound({ key: 'entries.errors.notFound', params: { item: model.config.labels.singular } }, `${model.config.labels.singular} not found`)
     await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'publish')
@@ -732,7 +727,6 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
   })
   if (changed) {
     if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'unpublish', titleOf(model, entry.data)), ctx.actor?.id)
-    await announce(ctx, 'entry.unpublished', { collection: slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntryUnpublish', { collection: slug, entry })
   }
   return shown(fieldGuardOf(ctx, model), entry)

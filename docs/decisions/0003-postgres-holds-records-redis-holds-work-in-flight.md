@@ -159,7 +159,8 @@ redirects checked, 10 seconds, 5 MB).
        (`cache-group:<name>`, one script on Redis): past it the oldest written goes.
      - **Cleared by content events.** A value is tagged with what it depends on: `collection:<slug>`,
        `entry:<slug>:<id>`, `media`, `site`, or a tag of the plugin's own. Core clears the first two when an entry is
-       saved, published, unpublished, moved to the trash or restored (entries' `announce`, before the core events),
+       saved, published, unpublished, moved to the trash or restored (an immediate subscriber of the entries' events, right
+       after the commit, [0051](0051-one-event-bus.md)),
        `media` when a media item is uploaded, changed, replaced, cropped, trashed or restored, and `site` when the site
        settings change. A tag is a version, not a list of keys: clearing it writes a new random version (one Redis
        write, seen by every container at once), and a value kept with an older version reads as a miss. Chosen over
@@ -826,3 +827,4 @@ redirects checked, 10 seconds, 5 MB).
   and 0063, [0049](0049-what-belongs-in-core.md) batch S4).
 - 16 November 2026: the host of the client's programs is `shade-programs` (was `shade-services`; [0002](0002-an-instance-anywhere-docker-runs.md)
   point 14).
+- 16 November 2026: core clears an entry's cache tags as an immediate subscriber of its events (point 3; [0051](0051-one-event-bus.md), P2b part 2).

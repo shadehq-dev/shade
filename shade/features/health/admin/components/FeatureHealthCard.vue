@@ -44,6 +44,9 @@ const reasonsOf = (feature: FeatureHealth) => (feature.state === 'paused' ? feat
           <ULink v-if="feature.state === 'paused'" to="/settings#features" class="underline">
             {{ t('health.featureHealth.resume') }}
           </ULink>
+          <ULink v-else-if="feature.problems.some(problem => problem.kind === 'jobs')" to="/errors#failed-deliveries" class="underline">
+            {{ t('health.featureHealth.seeDeliveries') }}
+          </ULink>
           <ULink v-else to="/errors" class="underline">
             {{ t('pluginManager.health.seeErrors') }}
           </ULink>

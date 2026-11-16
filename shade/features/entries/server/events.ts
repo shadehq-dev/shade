@@ -1,11 +1,11 @@
-// The events entries sends. Two ways while the bus is built (decision 0051, batch P2b): the core events on the kernel's
-// `CoreEvents` (decision 0004: the part that sends an event declares it), after the change committed, which the parts
-// above it listen to (redirects follow moved addresses, search indexes); and the catalog events of the bus
-// (`entries.entry.*`), written in the change's transaction. The parts above move to the bus in P2b's second part.
+// The events entries sends (decision 0051): `entries.entry.*`, written in the change's transaction. The parts above it
+// subscribe instead of being called (decision 0004: entries never imports them): search indexes, paths follow moved
+// addresses, reviews are withdrawn, editors who have the entry open hear of a save.
 import * as z from 'zod'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
-import { defineEvent, emitEvent, type ShadeEvent } from '../../events/server/index.ts'
+import { clearContentTags, entryTags } from '../../cache/server/index.ts'
+import { defineEvent, emitEvent, subscribe, type ShadeEvent } from '../../events/server/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import { idColumn, inLanguage, keyOf, readEntries } from './entry-rows.ts'
 import type { Row } from './mapping.ts'
@@ -13,19 +13,6 @@ import { resolveModel, type Model } from './model.ts'
 import { titleOf } from './title.ts'
 import { loadTranslations } from './translations.ts'
 import { readVersion } from './versions.ts'
-
-declare module '../../../kernel/events' {
-  interface CoreEvents {
-    /** A new version of an entry was saved: created, saved, restored, or saved in another language (`entry.meta.locale`). */
-    'entry.saved': { collection: string, entry: Entry }
-    /** An entry's version went live (any collection). */
-    'entry.published': { collection: string, entry: Entry }
-    /** An entry was taken off the public API. */
-    'entry.unpublished': { collection: string, entry: Entry }
-    /** An entry was deleted; `data` is its working copy as it was. */
-    'entry.deleted': { collection: string, id: string, data: Record<string, unknown> }
-  }
-}
 
 /**
  * What an entry event stores (decision 0051 point 8: never the entry itself, which may pass 64 KB): its collection, the
@@ -96,4 +83,13 @@ export async function emitEntryEvent(ctx: ServiceContext, verb: EntryEventVerb, 
     title: titleOf(model, entry.data)
   }
   await emitEvent(ctx, `entries.entry.${verb}`, { type: model.slug, id: entry.id }, data)
+}
+
+// The plugins' cache drops what it kept of the entry and its collection (decision 0003 point 3: its tags
+// `entry:<slug>:<id>` and `collection:<slug>`) before the answer. Lost, it is repaired: a clear that could not be made
+// is owed, and every cached value reads as a miss once Redis answers again (`clearContentTags`).
+for (const verb of ['saved', 'published', 'unpublished', 'deleted'] as const) {
+  subscribe(`entries.entry.${verb}`, 'cache.entries', async (ctx, event) => {
+    await clearContentTags(ctx, entryTags((event.data as EntryEventData).collection, event.subject.id))
+  }, { delivery: 'immediate', repair: 'a clear that could not be made is owed: every cached value reads as a miss once Redis answers again' })
 }

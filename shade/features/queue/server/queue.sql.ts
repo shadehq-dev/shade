@@ -29,11 +29,18 @@ export const queueOutbox = pgTable('queue_outbox', {
   outcome: text('outcome'),
   /** The tries it took, and the last error of one that gave up. */
   attempts: integer('attempts'),
-  error: text('error')
+  error: text('error'),
+  /**
+   * The event this job delivers to one subscriber (decision 0051 point 4): the job is that subscriber's delivery record,
+   * kept after it finished (its data is cleared), so an event's deliveries can be listed and one resent. Null for any
+   * other job.
+   */
+  eventId: uuid('event_id')
 }, t => [
   index('queue_outbox_due_idx').on(t.runAt).where(sql`${t.finishedAt} is null`),
   uniqueIndex('queue_outbox_queue_key_idx').on(t.queue, t.key).where(sql`${t.finishedAt} is null and ${t.key} is not null`),
   index('queue_outbox_finished_at_idx').on(t.finishedAt),
+  index('queue_outbox_event_id_idx').on(t.eventId).where(sql`${t.eventId} is not null`),
   // A finished job says how it ended (`done`, `gave-up` or `replaced`): state machines audit, S2.
   check('queue_outbox_finished_outcome_check', sql`${t.finishedAt} is null or ${t.outcome} is not null`)
 ])

@@ -110,6 +110,24 @@
     "errors": {
       "notFound": "Error not found",
       "noSuchPart": "No such part of an installed plugin"
+    },
+    "deliveries": {
+      "title": "Failed deliveries",
+      "intro": "Changes SHADE told its own parts about that did not get through after all their tries: the event, who did not get it, how often it was tried and the last error. Resend tries it once more.",
+      "empty": "No deliveries failed",
+      "columns": {
+        "event": "Event",
+        "subscriber": "Subscriber",
+        "tries": "Tries",
+        "error": "Last error",
+        "failedAt": "Gave up"
+      },
+      "tries": "{count} try | {count} tries",
+      "eventGone": "Event no longer kept",
+      "resend": "Resend",
+      "resendOne": "Resend {event} to {subscriber}",
+      "resent": "Sent again",
+      "resendFailed": "Could not send it again"
     }
   }
 }

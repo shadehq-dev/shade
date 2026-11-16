@@ -1,12 +1,15 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { PgTransaction } from 'drizzle-orm/pg-core'
 import type { Actor } from '../../../kernel/actor.ts'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { afterCommit, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import { forbidden } from '../../../kernel/errors.ts'
 import { currentRequestId } from '../../../kernel/log-context.ts'
 import type { EventPrincipal, EventSubject, ShadeEvent } from '../shared/events.ts'
+import { assertRoom } from '../../limits/server/index.ts'
+import { announceJobs, enqueue } from '../../queue/server/index.ts'
 import { eventDeclaration } from './catalog.ts'
+import { EVENT_CHAIN_MAX, handledEvent } from './chain.ts'
 import { events } from './events.sql.ts'
+import { isHeard, subscribersOf } from './subscriptions.ts'
 
 /*
  * Emitting is writing, in the transaction (decision 0051 point 3): `emitEvent` writes the event in the transaction of
@@ -17,17 +20,6 @@ import { events } from './events.sql.ts'
 
 /** The most an event's data may be, as JSON (decision 0051 point 8). */
 export const EVENT_DATA_MAX_BYTES = 64 * 1024
-/** The longest chain of events, each emitted while a subscriber handles the one before (decision 0051 point 8). */
-export const EVENT_CHAIN_MAX = 8
-
-/** The event a subscriber is handling, so an event it emits knows its parent. */
-const handling = new AsyncLocalStorage<{ id: string, depth: number }>()
-
-/** Runs `work` (a subscriber) while it handles `event`: what it emits is that event's child. */
-export function runInEvent<T>(event: { id: string, depth: number }, work: () => T): T {
-  return handling.run({ id: event.id, depth: event.depth }, work)
-}
-
 /** Who caused what `actor` does (decision 0050 point 1), or null for nobody signed in. */
 export function principalOf(actor: Actor | null): EventPrincipal | null {
   if (!actor) return null
@@ -41,9 +33,11 @@ export function principalOf(actor: Actor | null): EventPrincipal | null {
 
 /**
  * Writes the event `name` about `subject` with `data`, in the transaction `ctx` is on, and gives it back. Refused (an
- * error: these are mistakes in the code that emits) outside a transaction, for an event nobody declares, for data that
- * doesn't fit its declaration or is over 64 KB, and for a chain of more than 8 events. Core's features emit their own
- * events with it; a plugin emits through `emit`, which names its own.
+ * error: these are mistakes in the code that emits) outside a transaction SHADE runs (`inTransaction`), for an event
+ * nobody declares, for data that doesn't fit its declaration or is over 64 KB, and for a chain of more than 8 events.
+ * With the event, in the same transaction, one delivery job per durable subscriber (decision 0051 point 4); once it
+ * commits, the worker is woken and each immediate subscriber runs. Core's features emit their own events with it; a
+ * plugin emits through `emit`, which names its own.
  */
 export async function emitEvent(ctx: ServiceContext, name: string, subject: EventSubject, data: unknown): Promise<ShadeEvent> {
   if (!(ctx.db instanceof PgTransaction)) throw new Error(`The event ${name} is emitted outside a transaction: emit it in the transaction of the change it is about`)
@@ -55,7 +49,7 @@ export async function emitEvent(ctx: ServiceContext, name: string, subject: Even
   }
   const json = JSON.stringify(data ?? null)
   if (Buffer.byteLength(json) > EVENT_DATA_MAX_BYTES) throw new Error(`The data of ${name} is over 64 KB: refer to what is large by its id`)
-  const parent = handling.getStore()
+  const parent = handledEvent()
   const depth = parent ? parent.depth + 1 : 0
   if (depth >= EVENT_CHAIN_MAX) throw new Error(`The event ${name} would be the ${depth + 1}th in a chain of events, more than ${EVENT_CHAIN_MAX}: do subscribers emit each other's events in a loop?`)
   const requestId = ctx.requestId ?? currentRequestId() ?? null
@@ -71,7 +65,29 @@ export async function emitEvent(ctx: ServiceContext, name: string, subject: Even
     requestId,
     data: JSON.parse(json) as object
   }).returning({ id: events.id, at: events.at })
-  return { id: row!.id, name, source: declaration.source, subject: { type: subject.type, id: subject.id }, at: row!.at.toISOString(), causedBy, requestId, data: JSON.parse(json) as unknown }
+  const event: ShadeEvent = { id: row!.id, name, source: declaration.source, subject: { type: subject.type, id: subject.id }, at: row!.at.toISOString(), causedBy, requestId, data: JSON.parse(json) as unknown }
+  const subscribers = subscribersOf(name)
+  let durable = 0
+  for (const subscriber of subscribers) {
+    if (subscriber.delivery !== 'durable') continue
+    // Keyed by the event: one delivery waiting per event and subscriber, however it is asked for again.
+    await enqueue(ctx.db, subscriber.queue, { event: event.id }, { key: event.id, eventId: event.id })
+    durable++
+  }
+  // Also the check that this is a transaction SHADE runs: `afterCommit` refuses one opened by hand.
+  await afterCommit(ctx, async () => {
+    if (durable) announceJobs(ctx)
+    for (const subscriber of subscribers) {
+      if (subscriber.delivery !== 'immediate' || !isHeard(subscriber)) continue
+      try {
+        await subscriber.handle(ctx, event)
+      } catch (error) {
+        // At most once: lost, and its repair puts it right.
+        ctx.log.warn('an immediate subscriber failed', { event: name, subscriber: subscriber.key, repair: subscriber.repair, error })
+      }
+    }
+  })
+  return event
 }
 
 /**
@@ -84,5 +100,9 @@ export async function emit(ctx: ServiceContext, name: string, subject: EventSubj
   if (!plugin) throw forbidden({ key: 'events.errors.pluginsOwn' }, 'emit is for a plugin\'s own events: use the context SHADE gave the plugin\'s code')
   const full = `${plugin}.${name}`
   if (eventDeclaration(full)?.source !== plugin) throw new Error(`The ${plugin} plugin does not declare the event ${name} in emits`)
+  // Its deliveries count toward the instance's queued-jobs limit (decision 0051 point 8, decision 0002 point 17): a
+  // plugin's event that would queue one more is refused, as its own jobs are; core's own work goes on.
+  const deliveries = subscribersOf(full).filter(subscriber => subscriber.delivery === 'durable').length
+  if (deliveries) await assertRoom(ctx.db, 'queued-jobs', deliveries)
   return emitEvent(ctx, full, subject, data)
 }

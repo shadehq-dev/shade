@@ -482,7 +482,8 @@ What changed against the old records:
       - queued jobs of a queue tagged with it (`QueueSettings.feature`: `forms.deliver`, `events.deliver`,
         `webhooks.deliver`, `notify.send` and search's jobs) are neither sent by the relay nor claimed, so they wait,
         kept, and run when it is on again; jobs already running finish;
-      - listeners of core events registered with the feature (`onCoreEvent(…, { feature })`) skip;
+      - subscribers of the event bus with the feature ([0051](0051-one-event-bus.md): `subscribe(…, { feature })`): an
+        immediate one skips, a durable one's deliveries wait as the feature's queued jobs do;
       - a plugin's call through a capability that names the feature (`CapabilityDefinition.feature`) is refused by
         `requireCapability` with NOT_FOUND, so a plugin that needs it fails safely and its health shows the errors.
       The Settings card Features (`FeatureSwitches.vue`, `/settings#features`, admins) has a switch per feature and asks
@@ -495,7 +496,8 @@ What changed against the old records:
       the feature, a queued job of its queues that gave up in the last 7 days, and 10 or more errors in this hour and
       the hour before. Errors are attributed where they are recorded (`error_log.feature`, migration 0038, set by the
       worker for a feature's schedules and queues). Not counted yet: errors of a feature's routes (a visitor can make a
-      route fail), browsers' reports, and listeners of core events (their errors reach the caller). Evidence from
+      route fail) and browsers' reports; a durable subscriber's delivery that gave up counts as a queued job of the
+      feature's that gave up ([0051](0051-one-event-bus.md)). Evidence from
       before an admin's last resume is not held against the feature (`feature_switches.resumed_at`). An optional
       feature that crosses a threshold is paused by `pauseFeature` (settings part, FORBIDDEN for anyone but the system,
       under the `features` advisory lock; `paused_at`, `paused_reason`, migration 0038), audited (`features.pause`, the
@@ -509,7 +511,7 @@ What changed against the old records:
       its problems, and 10 minutes of problems raise the alert once per stretch. `GET /api/features/health`
       (`plugins.read`) lists every feature's state and problems; the Plugins page shows `FeatureHealthCard.vue` while a
       feature is paused or failing, and the gauge `shade_feature_state{feature,state}` reports each state. (to be built)
-      Counting the errors of a feature's listeners of core events and of its routes, and a threshold per feature.
+      Counting the errors of a feature's routes, and a threshold per feature.
     - 20.7. **In two phases**, as built: points 20.1 and 20.2 first (the doors, then the table check with its
       baseline, then the service calls that emptied it), then the manifest, with the switch and the fault boundary on
       top of it.
@@ -657,3 +659,5 @@ What changed against the old records:
   (point 18; migrations 0062 and 0063, [0049](0049-what-belongs-in-core.md) batch S4).
 - 16 November 2026: point 5 names `realtime` and programs (renamed in batches A1 and A5) and says how the layers relate
   to [0049](0049-what-belongs-in-core.md)'s four kinds (Dimitri).
+- 16 November 2026: core events (`kernel/events.ts`, `onCoreEvent`) are gone: parts hear what happened through the event bus
+  (point 20.5; [0051](0051-one-event-bus.md), P2b part 2).

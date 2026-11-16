@@ -16,7 +16,7 @@ other team members who have the same entry open, and tells it at once when one o
   `PRESENCE_TTL_MS`, 20 seconds; a member who joins is announced), `leaveEntry`, `entryPresence` (the others, by name)
   and `entrySavedBy` (who saved last). Each checks a team member in person through the admin (`assertInPerson`,
   `via: 'admin'`), then asks entries (`entryLastSave`) for the collection's `read` action and that the entry exists; on
-  every call. Its `entry.saved` listener announces every save, in any language and from any surface, on the entry's
+  every call. Its immediate subscriber of `entries.entry.saved` (decision 0051) announces every save, in any language and from any surface, on the entry's
   team topic (`presenceChannel`: `team:entries:<slug>:<id>`, a `ShadeChannel` of the kernel's ports), while the
   realtime feature is on. `shared/presence.ts`: `PRESENCE_HEARTBEAT_MS` (10 seconds) and `PresentMember`.
 - **Admin API** (`apps/api/src/http/controllers/presence.ts`, `/api/collections/:slug/:id/presence`, the session

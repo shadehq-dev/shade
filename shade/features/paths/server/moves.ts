@@ -2,7 +2,7 @@ import { like, sql } from 'drizzle-orm'
 import { systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
-import { onCoreEvent } from '../../../kernel/events.ts'
+import { subscribe } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { hasAddresses, languagesOf, publicAddresses } from './addresses.ts'
 import { publicPaths } from './paths.sql.ts'
@@ -60,16 +60,18 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMov
 // Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0013). Under the
 // same lock as `followPublicPaths`: one that read the addresses before the delete stores them first, and this then
 // removes the entry's.
-onCoreEvent('entry.deleted', 'paths.moves', async (ctx, { id }) => {
+// Durable (decision 0051): delivered on the worker after the commit, even when the request that deleted it stopped.
+subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
   await ctx.db.transaction(async (tx) => {
     await advisoryLock(tx, 'paths.moves')
-    await tx.delete(publicPaths).where(like(publicPaths.key, `${id}:%`))
+    await tx.delete(publicPaths).where(like(publicPaths.key, `${event.subject.id}:%`))
   })
 })
 
-// An entry with an address that was published may have moved (decision 0013), whichever route published it.
-onCoreEvent('entry.published', 'paths.moves', async (ctx, { collection }) => {
-  if (hasAddresses(collection)) await followPublicPaths(ctx)
+// An entry with an address that was published may have moved (decision 0013), whichever route published it. Durable,
+// so a publish whose request stopped after its commit still tells the plugins (decision 0051).
+subscribe('entries.entry.published', 'paths.moves', async (ctx, event) => {
+  if (hasAddresses((event.data as { collection: string }).collection)) await followPublicPaths(ctx)
 })
 
 /**

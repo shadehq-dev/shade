@@ -1,7 +1,7 @@
-import { onCoreEvent } from '../../../kernel/events.ts'
 import { registerCoreSchedule } from '../../../kernel/schedules/registry.ts'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
+import { subscribe } from '../../events/server/index.ts'
 import { resolveModel, type Model } from '../../entries/server/index.ts'
 import { listCollections } from '../../entries/shared/index.ts'
 import { recordError } from '../../errors/server/index.ts'
@@ -9,9 +9,10 @@ import { announceJobs, defineQueue, enqueue, jobUnfinished } from '../../queue/s
 import { indexEntry, needsRebuild, rebuildPage, siteLanguages } from './indexer.ts'
 
 /*
- * What keeps the index current (decision 0005 point 12.4). A save, publish, unpublish or delete of an entry queues one job,
- * `search.index`, per entry (a second one before it runs replaces it), which writes the entry's rows from its state
- * then; so the order of jobs never matters and a publish is never slowed. A collection whose fields, languages or
+ * What keeps the index current (decision 0005 point 12.4). A save, publish, unpublish or delete of an entry is an event
+ * (decision 0051) this part subscribes to, durably (`search.index`): each delivery writes the entry's rows from its
+ * state then, so the order of deliveries never matters, a publish is never slowed, and a crash after the commit loses
+ * none. A collection whose fields, languages or
  * `searchText` changed, or that was never indexed, is built again by `search.rebuild`, found by a schedule.
  */
 
@@ -22,13 +23,13 @@ const failure = async (ctx: ServiceContext, what: string, error: unknown): Promi
   await recordError(ctx, { source: 'job', scope: 'search', error: new Error(`${what}: ${error instanceof Error ? error.message : String(error)}`) }).catch(() => null)
 }
 
-/** Writes one entry's rows. */
-export const indexQueue = defineQueue<{ collection: string, id: string }>({
-  name: 'search.index',
-  ...SETTINGS,
-  handle: (ctx, { collection, id }) => indexEntry(ctx, collection, id),
-  giveUp: (ctx, { collection, id }, error) => failure(ctx, `The search could not index ${collection} ${id}`, error)
-})
+// Every change of an entry, from any surface: its rows written again from its state then. While an admin has the search
+// off, the deliveries wait, so the index is current when it is on again (decision 0004 point 20.5).
+for (const verb of ['saved', 'published', 'unpublished', 'deleted'] as const) {
+  subscribe(`entries.entry.${verb}`, 'search.index', async (ctx, event) => {
+    await indexEntry(ctx, (event.data as { collection: string }).collection, event.subject.id)
+  }, { feature: 'search' })
+}
 
 /** One page of a collection's build. */
 export interface RebuildJob {
@@ -49,19 +50,6 @@ export const rebuildQueue = defineQueue<RebuildJob>({
   },
   giveUp: (ctx, { collection }, error) => failure(ctx, `The search could not build the index of ${collection}`, error)
 })
-
-/** Queues the entry's job, after its change committed. */
-export async function queueIndex(ctx: ServiceContext, collection: string, id: string, db: DbOrTx = ctx.db): Promise<void> {
-  await enqueue(db, indexQueue, { collection, id }, { key: `index:${collection}:${id}` })
-  announceJobs(ctx)
-}
-
-// Every route that changes an entry sends one of these after the commit. The listener has no `feature`: while the
-// feature is off the jobs still queue (and wait), so the index is current when it is on again.
-for (const event of ['entry.saved', 'entry.published', 'entry.unpublished'] as const) {
-  onCoreEvent(event, 'search.index', (ctx, { collection, entry }) => queueIndex(ctx, collection, entry.id))
-}
-onCoreEvent('entry.deleted', 'search.index', (ctx, { collection, id }) => queueIndex(ctx, collection, id))
 
 /**
  * Queues the build of every collection that needs one (never indexed, or built under other fields or languages).

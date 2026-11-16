@@ -1,11 +1,12 @@
 import { openBreakerIn } from '../../../kernel/breaker.ts'
 import { createRegistry } from '../../../kernel/registry.ts'
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { currentRequestId, newRequestId, runWithRequestId, withRequestId } from '../../../kernel/log-context.ts'
 import { currentTraceParent, span } from '../../../kernel/trace.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { isFeatureOn } from '../../../kernel/features.ts'
+import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { QueueHandBack, type ConsumedQueue, type QueueSettings } from '../../../kernel/queue/consumer.ts'
 import type { QueuedJob, WorkQueue } from '../../../kernel/ports.ts'
@@ -32,7 +33,8 @@ import { queueOutbox } from './queue.sql.ts'
  * - Losing Redis loses no job, and a job may run twice: handlers are idempotent.
  * - A queue can belong to a core feature (`feature`, decision 0004 point 20.5). While an admin has it switched off, its jobs
  *   are neither sent nor claimed: they wait (never dropped) and run when the feature is on again.
- * - Plugins' jobs are queues too, `plugin:<plugin>:<job>` (`plugin-jobs.ts`, decision 0003 point 8.4).
+ * - Plugins' jobs are queues too, `plugin:<plugin>:<job>` (`plugin-jobs.ts`, decision 0003 point 8.4). While its plugin is
+ *   off (`plugin`), a queue's jobs wait as a switched-off feature's do, never given up (decision 0051 point 5).
  */
 
 /**
@@ -51,7 +53,13 @@ export interface QueueDefinition<T> extends QueueSettings {
   handle: (ctx: ServiceContext, data: T, job: { attempt: number, last: boolean, signal: AbortSignal }) => Promise<void>
   /** Past its tries, with the last error: recorded where it belongs. */
   giveUp: (ctx: ServiceContext, data: T, error: unknown) => Promise<void>
+  /** The plugin whose queue it is: while that plugin is off its jobs wait, neither sent nor run (decision 0051 point 5). */
+  plugin?: string
 }
+
+/** Whether a queue's jobs may go now: its feature and its plugin, if it has one, are on. */
+const mayRun = (definition: { feature?: string | undefined, plugin?: string | undefined }) =>
+  (!definition.feature || isFeatureOn(definition.feature)) && (!definition.plugin || isPluginOn(definition.plugin))
 
 const queues = createRegistry<QueueDefinition<never>>('queue', 'refuse')
 
@@ -133,6 +141,8 @@ export interface EnqueueOptions {
   runAt?: Date
   /** One waiting job per key in its queue: a job with the same key, not finished, is replaced (its data and time). */
   key?: string
+  /** The event it delivers (decision 0051): the job is that delivery's record (`queue_outbox.event_id`). */
+  eventId?: string
 }
 
 /** The waiting jobs with a key: the partial unique index `enqueue` replaces on. */
@@ -147,7 +157,7 @@ const waitingWithKey = sql`${queueOutbox.finishedAt} is null and ${queueOutbox.k
  */
 export async function enqueue<T>(tx: DbOrTx, queue: QueueDefinition<T>, data: T, options: EnqueueOptions = {}): Promise<string> {
   // The request that asks (the async context; a schedule run has an id of its own) travels with the job (decision 0019 point 11.1).
-  const values = { queue: queue.name, payload: data as object, runAt: options.runAt ?? new Date(), key: options.key ?? null, causedBy: currentRequestId() ?? null, traceParent: currentTraceParent() ?? null }
+  const values = { queue: queue.name, payload: data as object, runAt: options.runAt ?? new Date(), key: options.key ?? null, causedBy: currentRequestId() ?? null, traceParent: currentTraceParent() ?? null, eventId: options.eventId ?? null }
   if (options.key === undefined) {
     const [row] = await tx.insert(queueOutbox).values(values).returning({ id: queueOutbox.id })
     return row!.id
@@ -219,8 +229,9 @@ export function announceJobs(ctx: Pick<ServiceContext, 'messages'>): void {
  */
 export async function relayOutbox(db: DbOrTx, queue: WorkQueue, now = new Date()): Promise<number> {
   // Only the queues defined here: a removed plugin's jobs would never be claimed. The jobs of a feature an admin
-  // switched off stay in the outbox, unsent and kept, until it is on again (decision 0004 point 20.5).
-  const sendable = queues.entries().filter(([, definition]) => !definition.feature || isFeatureOn(definition.feature)).map(([name]) => name)
+  // switched off stay in the outbox, unsent and kept, until it is on again (decision 0004 point 20.5), as do a switched-off
+  // plugin's (decision 0051 point 5).
+  const sendable = queues.entries().filter(([, definition]) => mayRun(definition)).map(([name]) => name)
   if (!sendable.length) return 0
   const unsent = or(isNull(queueOutbox.sentAt), lt(queueOutbox.sentAt, new Date(now.getTime() - OUTBOX_RESEND_MS)))
   const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now), unsent, inArray(queueOutbox.queue, sendable))
@@ -281,7 +292,7 @@ export async function runQueuedJobs(ctx: ServiceContext, attempt = 1, now = new 
   const due = and(isNull(queueOutbox.finishedAt), lte(queueOutbox.runAt, now))
   for (const row of await ctx.db.select().from(queueOutbox).where(due).orderBy(queueOutbox.runAt, queueOutbox.createdAt)) {
     const definition = queues.get(row.queue)
-    if (!definition || (definition.feature && !isFeatureOn(definition.feature))) continue
+    if (!definition || !mayRun(definition)) continue
     ran.push(row.queue)
     // Sent, as the relay marks it: a job its handler queues again under its own key then gets a row of its own, as on
     // the worker, instead of taking this one's data and being finished with it.
@@ -335,4 +346,51 @@ export async function failedJobsOfFeature(db: DbOrTx, feature: string, since: Da
   const [row] = await db.select({ value: count() }).from(queueOutbox)
     .where(and(inArray(queueOutbox.queue, names), eq(queueOutbox.outcome, 'gave-up'), gte(queueOutbox.finishedAt, since)))
   return row?.value ?? 0
+}
+
+/**
+ * Whether the event whose id is `eventId` (a column of the caller's query) still has a delivery waiting or running
+ * (decision 0051 point 4): the events' retention keeps such an event until it is delivered or given up.
+ */
+export function eventDeliveryUnfinished(eventId: SQLWrapper): SQL {
+  return sql`exists (select 1 from ${queueOutbox} where ${queueOutbox.eventId} = ${eventId} and ${queueOutbox.finishedAt} is null)`
+}
+
+/** One delivery of an event to a subscriber, as its job's row records it (decision 0051 point 4). */
+export interface EventDelivery {
+  id: string
+  queue: string
+  eventId: string
+  outcome: string | null
+  attempts: number | null
+  error: string | null
+  createdAt: Date
+  finishedAt: Date | null
+}
+
+const deliveryColumns = { id: queueOutbox.id, queue: queueOutbox.queue, eventId: queueOutbox.eventId, outcome: queueOutbox.outcome, attempts: queueOutbox.attempts, error: queueOutbox.error, createdAt: queueOutbox.createdAt, finishedAt: queueOutbox.finishedAt }
+
+/** The deliveries of events that gave up, newest first, a page at a time (`limit`, `offset`), with their total; only `id` when given. */
+export async function failedEventDeliveries(db: DbOrTx, page: { limit: number, offset: number, id?: string }): Promise<{ items: EventDelivery[], total: number }> {
+  const gaveUp = and(isNotNull(queueOutbox.eventId), eq(queueOutbox.outcome, 'gave-up'), page.id ? eq(queueOutbox.id, page.id) : undefined)
+  const [rows, [total]] = await Promise.all([
+    db.select(deliveryColumns).from(queueOutbox).where(gaveUp).orderBy(desc(queueOutbox.finishedAt)).limit(page.limit).offset(page.offset),
+    db.select({ value: count() }).from(queueOutbox).where(gaveUp)
+  ])
+  return { items: rows as EventDelivery[], total: total?.value ?? 0 }
+}
+
+/**
+ * Delivers an event to a subscriber again (decision 0051 point 4, an admin's resend): the delivery `id` that gave up
+ * is marked `retried` and a new job of its queue is written in `tx`, with the event's id. The new job's id, or null
+ * when `id` is no delivery that gave up (resent already, or still under way). Call `announceJobs` after the commit.
+ */
+export async function resendEventDelivery(tx: DbOrTx, id: string): Promise<string | null> {
+  const [row] = await tx.update(queueOutbox).set({ outcome: 'retried' })
+    .where(and(eq(queueOutbox.id, id), isNotNull(queueOutbox.eventId), eq(queueOutbox.outcome, 'gave-up')))
+    .returning({ queue: queueOutbox.queue, eventId: queueOutbox.eventId })
+  if (!row?.eventId) return null
+  const definition = queues.get(row.queue)
+  if (!definition) return null
+  return enqueue(tx, definition as QueueDefinition<{ event: string }>, { event: row.eventId }, { key: row.eventId, eventId: row.eventId })
 }
