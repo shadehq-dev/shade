@@ -9,7 +9,8 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../../kernel/hooks.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
-import { defineEvent, emit, emitEvent, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, type ShadeEvent } from '../../../../features/events/server/index.ts'
+import { defineEvent, emit, emitEvent, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
+import { setLimits } from '../../../../features/limits/server/index.ts'
 
 /*
  * One event bus (decision 0051 points 1–3 and 8): an event is written in the transaction of its change, declared once
@@ -124,6 +125,23 @@ describe.skipIf(!TEST_DATABASE_URL)('emitting an event (decision 0051)', () => {
   })
 
   describe('a plugin\'s events (the manifest part emits)', () => {
+    it('counts its deliveries toward the instance\'s queued-jobs limit (decision 0051 point 8)', async () => {
+      subscribe('shop.order.paid', 'probe.bookkeeping', async () => {})
+      try {
+        // One job waits already, and one is the most.
+        await test.db.insert(tables.queueOutbox).values({ queue: 'probe.waiting', payload: {} })
+        setLimits({ 'queued-jobs': 1 })
+        await expect(inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))).rejects.toMatchObject({ code: 'CONFLICT', key: 'limits.errors.queued-jobs' })
+        expect(await stored()).toEqual([])
+        // An event with no durable subscriber queues nothing, and goes.
+        await inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.refunded', { type: 'order', id: 'A-1' }, {}))
+      } finally {
+        setLimits()
+        unsubscribe('shop.order.paid', 'probe.bookkeeping')
+        await test.db.delete(tables.queueOutbox)
+      }
+    })
+
     it('emits its own declared events under its name, and the webhooks capability\'s events as an alias', async () => {
       const paid = await inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))
       expect(paid).toMatchObject({ name: 'shop.order.paid', source: 'shop', causedBy: { kind: 'plugin', id: 'shop' } })

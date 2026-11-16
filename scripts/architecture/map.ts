@@ -46,14 +46,14 @@ export const PARTS: Record<string, Part> = {
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', uses: ['audit', 'privacy', 'retention'], role: 'consent categories, the banner configurations and receipts' },
   // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
-  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'limits'], role: 'the error log and security alerts' },
+  'errors': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention', 'limits', 'events'], role: 'the error log and security alerts' },
   // A provider behind the `kv` capability (decisions 0003 point 4, 0010): plugins' key-value storage, in Postgres.
   // Core's queues (decision 0010 point 19): jobs written with their change (the outbox) and run on the worker.
   'queue': { layer: 'foundation', uses: ['retention', 'limits'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
   // Background data tasks (decision 0002 point 6.1): core's and trusted plugins' work on stored data, a batch per job.
   'data-tasks': { layer: 'foundation', uses: ['audit', 'queue'], role: 'background data tasks: work on stored data done once on the worker, a batch at a time, with its progress' },
   // One event bus (decision 0051): the catalog of events, each written in its change's transaction.
-  'events': { layer: 'foundation', uses: ['retention'], role: 'the event bus: the catalog of events and emitting one in the transaction of its change' },
+  'events': { layer: 'foundation', uses: ['audit', 'limits', 'queue', 'retention'], role: 'the event bus: the catalog of events, emitting one in the transaction of its change, subscriptions and their delivery' },
   // Outgoing signed webhooks (decision 0010 point 20): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Core features' health and fault boundary (decision 0004 point 20.6) and the outside services SHADE stopped calling (decision 0019 point 13.10); the plugins' health shares its measures.

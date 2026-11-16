@@ -1,5 +1,7 @@
+import * as z from 'zod'
+
 /*
- * The event as every subscriber gets it (decision 0051 point 1). Browser-safe: types only.
+ * The event as every subscriber gets it (decision 0051 point 1), and the failed deliveries admins send again. Browser-safe.
  */
 
 /** Who caused an event (decision 0050 point 1): a team member, a token (of its member), a plugin, a program or the system. */
@@ -32,3 +34,20 @@ export interface ShadeEvent<D = unknown> {
 
 /** The views an event offers (decision 0051 point 2): a subscriber gets the richest its kind allows. */
 export type EventView = 'full' | 'ids' | 'external'
+
+/** A durable subscriber's delivery that gave up (decision 0051 point 4), as admins see it before sending it again. */
+export interface FailedEventDelivery {
+  /** The delivery's id: what is sent again. */
+  id: string
+  eventId: string
+  /** The event, while it is kept (its retention); null once purged, and then it can't be sent again. */
+  event: { name: string, subject: EventSubject, at: string } | null
+  /** Who did not get it: a core feature's subscription key (`search.index`). */
+  subscriber: string
+  attempts: number
+  error: string | null
+  failedAt: string | null
+}
+
+/** A page of the failed deliveries (`GET /api/errors/deliveries?page=`). */
+export const EventDeliveriesQuery = z.object({ page: z.coerce.number().int().min(1).max(100_000).default(1) })

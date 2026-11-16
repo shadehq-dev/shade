@@ -24,7 +24,7 @@ with this feature's thresholds. The feature switches stay in settings (`features
   before) exactly as a plugin's are counted, only from the last resume on (`feature_switches.resumed_at`), and pauses an
   optional feature past them (`pauseFeature` in the settings part: stored in `feature_switches`, audited
   `features.pause`, announced on `features`); a required feature is only listed, and raises the `feature-health` alert
-  (registered in `server/alerts.ts`) after 10 minutes unhealthy. Routes' errors and core event listeners are not counted.
+  (registered in `server/alerts.ts`) after 10 minutes unhealthy. Routes' errors are not counted; a durable subscriber's delivery that gave up counts as a job of its feature's.
 - **Outside services** (`server/outside-services.ts`): `listOutsideServices` (`plugins.read`, `GET
   /api/outside-services`) and `retryOutsideService` (`features.manage`, `POST /api/outside-services/retry`, audited
   `breakers.reset`, announced on `breakers` so every container calls `forgetOpenBreakers`; NOT_FOUND

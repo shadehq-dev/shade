@@ -484,6 +484,13 @@
       "when": 1794854311725,
       "tag": "0068_subscribe_capability_renamed",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1794856372135,
+      "tag": "0069_queue_outbox_event_id",
+      "breakpoints": true
     }
   ]
 }

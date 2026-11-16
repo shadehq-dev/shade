@@ -7,7 +7,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { onCoreEvent } from '../../../../kernel/events.ts'
+import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
 import { log } from '../../../../kernel/log.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -79,7 +79,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => 
 
   it('moves a deleted page to the trash: off every read, unpublished with a rebuild, and back as a draft with its versions', async () => {
     const deleted: string[] = []
-    onCoreEvent('entry.deleted', 'test.trash', (_ctx, { id }) => void deleted.push(id))
+    unsubscribe('entries.entry.deleted', 'test.trash')
+    subscribe('entries.entry.deleted', 'test.trash', (_ctx, event) => void deleted.push(event.subject.id), { delivery: 'immediate', repair: 'a test: nothing to repair' })
     const page = await createPage('Over ons', 'over-ons')
     await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, title: 'Over ons!' }, baseVersionId: page.meta.latestVersionId })
     await publishEntry(admin(), PAGES, page.id, {})

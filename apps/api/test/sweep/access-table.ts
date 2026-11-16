@@ -106,6 +106,7 @@ GET /api/email/templates                                           401       401
 GET /api/errors                                                    401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alert-rules                                        401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/errors/alerts                                             401       401  403    403    401  401   401  401       401         401 401       403        200
+GET /api/errors/deliveries                                         401       401  403    403    401  401   401  401       401         401 401       403        200
 GET /api/features/health                                           401       401  403    403    401  401   401  401       401         401 401       200        200
 GET /api/forms/:id/plugins                                         401       401  404    403    401  401   401  401       401         401 401       403        404
 GET /api/forms/:id/submissions                                     401       401  200    403    401  401   401  401       401         401 401       403        200
@@ -286,6 +287,7 @@ POST /api/email/suppressions                                       401       401
 POST /api/email/templates/:id/test                                 401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/email/test                                               401       401  403    403    401  401   401  401       401         401 401       403        409
 POST /api/email/webhook/renew                                      401       401  403    403    401  401   401  401       401         401 401       403        409
+POST /api/errors/deliveries/:id/resend                             401       401  403    403    401  401   401  401       401         401 401       403        409
 POST /api/errors/plugin-parts                                      401       401  404    404    401  401   401  401       401         401 401       404        404
 POST /api/forms/:id/plugins                                        401       401  403    403    401  401   401  401       401         401 401       403        404
 POST /api/forms/:id/submissions/:submission/resend                 401       401  403    403    401  401   401  401       401         401 401       403        404

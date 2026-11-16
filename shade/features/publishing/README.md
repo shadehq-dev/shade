@@ -89,7 +89,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
     under a withdrawn request), `sendBackReview`, `withdrawReview` (the submitter or a publisher; CONFLICT when
     decided meanwhile). The queue and its count filter on the collections the reviewer may publish in SQL, before the
     queue's limit of 200; the count loads no request. A deleted entry's pending requests are withdrawn
-    (`entry.deleted`). Audit `reviews.*`;
+    (a durable subscriber of `entries.entry.deleted`, decision 0051). Audit `reviews.*`;
   - API: `GET /api/reviews`, `GET /api/reviews/count`, `GET /api/reviews/for?collection=&id=`, `POST /api/reviews`,
     `POST /api/reviews/:id/approve|send-back|withdraw` (`controllers/reviews.ts`);
   - admin: `admin/pages/reviews.vue` (the queue, with the AI changes' comparison `diffEntryData` +

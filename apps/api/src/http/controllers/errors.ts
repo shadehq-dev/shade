@@ -1,6 +1,6 @@
-import { forbidden, getAlertRules, listAlerts, listErrors, pluginHasAdminPart, reportPluginPartError, reportSiteError, setErrorResolved, updateAlertRules } from '@shadestack/core/services'
+import { forbidden, getAlertRules, listAlerts, listErrors, listFailedEventDeliveries, pluginHasAdminPart, reportPluginPartError, reportSiteError, resendFailedEventDelivery, setErrorResolved, updateAlertRules } from '@shadestack/core/services'
 import { LIMITS } from '../limits.ts'
-import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
+import { ErrorListQuery, EventDeliveriesQuery, PluginPartErrorInput, ResolveErrorInput, SITE_ERROR_BODY_LIMIT, SiteErrorInput, UpdateAlertRulesInput } from '@shadestack/core/schema'
 import type { MiddlewareHandler } from 'hono'
 import { baseContext } from '../context.ts'
 import { limitBody } from '../middleware/body-limit.ts'
@@ -15,6 +15,12 @@ export const resolve = async (c: Ctx) => c.json(await setErrorResolved(c.var.ctx
 export const alerts = async (c: Ctx) => c.json(await listAlerts(c.var.ctx))
 export const alertRules = async (c: Ctx) => c.json(await getAlertRules(c.var.ctx))
 export const updateRules = async (c: Ctx) => c.json(await updateAlertRules(c.var.ctx, await body(c, UpdateAlertRulesInput)))
+/** The event bus's deliveries that gave up (decision 0051 point 4): `errors.read`; sent again with `errors.manage`. Answers 204. */
+export const deliveries = async (c: Ctx) => c.json(await listFailedEventDeliveries(c.var.ctx, query(c, EventDeliveriesQuery).page))
+export async function resendDelivery(c: Ctx) {
+  await resendFailedEventDelivery(c.var.ctx, param(c, 'id'))
+  return c.body(null, 204)
+}
 
 /** The error endpoints' own small size limit (16 KB), instead of the default one. */
 export const reportLimit = limitBody(SITE_ERROR_BODY_LIMIT, 'api.errors.errorReportTooLarge', 'An error report is at most 16 KB')

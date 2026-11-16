@@ -246,12 +246,12 @@ describe.skipIf(!TEST_DATABASE_URL)('search (decision 0005 point 12)', () => {
     expect((await searchPublished(reader(), { q: 'pagina', cursor: 'abc' })).items).toEqual([])
   })
 
-  it('queues one job per entry after a change, and takes the entry out when it is deleted', async () => {
+  it('gets each change of an entry as a delivery, and takes the entry out when it is deleted', async () => {
     const entry = await post('Te verwijderen')
     await publish(entry.id)
-    const queued = () => test.db.select().from(tables.queueOutbox).where(and(eq(tables.queueOutbox.queue, 'search.index'), eq(tables.queueOutbox.key, `index:${POSTS}:${entry.id}`)))
-    // Create, publish: the same key, one job waiting.
-    expect(await queued()).toHaveLength(1)
+    const queued = () => test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'events:search.index'))
+    // Create, publish: one delivery each, written with the change (decision 0051).
+    expect(await queued()).toHaveLength(2)
     await indexEntry(admin(), POSTS, entry.id)
     expect(await documents()).not.toHaveLength(0)
     await deleteEntry(admin(), POSTS, entry.id)

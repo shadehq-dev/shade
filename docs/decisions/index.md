@@ -80,7 +80,7 @@ with "(to be built)" or "(when a client asks)".
 | [0008](0008-one-capabilities-declaration.md) | One capabilities declaration, what untrusted plugins get, and plugins act as themselves | Built, except untrusted plugins' schedules |
 | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built, except one dashboard module |
 | [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
-| [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Accepted (15 November 2026); being built (P2b): points 1–3 and 8's limits built |
+| [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Accepted (15 November 2026); being built (P2b): points 1–4 and 8 built, 5 for core |
 
 ### Frontends and the website editor
 

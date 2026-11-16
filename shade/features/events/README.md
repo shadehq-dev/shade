@@ -3,10 +3,10 @@
 Where this part of SHADE lives in the code and which tests cover it. Keep it true in the same pull request as the
 code it describes.
 
-One event bus (decision 0051), built in batch P2b in four parts. Part 1 (this) is the event, the catalog and emitting in
-the transaction. Delivery to subscribers (durable and immediate), plugin subscriptions and the adapters (webhooks, the
-sandbox, realtime, the rebuild trigger) come in parts 2 to 4; until then core's listeners still hear the kernel's core
-events (`kernel/events.ts`) after the commit.
+One event bus (decision 0051), built in batch P2b in four parts. Parts 1 and 2 are here: the event, the catalog,
+emitting in the transaction, and delivering to subscribers, durable or immediate, with the delivery records. Plugin
+subscriptions (`on` and the hooks, part 3) and the adapters (webhooks, the sandbox, realtime, the rebuild trigger,
+part 4) come next.
 
 ## Code
 
@@ -26,13 +26,30 @@ events (`kernel/events.ts`) after the commit.
   `ctx` is on (`withDb(ctx, tx)`, or `inTransaction`'s context) and gives it back; it throws outside a transaction, for
   an undeclared event, for data that doesn't fit its schema or is over 64 KB (`EVENT_DATA_MAX_BYTES`), and past a chain
   of 8 (`EVENT_CHAIN_MAX`: each event emitted while a subscriber handles another, `runInEvent`, is its child).
-  `principalOf(actor)` names who caused it. `emit(ctx, name, subject, data)` is the SDK's: a plugin's own declared
-  event, by its name in `emits` (`order.paid` → `<plugin>.order.paid`); FORBIDDEN `events.errors.pluginsOwn` outside a
-  plugin's context.
+  It writes one delivery per durable subscriber with the event and runs the immediate ones after the commit, so it
+  needs a transaction SHADE runs (`inTransaction`; one opened by hand is refused). `principalOf(actor)` names who
+  caused it. `emit(ctx, name, subject, data)` is the SDK's: a plugin's own declared event, by its name in `emits`
+  (`order.paid` → `<plugin>.order.paid`); FORBIDDEN `events.errors.pluginsOwn` outside a plugin's context; its
+  deliveries count toward the instance's queued-jobs limit (CONFLICT `limits.errors.queued-jobs`).
 - `shade/features/events/server/manifest.ts`: the manifest part `emits` (`PluginEventDeclaration`: `description`, `data`,
   `external`, `personal`), trusted plugins only; the `webhooks` capability's `events` map is read as `emits` until
   0.1.0 (each event with its data, as is, for its external view), and one event in both is refused.
-- `shade/features/events/server/kept-data.ts`: retention kind `events`, 7 days by default.
+- `shade/features/events/server/subscriptions.ts`: `subscribe(name, key, handler, { delivery, feature, repair })`, at
+  import, by the feature that cares; `unsubscribe` (tests); `subscribersOf`. **Durable** (the default): one queue per
+  key, `events:<key>` (`DELIVERY_RETRIES` 5 after the first, `DELIVERY_BACKOFF_MS` 30 seconds, doubling), its job
+  written by `emitEvent` with the event, keyed by the event's id and carrying it (`queue_outbox.event_id`), so the
+  job's row is the delivery record. It reads the event (`readEvent`; purged meanwhile: nothing to do), builds the
+  `full` view and runs the handler as the system, inside the event (`runInEvent`). With a `feature`, its deliveries
+  wait while an admin has it off. **Immediate**: run by `emitEvent` after the commit (`afterCommit`), at most once,
+  with the event as stored and no `db`; it must name its `repair`; one that fails is logged and the next still runs;
+  skipped while its feature is off.
+- `shade/features/events/server/chain.ts`: the chain of events (`runInEvent`, `handledEvent`, `EVENT_CHAIN_MAX`).
+- `shade/features/events/server/deliveries.ts`: `listFailedEventDeliveries(ctx, page)` (`errors.read`; 50 a page, the
+  event while it is kept) and `resendFailedEventDelivery(ctx, id)` (`errors.manage`; CONFLICT `events.errors.notFailed`
+  or `events.errors.eventGone`; audited `events.resend`), served at `GET /api/errors/deliveries` and
+  `POST /api/errors/deliveries/:id/resend`.
+- `shade/features/events/server/kept-data.ts`: retention kind `events`, 7 days by default; never an event one of
+  whose deliveries still waits or runs.
 - The entries' events (`entries.entry.saved`, `.published`, `.unpublished`, `.deleted`) are declared and emitted by
   entries (`shade/features/entries/server/events.ts`).
 
@@ -42,5 +59,10 @@ events (`kernel/events.ts`) after the commit.
   when the change rolls back; refused outside a transaction, undeclared, with data that doesn't fit, over 64 KB; the
   ninth event of a chain refused; principals; each audience's view; a plugin's own events and the webhooks alias;
   FORBIDDEN outside a plugin, refused for another's; odd `emits` declarations; refused for an untrusted plugin.
+- `shade/test/features/events/server/delivery.test.ts`: deliveries written with the event and the immediate subscriber
+  after the commit; none on a rollback; delivered after a crash between commit and delivery, and once when given
+  twice; waiting while a feature is off; retries, the delivery that gave up listed and resent (audited), refused for a
+  purged event and for those without the rights; a subscriber's event as its parent's child; retention waiting for
+  deliveries; an immediate subscription without a repair refused; core's events never held by the limit.
 - `shade/test/features/entries/server/events.test.ts`: the entries' events.
 - `shade/test/migrations/subscribe-migration.test.ts`: the capability `events` renamed `subscribe` (migration 0068).

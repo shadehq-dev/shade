@@ -14,6 +14,7 @@ import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import '../../../../features/paths/server/index.ts'
 import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../../../features/entries/server/collections.ts'
 import { eq } from 'drizzle-orm'
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, findPublishedForms, listFormSubmissions, listPublishedForms, listSubmissionForms, markFormSubmission, readPublishedForm, submitForm } from '../../../../features/forms/server/forms.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -320,6 +321,8 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     const page = await createEntry(ctx(), PAGES, { data: { title: 'Contact', slug: `contact-${Date.now()}` } })
     await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: page.id }, { ip: null })
     await publishEntry(ctx(), PAGES, page.id, {})
+    // Its address is stored by the path moves' delivery, on the worker (decision 0051).
+    await runQueuedJobs(ctx())
     await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: page.id }, { ip: null })
     await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: '6d7f9a10-0000-4000-8000-000000000000' }, { ip: null })
     const items = (await listFormSubmissions(ctx('editor'), id, {})).items

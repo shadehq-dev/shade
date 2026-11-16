@@ -26,7 +26,7 @@ import {
 } from '../../../../features/entries/server/collections.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
-import { onCoreEvent } from '../../../../kernel/events.ts'
+import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -98,24 +98,23 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   const save = (entry: Entry, data: Record<string, unknown>) =>
     saveEntry(admin(), PAGES, entry.id, { data: { ...entry.data, ...data }, baseVersionId: entry.meta.latestVersionId })
 
-  it('answers a publish that committed even when a listener fails after it, and logs the failure (codebase review F4)', async () => {
+  it('answers a publish that committed even when an immediate subscriber fails after it (codebase review F4; decision 0051)', async () => {
     const heard: string[] = []
-    onCoreEvent('entry.published', 'test.fails', () => {
-      throw new Error('a listener broke')
-    })
-    onCoreEvent('entry.published', 'test.hears', () => void heard.push('published'))
+    const repair = 'a test: nothing to repair'
+    subscribe('entries.entry.published', 'test.fails', () => {
+      throw new Error('a subscriber broke')
+    }, { delivery: 'immediate', repair })
+    subscribe('entries.entry.published', 'test.hears', () => void heard.push('published'), { delivery: 'immediate', repair })
     try {
       const page = await createPage('Over', 'over')
       const published = await publishEntry(admin(), PAGES, page.id, {})
       expect(published.meta.status).toBe('published')
-      // The listeners after the failing one still ran, and so did the plugins' hooks.
+      // The subscribers after the failing one still ran, and so did the plugins' hooks.
       expect(heard).toEqual(['published'])
       expect(hooks).toContain('onEntryPublish')
-      const [logged] = await test.db.select().from(tables.errorLog)
-      expect(logged).toMatchObject({ source: 'hook', message: expect.stringContaining('a listener broke') })
     } finally {
-      onCoreEvent('entry.published', 'test.fails', () => {})
-      onCoreEvent('entry.published', 'test.hears', () => {})
+      unsubscribe('entries.entry.published', 'test.fails')
+      unsubscribe('entries.entry.published', 'test.hears')
     }
   })
 

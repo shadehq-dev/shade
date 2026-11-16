@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../kernel/context.ts'
 import { announce } from '../../../kernel/coordination/follow.ts'
 import { forbidden, serviceUnavailable } from '../../../kernel/errors.ts'
-import { onCoreEvent } from '../../../kernel/events.ts'
+import { subscribe } from '../../events/server/index.ts'
 import { assertInPerson } from '../../../kernel/permissions.ts'
 import type { Cache, ShadeChannel } from '../../../kernel/ports.ts'
 import { entryLastSave } from '../../entries/server/index.ts'
@@ -109,6 +109,7 @@ export async function entrySavedBy(ctx: ServiceContext, slug: string, id: string
 }
 
 // Every save of an entry, in any language, from any surface, tells the editors that have it open.
-onCoreEvent('entry.saved', 'presence.saved', (ctx, { collection, entry }) => {
-  announce(ctx, presenceChannel(collection, entry.id), 'saved')
-}, { feature: 'realtime' })
+// Immediate (decision 0051): before the answer, at most once.
+subscribe('entries.entry.saved', 'presence.saved', (ctx, event) => {
+  announce(ctx, presenceChannel((event.data as { collection: string }).collection, event.subject.id), 'saved')
+}, { delivery: 'immediate', feature: 'realtime', repair: 'an editor who missed it is refused when saving over the newer version (its base version), and then sees it' })

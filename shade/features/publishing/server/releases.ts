@@ -2,7 +2,7 @@ import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
 import { deferredContext } from './deferred.ts'
@@ -335,7 +335,7 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
   const prechecked = await precheckItems(ctx, before)
   let flush = async () => {}
   try {
-    await ctx.db.transaction(async (tx) => {
+    await inTransaction(ctx, async ({ db: tx }) => {
       await lockOpen(tx, id)
       const items = await itemsOf(tx)
       if (!items.length) throw validation({ key: 'publishing.errors.releaseEmpty' }, 'Add a page or entry to the release first')

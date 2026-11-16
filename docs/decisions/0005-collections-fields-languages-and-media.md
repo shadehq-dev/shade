@@ -308,15 +308,12 @@ published test vectors, the same on every S3-compatible service.
       field and language, since it is a plugin's code over stored data; a failure leaves the field out and writes a
       warning. Without one the field is not searched. (to be built) A `searchText` for the website plugin, the text of a
       page's tree, in that plugin's repository.
-    - 12.4. **Kept current by events.** Listeners of the core events `entry.saved`, `entry.published`,
-      `entry.unpublished` and `entry.deleted` queue one job per entry, `search.index` (key `index:<collection>:<id>`,
-      so a second change before it runs replaces it), on the worker
-      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8). The job writes the entry's rows from
-      its state at that time, or removes them, so order and repeats do no harm. The listeners have no `feature`, so
-      while search is off the jobs queue and wait and the index is current when it is on again. The job is written
-      after the entry's transaction commits: a crash between the two loses that one job, and the entry stays out of
-      date until it changes again or its collection is built again. (to be built) The job written inside the entry's
-      transaction, so no change can miss it. A schedule, `search.reconcile` (every minute, on the worker), queues
+    - 12.4. **Kept current by events.** Search subscribes durably to the entries' events `entries.entry.saved`,
+      `.published`, `.unpublished` and `.deleted` ([0051](0051-one-event-bus.md), subscriber `search.index`): each
+      change's delivery is a job written in the entry's own transaction, so no change can miss it, run on the worker
+      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8). It writes the entry's rows from
+      its state at that time, or removes them, so order and repeats do no harm. While search is off the deliveries
+      wait, and the index is current when it is on again. A schedule, `search.reconcile` (every minute, on the worker), queues
       `search.rebuild` for a collection that has entries and no rows, or rows built under another fingerprint (its
       fields, a `searchText`, public fields, titles or the site's languages changed; `INDEX_VERSION` for the way text is
       made). A rebuild is one chain of jobs per collection, 20 entries a page (`jobUnfinished` keeps it to one chain);
@@ -623,3 +620,5 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   [0049](0049-what-belongs-in-core.md), batch S1).
 - 15 November 2026: the "who uses this?" registries are `features/references` again (point 9;
   [0049](0049-what-belongs-in-core.md), batch S3).
+- 16 November 2026: the search index hears entries through the event bus, its deliveries written in the entry's transaction
+  (point 12.4; [0051](0051-one-event-bus.md), P2b part 2).

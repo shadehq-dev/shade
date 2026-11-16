@@ -10,6 +10,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '../../../../features/entries/server/collections.ts'
 import { followPublicPaths, type AddressMove } from '../../../../features/paths/server/moves.ts'
+import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { hasAddresses, hasPublicAddress, isSitePath } from '../../../../features/paths/server/index.ts'
 import { contextBeforeQuery, hold, waitingOrSettled } from '../../../testing/interleave.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -70,10 +71,13 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     rebuild: { request: () => {}, flush: async () => {} },
     hooks
   })
+  // Paths hear publishes and deletions durably (decision 0051): their deliveries run as the worker would run them.
+  const deliver = async () => void await runQueuedJobs(admin())
   const rename = async (id: string, slug: string) => {
     const current = await getEntry(admin(), PAGES, id)
     await saveEntry(admin(), PAGES, id, { data: { ...current.data, slug }, baseVersionId: current.meta.latestVersionId })
     await publishEntry(admin(), PAGES, id, {})
+    await deliver()
   }
 
   it('tells each move once when two publishes follow the addresses at the same time (codebase review F4)', async () => {
@@ -105,6 +109,7 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
   it('forgets a deleted entry\'s address also while a publish follows the addresses (concurrency pass)', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg' } })
     await publishEntry(admin(), PAGES, page.id, {})
+    await deliver()
     expect(await hasPublicAddress(test.db, page.id)).toBe(true)
     // As if it was somewhere else before: the follow has the page's address to store (it stores only what changed).
     await test.db.update(tables.publicPaths).set({ path: '/oud' })
@@ -116,16 +121,19 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     await waitingOrSettled(test.db, deleting)
     held.release()
     await Promise.all([following, deleting])
+    await deliver()
     expect(await hasPublicAddress(test.db, page.id)).toBe(false)
   })
 
   it('tells the plugins where published entries moved, and remembers where they are', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons' } })
     await publishEntry(admin(), PAGES, page.id, {})
+    await deliver()
     expect(heard).toEqual([{ moves: [{ collection: PAGES, id: page.id, locale: 'nl', title: 'Over ons', from: null, to: '/over-ons' }], live: ['/over-ons'] }])
 
     // Published again where it was: nothing moved, nothing told.
     await publishEntry(admin(), PAGES, page.id, {})
+    await deliver()
     expect(heard).toHaveLength(1)
 
     await rename(page.id, 'wie-we-zijn')
@@ -144,6 +152,7 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     // Deleted, it is forgotten.
     await unpublishEntry(admin(), PAGES, page.id)
     await deleteEntry(admin(), PAGES, page.id)
+    await deliver()
     expect(await test.db.$count(tables.publicPaths)).toBe(0)
     expect(await hasPublicAddress(test.db, page.id)).toBe(false)
   })
@@ -154,15 +163,18 @@ describe.skipIf(!TEST_DATABASE_URL)('moved addresses', () => {
     const rowVersions = async () => new Map((await test.db.execute<{ path: string, xmin: string }>(sql`select path, xmin::text from public_paths`)).map(row => [row.path, row.xmin]))
     const first = await createEntry(admin(), PAGES, { data: { title: 'Een', slug: 'een' } })
     await publishEntry(admin(), PAGES, first.id, {})
+    await deliver()
     const before = await rowVersions()
     const second = await createEntry(admin(), PAGES, { data: { title: 'Twee', slug: 'twee' } })
     await publishEntry(admin(), PAGES, second.id, {})
+    await deliver()
     await rename(first.id, 'eerste')
     const after = await rowVersions()
     expect([...after.keys()].sort()).toEqual(['/eerste', '/twee'])
     expect(after.get('/eerste')).not.toBe(before.get('/een'))
     const twee = after.get('/twee')
     await publishEntry(admin(), PAGES, first.id, {})
+    await deliver()
     expect((await rowVersions()).get('/twee')).toBe(twee)
   })
 

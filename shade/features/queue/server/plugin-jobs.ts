@@ -7,6 +7,7 @@ import { requireCapability } from '../../../kernel/plugins/capabilities/index.ts
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { span } from '../../../kernel/trace.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
+import { QueueHandBack } from '../../../kernel/queue/consumer.ts'
 import { announceJobs, cancelJob, defineQueue, enqueue, unregisterQueue, type EnqueueOptions } from './queue.ts'
 import { queueOutbox } from './queue.sql.ts'
 import { assertRoom } from '../../limits/server/index.ts'
@@ -38,6 +39,9 @@ export interface PluginQueueParams {
   concurrency: number
   timeoutMs?: number
 }
+
+/** How long a job of a plugin that is off waits before it is looked at again. */
+export const PLUGIN_OFF_WAIT_MS = 60_000
 
 /** A try's time limit when the capability names none. */
 export const PLUGIN_JOB_TIMEOUT_MS = 30_000
@@ -73,13 +77,15 @@ export function registerPluginJobs(plugin: ShadePlugin): void {
     const name = pluginJobQueue(plugin.name, job.name)
     defineQueue<unknown>({
       name,
+      plugin: plugin.name,
       concurrency: settings.concurrency,
       retries: settings.retries,
       backoffMs: settings.backoffMs,
       timeoutMs: settings.timeoutMs ?? PLUGIN_JOB_TIMEOUT_MS,
       handle: async (ctx, data, try_) => {
-        // While it is off, a job waits its tries out: switched on again in time, it runs.
-        if (!isPluginOn(plugin.name)) throw new Error('The plugin is off')
+        // Switched off after the job was sent: it goes back to wait, its try not counted, and the relay sends no more
+        // of its jobs until the plugin is on again (decision 0051 point 5).
+        if (!isPluginOn(plugin.name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${plugin.name} plugin is off`)
         await job.run(asPlugin(ctx, plugin.name), data, try_)
       },
       giveUp: async (ctx, data, error) => {

@@ -21,8 +21,9 @@ docs; the decision is 0003 point 3.
   content epoch (`cache:content-epoch`, kept by every value) on before its next cache call and every 5 seconds (a
   follower in `apps/api/src/bootstrap/follow.ts`), so every value misses once Redis answers again. A container that
   stops while it owes one leaves it to the values' expiry.
-- Who clears the content tags, after the change committed: entries' `announce` (`features/entries/server/announce.ts`:
-  `collection:<slug>` and `entry:<slug>:<id>` on every entry event: saved, published, unpublished, trashed, restored),
+- Who clears the content tags, after the change committed: entries, as an immediate subscriber of their events
+  (`features/entries/server/events.ts`, decision 0051: `collection:<slug>` and `entry:<slug>:<id>` on every entry event:
+  saved, published, unpublished, trashed, restored),
   media (`media.ts`, `trash.ts`: `media` on upload, update, replace, crop, trash and restore) and the site settings
   (`settings.ts`: `site` on a change).
 - The plugin SDK's server entry exports `pluginCache` and the types `PluginCache`, `CacheOptions`, `CacheTag` and

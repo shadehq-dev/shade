@@ -2,8 +2,8 @@ import { teamMemberIdOf } from '../../../kernel/actor.ts'
 import { and, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../kernel/actions.ts'
-import type { ServiceContext } from '../../../kernel/context.ts'
-import { onCoreEvent } from '../../../kernel/events.ts'
+import { inTransaction, type ServiceContext } from '../../../kernel/context.ts'
+import { subscribe } from '../../events/server/index.ts'
 import { conflict, notFound, parseInput, validation } from '../../../kernel/errors.ts'
 import { normalizeUuid } from '../../../kernel/service-helpers.ts'
 import { assertCan, can, assertSignedIn } from '../../../kernel/permissions.ts'
@@ -173,7 +173,7 @@ export async function approveReview(ctx: ServiceContext, id: string, input: z.in
   // The slow checks (the website's accessibility check) before the transaction, as a release's.
   const prechecked = await precheckPublish(ctx, row.collection, row.entryId, publishing)
   let flush = async () => {}
-  const updated = await ctx.db.transaction(async (tx) => {
+  const updated = await inTransaction(ctx, async ({ db: tx }) => {
     // Approved and published together, or neither: the request stays pending until this commits, and one withdrawn or
     // decided meanwhile is refused here (state machines audit, S1).
     const [changed] = await tx.update(reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: teamMemberIdOf(ctx), decidedAt: new Date() })
@@ -227,7 +227,8 @@ export async function withdrawReview(ctx: ServiceContext, id: string): Promise<R
 }
 
 // A deleted page or entry has nothing left to review: its pending requests are withdrawn, so no queue keeps them.
-onCoreEvent('entry.deleted', 'publishing.reviews', async (ctx, { collection, id }) => {
+// Durable (decision 0051): delivered on the worker after the commit.
+subscribe('entries.entry.deleted', 'publishing.reviews', async (ctx, event) => {
   await ctx.db.update(reviewRequests).set({ status: 'withdrawn', decidedAt: new Date() })
-    .where(and(eq(reviewRequests.collection, collection), eq(reviewRequests.entryId, id), eq(reviewRequests.status, 'pending')))
+    .where(and(eq(reviewRequests.collection, (event.data as { collection: string }).collection), eq(reviewRequests.entryId, event.subject.id), eq(reviewRequests.status, 'pending')))
 })

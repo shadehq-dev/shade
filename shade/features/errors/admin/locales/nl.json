@@ -110,6 +110,24 @@
     "errors": {
       "notFound": "Fout niet gevonden",
       "noSuchPart": "Een geïnstalleerde plugin heeft zo'n onderdeel niet"
+    },
+    "deliveries": {
+      "title": "Mislukte bezorgingen",
+      "intro": "Wijzigingen waarover SHADE zijn eigen onderdelen vertelde en die na al hun pogingen niet aankwamen: de gebeurtenis, wie hem niet kreeg, hoe vaak het werd geprobeerd en de laatste fout. Opnieuw versturen probeert het nog een keer.",
+      "empty": "Geen mislukte bezorgingen",
+      "columns": {
+        "event": "Gebeurtenis",
+        "subscriber": "Abonnee",
+        "tries": "Pogingen",
+        "error": "Laatste fout",
+        "failedAt": "Opgegeven"
+      },
+      "tries": "{count} poging | {count} pogingen",
+      "eventGone": "Gebeurtenis niet meer bewaard",
+      "resend": "Opnieuw versturen",
+      "resendOne": "{event} opnieuw versturen naar {subscriber}",
+      "resent": "Opnieuw verstuurd",
+      "resendFailed": "Kon het niet opnieuw versturen"
     }
   }
 }

@@ -5,5 +5,8 @@
 import './kept-data.ts'
 
 export { defineEvent, eventCatalog, eventDeclaration, eventInView, type EventDataSchema, type EventDeclaration, type EventViewBuilder } from './catalog.ts'
-export { EVENT_CHAIN_MAX, EVENT_DATA_MAX_BYTES, emit, emitEvent, principalOf, runInEvent } from './emit.ts'
-export type { EventPrincipal, EventSubject, EventView, ShadeEvent } from '../shared/events.ts'
+export { EVENT_CHAIN_MAX, runInEvent } from './chain.ts'
+export { EVENT_DATA_MAX_BYTES, emit, emitEvent, principalOf } from './emit.ts'
+export { DELIVERY_BACKOFF_MS, DELIVERY_RETRIES, deliveryQueue, readEvent, subscribe, subscribersOf, unsubscribe, type DurableHandler, type ImmediateHandler, type Subscription } from './subscriptions.ts'
+export { listFailedEventDeliveries, resendFailedEventDelivery } from './deliveries.ts'
+export type { EventPrincipal, EventSubject, EventView, FailedEventDelivery, ShadeEvent } from '../shared/events.ts'

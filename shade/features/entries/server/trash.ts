@@ -1,5 +1,5 @@
 import { and, count, desc, eq, getTableName, inArray, lt } from 'drizzle-orm'
-import { withDb, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, notFound, validation } from '../../../kernel/errors.ts'
 import { entryLimitOf } from '../../../kernel/permissions.ts'
@@ -8,7 +8,7 @@ import { registerPluginOwnedData } from '../../../kernel/plugins/owned-data.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { getCollection } from '../shared/index.ts'
 import type { Entry } from '../shared/entries.ts'
-import { announce, rebuildReason, userIdOf } from './announce.ts'
+import { rebuildReason, userIdOf } from './announce.ts'
 import { can, idColumn, keyOf, lockAnyRow, lockRow, readEntry, toEntry, type Key } from './entry-rows.ts'
 import { emitEntryEvent } from './events.ts'
 import { loadData } from './mapping.ts'
@@ -52,8 +52,7 @@ export async function trash(ctx: ServiceContext, model: Model, id: string, hooks
 
   let wasLive = false
   let title = ''
-  let last: Record<string, unknown> = {}
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async ({ db: tx }) => {
     const row = await lockRow(tx, model, key)
     if (!row) throw notFoundIn(model)
     await assertWithinLimit(ctx, tx, model, key, row.createdBy as string | null, 'delete')
@@ -62,7 +61,6 @@ export async function trash(ctx: ServiceContext, model: Model, id: string, hooks
       throw conflict({ key: 'entries.errors.stillUsed', params: { item: model.config.labels.singular.toLowerCase(), referrers: referrers.join(', ') } }, `This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
     }
     const [data] = await loadData(tx, model.main, model.fields, [row])
-    last = data!
     title = titleOf(model, data!)
     wasLive = model.drafts ? !!row.publishedVersionId : true
     if (model.drafts && row.publishedVersionId) {
@@ -83,7 +81,6 @@ export async function trash(ctx: ServiceContext, model: Model, id: string, hooks
     await emitEntryEvent(withDb(ctx, tx), 'deleted', model, deleted, deleted.meta.latestVersionId)
   })
   if (wasLive && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'delete', title), ctx.actor?.id)
-  await announce(ctx, 'entry.deleted', { collection: slug, id: String(key), data: last })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
 }
 
@@ -105,7 +102,7 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
   const model = resolveModel(slug)
   can(ctx, model, 'delete')
   const key = keyOf(model, id)
-  const entry = await ctx.db.transaction(async (tx) => {
+  const entry = await inTransaction(ctx, async ({ db: tx }) => {
     const trashed = await lockTrashRow(tx, model, key)
     const row = await lockAnyRow(tx, model, key)
     if (!row) throw notFoundIn(model)
@@ -126,7 +123,6 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
     await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId)
     return restored
   })
-  await announce(ctx, 'entry.saved', { collection: slug, entry })
   await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
   if (!model.drafts && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'restore', titleOf(model, entry.data)), ctx.actor?.id)
   return entry

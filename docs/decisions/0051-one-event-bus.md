@@ -1,9 +1,10 @@
 # 0051 — One event bus: events written in the transaction, two kinds of delivery, everything else an adapter
 
 **Status: Accepted** (15 November 2026). Being built, batch P2b (shade-workspace: plans/core-boundary-batches-2026-11-15.md),
-in four parts: points 1 to 3 and the size and chain limits of point 8 are built (part 1, 16 November 2026: the event,
-the catalog, `emitEvent` in the transaction, the entries' events); delivery (point 4), subscriptions (point 5), the
-adapters (point 6) and the caps of point 8 are to be built. Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
+in four parts: points 1 to 4 and 8 are built, and point 5 for core's features (part 1, 16 November 2026: the event,
+the catalog, `emitEvent` in the transaction, the entries' events; part 2, 16 November 2026: durable and immediate
+delivery, core's listeners on the bus, waiting while a plugin is off, the emit caps); plugin subscriptions (point 5,
+part 3) and the adapters (point 6, part 4) are to be built. Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
 [0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it
@@ -63,7 +64,14 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
      team presence, realtime "ask again". An immediate subscription names its repair, or it is refused.
 
    No subscription runs inside the transaction; checks that must block a change stay save, publish and field checks.
-5. **Subscriptions.** Core features subscribe in code (`subscribe(name, key, handler, { delivery, feature })`).
+   As built: a durable delivery is a job of the subscriber's queue (`events:<key>`), written with the event and keyed
+   by its id, its outbox row the delivery record (`queue_outbox.event_id`, kept after it ends); admins list the ones
+   that gave up and send one again from the error log's API (`errors.read`, `errors.manage`). It gets the `full` view,
+   as the system. An immediate subscriber gets the event as stored, without a database (the transaction is over), so a
+   change emits from a transaction SHADE runs (`inTransaction`); an event's retention waits for its deliveries.
+5. **Subscriptions.** Core features subscribe in code (`subscribe(name, key, handler, { delivery, feature, repair })`):
+   search, path moves and review withdrawal durably, cache tag clearing and team presence immediately; the kernel's
+   core events (`onCoreEvent`) are gone.
    Plugins subscribe in the manifest part `on`, with the capability `subscribe` (its consent lines are the events it
    hears; `events` until 16 November 2026), which takes core events too: the nine hooks become subscriptions to
    catalog events (`onEntrySave` to `entries.entry.saved` and so on), with today's hook names kept as aliases until
@@ -117,11 +125,11 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | An event leaks personal data to a webhook or the sandbox | Views per audience; `external` only with a declared shape and consent; `ids` for untrusted | `emit.test.ts`: "offers each audience its view: full as declared, ids without data, external in its public shape"; entries' `events.test.ts`: the external view without the fields' data (the consent per address: to be built) |
-| A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | (to be built) a crash test between commit and delivery |
-| A subscriber runs twice | Every subscriber is idempotent on the event `id`; the delivery record claims it | (to be built) a duplicate-delivery test |
+| A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | `delivery.test.ts`: "delivers after a crash between the commit and the delivery: the job waits in the outbox, and runs once" |
+| A subscriber runs twice | Every subscriber is idempotent on the event `id`; the delivery record claims it | `delivery.test.ts`: the same test, the job given again runs no second time |
 | Events loop between plugins | `causedBy` depth limit of 8 | `emit.test.ts`: "refuses the ninth event of a chain, each emitted while handling the one before (a loop)" |
 | A durable hook acts with rights the caller lost | Durable plugin subscriptions run as the plugin, under its grants | (to be built) a test with a demoted caller |
-| A plugin floods the queue | Emit and subscription caps, counted toward the queued-jobs limit | (to be built) a limit test |
+| A plugin floods the queue | Emit and subscription caps, counted toward the queued-jobs limit | `emit.test.ts`: "counts its deliveries toward the instance's queued-jobs limit" (the subscription caps come with plugin subscriptions, part 3) |
 
 ## Consequences
 - Core events and hooks survive a crash; the search index job and path moves no longer depend on the request finishing.
@@ -150,3 +158,8 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   version, language, status, title and address, never their fields, with `entries.entry.saved` (drafts) only for an
   address that asks for drafts; every job of a switched-off plugin waits (point 5, part 2); untrusted plugins'
   `onPublish` and `onUnpublish` keep firing as aliases until 0.1.0 (part 4).
+- 16 November 2026: part 2 of P2b built: `subscribe` with durable delivery (a job per subscriber written with the event,
+  its outbox row the delivery record, resent by admins) and immediate delivery (after the commit, naming its repair);
+  search, path moves, review withdrawal, cache tag clearing and team presence moved onto the bus and the kernel's core
+  events removed; every job of a switched-off plugin waits (Dimitri, 16 November 2026); a plugin's deliveries count
+  toward the queued-jobs limit.
