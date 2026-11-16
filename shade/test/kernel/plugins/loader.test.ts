@@ -302,7 +302,7 @@ describe('publish checks and uploaded plugins (architecture review, bug 3)', () 
       { schedules: [{ name: 'tidy', intervalMs: 60_000, run: async () => {} }] },
       { schedules: [{ name: 'nightly', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam', run: async () => {} }] }
     ] as Partial<ShadePlugin>[]) {
-      expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may only have/)
+      expect(() => setUntrustedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may not have|needs the \w+ capability, which needs a trusted plugin/)
     }
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { email: {} }, hooks: {} })])).not.toThrow()
     // Its capabilities too (decision 0008): one only trusted plugins may have is refused, whatever the sandbox package said.
@@ -406,7 +406,7 @@ describe('loadPlugins', () => {
   it('loads a plugin\'s own health check, trusted or untrusted, and refuses one that is not a function (decision 0010 point 23)', () => {
     const health = async () => ({ ok: true })
     expect(() => validatePlugin(testPlugin('health-test', { health }))).not.toThrow()
-    expect(() => validatePlugin(testPlugin('health-test', { health }), 'untrusted')).not.toThrow()
+    expect(() => validatePlugin(testPlugin('health-test', { health, permissions: undefined }), 'untrusted')).not.toThrow()
     expect(() => validatePlugin(testPlugin('health-test', { health: { ok: true } as never }))).toThrow('health must be a function (ctx, signal) => Promise<{ ok, note? }>')
   })
 
@@ -431,8 +431,8 @@ describe('loadPlugins', () => {
     const processes = [{ name: 'presence', run }]
     const process = { processes: { presence: { mode: 'singleton' as const } } }
     // Not a part an untrusted plugin may have, whatever it declares.
-    expect(() => setUntrustedPlugins([uploaded({ processes })])).toThrow(/may only have/)
-    expect(() => setUntrustedPlugins([uploaded({ processes, capabilities: { process } })])).toThrow(/may only have/)
+    expect(() => setUntrustedPlugins([uploaded({ processes })])).toThrow('processes needs the process capability, which needs a trusted plugin')
+    expect(() => setUntrustedPlugins([uploaded({ processes, capabilities: { process } })])).toThrow('processes needs the process capability, which needs a trusted plugin')
     // The capability: refused when required, whatever the sandbox package said.
     expect(() => setUntrustedPlugins([uploaded({ capabilities: { process } })])).toThrow(/requires the process capability, which needs a trusted plugin/)
     // And the loader's own check, for a plugin it is told is untrusted.
@@ -474,7 +474,7 @@ describe('loadPlugins', () => {
     const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
     const route = { method: 'GET' as const, path: '/mine', auth: 'user' as const, handler: async () => null }
     const upload = { name: 'upload-visitor', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] } }
-    expect(() => setUntrustedPlugins([upload as never])).toThrow(/may only have public and session routes/)
+    expect(() => setUntrustedPlugins([upload as never])).toThrow('server: user and token routes need a trusted plugin: GET /mine (user)')
     expect(matchPluginRoute(loaded.routes, 'GET', 'upload-visitor', '/mine')).toBeNull()
   })
 
@@ -808,13 +808,13 @@ describe('a plugin acting as itself, with what it declares in uses (decision 000
 
   it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
     const sandboxed = testPlugin('boxed', { permissions: undefined, uses: ['media.read'] as never[], server: { routes: [] } })
-    expect(() => setUntrustedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks and email')
+    expect(() => setUntrustedPlugins([sandboxed])).toThrow('an untrusted plugin may not have uses')
   })
 
   it('leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0010)', () => {
     const onSubmission = async () => {}
     const boxed = testPlugin('boxed', { permissions: undefined, forms: { onSubmission }, server: { routes: [] } } as never)
-    expect(() => setUntrustedPlugins([boxed])).toThrow('may only have settings, routes, hooks and email')
+    expect(() => setUntrustedPlugins([boxed])).toThrow('forms needs the forms capability, which needs a trusted plugin')
     expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission: 'yes' } } as never))).toThrow('forms needs an onSubmission function')
     expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission } } as never))).not.toThrow()
   })
@@ -964,7 +964,7 @@ describe('plugins that build on other plugins, and the collections they share (d
   })
 
   it('leaves requires and shares to plugins with full access: an uploaded plugin may not declare them', () => {
-    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks and email')
-    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks and email')
+    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('an untrusted plugin may not have requires')
+    expect(() => setUntrustedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('an untrusted plugin may not have shares')
   })
 })

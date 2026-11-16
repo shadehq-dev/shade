@@ -48,7 +48,7 @@ registerManifestPart({
 registerCapability<Record<string, never>>({
   name: 'forms',
   feature: 'forms',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'forms'),
   canBeOptional: false,

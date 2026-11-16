@@ -212,7 +212,7 @@ registerManifestPart({
 registerCapability<Record<string, never>>({
   name: 'users',
   settings: 'user-accounts',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'users'),
   canBeOptional: true,

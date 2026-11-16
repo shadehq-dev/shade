@@ -31,5 +31,5 @@ registerManifestPart({
   validate: (plugin, problems) => {
     if (plugin.export !== undefined && typeof plugin.export !== 'function') problems.push('export must be a function (ctx, write)')
   }
-  // No `untrusted`: an untrusted plugin with this part is refused; its export is SHADE's default (decision 0003 point 11.4).
+  // An untrusted plugin with this part is refused (it needs no capability an untrusted plugin may have); its export is SHADE's default (decision 0003 point 11.4).
 })

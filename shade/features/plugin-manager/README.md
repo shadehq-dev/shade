@@ -357,7 +357,7 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   by the declaration of the version that runs (not an update waiting for a restart; only the stored package's
   `capabilities` are read, never the whole file), and readme-cards installs untrusted with
   its process capability skipped. `shade/test/kernel/plugins/capabilities.test.ts`: trust, optional and skipped, the
-  matrix of need, trust and allowed for, what an update asks again, the data declarations, and the manifest's
+  matrix of need and trust, each capability's `untrusted` (false, true, only or limits) and the parts it allows an untrusted plugin (`untrustedPartProblems`), what an update asks again, the data declarations, and the manifest's
   `services` refused. `shade/test/features/plugin-manager/shared/packages.test.ts`: the format and its paths. Without a database:
   what the admin is told of a loaded package (pages with module URLs, sidebar, actions, texts, stylesheet), only its
   compiled files of the running version served, its site and shared sources for the build.
@@ -499,10 +499,12 @@ developer docs.
   - the bridge: `sandboxCall` (first: installed, else NOT_FOUND, and on in Postgres, else FORBIDDEN counted as
     `plugin.off`, so a plugin switched off is unreachable before its sandbox stops it; `kv.get|set|delete|list|increment` through `pluginKv` as the plugin itself, its refusals counted for the plugin; `settings.get`, `content.*`, `email.admins`, `live.send`, `notify.admins`, `notify.cancel`; each call starts with a capability check, `needCapability` or kv's own: the capability declared, allowed and, when optional, switched on, else FORBIDDEN, counted for the plugin; content read as the `ai` role) and `allowedHostsOf` (the `network` capability's hosts while it is active and the plugin is on).
 - **Catalog**: `setUntrustedPlugins` in `shade/kernel/plugins/loader.ts` adds untrusted plugins to the catalog, the
-  route table and the hooks at runtime (`isUntrustedPlugin` tells them apart). An untrusted plugin may only have
-  `UNTRUSTED_CORE_PARTS` and the feature parts with an `untrusted` handler (settings, routes, hooks, email and admin
-  pages): an allowlist, so a part added to plugins later stays closed to untrusted ones until it
-  is allowed there. `installedPlugins()` returns trusted and untrusted plugins together, so the
+  route table and the hooks at runtime (`isUntrustedPlugin` tells them apart). What an untrusted plugin may have is
+  `validatePlugin`'s for an untrusted plugin: its parts by their capabilities (`untrustedPartProblems` in
+  `kernel/plugins/capabilities/judge.ts`, decision 0007 point 7): the open parts (`UNTRUSTED_OPEN_PARTS`: who it is,
+  its declaration, sandbox, settings, hooks, health and contributions), and a part whose every capability allows
+  untrusted plugins within its limits (each definition's `untrusted`); any other part, and one giving no lines
+  (only `server` may), is refused, so a part added later stays closed until its capabilities allow it. `installedPlugins()` returns trusted and untrusted plugins together, so the
   switch, settings and the Plugins screen treat them alike. `uninstallPlugin` refuses them, because removing is
   their path.
 - **Sandbox** (`apps/api/src/sandbox/`):

@@ -8,7 +8,7 @@ type NotifyParams = z.infer<typeof NotifyParamsSchema>
 registerCapability<NotifyParams>({
   name: 'notify',
   feature: 'notify',
-  allowedFor: 'both',
+  untrusted: true,
   params: NotifyParamsSchema,
   lines: linesWith('notify', params => params.channels),
   canBeOptional: true,

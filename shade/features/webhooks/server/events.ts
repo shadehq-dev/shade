@@ -94,7 +94,7 @@ export async function queueEvent(tx: DbOrTx, sender: string, event: string, data
 registerCapability<Record<string, never>>({
   name: 'events',
   feature: 'webhooks',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: z.strictObject({}),
   lines: linesWith('events'),
   canBeOptional: true,
@@ -103,8 +103,8 @@ registerCapability<Record<string, never>>({
 
 registerManifestPart({
   key: 'on',
-  // Each key a full event name of another plugin, each value a function, with the events capability. No `untrusted`:
-  // an untrusted plugin that listens is refused (decision 0010 point 27: trusted plugins first).
+  // Each key a full event name of another plugin, each value a function, with the events capability, trusted
+  // plugins' only: an untrusted plugin that listens is refused (decision 0010 point 27: trusted plugins first).
   validate: (plugin: ShadePlugin, problems: string[]) => {
     const on = (plugin as { on?: unknown }).on
     if (on === undefined) return

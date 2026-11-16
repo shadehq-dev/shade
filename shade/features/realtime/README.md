@@ -40,7 +40,7 @@ its rules: [Realtime](https://docs.shadehq.dev/developers/realtime) in the devel
   `SocketRequest`), `SOCKET_LIMITS` and `SOCKET_CLOSE` (the close codes), `realtimeProblems` and `socketLines` (the load check of the
   part `realtime: { sockets }` and the consent's lines), `socketsOf`, `matchSocket`, `socketEnvelope` and `sendRealtimeMessage` (a message to a topic's connections in every
   container, on the channel `socket:<plugin>:<topic>`, whose messages carry `data`; in a transaction once it commits). `manifest.ts` registers the part
-  `realtime` (no `untrusted`: refused for untrusted plugins) beside the capability. No Node import.
+  `realtime` beside the capability, whose `untrusted` limits refuse sockets to untrusted plugins (updates are theirs too). No Node import.
 - `apps/api/src/http/controllers/sockets.ts`: `socketUpgrade`, the checks before a connection opens, answered inside the
   API's own app: 204 and an admission, or the refusal's ordinary answer.
 - `apps/api/src/http/sockets.ts`: the only place that imports `ws` (`noServer`, no compression, 64 KB frames):

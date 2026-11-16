@@ -6,7 +6,7 @@ import { derivedLinesOf, registerCapability } from '../../../kernel/plugins/capa
 registerCapability<Record<string, never>>({
   name: 'calendars',
   feature: 'calendars',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'calendars'),
   canBeOptional: true,

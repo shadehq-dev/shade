@@ -32,7 +32,7 @@ describe('the manifest part contractAfter (decision 0049 point 9.2)', () => {
   })
 
   it('is refused on an untrusted plugin, which has no data migrations to wait for', () => {
-    expect(() => setUntrustedPlugins([contracting({ prices: 1 }, { name: 'sandboxed-shop', sandbox: true })])).toThrow('may only have settings, routes, hooks and email')
+    expect(() => setUntrustedPlugins([contracting({ prices: 1 }, { name: 'sandboxed-shop', sandbox: true })])).toThrow('an untrusted plugin may not have contractAfter')
   })
 })
 

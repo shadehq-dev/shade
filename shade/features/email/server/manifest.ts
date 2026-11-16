@@ -12,7 +12,7 @@ registerCapability<Record<string, never>>({
   name: 'email',
   settings: 'email',
   sandboxName: 'email:send',
-  allowedFor: 'both',
+  untrusted: true,
   params: z.strictObject({}),
   lines: () => [],
   canBeOptional: true,

@@ -42,7 +42,7 @@ registerCapability<Record<string, never>>({
   name: 'payments',
   feature: 'payments',
   settings: 'payments',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'payments'),
   canBeOptional: true,

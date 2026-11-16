@@ -1,12 +1,16 @@
 import * as z from 'zod'
 import type { ShadePlugin } from '../define.ts'
-import type { PluginTrustLevel } from '../trust.ts'
 
 /** Whether a plugin needs a capability to work (`required`, the default) or works without it (`optional`). */
 export type CapabilityNeed = 'required' | 'optional'
 
-/** Which plugins SHADE lets have a capability (decision 0008 point 1). */
-export type CapabilityAllowedFor = 'untrusted' | 'trusted' | 'both'
+/**
+ * What an untrusted plugin (decision 0007) may have of a capability, the one place its trust is decided (decision 0008
+ * point 1, batch B4a of decision 0049): `false`, nothing (trusted plugins only); `true`, all of it; `'only'`, all of it,
+ * and a trusted plugin nothing (a sandbox package's admin pages); or a function giving what in its parameters and lines
+ * an untrusted plugin may not have (empty: it may), such as a user route or a wildcard host.
+ */
+export type CapabilityUntrusted<P = unknown> = boolean | 'only' | ((params: P, lines: readonly string[]) => string[])
 
 /** What a data-storing capability keeps (decision 0018: EU retention, privacy export and erase). */
 export interface CapabilityData {
@@ -185,13 +189,12 @@ export interface CapabilityEnvironment {
 /** How SHADE knows a capability. Each feature registers its own (from its feature part, its `manifest.ts`). */
 export interface CapabilityDefinition<P = unknown> {
   name: CapabilityName
-  allowedFor: CapabilityAllowedFor
+  /** What an untrusted plugin may have of it (`CapabilityUntrusted`). */
+  untrusted: CapabilityUntrusted<P>
   /** Parameters, strict (unknown keys refused). */
   params: z.ZodType<P>
   /** Lines it shows, from params and from the manifest parts it covers (routes, schedules, feature parts). */
   lines: (plugin: ShadePlugin, params: P) => string[]
-  /** Problems with params for this trust (http: user and token routes need trusted; content: untrusted reads only). */
-  trustProblems?: (params: P, lines: readonly string[], trust: PluginTrustLevel) => string[]
   /** Whether it may be optional at all: derived kinds whose code always runs (personalData) may not; content may only while it serves nothing (lines). */
   canBeOptional: boolean | ((lines: readonly string[]) => boolean)
   /** Built in this SHADE? If not: required → refused "this SHADE does not offer X yet", optional → skipped 'unavailable'. */

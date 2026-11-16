@@ -45,7 +45,7 @@ export const PluginCapabilitiesShape = z.preprocess(withCapabilityAliases, z.par
 const ShortName = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').max(40)
 /** A setting of the plugin's own, by its name. */
 const SettingName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/, 'Use the setting\'s name')
-/** A public host name, or `*.example.com` for its subdomains (trusted plugins only: `trustProblems`). */
+/** A public host name, or `*.example.com` for its subdomains (trusted plugins only: the network capability's `untrusted` limits). */
 const HostPattern = z.string().max(253).regex(/^(?:\*\.)?(?!-)[a-z0-9-]{1,63}(?:\.(?!-)[a-z0-9-]{1,63})+$/, 'Use a host name such as api.example.com')
   .refine(host => !/\.\d+$/.test(host) && !/\.(?:local|localhost|internal|lan|home\.arpa)$/.test(host), 'Use a public host name such as api.example.com, not an IP address or a local name')
 

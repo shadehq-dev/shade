@@ -35,11 +35,6 @@ export interface ManifestPart {
   /** Runs once every plugin registered (the content model is registered as a whole). */
   finish?: (plugins: readonly ShadePlugin[]) => void
   /**
-   * Untrusted plugins (decision 0007) may have this part: called with all of them whenever they change. Without it,
-   * an untrusted plugin with this part is refused.
-   */
-  untrusted?: (plugins: readonly ShadePlugin[]) => void
-  /**
    * The lines its part needs of each capability (decision 0008), which the install consent lists: personal data, user
    * roles and tables referring to users, read models, rebuilds, form submissions, payments, admin places. Read when a
    * package is built and again when it is loaded (`derivedCapabilities`), so the declaration grows with the feature

@@ -69,7 +69,7 @@ registerManifestPart({
 // finds, exports and erases what the sources keep whether or not the plugin is on.
 registerCapability<Record<string, never>>({
   name: 'personalData',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: z.strictObject({}),
   lines: plugin => derivedLinesOf(plugin, 'personalData'),
   canBeOptional: false,

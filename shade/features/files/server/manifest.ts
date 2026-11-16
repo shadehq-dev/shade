@@ -7,7 +7,7 @@ type FilesParams = z.infer<typeof FilesParamsSchema>
 registerCapability<FilesParams>({
   name: 'files',
   feature: 'files',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: FilesParamsSchema,
   lines: linesWith('files'),
   words: params => [`at most ${Math.max(1, Math.round(params.maxBytes / (1024 * 1024)))} MB`],

@@ -44,7 +44,7 @@ describe('the feature switch', () => {
   })
 
   it('refuses a plugin’s call into the capability of a feature that is off, with NOT_FOUND', async () => {
-    registerCapability({ name: 'realtime', feature: 'realtime', allowedFor: 'both', params: z.strictObject({}), lines: () => [], canBeOptional: true, available: () => true })
+    registerCapability({ name: 'realtime', feature: 'realtime', untrusted: true, params: z.strictObject({}), lines: () => [], canBeOptional: true, available: () => true })
     const ctx = { actor: { id: 'p', role: 'plugin', name: 'shop' } } as unknown as ServiceContext
     setFeatureSwitch(['realtime'])
     await expect(requireCapability(ctx, 'realtime')).rejects.toMatchObject({ code: 'NOT_FOUND' })

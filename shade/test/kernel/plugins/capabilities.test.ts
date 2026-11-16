@@ -1,7 +1,7 @@
 // Every feature's manifest part, and with them the capabilities' definitions (decision 0008).
 import '../../../exports/manifest-parts.ts'
 import { afterAll, describe, expect, it } from 'vitest'
-import { asksForMore, capabilityWords, capabilityDeclarationProblems, capabilityDefinition, dataProblems, derivedCapabilities, registerCapability, resolveCapabilities, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
+import { asksForMore, capabilityWords, capabilityDeclarationProblems, capabilityDefinition, dataProblems, derivedCapabilities, registerCapability, resolveCapabilities, untrustedPartProblems, UNTRUSTED_OPEN_PARTS, validateCapabilities, type CapabilityDefinition, type CapabilityName, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../kernel/plugins/loader.ts'
 
@@ -164,6 +164,35 @@ describe('validateCapabilities: trust, optional and skipped (decision 0008)', ()
     expect(validateCapabilities({ process: required(presence, ['presence']) }, 'trusted')).toEqual({ refused: [], skipped: [], active: ['process'] })
     // A container next to SHADE is a client program the plugin names (`programs`), not a capability of its own.
     expect(validateCapabilities({ sideContainer: required() } as ResolvedCapabilities, 'trusted', {}, 'readme-cards').refused).toEqual(['readme-cards asks for "sideContainer", a capability this SHADE does not know'])
+  })
+})
+
+describe('trust as one property of a capability (decision 0008 point 1, batch B4a of decision 0049)', () => {
+  it('gives every capability one untrusted property: false, true, only, or the limits of what an untrusted plugin may have', () => {
+    const kinds = Object.fromEntries((['http', 'schedule', 'kv', 'network', 'content', 'realtime', 'notify', 'adminPages', 'users'] as const)
+      .map(name => [name, typeof capabilityDefinition(name)?.untrusted === 'function' ? 'limits' : capabilityDefinition(name)?.untrusted]))
+    expect(kinds).toEqual({ http: 'limits', schedule: false, kv: 'limits', network: 'limits', content: 'limits', realtime: 'limits', notify: true, adminPages: 'only', users: false })
+    // The limits apply to untrusted plugins only: a trusted plugin's user route and socket are its own.
+    expect(validateCapabilities({ http: required({}, ['GET /mine (user)']), realtime: required({}, ['socket /rooms/:room (public)']) }, 'trusted').refused).toEqual([])
+    expect(validateCapabilities({ realtime: required({}, ['GET /board', 'socket /rooms/:room (public)']) }, 'untrusted', {}, 'readme-cards').refused)
+      .toEqual(['readme-cards: sockets need a trusted plugin: socket /rooms/:room (public)'])
+    expect(validateCapabilities({ realtime: required({}, ['GET /board']) }, 'untrusted').refused).toEqual([])
+  })
+
+  it('lets an untrusted plugin have a part when its capabilities allow it, the open parts always, and nothing else', () => {
+    const route = { method: 'GET' as const, path: '/card.svg', auth: 'public' as const, handler: async () => '' }
+    const untrusted = (extra: Partial<ShadePlugin>) => untrustedPartProblems(plugin(extra), Object.keys(extra))
+    expect(UNTRUSTED_OPEN_PARTS).toEqual(expect.arrayContaining(['settings', 'health', 'hooks', 'contributes']))
+    expect(untrusted({ server: { routes: [route] } })).toEqual([])
+    // A plugin without routes keeps an empty server; an empty list elsewhere is refused, deny by default.
+    expect(untrusted({ server: { routes: [] } })).toEqual([])
+    expect(untrusted({ shares: { collections: [] } })).toEqual(['an untrusted plugin may not have shares: it needs no capability an untrusted plugin may have'])
+    expect(untrusted({ server: { routes: [{ ...route, path: '/mine', auth: 'user' }] } })).toEqual([
+      'server: user and token routes need a trusted plugin: GET /mine (user)',
+      'server needs the users capability, which needs a trusted plugin'
+    ])
+    expect(untrusted({ schedules: [{ name: 'tidy', intervalMs: 60_000, run: async () => {} }] })).toEqual(['schedules needs the schedule capability, which needs a trusted plugin'])
+    expect(untrusted({ db: { tables: {} } } as never)).toEqual(['an untrusted plugin may not have db: it needs no capability an untrusted plugin may have'])
   })
 })
 

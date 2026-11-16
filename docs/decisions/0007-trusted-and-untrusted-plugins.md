@@ -209,6 +209,13 @@ What changed against the old records:
      ([0008](0008-one-capabilities-declaration.md) point 11). A later decision may open another of these as a
      capability of its own (old 0034's "later" list named writing content and jobs); never what a trusted plugin can do.
      Its page hooks hear only public content, by id, for entries of collections with an address.
+   - **Decided by its capabilities** (16 November 2026, batch B4a of [0049](0049-what-belongs-in-core.md) point 7):
+     what an untrusted plugin may have is one property of each capability
+     ([0008](0008-one-capabilities-declaration.md) point 1), not a second path through the manifest. Its parts are
+     allowed when each capability they need (the lines they give) is one an untrusted plugin may have, within its
+     limits, so a user route, a socket or a read model is refused by its capability. Parts that need no capability
+     stay open (who it is, its declaration, settings, hooks, health check and contributions; Dimitri, 16 November
+     2026); any other part, and one that gives no lines, is refused, deny by default.
    - **Its routes**: public ones under `/api/v1/user/<name>/…`, each with a rate limit; session ones under
      `/api/plugins/<name>/…`, which get the team member's id and role.
    - **Limits**: 10 seconds per call into the plugin, 1 MB per bridge call, a rate limit per plugin on the bridge. Each
@@ -419,3 +426,5 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
   sweep's paths.
 - 14 November 2026: point 9 says plugins add no middleware, and that trusted plugins keep the freedom of the API's
   process; running them out of process too joins the rejected alternatives.
+- 16 November 2026: what an untrusted plugin may have is decided by its capabilities, the parts that need none kept
+  open (point 7; [0049](0049-what-belongs-in-core.md) point 7, batch B4a; Dimitri).

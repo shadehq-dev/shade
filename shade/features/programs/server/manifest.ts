@@ -7,7 +7,7 @@ import { ProgramsParamsSchema, type ProgramsParams } from '../shared/programs.ts
 // made.
 registerCapability<ProgramsParams>({
   name: 'programs',
-  allowedFor: 'trusted',
+  untrusted: false,
   params: ProgramsParamsSchema,
   lines: linesWith('programs', params => params.names),
   canBeOptional: true,

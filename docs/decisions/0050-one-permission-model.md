@@ -25,7 +25,7 @@ Who may do what is decided in 19 places today (read in the code on 15 November 2
   collection verbs. They overlap without one source.
 - **Outside actions:** user roles and abilities (`user_memberships`, `inScope`, `canGive`; 0011); the website
   plugin's editor roles and node locks (0022); capabilities with consent, optional switches and trust
-  (`plugin_capabilities`, `allowedFor`, `trustProblems`); hard-coded role checks (`assertSignedIn`, `assertInPerson`,
+  (`plugin_capabilities`, each capability's `untrusted`); hard-coded role checks (`assertSignedIn`, `assertInPerson`,
   AI special cases such as alt text only); the plugin and feature switches; the maintenance gate; origin and the
   session/token split.
 
