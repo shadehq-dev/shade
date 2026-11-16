@@ -23,8 +23,11 @@ next-env.d.ts
 starters/sveltekit/build
 
 # Misc
-# Claude Code's local files (launch configurations, permissions, worktrees)
-.claude/
+# Claude Code's local files (launch configurations, own permissions, worktrees); .claude's skills, agents, hooks and
+# settings.json are shared.
+.claude/settings.local.json
+.claude/launch.json
+.claude/worktrees/
 *.log
 .DS_Store
 coverage
