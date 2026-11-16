@@ -33,6 +33,13 @@ What [Consent banner](https://docs.shadehq.dev/guide/users-and-security/consent)
   `<ShadeConsentBanner>` and `<ShadeConsentSettingsLink>`); `packages/sveltekit/src/ConsentBanner.svelte` and
   `ConsentSettingsLink.svelte`. The site's layout (`site/src/layouts/Base.astro`) gates plugin heads and renders the
   banner and the footer's link.
+- Embeds (decision 0018 point 6, batch B3c): the `shade:embed` widget (`packages/tree/src/widgets.ts`, its markup
+  `embedMarkup` and `embedOrigin` in `packages/render/src/widgets.ts`, resolved in `resolve-widget.ts` against the
+  render's `consent` input, which `renderInputFor` fills from the site data) and `consentEmbedHtml` for pages written by
+  hand (`packages/client/src/consent/embed.ts`); the runtime makes the frame (`loadEmbed`, `activateEmbeds`,
+  `shadeConsent.grant` in `runtime.ts`). Tests: the render conformance fixture `consent embed` (every framework, and
+  `packages/client/test/consent/embed.test.ts` against it), and `site/e2e/site.spec.ts`, "an outside video waits
+  behind its notice …" (the website plugin's Vimeo embed: load this one, always allow).
 
 ## Tests
 

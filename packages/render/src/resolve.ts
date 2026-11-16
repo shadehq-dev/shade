@@ -47,6 +47,14 @@ export interface LibraryComponent extends Pick<ComponentDefinition, 'tree'>, Par
 
 export type { LinkResolver } from './attributes.ts'
 
+/** What an embed needs of a consent category: its key, label, hosts and the provider's privacy statement. */
+export interface EmbedConsentCategory {
+  key: string
+  label: string
+  hosts: readonly string[]
+  privacyUrl?: string | null
+}
+
 export interface RenderInput {
   /** The page's tree (or a layout part's), as stored. */
   tree: unknown
@@ -69,6 +77,11 @@ export interface RenderInput {
   entry?: Record<string, PlainValue> | null
   /** The site's public settings. */
   site?: Record<string, PlainValue>
+  /**
+   * The consent categories of the plugins that are on (the site data's `consent`, decision 0018 point 6): an embed
+   * (`shade:embed`) names one, and loads only from its hosts, behind its notice. Without them no embed renders.
+   */
+  consent?: readonly EmbedConsentCategory[]
   /**
    * The page itself, as bindings read it (`page.languages`, `PAGE_TYPE` of `@shadestack/tree`, editor plan C5c);
    * `page.language` is always `locale`.

@@ -1,5 +1,6 @@
 import type { ConsentBannerData } from './banner.ts'
 import { cookiesToExpire, expiringAssignments } from './cookies.ts'
+import { EMBED_FRAME_ATTRIBUTES, embedOrigin } from './embed.ts'
 import { CONSENT_STORAGE_KEY, makeChoice, readChoice, withdrawnKeys, type ConsentChoice } from './store.ts'
 
 /*
@@ -13,6 +14,10 @@ import { CONSENT_STORAGE_KEY, makeChoice, readChoice, withdrawnKeys, type Consen
  * - Taking consent back expires the withdrawn categories' declared first-party cookies and reloads the page, so nothing
  *   that was activated keeps running.
  * - Plugins' scripts ask `window.shadeConsent.has(key)` and hear the `shade:consent` event on `document`.
+ * - Embeds (`[data-shade-embed]`: the `shade:embed` widget, or `consentEmbedHtml`) get their frame once their category
+ *   is allowed: on load, when the visitor chooses, or when one appears later in the page. *Load this one* makes that
+ *   frame only, keeping nothing; *Always allow* grants the category (`shadeConsent.grant`). The address is checked
+ *   against the category's hosts again before the frame is made.
  * - The footer's settings link (`[data-shade-consent-settings]`) reopens the banner; the floating *Privacy settings*
  *   button shows only while the page has no such link, so the choice can always be changed.
  */
@@ -23,6 +28,8 @@ export interface ShadeConsent {
   has: (key: string) => boolean
   /** Opens the banner. */
   open: () => void
+  /** Allows a category as ticking it in the banner would (an embed's *Always allow*), kept in the visitor's choice. */
+  grant: (key: string) => void
 }
 
 declare global {
@@ -48,6 +55,27 @@ function activate(doc: Document, granted: readonly string[]): void {
     if (template.dataset.shadeConsentActive !== undefined || !granted.includes(template.dataset.shadeConsent ?? '')) continue
     template.dataset.shadeConsentActive = ''
     template.after(doc.importNode(template.content, true))
+  }
+}
+
+/** Makes an embed's frame in place of its notice, once: only from one of its category's hosts. */
+function loadEmbed(doc: Document, embed: HTMLElement, data: ConsentBannerData): void {
+  if (embed.dataset.shadeEmbedLoaded !== undefined) return
+  const category = data.categories.find(candidate => candidate.key === embed.dataset.shadeEmbed)
+  const src = embed.dataset.shadeEmbedSrc ?? ''
+  if (!category || !embedOrigin(src, category.hosts)) return
+  embed.dataset.shadeEmbedLoaded = ''
+  const frame = doc.createElement('iframe')
+  for (const [name, value] of Object.entries(EMBED_FRAME_ATTRIBUTES)) frame.setAttribute(name, value)
+  frame.title = embed.dataset.shadeEmbedTitle ?? ''
+  frame.src = src
+  embed.replaceChildren(frame)
+}
+
+/** Makes the frames of the embeds in `root` whose category is allowed. */
+function activateEmbeds(doc: Document, root: ParentNode, granted: readonly string[], data: ConsentBannerData): void {
+  for (const embed of root.querySelectorAll<HTMLElement>('[data-shade-embed]')) {
+    if (granted.includes(embed.dataset.shadeEmbed ?? '')) loadEmbed(doc, embed, data)
   }
 }
 
@@ -91,10 +119,16 @@ export function startConsent(doc: Document = document): void {
       return
     }
     activate(doc, choice.granted)
+    activateEmbeds(doc, doc, choice.granted, data)
     show(false)
     ;(links()[0] ?? reopen).focus()
   }
 
+  /** Allows one category more, keeping the rest of the choice. */
+  const grant = (key: string) => {
+    if (!data.categories.some(category => category.key === key)) return
+    decide([...(choice?.granted ?? []), key])
+  }
   banner.addEventListener('click', (event) => {
     const action = (event.target as HTMLElement).closest<HTMLElement>('[data-consent-action]')?.dataset.consentAction
     if (action === 'all') decide(data.categories.map(category => category.key))
@@ -103,13 +137,26 @@ export function startConsent(doc: Document = document): void {
   })
   reopen.addEventListener('click', () => show(true))
   doc.addEventListener('click', (event) => {
-    if ((event.target as HTMLElement).closest('[data-shade-consent-settings]')) show(true)
+    const target = event.target as HTMLElement
+    if (target.closest('[data-shade-consent-settings]')) show(true)
+    const embed = target.closest<HTMLElement>('[data-shade-embed]')
+    if (embed && target.closest('[data-shade-embed-load]')) loadEmbed(doc, embed, data)
+    if (embed && target.closest('[data-shade-embed-always]')) grant(embed.dataset.shadeEmbed ?? '')
   })
+  // Embeds a page adds later (a framework's next page without a reload) get their frame once allowed too.
+  new MutationObserver((records) => {
+    if (!choice) return
+    for (const record of records) for (const node of record.addedNodes) if (node instanceof HTMLElement) activateEmbeds(doc, node.parentElement ?? node, choice.granted, data)
+  }).observe(doc.body, { childList: true, subtree: true })
 
   window.shadeConsent = {
     has: (key: string) => choice?.granted.includes(key) ?? false,
-    open: () => show(true)
+    open: () => show(true),
+    grant
   }
-  if (choice) activate(doc, choice.granted)
+  if (choice) {
+    activate(doc, choice.granted)
+    activateEmbeds(doc, doc, choice.granted, data)
+  }
   show(!choice, false)
 }

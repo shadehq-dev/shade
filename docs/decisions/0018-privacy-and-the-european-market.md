@@ -191,6 +191,16 @@ What changed against the old records:
      the banner's runtime clones it into the head; its inline scripts were hashed with the rest of the head when the page
      was built, so they run under the page's policy, never with `'unsafe-inline'`. Only Astro sites render plugins'
      head parts; the other frameworks have none to gate.
+   - **Embeds behind consent** (16 November 2026, [0049](0049-what-belongs-in-core.md) point 9.3, batch B3c). An
+     outside player or map is the `shade:embed` widget ([0017](0017-frontends-and-the-rendering-core.md)), or
+     `consentEmbedHtml` of `@shadestack/client/consent` on a page written by hand: until the visitor allows its
+     category, a notice stands in its place with its title, the host it loads from, the provider's privacy statement,
+     *Load this one* (that frame only, on that page, nothing kept) and *Always allow* (the category granted in the stored
+     choice, `shadeConsent.grant(key)`). The frame is made only then: lazy, named by the title, with a referrer policy,
+     an `allow` list and a sandbox, its address checked against the category's hosts again; the site's `frame-src`
+     comes from the plugin's site sources. The website plugin is the first user: one category per provider
+     (`website.youtube` through youtube-nocookie.com, `website.vimeo`, `website.maps` for OpenStreetMap; no Google
+     Maps), and a "Video or map" starter that turns a pasted watch or share link into the embed address.
    - **Withdrawal.** Taking a category back expires the first-party cookies it declared (an exact name, or a prefix for
      `name*`), on the site's host and its parent domains, and reloads the page, so nothing it loaded keeps running.
    - The choice stays in the visitor's browser (localStorage `shade-consent`) with the categories and versions it
@@ -377,3 +387,6 @@ What changed against the old records:
 - 16 November 2026: point 9 describes the shop's invoices (built 31 October 2026) and draws the line: SHADE does no
   bookkeeping; a bookkeeping connector sends what happens after the sale to the client's software, commerce's own
   invoices are off by default while one is on, and e-invoices go out through that software (Dimitri).
+- 16 November 2026: embeds behind consent, the `shade:embed` widget and `consentEmbedHtml`, with the website
+  plugin's YouTube, Vimeo and OpenStreetMap categories as their first user (point 6; [0049](0049-what-belongs-in-core.md)
+  point 9.3, batch B3c).

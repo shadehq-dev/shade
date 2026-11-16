@@ -285,6 +285,16 @@ export const FIXTURES: readonly Fixture[] = [
     html: '<shade-navigation class="shade-navigation"><button type="button" class="shade-navigation__toggle" aria-expanded="false" aria-controls="shade:page:1" hidden>Menu</button><nav id="shade:page:1" class="shade-navigation__nav" aria-label="Main"><div class="shade-navigation__content"><ul><li><a href="/about">About</a></li></ul></div></nav></shade-navigation>'
   },
   {
+    name: 'consent embed',
+    checks: 'An outside frame behind its consent category (decision 0018 point 6): its title, the host it loads from, the provider\'s privacy statement and the two buttons, with the frame\'s address and title in data attributes and its shape as a class; an address outside the category\'s hosts, or a category no plugin has, renders nothing.',
+    input: page([
+      widget('v', 'shade:embed', { category: lit('videos.youtube'), url: lit({ en: 'https://www.youtube-nocookie.com/embed/abc?start=5&a="b"' }), title: lit({ en: 'Our <shop> in 2 minutes' }), ratio: lit('4:3') }),
+      widget('x', 'shade:embed', { category: lit('videos.youtube'), url: lit({ en: 'https://evil.example.org/embed/abc' }), title: lit({ en: 'Elsewhere' }) }),
+      widget('y', 'shade:embed', { category: lit('gone.video'), url: lit({ en: 'https://www.youtube-nocookie.com/embed/abc' }), title: lit({ en: 'Gone' }) })
+    ], { consent: [{ key: 'videos.youtube', label: 'YouTube & clips', hosts: ['https://www.youtube-nocookie.com'], privacyUrl: 'https://policies.google.com/privacy' }] }),
+    html: '<div class="shade-embed shade-embed--4x3" data-shade-embed="videos.youtube" data-shade-embed-src="https://www.youtube-nocookie.com/embed/abc?start=5&amp;a=&quot;b&quot;" data-shade-embed-title="Our &lt;shop&gt; in 2 minutes"><div class="shade-embed__facade"><p class="shade-embed__title">Our &lt;shop&gt; in 2 minutes</p><p class="shade-embed__notice">This loads from www.youtube-nocookie.com only once you allow it.</p><p class="shade-embed__privacy"><a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank">Privacy statement</a></p><div class="shade-embed__actions"><button type="button" class="shade-embed__button" data-shade-embed-load="">Load this one</button><button type="button" class="shade-embed__button" data-shade-embed-always="">Always allow: YouTube &amp; clips</button></div></div></div>'
+  },
+  {
     name: 'year',
     checks: 'This year as the render\'s, in the site\'s time zone (already 2031 in Amsterdam half an hour before New Year in UTC), in the element the script updates.',
     input: page([el('c', 'p', {}, [text('t', '© '), widget('y', 'shade:year', {}), text('t2', ' Voorbeeld')])], { now: new Date('2030-12-31T23:30:00Z'), timeZone: 'Europe/Amsterdam' }),

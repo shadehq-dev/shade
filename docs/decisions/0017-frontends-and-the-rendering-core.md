@@ -418,6 +418,13 @@ deleted image or erased page left on a CDN for as long as it keeps it.
      - `shade:code` (`code`, `language` one of plain, html, css, javascript, typescript, json, bash) renders a code
        sample highlighted on the server with Prism's tokenizer, its tokens as `span`s classed by kind, never HTML; no
        tokenizer goes to the browser, so never in a client island.
+     - `shade:embed` (`category`, `url`, `title`, `ratio` one of 16:9, 4:3, 1:1): an outside player or map behind the
+       visitor's consent ([0018](0018-privacy-and-the-european-market.md) point 6). The render's `consent` input (the
+       site data's categories) must hold `category`, and `url` must load over https from one of its hosts; else nothing
+       renders and the resolver says why. It renders a notice in the frame's place (its title, the host, the provider's
+       privacy statement, *Load this one* and *Always allow*), never a frame: `@shadestack/client/consent`'s runtime
+       makes the frame once allowed. Never in a client island. The same markup as `consentEmbedHtml`, held to it by the
+       conformance suite.
 
      Links get no rule for every `a` ([0015](0015-styles-and-interactions.md) point 4 stands): the editor gives a new
      link the site's Link class instead. Widget ids are scoped to the render (`shade:<treeId>:<n>`), and widgets that
@@ -717,3 +724,5 @@ plugin's user route does ([0011](0011-visitors-routes-and-groups.md)), styles
   header; what was chosen in 11.9 (point 11).
 - 15 November 2026: the Fastly and Netlify drivers are built before the first release, no longer with their first
   user (Dimitri; [0049](0049-what-belongs-in-core.md) point 2).
+- 16 November 2026: `shade:embed`, an outside player or map behind its consent category (point 6's widgets;
+  [0018](0018-privacy-and-the-european-market.md) point 6, [0049](0049-what-belongs-in-core.md) batch B3c).

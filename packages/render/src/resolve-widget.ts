@@ -5,7 +5,7 @@ import { iconSvg } from './icons.ts'
 import { resolveProps } from './resolve-component.ts'
 import type { LiveValue, TemplateNode } from './resolved.ts'
 import type { Ctx, Resolver } from './resolver.ts'
-import { codeMarkup, DIALOG_LEVELS, dialogMarkup, disclosureMarkup, menuMarkup, modeSwitchMarkup, navigationMarkup, pauseMotionMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets.ts'
+import { codeMarkup, DIALOG_LEVELS, dialogMarkup, disclosureMarkup, EMBED_RATIOS, embedMarkup, embedOrigin, menuMarkup, modeSwitchMarkup, navigationMarkup, pauseMotionMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, yearMarkup, type WidgetName, type WidgetPart } from './widgets.ts'
 
 /** A text property as nodes: a widget's label. */
 function labelNodes(r: Resolver, value: unknown, live: LiveValue | undefined): TemplateNode[] {
@@ -126,6 +126,36 @@ export function resolveWidget(r: Resolver, node: ComponentNode, ctx: Ctx): Templ
       const language = typeof values.language === 'string' ? values.language : 'plain'
       spendText(code)
       return [codeMarkup(nodeMarks, language, highlightCode(code, language))]
+    }
+    case 'shade:embed': {
+      // An outside frame behind the visitor's consent (decision 0018 point 6): its category's, from one of its hosts,
+      // fixed when it renders; never in a client island, whose view the browser renders.
+      if (ctx.island?.render === 'client') {
+        report(ctx, node.id, { code: 'widget', reason: 'An embed can\'t stand in an interactive part' })
+        return []
+      }
+      if (Object.keys(live).length) report(ctx, node.id, { code: 'widget', reason: 'An embed\'s properties are fixed when it renders' })
+      const key = typeof values.category === 'string' ? values.category : ''
+      const category = (input.consent ?? []).find(candidate => candidate.key === key)
+      if (!category) {
+        report(ctx, node.id, { code: 'widget', place: 'props.category', reason: `There is no consent category "${key.slice(0, 64)}" of a plugin that is on` })
+        return []
+      }
+      const url = typeof values.url === 'string' ? values.url.trim() : ''
+      const origin = embedOrigin(url, category.hosts)
+      if (!origin) {
+        report(ctx, node.id, { code: 'widget', place: 'props.url', reason: `An embed of ${key} loads from one of its hosts: ${category.hosts.join(', ')}` })
+        return []
+      }
+      const title = typeof values.title === 'string' ? values.title : ''
+      if (!title) {
+        report(ctx, node.id, { code: 'widget', place: 'props.title', reason: 'An embed needs a title: its frame is named by it' })
+        return []
+      }
+      const ratio = typeof values.ratio === 'string' && EMBED_RATIOS.includes(values.ratio) ? values.ratio : '16:9'
+      const privacyUrl = category.privacyUrl ?? null
+      for (const value of [url, title, category.label]) spendText(value)
+      return [embedMarkup(nodeMarks, { category: key, url, host: new URL(origin).host, title, ratio, label: category.label, privacyUrl, locale: input.locale })]
     }
     case 'shade:pause-motion': {
       // As the mode switch: its words fixed when it renders, never in a client island.

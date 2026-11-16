@@ -12,9 +12,9 @@ import type { ConsentCategoryVersion } from './store.ts'
  * - Nothing is ticked; the banner starts hidden and the runtime opens it while no choice holds.
  */
 
-/** What the runtime reads from the banner: each category's key, version and declared cookies. */
+/** What the runtime reads from the banner: each category's key, version, declared cookies and hosts (an embed's address is checked against them). */
 export interface ConsentBannerData {
-  categories: (ConsentCategoryVersion & { cookies: DeclaredCookie[] })[]
+  categories: (ConsentCategoryVersion & { cookies: DeclaredCookie[], hosts: string[] })[]
 }
 
 const DUTCH = {
@@ -61,7 +61,7 @@ const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;
 
 /** The data the runtime reads from the banner's `data-shade-consent-data` attribute. */
 export function consentBannerData(categories: readonly PublishedConsentCategory[]): ConsentBannerData {
-  return { categories: categories.map(category => ({ key: category.key, version: category.version, cookies: category.cookies.map(cookie => ({ name: cookie.name, firstParty: cookie.firstParty })) })) }
+  return { categories: categories.map(category => ({ key: category.key, version: category.version, cookies: category.cookies.map(cookie => ({ name: cookie.name, firstParty: cookie.firstParty })), hosts: category.hosts })) }
 }
 
 function categoryHtml(category: PublishedConsentCategory, index: number, words: typeof DUTCH): string {

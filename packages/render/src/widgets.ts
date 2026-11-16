@@ -20,14 +20,67 @@ import type { AttributeValues, TemplateNode } from './resolved.ts'
  * | `shade:year`       | this year as text (the render's, in the site's time zone)    | `shade-year`: the visitor's year    |
  * | `shade:mode-switch` | a button showing the page's mode, an icon and Light or Dark (hidden without script) | `shade-mode-switch`: light or dark, remembered |
  * | `shade:pause-motion` | a button, pressed while animations are paused (hidden without script) | `shade-pause-motion`: paused or not, remembered |
+ * | `shade:embed`      | a notice in an outside frame's place, with its provider, privacy statement and two buttons | `@shadestack/client/consent`'s runtime: makes the frame once allowed |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
  * one. The website plugin's component lookup (C5) answers for them with `WIDGETS`.
  */
 
-export { DIALOG_LEVELS, isWidgetName, WIDGETS, type WidgetName } from '@shadestack/tree'
+export { DIALOG_LEVELS, EMBED_RATIOS, isWidgetName, WIDGETS, type WidgetName } from '@shadestack/tree'
 export { MODE_ATTRIBUTE, MODE_SCRIPT, MODE_STORAGE_KEY } from './mode.ts'
 export { MOTION_EVENT, MOTION_STORAGE_KEY } from './motion.ts'
+
+/** What an embed's notice says, in a page's language: Dutch on Dutch pages, English otherwise. */
+export function embedWords(locale: string): { notice: (host: string) => string, privacy: string, load: string, always: (label: string) => string } {
+  return locale.toLowerCase().startsWith('nl')
+    ? { notice: host => `Dit laadt van ${host}, pas als je het toestaat.`, privacy: 'Privacyverklaring', load: 'Alleen deze laden', always: label => `Altijd toestaan: ${label}` }
+    : { notice: host => `This loads from ${host} only once you allow it.`, privacy: 'Privacy statement', load: 'Load this one', always: label => `Always allow: ${label}` }
+}
+
+/**
+ * The origin an embed's address loads from, when it is one of the category's hosts (`https://host`, or `https://*.domain`
+ * for its subdomains): `https:` only, no user name or password. Null otherwise: the embed then renders nothing.
+ */
+export function embedOrigin(url: string, hosts: readonly string[]): string | null {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null
+  const allowed = hosts.some((host) => {
+    if (!host.startsWith('https://*.')) return host === parsed.origin
+    const domain = host.slice('https://*.'.length)
+    return !parsed.port && parsed.hostname.endsWith(`.${domain}`)
+  })
+  return allowed ? parsed.origin : null
+}
+
+/** The class an embed's shape gives it: `16:9` is `shade-embed--16x9`. */
+export const embedRatioClass = (ratio: string) => `shade-embed--${ratio.replace(':', 'x')}`
+
+/**
+ * An outside frame's place until the visitor allows its consent category (decision 0018 point 6): its title, where it
+ * loads from, the provider's privacy statement, and buttons to load this one or always allow the category. The frame's
+ * address and title are carried in data attributes; `@shadestack/client/consent`'s runtime makes the frame (and checks
+ * the address again). The same markup as `consentEmbedHtml`, held to it by the conformance suite.
+ */
+export function embedMarkup(marks: AttributeValues, embed: { category: string, url: string, host: string, title: string, ratio: string, label: string, privacyUrl: string | null, locale: string }): TemplateNode {
+  const words = embedWords(embed.locale)
+  const text = (value: string): TemplateNode => ({ kind: 'text', text: value })
+  return widgetElement('div', { 'class': `shade-embed ${embedRatioClass(embed.ratio)}`, 'data-shade-embed': embed.category, 'data-shade-embed-src': embed.url, 'data-shade-embed-title': embed.title, ...marks }, [
+    widgetElement('div', { class: 'shade-embed__facade' }, [
+      widgetElement('p', { class: 'shade-embed__title' }, [text(embed.title)]),
+      widgetElement('p', { class: 'shade-embed__notice' }, [text(words.notice(embed.host))]),
+      ...embed.privacyUrl ? [widgetElement('p', { class: 'shade-embed__privacy' }, [widgetElement('a', { href: embed.privacyUrl, rel: 'noopener noreferrer', target: '_blank' }, [text(words.privacy)])])] : [],
+      widgetElement('div', { class: 'shade-embed__actions' }, [
+        widgetElement('button', { 'type': 'button', 'class': 'shade-embed__button', 'data-shade-embed-load': '' }, [text(words.load)]),
+        widgetElement('button', { 'type': 'button', 'class': 'shade-embed__button', 'data-shade-embed-always': '' }, [text(words.always(embed.label))])
+      ])
+    ])
+  ])
+}
 
 /** A widget's own markup element. */
 export const widgetElement = (tag: string, attributes: AttributeValues, children: TemplateNode[]): TemplateNode => ({ kind: 'element', tag, attributes, children })

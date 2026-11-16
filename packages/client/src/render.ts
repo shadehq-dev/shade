@@ -153,6 +153,8 @@ export function renderInputFor(page: PublishedPage, data: { site: PublishedSiteD
     interactionNodes: nodesWithInteractions(page.interactions),
     entry: page.entry as Record<string, PlainValue>,
     site: { name: settings.siteName, url: settings.siteUrl },
+    // The consent categories of the plugins that are on: an embed (`shade:embed`) names one (decision 0018 point 6).
+    consent: data.site.consent,
     // The page in each language (editor plan C5c), for a language switcher; a form sent from it is kept with its id.
     page: { languages: pageLanguages(page) },
     pageId: page.id,
