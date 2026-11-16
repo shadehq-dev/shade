@@ -176,10 +176,26 @@ What changed against the old records:
      again. Admin sources need no consent: only the site's visitors are asked. The legal texts are the site owner's.
    - The site shows the banner only when at least one category exists, never in the editor's preview. Without such
      plugins there is no banner and no banner script.
-   - Nothing is allowed before the visitor chooses. *Only necessary*, *Save choice* and *Allow all* sit side by side,
-     with no pre-ticked boxes and no dark patterns. A *Privacy settings* button reopens it.
-   - The choice stays in the visitor's browser (localStorage `shade-consent`) with the categories it covered; a new
-     category asks again. Nothing is sent to SHADE and no cookie is set.
+   - Nothing is allowed before the visitor chooses. *Only necessary*, *Save choice* and *Allow all* sit side by side
+     and look the same, with no pre-ticked boxes and no dark patterns. Each category shows, behind a disclosure, why it
+     is asked, where it loads from, its cookies and how long they live, and the outside party's privacy statement.
+   - **One banner for every framework** (15 November 2026, [0049](0049-what-belongs-in-core.md) point 9.3, batch B3b).
+     `@shadestack/client/consent` writes its markup (`consentBannerHtml`) and holds everything it does in the browser
+     (`startConsent`); the Astro, Next, Nuxt and SvelteKit packages each give a thin `ConsentBanner` and
+     `ConsentSettingsLink`, held to one conformance fixture (`@shadestack/client/consent/conformance`).
+   - **Reopening.** The site's footer has a *Privacy settings* link (`ConsentSettingsLink`); a page without one shows a
+     floating *Privacy settings* button once the visitor chose, so the choice can always be changed.
+   - **Head parts wait.** A plugin with categories and a site head part names the category that gates it
+     (`consent.head: '<key>'`, required then). The site renders that head part inside an inert
+     `<template data-shade-consent="<plugin>.<key>">`: nothing in it runs or loads. Once the visitor allows the category,
+     the banner's runtime clones it into the head; its inline scripts were hashed with the rest of the head when the page
+     was built, so they run under the page's policy, never with `'unsafe-inline'`. Only Astro sites render plugins'
+     head parts; the other frameworks have none to gate.
+   - **Withdrawal.** Taking a category back expires the first-party cookies it declared (an exact name, or a prefix for
+     `name*`), on the site's host and its parent domains, and reloads the page, so nothing it loaded keeps running.
+   - The choice stays in the visitor's browser (localStorage `shade-consent`) with the categories and versions it
+     covered; a new category, or a changed one (another version), asks again. Nothing is sent to SHADE and no cookie is
+     set.
    - Plugin scripts ask before loading: `window.shadeConsent.has('<plugin>.<key>')`, and the `shade:consent` event on
      `document` (detail `{ granted }`) when the visitor chooses.
    - Texts follow the page's language: Dutch on Dutch pages, English otherwise.
@@ -342,3 +358,7 @@ What changed against the old records:
   statement and a proof mark, with a version; site sources and head parts need a category or an exemption, refused at
   build and load; the `consent` capability entry shows them (point 6; [0049](0049-what-belongs-in-core.md) point 9.3,
   batch B3a).
+- 15 November 2026: one consent banner for every framework from `@shadestack/client/consent`, held to one
+  conformance fixture; equal buttons; the footer's settings link with a floating fallback; head parts inert until
+  their category (`consent.head`) is allowed; withdrawal expires declared first-party cookies and reloads (point 6;
+  [0049](0049-what-belongs-in-core.md) point 9.3, batch B3b).

@@ -16,7 +16,7 @@ export function shadeCustomElements(previous?: (tag: string) => unknown): (tag: 
 
 /**
  * The Nuxt module (decision 0017): `modules: ['@shadestack/nuxt/module']` in `nuxt.config`. Registers `<ShadeTree>`
- * (decision 0017) everywhere, adds the rendering core's stylesheet, tells Vue which `shade-…` tags are custom elements (`SHADE_ELEMENTS`), and lets Nuxt compile SHADE's packages (they ship
+ * (decision 0017), `<ShadeConsentBanner>` and `<ShadeConsentSettingsLink>` (decision 0018 point 6) everywhere, adds the rendering core's stylesheet, tells Vue which `shade-…` tags are custom elements (`SHADE_ELEMENTS`), and lets Nuxt compile SHADE's packages (they ship
  * TypeScript source), and adds the island route (`GET /shade-island`, under `app.baseURL`) that fills a static page's
  * deferred server islands for the visitor (`SHADE_ISLAND_SECRET`, `SHADE_API_URL`), with a plugin that tells the trees
  * the base path. The read client needs `SHADE_API_URL` and `SHADE_API_TOKEN` on the server (`shadeFromEnv()`). For
@@ -30,7 +30,10 @@ const shadeModule: NuxtModule<{ css: boolean }> = defineNuxtModule({
   setup(options: { css: boolean }, nuxt) {
     const { resolve } = createResolver(import.meta.url)
     addComponent({ name: 'ShadeTree', export: 'ShadeTree', filePath: resolve('./tree') })
-    if (options.css) nuxt.options.css.push('@shadestack/render/render.css')
+    // The consent banner and the footer's link to it (decision 0018 point 6).
+    addComponent({ name: 'ShadeConsentBanner', export: 'ConsentBanner', filePath: resolve('./consent') })
+    addComponent({ name: 'ShadeConsentSettingsLink', export: 'ConsentSettingsLink', filePath: resolve('./consent') })
+    if (options.css) nuxt.options.css.push('@shadestack/render/render.css', '@shadestack/client/consent.css')
     // A static page's deferred server islands, rendered per visitor (decision 0017): GET only.
     addServerHandler({ route: SERVER_ISLAND_ROUTE, method: 'get', handler: resolve('./runtime/server/island-route') })
     // Nitro serves it under `app.baseURL`: the trees ask for it there.

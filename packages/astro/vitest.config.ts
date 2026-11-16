@@ -21,7 +21,7 @@ const testAdapter: AstroIntegration = {
 }
 
 /**
- * The Astro package's component tests (the node tree's conformance suite, the site's `Image`): Astro compiles the
+ * The Astro package's component tests (the node tree's conformance suite, the site's `Image` and consent banner): Astro compiles the
  * `.astro` files and renders them (`astro/container`).
  */
 export default getViteConfig({
@@ -29,7 +29,7 @@ export default getViteConfig({
   test: {
     name: 'astro',
     root,
-    include: ['test/tree/**/*.test.ts', 'test/site/Image.test.ts'],
+    include: ['test/tree/**/*.test.ts', 'test/site/Image.test.ts', 'test/site/consent.test.ts'],
     environment: 'node',
     // As many at once as the root's projects: Vitest runs them together (scripts/test-workers.mjs).
     maxWorkers: testWorkers()

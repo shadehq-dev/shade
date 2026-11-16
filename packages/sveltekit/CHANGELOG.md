@@ -12,3 +12,5 @@ Not released yet.
 - SvelteKit `^2.26.0 || ^3.0.0`: the base path comes from `resolve` in `$app/paths` (SvelteKit 3 has no `base`).
 - The preview route: `readPreview` in its `load`, `shadePreviewHandle` (`@shadestack/sveltekit/preview`, with
   `kit.csp`) for its headers and policy.
+- The consent banner (decision 0018 point 6): `ConsentBanner` and `ConsentSettingsLink`, thin wrappers of
+  `@shadestack/client/consent` held to its conformance fixture; import `@shadestack/client/consent.css` once.

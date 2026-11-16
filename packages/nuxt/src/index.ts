@@ -3,7 +3,8 @@ import { cacheHeaders, type RenderResult } from '@shadestack/render'
 
 /**
  * `@shadestack/nuxt`: SHADE for a Nuxt site (decision 0017).
- * - `@shadestack/nuxt/module`: registers `<ShadeTree>` and the rendering core's stylesheet.
+ * - `@shadestack/nuxt/module`: registers `<ShadeTree>`, `<ShadeConsentBanner>` and `<ShadeConsentSettingsLink>` (the
+ *   consent banner, decision 0018 point 6), the rendering core's and the banner's stylesheets.
  * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0017), with
  *   its client islands hydrated by Vue; `useHead(shadeHead(headData(…)))` for its head.
  * - `shadeFromEnv()` and `findPage()` for a catch-all page (`pages/[...slug].vue`), on the server; `shadeNoStore(event,
@@ -20,6 +21,7 @@ export * from '@shadestack/client'
 export { createSiteClient, fontFacesCss, hasMainHeading, slugOfSegments, themeToCss } from '@shadestack/client/render'
 export type { PublishedLayout, PublishedPage, PublishedTheme, SiteClient, SiteData } from '@shadestack/client/render'
 export { ShadeClientIsland, shadeHead, ShadeTree } from './tree.ts'
+export { ConsentBanner, ConsentSettingsLink } from './consent.ts'
 export { shadePreviewHeaders } from './preview.ts'
 export type { PreviewResponseEvent } from './preview.ts'
 export { PREVIEW_MESSAGES, readPreview } from '@shadestack/client/preview'

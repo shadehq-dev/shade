@@ -1,0 +1,14 @@
+---
+/**
+ * The footer's link to the consent banner (decision 0018 point 6): a button that reopens it, hidden until the banner's
+ * runtime finds a banner on the page. While a page has it, the floating *Privacy settings* button stays hidden.
+ */
+import { consentSettingsLinkHtml } from '@shadestack/client/consent'
+
+interface Props {
+  locale: string
+}
+
+const { locale } = Astro.props
+---
+<Fragment set:html={consentSettingsLinkHtml(locale)} />

@@ -10,7 +10,7 @@ import { testWorkers } from './scripts/test-workers.mjs'
 const INCLUDE = ['shade/test/**/*.test.ts', 'shade/plugin-sdk/test/**/*.test.ts', 'apps/api/test/**/*.test.ts', 'apps/admin/test/**/*.test.ts', 'packages/*/test/**/*.test.ts', 'packages/*/test/**/*.test.tsx', 'test/**/*.test.ts']
 // The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
 // `.data` holds what tests write, such as the plugin template texts.test.ts makes, whose own test is not one of SHADE's.
-const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/test/blocks/**', 'packages/astro/test/tree/**', 'packages/astro/test/site/Image.test.ts', '**/node_modules/**', '**/.data/**']
+const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/test/blocks/**', 'packages/astro/test/tree/**', 'packages/astro/test/site/Image.test.ts', 'packages/astro/test/site/consent.test.ts', '**/node_modules/**', '**/.data/**']
 
 /**
  * Test files that need Postgres (they make a test database) or the test Redis, and the rest. Decided by what a file

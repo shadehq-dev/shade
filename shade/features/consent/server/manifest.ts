@@ -21,17 +21,22 @@ declare module '../../../kernel/plugins/define' {
      * `window.shadeConsent.has('<plugin>.<key>')` and listen for the `shade:consent` event before loading anything.
      * A plugin whose site parts need no consent (a head part that sets no cookie and sends nothing elsewhere) says
      * why instead: `exempt: { reason }`. A plugin with site `allowedSources` or a site head part declares one or the
-     * other; `shade-plugin build` and the API refuse it otherwise.
+     * other; `shade-plugin build` and the API refuse it otherwise. A plugin with categories and a site head part names
+     * the category that gates the head part (`head: '<key>'`): the site renders it inert until the visitor allows that
+     * category (decision 0018 point 6).
      */
-    consent?: { categories?: ConsentCategory[], exempt?: ConsentExemption }
+    consent?: { categories?: ConsentCategory[], exempt?: ConsentExemption, head?: string }
   }
 }
 
 /** A category with its defaults filled in, as kept per plugin. */
 export type DeclaredConsentCategory = z.output<typeof ConsentCategory>
 
+/** A category as kept per plugin: its key as `<plugin>.<key>`, and whether it gates the plugin's site head part. */
+export type RegisteredConsentCategory = DeclaredConsentCategory & { head: boolean }
+
 /** Each plugin's consent categories, keys registered as `<plugin>.<key>` (`publicConsentCategories` keeps those that are on). */
-export function pluginConsentCategories(): ReadonlyMap<string, readonly DeclaredConsentCategory[]> {
+export function pluginConsentCategories(): ReadonlyMap<string, readonly RegisteredConsentCategory[]> {
   return new Map(categories.entries())
 }
 
@@ -81,12 +86,13 @@ function consentLines(plugin: ShadePlugin): string[] {
   if (plugin.consent?.exempt !== undefined && exempt.success) return [`exempt: ${exempt.data.reason}`]
   return parsedCategories(plugin).flatMap(category => [
     `category ${category.key}${category.needsProof ? ' (keeps proof of each choice)' : ''}`,
+    ...plugin.consent?.head === category.key ? [`category ${category.key} gates its site head part`] : [],
     ...category.hosts.map(host => `category ${category.key} loads from ${host}`),
     ...category.cookies.map(cookie => `category ${category.key} sets ${cookie.firstParty ? 'first-party' : 'third-party'} cookie ${cookie.name} ${durationText(cookie.duration)}`)
   ])
 }
 
-const categories = registerPluginValues<readonly DeclaredConsentCategory[]>({
+const categories = registerPluginValues<readonly RegisteredConsentCategory[]>({
   key: 'consent',
   validate: (plugin, problems) => {
     const consent = plugin.consent
@@ -97,6 +103,9 @@ const categories = registerPluginValues<readonly DeclaredConsentCategory[]>({
     }
     if (exempt && !ConsentExemption.safeParse(consent?.exempt).success) problems.push('consent.exempt must be { reason }, a reason of 10 to 300 characters')
     if (exempt && consent?.categories?.length) problems.push('declare consent categories or consent.exempt, not both')
+    if (consent?.head !== undefined && (typeof consent.head !== 'string' || !consent.categories?.some(category => category.key === consent.head))) {
+      problems.push(`consent.head names "${String(consent.head)}", which is not one of its consent categories`)
+    }
     const keys = new Set<string>()
     const covered = new Set<string>()
     const sources = new Set(siteSourceHosts(plugin))
@@ -119,9 +128,14 @@ const categories = registerPluginValues<readonly DeclaredConsentCategory[]>({
     }
   },
   validateFolder: (plugin, dir, problems) => {
-    if (hasSiteHead(dir) && !plugin.consent?.categories?.length && plugin.consent?.exempt === undefined) {
+    const head = hasSiteHead(dir)
+    if (head && !plugin.consent?.categories?.length && plugin.consent?.exempt === undefined) {
       problems.push('its site part has a head part: declare consent categories for what it loads, or consent.exempt with the reason it needs no consent')
     }
+    if (head && plugin.consent?.categories?.length && plugin.consent.head === undefined) {
+      problems.push('its site part has a head part: name the consent category that gates it (consent.head)')
+    }
+    if (!head && plugin.consent?.head !== undefined) problems.push('consent.head names a category, but its site part has no head part')
   },
   capabilityLines: (plugin) => {
     const lines = consentLines(plugin)
@@ -129,7 +143,7 @@ const categories = registerPluginValues<readonly DeclaredConsentCategory[]>({
   },
   of: (plugin) => {
     const declared = parsedCategories(plugin)
-    return declared.length ? declared.map(category => ({ ...category, key: pluginKey(plugin.name, category.key) })) : undefined
+    return declared.length ? declared.map(category => ({ ...category, key: pluginKey(plugin.name, category.key), head: plugin.consent?.head === category.key })) : undefined
   }
 })
 

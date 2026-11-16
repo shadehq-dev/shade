@@ -62,6 +62,16 @@ describe('consent for a site head part (decision 0049 point 9.3)', () => {
     expect(hasSiteHead(folder(null))).toBe(false)
   })
 
+  it('asks a plugin with categories and a head part to name the category that gates it (consent.head)', () => {
+    const dir = folder('export const head = null\n')
+    const categories = { allowedSources: sources, consent: { categories: [video] } }
+    expect(folderProblems(plugin(categories), dir)).toEqual(['its site part has a head part: name the consent category that gates it (consent.head)'])
+    expect(folderProblems(plugin({ ...categories, consent: { categories: [video], head: 'video' } }), dir)).toEqual([])
+    expect(folderProblems(plugin({ ...categories, consent: { categories: [video], head: 'video' } }), folder(null))).toEqual(['consent.head names a category, but its site part has no head part'])
+    expect(() => validatePlugin(plugin({ ...categories, consent: { categories: [video], head: 'maps' } }))).toThrow('consent.head names "maps", which is not one of its consent categories')
+    expect(() => validatePlugin(plugin({ consent: { exempt: { reason: 'Adds a meta tag, nothing else.' }, head: 'video' } }))).toThrow('consent.head names "video"')
+  })
+
   it('refuses a head part without categories or an exemption, as shade-plugin build and the loader ask', () => {
     const dir = folder('export const head = null\n')
     expect(folderProblems(plugin({}), dir)).toEqual(['its site part has a head part: declare consent categories for what it loads, or consent.exempt with the reason it needs no consent'])

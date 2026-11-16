@@ -633,7 +633,7 @@ describe('consent categories', () => {
 
   it('gives the site the categories of plugins that are on, in the page language', async () => {
     await loadPlugins([testPlugin('consent-maps', { consent: { categories: [maps] } })], { db: unusedDb, migrate: false, pluginsDir })
-    expect(publicConsentCategories('nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.', purpose: 'De kaart op de pagina tonen.', hosts: [], cookies: [], privacyUrl: null, needsProof: false, version: expect.stringMatching(/^[0-9a-f]{16}$/) }])
+    expect(publicConsentCategories('nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.', purpose: 'De kaart op de pagina tonen.', hosts: [], cookies: [], privacyUrl: null, needsProof: false, head: false, version: expect.stringMatching(/^[0-9a-f]{16}$/) }])
     expect(publicConsentCategories('en')[0]?.label).toBe('Maps')
     setPluginSwitch(['consent-maps'], [])
     try {
