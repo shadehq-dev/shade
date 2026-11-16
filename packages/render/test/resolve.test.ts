@@ -485,7 +485,7 @@ describe('resolvePage: widgets', () => {
 
   it('gives the tree\'s checks the widgets\' interfaces', () => {
     const interfaces: ComponentInterface[] = Object.values(WIDGETS)
-    expect(interfaces.length).toBe(14)
+    expect(interfaces.length).toBe(15)
   })
 
   it('writes a code sample highlighted on the server as text and spans, never in an interactive part (UI review 6c)', () => {

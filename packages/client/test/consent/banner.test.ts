@@ -26,8 +26,8 @@ describe('the consent banner\'s markup (decision 0018 point 6)', () => {
 
   it('carries each category\'s key, version and declared cookies for the runtime', () => {
     expect(consentBannerData(CONSENT_FIXTURE_CATEGORIES)).toEqual({ categories: [
-      { key: 'videos.player', version: '0123456789abcdef', cookies: [{ name: 'vid_*', firstParty: false }, { name: 'shade_vid', firstParty: true }] },
-      { key: 'maps.embed', version: 'fedcba9876543210', cookies: [] }
+      { key: 'videos.player', version: '0123456789abcdef', cookies: [{ name: 'vid_*', firstParty: false }, { name: 'shade_vid', firstParty: true }], hosts: ['https://player.example.org', 'https://*.cdn.example.org'] },
+      { key: 'maps.embed', version: 'fedcba9876543210', cookies: [], hosts: [] }
     ] })
   })
 

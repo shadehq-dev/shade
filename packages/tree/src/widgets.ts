@@ -7,10 +7,13 @@ import type { ComponentInterface } from './components.ts'
  * lookup, `validateTree`'s `components`) answers for them without the renderer.
  */
 
-export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation' | 'shade:year' | 'shade:mode-switch' | 'shade:pause-motion' | 'shade:code'
+export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link' | 'shade:icon' | 'shade:navigation' | 'shade:year' | 'shade:mode-switch' | 'shade:pause-motion' | 'shade:code' | 'shade:embed'
 
 /** The languages a code sample (`shade:code`) may be highlighted as; `plain` is not highlighted. */
 export const CODE_LANGUAGES: readonly string[] = ['plain', 'html', 'css', 'javascript', 'typescript', 'json', 'bash']
+
+/** The shapes an embed (`shade:embed`) may take: width to height. */
+export const EMBED_RATIOS: readonly string[] = ['16:9', '4:3', '1:1']
 
 /** The heading levels a dialog's title may have: the only tags its `level` property can name. */
 export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
@@ -130,6 +133,16 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
     phrasing: false,
     interactive: false,
     tags: ['pre']
+  },
+  // An outside player or map behind the visitor's consent (decision 0018 point 6): `category` is a plugin's consent
+  // category (`<plugin>.<key>`) whose hosts include `url`'s; until the visitor allows it, a notice with the provider,
+  // its privacy statement, "load this one" and "always allow" stands in its place, and the frame is only made then.
+  'shade:embed': {
+    props: { category: { type: 'text', required: true, translatable: false }, url: text, title: text, ratio: { type: 'choice', choices: EMBED_RATIOS } },
+    slots: {},
+    phrasing: false,
+    interactive: true,
+    tags: ['div', 'p', 'button']
   }
 }
 
