@@ -11,7 +11,7 @@ describe('the consent’s words for what a plugin’s own actor may do (decision
     for (const language of ['en', 'nl'] as const) {
       const messages = texts(language)
       for (const action of actions) expect(typeof lookup(messages, pluginUseText(action).key), `${language}: ${action}`).toBe('string')
-      expect(typeof lookup(messages, 'pluginManager.packages.consent.usesTitle'), language).toBe('string')
+      expect(typeof lookup(messages, 'pluginManager.install.usesTitle'), language).toBe('string')
     }
   })
 

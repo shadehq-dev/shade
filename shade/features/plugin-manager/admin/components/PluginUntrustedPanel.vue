@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { sandboxInstallConsent, type InstallConsent } from '../../shared/install'
 import { MAX_SANDBOX_PACKAGE_BYTES, type PluginConsent, type UntrustedPluginSettingsInfo } from '../../shared/untrusted'
 
 /**
  * Untrusted plugins (decision 0007): the admin's switch that allows them (off by default, with a warning) and the
- * upload of sandbox packages. A chosen file is checked by the API first; what it asks for is shown in the consent dialog
- * (PluginConsentModal), where the admin installs it by typing its name. With untrusted plugins off, sandbox packages signed with a key
+ * upload of sandbox packages. A chosen file is checked by the API first; what it asks for is shown on the install
+ * screen (PluginInstallModal), where the admin installs it by typing its name. With untrusted plugins off, sandbox packages signed with a key
  * this instance trusts can still be uploaded (decision 0007).
  */
 const emit = defineEmits<{ installed: [], changed: [] }>()
@@ -16,7 +17,7 @@ const canUpload = computed(() => settings.value.allowUntrusted || settings.value
 
 const checking = ref(false)
 const input = ref<HTMLInputElement | null>(null)
-const pending = ref<{ file: unknown, consent: PluginConsent } | null>(null)
+const pending = ref<{ file: unknown, consent: InstallConsent } | null>(null)
 
 const { busy: saving, run: allow } = useApiAction(async (allowUntrusted: boolean) => {
   await $fetch('/api/plugins/uploads/settings', { method: 'PUT', body: { allowUntrusted } })
@@ -43,7 +44,7 @@ async function chosen(event: Event) {
   checking.value = true
   try {
     const consent = await $fetch<PluginConsent>('/api/plugins/uploads/check', { method: 'POST', body: { file } })
-    pending.value = { file, consent }
+    pending.value = { file, consent: sandboxInstallConsent(consent) }
   } catch (error) {
     toast.add({ title: t('pluginManager.untrusted.notAPlugin'), description: apiErrorMessage(error), color: 'error' })
   } finally {
@@ -51,10 +52,15 @@ async function chosen(event: Event) {
   }
 }
 
-function onInstalled() {
+/** Typing its name agrees to its required capabilities; its optional ones are on as switched. It is installed switched off. */
+const { busy: installing, run: install } = useApiAction(async (accepted: Record<string, { on: boolean }>) => {
+  if (!pending.value) return
+  const { file, consent } = pending.value
+  await $fetch('/api/plugins/uploads', { method: 'POST', body: { file, confirm: consent.name, accepted } })
+  toast.add({ title: t('pluginManager.untrusted.installed', { name: consent.name }), color: 'success' })
   pending.value = null
   emit('installed')
-}
+}, { failed: 'pluginManager.untrusted.installFailed' })
 </script>
 
 <template>
@@ -103,12 +109,13 @@ function onInstalled() {
         @click="input?.click()"
       />
     </div>
-    <PluginConsentModal
+    <PluginInstallModal
       v-if="pending"
-      :file="pending.file"
       :consent="pending.consent"
+      :name="pending.consent.name"
+      :busy="installing"
       @close="pending = null"
-      @installed="onInstalled"
+      @confirm="install"
     />
   </section>
 </template>

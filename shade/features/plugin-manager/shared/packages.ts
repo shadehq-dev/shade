@@ -3,7 +3,7 @@ import { CORE_ACTIONS } from '../../../kernel/actions.ts'
 import { isForbiddenToPlugins } from '../../../kernel/permissions.ts'
 import type { ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 import { PluginAdminPlaces } from './admin-parts.ts'
-import { ResolvedCapabilitiesSchema } from './capabilities.ts'
+import { ResolvedCapabilitiesSchema, type CapabilityConsent } from './capabilities.ts'
 
 /*
  * A server package (decision 0007): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
@@ -146,4 +146,44 @@ export function packageCapabilities(pkg: { capabilities?: unknown }): ResolvedCa
 /** The actions a stored package's own actor may perform: its signed `uses`, sorted and once. */
 export function packageUses(pkg: { uses?: unknown }): string[] {
   return Array.isArray(pkg.uses) ? [...new Set(pkg.uses.filter((use): use is string => typeof use === 'string'))].sort() : []
+}
+
+/** What the install screen shows of a server package before installing or approving it (`summaryOf`). */
+export interface PluginPackageSummary {
+  name: string
+  version: string
+  description: string
+  /** The SHADE versions it works with. */
+  shade: string
+  /** The trusted key it was signed with; null for a package an admin approves (decision 0007 point 6). */
+  signedBy: string | null
+  /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
+  replaces: 'development' | 'installed' | null
+  previousVersion: string | null
+  /**
+   * What it may do (decision 0008): its capabilities as signed in the package (`packageCapabilities`).
+   */
+  capabilities: ResolvedCapabilities
+  /** The consent generated from them: each capability, what is new, what asks again, what is refused or skipped. */
+  consent: CapabilityConsent
+  /** The actions its own actor may perform (`uses`, decision 0008 point 4), as signed. */
+  uses: string[]
+  /** Those the installed version's actor could not; all of them for a new install. */
+  newUses: string[]
+  /** True when it asks for something the installed version did not, or nothing is installed: the consent is asked again. */
+  asksForMore: boolean
+  /**
+   * Where it shows in the admin besides its pages (decision 0009), for information: no new data access, so nothing
+   * is asked again for them.
+   */
+  adminPlaces: PluginAdminPlaces
+  /** Those the installed version did not show in; all of them for a new install. */
+  newAdminPlaces: PluginAdminPlaces
+  /** The plugins it builds on (decision 0009): each with the versions it works with and the version installed. */
+  requires: { name: string, range: string, installed: string }[]
+  /**
+   * The shared collections of those plugins its own actor may act on (decision 0009), by plugin: the consent names
+   * both plugins. Each action is also among `uses`, where an update that adds one asks again.
+   */
+  sharedUses: { plugin: string, collection: string, actions: string[] }[]
 }

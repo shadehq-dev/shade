@@ -50,7 +50,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
 5. **Optional means removable.** What an instance can do without can be switched off without its code running.
 6. **A complexity budget.** A feature is explained on one page; every table has an owner and a reason; a decision
    record fits a few pages, with its history in an appendix.
-7. (trust built 16 November 2026, batch B4a; the install screen to be built, B4b) **Third-party plugins stay.** The untrusted sandbox and the approval flow ([0007](0007-trusted-and-untrusted-plugins.md))
+7. (built 16 November 2026: trust, batch B4a; the one install screen, batch B4b) **Third-party plugins stay.** The untrusted sandbox and the approval flow ([0007](0007-trusted-and-untrusted-plugins.md))
    stay (Dimitri, 15 November 2026) and are refactored: trust becomes one property of a capability instead of a second
    path through every capability and manifest part, and consent becomes one install screen with a switch per optional
    capability.
@@ -167,3 +167,6 @@ part and hook by the web need it serves, the safety core adds and its planned us
   Dimitri); 0004, 0007, 0008, 0010 and 0050 amended. The one install screen follows in B4b.
 - 16 November 2026: "door" renamed "extension point" (points 4 and 8), one word for one thing; "front door" keeps
   meaning a part's `index.ts` ([0004](0004-the-code-and-the-api.md)) (Dimitri).
+- 16 November 2026: point 7 built with batch B4b: one install screen for server packages, approvals and sandbox
+  packages (`PluginInstallModal`, `InstallConsent`), confirmed by typing the plugin's name; 0008 point 2 amended. That
+  ends the B batches.
