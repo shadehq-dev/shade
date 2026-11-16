@@ -95,6 +95,15 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `shared-modules/`, the restart check in `server.ts`, the controller `http/controllers/plugin-packages.ts`
   (`/api/plugins/packages`, `/api/plugins/packages/restart`). The admin panel is
   `admin/components/PluginPackagesPanel.vue`.
+- **The one install screen** (decision 0008 point 2, batch B4b of 0049): `admin/components/PluginInstallModal.vue`,
+  for a server package (`PluginPackagesPanel.vue`), an approval (`PluginApprovalModal.vue`, which adds its checks and
+  signing in again through the `checks` and `confirm` slots) and a sandbox package (`PluginUntrustedPanel.vue`). Each
+  path's answer is read as one `InstallConsent` (`shared/install.ts`: `packageInstallConsent`,
+  `sandboxInstallConsent`, `acceptedCapabilities`, `optionalSwitches`; tested in
+  `test/features/plugin-manager/shared/install.test.ts`). Where the plugin becomes trusted (a signed server package,
+  an approval) the admin types its name; a sandbox package is confirmed with a checkbox (`plugin-install-accept`). Test
+  ids `plugin-install-*` (e2e `plugins-packages`, `plugins-approvals`, `plugins-untrusted`); texts under
+  `pluginManager.install`.
   A package's admin screens and site part (see *Writing a plugin*): `pluginPackagesAdmin`,
   `pluginPackageFile` and `pluginPackagesSite` in `packages.ts` with the names and paths in `shared/admin-host.ts`;
   the routes `GET /api/plugins/packages/admin`, `GET /api/plugins/packages/:name/:version/*` and
@@ -204,8 +213,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   exempt). Core's settings stay on one "Site" tab (decision 0009: reorganized later, as the need shows).
 - **Where a package shows, on the consent** (decision 0009): `PluginAdminPlaces`, `adminPlacesOf`,
   `adminPlacesBeyond` (`shared/admin-parts.ts`); the package's `adminPlaces` (written by `shade-plugin build`,
-  signed), `PluginPackageSummary.adminPlaces` and `newAdminPlaces`, shown in `PluginPackagesPanel.vue`
-  (`plugin-package-places`), and `unlistedAdminPlaces` (`server/packages.ts`), which `apps/api/src/plugin-packages.ts`
+  signed), `PluginPackageSummary.adminPlaces` and `newAdminPlaces`, shown on the install screen
+  (`plugin-install-places`), and `unlistedAdminPlaces` (`server/packages.ts`), which `apps/api/src/plugin-packages.ts`
   checks at start (left out with reason `capabilities`);
   in the declaration the `adminPlaces` capability lists them too, for information.
 - **Settings sections' routes:** `assertPluginAdmin(ctx)` in `@shadestack/plugin-sdk/server` (`plugins.manage`).
@@ -220,8 +229,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   (`uninstallPlugin`) and removing (`removePluginPackage`). The package carries `requires` (written by `shade-plugin
   build`, signed); `requirementsOf` in `server/packages.ts` checks it against the installed plugins on install, both
   ways, and fills the summary's `requires` and `sharedUses`; `sharedCollections` is a capability. At start
-  `runtime.ts` leaves out what `withRequirementsMet` refuses (reason `requires`). The consent shows them in
-  `PluginPackagesPanel.vue` (`plugin-package-requires`, texts under `plugins.packages.consent.requires`).
+  `runtime.ts` leaves out what `withRequirementsMet` refuses (reason `requires`). The consent shows them on
+  the install screen (`plugin-install-requires`, texts under `pluginManager.install.requires`).
 - **The SDK's contract** (decision 0009): `shade/plugin-sdk/contract.json` and `contract.ts` (`SDK_CONTRACT`,
   `contractProblems`, `deprecatedUses`, `deprecationWarningsOf`, `experimentalPartsOf`, `experimentalNoticeOf`,
   `sdkImportsOf`, `changelogOf`; an entry's `experimental: true`, decision 0009 point 6), `CHANGELOG.md`
@@ -549,8 +558,8 @@ developer docs.
   - `GET /:name/export`.
 
   Switching a plugin on or off reloads the sandbox at once.
-- **Admin**: `PluginUntrustedPanel.vue` (the switch, the warning, the upload), `PluginConsentModal.vue` and
-  `PluginRemoveModal.vue`. The Plugins page marks untrusted plugins (*Untrusted*) and offers *Remove* instead of *Uninstall*.
+- **Admin**: `PluginUntrustedPanel.vue` (the switch, the warning, the upload), the install screen
+  (`PluginInstallModal.vue`) and `PluginRemoveModal.vue`. The Plugins page marks untrusted plugins (*Untrusted*) and offers *Remove* instead of *Uninstall*.
 - **Image**: `workerd` is installed next to the bundle like sharp (`apps/api/scripts/build.mjs`,
   `apps/api/Dockerfile`). It needs glibc and the system's CA certificates, so the image is Debian slim with
   `ca-certificates`.

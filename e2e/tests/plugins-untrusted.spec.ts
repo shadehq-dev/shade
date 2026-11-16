@@ -54,10 +54,12 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await expect(consent.getByText('Nobody has checked this plugin\'s code.')).toBeVisible()
   await expect(consent.getByText('Keep its own data')).toBeVisible()
   // Generated from its capabilities declaration (decision 0008): its route under http.
-  await expect(consent.getByTestId('plugin-consent-capability-http')).toContainText('GET /greet (public)')
-  await expect(consent.getByTestId('plugin-consent-trust')).toContainText('An untrusted plugin: it runs in the sandbox')
+  await expect(consent.getByTestId('plugin-install-capability-http')).toContainText('GET /greet (public)')
+  await expect(consent.getByTestId('plugin-install-trust')).toContainText('An untrusted plugin: it runs in the sandbox')
   await expect(consent.getByRole('button', { name: 'Install' })).toBeDisabled()
-  await consent.getByTestId('plugin-consent-name').fill('greeter')
+  // It stays untrusted, so a checkbox confirms it, not its name (Dimitri, 17 November 2026).
+  await expect(consent.getByTestId('plugin-install-name')).toHaveCount(0)
+  await consent.getByTestId('plugin-install-accept').click()
   await consent.getByRole('button', { name: 'Install' }).click()
 
   // Installed, switched off, and it needs its greeting first.
@@ -136,8 +138,8 @@ test('installs a plugin signed with a trusted key while uploads are off', async 
 
   await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter-signed.shade-plugin.json')
   const consent = page.getByRole('dialog', { name: 'Install greeter-signed?' })
-  await expect(consent.getByTestId('plugin-consent-signature')).toContainText('Signed by shade-tests, a key this instance trusts.')
-  await consent.getByTestId('plugin-consent-name').fill('greeter-signed')
+  await expect(consent.getByTestId('plugin-install-signature')).toContainText('Signed by shade-tests, a key this instance trusts.')
+  await consent.getByTestId('plugin-install-accept').click()
   await consent.getByRole('button', { name: 'Install' }).click()
 
   const card = page.getByTestId('plugin-greeter-signed')

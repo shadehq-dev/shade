@@ -135,6 +135,14 @@ reasons (point 12).
    - The install consent and the Plugins page are generated from it, in English and Dutch, each capability in plain
      words with its parameters. For a trusted plugin the consent also says plainly that it can do anything the
      API's process can: read and change everything.
+   - **One install screen** (16 November 2026, batch B4b of [0049](0049-what-belongs-in-core.md) point 7): a server
+     package signed by a trusted key, one an admin approves and a sandbox package are agreed to on the same screen, in
+     the same order: the plugin and who vouches for it (the key that signed it, the approving admin, or nobody), what
+     trusting it means, its capabilities with what an update newly asks for marked and a switch for each optional one,
+     what its own actor may do, what it builds on and where it shows in the admin. Where the plugin becomes trusted (a
+     signed server package, an approval) the admin confirms by typing its name; a sandbox package, which stays in the
+     sandbox, with a checkbox (Dimitri, 17 November 2026). An approval adds its checks and signing in again
+     ([0007](0007-trusted-and-untrusted-plugins.md) point 6) to that screen.
    - Installing sends what the admin agreed to; installing refuses unless that covers every capability the installed
      version did not have (all of them on a new install). The installed version is read inside the install's
      transaction, under a lock. Each feature part of the manifest lists its own part of the declaration
@@ -465,3 +473,6 @@ reasons (point 12).
   ([0049](0049-what-belongs-in-core.md) point 2, batch A6).
 - 16 November 2026: trust is one property of a capability (`untrusted`, replacing `allowedFor` and `trustProblems`),
   and it decides an untrusted plugin's parts too (point 1; [0049](0049-what-belongs-in-core.md) point 7, batch B4a).
+- 16 November 2026: one install screen for server packages, approvals and sandbox packages; typing the plugin's name
+  confirms where it becomes trusted, a checkbox a sandbox package (point 2; [0049](0049-what-belongs-in-core.md) point
+  7, batch B4b; Dimitri, 17 November 2026).

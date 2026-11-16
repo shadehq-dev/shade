@@ -204,7 +204,7 @@ const settingsPath = (capability: string) => (capability === 'user-accounts' ? '
               </p>
               <!-- Who signed its sandbox package is on its trust badge. -->
               <p v-if="plugin.untrusted" class="mt-1 text-xs text-muted">
-                {{ plugin.untrusted.author ? t('pluginManager.untrusted.consent.author', { author: plugin.untrusted.author }) : t('pluginManager.untrusted.consent.noAuthor') }}
+                {{ plugin.untrusted.author ? t('pluginManager.install.author', { author: plugin.untrusted.author }) : t('pluginManager.install.noAuthor') }}
                 ·
                 {{ plugin.untrusted.capabilities.map(capability => t(`pluginManager.untrusted.capabilities.${capability.replace(':', '_')}`)).join(' · ') }}
                 <template v-if="plugin.untrusted.hosts.length">

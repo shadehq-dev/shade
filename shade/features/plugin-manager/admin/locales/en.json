@@ -87,27 +87,6 @@
         "email_send": "Email the admins of this site",
         "network_request": "Connect to the internet addresses below"
       },
-      "consent": {
-        "title": "Install {name}?",
-        "updateTitle": "Update {name}?",
-        "from": "(now {version})",
-        "author": "By {author}",
-        "noAuthor": "No author given",
-        "unchecked": "Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
-        "asks": "This plugin may:",
-        "new": "New",
-        "publicRoutes": "Answer visitors of the website ({count} addresses)",
-        "editorRoutes": "Answer signed-in team members ({count} addresses)",
-        "hooks": "Hear when pages or content are published",
-        "hosts": "Internet addresses it may connect to:",
-        "never": "It can never see drafts, the team, users, form submissions or orders, and cannot change content.",
-        "install": "Install",
-        "update": "Update",
-        "signed": "Signed by {key}, a key this instance trusts. That says who made it, not what it may do: check what it asks for below.",
-        "unknownKey": "Signed with a key this instance does not trust ({key}), so it counts as unsigned. Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
-        "losesSignature": "The installed version was signed with a trusted key, and this file is not. Install it only if you know why.",
-        "adminPages": "Add pages for admins, forms SHADE shows: {names}"
-      },
       "confirmName": "Type {name} to confirm",
       "stopped": "Stopped by SHADE because it used too much CPU or memory. Switch it on again once it is fixed.",
       "signedOnly": "Untrusted plugins are off, but sandbox packages signed with a key this instance trusts can be installed ({keys}).",
@@ -155,27 +134,6 @@
       "restartByHandHelp": "This is a development setup: stop and start pnpm dev to load the packages.",
       "restartFailed": "Could not restart",
       "consent": {
-        "title": "Install {name}?",
-        "updateTitle": "Update {name}?",
-        "from": "(now {version})",
-        "signedBy": "Signed by {key}, a key this instance trusts.",
-        "replacesDevelopment": "It replaces the plugin of the same name loaded from its own folder (development).",
-        "trusted": "This plugin will be trusted",
-        "trustedHelp": "It runs inside SHADE and can read and change everything: content, the team, users, orders and settings. Install it only from someone you trust.",
-        "afterRestart": "It runs after the next restart.",
-        "accept": "I trust this plugin",
-        "install": "Install",
-        "update": "Update",
-        "cancel": "Cancel",
-        "places": {
-          "title": "Where it shows in the admin",
-          "help": "For information: these parts run in the admin with the editor’s own rights, as its pages do, so they reach no new data. Unlike its pages, they run without being opened.",
-          "widgets": "Cards on the dashboard, for the team members who may see them",
-          "panels": "Panels beside the editor of these collections",
-          "settings": "Sections of the Settings screen, for admins only",
-          "none": "Only on its own pages."
-        },
-        "usesTitle": "Acts on its own, in its background work, its data sources and its routes for users and for anyone, and may then",
         "uses": {
           "core": {
             "content_read": "Read the published site: its entries and settings, data sources and what is scheduled to publish",
@@ -193,12 +151,6 @@
           },
           "own": "Use its own permission {action}",
           "sharedBy": "(shared by the {plugin} plugin)"
-        },
-        "requires": {
-          "title": "Builds on other plugins",
-          "item": "{name} {range} (installed: {installed})",
-          "shared": "Uses these collections it shares: {collections}",
-          "help": "It can only be switched on after them, and they can’t be switched off, uninstalled or updated to a version it doesn’t work with while it is on."
         }
       },
       "approvedBy": "Approved by {name} on {date}",
@@ -416,12 +368,10 @@
       "revokeDescription": "{name} is switched off now, its processes and schedules stop, and it no longer runs after the next restart. To run it again, an admin approves it again.",
       "revoked": "The approval of {name} was revoked and the plugin switched off.",
       "revokeFailed": "The approval could not be revoked",
-      "modalTitle": "Approve {name}",
       "loading": "Checking the package…",
       "loadFailed": "The package could not be checked",
       "package": "{name} {version}",
       "hash": "Package hash",
-      "warning": "Runs inside SHADE and can do anything SHADE's process can: it can read and change everything.",
       "cannotApprove": "It can’t be approved now",
       "checks": "Checks",
       "checksHelp": "Worked out from the package alone; nothing in it runs. Information, not a guarantee.",
@@ -469,8 +419,6 @@
       "passkeyFailed": "The passkey was not accepted",
       "needsSecondFactor": "Set up two-factor or a passkey on your account page before you approve a plugin.",
       "accountPage": "Account page",
-      "typeName": "Type {name} to approve",
-      "approve": "Approve",
       "approvedToast": "{name} is approved. It runs after a restart.",
       "approveFailed": "The package could not be approved"
     },
@@ -532,6 +480,49 @@
     },
     "outsideServices": {
       "onPlugin": "SHADE stopped calling {host} for this plugin for a while, after repeated failures. Next try {next}. This does not make the plugin unhealthy."
+    },
+    "install": {
+      "title": "Install {name}?",
+      "updateTitle": "Update {name}?",
+      "approveTitle": "Approve {name}",
+      "from": "(now {version})",
+      "author": "By {author}",
+      "noAuthor": "No author given",
+      "signer": {
+        "trusted": "Signed by {key}, a key this instance trusts. That says who made it, not what it may do: check what it asks for below.",
+        "approval": "Approved by you on this screen, for exactly this file: you vouch for it. That says who checked it, not what it may do: check what it asks for below.",
+        "unknown": "Signed with a key this instance does not trust ({key}), so it counts as unsigned. Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
+        "unsigned": "Nobody has checked this plugin's code. Install it only if you trust where it comes from."
+      },
+      "losesSignature": "The installed version was signed with a trusted key, and this file is not. Install it only if you know why.",
+      "replacesDevelopment": "It replaces the plugin of the same name loaded from its own folder (development).",
+      "trusted": {
+        "title": "This plugin will be trusted",
+        "help": "It runs inside SHADE and can read and change everything: content, the team, users, orders and settings. Install it only from someone you trust."
+      },
+      "hearsPublishing": "Hear when pages or content are published",
+      "never": "It can never see drafts, the team, users, form submissions or orders, and cannot change content.",
+      "usesTitle": "Acts on its own, in its background work, its data sources and its routes for users and for anyone, and may then",
+      "requires": {
+        "title": "Builds on other plugins",
+        "item": "{name} {range} (installed: {installed})",
+        "shared": "Uses these collections it shares: {collections}",
+        "help": "It can only be switched on after them, and they can’t be switched off, uninstalled or updated to a version it doesn’t work with while it is on."
+      },
+      "places": {
+        "title": "Where it shows in the admin",
+        "help": "For information: these parts run in the admin with the editor’s own rights, as its pages do, so they reach no new data. Unlike its pages, they run without being opened.",
+        "widgets": "Cards on the dashboard, for the team members who may see them",
+        "panels": "Panels beside the editor of these collections",
+        "settings": "Sections of the Settings screen, for admins only",
+        "none": "Only on its own pages."
+      },
+      "afterRestart": "It runs after the next restart.",
+      "typeName": "Type {name} to confirm",
+      "install": "Install",
+      "update": "Update",
+      "approve": "Approve",
+      "accept": "I have read what this plugin asks for, and install it"
     }
   }
 }

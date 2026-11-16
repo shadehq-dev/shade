@@ -20,8 +20,8 @@ import { dataTaskRecords } from '../../data-tasks/server/index.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host.ts'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts.ts'
-import { InstallPluginPackageConsent, PackageConsentInput, type CapabilityConsent } from '../shared/capabilities.ts'
-import { packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages.ts'
+import { InstallPluginPackageConsent, PackageConsentInput } from '../shared/capabilities.ts'
+import { packageCapabilities, packageUses, PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason, type PluginPackageSummary } from '../shared/packages.ts'
 import { agreedOptional, capabilityConsent, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
 import { enabledDependents, refreshPluginSwitch } from './plugins.ts'
@@ -32,52 +32,14 @@ import { customRolesChanged, removePluginRoles, teamMemberNames } from '../../te
 import { plugins as pluginsTable } from './plugins.sql.ts'
 import { untrustedPlugins } from './untrusted.sql.ts'
 
+export type { PluginPackageSummary } from '../shared/packages.ts'
+
 /*
  * Server packages of trusted plugins (decision 0007): a server package signed by a trusted key, or approved by an admin
  * for exactly its hash where approvals are on (point 6, `approvalId`), is stored here and loaded by the API at its next
  * start (installs, updates and removals take effect after a restart, which an admin asks for here too). The API
  * unpacks and imports them (apps/api/src/plugins/plugin-packages.ts); this file decides what may be installed.
  */
-
-/** What the consent screen shows before installing. */
-export interface PluginPackageSummary {
-  name: string
-  version: string
-  description: string
-  /** The SHADE versions it works with. */
-  shade: string
-  /** The trusted key it was signed with; null for a package an admin approves (decision 0007 point 6). */
-  signedBy: string | null
-  /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
-  replaces: 'development' | 'installed' | null
-  previousVersion: string | null
-  /**
-   * What it may do (decision 0008): its capabilities as signed in the package (`packageCapabilities`).
-   */
-  capabilities: ResolvedCapabilities
-  /** The consent generated from them: each capability, what is new, what asks again, what is refused or skipped. */
-  consent: CapabilityConsent
-  /** The actions its own actor may perform (`uses`, decision 0008 point 4), as signed. */
-  uses: string[]
-  /** Those the installed version's actor could not; all of them for a new install. */
-  newUses: string[]
-  /** True when it asks for something the installed version did not, or nothing is installed: the consent is asked again. */
-  asksForMore: boolean
-  /**
-   * Where it shows in the admin besides its pages (decision 0009), for information: no new data access, so nothing
-   * is asked again for them.
-   */
-  adminPlaces: PluginAdminPlaces
-  /** Those the installed version did not show in; all of them for a new install. */
-  newAdminPlaces: PluginAdminPlaces
-  /** The plugins it builds on (decision 0009): each with the versions it works with and the version installed. */
-  requires: { name: string, range: string, installed: string }[]
-  /**
-   * The shared collections of those plugins its own actor may act on (decision 0009), by plugin: the consent names
-   * both plugins. Each action is also among `uses`, where an update that adds one asks again.
-   */
-  sharedUses: { plugin: string, collection: string, actions: string[] }[]
-}
 
 /**
  * The bare modules a bundled plugin.mjs imports: statements starting a line (`import … from "x"`, `import "x"`,

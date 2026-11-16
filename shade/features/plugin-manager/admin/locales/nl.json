@@ -87,27 +87,6 @@
         "email_send": "De beheerders van deze site mailen",
         "network_request": "Verbinding maken met de internetadressen hieronder"
       },
-      "consent": {
-        "title": "{name} installeren?",
-        "updateTitle": "{name} bijwerken?",
-        "from": "(nu {version})",
-        "author": "Door {author}",
-        "noAuthor": "Geen maker opgegeven",
-        "unchecked": "Niemand heeft de code van deze plugin gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
-        "asks": "Deze plugin mag:",
-        "new": "Nieuw",
-        "publicRoutes": "Bezoekers van de website antwoorden ({count} adressen)",
-        "editorRoutes": "Ingelogde teamleden antwoorden ({count} adressen)",
-        "hooks": "Horen wanneer pagina's of inhoud gepubliceerd worden",
-        "hosts": "Internetadressen waarmee hij verbinding mag maken:",
-        "never": "Hij ziet nooit concepten, het team, gebruikers, formulierinzendingen of bestellingen, en kan geen inhoud wijzigen.",
-        "install": "Installeren",
-        "update": "Bijwerken",
-        "signed": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt. Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
-        "unknownKey": "Ondertekend met een sleutel die deze installatie niet vertrouwt ({key}), dus hij telt als niet ondertekend. Niemand heeft de code van deze plugin gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
-        "losesSignature": "De geïnstalleerde versie was ondertekend met een vertrouwde sleutel, dit bestand niet. Installeer het alleen als je weet waarom.",
-        "adminPages": "Pagina's toevoegen voor beheerders, formulieren die SHADE toont: {names}"
-      },
       "confirmName": "Typ {name} om te bevestigen",
       "stopped": "Gestopt door SHADE omdat de plugin te veel processorkracht of geheugen gebruikte. Zet hem weer aan als het is opgelost.",
       "signedOnly": "Niet-vertrouwde plugins staan uit, maar sandboxpakketten die ondertekend zijn met een sleutel die deze installatie vertrouwt, kunnen worden geïnstalleerd ({keys}).",
@@ -155,27 +134,6 @@
       "restartByHandHelp": "Dit is een ontwikkelomgeving: stop pnpm dev en start het opnieuw om de pakketten te laden.",
       "restartFailed": "Herstarten is niet gelukt",
       "consent": {
-        "title": "{name} installeren?",
-        "updateTitle": "{name} bijwerken?",
-        "from": "(nu {version})",
-        "signedBy": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt.",
-        "replacesDevelopment": "Het vervangt de plugin met dezelfde naam die uit zijn eigen map is geladen (ontwikkeling).",
-        "trusted": "Deze plugin wordt vertrouwd",
-        "trustedHelp": "Hij draait binnen SHADE en kan alles lezen en wijzigen: content, het team, gebruikers, bestellingen en instellingen. Installeer hem alleen van iemand die je vertrouwt.",
-        "afterRestart": "Hij werkt na de volgende herstart.",
-        "accept": "Ik vertrouw deze plugin",
-        "install": "Installeren",
-        "update": "Bijwerken",
-        "cancel": "Annuleren",
-        "places": {
-          "title": "Waar hij in het beheer verschijnt",
-          "help": "Ter informatie: deze onderdelen draaien in het beheer met de eigen rechten van de redacteur, net als zijn pagina’s, en komen dus niet bij nieuwe gegevens. Anders dan zijn pagina’s draaien ze zonder dat je ze opent.",
-          "widgets": "Kaarten op het dashboard, voor de teamleden die ze mogen zien",
-          "panels": "Panelen naast de editor van deze collecties",
-          "settings": "Onderdelen van het scherm Instellingen, alleen voor beheerders",
-          "none": "Alleen op zijn eigen pagina’s."
-        },
-        "usesTitle": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor gebruikers en voor iedereen, en mag dan",
         "uses": {
           "core": {
             "content_read": "De gepubliceerde site lezen: de items en instellingen, gegevensbronnen en wat gepland staat om te publiceren",
@@ -193,12 +151,6 @@
           },
           "own": "Zijn eigen recht {action} gebruiken",
           "sharedBy": "(gedeeld door de plugin {plugin})"
-        },
-        "requires": {
-          "title": "Bouwt voort op andere plugins",
-          "item": "{name} {range} (geïnstalleerd: {installed})",
-          "shared": "Gebruikt deze collecties die die plugin deelt: {collections}",
-          "help": "Het kan pas aan na die plugins, en zolang het aan staat kunnen zij niet uit, niet verwijderd en niet bijgewerkt worden naar een versie waarmee het niet werkt."
         }
       },
       "approvedBy": "Goedgekeurd door {name} op {date}",
@@ -416,12 +368,10 @@
       "revokeDescription": "{name} gaat nu uit, de processen en planningen stoppen, en het draait na de volgende herstart niet meer. Om het weer te laten draaien, keurt een beheerder het opnieuw goed.",
       "revoked": "De goedkeuring van {name} is ingetrokken en de plugin staat uit.",
       "revokeFailed": "De goedkeuring kon niet worden ingetrokken",
-      "modalTitle": "{name} goedkeuren",
       "loading": "Het pakket wordt gecontroleerd…",
       "loadFailed": "Het pakket kon niet worden gecontroleerd",
       "package": "{name} {version}",
       "hash": "Hash van het pakket",
-      "warning": "Draait binnen SHADE en kan alles wat het proces van SHADE kan: het kan alles lezen en wijzigen.",
       "cannotApprove": "Het kan nu niet worden goedgekeurd",
       "checks": "Controles",
       "checksHelp": "Afgeleid uit alleen het pakket; er draait niets van. Informatie, geen garantie.",
@@ -469,8 +419,6 @@
       "passkeyFailed": "De passkey werd niet geaccepteerd",
       "needsSecondFactor": "Stel tweestapsverificatie of een passkey in op je accountpagina voordat je een plugin goedkeurt.",
       "accountPage": "Accountpagina",
-      "typeName": "Typ {name} om goed te keuren",
-      "approve": "Goedkeuren",
       "approvedToast": "{name} is goedgekeurd. Het draait na een herstart.",
       "approveFailed": "Het pakket kon niet worden goedgekeurd"
     },
@@ -532,6 +480,49 @@
     },
     "outsideServices": {
       "onPlugin": "SHADE belt {host} even niet voor deze plugin, na herhaalde fouten. Volgende poging {next}. De plugin is hierdoor niet ongezond."
+    },
+    "install": {
+      "title": "{name} installeren?",
+      "updateTitle": "{name} bijwerken?",
+      "approveTitle": "{name} goedkeuren",
+      "from": "(nu {version})",
+      "author": "Door {author}",
+      "noAuthor": "Geen maker opgegeven",
+      "signer": {
+        "trusted": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt. Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
+        "approval": "Door jou goedgekeurd op dit scherm, voor precies dit bestand: jij staat ervoor in. Dat zegt wie het nakeek, niet wat het mag: kijk hieronder wat het vraagt.",
+        "unknown": "Ondertekend met een sleutel die deze installatie niet vertrouwt ({key}), dus hij telt als niet ondertekend. Niemand heeft de code van deze plugin gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
+        "unsigned": "Niemand heeft de code van deze plugin gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt."
+      },
+      "losesSignature": "De geïnstalleerde versie was ondertekend met een vertrouwde sleutel, dit bestand niet. Installeer het alleen als je weet waarom.",
+      "replacesDevelopment": "Het vervangt de plugin met dezelfde naam die uit zijn eigen map is geladen (ontwikkeling).",
+      "trusted": {
+        "title": "Deze plugin wordt vertrouwd",
+        "help": "Hij draait binnen SHADE en kan alles lezen en wijzigen: content, het team, gebruikers, bestellingen en instellingen. Installeer hem alleen van iemand die je vertrouwt."
+      },
+      "hearsPublishing": "Horen wanneer pagina's of inhoud gepubliceerd worden",
+      "never": "Hij ziet nooit concepten, het team, gebruikers, formulierinzendingen of bestellingen, en kan geen inhoud wijzigen.",
+      "usesTitle": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor gebruikers en voor iedereen, en mag dan",
+      "requires": {
+        "title": "Bouwt voort op andere plugins",
+        "item": "{name} {range} (geïnstalleerd: {installed})",
+        "shared": "Gebruikt deze collecties die die plugin deelt: {collections}",
+        "help": "Het kan pas aan na die plugins, en zolang het aan staat kunnen zij niet uit, niet verwijderd en niet bijgewerkt worden naar een versie waarmee het niet werkt."
+      },
+      "places": {
+        "title": "Waar hij in het beheer verschijnt",
+        "help": "Ter informatie: deze onderdelen draaien in het beheer met de eigen rechten van de redacteur, net als zijn pagina’s, en komen dus niet bij nieuwe gegevens. Anders dan zijn pagina’s draaien ze zonder dat je ze opent.",
+        "widgets": "Kaarten op het dashboard, voor de teamleden die ze mogen zien",
+        "panels": "Panelen naast de editor van deze collecties",
+        "settings": "Onderdelen van het scherm Instellingen, alleen voor beheerders",
+        "none": "Alleen op zijn eigen pagina’s."
+      },
+      "afterRestart": "Hij werkt na de volgende herstart.",
+      "typeName": "Typ {name} om te bevestigen",
+      "install": "Installeren",
+      "update": "Bijwerken",
+      "approve": "Goedkeuren",
+      "accept": "Ik heb gelezen wat deze plugin vraagt, en installeer hem"
     }
   }
 }
