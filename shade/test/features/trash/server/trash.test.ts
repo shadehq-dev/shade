@@ -134,7 +134,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the Trash screen and its period (decision 0
     await deleteMedia(admin(), image.id)
     const now = Date.now()
 
-    expect(await purgeExpired(admin(), new Date(now + 29 * DAY_MS))).toEqual({})
+    // The four changes' events (decision 0051) are kept 7 days; the trash 30.
+    expect(await purgeExpired(admin(), new Date(now + 29 * DAY_MS))).toEqual({ events: 4 })
     // Both pages go in one run: the one that links first, then the one it linked to.
     expect(await purgeExpired(admin(), new Date(now + 31 * DAY_MS))).toEqual({ trash: 3 })
     expect(await test.db.select().from(tables.entryTrash)).toEqual([])
@@ -143,7 +144,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the Trash screen and its period (decision 0
     const later = await createPage('Later', 'later')
     await deleteEntry(admin(), PAGES, later.id)
     await updateRetention(admin(), { days: { trash: 7 } })
-    expect(await purgeExpired(admin(), new Date(Date.now() + 8 * DAY_MS))).toEqual({ trash: 1 })
+    expect(await purgeExpired(admin(), new Date(Date.now() + 8 * DAY_MS))).toEqual({ trash: 1, events: 2 })
     expect(await listTrash(admin(), {})).toMatchObject({ total: 0 })
   })
 })

@@ -1,0 +1,7 @@
+{
+  "events": {
+    "errors": {
+      "pluginsOwn": "emit is for a plugin's own events: use the context SHADE gave the plugin's code"
+    }
+  }
+}

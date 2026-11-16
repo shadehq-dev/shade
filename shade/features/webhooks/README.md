@@ -51,7 +51,7 @@ What [Webhooks](https://docs.shadehq.dev/guide/services/webhooks) in the docs is
   - `GET /api/webhooks/:id/deliveries?page=`, `POST /api/webhooks/:id/deliveries/:delivery/resend`
 - The plugin SDK's server entry exports `sendWebhookEvent`, and the types `PluginEvent` and `PluginEventListener`.
 - Events between plugins (decision 0010 point 27), `shade/features/webhooks/server/events.ts`: the manifest part `on`
-  (`{ '<sender>.<event>': (ctx, event) => … }`; never the plugin's own events; trusted plugins only), the `events`
+  (`{ '<sender>.<event>': (ctx, event) => … }`; never the plugin's own events; trusted plugins only), the `subscribe`
   capability (a line `hears <event>` per event, may be optional) and the queue `events.deliver` (`EVENT_RETRIES` 5
   after the first, `EVENT_BACKOFF_MS` a minute, 30 seconds a try). `sendWebhookEvent` writes one job per listener
   (`queueEvent`) with the deliveries, in the same transaction, and wakes the worker once it commits if there is any.

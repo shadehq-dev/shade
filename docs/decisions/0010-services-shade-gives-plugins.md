@@ -474,7 +474,7 @@ them services), and a plugin calls one small interface.
       plugin with events but no addresses on the Webhooks screen still has listeners.
     - **27.2 A plugin listens with `on`**, a manifest part: `on: { 'commerce.order.paid': (ctx, event) => … }`, each key
       `<sender>.<event>`, never the plugin's own, each value `(ctx, event) => Promise<void>`. It needs the capability
-      `events`, whose lines are the events it hears ("hears commerce.order.paid"), so the consent says what it learns of
+      `subscribe` (`events` until 16 November 2026, [0051](0051-one-event-bus.md)), whose lines are the events it hears ("hears commerce.order.paid"), so the consent says what it learns of
       another plugin's changes; a new event asks again. It may be optional. Trusted plugins only.
       (to be built) Untrusted plugins listen later, with the sandbox called at `POST /__shade/events/<event>` as for
       their schedules ([0008](0008-one-capabilities-declaration.md) point 11), when an untrusted plugin needs it.
@@ -800,7 +800,7 @@ them services), and a plugin calls one small interface.
 | A listener seeing a change that rolled back (point 27) | Its job is written in the sender's transaction | `shade/test/features/webhooks/server/events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
 | A listener acting with the sender's rights (point 27) | It runs as its own actor (`asPlugin`) and gets only the event | `events.test.ts`: "reaches a listener after the sender's change commits, as the listener, with the sender's data only" |
 | A listener that is off still acting (point 27) | It is checked when its job runs: off or without the capability, nothing happens | `events.test.ts`: "is quiet while the listener is off, and in the error log as the listener's after its last try" |
-| An untrusted plugin listening, or a plugin hearing what its consent doesn't list (point 27) | `on` is refused for untrusted plugins and without the `events` capability, whose lines are the events | `events.test.ts`: "refuses a listener of its own events, one without the capability, and odd listeners" |
+| An untrusted plugin listening, or a plugin hearing what its consent doesn't list (point 27) | `on` is refused for untrusted plugins and without the `subscribe` capability, whose lines are the events | `events.test.ts`: "refuses a listener of its own events, one without the capability, and odd listeners" |
 | A plugin reaching an internal service (cloud metadata, the database) through a connection (point 28) | The same address checks and pinning as `pluginFetch`; no redirect on upgrade | `shade/test/kernel/connections.test.ts` (refusals, internal and mixed answers, a literal address); `apps/api/test/threads/websocket-client.test.ts` (the connection goes to the checked address) |
 | A plugin connecting somewhere the admin never agreed to (point 28) | Hosts and protocols declared and shown on the consent screen; undeclared refused | `shade/test/features/plugin-manager/server/connections.test.ts` |
 | A feed flooding the worker's memory (point 28) | 1 MB per message, backpressure, idle timeout, the process's heap limit | `websocket-client.test.ts` (too large, too slow, idle, the hold reaching the socket); `shade/test/kernel/connections.test.ts` (a stream) |
@@ -930,3 +930,5 @@ them services), and a plugin calls one small interface.
   [0049](0049-what-belongs-in-core.md), batch Q1).
 - 16 November 2026: the host of the client's programs is `shade-programs` (was `shade-services`; [0002](0002-an-instance-anywhere-docker-runs.md)
   point 14).
+- 16 November 2026: the capability to hear other plugins' events (point 27.2) is `subscribe` (was `events`), so the word
+  `events` leaves the manifest: `emits` declares a plugin's events, `on` hears them ([0051](0051-one-event-bus.md), P2b).

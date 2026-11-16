@@ -52,6 +52,8 @@ export const PARTS: Record<string, Part> = {
   'queue': { layer: 'foundation', uses: ['retention', 'limits'], role: 'the queues of core: the outbox, its relay and the definitions of the queues' },
   // Background data tasks (decision 0002 point 6.1): core's and trusted plugins' work on stored data, a batch per job.
   'data-tasks': { layer: 'foundation', uses: ['audit', 'queue'], role: 'background data tasks: work on stored data done once on the worker, a batch at a time, with its progress' },
+  // One event bus (decision 0051): the catalog of events, each written in its change's transaction.
+  'events': { layer: 'foundation', uses: ['retention'], role: 'the event bus: the catalog of events and emitting one in the transaction of its change' },
   // Outgoing signed webhooks (decision 0010 point 20): addresses, events from plugins, the delivery log, on the queue.
   'webhooks': { layer: 'foundation', uses: ['audit', 'errors', 'privacy', 'queue', 'retention'], role: 'outgoing signed webhooks: the addresses, the events plugins send and the delivery log' },
   // Core features' health and fault boundary (decision 0004 point 20.6) and the outside services SHADE stopped calling (decision 0019 point 13.10); the plugins' health shares its measures.

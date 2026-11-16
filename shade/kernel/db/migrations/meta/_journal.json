@@ -470,6 +470,20 @@
       "when": 1794849281487,
       "tag": "0066_publishing_preview_shares",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1794854300900,
+      "tag": "0067_events_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1794854311725,
+      "tag": "0068_subscribe_capability_renamed",
+      "breakpoints": true
     }
   ]
 }

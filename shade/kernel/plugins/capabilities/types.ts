@@ -96,8 +96,11 @@ export interface PluginCapabilities {
    * they go is the admins' (the Webhooks screen); the delivery log is core's.
    */
   webhooks?: CapabilityEntry & { events: Record<string, string> }
-  /** Hears other plugins' webhook events (decision 0010 point 27): lines from the manifest part `on`. Trusted plugins only. */
-  events?: CapabilityEntry
+  /**
+   * Hears other plugins' events (decision 0010 point 27, decision 0051): lines from the manifest part `on`. Trusted plugins
+   * only. Was `events` until 16 November 2026 (read as `subscribe` until 0.1.0, `CAPABILITY_ALIASES`).
+   */
+  subscribe?: CapabilityEntry
   /**
    * Realtime (decision 0049 point 9.1), two channels kept apart on the consent: updates (its lines are the routes with
    * `realtime`, decision 0010 point 24) and sockets (a line per socket of the manifest part `realtime`, decision 0011
@@ -139,7 +142,7 @@ export type CapabilityName = keyof PluginCapabilities
 
 /** Every capability, in the order the consent screen lists them. */
 export const CAPABILITY_NAMES = [
-  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'events', 'realtime', 'notify', 'email', 'payments',
+  'http', 'schedule', 'kv', 'cache', 'queue', 'process', 'network', 'files', 'webhooks', 'subscribe', 'realtime', 'notify', 'email', 'payments',
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
@@ -148,7 +151,7 @@ export const CAPABILITY_NAMES = [
  * Earlier names of capabilities that stored and signed declarations may still hold (decision 0049 points 9.1 and A5): a
  * package signed before a rename keeps its signature, so its declaration is read under the new name.
  */
-export const CAPABILITY_ALIASES: Readonly<Record<string, CapabilityName>> = { live: 'realtime', services: 'programs' }
+export const CAPABILITY_ALIASES: Readonly<Record<string, CapabilityName>> = { live: 'realtime', services: 'programs', events: 'subscribe' }
 
 /**
  * A declaration (a manifest's `capabilities`, or a package's resolved ones) with each earlier name read as the current

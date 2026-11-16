@@ -1,7 +1,9 @@
 # 0051 — One event bus: events written in the transaction, two kinds of delivery, everything else an adapter
 
-**Status: Accepted** (15 November 2026). Not built yet: points 1 to 9 are to be built. Batch P2 of the 0049 plan (shade-workspace:
-plans/core-boundary-batches-2026-11-15.md); built before phase E, so the payments, forms, editorial and import plugins
+**Status: Accepted** (15 November 2026). Being built, batch P2b (shade-workspace: plans/core-boundary-batches-2026-11-15.md),
+in four parts: points 1 to 3 and the size and chain limits of point 8 are built (part 1, 16 November 2026: the event,
+the catalog, `emitEvent` in the transaction, the entries' events); delivery (point 4), subscriptions (point 5), the
+adapters (point 6) and the caps of point 8 are to be built. Proposed as batch P2 of the 0049 plan; built before phase E, so the payments, forms, editorial and import plugins
 emit and hear events one way. It would amend [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 8
 (the queue as its transport), [0009](0009-the-sdk-contract-and-where-plugins-appear.md) (hooks),
 [0010](0010-services-shade-gives-plugins.md) point 27 (events between plugins) and the webhooks points of 0010, and it
@@ -40,13 +42,18 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
    `subject` what it is about (`{ type, id }`), `causedBy` the principal of [0050](0050-one-permission-model.md) point
    1, `id` unique and the idempotency key for every subscriber.
 2. **A catalog of events.** Every event is declared once, where its source lives (a core feature's `events.ts`, a
-   plugin's new manifest part `events`, replacing the event map of the `webhooks` capability): its payload schema and
-   which **views** it offers: `full` (core and trusted plugins), `ids` (untrusted plugins: subject and ids only) and
+   plugin's new manifest part `emits`, replacing the event map of the `webhooks` capability, which is read as `emits`
+   until 0.1.0): its payload schema and which **views** it offers: `full` (core and trusted plugins), `ids` (untrusted plugins: subject and ids only) and
    `external` (webhooks: a declared public shape; personal data only when the event says so and the endpoint is
-   shown it on the consent). A subscriber gets the richest view its kind allows and nothing more.
-3. **Emitting is writing, in the transaction.** `emit(tx, name, subject, data)` writes the event to the outbox in the
-   change's transaction, as `enqueue` does today. An event exists exactly when its change committed. Emitting outside a
-   transaction is refused.
+   shown it on the consent). A subscriber gets the richest view its kind allows and nothing more. A view may be built
+   from the stored data when it is delivered: an entry event stores the version it is about, never the entry (point
+   8), and its `full` view reads that version, so a subscriber that runs later still gets what was saved then.
+3. **Emitting is writing, in the transaction.** `emitEvent(ctx, name, subject, data)`, with `ctx` on the change's
+   transaction, writes the event in that transaction (the table `events`; its durable deliveries are jobs of the
+   outbox, point 4). An event exists exactly when its change committed. Emitting outside a transaction is refused.
+   It takes the context, not the transaction alone as `enqueue` does: the event names who caused it, its request and
+   its parent event, and a plugin may emit only its own (`emit(ctx, 'order.paid', subject, data)`, as
+   `<plugin>.order.paid`).
 4. **Two kinds of delivery, chosen per subscription:**
    - **durable**: from the outbox, on the queue, at least once, retried with backoff, recorded per subscriber (outcome,
      tries, last error; resend for admins), each subscriber idempotent on `id`. For whatever must not be lost: the
@@ -57,7 +64,8 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 
    No subscription runs inside the transaction; checks that must block a change stay save, publish and field checks.
 5. **Subscriptions.** Core features subscribe in code (`subscribe(name, key, handler, { delivery, feature })`).
-   Plugins subscribe in the manifest part `on`, which takes core events too: the nine hooks become subscriptions to
+   Plugins subscribe in the manifest part `on`, with the capability `subscribe` (its consent lines are the events it
+   hears; `events` until 16 November 2026), which takes core events too: the nine hooks become subscriptions to
    catalog events (`onEntrySave` to `entries.entry.saved` and so on), with today's hook names kept as aliases until
    0.1.0. A durable plugin subscription runs as the plugin's own principal with `causedBy` in its context; what the
    caller could do no longer travels with it, so a plugin that wrote with the caller's rights in a hook declares the
@@ -87,7 +95,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 8. **Limits.** At most 64 KB of `data` per event (larger things are referenced by id); a `causedBy` chain deeper than 8
    events is refused (loops); per-plugin emit and subscription counts are capped and count toward the queued-jobs
    limit of 0002 point 17. No ordering is promised; `at` and the subject's version let a subscriber drop stale events.
-9. **What new plugins build on.** A plugin declares its events with schema and views in `events`, emits with `emit(tx,
+9. **What new plugins build on.** A plugin declares its events with schema and views in `emits`, emits with `emit(ctx,
    …)` inside its own transactions, and hears core's and other plugins' events in `on`, choosing `durable`
    (default) or `immediate`. Payments emits status events; forms emits submissions and subscribes per form; editorial
    subscribes to entry events (translation state, review withdrawal) and emits its own; import emits one event per
@@ -108,10 +116,10 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 ## Threat model
 | Threat | Defence | Proven by |
 | --- | --- | --- |
-| An event leaks personal data to a webhook or the sandbox | Views per audience; `external` only with a declared shape and consent; `ids` for untrusted | (to be built) a view test per audience |
+| An event leaks personal data to a webhook or the sandbox | Views per audience; `external` only with a declared shape and consent; `ids` for untrusted | `emit.test.ts`: "offers each audience its view: full as declared, ids without data, external in its public shape"; entries' `events.test.ts`: the external view without the fields' data (the consent per address: to be built) |
 | A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | (to be built) a crash test between commit and delivery |
 | A subscriber runs twice | Every subscriber is idempotent on the event `id`; the delivery record claims it | (to be built) a duplicate-delivery test |
-| Events loop between plugins | `causedBy` depth limit of 8 | (to be built) a loop test |
+| Events loop between plugins | `causedBy` depth limit of 8 | `emit.test.ts`: "refuses the ninth event of a chain, each emitted while handling the one before (a loop)" |
 | A durable hook acts with rights the caller lost | Durable plugin subscriptions run as the plugin, under its grants | (to be built) a test with a demoted caller |
 | A plugin floods the queue | Emit and subscription caps, counted toward the queued-jobs limit | (to be built) a limit test |
 
@@ -121,7 +129,9 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 - Plugins declare events once for other plugins, the sandbox and webhooks; core can offer its own events to webhooks.
 - Hooks become durable and run as the plugin: the website plugin's two hook handlers (`onAddressesMoved`,
   `onPluginSwitch`) and appointments' (`onPluginSettings`) declare the grants they use.
-- The `webhooks` capability keeps sending to endpoints; its event map moves to the manifest part `events`.
+- The `webhooks` capability keeps sending to endpoints; its event map moves to the manifest part `emits`.
+- Three names, one job each: `emits` declares a plugin's events, `on` hears them, the capability `subscribe` allows
+  hearing them. The word `events` leaves the manifest.
 
 ## Revisit when
 - A subscriber needs ordering per subject that `at` and versions cannot give.
@@ -132,3 +142,11 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 - 15 November 2026: proposed (batch P2 of the 0049 plan), from a reading of the code at workspace `e8dffef`.
 - 15 November 2026: accepted by Dimitri.
 - 16 November 2026: "door" renamed "extension point", as in [0049](0049-what-belongs-in-core.md) (Dimitri).
+- 16 November 2026: part 1 of P2b built: the event and the table `events`, the catalog with its views, `emitEvent` in the
+  transaction with its limits, and the entries' events emitted in their changes' transactions. Settled with Dimitri
+  before the build: `emitEvent` takes the context (point 3); `emits` declares, `on` hears, the capability `subscribe`
+  (was `events`) allows hearing (points 2, 5, 9); an entry event stores its version, not the entry, and its `full` view
+  reads that version, a deletion its last (point 2, for 0049's D1); entries' `external` view is their collection, id,
+  version, language, status, title and address, never their fields, with `entries.entry.saved` (drafts) only for an
+  address that asks for drafts; every job of a switched-off plugin waits (point 5, part 2); untrusted plugins'
+  `onPublish` and `onUnpublish` keep firing as aliases until 0.1.0 (part 4).

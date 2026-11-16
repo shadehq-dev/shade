@@ -1,5 +1,5 @@
 import { and, count, desc, eq, getTableName, inArray, lt } from 'drizzle-orm'
-import type { ServiceContext } from '../../../kernel/context.ts'
+import { withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, notFound, validation } from '../../../kernel/errors.ts'
 import { entryLimitOf } from '../../../kernel/permissions.ts'
@@ -9,7 +9,8 @@ import { recordAudit } from '../../audit/server/index.ts'
 import { getCollection } from '../shared/index.ts'
 import type { Entry } from '../shared/entries.ts'
 import { announce, rebuildReason, userIdOf } from './announce.ts'
-import { can, idColumn, keyOf, lockAnyRow, lockRow, readEntry, type Key } from './entry-rows.ts'
+import { can, idColumn, keyOf, lockAnyRow, lockRow, readEntry, toEntry, type Key } from './entry-rows.ts'
+import { emitEntryEvent } from './events.ts'
 import { loadData } from './mapping.ts'
 import { column, resolveModel, type Model } from './model.ts'
 import { collectReferences, findReferrers, missingReferenceIssues } from './refs.ts'
@@ -77,6 +78,9 @@ export async function trash(ctx: ServiceContext, model: Model, id: string, hooks
       summary: `Moved ${model.config.labels.singular.toLowerCase()} "${title}" to the trash`,
       meta: { title }
     })
+    // About its last version (Dimitri, 16 November 2026), so the full view reads what was deleted.
+    const deleted = toEntry(model, row, data!)
+    await emitEntryEvent(withDb(ctx, tx), 'deleted', model, deleted, deleted.meta.latestVersionId)
   })
   if (wasLive && model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'delete', title), ctx.actor?.id)
   await announce(ctx, 'entry.deleted', { collection: slug, id: String(key), data: last })
@@ -118,7 +122,9 @@ export async function restoreEntry(ctx: ServiceContext, slug: string, id: string
       summary: `Restored ${model.config.labels.singular.toLowerCase()} "${trashed.title}" from the trash`,
       meta: { title: trashed.title }
     })
-    return (await readEntry(tx, model, key))!
+    const restored = (await readEntry(tx, model, key))!
+    await emitEntryEvent(withDb(ctx, tx), 'saved', model, restored, restored.meta.latestVersionId)
+    return restored
   })
   await announce(ctx, 'entry.saved', { collection: slug, entry })
   await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })

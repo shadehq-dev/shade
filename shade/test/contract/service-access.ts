@@ -388,6 +388,7 @@ export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   pluginFiles: open(`${PLUGIN_CONTEXT}; each call checks the plugin's files capability first, and reaches only its own files (decision 0010 point 21)`),
   notify: open(`${PLUGIN_CONTEXT}; it checks the plugin's notify capability first (decision 0010 point 25)`),
   cancelNotification: open(`${PLUGIN_CONTEXT}; it checks the plugin's notify capability first, and reaches only its own notifications (decision 0010 point 25)`),
+  emit: open(`${PLUGIN_CONTEXT}; FORBIDDEN outside one, and it writes only the plugin's own declared events, in its change's transaction (decision 0051)`),
   enqueueJob: open(`${PLUGIN_CONTEXT}; it checks the plugin's queue capability first, and writes only the plugin's own declared jobs (decision 0003 point 8)`),
   cancelPluginJob: open(`${PLUGIN_CONTEXT}; it checks the plugin's queue capability first, and reaches only the plugin's own jobs (decision 0003 point 8)`),
   getPaymentById: open(`${PLUGIN_CONTEXT}; it checks the plugin's payments capability first, and reaches only its own payments (decision 0010 point 6)`),

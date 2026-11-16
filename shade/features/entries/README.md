@@ -23,7 +23,8 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - `uncheckedEntries` (for the layout facade, without the collection permission check).
   - Save checks: `registerSaveCheck` (`save-checks.ts`), rules a collection's owner adds for every write (pages:
     reserved paths, item templates); core events `entry.saved`, `entry.published`, `entry.unpublished`,
-    `entry.deleted` (`events.ts`).
+    `entry.deleted`, and the bus's `entries.entry.saved`, `.published`, `.unpublished` and `.deleted` with their
+    views (`events.ts`, decision 0051; `emitEntryEvent`).
   - Field checks: `registerFieldCheck` (`field-checks.ts`, the manifest's `fieldChecks`, decision 0005 point 6a): a
     plugin's check of a json field (`check: '<plugin>:<name>'`), run by `validate.ts` on every create, save, restore and
     publish (`runFieldCheck`), with the entry's other values (`data`); the value it gives back is stored. An unknown
@@ -518,9 +519,16 @@ Facts the guide used to give, kept here for developers.
   service for entries. Preview is a signed link of 10 minutes to the server-rendered `/preview` route. Old versions are
   thinned by retention kind `versions`, never one a release, schedule or review waits to publish (publishing registers
   them, `registerKeptVersions`, as a query the purge's own DELETE runs, so one kept while it runs is seen).
+- In each change's transaction, an event of the bus (decision 0051, P2b part 1): `entries.entry.saved` (created, saved,
+  translated, restored from the trash or an earlier version), `.published`, `.unpublished` and `.deleted` (moved to the
+  trash), with the subject `{ type: <collection>, id }`. It stores the version it is about, never the entry (64 KB at
+  most): the latest for a save and a deletion, the one that went live for a publish, the one that was live for an
+  unpublish (null in a collection without drafts), with the language of a translation, its status and title. Its
+  `full` view reads that version (`{ collection, entry }`, `entry: null` once purged); its `external` view leaves the
+  fields' data out. A change refused or rolled back writes none. Tested in `shade/test/features/entries/server/events.test.ts`.
 - After a change commits, the parts above hear of it through core events (`entry.saved`, `entry.published`,
-  `entry.unpublished`, `entry.deleted`). A listener that fails is logged in the error log (source `hook`) and the others
-  still run: the caller gets the committed change, never an error to retry.
+  `entry.unpublished`, `entry.deleted`), until they move to the bus (P2b part 2). A listener that fails is logged in the
+  error log (source `hook`) and the others still run: the caller gets the committed change, never an error to retry.
 - A language save in a collection without drafts asks for a rebuild, as a save does: the translation is public at once.
 - Publishing checks each translated slug as well as the default one: no two published entries share an address in a
   language. Live slugs have no unique index, so each is locked first (`entries.slug:<collection>:<language>:<slug>`):

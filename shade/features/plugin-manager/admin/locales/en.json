@@ -245,7 +245,7 @@
         "networkStreams": "Keeps connections open to these internet addresses (WebSocket with wss://, stream with https://)",
         "files": "Keeps private files",
         "webhooks": "Sends these events as signed messages (webhooks) to the addresses an admin sets up on the Webhooks screen",
-        "events": "Hears these events of other plugins, and acts on them",
+        "subscribe": "Hears these events of other plugins, and acts on them",
         "realtime": "Tells pages that show these answers when they change, so they ask again at once (realtime updates)",
         "realtimeSockets": "Keeps two-way connections with visitors (sockets), who send and receive messages while a page is open",
         "notify": "Sends notifications",
