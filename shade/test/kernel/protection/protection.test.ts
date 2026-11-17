@@ -71,7 +71,8 @@ describe('rate limits', () => {
     const broken: Counters = {
       hit: async () => { throw new Error('Redis is not connected (reconnecting)') },
       peek: async () => 0,
-      reset: async () => {}
+      reset: async () => {},
+      keys: async () => []
     }
     await expect(hitRateLimit(broken, 'login:down', 3, 60_000)).rejects.toMatchObject({ code: 'UNAVAILABLE' })
   })
