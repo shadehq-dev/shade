@@ -82,9 +82,11 @@ const NEVER_IN_THE_BROWSER = [
  * back to 210 k, room for what comes next, once the route calls' client and the account action became chunks of their own;
  * to 215 k for the islands' stop and the one-send-at-a-time guard (11 November 2026);
  * to 216 k for the island's second look at its data when the parser hadn't reached it, and to 217 k with the tabs'
- * and menu's upgrade from their no-script markup (K5; 13 November 2026).
+ * and menu's upgrade from their no-script markup (K5; 13 November 2026);
+ * to 219.5 k for the islands' socket state and the listenSocket and sendSocket actions, which every framework's entry
+ * carries (C13, merged in phase C wave 1, 17 November 2026: Nuxt's 218,427 bytes the largest, about 1 k of room).
  */
-const BUDGET = 217_000
+const BUDGET = 219_500
 
 describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {

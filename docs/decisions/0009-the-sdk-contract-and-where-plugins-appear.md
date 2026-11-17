@@ -519,7 +519,7 @@ part from breaking a screen, not a hostile one from doing what the team member m
 - 17 November 2026: `dataTasks` and `sendWebhookEvent`, the contract's only deprecated names, are removed with a release note (point 6; decision 0049 point 9.2, 0051), batch K2 (mess review rank 2).
 - 17 November 2026: `PluginEventHandlers`, `EventPayloads` and `EventPayload` (each event's data typed in `on`) are
   experimental while the event bus is built ([0051](0051-one-event-bus.md), batch K2b; point 6).
-- 18 November 2026: `findVisitorSocket` is experimental until a second, different plugin gives islands a socket
+- 17 November 2026: `findVisitorSocket` is experimental until a second, different plugin gives islands a socket
   ([0011](0011-visitors-routes-and-groups.md) point 21.6, batch C13; point 6).
 - 17 November 2026: `verifyByFetchingBack`, `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and `FetchBackVerdict` (incoming webhooks) are experimental until a second, different plugin receives webhooks ([0049](0049-what-belongs-in-core.md) point 9.9, batch C1; point 6).
 - 17 November 2026: the manifest part `hooks` and the types `HookHandler`, `HookName` and `HookPayloads` are removed with a
