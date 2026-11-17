@@ -85,7 +85,10 @@ What changed against the old records:
      doesn't load (old 0053 point 2). A plugin may keep one profile table keyed to the account (the `users` part's
      `profile: { table, column }`), erased with the account. Privacy keeps a registry of account tables
      (`registerAccountTable`), so the check names no other part. A user's id kept in a plain column without the foreign
-     key can't be checked: that is the plugin's own fault, and the plugins guide says so.
+     key can't be checked: that is the plugin's own fault, and the plugins guide says so. (to be built) The same holds
+     for tables referring to a contact (`contactReference`, [0053](0053-plugins-stay-apart-and-connect.md) point 6),
+     which privacy finds, exports and erases by contact, and to an organisation (`organisationReference`,
+     [0054](0054-organisations-group-accounts.md) point 7), erased when the organisation is deleted.
    - **Users get their own data**: a user with a confirmed address downloads what is kept for that address
      (`GET /api/v1/user/account/data`), and can delete their own account
      ([0011](0011-visitors-routes-and-groups.md)).
@@ -484,3 +487,5 @@ What changed against the old records:
 - 17 November 2026: the Status and point 9 mark the bookkeeping connector and the switch for commerce's invoices as to be built (batch
   K2, mess review 7b and 6c).
 - 17 November 2026: analytics' read-only MCP tools, counts only (point 7; batch AN6).
+- 17 November 2026: tables referring to a contact or an organisation are covered as account tables are (point 3;
+  [0053](0053-plugins-stay-apart-and-connect.md) and [0054](0054-organisations-group-accounts.md), to be built).

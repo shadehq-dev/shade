@@ -113,7 +113,8 @@ had to pick which lists its actions go on, and the four new official plugins of 
    - **import:** runs as the member who started it, each row through `decide` like a save.
 9. **What stays apart.**
    - **Users' abilities** keep their own namespace (0011: abilities and actions never cross), but take the same shape:
-     a user role is a named set of ability grants with one condition, `scope`; `canGive` is the grant
+     a user role is a named set of ability grants with one condition, `scope` (a plugin's table, or core's
+     `organisation`, to be built, [0054](0054-organisations-group-accounts.md)); `canGive` is the grant
      `users.roles.give` with `roles: [...]`, as `manages` is for the team.
    - **Capabilities** (0008) decide what a plugin's code may reach (network, files, queue…), not which data
      operations it may perform. They stay a separate layer; batch B4 makes trust one property of a capability.
@@ -189,3 +190,6 @@ had to pick which lists its actions go on, and the four new official plugins of 
   the first user. `assertCan` takes the actor, as everywhere, and the member's groups with the entry (point 8).
 - 17 November 2026: a team role's `manages` and a user role's `canGive`, read until 0.1.0, removed: roles are given only
   with the grants `team.roles.give` and `users.roles.give` (points 3 and 9), batch K2 (mess review rank 2).
+- 17 November 2026: a user role's scope may be core's `organisation`, and a plugin's own tables get rows owned by an
+  organisation as the user side of the `entries` condition (point 9; [0054](0054-organisations-group-accounts.md), to
+  be built).
