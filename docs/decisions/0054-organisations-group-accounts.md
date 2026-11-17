@@ -30,13 +30,20 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
 2. **Never tenancy.** One instance is one business, one database and one admin. Organisations get no admin, no
    settings, no content, no plugins, no domain and no data of their own outside plugins' tables. The team sees every
    organisation. A product that needs separate businesses runs an instance each (0002).
-3. **Membership.** A member is `owner` or `member`. An owner invites, removes and changes members and renames the
-   organisation; a member belongs. An organisation always has an owner: the last owner can't leave or be removed, and
-   when the last owner's account is erased the team chooses a new owner or deletes the organisation (it is listed
-   until then). An account may belong to several organisations. Memberships are personal data of the account: found,
-   exported and erased with it, as user role memberships are (0011 point 12).
-4. **Invites by email.** An invite is a membership waiting for an accepted address: an owner (or the team) names an
-   email and a place; core sends the link through notify; it lasts 7 days and can be withdrawn. Accepting needs an
+3. **Membership: three places.** A member is `owner`, `manager` or `member`, in that rank.
+   1. An **owner** may do everything: invite, remove and change anyone's place, rename the organisation and delete it.
+   2. A **manager** invites and removes members, and nothing above that: never an owner or another manager, never a
+      change of place to manager or owner, never deleting the organisation.
+   3. A **member** belongs.
+   4. An organisation always has an owner. The last owner can't leave or be removed; they make someone else owner
+      first.
+   5. When the last owner's account is deleted or erased, the next in rank becomes owner in the same step: the
+      longest-standing manager, else the longest-standing member. Only when no one is left is the organisation deleted
+      with what it owns (point 7).
+   6. An account may belong to several organisations. Memberships are personal data of the account: found, exported
+      and erased with it, as user role memberships are (0011 point 12).
+4. **Invites by email.** An invite is a membership waiting for an accepted address: an owner or a manager (or the
+   team) names an email and a place (a manager invites members only); core sends the link through notify; it lasts 7 days and can be withdrawn. Accepting needs an
    account with that address, confirmed, or signing up with it. The answer to an invite never says whether the address
    has an account. Invites are rate limited per organisation and per inviter.
 5. **One scope kind of core's own: `organisation`.** Beside a plugin's own scope tables (0011 point 13), a user role
@@ -70,8 +77,11 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
   B2B products the MVP card names, for a part that stays small.
 - **Multi-tenancy** (an admin, settings or content per organisation): a second product inside one instance, against
   0002's one business per instance.
-- **Nested organisations, departments or custom places beyond owner and member**: plugins' own scope tables cover
-  groups within a company where a product needs them.
+- **Nested organisations, departments or custom places beyond owner, manager and member**: plugins' own scope tables
+  cover groups within a company where a product needs them.
+- **The team choosing a new owner when the last one goes**: an organisation would wait on the team with nobody able to
+  manage it; the next in rank takes over instead (point 3.5).
+- **`admin` for the place below owner**: the word is the team's role (0006); `manager` says what the place does.
 - **Organisations of contacts**: a company known only by addresses is a CRM, a plugin of its own.
 
 ## Threat model
@@ -80,6 +90,8 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
 | A member of one organisation reads another's data | `ownedBy` and `conditionsOf` filter by the user's memberships; without a user they throw, as `ownedBy` does today | To be built |
 | An invite takes over an account or reveals who has one | Accepting needs a confirmed address; the invite's answer is the same either way; invites expire and are rate limited | To be built |
 | An owner widens their own rights | Owners give only roles a plugin lets them give, in their own organisation, never above their own (0011's `users.roles.give` rules) | To be built |
+| A manager removes an owner or another manager, or makes themselves owner | A manager acts on members only and gives no place above member (point 3.2) | To be built |
+| An organisation is left without an owner while it has members | The last owner can't leave or be removed; when their account is deleted or erased, the longest-standing manager, else member, becomes owner in the same transaction; with no one left the organisation is deleted (point 3.5) | To be built |
 | An organisation's data outlives its deletion | Tables with an `organisationReference` must be in an erasing source or the plugin does not load | To be built |
 | Erasing one person removes their company's records | Erasure of a person reaches their memberships and own rows only | To be built |
 | An organisation drifts into a tenant | Point 2: no admin, settings, content or plugins per organisation; the review of each batch checks it | To be built |
@@ -93,7 +105,9 @@ erasure across plugins in a plugin, which [0049](0049-what-belongs-in-core.md) p
 
 ## Revisit when
 - A client needs separate businesses in one instance: that is a second instance, or a new record.
-- Owner and member are not enough for a second user: plugins' roles scoped to the organisation come first.
+- Owner, manager and member are not enough for a second user: plugins' roles scoped to the organisation come first.
 
 ## History
-- 17 November 2026: accepted by Dimitri as option (a) of the MVP readiness plan's M4, to be built after phase C.
+- 17 November 2026: accepted by Dimitri as option (a) of the MVP readiness plan's M4, to be built after phase C. On
+  review the same day he added the `manager` place, kept invites at 7 days, and chose that the next in rank becomes
+  owner when the last owner's account goes (point 3).
