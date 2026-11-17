@@ -92,7 +92,7 @@ with "(to be built)" or "(when a client asks)".
 | [0014](0014-pages-are-a-typed-node-tree.md) | Pages are a typed node tree; expressions are data, never code | Built |
 | [0015](0015-styles-and-interactions.md) | Styles and interactions are typed data, compiled once | Built, except copying a page |
 | [0016](0016-accessibility-blocks-only-wcag-failures.md) | Accessibility is checked on the tree; only WCAG failures block publishing | Built, except warnings for content that starts hidden |
-| [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, and their caches | Built, except the Fastly and Netlify purge drivers and forms from the forms plugin |
+| [0017](0017-frontends-and-the-rendering-core.md) | Frontends: any framework, one rendering core, and their caches | Built, except Caddy's `CDN-Cache-Control` and forms from the forms plugin |
 | [0021](0021-editing-over-the-real-frontend.md) | Editing over the real frontend | Built, except canvas helpers for frameworks other than Astro |
 | [0022](0022-what-each-editor-role-may-change.md) | What each editor role may change | Built |
 
@@ -110,8 +110,7 @@ Decided, and waiting for what each names:
 - **Batch by batch, before new core work**: what belongs in core ([0049](0049-what-belongs-in-core.md) points 7 to 9);
   its batches also amend the records it names (forms out of core; side containers dropped and `live` renamed, both done),
   and build the primitives before the release (point 2), among them schedules for untrusted plugins
-  ([0008](0008-one-capabilities-declaration.md) point 11), the Fastly and Netlify purge drivers
-  ([0017](0017-frontends-and-the-rendering-core.md) point 11), a plugin's user profile table and default roles
+  ([0008](0008-one-capabilities-declaration.md) point 11), a plugin's user profile table and default roles
   ([0011](0011-visitors-routes-and-groups.md) points 6 and 11) and the islands' sockets
   ([0011](0011-visitors-routes-and-groups.md) point 21.6).
 - **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).

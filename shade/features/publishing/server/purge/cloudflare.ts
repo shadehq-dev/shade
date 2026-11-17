@@ -13,8 +13,8 @@ export const CLOUDFLARE_PER_CALL = 30
 
 export const cloudflare: PurgeDriver = {
   async purge(target, request, seams) {
-    if (!target.zoneId) return { ok: false, error: 'rejected', status: null }
-    const address = `${CLOUDFLARE_API}/zones/${encodeURIComponent(target.zoneId)}/purge_cache`
+    if (!target.cdnId) return { ok: false, error: 'rejected', status: null }
+    const address = `${CLOUDFLARE_API}/zones/${encodeURIComponent(target.cdnId)}/purge_cache`
     const calls = [
       ...batches(request.hosts, CLOUDFLARE_PER_CALL).map(hosts => ({ hosts })),
       ...batches(request.tags, CLOUDFLARE_PER_CALL).map(tags => ({ tags })),

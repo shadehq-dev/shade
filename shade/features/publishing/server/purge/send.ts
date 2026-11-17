@@ -23,7 +23,8 @@ export type PurgeResult
 
 /** A target as its driver sends to it: the settings and the token opened from the vault. */
 export interface PurgeCredentials {
-  zoneId: string | null
+  /** Cloudflare's zone, Fastly's service or Netlify's site. */
+  cdnId: string | null
   url: string | null
   token: string
 }
@@ -43,12 +44,14 @@ export function errorOfStatus(status: number): PurgeError {
 }
 
 /**
- * POSTs `body` to `url` and reads the answer with `accept` (the status alone, or the answer's JSON too); never throws.
- * The breaker's `open` is handed back, so the queue waits for it (decision 0019 point 13.8).
+ * POSTs `body` (JSON, or nothing when null) to `url` and reads the answer with `accept` (the status alone, or the
+ * answer's JSON too); never throws. The breaker's `open` is handed back, so the queue waits for it (decision 0019
+ * point 13.8).
  */
-export async function postPurge(url: string, body: string, headers: Record<string, string>, seams: OutboundSeams, accept: (response: Response) => Promise<boolean> = async response => response.ok): Promise<PurgeResult> {
+export async function postPurge(url: string, body: string | null, headers: Record<string, string>, seams: OutboundSeams, accept: (response: Response) => Promise<boolean> = async response => response.ok): Promise<PurgeResult> {
   try {
-    const response = await guardedFetch(url, { method: 'POST', body, headers: { 'content-type': 'application/json', ...headers } }, { check: webhookVerdict }, { ...seams, owner: 'publishing', redirect: 'manual' })
+    const init = body === null ? { method: 'POST', headers } : { method: 'POST', body, headers: { 'content-type': 'application/json', ...headers } }
+    const response = await guardedFetch(url, init, { check: webhookVerdict }, { ...seams, owner: 'publishing', redirect: 'manual' })
     if (!response.ok) return { ok: false, error: errorOfStatus(response.status), status: response.status }
     return (await accept(response).catch(() => false)) ? { ok: true, status: response.status } : { ok: false, error: 'rejected', status: response.status }
   } catch (error) {

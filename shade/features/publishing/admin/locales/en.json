@@ -169,6 +169,8 @@
       "scheduleNotFound": "Schedule not found",
       "scheduleDone": "This schedule already ran or was canceled",
       "zoneId": "A zone ID is 32 characters, 0-9 and a-f",
+      "serviceId": "A service ID is 16 to 32 letters and digits",
+      "siteId": "A project ID looks like 3970e0fe-8564-4903-9a55-c5f8de49fb8b",
       "purgeToken": "Paste the API token",
       "purgeWebhookHttps": "A purge webhook must start with https://",
       "purgeFrontend": "Choose the frontend",
@@ -182,7 +184,7 @@
     },
     "purge": {
       "title": "CDN caches",
-      "description": "Caches in front of this website, the other frontends, the API or the media files, such as Cloudflare. SHADE clears them after each publish, so visitors see a change right after the build instead of when the cached copy expires.",
+      "description": "Caches in front of this website, the other frontends, the API or the media files, such as Cloudflare, Fastly or Netlify. SHADE clears them after each publish, so visitors see a change right after the build instead of when the cached copy expires.",
       "none": "No caches to clear.",
       "noPurgeTitle": "No cache is cleared after a publish",
       "noPurge": "This instance seems to be behind a CDN. Without a cache listed here, visitors may see old pages until the CDN’s copy expires. Add the CDN here so SHADE clears it after each build.",
@@ -200,12 +202,28 @@
       "driver": "Service",
       "drivers": {
         "cloudflare": "Cloudflare",
+        "fastly": "Fastly",
+        "netlify": "Netlify",
         "webhook": "Purge webhook"
       },
-      "zoneId": "Zone ID",
-      "zoneIdHelp": "On the zone’s Overview page in Cloudflare, under API.",
+      "ids": {
+        "cloudflare": {
+          "label": "Zone ID",
+          "help": "On the zone’s Overview page in Cloudflare, under API.",
+          "token": "A token with only Zone › Cache Purge, for this zone only. It is stored encrypted and never shown again."
+        },
+        "fastly": {
+          "label": "Service ID",
+          "help": "On the service’s page in Fastly, beside its name.",
+          "token": "A token with only the scopes purge_select and purge_all, for this service only. It is stored encrypted and never shown again."
+        },
+        "netlify": {
+          "label": "Project ID",
+          "help": "In Netlify under Project configuration › General › Project details (formerly Site ID).",
+          "token": "A personal access token. Netlify can’t limit one to a single project: it reaches every project of the account that made it. It is stored encrypted and never shown again."
+        }
+      },
       "token": "API token",
-      "tokenHelp": "A token with only Zone › Cache Purge, for this zone only. It is stored encrypted and never shown again.",
       "tokenSaved": "Token saved.",
       "url": "Address",
       "urlHelp": "SHADE sends a signed POST here that names the hosts, tags and addresses to clear. It must start with https://.",
@@ -238,8 +256,8 @@
         "onDelete": "A deleted file’s address is cleared."
       },
       "errors": {
-        "token": "The CDN refused the token. Check that it may purge this zone.",
-        "rejected": "The CDN refused the request. Check the zone ID or the address.",
+        "token": "The CDN refused the token. Check that it may purge this zone, service or project.",
+        "rejected": "The CDN refused the request. Check the zone, service or project ID, or the address.",
         "limited": "The cache asked SHADE to wait. It tries again.",
         "answered": "The cache answered with an error ({status}).",
         "redirect": "The address answered with a redirect, which SHADE doesn’t follow. Update the address.",

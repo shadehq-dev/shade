@@ -139,7 +139,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
 - **Purging caches in front** (decision 0017 point 11): `shared/purge-targets.ts` (`PurgeTargetInput`, `PurgeTarget`,
   the fronts, drivers and error words), `server/purge-targets.sql.ts` (`purge_targets`: the driver's settings, the
   sealed token, what waits in `pending` and `last_purge_*`), `server/purge/` (the drivers: `cloudflare.ts`,
-  `webhook.ts`, both through `send.ts`'s `postPurge` on `guardedFetch`), `server/purge-targets.ts` (the services,
+  `fastly.ts`, `netlify.ts`, `webhook.ts`, all through `send.ts`'s `postPurge` on `guardedFetch`; each CDN driver
+  cites the provider's documentation beside its requests), `server/purge-targets.ts` (the services,
   `queuePurges` merging into one `publishing.purge` job per target at most once a minute, the queue). The moments: the
   rebuild trigger's `purgeAfterBurst` (the API, frontends without a build hook), the event
   `publishing.build.succeeded` (`reportFrontendBuild`, and the website plugin's `purgeSiteCaches` after a `succeeded`
@@ -234,13 +235,16 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   site and a listed frontend, not for others. `e2e/tests/frontends.spec.ts`: a frontend added in the settings is let
   through by CORS within seconds, and removed again.
 - `shade/test/features/publishing/server/purge-targets.test.ts` (Postgres, a fake Cloudflare and a fake receiver on
-  the network's seam): admins only, the token sealed and never returned; Cloudflare's calls (host, tag, URL; 30 a
-  call); the webhook's signature; a burst merged into one purge, at most one a minute; the burst's targets, and a
+  the network's seam): admins only, the token sealed and never returned; Fastly and Netlify added with their ids
+  checked and purged through the queue; Cloudflare's calls (host, tag, URL; 30 a call); the webhook's signature; a burst merged into one purge, at most one a minute; the burst's targets, and a
   frontend's after a `succeeded` report, never a `failed` one, and the site's; a deleted media file; failures kept in
   SHADE's words, retried and logged, never thrown; the test purge; Clear cache now.
   `shade/test/features/media/server/media.test.ts`: deleted files' addresses are heard. `apps/api/test/http/controllers/purge-targets.test.ts`:
   the report route takes a build token only; the CDN hint. `e2e/tests/purge-targets.spec.ts`: adding a Cloudflare
-  target and a purge webhook, the secret once, a test purge and its result.
+  target, a Fastly one and a purge webhook, the secret once, a test purge and its result.
+- `shade/test/features/publishing/server/purge/fastly.test.ts` and `netlify.test.ts`: contract tests of each driver
+  against the provider's documented requests (method, address, auth header, body, batches) and answers (2xx done;
+  401 and 403, 404, 429, 5xx, redirects in SHADE's words), on a fake provider at the network's seam.
 - `e2e/tests/reviews.spec.ts`: a writer with a custom role submits from the page editor, a reviewer compares and sends
   back, the writer sees the comment and resubmits, the reviewer approves and the page is live.
 - Rebuild reasons are asserted in `pages.test.ts`, `collections.test.ts`, `media.test.ts`, `redirects.test.ts` and

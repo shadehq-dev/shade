@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { Frontend } from '../../shared/frontends'
-import type { PurgeDriverName, PurgeFront, PurgeTarget, PurgeTargetCreated, PurgeTargetList } from '../../shared/purge-targets'
+import { isCdnDriver, PURGE_DRIVERS, type PurgeDriverName, type PurgeFront, type PurgeTarget, type PurgeTargetCreated, type PurgeTargetList } from '../../shared/purge-targets'
 
 /**
- * The caches in front of what SHADE serves (decision 0017 point 11): admins add a purge target (Cloudflare or a signed
- * purge webhook), send a test purge, see how the last purge went and remove it. A Cloudflare token is never shown
- * again; a purge webhook's signing secret is shown once. Clear cache now purges every target at once.
+ * The caches in front of what SHADE serves (decision 0017 point 11): admins add a purge target (Cloudflare, Fastly,
+ * Netlify or a signed purge webhook), send a test purge, see how the last purge went and remove it. A CDN's token is
+ * never shown again; a purge webhook's signing secret is shown once. Clear cache now purges every target at once.
  */
 const { t } = useI18n()
 const toast = useToast()
@@ -16,17 +16,17 @@ const { data, refresh } = await useFetch<PurgeTargetList>('/api/purge-targets', 
 const { data: frontends } = await useFetch<Frontend[]>('/api/frontends', { default: () => [] })
 
 const adding = ref(false)
-const form = reactive({ name: '', fronts: 'site' as PurgeFront, frontendId: '', driver: 'cloudflare' as PurgeDriverName, zoneId: '', token: '', url: '' })
+const form = reactive({ name: '', fronts: 'site' as PurgeFront, frontendId: '', driver: 'cloudflare' as PurgeDriverName, cdnId: '', token: '', url: '' })
 const errors = ref<Record<string, string>>({})
 /** A new purge webhook's signing secret, shown this once. */
 const secret = ref<string | null>(null)
 
 const frontsItems = computed(() => (['site', 'frontend', 'api', 'media'] as const).map(value => ({ value, label: t(`publishing.purge.fronts.${value}`) })))
-const driverItems = computed(() => (['cloudflare', 'webhook'] as const).map(value => ({ value, label: t(`publishing.purge.drivers.${value}`) })))
+const driverItems = computed(() => PURGE_DRIVERS.map(value => ({ value, label: t(`publishing.purge.drivers.${value}`) })))
 const frontendItems = computed(() => frontends.value.map(frontend => ({ value: frontend.id, label: frontend.name })))
 
 function open() {
-  Object.assign(form, { name: '', fronts: 'site', frontendId: '', driver: 'cloudflare', zoneId: '', token: '', url: '' })
+  Object.assign(form, { name: '', fronts: 'site', frontendId: '', driver: 'cloudflare', cdnId: '', token: '', url: '' })
   errors.value = {}
   secret.value = null
   adding.value = true
@@ -39,7 +39,7 @@ const { busy: saving, run: save } = useApiAction(async () => {
     fronts: form.fronts,
     frontendId: form.fronts === 'frontend' ? form.frontendId || null : null,
     driver: form.driver,
-    ...(form.driver === 'cloudflare' ? { zoneId: form.zoneId, token: form.token } : { url: form.url })
+    ...(isCdnDriver(form.driver) ? { cdnId: form.cdnId, token: form.token } : { url: form.url })
   }
   try {
     const created = await $fetch<PurgeTargetCreated>('/api/purge-targets', { method: 'POST', body })
@@ -168,7 +168,7 @@ function whenPurged(target: PurgeTarget): string {
         </div>
         <span class="order-last basis-full text-xs text-muted">
           {{ whenPurged(target) }}
-          <template v-if="target.driver === 'cloudflare' && target.tokenSaved"> {{ t('publishing.purge.tokenSaved') }}</template>
+          <template v-if="isCdnDriver(target.driver) && target.tokenSaved"> {{ t('publishing.purge.tokenSaved') }}</template>
         </span>
         <span v-if="target.lastPurge && !target.lastPurge.ok && target.lastPurge.error" class="order-last basis-full text-xs text-error" data-testid="purge-error">
           {{ t(`publishing.purge.errors.${target.lastPurge.error}`, { status: target.lastPurge.status ?? '' }) }}
@@ -232,21 +232,21 @@ function whenPurged(target: PurgeTarget): string {
         <UFormField :label="t('publishing.purge.driver')" name="driver">
           <USelect v-model="form.driver" :items="driverItems" class="w-full" />
         </UFormField>
-        <template v-if="form.driver === 'cloudflare'">
+        <template v-if="isCdnDriver(form.driver)">
           <UFormField
-            :label="t('publishing.purge.zoneId')"
-            name="zoneId"
+            :label="t(`publishing.purge.ids.${form.driver}.label`)"
+            name="cdnId"
             required
-            :help="t('publishing.purge.zoneIdHelp')"
-            :error="errors.zoneId"
+            :help="t(`publishing.purge.ids.${form.driver}.help`)"
+            :error="errors.cdnId"
           >
-            <UInput v-model="form.zoneId" class="w-full font-mono" autocomplete="off" />
+            <UInput v-model="form.cdnId" class="w-full font-mono" autocomplete="off" />
           </UFormField>
           <UFormField
             :label="t('publishing.purge.token')"
             name="token"
             required
-            :help="t('publishing.purge.tokenHelp')"
+            :help="t(`publishing.purge.ids.${form.driver}.token`)"
             :error="errors.token"
           >
             <UInput

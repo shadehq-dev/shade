@@ -3,8 +3,9 @@ import { expect, test } from '../test.ts'
 
 /*
  * The caches in front of what SHADE serves (decision 0017 point 11): an admin adds a purge target under Settings ›
- * frontends, sends a test purge and sees how it went. A Cloudflare token is never shown again; a purge webhook's
- * signing secret is shown once. The webhook's host doesn't exist, so the test purge fails, in SHADE's words.
+ * frontends, sends a test purge and sees how it went. A CDN's token (Cloudflare's, Fastly's) is never shown again; a
+ * purge webhook's signing secret is shown once. The webhook's host doesn't exist, so the test purge fails, in SHADE's
+ * words.
  */
 test('adds a cache, sends a test purge and shows the last result; the token never comes back', async ({ page }) => {
   const stamp = Date.now()
@@ -29,6 +30,25 @@ test('adds a cache, sends a test purge and shows the last result; the token neve
   await expect(edge).toContainText('Not cleared yet')
   expect(await (await page.request.get('/api/purge-targets')).text()).not.toContain(token)
   await expect(page.getByText(token)).toHaveCount(0)
+
+  // Fastly, in front of the media files: the form asks for the service ID and a token with only the purge scopes.
+  await card.getByRole('button', { name: 'Add a cache' }).click()
+  await card.getByLabel('Name').fill(`Fastly ${stamp}`)
+  await card.getByRole('combobox', { name: 'In front of' }).click()
+  await page.getByRole('option', { name: 'Media files' }).click()
+  await card.getByRole('combobox', { name: 'Service' }).click()
+  await page.getByRole('option', { name: 'Fastly' }).click()
+  await expect(card.getByLabel('Zone ID')).toHaveCount(0)
+  await expect(card.getByText('A token with only the scopes purge_select and purge_all, for this service only.', { exact: false })).toBeVisible()
+  await card.getByLabel('Service ID').fill('not a service')
+  await card.getByLabel('API token').fill(`fastly-${token}`)
+  await card.getByRole('button', { name: 'Save' }).click()
+  await expect(card.getByText('A service ID is 16 to 32 letters and digits')).toBeVisible()
+  await card.getByLabel('Service ID').fill('SU1Z0isxPaozGVKXdv0eY')
+  await card.getByRole('button', { name: 'Save' }).click()
+  const fastly = card.getByTestId('purge-target').filter({ hasText: `Fastly ${stamp}` })
+  await expect(fastly).toContainText('Media files · Fastly')
+  await expect(fastly).toContainText('Token saved.')
 
   // A purge webhook in front of the API: its signing secret is shown once.
   await card.getByRole('button', { name: 'Add a cache' }).click()
@@ -55,7 +75,7 @@ test('adds a cache, sends a test purge and shows the last result; the token neve
   await expect(proxy.getByTestId('purge-last')).toContainText('Clearing failed')
   await expect(proxy.getByTestId('purge-error')).toHaveText('The cache could not be reached.')
 
-  for (const name of [`Edge ${stamp}`, `Proxy ${stamp}`]) {
+  for (const name of [`Edge ${stamp}`, `Fastly ${stamp}`, `Proxy ${stamp}`]) {
     await card.getByRole('button', { name: `Remove ${name}` }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
     await expect(card.getByText(name)).toHaveCount(0)

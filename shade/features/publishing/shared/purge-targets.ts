@@ -19,8 +19,11 @@ import { buildHookProblem } from './build-hooks.ts'
 export const PURGE_FRONTS = ['site', 'frontend', 'api', 'media'] as const
 export type PurgeFront = typeof PURGE_FRONTS[number]
 
-/** The first drivers (Dimitri, 14 November 2026): Cloudflare by zone, and a signed purge webhook. */
-export const PURGE_DRIVERS = ['cloudflare', 'webhook'] as const
+/**
+ * The drivers (point 11.5): Cloudflare by zone and a signed purge webhook first (Dimitri, 14 November 2026), Fastly by
+ * service and Netlify by site before the first release (Dimitri, 15 November 2026).
+ */
+export const PURGE_DRIVERS = ['cloudflare', 'fastly', 'netlify', 'webhook'] as const
 export type PurgeDriverName = typeof PURGE_DRIVERS[number]
 
 /** The tag SHADE puts on every cacheable plugin answer (`Cache-Tag` and `Surrogate-Key`), purged for an `api` target. */
@@ -58,11 +61,11 @@ export interface PurgeTarget {
   /** The frontend it is in front of (`fronts: 'frontend'`), else null. */
   frontendId: string | null
   driver: PurgeDriverName
-  /** Cloudflare's zone id (else null). */
-  zoneId: string | null
+  /** The CDN's id of what is purged: Cloudflare's zone, Fastly's service or Netlify's site (else null). */
+  cdnId: string | null
   /** The purge webhook's https address (else null). */
   url: string | null
-  /** Whether a token (Cloudflare) or signing secret (webhook) is saved; the token itself is never returned. */
+  /** Whether a token (a CDN's) or signing secret (webhook) is saved; the token itself is never returned. */
   tokenSaved: boolean
   /** Whether a purge waits (bursts merged into it, at most one a minute). */
   waiting: boolean
@@ -83,34 +86,50 @@ export interface PurgeTargetList {
   cdnLikely: boolean
 }
 
-/** A Cloudflare zone id: 32 hexadecimal characters (the zone's Overview page, "API"). */
-const ZONE_ID = /^[0-9a-f]{32}$/
+/** The CDNs whose target takes an id and an API token (the webhook takes an address instead). */
+export type CdnDriverName = Exclude<PurgeDriverName, 'webhook'>
+export const isCdnDriver = (driver: PurgeDriverName): driver is CdnDriverName => driver !== 'webhook'
+
+/**
+ * Each CDN's id of what is purged, and the error key when it doesn't look like one:
+ * - Cloudflare's zone id: 32 hexadecimal characters (the zone's Overview page, "API"), kept in lower case;
+ * - Fastly's service id: letters and digits, case kept (the service's page in Fastly, beside its name);
+ * - Netlify's site id, which Netlify now labels Project ID: a UUID (Project configuration › General › Project
+ *   details), kept in lower case. Not the site's name, which can change.
+ */
+const CDN_IDS: Record<CdnDriverName, { pattern: RegExp, lower: boolean, message: string, key: string }> = {
+  cloudflare: { pattern: /^[0-9a-f]{32}$/, lower: true, message: 'A zone id is 32 characters, 0-9 and a-f', key: 'publishing.errors.zoneId' },
+  fastly: { pattern: /^[A-Za-z0-9]{16,32}$/, lower: false, message: 'A service ID is 16 to 32 letters and digits', key: 'publishing.errors.serviceId' },
+  netlify: { pattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, lower: true, message: 'A project ID looks like 3970e0fe-8564-4903-9a55-c5f8de49fb8b', key: 'publishing.errors.siteId' }
+}
 
 const required = { message: 'Required', params: { key: 'common.errors.required' } }
 
 /**
- * A new purge target. Cloudflare takes its zone id and an API token with Zone › Cache Purge on that zone only, sealed
- * with the vault and never returned; the purge webhook takes an https address (the build hooks' rule, checked again
- * when it is called) and gets a signing secret from SHADE.
+ * A new purge target. A CDN takes its id of what is purged (Cloudflare's zone, Fastly's service, Netlify's site) and an
+ * API token, the narrowest the CDN has, sealed with the vault and never returned; the purge webhook takes an https
+ * address (the build hooks' rule, checked again when it is called) and gets a signing secret from SHADE.
  */
 export const PurgeTargetInput = z.object({
   name: z.string().trim().refine(value => value.length >= 1, required).max(80),
   fronts: z.enum(PURGE_FRONTS),
   frontendId: Id.nullable().default(null),
   driver: z.enum(PURGE_DRIVERS),
-  zoneId: z.string().trim().toLowerCase().max(64).nullable().default(null),
+  cdnId: z.string().trim().max(64).nullable().default(null),
   token: z.string().trim().max(400).nullable().default(null),
   url: z.string().trim().max(2000).nullable().default(null)
 }).superRefine((value, issues) => {
   const issue = (path: string, message: string, key: string) => issues.addIssue({ code: 'custom', path: [path], message, params: { key } })
   if (value.fronts === 'frontend' && !value.frontendId) issue('frontendId', 'Choose the frontend', 'publishing.errors.purgeFrontend')
-  if (value.driver === 'cloudflare') {
-    if (!value.zoneId || !ZONE_ID.test(value.zoneId)) issue('zoneId', 'A zone id is 32 characters, 0-9 and a-f', 'publishing.errors.zoneId')
+  if (isCdnDriver(value.driver)) {
+    const id = CDN_IDS[value.driver]
+    const given = id.lower ? value.cdnId?.toLowerCase() : value.cdnId
+    if (!given || !id.pattern.test(given)) issue('cdnId', id.message, id.key)
     if (!value.token || value.token.length < 20) issue('token', 'Paste the API token', 'publishing.errors.purgeToken')
   } else if (!value.url || buildHookProblem(value.url) !== null) {
     issue('url', 'A purge webhook must start with https://', 'publishing.errors.purgeWebhookHttps')
   }
-})
+}).transform(value => (isCdnDriver(value.driver) && CDN_IDS[value.driver].lower && value.cdnId ? { ...value, cdnId: value.cdnId.toLowerCase() } : value))
 export type PurgeTargetInput = z.infer<typeof PurgeTargetInput>
 
 /** A builder's report on a core frontend's build (decision 0017 point 11.2), as the website plugin's builder sends it. */

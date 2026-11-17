@@ -14,6 +14,7 @@ first one: it was migrated by a history squashed since, and is reset, never conv
 | `0000_baseline` | Every table of core, from scratch, generated from the tables in code; written by hand at its end, `search_normalize(text)` (accents removed with the `unaccent` extension where the database allows it) | Core's 72 migrations squashed into one (batch K0, 17 November 2026): until 0.1.0 there are no live instances (decision 0002 point 6). The earlier history is in git |
 | `0001_errors_site_release` | `error_log.release`: the site build a site error's latest sample came from | A site's error report names its build (`SiteErrorInput.release`), sent on as the error's release (error-forwarding ER1, 17 November 2026) |
 | `0002_entries_published_read_indexes` | `forms_published_version_unique`: a unique index on `forms.published_version_id` where it is set | A published read joins the versions table on it, and a version is one entry's published one (read and publish speed RP1, 17 November 2026); every collection with drafts gets it from the table plan |
+| `0003_publishing_purge_targets_cdn_id` | `purge_targets.zone_id` renamed `cdn_id` | It holds Cloudflare's zone, Fastly's service or Netlify's site, since the Fastly and Netlify purge drivers (batch C11, 17 November 2026) |
 
 ## Adding one
 Until 0.1.0 (decision 0002 point 6): no instance is live, so there is no data to protect.

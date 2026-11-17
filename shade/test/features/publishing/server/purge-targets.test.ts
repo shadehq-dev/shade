@@ -94,24 +94,24 @@ describe('purging frontends\' caches (decision 0017 point 11)', () => {
     for (let round = 0; round < 5 && (await runQueuedJobs(system())).length; round++);
   }
 
-  const cloudflareTarget = (fronts: 'site' | 'api' | 'media' = 'site', name = 'Cloudflare') => createPurgeTarget(admin(), { name, fronts, driver: 'cloudflare', zoneId: ZONE.toUpperCase(), token: TOKEN })
+  const cloudflareTarget = (fronts: 'site' | 'api' | 'media' = 'site', name = 'Cloudflare') => createPurgeTarget(admin(), { name, fronts, driver: 'cloudflare', cdnId: ZONE.toUpperCase(), token: TOKEN })
   const bodies = () => received.map(call => JSON.parse(call.body) as Record<string, unknown>)
   const row = async (id: string) => (await test.db.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, id)))[0]!
   /** Lets the minute since a target's last purge pass. */
   const aMinuteLater = async (id: string) => test.db.update(tables.purgeTargets).set({ lastPurgeAt: new Date(Date.now() - MIN_GAP_MS - 1000) }).where(eq(tables.purgeTargets.id, id))
 
   it('is added and removed by admins only, the token sealed and never returned, audited as a settings change', async () => {
-    await expect(createPurgeTarget(editor(), { name: 'CF', fronts: 'site', driver: 'cloudflare', zoneId: ZONE, token: TOKEN })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(createPurgeTarget(admin(), { name: 'CF', fronts: 'site', driver: 'cloudflare', zoneId: 'zone', token: 'short' }))
-      .rejects.toMatchObject({ code: 'VALIDATION', issues: expect.arrayContaining([expect.objectContaining({ path: 'zoneId' }), expect.objectContaining({ path: 'token' })]) })
+    await expect(createPurgeTarget(editor(), { name: 'CF', fronts: 'site', driver: 'cloudflare', cdnId: ZONE, token: TOKEN })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(createPurgeTarget(admin(), { name: 'CF', fronts: 'site', driver: 'cloudflare', cdnId: 'zone', token: 'short' }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: expect.arrayContaining([expect.objectContaining({ path: 'cdnId' }), expect.objectContaining({ path: 'token' })]) })
     await expect(createPurgeTarget(admin(), { name: 'Hook', fronts: 'site', driver: 'webhook', url: 'http://cache.example.org/purge' }))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'url' })] })
-    await expect(createPurgeTarget(admin(), { name: 'App', fronts: 'frontend', frontendId: '00000000-0000-4000-8000-0000000000a1', driver: 'cloudflare', zoneId: ZONE, token: TOKEN }))
+    await expect(createPurgeTarget(admin(), { name: 'App', fronts: 'frontend', frontendId: '00000000-0000-4000-8000-0000000000a1', driver: 'cloudflare', cdnId: ZONE, token: TOKEN }))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'frontendId' })] })
 
     const created = await cloudflareTarget()
     expect(created.secret).toBeNull()
-    expect(created.target).toMatchObject({ name: 'Cloudflare', fronts: 'site', driver: 'cloudflare', zoneId: ZONE, tokenSaved: true, lastPurge: null })
+    expect(created.target).toMatchObject({ name: 'Cloudflare', fronts: 'site', driver: 'cloudflare', cdnId: ZONE, tokenSaved: true, lastPurge: null })
     // Never returned, never stored in the clear.
     const listed = await listPurgeTargets(admin())
     expect(JSON.stringify([created, listed])).not.toContain(TOKEN)
@@ -128,6 +128,30 @@ describe('purging frontends\' caches (decision 0017 point 11)', () => {
       ['settings.update', 'Added the purge target Cloudflare (cloudflare, site)'],
       ['settings.update', 'Removed the purge target Cloudflare']
     ]))
+  })
+
+  it('adds Fastly by service and Netlify by site, each id checked in its own shape, and purges them through the queue', async () => {
+    const SERVICE = 'SU1Z0isxPaozGVKXdv0eY'
+    const SITE = '3970e0fe-8564-4903-9a55-c5f8de49fb8b'
+    await expect(createPurgeTarget(admin(), { name: 'Fastly', fronts: 'site', driver: 'fastly', cdnId: 'not a service', token: TOKEN }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'cdnId', key: 'publishing.errors.serviceId' })] })
+    await expect(createPurgeTarget(admin(), { name: 'Netlify', fronts: 'site', driver: 'netlify', cdnId: 'my-site', token: 'short' }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'cdnId', key: 'publishing.errors.siteId' }), expect.objectContaining({ path: 'token' })] })
+
+    // Fastly's service id keeps its case; Netlify's site id is a UUID, kept in lower case. Neither keeps an address.
+    const fastlyTarget = await createPurgeTarget(admin(), { name: 'Fastly', fronts: 'site', driver: 'fastly', cdnId: SERVICE, token: TOKEN, url: 'https://ignored.example.org' })
+    const netlifyTarget = await createPurgeTarget(admin(), { name: 'Netlify', fronts: 'api', driver: 'netlify', cdnId: SITE.toUpperCase(), token: TOKEN })
+    expect(fastlyTarget).toMatchObject({ secret: null, target: { driver: 'fastly', cdnId: SERVICE, url: null, tokenSaved: true } })
+    expect(netlifyTarget).toMatchObject({ secret: null, target: { driver: 'netlify', cdnId: SITE, url: null, tokenSaved: true } })
+    expect(JSON.stringify(await listPurgeTargets(admin()))).not.toContain(TOKEN)
+
+    answer = { status: 202 }
+    await clearCachesNow(admin())
+    await runQueuedJobs(system())
+    expect(received.map(call => call.url).sort()).toEqual(['https://api.fastly.com/service/SU1Z0isxPaozGVKXdv0eY/purge_all', 'https://api.netlify.com/api/v1/purge'])
+    expect(received.find(call => call.url.includes('fastly'))!.headers['fastly-key']).toBe(TOKEN)
+    expect(JSON.parse(received.find(call => call.url.includes('netlify'))!.body)).toEqual({ site_id: SITE, cache_tags: ['shade-routes'] })
+    expect((await listPurgeTargets(admin())).map(target => target.lastPurge)).toEqual([expect.objectContaining({ ok: true, status: 202 }), expect.objectContaining({ ok: true, status: 202 })])
   })
 
   it('purges Cloudflare by host, tag and URL on its own fixed host with the token, at most 30 values a call', async () => {
@@ -192,8 +216,8 @@ describe('purging frontends\' caches (decision 0017 point 11)', () => {
   it('purges with the rebuild burst only the API and frontends without a build hook; one with a builder after its report succeeded, not failed', async () => {
     const live = await createFrontend(admin(), { name: 'Live', address: 'https://live.example.org' })
     const built = await createFrontend(admin(), { name: 'Built', address: 'https://built.example.org', buildHookUrl: 'https://deploy.example.org/hook' })
-    await createPurgeTarget(admin(), { name: 'Live CDN', fronts: 'frontend', frontendId: live.id, driver: 'cloudflare', zoneId: ZONE, token: TOKEN })
-    await createPurgeTarget(admin(), { name: 'Built CDN', fronts: 'frontend', frontendId: built.id, driver: 'cloudflare', zoneId: ZONE, token: TOKEN })
+    await createPurgeTarget(admin(), { name: 'Live CDN', fronts: 'frontend', frontendId: live.id, driver: 'cloudflare', cdnId: ZONE, token: TOKEN })
+    await createPurgeTarget(admin(), { name: 'Built CDN', fronts: 'frontend', frontendId: built.id, driver: 'cloudflare', cdnId: ZONE, token: TOKEN })
     await cloudflareTarget('site', 'Site CDN')
 
     // The burst calls the build hooks and queues its purges (the trigger's own step); the build hook's answer is OK.

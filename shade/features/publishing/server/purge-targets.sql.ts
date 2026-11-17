@@ -20,12 +20,13 @@ export const purgeTargets = pgTable('purge_targets', {
   /** `site`, `frontend`, `api` or `media` (`PurgeFront`). */
   fronts: text('fronts').notNull(),
   frontendId: uuid('frontend_id').references(() => frontends.id, { onDelete: 'cascade' }),
-  /** `cloudflare` or `webhook` (`PurgeDriverName`). */
+  /** `cloudflare`, `fastly`, `netlify` or `webhook` (`PurgeDriverName`). */
   driver: text('driver').notNull(),
-  /** Cloudflare's zone id, or the purge webhook's address. */
-  zoneId: text('zone_id'),
+  /** The CDN's id of what is purged: Cloudflare's zone, Fastly's service or Netlify's site. */
+  cdnId: text('cdn_id'),
+  /** The purge webhook's address. */
   url: text('url'),
-  /** Cloudflare's API token, or the purge webhook's signing secret: sealed with the vault, never returned. */
+  /** The CDN's API token, or the purge webhook's signing secret: sealed with the vault, never returned. */
   tokenSealed: text('token_sealed').notNull(),
   /** What waits to be purged, null when nothing does. */
   pending: jsonb('pending').$type<PendingPurge>(),
