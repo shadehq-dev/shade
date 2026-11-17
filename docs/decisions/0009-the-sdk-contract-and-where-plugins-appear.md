@@ -122,7 +122,11 @@ where plugins add modules.
    `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and `FetchBackVerdict`, until a second, different plugin
    receives webhooks (core's Mollie webhook and the `webhook-probe` fixture are the first users). So are
    `listPublishedSummaries` and its type `PublishedSummary` (the light published read for lists of addresses, read and
-   publish speed RP2), until a second plugin uses them. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   publish speed RP2), until a second plugin uses them. So is the money type (decision 0018 point 9, batch C9): `Money` and `Rounding` with
+   `AllocateOptions`, `money`, `isMoney`, `currencyDigits`, `addMoney`, `subtractMoney`, `negateMoney`, `sumMoney`,
+   `multiplyMoney`, `compareMoney`, `isZeroMoney`, `scaleMoney`, `allocateMoney`, `rateTenths`, `vatInGross`,
+   `netOfGross`, `vatOnNet`, `formatMoney` and `parseMoney`, until a second, different plugin (payments, deposits or
+   bookkeeping) uses it; commerce is the first. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -516,3 +520,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
   (mess review rank 2).
 - 17 November 2026: `listPublishedSummaries` and `PublishedSummary` are experimental until a second plugin uses them
   (read and publish speed RP2; point 6).
+- 17 November 2026: the money type (`Money` and its functions) is experimental until a second, different plugin uses it (point 6; decision 0018 point 9, batch C9).
