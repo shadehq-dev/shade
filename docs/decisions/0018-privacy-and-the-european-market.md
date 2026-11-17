@@ -257,6 +257,10 @@ What changed against the old records:
      value in lower case and at most 100 characters, a value with `@` dropped (it may be an email address), at most
      500 campaigns per site and day (the rest under `(other)`). No visitors: a campaign is never joined to the day's
      hash.
+   - **Page paths** (batch AN4): when a hit's own referrer is another counted page of the same site, the pair is
+     counted. Stored: views per site, day, from-page and to-page (`analytics_paths`), at most 2,000 pairs per site and
+     day (the rest under `(other)`). Each view stands alone: pairs are never chained into a visitor's route, and never
+     joined to the day's hash.
    - **Other sites:** admins register a site (a name and its address) and get a site key and a script tag
      (`<script defer src="https://<instance>/api/v1/user/analytics/script.js" data-site="<key>">`). A hit counts only
      when its `Origin` is the registered site's. The screen shows one site at a time.
@@ -461,4 +465,5 @@ What changed against the old records:
   event route and the counts per day, goal and page (point 7; batch AN1).
 - 17 November 2026: analytics goals counted from clicks on elements with `data-goal`, by the head part's beacon, and
   the *Counted button* and *Counted link* starters (point 7; batch AN2). Analytics campaigns: views per day and
-  utm source, medium and campaign (point 7; batch AN3).
+  utm source, medium and campaign (point 7; batch AN3). Analytics page paths: views per day from one page of the
+  site to another, from each view's own referrer (point 7; batch AN4).
