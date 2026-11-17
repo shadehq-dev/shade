@@ -93,7 +93,8 @@ describe('rotating APP_SECRET', () => {
       pluginSettings: { resealed: 3, unreadable: 0, skipped: 0 },
       providers: { resealed: 1, unreadable: 0, skipped: 0 },
       webhooks: { resealed: 1, unreadable: 0, skipped: 0 },
-      twoFactor: { resealed: 0, unreadable: 0, skipped: 0 }
+      twoFactor: { resealed: 0, unreadable: 0, skipped: 0 },
+      oauthTokens: { resealed: 0, unreadable: 0, skipped: 0 }
     })
     expect(result.plugins).toEqual([
       { plugin: 'probe-fleet', resealed: 2, error: null },

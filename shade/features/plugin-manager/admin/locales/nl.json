@@ -480,6 +480,14 @@
       "typeNameToConfirm": "Typ de naam van de plugin om te bevestigen",
       "untrustedNotAllowed": "Niet-vertrouwde plugins zijn op deze omgeving niet toegestaan",
       "fetchNeedsContext": "pluginFetch roept iets aan voor een plug-in: geef het de context die SHADE de plug-in gaf",
+      "oauthNoAddress": "Een account koppelen vraagt SHADE_API_URL (of SHADE_ADMIN_URL)",
+      "oauthNoProvider": "De plugin koppelt niet met deze aanbieder",
+      "oauthNoClient": "Vul eerst de client-id en het clientgeheim van de plugin {plugin} in",
+      "oauthRefused": "Het account kon niet worden gekoppeld. Begin opnieuw vanaf de pagina van de plugin.",
+      "oauthNeedsContext": "OAuth2-aanroepen gebeuren voor een plugin: geef de context die SHADE de plugin gaf",
+      "oauthNotConnected": "Er is geen {provider}-account \"{account}\" gekoppeld",
+      "oauthBroken": "Het {provider}-account \"{account}\" moet opnieuw worden gekoppeld",
+      "oauthUnavailable": "{provider} gaf geen antwoord. Probeer het later opnieuw.",
       "checkFields": "Controleer de velden"
     },
     "secretsRotation": {

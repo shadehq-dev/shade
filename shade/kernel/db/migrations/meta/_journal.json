@@ -36,6 +36,13 @@
       "when": 1794948839080,
       "tag": "0004_plugin_manager_outbound_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794951584643,
+      "tag": "0005_plugin_manager_oauth",
+      "breakpoints": true
     }
   ]
 }

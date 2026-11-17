@@ -307,6 +307,11 @@ export { findVisitorSocket, sendRealtimeMessage, type PluginRealtime, type Plugi
 // capability names, over https, never into the server's own network; the one way a plugin should call out.
 export { pluginFetch, type PluginFetchInit } from '../features/plugin-manager/server/network.ts'
 export { OutboundFailure, type OutboundFailureReason } from '../kernel/outbound.ts'
+// The OAuth2 client (decision 0049 point 9.9, batch C2; experimental): the manifest part `oauth` names the providers,
+// an admin connects accounts, and the plugin calls the provider's API with `oauthFetch(ctx, provider, url, init)`;
+// core keeps, refreshes, seals again and revokes the tokens.
+export { oauthAccessToken, oauthAccounts, oauthFetch } from '../features/plugin-manager/server/oauth.ts'
+export type { OAuthAccount, PluginOAuthProvider } from '../features/plugin-manager/shared/oauth.ts'
 // The client's programs (decision 0002 point 14): `callProgram(ctx, name, request)`, only to the services the plugin's `programs`
 // capability names, through the host, never by address; the answer is a `Response`.
 export { callProgram } from '../features/programs/server/calls.ts'

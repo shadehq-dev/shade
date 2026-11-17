@@ -96,7 +96,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
    9. (to be built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
-      with tokens sealed in the vault, notify channels, bulk mail rules, outbound rate limits per plugin and host,
+      with tokens sealed in the vault (built 17 November 2026 with batch C2, below), notify channels, bulk mail rules, outbound rate limits per plugin and host,
       untrusted schedules (built 17 November 2026, batch C6: [0008](0008-one-capabilities-declaration.md) point 11), a shared spam helper, and editable email templates and address watchers for plugins.
       - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
         (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
@@ -114,6 +114,30 @@ part and hook by the web need it serves, the safety core adds and its planned us
         `webhook-probe` (public SDK only) receives Stripe and Standard Webhooks end to end. Experimental (decision
         [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6) until a second, different plugin uses it.
         Webhook routes are trusted plugins' only; a sandbox package's routes cannot declare one yet.
+      - (built 17 November 2026, batch C2) **The OAuth2 client** is the plugin manager's
+        (`features/plugin-manager/server/oauth.ts`; the protocol parts in `kernel/protection/oauth.ts`). A trusted
+        plugin names its providers in the manifest part `oauth` (`PluginOAuthProvider`: the authorization, token and
+        revocation endpoints, scopes, a client id setting and a secret client secret setting); the token and
+        revocation endpoints must be on hosts its `network` capability names, so the consent lists them. An admin
+        (`plugins.manage`, a session, never a token) connects an account with the authorization code flow and PKCE
+        (`S256` only): the `state` is kept as a keyed hash, bound to the admin's session and team member, taken once
+        and good for ten minutes; the verifier is sealed and never leaves the server; the redirect address is the
+        instance's one, `<SHADE_ADMIN_URL or SHADE_API_URL>/api/plugins/oauth/callback`, made from the configuration,
+        never from the request, and the same in the authorization request and the code exchange; the callback leads
+        back only to a path on the admin. Every refused callback is one 403 that never says why; why is audited
+        (`protection.oauth-refused`) once per plugin a minute. The tokens are core's, not the plugin's
+        (`plugin_oauth_grants`): sealed with the vault, refreshed a minute before they end under the row's lock (so a
+        provider that rotates refresh tokens never sees one twice), sealed again by `rotate-secrets` as one of core's
+        stores, never in a backup, an export or an answer, and revoked at the provider (RFC 7009) once an uninstall
+        has committed or an admin disconnects the account. A refresh token the provider refuses marks the account
+        broken, audited once (`plugins.oauth.refresh-failed`); a provider that does not answer is audited once a
+        minute and the call is UNAVAILABLE. SHADE calls the token and revocation endpoints itself, through the
+        kernel's outbound gate, to exactly their origin, with no redirect; the plugin calls the provider's API with
+        `oauthFetch` (`pluginFetch` with the bearer token, which never follows a redirect to another origin). So a
+        plugin needs no `onUninstall` or `onSecretsRotated` for its tokens. Core's fixture `oauth-probe` (public SDK
+        only) runs the whole flow against a mock authorization server in the API's tests; one manual check against
+        Google (read-only) is still to be made before it is called done. Experimental (decision
+        [0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6) until a second, different plugin uses it.
 10. **Paused work is judged by this record.** KA15–KA17, KA4, the quick wins, the update and fleet items and the
     AI-native pass resume only after each is checked against points 1–3.
 
@@ -146,6 +170,11 @@ part and hook by the web need it serves, the safety core adds and its planned us
 | A signing secret read from the database (point 9.9) | Secret settings, sealed in the vault and sealed again by `rotate-secrets`; never shown again in the admin | `plugins.webhooks.test.ts`: "keeps the signing secrets sealed in the vault, never as they were typed"; e2e `incoming-webhooks.spec.ts` |
 | A forged status for an unsigned provider (Mollie), or its API made to fetch something else (points 9.7, 9.9) | Verified by fetching back: only an id of the provider's shape, whole, is asked about, and the state is what its API answers | `webhooks.test.ts`: "trusts the body for an id of the provider's shape only, and the state the provider answers", "never asks the provider about an id of another shape, even one the pattern would find inside it"; `shade/test/features/payments/server/providers/mollie.test.ts`: "verifies a webhook by fetching back: only a payment id of Mollie's shape is asked about (decision 0049 point 9.9)" |
 | Forged webhooks unseen, or flooding the audit log (point 9.9) | Each refusal's reason audited as `protection.webhook-refused`, once per route a minute; the answer stays 401 when the audit fails | `protection.test.ts`: "audits refused webhook calls once a minute per route, with why, and still refuses when it cannot audit"; e2e `incoming-webhooks.spec.ts` |
+| An authorization code stolen on its way back (point 9.9) | PKCE `S256`: the code is exchanged only with the verifier, sealed on the server and never sent to the browser; the callback takes a `state` only once and only in the session that started it, so a code brought with another state or replayed finishes nothing | `apps/api/test/http/controllers/plugin-oauth.test.ts`: "makes a stolen or replayed code worthless: it needs the session's state and the verifier, once"; `shade/test/kernel/protection/oauth.test.ts`: "makes a fresh 43-character verifier with its S256 challenge, and fresh states" |
+| CSRF on the callback: an admin sent to a callback another browser started, connecting the attacker's account (point 9.9) | The `state`, kept as a keyed hash, is bound to the session and team member that started it and taken once, ten minutes at most; any refusal 403 without saying why, audited once per plugin a minute | `plugin-oauth.test.ts`: "finishes a connection only in the session that started it (CSRF on the callback), audited once a minute" |
+| A redirect address moved elsewhere, or an open redirect after the callback (point 9.9) | One redirect address from `SHADE_ADMIN_URL` or `SHADE_API_URL`, never from the request's host, the same in the authorization request and the exchange; SHADE's own parameters cannot be replaced by a provider's; the callback leads only to a path on the admin | `plugin-oauth.test.ts`: "sends the one configured redirect address, whatever host the request names, and only back to admin paths"; `oauth.test.ts`: "never lets a provider's parameters replace SHADE's own", "takes only paths on the admin's own origin"; `shade/test/features/plugin-manager/server/oauth.test.ts`: "has one redirect address: the admin's, else the API's, with the callback path" |
+| A token leaked from the database, a backup, a log or an answer (point 9.9) | Sealed with the vault and sealed again by `rotate-secrets`; never in a plugin's backup or export, a list of accounts or an error; sent only to the declared token, revocation and API hosts over https; revoked at the provider on uninstall and on disconnect | `plugin-oauth.test.ts`: "connects an account with PKCE, reads the provider with it, and keeps its tokens sealed", "revokes the tokens at the provider when the plugin is uninstalled, and never backs them up", "revokes an account an admin disconnects", "seals the tokens again with the new key on rotate-secrets"; `oauth.test.ts`: "tells a refused grant from a provider that is down or answers nonsense, without a token in the error"; `shade/test/features/plugin-manager/server/oauth.test.ts`: "refuses endpoints SHADE would call off its declared hosts, plain http, credentials and a bad name" |
+| A refresh that fails: a refused refresh token used for ever, a provider that is down taken for a refusal, or two containers spending a rotated refresh token twice (point 9.9) | Refreshed a minute before the end under the row's lock; a refused refresh token marks the account broken (audited once, no further calls until an admin connects it again); no answer is UNAVAILABLE, audited once a minute, the account kept | `plugin-oauth.test.ts`: "refreshes the access token before it ends, keeping the rotated refresh token", "marks the account broken when the provider refuses its refresh token, audited once", "answers 503 while the provider does not answer a refresh, audited once a minute, keeping the account"; `oauth.test.ts`: "refreshes a token that ends within the margin, and never one without an end" |
 | An unused primitive rots | Each has a fixture plugin and a test (point 2) | (to be built) one fixture per primitive |
 
 ## Consequences
@@ -207,3 +236,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 17 November 2026: the earlier names of points 9.1 and 9.2 are removed: the capability names `live`, `services` and `events`, `repeat.live`, `shade.live.send` and the manifest part `dataTasks`, batch K2 (mess review rank 2).
 - 17 November 2026: point 9.9's incoming webhook verification built with batch C1 (`kernel/protection/webhooks.ts`: Stripe, Standard Webhooks and plain HMAC, the replay window, two secrets, dedupe by delivery id, verifying by fetching back), with Mollie's webhook and the `webhook-probe` fixture as its users; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); its threat rows proven.
 - 17 November 2026: point 9.9's untrusted schedules built with batch C6 ([0008](0008-one-capabilities-declaration.md) point 11: in the sandbox, at most 5, never more often than every 15 minutes, kept in line with the plugins by the worker at each reload), with the `ticker` sandbox package as its user (`apps/api/test/flows/sandbox-schedules.test.ts`); experimental until a second plugin uses them; its threat rows proven.
+- 17 November 2026: point 9.9's OAuth2 client built with batch C2 (`features/plugin-manager/server/oauth.ts`, the manifest part `oauth`: the authorization code flow with PKCE, the state bound to the session, one redirect address, tokens sealed, refreshed, sealed again and revoked by core), with the `oauth-probe` fixture against a mock authorization server as its user; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); its threat rows proven; the manual check against Google is Dimitri's.

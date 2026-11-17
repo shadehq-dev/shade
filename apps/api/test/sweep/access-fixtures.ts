@@ -86,6 +86,8 @@ export const PARAMS: Record<string, string> = {
   delivery: ID,
   membership: ID,
   plugin: 'no-such-plugin',
+  provider: 'no-such-provider',
+  account: 'default',
   capability: 'kv',
   process: 'no-such-process',
   name: 'no-such-plugin',

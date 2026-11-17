@@ -246,10 +246,30 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `requires` is left out (`importPluginPackages`); the shared-collection rule is `sharedUseProblems` in
   `kernel/plugins/requires.ts`, used by the collections feature part (refuses the set) and `withRequirementsMet` (leaves the
   plugin out). The uninstall dialog names the plugins that build on it while they are off (`PluginInfo.builtOnBy`).
+- **OAuth2 client** (decision 0049 point 9.9, batch C2; experimental): `server/oauth.ts`: `startOAuth` and
+  `finishOAuth` (an admin connects an account: the authorization code flow with PKCE, the state bound to the session,
+  the one redirect address `oauthRedirectUri`, refusals audited `protection.oauth-refused` once per plugin a minute),
+  `oauthAccessToken`, `oauthFetch` and `oauthAccounts` (the SDK's: the plugin's token, refreshed a minute before it
+  ends under the row's lock; a refused refresh token marks the account broken, audited `plugins.oauth.refresh-failed`),
+  `listOAuthAccounts` and `disconnectOAuth` (`plugins.manage`), `takeOAuthGrantsForUninstall` (the uninstall takes
+  the accounts in its transaction, never backed up, and revokes them at the providers once it committed; failures
+  audited `plugins.oauth.revoke-failed`), `resealOAuthTokens` and `countOldOAuthTokens` (`rotate-secrets`). The
+  protocol parts (PKCE, the authorization address, the token answers) are `shade/kernel/protection/oauth.ts`. The
+  manifest part `oauth` (`PluginOAuthProvider`, `shared/oauth.ts`) is checked in `server/manifest.ts`: https
+  endpoints, the token and revocation endpoints on hosts the `network` capability names, the client id a setting and
+  the client secret a secret setting, no parameter SHADE sets itself; trusted plugins only. Tables (`server/oauth.sql.ts`):
+  `plugin_oauth_grants` (tokens sealed) and `plugin_oauth_states` (connections started, ten minutes). API
+  (`apps/api/src/http/controllers/plugin-oauth.ts`, `/api/plugins/oauth`, session only): `POST
+  /:plugin/:provider/start`, `GET /callback`, `GET /:plugin`, `DELETE /:plugin/:provider/:account`. Tested in
+  `shade/test/kernel/protection/oauth.test.ts`, `shade/test/features/plugin-manager/server/oauth.test.ts` and, end to
+  end with the `oauth-probe` fixture and a mock authorization server (`apps/api/test/testing/oauth-server.ts`),
+  `apps/api/test/http/controllers/plugin-oauth.test.ts`. No admin screen yet: the first plugin that connects accounts
+  brings its own button (a settings section calling the start route).
 - **Rotating `APP_SECRET`** (decision 0003 point 12): `server/secrets-rotation.ts`: `rotateSecrets` (`settings.update`,
   as the system from `apps/api/src/console/rotate-secrets.ts`; audited `secrets.rotate`) seals again, in batches, the
   plugins' secret settings here, the providers' secrets (`resealProviderSecrets`), the webhook signing secrets
-  (`resealWebhookSecrets`) and the team's two-factor secrets (`resealTwoFactorSecrets`), then runs each trusted plugin's
+  (`resealWebhookSecrets`), the team's two-factor secrets (`resealTwoFactorSecrets`) and plugins' OAuth2 tokens
+  (`resealOAuthTokens`), then runs each trusted plugin's
   `onSecretsRotated` as the plugin; the kernel's `resealRows` and `countOldSealed` (`kernel/vault.ts`) do the batches.
   A run that leaves nothing records its key id (`provider_settings` row `secrets-rotation`, through `writeCoreSettings`).
   `secretsRotationStatus` (`errors.read`, `GET /api/health/secrets`, `shared/secrets-rotation.ts`) counts what is left
