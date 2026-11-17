@@ -233,6 +233,8 @@ export {
 
 // Content and publishing.
 export { listPublicEntries } from '../features/entries/server/collections.ts'
+/** Experimental: published entries' id, slug, title, dates and named plain fields, in one query (RP2). */
+export { listPublishedSummaries } from '../features/entries/server/collections.ts'
 /*
  * Content services (decision 0008): core's own, so each call checks the permission, validates its input, writes in a
  * transaction and is audited as the context's actor. That is the editor on session routes (their own rights, never
@@ -315,7 +317,7 @@ export type { ChangeText, ValueChange, ValueChanges } from '../features/entries/
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections.ts'
 /** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */
 export { versionsAwaitingPublish } from '../features/publishing/server/waiting.ts'
-export type { EntryVersion, PublishedEntry } from '../features/entries/shared/entries.ts'
+export type { EntryVersion, PublishedEntry, PublishedSummary } from '../features/entries/shared/entries.ts'
 
 /*
  * What a plugin needs to keep a website (decision 0013; the website plugin is the first): its part of the read API, the

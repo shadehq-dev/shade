@@ -4,7 +4,7 @@ export { registerSaveCheck, type SaveCheck } from './save-checks.ts'
 export type { FieldCheck, FieldCheckContext, FieldCheckResult, FieldChecks } from './field-checks.ts'
 export { registerPublishCheck, type Prechecked, type PublishCheck, type PublishPrecheck } from './publish-checks.ts'
 export { forms } from './collections.generated.sql.ts'
-export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections.ts'
+export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, listPublishedSummaries, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections.ts'
 export { column, resolveModel } from './model.ts'
 export { writtenByAi } from './ai-versions.ts'
 // Core previews (C14): a version, a draft too, in the published shape, for publishing's preview read.

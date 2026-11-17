@@ -38,7 +38,7 @@ import './kept-data.ts'
 
 // The read side lives in versions.ts and published.ts; these are part of this service's front door.
 export { compareEntryVersions, getEntryVersion, listEntryVersions } from './versions.ts'
-export { getPublicEntry, listPublicEntries, type PublishedEntryListOptions } from './published.ts'
+export { getPublicEntry, listPublicEntries, listPublishedSummaries, type PublishedEntryListOptions } from './published.ts'
 export { deleteEntry } from './trash.ts'
 
 /*
