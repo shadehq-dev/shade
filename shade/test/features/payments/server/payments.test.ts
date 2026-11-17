@@ -43,10 +43,7 @@ function fakeProvider() {
       refunds.push({ id, amountCents })
       return { providerRefundId: `re_${refunds.length}` }
     },
-    parseWebhook: ({ rawBody }) => {
-      const id = new URLSearchParams(rawBody).get('id')
-      return id ? { providerPaymentId: id } : null
-    }
+    webhookId: { field: 'id', pattern: /tr_[A-Za-z0-9]+/ }
   }
   return { provider, remote, created, refunds }
 }
@@ -93,7 +90,7 @@ describe('payments', () => {
   const checkout = (key = 'checkout-1', amountCents = 2550) => createCheckout(plugin(), {
     reference: 'order-1', amountCents, description: 'Bestelling 1001', redirectUrl: 'https://example.org/bedankt', locale: 'nl', idempotencyKey: key
   })
-  const webhook = (id: string) => handlePaymentWebhook(context(null), { rawBody: `id=${id}`, headers: {} })
+  const webhook = (id: string) => handlePaymentWebhook(context(null), { rawBody: `id=${id}` })
 
   it('stores the Mollie key sealed and knows test from live', async () => {
     expect(await isPaymentsConfigured(test.db)).toBe(false)
@@ -166,7 +163,7 @@ describe('payments', () => {
 
     // Unknown payments are ignored; a request without one is refused.
     await webhook('tr_unknown')
-    await expect(handlePaymentWebhook(context(null), { rawBody: 'nothing', headers: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(handlePaymentWebhook(context(null), { rawBody: 'nothing' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('keeps a paid payment paid when a late report says open, and still takes refunds over', async () => {
@@ -203,8 +200,8 @@ describe('payments', () => {
     } }
     const ctxWith = context(null, slow)
     await Promise.all([
-      handlePaymentWebhook(ctxWith, { rawBody: 'id=tr_1aaaa', headers: {} }),
-      handlePaymentWebhook(ctxWith, { rawBody: 'id=tr_1aaaa', headers: {} })
+      handlePaymentWebhook(ctxWith, { rawBody: 'id=tr_1aaaa' }),
+      handlePaymentWebhook(ctxWith, { rawBody: 'id=tr_1aaaa' })
     ])
     expect((await test.db.select().from(tables.payments))[0]).toMatchObject({ status: 'paid' })
   })

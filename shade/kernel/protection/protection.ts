@@ -1,4 +1,4 @@
-import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto'
+import { createHmac, hkdfSync } from 'node:crypto'
 import { and, eq, lt } from 'drizzle-orm'
 import type { DbOrTx } from '../db/index.ts'
 import { serviceUnavailable } from '../errors.ts'
@@ -6,9 +6,10 @@ import type { Counters } from '../ports.ts'
 import { idempotencyKeys } from './protection.sql.ts'
 
 /*
- * Request protection the API applies around routes (apps/api/src/http/middleware/protection.ts): rate limits,
- * idempotency keys and webhook signatures. Rate limits count on the counters port (Redis, decision 0003 point 3), so
- * they hold across every container of an instance; idempotency keys are records, in Postgres.
+ * Request protection the API applies around routes (apps/api/src/http/middleware/protection.ts): rate limits and
+ * idempotency keys; incoming webhooks are checked in webhooks.ts. Rate limits count on the counters port (Redis,
+ * decision 0003 point 3), so they hold across every container of an instance; idempotency keys are records, in
+ * Postgres.
  */
 
 export interface RateLimitResult {
@@ -124,18 +125,6 @@ export async function finishIdempotent(db: DbOrTx, key: string, route: string, c
 /** Releases the claim made at `claimedAt` after a failure (5xx or an exception), so the client may retry with the same key. */
 export async function abandonIdempotent(db: DbOrTx, key: string, route: string, claimedAt: Date): Promise<void> {
   await db.delete(idempotencyKeys).where(claimOf(key, route, claimedAt))
-}
-
-/**
- * Checks an HMAC-SHA256 signature over the raw body, in constant time. `signature` may be hex or base64 and may
- * carry a `sha256=` prefix (GitHub, Stripe-style headers are parsed by the caller). Empty secrets never verify.
- */
-export function verifyHmacSignature(secret: string, rawBody: string, signature: string): boolean {
-  if (!secret || !signature) return false
-  const value = signature.replace(/^sha256=/i, '').trim()
-  const expected = createHmac('sha256', secret).update(rawBody, 'utf8').digest()
-  const given = /^[0-9a-f]+$/i.test(value) && value.length === expected.length * 2 ? Buffer.from(value, 'hex') : Buffer.from(value, 'base64')
-  return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
 /** The last secret's client key, derived once: the API asks on every request, always with the same secret. */

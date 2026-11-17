@@ -11,7 +11,8 @@ import {
   startIdempotent,
   unauthorized,
   validation,
-  verifyHmacSignature
+  verifyWebhook,
+  type WebhookScheme
 } from '@shadestack/core/services'
 import type { Context, MiddlewareHandler } from 'hono'
 import { rateLimitSubject } from '../client-ip.ts'
@@ -20,7 +21,7 @@ import type { AppEnv } from '../env.ts'
 import type { Via } from '@shadestack/core/schema'
 
 /*
- * Request protection around routes: rate limits, idempotency keys and webhook signatures. The decisions are services
+ * Request protection around routes: rate limits, idempotency keys and incoming webhooks. The decisions are services
  * (shade/kernel/protection), the counts on the counters port (Redis) and the keys in Postgres; these helpers turn
  * them into HTTP. Each `apply…` returns the response to send instead of running the handler, or null to go on; the
  * middleware wrappers use them for whole routes, the plugin dispatcher calls them per matched route.
@@ -118,7 +119,11 @@ const IDEMPOTENCY_KEY = /^[\x21-\x7e]{8,128}$/
 export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: () => Promise<Response>, owner?: string): Promise<Response> {
   const key = c.req.header('idempotency-key') ?? ''
   if (!IDEMPOTENCY_KEY.test(key)) throw validation(INVALID_INPUT, 'Invalid input', [{ path: 'Idempotency-Key', message: 'Send an Idempotency-Key header of 8–128 printable characters', key: 'api.errors.idempotencyKeyFormat' }])
-  const route = `${c.req.method} ${c.req.path}${owner ? ` ${owner}` : ''}`
+  return runOnce(c, key, `${c.req.method} ${c.req.path}${owner ? ` ${owner}` : ''}`, rawBody, run)
+}
+
+/** Runs `run` once per `key` on `route`, keeping its answer for a retry (see `withIdempotency`). */
+async function runOnce(c: Context<AppEnv>, key: string, route: string, rawBody: string, run: () => Promise<Response>): Promise<Response> {
   const { db } = c.var.runtime
   const start = await startIdempotent(db, key, route, createHash('sha256').update(rawBody).digest('hex'))
   if (start.kind === 'replay') return c.body(start.body, start.status as 200, { 'content-type': 'application/json', 'idempotent-replayed': 'true' })
@@ -136,12 +141,43 @@ export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: 
   return response
 }
 
+/** Refused webhook calls are audited at most once per route in this window. */
+const WEBHOOK_AUDIT_WINDOW_MS = 60_000
+
 /**
- * Checks a webhook's HMAC-SHA256 signature (`header`, hex or base64) over the raw body before anything parses it.
- * No secret configured or a bad signature → 401 without detail. Handlers still re-fetch the resource from the
- * provider: a valid signature only proves who sent it.
+ * Checks an incoming webhook (`verifyWebhook`, shade/kernel/protection/webhooks.ts) over the raw body before anything
+ * parses it: the timestamp, then the signature with the current or the previous secret. Any refusal answers 401
+ * "Invalid signature", without saying why; why goes to the audit log (`protection.webhook-refused`), once per route a
+ * minute, so a flood of forgeries is one entry. Gives the delivery's id, or null when the scheme has none.
  */
-export function applyWebhookSignature(c: Context<AppEnv>, rawBody: string, header: string, secret: string | undefined): void {
-  if (secret && verifyHmacSignature(secret, rawBody, c.req.header(header) ?? '')) return
+export async function applyWebhook(c: Context<AppEnv>, rawBody: string, name: string, scheme: WebhookScheme, secrets: readonly (string | undefined)[]): Promise<string | null> {
+  const verdict = verifyWebhook(scheme, secrets, { rawBody, headers: c.req.header() })
+  if (verdict.ok) return verdict.deliveryId
+  const { db, redis } = c.var.runtime
+  try {
+    const marker = await redis.ports.counters.hit(`${name}:webhook-refused:${Math.floor(Date.now() / WEBHOOK_AUDIT_WINDOW_MS)}`, { limit: 1, windowMs: WEBHOOK_AUDIT_WINDOW_MS })
+    if (marker.allowed) {
+      await recordAudit(db, { actor: null, via: 'api' }, {
+        action: 'protection.webhook-refused',
+        targetType: 'route',
+        targetId: name,
+        summary: `Refused a webhook call to ${name}: ${verdict.reason}`,
+        meta: { reason: verdict.reason }
+      })
+    }
+  } catch (error) {
+    // The refusal stands: the answer stays 401, and the error log says why it isn't audited.
+    void c.var.runtime.reportError({ source: 'api', scope: `${name}: webhook refusal audit`, error })
+  }
   throw unauthorized({ key: 'api.errors.invalidSignature' }, 'Invalid signature')
+}
+
+/**
+ * Runs a verified webhook's handler once per delivery id (`deliveryId`, null: every call runs): a provider retrying a
+ * delivery that was handled gets the first answer again (`Idempotent-Replayed: true`), one still running 409, so it
+ * retries later. The ids are idempotency keys of the route (`webhook <name>`), kept a day; a failed delivery (an
+ * exception or a 5xx) frees its id, so the provider's retry runs it again.
+ */
+export function withDelivery(c: Context<AppEnv>, deliveryId: string | null, name: string, rawBody: string, run: () => Promise<Response>): Promise<Response> {
+  return deliveryId === null ? run() : runOnce(c, deliveryId, `webhook ${name}`, rawBody, run)
 }

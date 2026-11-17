@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useBreakers } from '../../../../../kernel/breaker.ts'
 import { createMollieProvider, fromMollieAmount, toMollieAmount } from '../../../../../features/payments/server/providers/mollie.ts'
+import { verifyByFetchingBack } from '../../../../../kernel/protection/webhooks.ts'
 
 /** A fake Mollie: records requests and answers from a table. */
 function fakeMollie(answers: Record<string, { status?: number, body: unknown }>) {
@@ -81,10 +82,17 @@ describe('Mollie', () => {
     await expect(provider.getPayment('tr_missing')).rejects.toThrow(/Mollie answered 404: Not found/)
   })
 
-  it('reads the payment id from a webhook, and nothing else', () => {
+  it('verifies a webhook by fetching back: only a payment id of Mollie\'s shape is asked about (decision 0049 point 9.9)', async () => {
     const provider = createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
-    expect(provider.parseWebhook({ rawBody: 'id=tr_abc123', headers: {} })).toEqual({ providerPaymentId: 'tr_abc123' })
-    expect(provider.parseWebhook({ rawBody: 'id=../../x', headers: {} })).toBeNull()
-    expect(provider.parseWebhook({ rawBody: '', headers: {} })).toBeNull()
+    const asked: string[] = []
+    const fetch = async (id: string) => {
+      asked.push(id)
+      return id
+    }
+    expect(await verifyByFetchingBack('id=tr_abc123', { ...provider.webhookId, fetch })).toEqual({ ok: true, id: 'tr_abc123', resource: 'tr_abc123' })
+    for (const body of ['id=../../x', 'id=tr_abc123/refunds', 'id=ord_abc123', '']) {
+      expect(await verifyByFetchingBack(body, { ...provider.webhookId, fetch })).toEqual({ ok: false, reason: 'no-id' })
+    }
+    expect(asked).toEqual(['tr_abc123'])
   })
 })

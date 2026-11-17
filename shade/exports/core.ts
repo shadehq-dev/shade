@@ -42,6 +42,7 @@ export { isDeclaredHost, pluginFetch, stubPluginNetwork, type PluginFetchInit } 
 export * from '../features/media/server/images.ts'
 export * from '../kernel/permissions.ts'
 export * from '../kernel/protection/protection.ts'
+export * from '../kernel/protection/webhooks.ts'
 export * from '../features/preview/server/index.ts'
 // Trusted plugins' thread tasks (decision 0010 point 26): run through the context's port, made by the API.
 export { runThreadTask, THREAD_TASK_MAX_MEMORY_MB, THREAD_TASK_MAX_TIMEOUT_MS, THREAD_TASK_MEMORY_MB, THREAD_TASK_MIN_MEMORY_MB } from '../kernel/plugins/thread-tasks.ts'

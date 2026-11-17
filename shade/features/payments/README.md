@@ -15,7 +15,8 @@ What [Payments](https://docs.shadehq.dev/guide/services/payments) in the docs is
   `getPaymentById`, `getPaymentsByIds` (several of the plugin's own in one query), `cancelPayment`, `refundPayment`,
   `registerPaymentHandler`, `unregisterPaymentHandler`.
 - `shade/features/payments/server/providers/types.ts`: the `PaymentProvider` interface (`createPayment`,
-  `getPayment`, `refund`, `parseWebhook`), so Stripe or others can be added.
+  `getPayment`, `refund`, `webhookId`: where a webhook names the payment, verified by fetching back with
+  `verifyByFetchingBack`, decision 0049 point 9.9), so Stripe or others can be added.
 - `shade/features/payments/server/providers/mollie.ts`: Mollie API v2 over `fetch`, no SDK, each call through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`),
   owner `payments`. While it is open `createCheckout` answers UNAVAILABLE (`payments.errors.unavailable`, 503 with
   `Retry-After`) and leaves the payment as it was, so the same idempotency key starts it once Mollie is back; a webhook

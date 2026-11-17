@@ -102,7 +102,8 @@ export const FIXTURE_SPECS = {
   'process-probe': ['plugins-processes'],
   'slot-probe': ['plugin-roles', 'plugins', 'slots', 'zz-a11y'],
   'test-consent': ['privacy'],
-  'user-probe': ['user-roles', 'user-routes']
+  'user-probe': ['user-roles', 'user-routes'],
+  'webhook-probe': ['incoming-webhooks']
 }
 
 /** The fixture plugins whose change the site's browser tests see too (`e2e/site-server.ts`). */

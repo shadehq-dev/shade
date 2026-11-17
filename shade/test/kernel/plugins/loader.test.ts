@@ -229,8 +229,25 @@ describe('validatePlugin', () => {
     const handler = async () => null
     expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/x', auth: 'visitors' as never, handler }] } })))
       .toThrow(/auth "visitors" is not one of session, token, public, user/)
-    expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'POST', path: '/hook', auth: 'user', webhook: { header: 'x-signature', secret: 'secret' }, handler }] } })))
+    expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'POST', path: '/hook', auth: 'user', webhook: { scheme: 'hmac', header: 'x-signature', secret: 'secret' }, handler }] } })))
       .toThrow(/a user route cannot be a webhook/)
+  })
+
+  it('refuses a webhook route SHADE cannot check: an unknown scheme, hmac without its header, headers on a scheme that has its own, secrets not named, idempotent (decision 0049 point 9.9)', () => {
+    const handler = async () => null
+    const settings = { fields: [{ kind: 'text' as const, name: 'signing', label: 'Signing secret' }, { kind: 'text' as const, name: 'signingBefore', label: 'Previous signing secret' }], secrets: ['signing', 'signingBefore'] }
+    const hook = (webhook: unknown, extra: Record<string, unknown> = {}) => testPlugin('my-shop', { settings, server: { routes: [{ method: 'POST', path: '/hook', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, webhook: webhook as never, handler, ...extra }] } })
+    expect(() => validatePlugin(hook({ scheme: 'stripe', secret: 'signing', previousSecret: 'signingBefore' }))).not.toThrow()
+    expect(() => validatePlugin(hook({ scheme: 'hmac', header: 'x-signature', deliveryIdHeader: 'x-delivery', secret: 'signing' }))).not.toThrow()
+    expect(() => validatePlugin(hook({ scheme: 'paypal', secret: 'signing' }))).toThrow(/webhook.scheme must be one of hmac, stripe, standard/)
+    expect(() => validatePlugin(hook({ header: 'x-signature', secret: 'signing' }))).toThrow(/webhook.scheme must be one of/)
+    expect(() => validatePlugin(hook({ scheme: 'hmac', secret: 'signing' }))).toThrow(/an hmac webhook names the header of its signature/)
+    expect(() => validatePlugin(hook({ scheme: 'standard', header: 'x-signature', secret: 'signing' }))).toThrow(/only an hmac webhook names its headers/)
+    expect(() => validatePlugin(hook({ scheme: 'standard', secret: '' }))).toThrow(/webhook.secret must name a secret setting/)
+    expect(() => validatePlugin(hook({ scheme: 'standard', secret: 'signing', previousSecret: 'signing' }))).toThrow(/webhook.previousSecret must name another secret setting/)
+    expect(() => validatePlugin(hook({ scheme: 'standard', secret: 'signing' }, { idempotent: true }))).toThrow(/a webhook route is not idempotent by Idempotency-Key/)
+    // Both secrets are sealed secret settings, never plain ones.
+    expect(() => validatePlugin(hook({ scheme: 'standard', secret: 'signing', previousSecret: 'region' }))).toThrow(/webhook route \/hook: "region" is not a secret setting/)
   })
 
   it('takes what a visitor route says it answers only when a page can show it (decision 0014)', () => {
