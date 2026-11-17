@@ -270,6 +270,10 @@ What changed against the old records:
      page's language with the visitor's preferred one (primary codes, from `Accept-Language`); and own-site views of
      paths the site doesn't have, by path, as not-found pages instead of page views. Caps: 200 language pairs and
      2,000 missing paths per site and day.
+   - **For AI assistants** (batch AN6): three read-only MCP tools (`analytics_summary`, `analytics_goals`,
+     `analytics_paths`), `safe-for-ai`, gated by the plugin's `analytics.read` (granted to `ai`) and reading through the
+     same services as the screen (`content.read`). They give the counts above and nothing else: no visitor hash, nothing
+     about a person.
    - **Other sites:** admins register a site (a name and its address) and get a site key and a script tag
      (`<script defer src="https://<instance>/api/v1/user/analytics/script.js" data-site="<key>">`). A hit counts only
      when its `Origin` is the registered site's. The screen shows one site at a time.
@@ -479,3 +483,4 @@ What changed against the old records:
   looked up on the instance, the code only), languages and not-found pages (point 7; batch AN5; Dimitri).
 - 17 November 2026: the Status and point 9 mark the bookkeeping connector and the switch for commerce's invoices as to be built (batch
   K2, mess review 7b and 6c).
+- 17 November 2026: analytics' read-only MCP tools, counts only (point 7; batch AN6).
