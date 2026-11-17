@@ -49,6 +49,22 @@ function pluginNamed(name: string): ShadePlugin {
 /** The item paths one `plugins.plugin.switched` carries: a plugin may have thousands, and an event is at most 64 KB. */
 export const ITEM_PATHS_PER_EVENT = 300
 
+declare module '../../events/shared/events' {
+  interface EventPayloads {
+    'plugins.plugin.switched': PluginSwitchedData
+    /** The names of the settings that changed, never a value. */
+    'plugins.plugin.settings-changed': { plugin: string, changed: string[] }
+  }
+}
+
+/** A plugin switched on or off: switching off, where its item pages go meanwhile (or null) and their paths. */
+export interface PluginSwitchedData {
+  plugin: string
+  enabled: boolean
+  redirectItemsTo: string | null
+  itemPaths: string[]
+}
+
 // A plugin was switched on or off (decisions 0007, 0013, 0051). Switching off: `redirectItemsTo` is where the admin chose
 // to send its item pages while it is off (or null), `itemPaths` their paths, every language counted, in parts of
 // `ITEM_PATHS_PER_EVENT`; the website plugin's redirects follow them, and remove them when it is switched on again.

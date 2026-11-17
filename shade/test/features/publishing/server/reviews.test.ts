@@ -16,6 +16,7 @@ import { approveReview, countReviewQueue, getReviewQueue, listReviewRequests, se
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
+import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
 
 /** A page's tree of one heading. */
 const hero = (id: string, headline: string) => ({ version: 2, nodes: [{ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: headline } } }] }] })
@@ -128,13 +129,22 @@ describe('review workflows', () => {
   it('approves and publishes together: a withdrawal in between leaves neither half done (state machines S1)', async () => {
     const page = await createPage(asWriter(), { title: 'Prices', slug: 'prices' })
     const request = await submitForReview(asWriter(), { collection: PAGES, id: page.id })
-    // The writer withdraws at the moment the publish's hooks run.
-    const reviewing = Object.defineProperty(asReviewer(), 'hooks', { value: { run: async () => void await withdrawReview(asWriter(), request.id).catch(() => {}) } })
-    await approveReview(reviewing, request.id).catch(() => {})
+    // The writer withdraws the moment the page is heard to be live: an immediate subscriber of the publish's event,
+    // right after its commit, as a plugin's would be (decision 0051).
+    let withdrawal: string | undefined
+    subscribe('entries.entry.published', 'test.reviews.withdraw', async () => {
+      withdrawal = await withdrawReview(asWriter(), request.id).then(() => 'withdrawn', (error: { code?: string }) => error.code)
+    }, { delivery: 'immediate', repair: 'none: a test' })
+    try {
+      await approveReview(asReviewer(), request.id)
+    } finally {
+      unsubscribe('entries.entry.published', 'test.reviews.withdraw')
+    }
+    // Approved and published in one commit, so the request was decided before anyone heard the page was live.
+    expect(withdrawal).toBe('CONFLICT')
     const [row] = await test.db.select().from(tables.reviewRequests)
-    const published = (await getPage(asReviewer(), page.id)).publishedVersionId
-    // Approved and live, or withdrawn and not live: never live under a withdrawn request.
-    expect(row!.status === 'approved' ? !!published : !published).toBe(true)
+    expect(row!.status).toBe('approved')
+    expect((await getPage(asReviewer(), page.id)).publishedVersionId).toBe(row!.versionId)
   })
 
   it('sends back with a comment, which the writer sees; resubmitting replaces a pending request', async () => {

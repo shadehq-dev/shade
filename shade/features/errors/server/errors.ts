@@ -106,6 +106,13 @@ function prepare(report: ErrorReport, now: Date) {
 // whether it is `new`, `reopened` (it was resolved) or a `repeat`; never sent to webhooks, never heard by untrusted
 // plugins. A group with `reported: 'browser'` holds the browser's text, or an attacker's: a forwarder sends it as such,
 // and never quotes it in a message to people.
+declare module '../../events/shared/events' {
+  interface EventPayloads {
+    /** The group with its latest sample, already scrubbed, and whether it is new, reopened or a repeat. */
+    'errors.error.reported': { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }
+  }
+}
+
 defineEvent({
   name: 'errors.error.reported',
   source: 'errors',

@@ -3,7 +3,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
 import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { permissionRefused } from '../../../../kernel/errors.ts'
 import { log } from '../../../../kernel/log.ts'
+import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { setUntrustedPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -11,6 +13,7 @@ import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, publishEntry } from '../../../../features/entries/server/collections.ts'
 import { emit, PLUGIN_SUBSCRIPTION_MAX, subscribersOf } from '../../../../features/events/server/index.ts'
+import { activeCapabilityParams } from '../../../../features/plugin-manager/server/capabilities.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
@@ -111,6 +114,37 @@ describe('plugins\' subscriptions (decision 0051)', () => {
     expect(heard.map(entry => entry.what)).toEqual(['saved'])
     const [delivery] = await test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'plugin:ledger:on:entries.entry.saved'))
     expect(delivery).toMatchObject({ outcome: 'done', attempts: 1 })
+  })
+
+  it('hears nothing while subscribe is refused, and tries again when the check itself fails', async () => {
+    const savedOn = () => test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'plugin:ledger:on:entries.entry.saved'))
+    try {
+      // An optional subscribe an admin left off: the capability's own refusal, so the delivery is done unheard.
+      setCapabilityCheck(async (ctx, capability) => {
+        if (capability === 'subscribe') throw permissionRefused('capability.subscribe', 'The ledger plugin does not have the subscribe capability (left off)', 'ledger')
+        return activeCapabilityParams(ctx, capability)
+      })
+      await createEntry(context(), PAGES, { data: { title: 'Uit', slug: 'uit' } })
+      await deliver()
+      expect(heard).toEqual([])
+      expect(await savedOn()).toMatchObject([{ outcome: 'done' }])
+
+      // The check fails for another reason (its database): never taken for "hears nothing", the delivery stays to be
+      // tried again.
+      setCapabilityCheck(async () => {
+        throw new Error('the database went away')
+      })
+      await createEntry(context(), PAGES, { data: { title: 'Storing', slug: 'storing' } })
+      await deliver()
+      expect(heard).toEqual([])
+      expect((await savedOn()).filter(row => row.finishedAt === null)).toHaveLength(1)
+
+      setCapabilityCheck(activeCapabilityParams)
+      await deliver()
+      expect(heard.map(entry => (entry.payload as { entry: { data: { title: string } } }).entry.data.title)).toEqual(['Storing'])
+    } finally {
+      setCapabilityCheck(activeCapabilityParams)
+    }
   })
 
   it('subscribes untrusted plugins\' on, so their sandbox hears the events it lists', () => {

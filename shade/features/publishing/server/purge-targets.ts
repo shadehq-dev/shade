@@ -171,6 +171,13 @@ export async function purgeAfterBurst(ctx: ServiceContext): Promise<void> {
   await queuePurges(ctx, due, everything)
 }
 
+declare module '../../events/shared/events' {
+  interface EventPayloads {
+    /** No data: its subject says what was built. */
+    'publishing.build.succeeded': Record<string, never>
+  }
+}
+
 // A build that worked (point 11.2; 0049's extension point D5, decision 0051): SHADE's own site (`{ type: 'site' }`) or a
 // listed frontend (`{ type: 'frontend', id }`). The caches in front of it are purged; plugins may hear it too.
 defineEvent({

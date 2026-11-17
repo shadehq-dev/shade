@@ -46,6 +46,10 @@ trigger, errors) come in part 4.
 - `shade/features/events/server/plugin-subscriptions.ts`: plugins' subscriptions. The manifest part `on` (each key a
   catalog event's full name, never the plugin's own; a `PluginEventListener` or `{ handler, delivery, repair }`,
   `PluginSubscription`) with the capability `subscribe` (moved here from webhooks; its lines `hears <event>`).
+  `on` is a `PluginEventHandlers`: each event's data is typed from `EventPayloads` (`shared/events.ts`), which the
+  feature that declares an event fills beside its `defineEvent` (declaration merging); any other event's is `unknown`.
+  Types only. A failing `subscribe` check other than its own refusal (an optional one left off) is thrown, so the
+  delivery is tried again and recorded, never taken for "hears nothing".
   Each plugin's `on` becomes subscriptions under `plugin:<plugin>:on:<event>`, its queue: durable by default, run as the plugin's
   own actor (`asPlugin`), handed back to wait while it is off (`QueueHandBack`), skipped when an optional `subscribe`
   is off; immediate ones run as the plugin after the commit. At most `PLUGIN_SUBSCRIPTION_MAX` (50) a plugin.
@@ -86,7 +90,9 @@ trigger, errors) come in part 4.
 - `shade/test/features/events/server/plugin-subscriptions.test.ts`: core's events delivered to `on`, as the plugin,
   after the change, in their full view; as the plugin whatever the caller may do; another plugin's event from
   `emit`; waiting while the plugin is off; untrusted plugins' `on` subscribed; refused declarations (own
-  events, no capability, odd entries, no repair, too many, `hooks`); delivered once.
+  events, no capability, odd entries, no repair, too many, `hooks`); delivered once; nothing heard while `subscribe`
+  is refused, tried again when the check itself fails.
+- `shade/plugin-sdk/test/server.events.test.ts`: the data an `on` handler gets, typed per event (types only).
 - `shade/test/features/entries/server/events.test.ts`: the entries' events.
 - `shade/test/features/events/server/adapters.test.ts`: realtime topics from events; `errors.error.reported` immediate
   only and outside chains; a failing forwarder never reports itself; privacy finding and erasing events.

@@ -285,11 +285,12 @@ export type { DataMigration as PluginDataMigration, DataMigrationBatch, DataMigr
 // One event bus (decision 0051, experimental while it is built): a plugin declares its events in the manifest part `emits`
 // (`PluginEventDeclaration`) and emits one with `emit(ctx, 'order.paid', subject, data)` in its change's transaction.
 export { emit } from '../features/events/server/emit.ts'
-export type { EventPrincipal, EventSubject, ShadeEvent } from '../features/events/shared/events.ts'
+export type { EventPayload, EventPayloads, EventPrincipal, EventSubject, ShadeEvent } from '../features/events/shared/events.ts'
 export type { PluginEventDeclaration } from '../features/events/server/manifest.ts'
 // What it hears (decision 0051 point 5): the manifest part `on`, each entry a `PluginEventListener` (or `{ handler, delivery }`,
 // `PluginSubscription`), run as the plugin with the event's full view.
-export type { PluginEventListener, PluginSubscription } from '../features/events/server/plugin-subscriptions.ts'
+// Each catalog event's data is typed (`EventPayloads`), so a handler reads `event.data` without a cast.
+export type { PluginEventHandlers, PluginEventListener, PluginSubscription } from '../features/events/server/plugin-subscriptions.ts'
 // Realtime (decision 0049 point 9.1), its updates channel (decision 0010 point 24): `sendRealtimeUpdate(ctx,
 // 'order:<id>')` in the change's transaction (it goes once that commits) or after it, for routes with `realtime`.
 export { sendRealtimeUpdate } from '../features/realtime/server/updates.ts'

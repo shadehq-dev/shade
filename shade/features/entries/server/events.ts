@@ -45,7 +45,7 @@ const EntryEventExternal = z.object({
  * its language), so a subscriber that runs later gets what was saved then; without a version, the entry as it is now. A
  * deleted entry is read from the trash; one purged since is `entry: null`.
  */
-async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<EntryEventData & { entry: Entry | null }> {
+async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<EntryEventView> {
   const { collection, versionId, locale } = event.data as EntryEventData
   const model = resolveModel(collection)
   const key = keyOf(model, event.subject.id)
@@ -61,6 +61,18 @@ async function fullEntry(ctx: ServiceContext, event: ShadeEvent): Promise<EntryE
   }
   return { ...event.data as EntryEventData, entry: locale ? withLanguageMeta(inLanguage(model, entry, locale, translations)) : entry }
 }
+
+declare module '../../events/shared/events' {
+  interface EventPayloads {
+    'entries.entry.saved': EntryEventView
+    'entries.entry.published': EntryEventView
+    'entries.entry.unpublished': EntryEventView
+    'entries.entry.deleted': EntryEventView
+  }
+}
+
+/** An entry event's full view: its stored data, and the entry as it was in that version (null once purged). */
+export type EntryEventView = EntryEventData & { entry: Entry | null }
 
 const common = { source: 'entries', data: EntryEventData, full: fullEntry, external: EntryEventExternal }
 
