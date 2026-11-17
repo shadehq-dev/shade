@@ -97,7 +97,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
       with tokens sealed in the vault, notify channels, bulk mail rules, outbound rate limits per plugin and host,
-      untrusted schedules, a shared spam helper, and editable email templates and address watchers for plugins.
+      untrusted schedules (built 17 November 2026, batch C6: [0008](0008-one-capabilities-declaration.md) point 11), a shared spam helper, and editable email templates and address watchers for plugins.
       - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
         (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
         secret, previousSecret? }` (`PluginRouteWebhook`), the scheme `hmac` (a header, maybe a delivery id header),
@@ -206,3 +206,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 17 November 2026: the Context's counts are dated as that day's (batch K2, mess review 7b).
 - 17 November 2026: the earlier names of points 9.1 and 9.2 are removed: the capability names `live`, `services` and `events`, `repeat.live`, `shade.live.send` and the manifest part `dataTasks`, batch K2 (mess review rank 2).
 - 17 November 2026: point 9.9's incoming webhook verification built with batch C1 (`kernel/protection/webhooks.ts`: Stripe, Standard Webhooks and plain HMAC, the replay window, two secrets, dedupe by delivery id, verifying by fetching back), with Mollie's webhook and the `webhook-probe` fixture as its users; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); its threat rows proven.
+- 17 November 2026: point 9.9's untrusted schedules built with batch C6 ([0008](0008-one-capabilities-declaration.md) point 11: in the sandbox, at most 5, never more often than every 15 minutes, kept in line with the plugins by the worker at each reload), with the `ticker` sandbox package as its user (`apps/api/test/flows/sandbox-schedules.test.ts`); experimental until a second plugin uses them; its threat rows proven.

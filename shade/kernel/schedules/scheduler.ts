@@ -30,6 +30,9 @@ import { nextRun, timeZoneProblem, type CronSchedule } from './cron.ts'
  *   interval schedules'. Its timer wakes at least once a minute and works the next due time out again from where it
  *   last looked: a change of the instance's time zone applies from the next due time on, and a far due time (a yearly
  *   schedule) never overflows a timer. Several due times missed at once run once, the latest.
+ * - Schedules come and go while it runs (`start` again, `remove`): untrusted plugins are installed, switched and
+ *   removed without a restart (decision 0008 point 11). A schedule removed sets no new timer, and its run in progress
+ *   here is called off: its signal aborts, its transaction rolls back, and it is neither an error nor a run.
  */
 
 /** A schedule the scheduler runs: by interval, or by cron in a time zone. */
@@ -131,8 +134,8 @@ export class Scheduler {
   readonly #options: SchedulerOptions
   readonly #clock: CoordinationClock
   readonly #timers = new Map<string, unknown>()
-  /** The schedules started, by name. */
-  readonly #names = new Set<string>()
+  /** The schedules started and not removed, by name: a timer or run of another object with the name is an old one. */
+  readonly #schedules = new Map<string, ScheduledWork>()
   /** Runs in progress on this worker, by schedule: their stop controller and their end. */
   readonly #running = new Map<string, { stop: AbortController, done: Promise<void> }>()
   #stopped = false
@@ -142,7 +145,7 @@ export class Scheduler {
     this.#clock = options.clock ?? systemClock
   }
 
-  /** Starts running `schedules` until `stop`. Names must be unique. */
+  /** Starts running `schedules` until `stop` (or `remove`). Names must be unique, among those already running too. */
   start(schedules: readonly ScheduledWork[]): void {
     if (this.#stopped) throw new Error('This scheduler was stopped; make a new one')
     const names = new Set<string>()
@@ -156,16 +159,41 @@ export class Scheduler {
         const problem = timeZone === undefined ? null : timeZoneProblem(timeZone)
         if (problem) throw new Error(`Schedule ${schedule.name}: ${problem}`)
       }
-      if (names.has(schedule.name) || this.#names.has(schedule.name)) throw new Error(`Schedule ${schedule.name} is there twice`)
+      if (names.has(schedule.name) || this.#schedules.has(schedule.name)) throw new Error(`Schedule ${schedule.name} is there twice`)
       names.add(schedule.name)
     }
     const now = this.#clock.now()
     for (const schedule of schedules) {
-      this.#names.add(schedule.name)
+      this.#schedules.set(schedule.name, schedule)
       STARTED.add(schedule.name)
       if ('intervalMs' in schedule.timing) this.#next(schedule as IntervalWork)
       else void this.#cron(schedule as CronWork, now)
     }
+  }
+
+  /** The names of the schedules running now (started and not removed). */
+  names(): string[] {
+    return [...this.#schedules.keys()]
+  }
+
+  /**
+   * Removes schedules by name: no new due time of theirs runs, and a run of theirs in progress here is called off (its
+   * signal aborts with the scheduler's stop, so its transaction rolls back and nothing is reported). A name not
+   * running is ignored. Resolves once their runs here ended.
+   */
+  async remove(names: readonly string[]): Promise<void> {
+    const ended: Promise<void>[] = []
+    for (const name of names) {
+      if (!this.#schedules.delete(name)) continue
+      this.#clock.clearTimeout(this.#timers.get(name))
+      this.#timers.delete(name)
+      const run = this.#running.get(name)
+      if (run) {
+        run.stop.abort(new SchedulerStopped())
+        ended.push(run.done)
+      }
+    }
+    await Promise.all(ended)
   }
 
   /**
@@ -190,7 +218,7 @@ export class Scheduler {
 
   /** Sets the timer for the schedule's next due time. */
   #next(schedule: IntervalWork): void {
-    if (this.#stopped) return
+    if (!this.#current(schedule)) return
     const { intervalMs } = schedule.timing
     const now = this.#clock.now()
     const due = dueTime(intervalMs, now) + intervalMs
@@ -207,7 +235,7 @@ export class Scheduler {
    * latest that came if one did, and sets the timer for the next one, or for a minute when that is further away.
    */
   async #cron(schedule: CronWork, from: number): Promise<void> {
-    if (this.#stopped) return
+    if (!this.#current(schedule)) return
     const now = this.#clock.now()
     let wait = CRON_RECHECK_MS
     try {
@@ -234,7 +262,8 @@ export class Scheduler {
       // A time zone that can't be read (the instance's): said, and tried again in a minute.
       this.#options.onError(schedule.name, error)
     }
-    if (this.#stopped) return
+    // Stopped or removed while the time zone was read.
+    if (!this.#current(schedule)) return
     this.#timers.set(schedule.name, this.#clock.setTimeout(() => {
       this.#timers.delete(schedule.name)
       void this.#cron(schedule, from)
@@ -244,7 +273,7 @@ export class Scheduler {
   async #tick(schedule: ScheduledWork, due: number, markTtl: number): Promise<void> {
     const { leases, holder, onError } = this.#options
     // Still running here: this due time is skipped, wherever it would run.
-    if (this.#stopped || this.#running.has(schedule.name)) return
+    if (!this.#current(schedule) || this.#running.has(schedule.name)) return
     if (schedule.plugin && !this.#options.isPluginOn(schedule.plugin)) return
     if (schedule.feature && !isFeatureOn(schedule.feature)) return
     // In maintenance every due time is skipped, not caught up (decision 0002 point 16.8).
@@ -289,6 +318,11 @@ export class Scheduler {
       this.#running.delete(schedule.name)
       finish()
     }
+  }
+
+  /** Whether this is still a schedule it runs: not stopped, and neither removed nor replaced by another of its name. */
+  #current(schedule: ScheduledWork): boolean {
+    return !this.#stopped && this.#schedules.get(schedule.name) === schedule
   }
 
   /** One run: a transaction that commits only while the lease is still held. */

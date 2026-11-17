@@ -28,6 +28,7 @@ import {
   sandboxCall,
   stopUntrustedPlugin,
   updateUntrustedPluginSettings,
+  sandboxScheduleProblems,
   untrustedPluginOf,
   untrustedPluginsVersion
 } from '../../../../features/plugin-manager/server/untrusted.ts'
@@ -68,7 +69,7 @@ const file = (changes: Record<string, unknown> = {}) => ({
   ...changes
 })
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }) }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }
 
 describe('the plugin file', () => {
   it('accepts a complete file', () => {
@@ -99,6 +100,44 @@ describe('the plugin file', () => {
     expect(issues({ formatVersion: 1 })).toContain(refused)
     expect(issues({ formatVersion: 3 })).toContain(refused)
     expect(issues({ hooks: ['onPublish'] }).length).toBeGreaterThan(0)
+  })
+})
+
+describe('a sandbox package\'s schedules (decision 0008 point 11)', () => {
+  const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
+  const every = (name: string, intervalMinutes: number) => ({ name, intervalMinutes })
+
+  it('takes at most 5, by interval or cron, none more often than every 15 minutes, each name once', () => {
+    expect(issues({ schedules: [every('refresh', 15), { name: 'report', cron: '0 3 * * *', timeZone: 'Europe/Amsterdam' }] })).toEqual([])
+    expect(issues({ schedules: [every('refresh', 14)] })).toContain('At most every 15 minutes')
+    expect(issues({ schedules: ['a', 'b', 'c', 'd', 'e', 'f'].map(name => every(`run-${name}`, 60)) })).toContain('At most 5 schedules')
+    expect(issues({ schedules: [every('refresh', 60), every('refresh', 30)] })).toContain('Listed twice')
+    // Never every second, nor both kinds at once.
+    expect(issues({ schedules: [{ name: 'refresh', intervalMs: 1000 }] }).length).toBeGreaterThan(0)
+    expect(issues({ schedules: [{ name: 'refresh', intervalMinutes: 60, cron: '0 3 * * *' }] }).length).toBeGreaterThan(0)
+  })
+
+  it('refuses a cron expression that can run more often than every 15 minutes, or that SHADE cannot read', () => {
+    expect(sandboxScheduleProblems({ name: 'report', cron: '*/15 * * * *' })).toEqual([])
+    expect(sandboxScheduleProblems({ name: 'report', cron: '*/10 * * * *' })).toEqual(['schedule report can run more often than every 15 minutes'])
+    // Ten minutes from 23:55 to 00:05.
+    expect(sandboxScheduleProblems({ name: 'report', cron: '5,55 0,23 * * *' })).toEqual(['schedule report can run more often than every 15 minutes'])
+    expect(sandboxScheduleProblems({ name: 'report', cron: '0 0 3 * * *' })[0]).toContain('SHADE\'s cron has no seconds')
+    expect(sandboxScheduleProblems({ name: 'report', cron: '0 3 * * *', timeZone: 'Mars/Olympus' })[0]).toContain('is not a time zone SHADE knows')
+    expect(sandboxScheduleProblems({ name: 'refresh', intervalMinutes: 5 })).toEqual(['schedule refresh runs more often than every 15 minutes'])
+  })
+
+  it('runs as a call into its sandbox, never a stored package that runs too often', async () => {
+    const asked: string[] = []
+    const sandbox = { ...noSandbox, schedule: async (plugin: string, name: string) => void asked.push(`${plugin} ${name}`) }
+    const row = (schedules: unknown[]) => ({ name: 'weather', version: '1.0.0', manifest: SandboxPackageFile.parse(file({ schedules, capabilities: declared({ schedule: {} }) })), createdAt: new Date() })
+    const plugin = untrustedPluginOf(row([every('refresh', 60), { name: 'report', cron: '0 3 * * *' }]), sandbox)
+    expect(plugin.schedules?.map(({ run: _run, ...schedule }) => schedule)).toEqual([{ name: 'refresh', intervalMs: 3_600_000 }, { name: 'report', cron: '0 3 * * *' }])
+    // A stored manifest is not parsed again: one changed in the database after its upload is checked when it loads.
+    const stored = row([every('refresh', 60)])
+    stored.manifest.schedules = [every('refresh', 1)]
+    expect(() => untrustedPluginOf(stored, sandbox)).toThrow('schedule refresh runs more often than every 15 minutes')
+    expect(asked).toEqual([])
   })
 })
 
@@ -552,5 +591,50 @@ describe('uploaded plugins', () => {
       clearCollections()
       registerCollections(before)
     }
+  })
+
+  it('shows its schedules on the consent, asks again for a new or changed one, and runs each in its sandbox (decision 0008 point 11)', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    const hourly = { schedules: [{ name: 'refresh', intervalMinutes: 60 }], capabilities: declared({ schedule: {} }) }
+    // A schedule needs the schedule capability declared, as a route needs http.
+    await expect(checkSandboxPackage(as(), file({ schedules: hourly.schedules }))).rejects.toMatchObject({ code: 'VALIDATION' })
+    const consent = await checkSandboxPackage(as(), file(hourly))
+    expect(consent.consent.capabilities.find(item => item.name === 'schedule')).toMatchObject({ need: 'required', lines: ['refresh (every 3600 s)'], refusal: null })
+    // At upload too: a cron that can run every 10 minutes is refused.
+    await expect(checkSandboxPackage(as(), file({ ...hourly, schedules: [{ name: 'refresh', cron: '*/10 * * * *' }] }))).rejects.toMatchObject({ code: 'VALIDATION' })
+    await installSandboxPackage(as(), { file: file(hourly), confirm: 'weather' })
+    // The same schedule asks nothing again; a new one, or one that runs more often, does.
+    expect(await checkSandboxPackage(as(), file({ ...hourly, version: '1.0.1' }))).toMatchObject({ asksForMore: false })
+    expect(await checkSandboxPackage(as(), file({ ...hourly, schedules: [{ name: 'refresh', intervalMinutes: 15 }] }))).toMatchObject({ asksForMore: true })
+    expect(await checkSandboxPackage(as(), file({ ...hourly, schedules: [...hourly.schedules, { name: 'report', cron: '0 3 * * *' }] }))).toMatchObject({ asksForMore: true })
+
+    // In the catalog with its schedule, as a trusted plugin's; each run is a call into its sandbox.
+    const asked: string[] = []
+    const sandbox = { ...noSandbox, schedule: async (plugin: string, name: string) => void asked.push(`${plugin} ${name}`) }
+    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, sandbox)))
+    await switchOn()
+    const plugin = installedPlugins().find(candidate => candidate.name === 'weather')!
+    await plugin.schedules![0]!.run(as(), new AbortController().signal)
+    expect(asked).toEqual(['weather refresh'])
+  })
+
+  it('refuses more than 5 schedules at the loader too, the second wall (decision 0008 point 11)', async () => {
+    const many = Array.from({ length: 6 }, (_, index) => ({ name: `run-${index}`, intervalMs: 3_600_000, run: async () => {} }))
+    const plugin = { ...untrustedPluginOf({ name: 'weather', version: '1.0.0', manifest: SandboxPackageFile.parse(file({ capabilities: declared({ schedule: {} }) })), createdAt: new Date() }, noSandbox), schedules: many }
+    expect(() => setUntrustedPlugins([plugin])).toThrow('at most 5 schedules')
+  })
+
+  it('skips a run while its optional schedule capability is off (decision 0008)', async () => {
+    await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
+    const optional = file({ schedules: [{ name: 'refresh', intervalMinutes: 60 }], capabilities: declared({ schedule: { need: 'optional' } }) })
+    await installSandboxPackage(as(), { file: optional, confirm: 'weather' })
+    const asked: string[] = []
+    const sandbox = { ...noSandbox, schedule: async (plugin: string, name: string) => void asked.push(`${plugin} ${name}`) }
+    setUntrustedPlugins((await listUntrustedPluginRows(test.db)).map(row => untrustedPluginOf(row, sandbox)))
+    await switchOn()
+    const run = installedPlugins().find(candidate => candidate.name === 'weather')!.schedules![0]!.run
+    // Off unless the admin switched it on at install.
+    await run(as(), new AbortController().signal)
+    expect(asked).toEqual([])
   })
 })

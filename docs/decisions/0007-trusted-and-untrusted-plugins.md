@@ -1,7 +1,6 @@
 # 0007 — Plugins are trusted or untrusted
 
-**Status: Accepted** (21 October 2026). Built, except schedules for untrusted plugins (point 7, with
-[0008](0008-one-capabilities-declaration.md) point 11). Consolidates how plugins reach an instance and how far they are
+**Status: Accepted** (21 October 2026). Built. Consolidates how plugins reach an instance and how far they are
 trusted: old records 0044 (installed plugins), 0034 and 0040 (the sandbox, signatures, blocks and admin pages), 0011
 (switching on and off, settings, the guided turn-off, uninstall), 0031 points 1 and 2 (the SDK and the native and
 sandboxed kinds, EmDash as prior art), with old 0050's "What this is not", old 0053 point 8, old 0055 point 2, old 0056
@@ -207,8 +206,8 @@ What changed against the old records:
    - **What it does not get**: writing content, drafts, team members or user accounts, form submissions, orders or any
      personal data, user routes, user roles, `uses`, `requires` and `shares`, admin parts in Vue, and the event
      `errors.error.reported`. Private files, outgoing webhooks and the job queue stay with trusted plugins
-     ([0008](0008-one-capabilities-declaration.md) point 12). Schedules are decided (to be built,
-     [0008](0008-one-capabilities-declaration.md) point 11). A later decision may open another of these as a
+     ([0008](0008-one-capabilities-declaration.md) point 12). Schedules run in its sandbox, at most 5, never more
+     often than every 15 minutes ([0008](0008-one-capabilities-declaration.md) point 11). A later decision may open another of these as a
      capability of its own (old 0034's "later" list named writing content and jobs); never what a trusted plugin can do.
      Its `on` events carry ids only, an entry's only for a collection with a public API.
    - **Decided by its capabilities** (16 November 2026, batch B4a of [0049](0049-what-belongs-in-core.md) point 7):
@@ -439,3 +438,5 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 - 17 November 2026: sandbox package format version 1 and its `hooks` (`onEntryPublish`, `onEntryUnpublish`, `onPublish`,
   `onUnpublish`), read until 0.1.0, removed: a package is `formatVersion: 2` with its events in `on` (point 7), batch K2
   (mess review rank 2).
+- 17 November 2026: schedules for untrusted plugins built ([0008](0008-one-capabilities-declaration.md) point 11, batch
+  C6): the Status says built, and point 7's list no longer names them as to be built.

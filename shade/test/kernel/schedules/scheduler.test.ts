@@ -373,6 +373,55 @@ describe('Scheduler', () => {
     expect(await leases.holderOf('schedule:demo.slow')).toBeNull()
   })
 
+  it('removes a schedule while it runs: no new due time, its run in progress called off and rolled back, no error (decision 0008 point 11)', async () => {
+    const clock = manualClock(0)
+    const { leases } = memoryCoordination(clock)
+    const onRun = vi.fn()
+    const { scheduler, outcomes, onError } = worker(clock, leases, 'w1', { onRun })
+    let runs = 0
+    let aborted: AbortSignal | undefined
+    const slow = every('weather.refresh', 1000, async (_ctx, signal) => {
+      runs++
+      aborted = signal
+      await new Promise(resolve => signal.addEventListener('abort', resolve))
+    }, 'weather')
+    scheduler.start([slow, every('demo.quick', 1000, async () => {})])
+    await clock.advance(1000)
+    expect(runs).toBe(1)
+    await scheduler.remove(['weather.refresh', 'not.running'])
+    expect(aborted?.aborted).toBe(true)
+    expect(scheduler.names()).toEqual(['demo.quick'])
+    await clock.advance(5000)
+    expect(runs).toBe(1)
+    // Called off: rolled back, and neither an error nor a run for its health.
+    expect(outcomes.filter(outcome => outcome === 'rolled back')).toHaveLength(1)
+    expect(onError).not.toHaveBeenCalled()
+    expect(onRun.mock.calls.filter(([name]) => name === 'weather.refresh')).toEqual([])
+    expect(await leases.holderOf('schedule:weather.refresh')).toBeNull()
+    // Started again with another timing: the new one runs, the old timer is gone.
+    scheduler.start([every('weather.refresh', 2000, async () => {
+      runs++
+    }, 'weather')])
+    await clock.advance(4000)
+    expect(runs).toBe(3)
+    await scheduler.stop()
+  })
+
+  it('removes a cron schedule while its timer waits for the time zone, setting no new timer', async () => {
+    const clock = manualClock(Date.parse('2026-07-01T00:00:00Z'))
+    const { leases } = memoryCoordination(clock)
+    let zone: () => void = () => {}
+    const reading = new Promise<string>(resolve => (zone = () => resolve('UTC')))
+    let runs = 0
+    const { scheduler } = worker(clock, leases, 'w1', { timeZone: () => reading })
+    scheduler.start([{ name: 'weather.report', plugin: 'weather', timing: { cron: parseCron('* * * * *') }, run: async () => void runs++ }])
+    await scheduler.remove(['weather.report'])
+    zone()
+    await clock.advance(5 * 60_000)
+    expect(runs).toBe(0)
+    await scheduler.stop()
+  })
+
   it('refuses a name given twice, and a time zone it does not know', () => {
     const clock = manualClock(0)
     const { leases } = memoryCoordination(clock)

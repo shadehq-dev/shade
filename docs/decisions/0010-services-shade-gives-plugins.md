@@ -218,8 +218,8 @@ them services), and a plugin calls one small interface.
     actor, each run one transaction. They run on the worker container role (and `all`) through the kernel's `Scheduler`
     (point 16): with several workers one takes each due time, and the run holds a Redis lease; a lost lease aborts
     `signal` and rolls the run back. Schedules of plugins that are off skip their due times; errors go to the error log
-    and never crash the process. Trusted plugins only; untrusted plugins' schedules are
-    [0008](0008-one-capabilities-declaration.md) point 11 (to be built before the first release). "Job" means only a
+    and never crash the process. An untrusted plugin's schedules run on the same `Scheduler`, each run a call into its
+    sandbox, with the limits of [0008](0008-one-capabilities-declaration.md) point 11. "Job" means only a
     queued job (point 19).
 15. **Cross-origin public routes** (capability `http`). A public route may say `crossOrigin: true`
     (`Cross-Origin-Resource-Policy: cross-origin`), so a script such as analytics' can be loaded from other sites.
@@ -942,3 +942,5 @@ them services), and a plugin calls one small interface.
   only where asked, and `sendWebhookEvent` is deprecated for `emit` (point 20; [0051](0051-one-event-bus.md), P2b part 4).
 - 17 November 2026: the realtime switch's note on migration 0060 and past audit rows dropped (batch K0: until 0.1.0 nothing is kept for old data, [0002](0002-an-instance-anywhere-docker-runs.md) point 6).
 - 17 November 2026: `sendWebhookEvent` is removed (a plugin sends with `emit`), the `webhooks` capability takes no `events` list (each event is declared in `emits` with an external view, and is a line of the consent), and a stored tree's `repeat.live` is no longer read (points 20 and 24), batch K2 (mess review rank 2).
+- 17 November 2026: point 14 says untrusted plugins' schedules run on the same `Scheduler`, in their sandbox
+  ([0008](0008-one-capabilities-declaration.md) point 11, batch C6 of [0049](0049-what-belongs-in-core.md)).

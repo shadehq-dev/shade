@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "formatVersion": 2,
+  "name": "ticker",
+  "version": "1.0.0",
+  "description": "Test only: counts its schedule's runs and reports them, for SHADE's tests of untrusted plugins' schedules.",
+  "author": "SHADE tests",
+  "capabilities": {
+    "schedule": {},
+    "kv": {
+      "data": {
+        "personal": "none",
+        "purpose": "How many times its schedule ran"
+      }
+    }
+  },
+  "schedules": [
+    { "name": "tick", "intervalMinutes": 15 },
+    { "name": "report", "cron": "0 * * * *", "timeZone": "Europe/Amsterdam" }
+  ],
+  "code": "import { connect } from 'shade'\nexport default {\n  async fetch(request, env) {\n    const shade = connect(env)\n    const url = new URL(request.url)\n    if (url.pathname === '/__shade/schedules/tick') {\n      await shade.kv.increment('ticks')\n      return new Response(null, { status: 204 })\n    }\n    if (url.pathname === '/__shade/schedules/report') {\n      // It emails the admins the count, a capability it did not ask for: the bridge refuses, and the run fails.\n      const ticks = await shade.kv.get('ticks')\n      try {\n        await shade.email.toAdmins('Ticks', 'It ticked ' + ticks + ' times')\n      } catch (error) {\n        await shade.kv.set('refused', error.code)\n        throw error\n      }\n      return new Response(null, { status: 204 })\n    }\n    return Response.json({ error: 'not found' }, { status: 404 })\n  }\n}\n"
+}

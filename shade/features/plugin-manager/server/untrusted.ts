@@ -12,6 +12,7 @@ import { readCapped } from '../../../kernel/read-capped.ts'
 import { capabilityDefinition, capabilityNames, type PluginCapabilities, type ResolvedCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 import { REALTIME_TOPIC, type PluginRequest, type PluginRoute, type ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { installedPlugins, isUntrustedPlugin, validatePlugin } from '../../../kernel/plugins/loader.ts'
+import { parseCron, shortestCronGapMinutes, timeZoneProblem } from '../../../kernel/schedules/cron.ts'
 import { openSealed } from '../../../kernel/vault.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { sendEmail } from '../../email/server/index.ts'
@@ -27,17 +28,19 @@ import { readPluginModel } from '../../publishing/server/index.ts'
 import { switchPlugin } from './plugins.ts'
 import { agreedOptional, capabilityActive, capabilityConsent, declaredCapabilities, needCapability, optionalOn, recordCapabilityStates } from './capabilities.ts'
 import { pluginCapabilities } from './capabilities.sql.ts'
-import { sandboxCapabilitiesOf, undeclaredSandboxCapabilities, type SandboxManifest } from './sandbox-capabilities.ts'
+import { pluginScheduleOf, sandboxCapabilitiesOf, undeclaredSandboxCapabilities, type SandboxManifest } from './sandbox-capabilities.ts'
 import type { AcceptedCapabilities } from '../shared/capabilities.ts'
 import { signatureOf } from './signatures.ts'
 import {
   InstallPluginInput,
+  MIN_SANDBOX_SCHEDULE_MINUTES,
   SandboxPackageFile,
   RemoveUntrustedPluginInput,
   SandboxCapability,
   UntrustedPluginSettings,
   type PluginConsent,
   type PluginSignatureStatus,
+  type SandboxSchedule,
   type UntrustedPluginSettingsInfo
 } from '../shared/untrusted.ts'
 import { activeAdmins } from '../../team/server/index.ts'
@@ -75,6 +78,31 @@ export interface SandboxCaller {
   event(plugin: string, name: string, payload: unknown): Promise<void>
   /** Its own health check's answer (decision 0010 point 23); throws when it gives none SHADE can read. */
   health(plugin: string, signal: AbortSignal): Promise<{ ok: boolean, note?: string }>
+  /**
+   * One run of its schedule (decision 0008 point 11): resolves when the plugin answered 2xx; throws when it answered
+   * otherwise, took longer than the sandbox's 10 seconds, or `signal` aborted (the run was called off).
+   */
+  schedule(plugin: string, name: string, signal: AbortSignal): Promise<void>
+}
+
+/**
+ * What is wrong with when an untrusted plugin's schedule runs (decision 0008 point 11.3): never more often than every
+ * 15 minutes, by interval or by cron (`shortestCronGapMinutes`), a cron expression SHADE reads and a time zone it
+ * knows. Checked at upload and again each time the plugin loads (`untrustedPluginOf`).
+ */
+export function sandboxScheduleProblems(schedule: SandboxSchedule): string[] {
+  if ('intervalMinutes' in schedule) {
+    return schedule.intervalMinutes >= MIN_SANDBOX_SCHEDULE_MINUTES ? [] : [`schedule ${schedule.name} runs more often than every ${MIN_SANDBOX_SCHEDULE_MINUTES} minutes`]
+  }
+  const problems: string[] = []
+  try {
+    if (shortestCronGapMinutes(parseCron(schedule.cron)) < MIN_SANDBOX_SCHEDULE_MINUTES) problems.push(`schedule ${schedule.name} can run more often than every ${MIN_SANDBOX_SCHEDULE_MINUTES} minutes`)
+  } catch (error) {
+    problems.push(`schedule ${schedule.name}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const zone = schedule.timeZone === undefined ? null : timeZoneProblem(schedule.timeZone)
+  if (zone) problems.push(`schedule ${schedule.name}: ${zone}`)
+  return problems
 }
 
 /**
@@ -186,6 +214,13 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     if (name.startsWith('entries.') && !publicCollection(event.subject.type)) return
     await sandbox.event(row.name, name, event)
   }]))
+  // Its schedules (decision 0008 point 11), checked again: a stored package that runs too often never loads. Each run
+  // is a call into its sandbox; while an optional schedule capability is off, a due time does nothing.
+  const scheduleProblems = (manifest.schedules ?? []).flatMap(sandboxScheduleProblems)
+  if (scheduleProblems.length) throw new Error(`Untrusted plugin "${row.name}": ${scheduleProblems.join('; ')}`)
+  const schedules = (manifest.schedules ?? []).map(schedule => pluginScheduleOf(schedule, async (ctx, signal) => {
+    if (await capabilityActive(ctx.db, row.name, 'schedule')) await sandbox.schedule(row.name, schedule.name, signal)
+  }))
   const resolved = readCapabilities(manifest)
   return {
     name: row.name,
@@ -196,6 +231,7 @@ export function untrustedPluginOf(row: Pick<UntrustedRow, 'name' | 'version' | '
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields, secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
     ...(Object.keys(on).length ? { on } : {}),
+    ...(schedules.length ? { schedules } : {}),
     // What it hands other plugins (decision 0009): checked by the loader, and by each receiver when read.
     ...(manifest.contributes ? { contributes: manifest.contributes } : {}),
     // Its own health check (decision 0010 point 23), asked through the sandbox when its package says it has one.
@@ -306,7 +342,7 @@ function parseSandboxPackage(file: unknown): SandboxPackageFile {
     throw validation({ key: 'pluginManager.errors.trustedName', params: { plugin: plugin.name } }, `"${plugin.name}" is the name of a trusted plugin`, [{ path: 'name', message: 'Taken by a trusted plugin', key: 'pluginManager.errors.takenByTrusted' }])
   }
   try {
-    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), event: async () => {}, health: async () => ({ ok: true }) }))
+    validatePlugin(untrustedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), event: async () => {}, health: async () => ({ ok: true }), schedule: async () => {} }))
   } catch (error) {
     throw validation({ key: 'pluginManager.errors.notSandboxPackage' }, 'This is not a valid SHADE sandbox package', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
   }

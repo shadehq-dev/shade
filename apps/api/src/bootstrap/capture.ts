@@ -14,9 +14,9 @@ export type ReportError = (report: ErrorReport) => Promise<void>
  * The `Scheduler`'s `onError` (bootstrap/worker.ts): a plugin's schedule or a core job that failed, with its plugin (none for core's jobs) or the core feature it belongs to (decision 0004 point 20.6).
  * The error log keeps `source: 'job'` for both.
  */
-export function jobFailures(report: ReportError, schedules: readonly { name: string, plugin?: string, feature?: string }[]): (name: string, error: unknown) => void {
+export function jobFailures(report: ReportError, scheduleOf: (name: string) => { plugin?: string | undefined, feature?: string | undefined } | undefined): (name: string, error: unknown) => void {
   return (name, error) => {
-    const schedule = schedules.find(candidate => candidate.name === name)
+    const schedule = scheduleOf(name)
     const plugin = schedule?.plugin ?? null
     loggerFor(plugin ?? undefined).error(`job ${name} failed`, { error })
     void report({ source: 'job', plugin, feature: schedule?.feature ?? null, scope: name, error })

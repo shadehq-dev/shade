@@ -175,4 +175,32 @@ describe('createUntrustedSync', () => {
       expect(fake.close).toHaveBeenCalledTimes(1)
     })
   })
+
+  describe('following (decision 0008 point 11)', () => {
+    it('tells its listeners once the switches are read, before the sandbox syncs, and again after', async () => {
+      const sync = create()
+      const said: string[] = []
+      fake.refreshSwitch.mockImplementation(async () => void said.push('switches read'))
+      fake.sync.mockImplementation(async () => {
+        said.push('sandbox synced')
+        return { queuedMs: 0, stopMs: 0, startMs: {} }
+      })
+      const stop = sync.follow(stage => void said.push(stage))
+      // A listener that throws is logged; the reload and the other listeners go on.
+      sync.follow(() => {
+        throw new Error('a broken listener')
+      })
+      await sync.reload(undefined)
+      expect(said).toEqual(['switches read', 'switched', 'sandbox synced', 'synced'])
+      // A sync that failed still tells it: what is on may run where the sandbox did start it.
+      said.length = 0
+      fake.sync.mockRejectedValueOnce(new Error('workerd did not start'))
+      await sync.reload(undefined)
+      expect(said).toEqual(['switches read', 'switched', 'synced'])
+      stop()
+      said.length = 0
+      await sync.reload(undefined)
+      expect(said).toEqual(['switches read', 'sandbox synced'])
+    })
+  })
 })

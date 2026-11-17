@@ -28,12 +28,13 @@ import {
   type ServiceContext,
   type ThreadFactory
 } from '@shadestack/core/services'
-import { installedPlugins, isPluginOn, type BackgroundSchedule } from '@shadestack/core/plugins'
+import { installedPlugins, isPluginOn, untrustedSchedules, type BackgroundSchedule } from '@shadestack/core/plugins'
 import { baseContext } from '../http/context.ts'
 import { backupSchedulesFor } from './backups.ts'
 import { jobFailures } from './capture.ts'
 import { startProcesses } from './processes.ts'
 import type { Runtime } from './runtime.ts'
+import type { UntrustedReloadStage } from './untrusted.ts'
 import { log } from '@shadestack/core/services'
 
 /*
@@ -44,7 +45,8 @@ import { log } from '@shadestack/core/services'
  * answers (`watchForWorker`). The plugins' health checks run as one of core's schedules, every 5 minutes, and the
  * scheduler keeps how each run ended for the plugins' health (decision 0010 point 23). Core's queues run here too
  * (decision 0010 point 19, `startQueues`): the outbox's relay, woken by the `queue` channel and every 5 seconds, and the
- * kernel's `QueueConsumer`.
+ * kernel's `QueueConsumer`. The untrusted plugins' schedules (decision 0008 point 11) come and go with them: each reload
+ * of the untrusted plugins brings the scheduler in line (`followUntrustedSchedules`).
  *
  * What stays in every container: trusted plugins' thread tasks (in the process that runs them: the website's
  * accessibility check in the one that publishes, the worker too when a schedule publishes), and the sandbox of
@@ -81,14 +83,54 @@ export async function backgroundSchedules(runtime: Runtime): Promise<ScheduledWo
   // The backups (decision 0003 point 9) only where an operator gave a target (SHADE_BACKUP_URL).
   const all: BackgroundSchedule[] = [...coreSchedules({ db: runtime.db }), healthChecksSchedule(runtime), ...backupSchedulesFor(runtime.config, runtime.db, () => runtime.siteTimeZone()), ...gated]
   all.push(featuresHealthSchedule(runtime, all))
-  return all.map(schedule => ({
+  return all.map(scheduledWorkOf)
+}
+
+/** A schedule as the scheduler runs it. A cron schedule without a time zone runs in the site's (the scheduler's `timeZone`). */
+function scheduledWorkOf(schedule: BackgroundSchedule): ScheduledWork {
+  return {
     name: schedule.name,
     plugin: schedule.plugin,
     feature: schedule.feature,
-    // A cron schedule without a time zone runs in the site's (the scheduler's `timeZone`).
     timing: 'cron' in schedule ? { cron: parseCron(schedule.cron), timeZone: schedule.timeZone } : { intervalMs: schedule.intervalMs },
     run: schedule.run
-  }))
+  }
+}
+
+/**
+ * Keeps the untrusted plugins' schedules on `scheduler` in line with the plugins (decision 0008 point 11), at each
+ * reload of the untrusted plugins: once the switches are read, it removes the schedules of plugins switched off or
+ * removed, and those whose timing changed, calling off their runs in progress before the sandbox stops them; once
+ * the sandbox runs what is on, it starts the schedules of plugins switched on, and it does so at once for the plugins
+ * loaded before it followed. `known` keeps the ones running, for the error log; `include` is `startBackground`'s.
+ * Returns a function that stops following.
+ */
+export function followUntrustedSchedules(runtime: Runtime, scheduler: Scheduler, known: Map<string, ScheduledWork>, include: (schedule: ScheduledWork) => boolean = () => true): () => void {
+  const timingOf = (work: ScheduledWork) => JSON.stringify(work.timing)
+  const wanted = (): Map<string, ScheduledWork> => {
+    const found = new Map<string, ScheduledWork>()
+    for (const schedule of untrustedSchedules()) {
+      const work = scheduledWorkOf(schedule)
+      if (schedule.plugin && isPluginOn(schedule.plugin) && include(work)) found.set(schedule.name, work)
+    }
+    return found
+  }
+  const sync = (stage: UntrustedReloadStage) => {
+    const now = wanted()
+    if (stage === 'switched') {
+      const gone = [...known.values()].filter(work => now.get(work.name) === undefined || timingOf(now.get(work.name)!) !== timingOf(work)).map(work => work.name)
+      for (const name of gone) known.delete(name)
+      if (gone.length) void scheduler.remove(gone)
+      return
+    }
+    const added = [...now.values()].filter(work => !known.has(work.name) && !scheduler.names().includes(work.name))
+    for (const work of added) known.set(work.name, work)
+    if (added.length) scheduler.start(added)
+  }
+  const unfollow = runtime.followUntrustedPlugins(sync)
+  // The start's reload ran before the worker started (`runtime.plugins()`), with the sandbox synced.
+  sync('synced')
+  return unfollow
 }
 
 /** A context as the system (decision 0006 point 14), for core's own work outside a request. */
@@ -146,7 +188,9 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const clock = options.clock ?? systemClock
   const { cache, leases } = runtime.redis.ports
   const allSchedules = await backgroundSchedules(runtime)
-  const report = jobFailures(error => runtime.reportError(error), allSchedules)
+  // The untrusted plugins' schedules running now, kept by `followUntrustedSchedules`.
+  const untrusted = new Map<string, ScheduledWork>()
+  const report = jobFailures(error => runtime.reportError(error), name => allSchedules.find(schedule => schedule.name === name) ?? untrusted.get(name))
   // Background data migrations (decision 0002 point 6.1): a new task, or a new version of one, is queued once the migrations are
   // in (start-up waited for them) and the plugins loaded; the queue consumer started below runs its batches. First, so
   // a failure here leaves nothing running.
@@ -197,6 +241,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const schedules = allSchedules.filter(options.include ?? (() => true))
   scheduler.start(schedules)
   log.info(`${holder}: running ${schedules.length} schedule${schedules.length === 1 ? '' : 's'}`)
+  const unfollow = followUntrustedSchedules(runtime, scheduler, untrusted, options.include)
   const queues = await startQueues(runtime, { holder, clock })
   // Plugins' processes (decision 0010 point 16): on the worker container role only, each in a worker thread.
   const processes = options.threads || options.processThread
@@ -216,6 +261,7 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
     : undefined
 
   return async () => {
+    unfollow()
     unregisterProcesses?.()
     beating = false
     clock.clearTimeout(heartbeatTimer)
