@@ -1,12 +1,13 @@
 import * as z from 'zod'
 import { asPlugin, type ServiceContext } from '../../../kernel/context.ts'
+import { refusedAction } from '../../../kernel/errors.ts'
 import { linesWith, registerCapability, requireCapability } from '../../../kernel/plugins/capabilities/index.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { onUntrustedPlugins } from '../../../kernel/plugins/loader.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { isPluginOn } from '../../../kernel/plugins/switch.ts'
 import { QueueHandBack } from '../../../kernel/queue/consumer.ts'
-import type { ShadeEvent } from '../shared/events.ts'
+import type { EventPayloads, ShadeEvent } from '../shared/events.ts'
 import { EVENT_NAME, eventDeclaration } from './catalog.ts'
 import { forgetPluginSubscriptions, subscribe, type PluginSubscriber } from './subscriptions.ts'
 
@@ -22,14 +23,34 @@ import { forgetPluginSubscriptions, subscribe, type PluginSubscriber } from './s
  * A plugin never hears its own events, and has at most `PLUGIN_SUBSCRIPTION_MAX` subscriptions.
  */
 
-/** A plugin's handler of an event: as the plugin; throws to be tried again (durable). */
-export type PluginEventListener = (ctx: ServiceContext, event: ShadeEvent) => Promise<void>
+/*
+ * The handlers are written as methods (`{ listener(…) }['listener']`), whose parameters TypeScript compares both ways:
+ * so a handler typed for one event's data still fits `on`'s catch-all for any event, and an event's data is given to
+ * its handler without a cast.
+ */
 
-/** One entry of `on`: the handler, or the handler with how it is delivered. */
-export type PluginSubscription
-  = | PluginEventListener
-    | { handler: PluginEventListener, delivery?: 'durable' }
-    | { handler: (ctx: Omit<ServiceContext, 'db'>, event: ShadeEvent) => void | Promise<void>, delivery: 'immediate', repair: string }
+/** A plugin's handler of an event whose data is `D`: as the plugin; throws to be tried again (durable). */
+export type PluginEventListener<D = unknown> = { listener(ctx: ServiceContext, event: ShadeEvent<D>): Promise<void> }['listener']
+
+/** A plugin's immediate handler of an event whose data is `D`: as the plugin, without a database. */
+type PluginImmediateListener<D> = { listener(ctx: Omit<ServiceContext, 'db'>, event: ShadeEvent<D>): void | Promise<void> }['listener']
+
+/**
+ * One entry of `on`: the handler, or the handler with how it is delivered. Written as an object, it names its
+ * `delivery` for its handler's event to be typed: TypeScript can't tell `{ handler }` alone from an immediate one.
+ */
+export type PluginSubscription<D = unknown>
+  = | PluginEventListener<D>
+    | { handler: PluginEventListener<D>, delivery?: 'durable' }
+    | { handler: PluginImmediateListener<D>, delivery: 'immediate', repair: string }
+
+/**
+ * The manifest part `on`: by event name, its subscription, whose event's data is typed for each event in
+ * `EventPayloads` (`'paths.addresses.moved'`: `{ moves, live }`), and `unknown` for any other.
+ */
+export type PluginEventHandlers
+  = & { [E in keyof EventPayloads]?: PluginSubscription<EventPayloads[E]> }
+    & { [event: string]: PluginSubscription | undefined }
 
 declare module '../../../kernel/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -39,7 +60,7 @@ declare module '../../../kernel/plugins/define' {
      * plugins', each delivered durably as the plugin's own actor (or `{ handler, delivery: 'immediate', repair }`).
      * Trusted plugins only, with the `subscribe` capability; each event a line of its consent.
      */
-    on?: Record<string, PluginSubscription>
+    on?: PluginEventHandlers
   }
 }
 
@@ -59,11 +80,30 @@ interface Wanted {
 
 /** What a plugin hears: its `on`. */
 function wantedOf(plugin: ShadePlugin): Wanted[] {
-  return Object.entries(plugin.on ?? {}).map(([event, entry]): Wanted => {
-    if (typeof entry === 'function') return { event, delivery: 'durable', handle: entry }
-    if (entry.delivery === 'immediate') return { event, delivery: 'immediate', repair: entry.repair, handle: entry.handler as Wanted['handle'] }
-    return { event, delivery: 'durable', handle: entry.handler }
-  })
+  return Object.entries(plugin.on ?? {}).flatMap(([event, entry]): Wanted[] => (entry ? [wantedOne(event, entry)] : []))
+}
+
+/** One entry of `on` as a subscription. */
+function wantedOne(event: string, entry: PluginSubscription): Wanted {
+  if (typeof entry === 'function') return { event, delivery: 'durable', handle: entry }
+  if (entry.delivery === 'immediate') return { event, delivery: 'immediate', repair: entry.repair, handle: entry.handler as Wanted['handle'] }
+  return { event, delivery: 'durable', handle: entry.handler }
+}
+
+/**
+ * Whether the plugin may hear now: false only for the capability's own refusal (an optional `subscribe` an admin left
+ * off, or a consent still to be given), and the delivery is done. Any other failure of the check (the database, a
+ * missing check) is thrown, so the delivery is tried again and recorded on its outbox row, never taken for "hears
+ * nothing".
+ */
+async function hearsNow(ctx: ServiceContext): Promise<boolean> {
+  try {
+    await requireCapability(ctx, 'subscribe')
+    return true
+  } catch (error) {
+    if (refusedAction(error) === 'capability.subscribe') return false
+    throw error
+  }
 }
 
 /** Subscribes each of `plugin`'s wanted events, as the plugin, under its own key (`plugin:<plugin>:on:<event>`). */
@@ -88,8 +128,7 @@ function subscribePlugin(plugin: ShadePlugin, from: PluginSubscriber['from']): v
       // Switched off after it was sent: back to wait, its try not counted (the relay sends no more meanwhile).
       if (!isPluginOn(name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${name} plugin is off`)
       const own = asPlugin(ctx, name)
-      // An optional `subscribe` an admin left off: it hears nothing, and the delivery is done.
-      if (!await requireCapability(own, 'subscribe').then(() => true, () => false)) return
+      if (!await hearsNow(own)) return
       await wanted.handle(own, event)
     }, { plugin: subscriber, ...view })
   }

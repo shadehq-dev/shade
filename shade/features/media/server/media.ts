@@ -57,6 +57,13 @@ const VARIANT_EXTENSION: Record<VariantFormat, string> = { avif: 'avif', webp: '
 
 type Translations = Media['translations']
 
+declare module '../../events/shared/events' {
+  interface EventPayloads {
+    /** Its name and type, and the media item as it is when heard (null once deleted). */
+    'media.file.uploaded': { filename: string, mime: string, media: Media | null }
+  }
+}
+
 // A file was uploaded to the media library (decision 0051): its name and type; the full view reads the item.
 defineEvent({
   name: 'media.file.uploaded',

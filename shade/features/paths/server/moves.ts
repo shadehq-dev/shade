@@ -22,6 +22,13 @@ export const MOVES_PER_EVENT = 100
 
 const AddressMoveData = z.strictObject({ collection: z.string(), id: z.string(), locale: z.string(), title: z.string(), from: z.string().nullable(), to: z.string() })
 
+declare module '../../events/shared/events' {
+  interface EventPayloads {
+    /** Each move, and every path that is a public address when it is heard (`live`). */
+    'paths.addresses.moved': { moves: AddressMove[], live: string[] }
+  }
+}
+
 // Entries with an address are not where they were (decision 0013), after a publish: each move. The full view adds every
 // path that is a public address now (`live`), read when it is delivered (decision 0051).
 defineEvent({

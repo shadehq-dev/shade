@@ -35,6 +35,18 @@ export interface ShadeEvent<D = unknown> {
   data: D
 }
 
+/**
+ * Each catalog event's data as a plugin's `on` handler gets it, its full view (decision 0051 point 2), by full name. The
+ * feature that declares an event adds it here beside its `defineEvent`, and a plugin may add its own `emits` the same
+ * way (`declare module '@shadestack/plugin-sdk/server' { interface EventPayloads { … } }`); an event not named here
+ * reads as `unknown`. Types only: nothing checks them when the event is delivered.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging, one feature at a time
+export interface EventPayloads {}
+
+/** The data of the event `E` as its handler gets it (`EventPayloads`), or `unknown` for one not named there. */
+export type EventPayload<E extends string> = E extends keyof EventPayloads ? EventPayloads[E] : unknown
+
 /** The views an event offers (decision 0051 point 2): a subscriber gets the richest its kind allows. */
 export type EventView = 'full' | 'ids' | 'external'
 

@@ -35,7 +35,7 @@ describe('the plugin SDK’s contract (decision 0009)', () => {
 
   it('marks as experimental exactly the manifest parts and the export decision 0009 point 6 names', () => {
     const experimental = Object.entries(SDK_CONTRACT.entries).flatMap(([entry, names]) => Object.entries(names).filter(([, name]) => name.experimental).map(([name]) => `${entry}: ${name}`))
-    expect(experimental.sort()).toEqual([...['EntriesCondition', 'EventPrincipal', 'EventSubject', 'PluginEventDeclaration', 'PluginEventListener', 'PluginSubscription', 'ShadeEvent', 'conditionsOf', 'emit', 'previewLinkFor'].map(name => `@shadestack/plugin-sdk/server: ${name}`), ...['consent', 'contractAfter', 'dataMigrations', 'emits', 'export', 'forms', 'on', 'payments', 'processes', 'requires', 'sandbox', 'searchText', 'shares'].map(part => `manifest: ${part}`)])
+    expect(experimental.sort()).toEqual([...['EntriesCondition', 'EventPayload', 'EventPayloads', 'EventPrincipal', 'EventSubject', 'PluginEventDeclaration', 'PluginEventHandlers', 'PluginEventListener', 'PluginSubscription', 'ShadeEvent', 'conditionsOf', 'emit', 'previewLinkFor'].map(name => `@shadestack/plugin-sdk/server: ${name}`), ...['consent', 'contractAfter', 'dataMigrations', 'emits', 'export', 'forms', 'on', 'payments', 'processes', 'requires', 'sandbox', 'searchText', 'shares'].map(part => `manifest: ${part}`)])
   })
 
   it('has a changelog that says what the contract says', () => {
