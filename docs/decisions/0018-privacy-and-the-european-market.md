@@ -252,6 +252,11 @@ What changed against the old records:
      its counts; the retention purge and deleting a site cover them. The head part and other sites' script send a goal
      when an element with `data-goal`, or one inside it, is clicked, with the page's path, as a beacon (batch AN2); the
      plugin gives the website editor *Counted button* and *Counted link* for it. Nothing more is stored.
+   - **Campaigns** (batch AN3): a hit carries the page address's `utm_source`, `utm_medium` and `utm_campaign`, and
+     nothing else of its query. Stored: views per site, day, source, medium and campaign (`analytics_campaigns`), each
+     value in lower case and at most 100 characters, a value with `@` dropped (it may be an email address), at most
+     500 campaigns per site and day (the rest under `(other)`). No visitors: a campaign is never joined to the day's
+     hash.
    - **Other sites:** admins register a site (a name and its address) and get a site key and a script tag
      (`<script defer src="https://<instance>/api/v1/user/analytics/script.js" data-site="<key>">`). A hit counts only
      when its `Origin` is the registered site's. The screen shows one site at a time.
@@ -455,4 +460,5 @@ What changed against the old records:
   *Shipping countries* setting; exports outside the EU at 0% (point 9; batch K3). Analytics goals: the goal list, the
   event route and the counts per day, goal and page (point 7; batch AN1).
 - 17 November 2026: analytics goals counted from clicks on elements with `data-goal`, by the head part's beacon, and
-  the *Counted button* and *Counted link* starters (point 7; batch AN2).
+  the *Counted button* and *Counted link* starters (point 7; batch AN2). Analytics campaigns: views per day and
+  utm source, medium and campaign (point 7; batch AN3).
