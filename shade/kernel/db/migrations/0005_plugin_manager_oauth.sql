@@ -9,6 +9,7 @@ CREATE TABLE "plugin_oauth_grants" (
 	"refresh_token_sealed" text,
 	"expires_at" timestamp with time zone,
 	"scope" text,
+	"refreshing_until" timestamp with time zone,
 	"status" text DEFAULT 'connected' NOT NULL,
 	"last_error" text,
 	"connected_by" uuid,

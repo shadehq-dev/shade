@@ -20,6 +20,11 @@ export const pluginOauthGrants = pgTable('plugin_oauth_grants', {
   /** When the access token ends; null when the provider did not say. */
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   scope: text('scope'),
+  /**
+   * Until when one container's refresh holds the refresh token (set in a short transaction before it calls the provider,
+   * cleared by its write): a fence that outlasts a lost lease, so a rotating refresh token is never sent twice.
+   */
+  refreshingUntil: timestamp('refreshing_until', { withTimezone: true }),
   /** `connected`, or `broken`: the provider refused the refresh token, so an admin connects again. */
   status: text('status', { enum: ['connected', 'broken'] }).notNull().default('connected'),
   /** Why it broke: the provider's error code (`invalid_grant`), never a token. */

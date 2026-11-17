@@ -1,10 +1,13 @@
-import { and, eq, gt, lt, sql } from 'drizzle-orm'
+import { randomBytes } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
+import { PgTransaction } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { teamMemberIdOf } from '../../../kernel/actor.ts'
-import { pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
+import { inTransaction, pluginOfContext, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
 import { conflict, forbidden, notFound, parseInput, serviceUnavailable, unauthorized } from '../../../kernel/errors.ts'
-import { guardedFetch, type OutboundVerdict } from '../../../kernel/outbound.ts'
+import { guardedFetch, OUTBOUND_TIMEOUT_MS, type OutboundVerdict } from '../../../kernel/outbound.ts'
 import { assertCan } from '../../../kernel/permissions.ts'
 import { installedPlugins, isUntrustedPlugin } from '../../../kernel/plugins/loader.ts'
 import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
@@ -38,8 +41,8 @@ import { readPluginSettings } from './plugins.ts'
  * - The provider sends the browser back (`finishOAuth`): the state is taken once, and only in the session that started
  *   it; the code is exchanged with the verifier and the same redirect address. Every refusal is one 403 that says
  *   nothing of why; why is audited (`protection.oauth-refused`) once per plugin a minute.
- * - The tokens are sealed with the vault, refreshed before they end (`oauthAccessToken`, one container at a time under
- *   the row's lock), sealed again by `rotate-secrets` and revoked at the provider when the plugin is uninstalled or an
+ * - The tokens are sealed with the vault, refreshed before they end (`oauthAccessToken`: one container at a time under
+ *   a lease, the refresh token claimed in the row, the provider called with no transaction open), sealed again by `rotate-secrets` and revoked at the provider when the plugin is uninstalled or an
  *   admin disconnects the account. A refresh token the provider refuses marks the account `broken` (audited once);
  *   a provider that does not answer is audited once a minute and the call is UNAVAILABLE.
  * - SHADE calls the token and revocation endpoints itself, to exactly their origin, over https, with no redirect, on a
@@ -313,74 +316,149 @@ const notConnected = (provider: string, account: string) =>
 const broken = (provider: string, account: string) =>
   conflict({ key: 'pluginManager.errors.oauthBroken', params: { provider, account } }, `The ${provider} account "${account}" must be connected again`)
 
-/** What a refresh came to, decided inside the row's lock and acted on after it. */
+/** What a refresh came to. */
 type Refreshed = { token: string } | { broke: string } | { failed: OAuthTokenError }
 
 /**
+ * The lease one container holds while it refreshes an account (decision 0003 point 3, as schedules hold theirs):
+ * renewed every third of it, so it outlives the token call's own limit many times over.
+ */
+const REFRESH_LEASE_TTL_MS = 30_000
+/**
+ * How long a claim on the refresh token keeps every other container off it: past the token call's limit
+ * (`OUTBOUND_TIMEOUT_MS`), so a holder that lost its lease mid-call still writes before anyone may try again.
+ */
+const REFRESH_CLAIM_MS = OUTBOUND_TIMEOUT_MS * 2
+/** A request that finds another container refreshing waits this long at most for the fresh token, looking every… */
+const REFRESH_WAIT_MS = OUTBOUND_TIMEOUT_MS + 2_000
+const REFRESH_LOOK_MS = 100
+
+/** The lease's name for one account. */
+export const refreshLeaseName = (grantId: string) => `oauth-refresh:${grantId}`
+
+const unavailable = (provider: string) =>
+  serviceUnavailable({ key: 'pluginManager.errors.oauthUnavailable', params: { provider } }, `${provider} did not answer; try again later`)
+
+/**
  * The plugin's access token for an account (the SDK's `oauthAccessToken`), refreshed first when it ends within a
- * minute: one container at a time, under the row's lock, so a provider that rotates refresh tokens never sees the
- * same one twice. NOT_FOUND when the account is not connected; CONFLICT when it is broken, or breaks now because the
- * provider refused the refresh token (audited `plugins.oauth.refresh-failed`, once); UNAVAILABLE when the provider
- * does not answer (audited once a minute). The token is the plugin's to use at once, never to store.
+ * minute. NOT_FOUND when the account is not connected; CONFLICT when it is broken, or breaks now because the provider
+ * refused the refresh token (audited `plugins.oauth.refresh-failed`, once); UNAVAILABLE when the provider does not
+ * answer (audited once a minute) or another container's refresh did not end in time. The token is the plugin's to use
+ * at once, never to store.
+ *
+ * No database transaction is open while the provider is called (up to `OUTBOUND_TIMEOUT_MS`), and a refresh token is
+ * sent at most once, even to a provider that rotates them:
+ * - one container refreshes an account at a time, under the kernel's lease `oauth-refresh:<grant>` (Redis);
+ * - the holder claims the refresh token in a statement of its own (`refreshing_until`, only while nobody's claim stands
+ *   and the tokens are still the ones it read), calls the provider with no transaction open, then writes the new tokens
+ *   in one statement that holds only while its claim is still the row's;
+ * - a request that finds the lease or a claim taken waits for the holder (at most `REFRESH_WAIT_MS`), then reads the
+ *   fresh token;
+ * - the claim outlasts a lost lease (Redis restarted or away mid-call): a new lease holder finds it and waits too.
+ * Refused within a transaction, which would span the provider's call.
  */
 export async function oauthAccessToken(ctx: ServiceContext, provider: string, account = 'default'): Promise<string> {
   const plugin = callingPlugin(ctx)
   const vault = vaultOf(ctx)
   const where = and(eq(grants.plugin, plugin), eq(grants.provider, provider), eq(grants.account, account))
-  const [row] = await ctx.db.select().from(grants).where(where)
-  if (!row) throw notConnected(provider, account)
-  if (row.status === 'broken') throw broken(provider, account)
-  if (!needsRefresh(row.expiresAt, Date.now())) {
-    const token = openSealed(vault, row.accessTokenSealed)
-    if (token !== null) return token
-  }
-  const config = providerOf(trustedPlugin(plugin), provider)
-  const outcome: Refreshed = await ctx.db.transaction(async (tx) => {
-    const [locked] = await tx.select().from(grants).where(where).for('update')
-    if (!locked) throw notConnected(provider, account)
-    if (locked.status === 'broken') return { broke: locked.lastError ?? 'broken' }
-    // Another container refreshed it while this one waited for the lock.
-    const current = openSealed(vault, locked.accessTokenSealed)
-    if (current !== null && !needsRefresh(locked.expiresAt, Date.now())) return { token: current }
-    const refreshToken = openSealed(vault, locked.refreshTokenSealed)
-    let tokens: OAuthTokens
-    try {
-      if (refreshToken === null) throw new OAuthTokenError('invalid_grant', locked.refreshTokenSealed ? 'unreadable' : 'no_refresh_token')
-      tokens = await tokenCall(plugin, config, await clientOf({ db: tx, vault }, plugin, config), { grant_type: 'refresh_token', refresh_token: refreshToken })
-    } catch (error) {
-      if (!(error instanceof OAuthTokenError)) throw error
-      if (error.reason !== 'invalid_grant' && error.reason !== 'refused') return { failed: error }
-      const code = error.code ?? error.reason
-      await tx.update(grants).set({ status: 'broken', lastError: code, updatedAt: new Date() }).where(eq(grants.id, locked.id))
-      await recordAudit(tx, ctx, {
+  const waitUntil = Date.now() + REFRESH_WAIT_MS
+  for (;;) {
+    const [row] = await ctx.db.select().from(grants).where(where)
+    if (!row) throw notConnected(provider, account)
+    if (row.status === 'broken') throw broken(provider, account)
+    if (!needsRefresh(row.expiresAt, Date.now())) {
+      const token = openSealed(vault, row.accessTokenSealed)
+      if (token !== null) return token
+    }
+    const outcome = refreshClaimed(row) ? 'busy' : await refreshOnce(ctx, plugin, provider, account, row)
+    if (outcome !== 'busy') {
+      if ('token' in outcome) return outcome.token
+      if ('broke' in outcome) throw broken(provider, account)
+      await auditOnceAMinute(ctx, `oauth-refresh:${plugin}:${provider}:${account}`, {
         action: 'plugins.oauth.refresh-failed',
         targetType: 'plugin',
         targetId: plugin,
-        summary: `The ${provider} account "${account}" of the ${plugin} plugin must be connected again: the provider refused its refresh token`,
-        meta: { provider, account, reason: error.reason, code }
+        summary: `Could not refresh the ${provider} account "${account}" of the ${plugin} plugin: ${outcome.failed.reason}`,
+        meta: { provider, account, reason: outcome.failed.reason }
+      })
+      throw unavailable(provider)
+    }
+    // Another container is refreshing it: wait for its write.
+    if (Date.now() >= waitUntil) throw unavailable(provider)
+    await sleep(REFRESH_LOOK_MS)
+  }
+}
+
+/** Whether a container's claim on the account's refresh token still stands. */
+const refreshClaimed = (row: typeof grants.$inferSelect) => row.refreshingUntil !== null && row.refreshingUntil.getTime() > Date.now()
+
+/**
+ * One refresh of the account read as `seen`, under its lease: `busy` when another container holds the lease, or the
+ * row changed or was claimed since it was read (the caller reads it again).
+ */
+async function refreshOnce(ctx: ServiceContext, plugin: string, provider: string, account: string, seen: typeof grants.$inferSelect): Promise<Refreshed | 'busy'> {
+  if (ctx.db instanceof PgTransaction) throw new Error('oauthAccessToken refreshes outside a transaction: the provider is called with none open')
+  if (!ctx.leases) throw new Error('oauthAccessToken needs the leases port on the context')
+  const vault = vaultOf(ctx)
+  const config = providerOf(trustedPlugin(plugin), provider)
+  const stop = new AbortController()
+  const lease = await ctx.leases.hold(refreshLeaseName(seen.id), REFRESH_LEASE_TTL_MS, `oauth-${randomBytes(6).toString('hex')}`, stop.signal)
+  if (!lease) return 'busy'
+  try {
+    // The claim: only while nobody's claim stands and the tokens are still the ones read.
+    const claim = new Date(Date.now() + REFRESH_CLAIM_MS)
+    const [claimed] = await ctx.db.update(grants).set({ refreshingUntil: claim })
+      .where(and(
+        eq(grants.id, seen.id),
+        eq(grants.status, 'connected'),
+        eq(grants.accessTokenSealed, seen.accessTokenSealed),
+        seen.refreshTokenSealed === null ? isNull(grants.refreshTokenSealed) : eq(grants.refreshTokenSealed, seen.refreshTokenSealed),
+        or(isNull(grants.refreshingUntil), lt(grants.refreshingUntil, new Date()))
+      ))
+      .returning({ id: grants.id })
+    if (!claimed) return 'busy'
+    const ours = and(eq(grants.id, seen.id), eq(grants.refreshingUntil, claim))
+    const refreshToken = openSealed(vault, seen.refreshTokenSealed)
+    let tokens: OAuthTokens
+    try {
+      if (refreshToken === null) throw new OAuthTokenError('invalid_grant', seen.refreshTokenSealed ? 'unreadable' : 'no_refresh_token')
+      tokens = await tokenCall(plugin, config, await clientOf(ctx, plugin, config), { grant_type: 'refresh_token', refresh_token: refreshToken })
+    } catch (error) {
+      if (!(error instanceof OAuthTokenError) || (error.reason !== 'invalid_grant' && error.reason !== 'refused')) {
+        // Not sent, or not answered: the refresh token is as it was, free for the next try.
+        await ctx.db.update(grants).set({ refreshingUntil: null }).where(ours)
+        if (error instanceof OAuthTokenError) return { failed: error }
+        throw error
+      }
+      const code = error.code ?? error.reason
+      await inTransaction(ctx, async ({ db: tx }) => {
+        const [marked] = await tx.update(grants).set({ status: 'broken', lastError: code, refreshingUntil: null, updatedAt: new Date() }).where(ours).returning({ id: grants.id })
+        if (!marked) return
+        await recordAudit(tx, ctx, {
+          action: 'plugins.oauth.refresh-failed',
+          targetType: 'plugin',
+          targetId: plugin,
+          summary: `The ${provider} account "${account}" of the ${plugin} plugin must be connected again: the provider refused its refresh token`,
+          meta: { provider, account, reason: error.reason, code }
+        })
       })
       return { broke: code }
     }
-    await tx.update(grants).set({
+    // Written only while the claim is still the row's. When it is not (an admin disconnected or connected the account
+    // again meanwhile), the new access token still serves this call and the row keeps what the admin did.
+    await ctx.db.update(grants).set({
       accessTokenSealed: vault.seal(tokens.accessToken),
       // A provider that gives no new refresh token keeps the one it has.
       ...(tokens.refreshToken === null ? {} : { refreshTokenSealed: vault.seal(tokens.refreshToken) }),
       expiresAt: tokens.expiresAt,
       ...(tokens.scope === null ? {} : { scope: tokens.scope }),
+      refreshingUntil: null,
       updatedAt: new Date()
-    }).where(eq(grants.id, locked.id))
+    }).where(ours)
     return { token: tokens.accessToken }
-  })
-  if ('token' in outcome) return outcome.token
-  if ('broke' in outcome) throw broken(provider, account)
-  await auditOnceAMinute(ctx, `oauth-refresh:${plugin}:${provider}:${account}`, {
-    action: 'plugins.oauth.refresh-failed',
-    targetType: 'plugin',
-    targetId: plugin,
-    summary: `Could not refresh the ${provider} account "${account}" of the ${plugin} plugin: ${outcome.failed.reason}`,
-    meta: { provider, account, reason: outcome.failed.reason }
-  })
-  throw serviceUnavailable({ key: 'pluginManager.errors.oauthUnavailable', params: { provider } }, `${provider} did not answer; try again later`)
+  } finally {
+    stop.abort()
+  }
 }
 
 /**

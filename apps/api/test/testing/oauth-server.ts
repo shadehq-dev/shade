@@ -39,6 +39,8 @@ export interface MockAuthorizationServer {
   expiresIn: number
   /** `invalid_grant`: every refresh refused; `down`: the token endpoint answers 503. */
   refresh: 'ok' | 'invalid_grant' | 'down'
+  /** While set, a refresh is counted and then answered only once this settles: a slow provider. */
+  slow: Promise<void> | null
   /** What was asked of it: token exchanges, refreshes, revocations (the tokens), API reads (the bearer tokens). */
   readonly calls: { exchanges: number, refreshes: number, revoked: string[], reads: string[] }
   /** The tokens it gave, to look for in the database. */
@@ -66,6 +68,7 @@ export function mockAuthorizationServer(redirectUri: string): MockAuthorizationS
     redirectUri,
     expiresIn: 3600,
     refresh: 'ok',
+    slow: null,
     calls,
     issued,
     approve(authorizeUrl) {
@@ -118,6 +121,7 @@ export function mockAuthorizationServer(redirectUri: string): MockAuthorizationS
       }
       if (form.get('grant_type') === 'refresh_token') {
         calls.refreshes++
+        if (server.slow) await server.slow
         if (server.refresh === 'down') return json(503, { error: 'temporarily_unavailable' })
         const given = form.get('refresh_token') ?? ''
         if (server.refresh === 'invalid_grant' || !refreshTokens.delete(given)) return json(400, { error: 'invalid_grant' })

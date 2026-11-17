@@ -250,7 +250,8 @@ How to write a plugin (manifest, routes, settings, guards, migrations) is in
   `finishOAuth` (an admin connects an account: the authorization code flow with PKCE, the state bound to the session,
   the one redirect address `oauthRedirectUri`, refusals audited `protection.oauth-refused` once per plugin a minute),
   `oauthAccessToken`, `oauthFetch` and `oauthAccounts` (the SDK's: the plugin's token, refreshed a minute before it
-  ends under the row's lock; a refused refresh token marks the account broken, audited `plugins.oauth.refresh-failed`),
+  ends by one container under the lease `oauth-refresh:<grant>`, the refresh token claimed in the row
+  (`refreshing_until`) and the provider called with no transaction open, others waiting for the new token; a refused refresh token marks the account broken, audited `plugins.oauth.refresh-failed`),
   `listOAuthAccounts` and `disconnectOAuth` (`plugins.manage`), `takeOAuthGrantsForUninstall` (the uninstall takes
   the accounts in its transaction, never backed up, and revokes them at the providers once it committed; failures
   audited `plugins.oauth.revoke-failed`), `resealOAuthTokens` and `countOldOAuthTokens` (`rotate-secrets`). The

@@ -1,5 +1,5 @@
 {
-  "id": "bd925e0c-57ab-4ac8-a1e4-2af2a91a14df",
+  "id": "fc20876f-77f5-41b5-ad23-5d93839dd4a2",
   "prevId": "ad86d72b-be8f-4c0b-8f99-4d0d4596ad58",
   "version": "7",
   "dialect": "postgresql",
@@ -4959,6 +4959,12 @@
         "scope": {
           "name": "scope",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refreshing_until": {
+          "name": "refreshing_until",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

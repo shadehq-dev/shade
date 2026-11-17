@@ -3,7 +3,7 @@ import * as tables from '@shadestack/core/tables'
 import { createTeamMember, createVault, rotateSecrets, stubPluginNetwork, uninstallPlugin, updatePluginSettings, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app.ts'
 import { baseContext } from '../../../src/http/context.ts'
@@ -31,6 +31,7 @@ describe('OAuth2 connections of a plugin (decision 0049 point 9.9)', () => {
   let runtime: Runtime
   let mock: MockAuthorizationServer
   let restore = () => {}
+  let redis: ReturnType<typeof memoryRedis>
   let address = 0
   const cookies: Record<string, string> = {}
 
@@ -47,7 +48,7 @@ describe('OAuth2 connections of a plugin (decision 0049 point 9.9)', () => {
     for (const table of [tables.pluginOauthGrants, tables.pluginOauthStates, tables.auditLog, tables.plugins, tables.pluginBackups]) await test.db.delete(table)
     mock = mockAuthorizationServer(REDIRECT)
     restore = stubPluginNetwork({ resolve: async () => ['8.8.8.8'], send: (url, request) => mock.send(url, request) })
-    runtime = testRuntimeOn(test.db, { env: { SHADE_API_URL: ADMIN }, redis: memoryRedis(), plugins: loaded, teamAuth: ADMIN })
+    runtime = testRuntimeOn(test.db, { env: { SHADE_API_URL: ADMIN }, redis: redis = memoryRedis(), plugins: loaded, teamAuth: ADMIN })
     const system = systemContext(test.db)
     for (const name of ['anna', 'bram']) {
       const exists = (await test.db.select().from(tables.teamMembers).where(eq(tables.teamMembers.email, `${name}@example.test`))).length
@@ -80,6 +81,24 @@ describe('OAuth2 connections of a plugin (decision 0049 point 9.9)', () => {
   const me = (who = 'anna') => send('/api/plugins/oauth-probe/me', { headers: as(who) })
   const audits = async (action: string) => (await test.db.select().from(tables.auditLog)).filter(entry => entry.action === action)
   const grant = async () => (await test.db.select().from(tables.pluginOauthGrants))[0]
+  /** Waits until `done` holds (at most 5 s). */
+  async function until(done: () => boolean) {
+    for (let waited = 0; !done(); waited += 20) {
+      if (waited > 5_000) throw new Error('waited too long')
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+  }
+  /** Makes the provider slow: refreshes are counted, then answered when the test says so. */
+  function holdRefreshes() {
+    let answer = () => {}
+    mock.slow = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    return { answer: () => {
+      mock.slow = null
+      answer()
+    } }
+  }
 
   it('connects an account with PKCE, reads the provider with it, and keeps its tokens sealed', async () => {
     const response = await connect()
@@ -160,6 +179,56 @@ describe('OAuth2 connections of a plugin (decision 0049 point 9.9)', () => {
     expect(mock.calls.reads).toEqual([mock.issued[2], mock.issued[2]])
     const row = await grant()
     for (const issued of mock.issued) expect(JSON.stringify(row)).not.toContain(issued)
+  })
+
+  it('refreshes once when several requests find the token ending at the same time', async () => {
+    mock.expiresIn = 30
+    await connect()
+    mock.expiresIn = 3600
+    const answers = await Promise.all([me(), me(), me(), me()])
+    expect(answers.map(answer => answer.status)).toEqual([200, 200, 200, 200])
+    // One refresh token sent once: the provider rotates them and would refuse a second use (a 409 above).
+    expect(mock.calls.refreshes).toBe(1)
+    expect(await grant()).toMatchObject({ status: 'connected', refreshingUntil: null })
+  })
+
+  it('holds no transaction or row lock while a slow provider answers, and the others wait for its token', async () => {
+    mock.expiresIn = 30
+    await connect()
+    mock.expiresIn = 3600
+    const slow = holdRefreshes()
+    const first = me()
+    await until(() => mock.calls.refreshes === 1)
+    // The refresh token is claimed in the row, not locked: another connection takes the row's lock at once.
+    expect((await grant())!.refreshingUntil).not.toBeNull()
+    await test.db.transaction(async (tx) => {
+      await tx.execute(sql`select id from plugin_oauth_grants for update nowait`)
+    })
+    const second = me()
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(mock.calls.refreshes).toBe(1)
+    slow.answer()
+    expect([(await first).status, (await second).status]).toEqual([200, 200])
+    expect(mock.calls.refreshes).toBe(1)
+    expect(mock.calls.reads.slice(-2)).toEqual([mock.issued[2], mock.issued[2]])
+  })
+
+  it('never sends a refresh token twice when the lease is lost mid-call: the claim in the row outlasts it', async () => {
+    mock.expiresIn = 30
+    await connect()
+    mock.expiresIn = 3600
+    const slow = holdRefreshes()
+    const first = me()
+    await until(() => mock.calls.refreshes === 1)
+    // Redis restarts and keeps nothing: the lease is gone, and another request takes it.
+    redis.ports.restart()
+    const second = me()
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(mock.calls.refreshes).toBe(1)
+    slow.answer()
+    expect([(await first).status, (await second).status]).toEqual([200, 200])
+    expect(mock.calls.refreshes).toBe(1)
+    expect(await grant()).toMatchObject({ status: 'connected', refreshingUntil: null })
   })
 
   it('marks the account broken when the provider refuses its refresh token, audited once', async () => {
