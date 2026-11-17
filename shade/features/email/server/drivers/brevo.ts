@@ -59,6 +59,7 @@ export function createBrevoDriver(options: { apiKey: string, fetch?: typeof fetc
           subject: message.subject,
           textContent: message.text,
           ...(message.replyTo ? { replyTo: { email: message.replyTo } } : {}),
+          ...(message.headers ? { headers: message.headers } : {}),
           ...(message.attachments?.length ? { attachment: message.attachments.map(file => ({ name: file.filename, content: file.content })) } : {})
         }),
         signal: AbortSignal.timeout(15_000)

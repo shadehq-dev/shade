@@ -96,7 +96,7 @@ part and hook by the web need it serves, the safety core adds and its planned us
    9. (to be built) **Gaps planned.** Every gap the second review found gets a batch: incoming webhook verification (timestamps,
       replay window, rotation, Standard Webhooks, verify by fetching back, dedupe by delivery id; built 17 November
       2026 with batch C1, below), an OAuth2 client
-      with tokens sealed in the vault, notify channels, bulk mail rules, outbound rate limits per plugin and host,
+      with tokens sealed in the vault, notify channels, bulk mail rules (built 17 November 2026 with batch C4: [0010](0010-services-shade-gives-plugins.md) point 31), outbound rate limits per plugin and host,
       untrusted schedules, a shared spam helper, and editable email templates and address watchers for plugins.
       - (built 17 November 2026, batch C1) **Incoming webhook verification** is the kernel's
         (`kernel/protection/webhooks.ts`, `verifyWebhook`). A trusted plugin's route declares `webhook: { scheme,
@@ -206,3 +206,4 @@ part and hook by the web need it serves, the safety core adds and its planned us
 - 17 November 2026: the Context's counts are dated as that day's (batch K2, mess review 7b).
 - 17 November 2026: the earlier names of points 9.1 and 9.2 are removed: the capability names `live`, `services` and `events`, `repeat.live`, `shade.live.send` and the manifest part `dataTasks`, batch K2 (mess review rank 2).
 - 17 November 2026: point 9.9's incoming webhook verification built with batch C1 (`kernel/protection/webhooks.ts`: Stripe, Standard Webhooks and plain HMAC, the replay window, two secrets, dedupe by delivery id, verifying by fetching back), with Mollie's webhook and the `webhook-probe` fixture as its users; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); its threat rows proven.
+- 17 November 2026: point 9.9's bulk mail rules built with batch C4 (double opt-in with proof, one-click `List-Unsubscribe`, suppression per list, bulk apart from transactional mail; [0010](0010-services-shade-gives-plugins.md) point 31), with the `newsletter-probe` fixture as its user; experimental ([0009](0009-the-sdk-contract-and-where-plugins-appear.md) point 6); its threat rows are in 0010.

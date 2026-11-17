@@ -16,6 +16,7 @@ import { readSiteSettings } from '../../settings/server/index.ts'
 import { EmailLogQuery, EmailMessage, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView, type SendEmailResult } from '../shared/email.ts'
 import { EmailRejectedError } from '../../../kernel/ports.ts'
 import { randomBytes } from 'node:crypto'
+import { confirmedAmong } from './bulk-state.ts'
 import { emailEventSeenLately, liftAfterLinkDelivery, recordSuppression, suppressedAmong } from './suppressions.ts'
 import { hasRoom } from '../../limits/server/index.ts'
 // What counts toward the emails-per-day limit (decision 0002 point 17).
@@ -198,7 +199,8 @@ export interface SendEmailOptions {
 /** Core's own account and security mail, never held back by the emails-per-day limit (decision 0002 point 17.4). */
 const LIMIT_EXEMPT: ReadonlySet<string> = new Set(['alerts', 'test', 'invitation', 'password-reset', 'email-change', 'user-accounts', 'backups', 'plugins'])
 
-export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
+export async function deliverEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}, bulk?: BulkDelivery): Promise<SendEmailResult> {
+  const kind = bulk ? 'bulk' : 'transactional'
   // A plugin sends email only with the email capability (decision 0008); core's own mail passes.
   await requireCapability(ctx, 'email')
   const plugin = pluginOfContext(ctx)
@@ -210,7 +212,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   if (!source) throw new Error('Core\'s own email names its source')
   const refused = async (error: unknown) => {
     const raw = (input ?? {}) as { to?: unknown, subject?: unknown }
-    await ctx.db.insert(emailLog).values({
+    await ctx.db.insert(emailLog).values({ kind,
       to: Array.isArray(raw.to) ? raw.to.filter((value): value is string => typeof value === 'string').slice(0, 50) : [],
       subject: typeof raw.subject === 'string' ? raw.subject.slice(0, 200) : '',
       source,
@@ -231,30 +233,30 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   const blocked = options.link ? new Set<string>() : await suppressedAmong(ctx.db, message.to)
   const suppressed = message.to.filter(address => blocked.has(address.toLowerCase()))
   if (suppressed.length) {
-    await ctx.db.insert(emailLog).values({ to: suppressed, subject: message.subject, source, status: 'suppressed', error: `Blocked: ${suppressed.join(', ')}`.slice(0, 500) })
+    await ctx.db.insert(emailLog).values({ kind, to: suppressed, subject: message.subject, source, status: 'suppressed', error: `Blocked: ${suppressed.join(', ')}`.slice(0, 500) })
   }
   const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
   if (!to.length) return { sent: [], suppressed, limited: false }
   // The day's limit (decision 0002 point 17): over it, logged as `limited` and not sent. SHADE's own account and security mail
   // (a link, an alert, an invitation) always goes.
-  if (!options.link && !(!plugin && LIMIT_EXEMPT.has(source)) && !await hasRoom(ctx.db, 'emails-per-day')) {
-    await ctx.db.insert(emailLog).values({ to, subject: message.subject, source, status: 'limited', error: 'Over the instance\'s emails-per-day limit' })
+  if (!bulk && !options.link && !(!plugin && LIMIT_EXEMPT.has(source)) && !await hasRoom(ctx.db, 'emails-per-day')) {
+    await ctx.db.insert(emailLog).values({ kind, to, subject: message.subject, source, status: 'limited', error: 'Over the instance\'s emails-per-day limit' })
     return { sent: [], suppressed, limited: true }
   }
   message = { ...message, to }
   let sent
   try {
-    sent = (await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
+    sent = (await (await driverFor(ctx, settings)).send({ ...message, ...(bulk ? { headers: bulk.headers } : {}), from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
   } catch (error) {
     if (error instanceof EmailRejectedError) {
       // Hard bounces: never tried again, and blocked.
       for (const address of error.addresses) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp', code: error.code })
-      await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'bounced', error: reasonOf(error) })
+      await ctx.db.insert(emailLog).values({ kind, to: message.to, subject: message.subject, source, status: 'bounced', error: reasonOf(error) })
       if (options.retry === false) throw error
       return { sent: message.to.filter(address => !error.addresses.includes(address.toLowerCase())), suppressed: [...suppressed, ...error.addresses], limited: false }
     }
     const retry = options.retry !== false && !options.link
-    const [entry] = await ctx.db.insert(emailLog).values({
+    const [entry] = await ctx.db.insert(emailLog).values({ kind,
       to: message.to,
       subject: message.subject,
       source,
@@ -262,7 +264,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
       error: reasonOf(error)
     }).returning({ id: emailLog.id })
     if (retry) {
-      await enqueue(ctx.db, emailQueue, { logId: entry!.id, message })
+      await enqueue(ctx.db, emailQueue, { logId: entry!.id, message, ...(bulk ? { bulk } : {}) })
       await afterCommit(ctx, () => announceJobs(ctx))
     }
     if (options.retry === false) throw error
@@ -273,12 +275,27 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     log.warn(`${source} email could not be sent, will try again: ${reasonOf(error)}`)
     return { sent: [], suppressed, limited: false }
   }
-  await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'sent', error: null, providerMessageId: sent.messageId ?? null })
+  await ctx.db.insert(emailLog).values({ kind, to: message.to, subject: message.subject, source, status: 'sent', error: null, providerMessageId: sent.messageId ?? null })
   // Recipients the server refused at once while the others got it: hard bounces.
   const rejected = sent.rejected ?? []
   for (const address of rejected) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp' })
   if (options.link) await liftAfterLinkDelivery(ctx.db, message.to.filter(address => !rejected.includes(address.toLowerCase())))
   return { sent: message.to.filter(address => !rejected.includes(address.toLowerCase())), suppressed: [...suppressed, ...rejected], limited: false }
+}
+
+/** What marks a delivery as bulk mail (decision 0010 point 31): its list, and the headers core adds (`List-Unsubscribe`). Never set by a plugin. */
+export interface BulkDelivery {
+  plugin: string
+  list: string
+  headers: Record<string, string>
+}
+
+/**
+ * Sends one plain-text transactional email: see `deliverEmail`. The only door for plugins; bulk mail has its own
+ * (`sendBulkEmail`), so a plugin cannot add headers or call a message bulk by itself.
+ */
+export function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, options: SendEmailOptions = {}): Promise<SendEmailResult> {
+  return deliverEmail(ctx, input, options)
 }
 
 /**
@@ -288,13 +305,13 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
  * An entry no longer `retrying` (erased with its person, decision 0018) is not sent. Each try skips the addresses blocked
  * meanwhile; with nobody left the entry is `suppressed`.
  */
-export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof EmailMessage> }>({
+export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof EmailMessage>, bulk?: BulkDelivery }>({
   name: 'email.send',
   concurrency: 2,
   retries: 4,
   backoffMs: 60_000,
   timeoutMs: 30_000,
-  handle: async (ctx, { logId, message }, { attempt }) => {
+  handle: async (ctx, { logId, message, bulk }, { attempt }) => {
     const [entry] = await ctx.db.select({ status: emailLog.status }).from(emailLog).where(eq(emailLog.id, logId))
     if (entry?.status !== 'retrying') return
     try {
@@ -302,12 +319,14 @@ export const emailQueue = defineQueue<{ logId: string, message: z.output<typeof 
       if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw new Error('Email is not set up')
       // An address blocked while the email waited is skipped now too (decision 0010 point 29.3; link mail is never queued).
       const blocked = await suppressedAmong(ctx.db, message.to)
+      // Bulk mail also waits for no one who left the list meanwhile (decision 0010 point 31).
+      if (bulk && !(await confirmedAmong(ctx.db, bulk, message.to)).length) for (const address of message.to) blocked.add(address.toLowerCase())
       const to = message.to.filter(address => !blocked.has(address.toLowerCase()))
       if (!to.length) {
         await settleDelivery(ctx.db, emailLog, eq(emailLog.id, logId), { status: 'suppressed', error: `Blocked: ${message.to.join(', ')}`.slice(0, 500), attempts: attempt + 1 }, { status: 'retrying' })
         return
       }
-      const sent = (await (await driverFor(ctx, settings)).send({ ...message, to, from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
+      const sent = (await (await driverFor(ctx, settings)).send({ ...message, to, ...(bulk ? { headers: bulk.headers } : {}), from: { name: settings.fromName, address: settings.fromAddress } })) ?? {}
       for (const address of sent.rejected ?? []) await recordSuppression(ctx.db, { kind: 'hard', address, source: 'smtp' })
       if (sent.messageId) await ctx.db.update(emailLog).set({ providerMessageId: sent.messageId }).where(eq(emailLog.id, logId))
     } catch (error) {

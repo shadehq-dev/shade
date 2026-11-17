@@ -122,7 +122,7 @@ where plugins add modules.
    `PluginRouteWebhook`, `WebhookScheme`, `FetchBackOptions` and `FetchBackVerdict`, until a second, different plugin
    receives webhooks (core's Mollie webhook and the `webhook-probe` fixture are the first users). So are
    `listPublishedSummaries` and its type `PublishedSummary` (the light published read for lists of addresses, read and
-   publish speed RP2), until a second plugin uses them. The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
+   publish speed RP2), until a second plugin uses them. So are bulk mail rules ([0010](0010-services-shade-gives-plugins.md) point 31, batch C4): `requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk` and `sendBulkEmail` with the types `RequestBulkSubscriptionInput`, `RequestBulkSubscriptionResult`, `UnsubscribeBulkInput`, `BulkSubscriptionRef`, `SendBulkEmailInput` and `SendBulkEmailResult`, until a second, different plugin uses them (the `newsletter-probe` fixture is the first). The changelog lists them under "Experimental", and a plugin that sets one gets a notice naming it and the parts
    (`experimentalNoticeOf`): from `shade-plugin build` (`onNotice`, printed as `Notice: …`) and from the API when it
    loads the plugin (`pluginExperimentalNotices`, an `info` line). `sdk.test.ts` holds the contract to this list.
 7. **SHADE's version is the SDK's.** The SDK, `@shadestack/core` and the packages frontends build on
@@ -516,3 +516,4 @@ part from breaking a screen, not a hostile one from doing what the team member m
   (mess review rank 2).
 - 17 November 2026: `listPublishedSummaries` and `PublishedSummary` are experimental until a second plugin uses them
   (read and publish speed RP2; point 6).
+- 17 November 2026: bulk mail rules (`requestBulkSubscription`, `confirmBulkSubscription`, `unsubscribeBulk`, `sendBulkEmail` and their types) are experimental until a second, different plugin uses them ([0010](0010-services-shade-gives-plugins.md) point 31, batch C4; point 6).

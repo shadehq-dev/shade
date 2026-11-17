@@ -29,6 +29,13 @@
       "when": 1794942998869,
       "tag": "0003_publishing_purge_targets_cdn_id",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794952104720,
+      "tag": "0004_email_bulk_subscriptions",
+      "breakpoints": true
     }
   ]
 }

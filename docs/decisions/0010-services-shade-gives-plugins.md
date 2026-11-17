@@ -672,6 +672,42 @@ them services), and a plugin calls one small interface.
       plugin's emails could be declared in its manifest under its name and stored in the same table, if a plugin ever needs
       admins to edit its wording.
 
+31. **Bulk mail rules** (built 17 November 2026, batch C4 of [0049](0049-what-belongs-in-core.md) point 9.9, migration
+    `0004_email_bulk_subscriptions`; experimental in the SDK, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)
+    point 6, until a second, different plugin uses it: the `newsletter-probe` fixture is the first user, the newsletter
+    plugin of `plans/newsletter-next-2026-11-17.md` the second). Marketing mail has rules transactional mail does not.
+    - **31.1 Two kinds of mail, two doors.** `sendEmail` is transactional (a confirmation, an order, a form reply) and
+      never waits for a list. A plugin's list mail goes only through `sendBulkEmail`, which marks the send as bulk in
+      core (`BulkDelivery`; a plugin cannot add headers or call a mail bulk through `sendEmail`). The email log has a
+      column `kind` (`transactional` or `bulk`). Bulk mail is **not counted** toward the emails-per-day limit (point 17 of
+      [0002](0002-an-instance-anywhere-docker-runs.md)) and has a cap of its own, 5000 in 24 hours per plugin, so a
+      newsletter can never take the room of an order confirmation. A plugin needs the `email` capability for both; the
+      calls are trusted plugins' only. Core's own code has no lists.
+    - **31.2 Double opt-in with proof.** `requestBulkSubscription` keeps a `pending` row per plugin, list and address
+      (`email_bulk_subscriptions`) with the proof: the consent text exactly as the person saw it, where they signed up, when
+      they asked and, once they follow the link in the confirmation mail, when they confirmed (`confirmed`). No IP address
+      and no user agent are kept. The token is 256 random bits, only its SHA-256 is stored, and it works for seven days; a
+      link from before the person unsubscribed never joins them again. The confirmation mail is transactional and carries no
+      list content; a plugin's route confirms with a `POST`, because a mail scanner follows every `GET`.
+    - **31.3 One click and the headers.** Every bulk mail has `List-Unsubscribe: <link>` and `List-Unsubscribe-Post:
+      List-Unsubscribe=One-Click` (RFC 8058), `Precedence: bulk`, and the same link in a footer (English or Dutch). The
+      link is the plugin's own public route plus `?token=`, https only (http on localhost for development); the token is 256
+      random bits that belong to one subscription, so it unsubscribes one address from one list and nothing else.
+      `unsubscribeBulk` takes `via: 'one-click'` (the mail program's `POST`) or `'link'` (the page's button) and is idempotent.
+      One message per subscriber, so each has their own link. The drivers pass `headers` on (SMTP, Brevo).
+    - **31.4 Suppression per list.** Only `confirmed` rows get bulk mail. A person who unsubscribed gets none until they go
+      through a new confirmation; a hard bounce or a complaint (point 29) ends every subscription of the address
+      (`bounced`, `complained`), and while a block stands (point 29, also an admin's) a sign-up is refused (`blocked`) with no
+      mail. A failed bulk mail tried again from the queue checks its list again, so someone who left meanwhile gets nothing.
+    - **31.5 Against sign-up abuse.** One confirmation mail per subscription an hour (`cooldown`) and 200 an hour per
+      plugin (`limited`): sign-ups can neither fill one inbox nor make the instance send mail at will. The statuses are for
+      the plugin; its public route answers the visitor the same whatever happened, so it never says whether an address is known.
+    - **31.6 Privacy.** The subscriptions are personal data (found, exported and erased with the address; erasing also
+      erases the proof and a person's unsubscribe, so a plugin that must remember who left keeps its own suppression
+      or asks the person again); a sign-up never confirmed is purged after 30 days (retention kind `email-bulk-pending`).
+    - **31.7 Not covered.** An admin screen for lists (a plugin shows its own), per-person open and click tracking (the newsletter
+      plan, NW4), a provider's own contact lists (NW2), and a separate sending address or IP for bulk mail.
+
 ## Rejected alternatives
 - **Capabilities as plugins** (old 0012's "services as plugins"), or **a plugin depending on another plugin for
   payments**: one payment integration should serve every plugin that charges money, and a plugin must be able to count
@@ -818,6 +854,12 @@ them services), and a plugin calls one small interface.
 | A team member locked out by a stale block (point 29) | Link mail always goes and lifts `hard` and `soft`; admins can unblock | `suppressions.test.ts` |
 | The business silently missing form submissions (point 29) | Alert `email-suppressed` for team and form addresses; submissions stay on the Forms screen | `shade/test/features/errors/server/alerts.test.ts`, `suppressions.test.ts` |
 | A mail server's time-out misread as a hard bounce (point 29) | Only `EENVELOPE` with a 5xx `responseCode` counts; connection errors stay retries | `shade/test/features/email/server/drivers/smtp.test.ts` |
+| Unsubscribe link forgery: one address unsubscribed by guessing another's link, or one link unsubscribing everything (point 31) | The token is 256 random bits of one subscription, looked up exactly and only within the plugin's own rows; any other token is NOT_FOUND | `shade/test/features/email/server/bulk.test.ts`: "unsubscribes with one click, only that list and that address, and stops the mail" |
+| A mail-bomb through sign-ups: one inbox filled, or the instance made to send mail at will (point 31) | One confirmation an hour per subscription and 200 an hour per plugin; the visitor is answered the same either way | `bulk.test.ts`: "sends one confirmation an hour per subscription and a few hundred per plugin, so sign-ups cannot fill an inbox" |
+| Re-subscribing a suppressed address, or an old confirmation link joining someone who left (point 31) | A block refuses the sign-up with no mail; after an unsubscribe only a new confirmation joins; a link from before never does | `bulk.test.ts`: "never mails a bounced or complaining address again on any list, and refuses its sign-ups", "lets a person who left join again, but only through a new confirmation, and never mails them before it", "refuses a confirmation that is wrong, expired, from a link of another plugin, or from before the person left" |
+| Bulk mail using up the room of transactional mail (point 31) | Bulk is logged as `bulk`, left out of the day's limit and capped per plugin on its own | `bulk.test.ts`: "keeps bulk mail out of the day's limit, so a confirmation of an order still goes", "has its own cap per plugin, which another plugin's mail and transactional mail never feel" |
+| A plugin adding headers or its own unsubscribe link, or a header injected through a link (point 31) | Headers are set by core on the bulk door only; links are validated URLs (https), the subject is one line | `bulk.test.ts`: "cannot be reached through sendEmail: a plugin cannot add headers or call a mail bulk itself", "is for plugins with the email capability only, with https links, and a placeholder in the confirmation text" |
+| Mail to someone who left while a failed bulk mail waited on the queue (point 31) | The queue checks the list again on every try | `bulk.test.ts`: "checks again when a failed bulk mail is tried again: someone who left meanwhile gets nothing" |
 
 ## Consequences
 - Plugins stay small and consistent: one payment integration, one email provider, one form inbox.
@@ -942,3 +984,4 @@ them services), and a plugin calls one small interface.
   only where asked, and `sendWebhookEvent` is deprecated for `emit` (point 20; [0051](0051-one-event-bus.md), P2b part 4).
 - 17 November 2026: the realtime switch's note on migration 0060 and past audit rows dropped (batch K0: until 0.1.0 nothing is kept for old data, [0002](0002-an-instance-anywhere-docker-runs.md) point 6).
 - 17 November 2026: `sendWebhookEvent` is removed (a plugin sends with `emit`), the `webhooks` capability takes no `events` list (each event is declared in `emits` with an external view, and is a line of the consent), and a stored tree's `repeat.live` is no longer read (points 20 and 24), batch K2 (mess review rank 2).
+- 17 November 2026: point 31, bulk mail rules (double opt-in with proof, `List-Unsubscribe` with one click, suppression per list, bulk apart from transactional mail; batch C4 of [0049](0049-what-belongs-in-core.md) point 9.9); experimental in the SDK.

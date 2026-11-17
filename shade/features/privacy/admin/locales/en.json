@@ -13,6 +13,7 @@
       "pluginKv": "What plugins keep for their account (kv)",
       "formSubmissions": "Form submissions",
       "emailLog": "Emails sent to them",
+      "emailBulk": "Mailing lists they joined, with the proof of consent",
       "webhookDeliveries": "Webhook events that named them",
       "notifications": "Notifications to them (reminders)",
       "searchIndex": "Search index (a copy of entries; it follows them and is removed with them)",
