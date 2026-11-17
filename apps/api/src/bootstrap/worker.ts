@@ -12,7 +12,7 @@ import {
   parseCron,
   pluginOfJobQueue,
   pluginHealthSchedule,
-  queueDataTasks,
+  queueDataMigrations,
   QueueConsumer,
   recordScheduleRun,
   relayOutbox,
@@ -147,10 +147,10 @@ export async function startBackground(runtime: Runtime, options: BackgroundOptio
   const { cache, leases } = runtime.redis.ports
   const allSchedules = await backgroundSchedules(runtime)
   const report = jobFailures(error => runtime.reportError(error), allSchedules)
-  // Background data tasks (decision 0002 point 6.1): a new task, or a new version of one, is queued once the migrations are
+  // Background data migrations (decision 0002 point 6.1): a new task, or a new version of one, is queued once the migrations are
   // in (start-up waited for them) and the plugins loaded; the queue consumer started below runs its batches. First, so
   // a failure here leaves nothing running.
-  const queuedTasks = await queueDataTasks(system(runtime, 'data-tasks.queue'))
+  const queuedTasks = await queueDataMigrations(system(runtime, 'data-migrations.queue'))
   if (queuedTasks.length) log.info(`queued the background task${queuedTasks.length === 1 ? '' : 's'} ${queuedTasks.join(', ')}`)
 
   // The heartbeat: a Redis that does not answer is logged once per outage, and the admin's error shows meanwhile.

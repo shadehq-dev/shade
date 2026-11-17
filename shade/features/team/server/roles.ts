@@ -225,27 +225,26 @@ export async function syncPluginRoles(db: Database, plugins: readonly Pick<Shade
         keys.add(key)
         const required = sorted(role.required)
         const defaults = sorted(role.actions)
-        // Kept under the audit meta's name of before (`manages`): stored names don't change (decision 0050 point 10).
-        const manages = sorted(role.gives.map(other => teamRoleKey(plugin.name, other)))
+        const gives = sorted(role.gives.map(other => teamRoleKey(plugin.name, other)))
         const before = rows.find(row => row.key === key)
         if (!before) {
           const actions = sorted([...required, ...defaults])
-          await tx.insert(customRoles).values({ key, name: role.label, description: role.description ?? '', grants: roleGrants({ actions, gives: manages }), plugin: plugin.name, required, declared: defaults })
-          await recordAudit(tx, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} plugin's role ${name}`, meta: { plugin: plugin.name, actions, required, manages } })
+          await tx.insert(customRoles).values({ key, name: role.label, description: role.description ?? '', grants: roleGrants({ actions, gives }), plugin: plugin.name, required, declared: defaults })
+          await recordAudit(tx, upkeep, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Added the ${plugin.name} plugin's role ${name}`, meta: { plugin: plugin.name, actions, required, gives } })
           continue
         }
         // Newly declared defaults join; an admin's choices stay, within the plugin's actions.
         const was = roleView(before.grants)
         const added = defaults.filter(action => !before.declared.includes(action))
         const actions = sorted([...was.actions.filter(action => own.has(action)), ...required, ...added])
-        if (sameList(actions, was.actions) && sameList(required, before.required) && sameList(manages, sorted(was.gives)) && sameList(defaults, before.declared)) continue
-        await tx.update(customRoles).set({ grants: roleGrants({ actions, gives: manages }), required, declared: defaults, updatedAt: new Date() }).where(eq(customRoles.key, key))
+        if (sameList(actions, was.actions) && sameList(required, before.required) && sameList(gives, sorted(was.gives)) && sameList(defaults, before.declared)) continue
+        await tx.update(customRoles).set({ grants: roleGrants({ actions, gives }), required, declared: defaults, updatedAt: new Date() }).where(eq(customRoles.key, key))
         await recordAudit(tx, upkeep, {
           action: 'roles.update',
           targetType: 'role',
           targetId: key,
           summary: `Updated the ${plugin.name} plugin's role ${before.name}`,
-          meta: { plugin: plugin.name, added: actions.filter(action => !was.actions.includes(action)), removed: was.actions.filter(action => !actions.includes(action)), required, manages }
+          meta: { plugin: plugin.name, added: actions.filter(action => !was.actions.includes(action)), removed: was.actions.filter(action => !actions.includes(action)), required, gives }
         })
       }
       for (const row of rows) if (!keys.has(row.key)) await dropPluginRole(tx, upkeep, row)

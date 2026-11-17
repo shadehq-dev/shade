@@ -12,7 +12,7 @@ Why, and the rules: decision [0002 point 17](../../../docs/decisions/0002-an-ins
   `emails-per-day`, `queued-jobs`, `api-requests`), `LIMITS_IN_MB`, and the Usage card's `LimitUsage` and
   `UsageOverview`.
 - `shade/features/limits/server/limit-usage.sql.ts`: `limit_usage` (limit, period, used, taken at, alerted; key limit
-  and period), migration `0044_limits_usage`. Period `''` is the worker's snapshot of a limit, an hour
+  and period). Period `''` is the worker's snapshot of a limit, an hour
   (`2026-11-11T14`, UTC) is that hour's API requests (kept 62 days), `alert` the levels alerted on the last day of
   alerts (`2026-11-11:80,100`).
 - `shade/features/limits/server/limits.ts` (foundation):

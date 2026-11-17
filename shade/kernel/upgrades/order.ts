@@ -11,7 +11,7 @@ import type { PendingMigrations } from './migrations.ts'
  * 4. the plugins' migrations (the backup port asked again, taking none when step 2 took one);
  * 5. the plugins load, then the content model;
  * 6. ready: `/health` turns up;
- * 7. data migrations, queued by the worker once it started (`queueDataTasks`);
+ * 7. data migrations, queued by the worker once it started (`queueDataMigrations`);
  * 8. a rebuild, where an update changes how pages render (asked for by the operator today);
  * 9. a row of the upgrade history.
  *

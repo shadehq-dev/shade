@@ -5,7 +5,7 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /**
  * When backups run and how many are kept, as an admin saved them (decision 0003 points 9.1 and 9.4): one row, or none
- * while the environment's values hold. Was the `backups` row of `provider_settings` until migration 0063.
+ * while the environment's values hold.
  */
 export const backupSettings = pgTable('backup_settings', {
   /** Always true: the table holds one row. */

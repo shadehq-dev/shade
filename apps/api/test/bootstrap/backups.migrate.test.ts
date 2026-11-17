@@ -3,14 +3,24 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shade
 import { SYSTEM_ACTOR_ID, log, trace, type BackupTarget, type ServiceContext } from '@shadestack/core/services'
 import { auditLog, backupRuns } from '@shadestack/core/tables'
 import { sql } from 'drizzle-orm'
-import { resolve } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pendingMigrations, readJournal, type PendingMigrations } from '@shadestack/core/upgrades'
 import { backupOptionsFor, upgradeBackupFor } from '../../src/bootstrap/backups.ts'
 import { loadConfig } from '../../src/config.ts'
 import { chunks, fakeTarget } from '../../../../shade/test/testing/backups.ts'
 
-const MIGRATIONS = resolve(import.meta.dirname, '../../../../shade/kernel/db/migrations')
+const CORE = resolve(import.meta.dirname, '../../../../shade/kernel/db/migrations')
+/** Core's journal with one more migration after its last, which no test database holds: an image one ahead. */
+const MIGRATIONS = mkdtempSync(join(tmpdir(), 'shade-journal-'))
+mkdirSync(join(MIGRATIONS, 'meta'))
+const coreJournal = JSON.parse(readFileSync(join(CORE, 'meta', '_journal.json'), 'utf8')) as { entries: { idx: number, when: number, tag: string }[] }
+const coreLast = coreJournal.entries.at(-1)!
+coreJournal.entries.push({ ...coreLast, idx: coreLast.idx + 1, when: coreLast.when + 1000, tag: '9999_next' })
+writeFileSync(join(MIGRATIONS, 'meta', '_journal.json'), JSON.stringify(coreJournal))
+afterAll(() => rmSync(MIGRATIONS, { recursive: true, force: true }))
 const ENV = {
   DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade',
   APP_SECRET: 'x'.repeat(32),
@@ -48,12 +58,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the backup before migrations, core\'s and t
     await test.db.execute(sql.raw(`create table drizzle.${table} (id serial primary key, hash text not null, created_at bigint)`))
     await test.db.execute(sql.raw(`insert into drizzle.${table} (hash, created_at) values ('a', 1700000000000)`))
   }
-  /** The database as it was before the image's last migration: that one is not applied yet. */
-  async function oneBehind() {
-    const journal = await readJournal(MIGRATIONS)
-    await test.db.execute(sql`delete from drizzle.__drizzle_migrations where created_at = ${journal.at(-1)!.when}`)
-    return journal
-  }
+  /** The database one migration behind the image: it holds core's migrations, not the image's next one. */
+  const oneBehind = () => readJournal(MIGRATIONS)
 
   it('takes a backup named after the last migration the database holds, and keeps no record in tables that may not be there yet', async () => {
     const journal = await oneBehind()
@@ -71,10 +77,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the backup before migrations, core\'s and t
   it('takes none when nothing is pending, when the database is new, or when the operator switched it off', async () => {
     const config = loadConfig(ENV)
     const idle = options(config)
-    await backupBefore(config, await corePending(), idle.options)
+    await backupBefore(config, await pendingMigrations(test.db, { core: CORE }), idle.options)
     expect(idle.bucket.objects.size).toBe(0)
 
-    await oneBehind()
     const off = options(loadConfig({ ...ENV, SHADE_BACKUP_BEFORE_MIGRATE: 'false' }))
     await backupBefore(loadConfig({ ...ENV, SHADE_BACKUP_BEFORE_MIGRATE: 'false' }), await corePending(), off.options)
     expect(off.bucket.objects.size).toBe(0)

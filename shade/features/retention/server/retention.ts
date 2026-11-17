@@ -45,7 +45,7 @@ export interface RetentionTarget {
   purge?: (db: DbOrTx, before: Date, now: Date) => Promise<number>
 }
 
-/** The audit target of a change to the periods (`retention_periods`; `provider` before migration 0063). */
+/** The audit target of a change to the periods (`retention_periods`). */
 const SETTINGS_TARGET = 'retention'
 const DAY_MS = 24 * 60 * 60 * 1000
 

@@ -50,8 +50,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
     (`registerAccountTable`), so the loader can refuse a plugin table that refers to it without personal data
     covering it. Loaded with every feature part (`shade/exports/manifest-parts.ts`).
   - `server/users.sql.ts`: the tables `users`, `user_sessions`, `user_accounts`, `user_verifications` and
-    `user_memberships` (renamed from `visitors` and `visitor_*` by migration `0011_users_team_and_users_renamed`,
-    tested by `shade/test/migrations/rename-migration.test.ts`).
+    `user_memberships`.
   - `admin/pages/users.vue` (the Users screen, route `/users`), `admin/components/UserRolesModal.vue`,
     `admin/locales/{en,nl}.json`.
 - **Runtime**: `apps/api/src/bootstrap/runtime.ts` creates the user auth lazily with `APP_SECRET`,
@@ -142,7 +141,7 @@ pages](https://docs.shadehq.dev/guide/users-and-security/user-accounts) in the d
   shared roles its own; `default` and `profile` refused until built), registration and consent lines (`role manager
   can give staff`; a package signed before says `assigns`, read the same).
 - `features/users/server/users.sql.ts`: `user_memberships` (columns `user_id`, `role`, `given_by_team_member`,
-  `given_by_user`; made by migration `0007_visitors_memberships`), with the scope's table name (`scope_table`) beside
+  `given_by_user`), with the scope's table name (`scope_table`) beside
   the scope; `membershipFits` in `roles.ts` counts a membership only while it fits its role's scope as declared now (`outdated` for the admin otherwise).
 - `features/users/server/roles.ts`: the registry of loaded plugins' roles; `userRolesFor` (a user's
   roles as one plugin sees them, read by the dispatcher on every request); `assignUserRoleAs` (behind the SDK's

@@ -243,13 +243,13 @@ describe.skipIf(!TEST_DATABASE_URL)('team service', () => {
     await test.db.transaction(async (tx) => {
       // An admin makes the AI account an editor, as updateTeamMember does: the row held, its MCP tokens dropped.
       await tx.select().from(tables.teamMembers).where(eq(tables.teamMembers.id, bot.id)).for('update')
-      await tx.delete(tables.apiTokens).where(and(eq(tables.apiTokens.userId, bot.id), eq(tables.apiTokens.kind, 'mcp')))
+      await tx.delete(tables.apiTokens).where(and(eq(tables.apiTokens.teamMemberId, bot.id), eq(tables.apiTokens.kind, 'mcp')))
       creating = createApiToken(system(), { name: 'Claude', kind: 'mcp', userId: bot.id, expiresAt: null }).catch((caught: unknown) => caught)
       await new Promise(resolve => setTimeout(resolve, 150))
       await tx.update(tables.teamMembers).set({ role: 'editor' }).where(eq(tables.teamMembers.id, bot.id))
     })
     expect(await creating).toMatchObject({ name: 'ShadeError', code: 'VALIDATION', issues: [{ path: 'kind', key: 'team.errors.mcpNeedsAi' }] })
-    expect(await test.db.select().from(tables.apiTokens).where(eq(tables.apiTokens.userId, bot.id))).toEqual([])
+    expect(await test.db.select().from(tables.apiTokens).where(eq(tables.apiTokens.teamMemberId, bot.id))).toEqual([])
   })
 
   it('enforces the createTeamMember rules and stores the password as a credential account', async () => {

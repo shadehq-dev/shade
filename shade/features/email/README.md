@@ -61,7 +61,7 @@ What [Email](https://docs.shadehq.dev/guide/services/email) in the docs is made 
   - `server/email.ts`: `sendSettingsTest(ctx, to, message)` (`settings.update`), shared by the test email and the test
     of a wording.
   - `server/email.sql.ts`: table `email_templates` (`template`, `language`, `subject`, `body`, `updated_at`; key on
-    template and language), migration `0055_email_templates`.
+    template and language).
   - API: `GET /api/email/templates`, `POST /api/email/templates/:id/test`, and with the session only
     `PUT /api/email/templates/:id/:language` and `DELETE /api/email/templates/:id/:language?baseUpdatedAt=`.
   - Admin: `admin/components/EmailTabs.vue` (Settings and Messages), `admin/pages/email/messages/index.vue` (the list,

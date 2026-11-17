@@ -339,7 +339,7 @@ What changed against the old records:
     was re-signed with a new test key, so its code calls `shade.kv`.) `uploaded_plugin_data` moved into `plugin_kv`
     with the kv pull request; naming pull request 5 renamed the other two plugin host tables. Kept as they are: the
     admin API's `/api/plugins/uploads` (its name is a reserved plugin name, `RESERVED_NAMES`, so renaming it changes
-    which names a plugin may take), the audit action `plugins.uploads` (stored), the package `format` values and the
+    which names a plugin may take; batch K2), the package `format` values and the
     fields inside a `.shade-plugin.json`, the `PluginPackage*` names of server packages, and `signPluginFile`, which
     signs both kinds of package.
 
@@ -377,9 +377,13 @@ What changed against the old records:
     ([0010](0010-services-shade-gives-plugins.md) point 16).
 
     SDK names change directly in `contract.json` with a release note, without deprecations, since 0.1.0 is not released
-    ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). Database renames are hand-written custom migrations
-    under the nothing-is-live exception ([0002](0002-an-instance-anywhere-docker-runs.md) point 6), and the names stored
-    in custom roles and the audit log are migrated with a test. Test names change with the code they test; until then
+    ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). Until 0.1.0 a database rename is made in place in the
+    schema, stored names included, as a plain generated migration with no alias and no test on data
+    ([0002](0002-an-instance-anywhere-docker-runs.md) point 6, amended 17 November 2026); the history is squashed into
+    one baseline (17 November 2026, and again just before 0.1.0). Batch K0 renamed what earlier batches had kept for
+    old data: the audit action `plugins.uploads` → `plugins.untrusted`, `api_tokens.user_id` → `team_member_id`, the
+    data migrations' `data_tasks`, `data-tasks.*` and `data-task` → `data_migrations`, `data-migrations.*` and
+    `data-migration`, and the role audit meta `manages` → `gives` and `canGive` → `givesRoles`. Test names change with the code they test; until then
     the records quote them as they are.
 19. **Error messages by key.** A refusal carries a key the admin translates, beside the English sentence.
     - 19.1. **A `ShadeError` may carry a key and parameters**: `validation({ key: 'retention.atLeastDays', params: {
@@ -572,7 +576,7 @@ What changed against the old records:
 | An old unversioned path still answering | The aliases are gone | `openapi.versioned.test.ts`: "answers on /api/v1, and the old paths are 404" |
 | A registration missing, so "who uses this?" answers nothing | The entries part's answers checked once SHADE has loaded | `shade/test/features/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
 | Database code or secrets reaching the browser | Folder rules in lint | `pnpm lint`; no test |
-| A rename dropping a custom role's actions or a stored name | Hand-written migrations; stored names migrated with a test (point 18) | `shade/test/migrations/rename-migration.test.ts` (team and users): "renames the actions in custom roles once each: the team's to team.*, then the users' to users.*, nothing crossing", "keeps the memberships with who gave them: a team member, or a user", "renames the audit log's actions, targets and the meta of roles given, so the alert rules and the audit screen read them", "leaves the tables, keys and indexes the schema names (meta/0011_snapshot.json)"; `token-kind-migration.test.ts`, `rebuild-migration.test.ts`, `content-read-migration.test.ts`, `settings-migration.test.ts`, `providers-migration.test.ts` in the same folder |
+| A rename dropping a custom role's actions or a stored name | Until 0.1.0 nothing is stored to drop: renames are made in the schema and the baseline is generated from it; a database with an earlier history is refused (point 18, 0002 point 6) | `shade/test/kernel/db/migrate.test.ts`: "fails with a reset message when core's history lacks the baseline" |
 | A key the admin has no text for (point 19) | The admin falls back to the sentence; the test fails on a missing key or a fixed sentence without one | `apps/admin/test/checks/messages.test.ts`: "has every error key the API sends in English and Dutch (decision 0029)", "sends no fixed sentence without its key" |
 | A plugin's key landing in another's or core's texts (point 19.3) | `checkPluginTexts` refuses a key not under the plugin's name | `shade/plugin-sdk/test/tools/texts.test.ts`: "says what is missing or left over" |
 | Clients that read only the message losing it (point 19.1) | The English sentence stays beside the key | `apps/api/test/http/errors.test.ts`: "sends an error's key and values beside its message (decision 0029)" |
@@ -661,3 +665,7 @@ What changed against the old records:
   to [0049](0049-what-belongs-in-core.md)'s four kinds (Dimitri).
 - 16 November 2026: core events (`kernel/events.ts`, `onCoreEvent`) are gone: parts hear what happened through the event bus
   (point 20.5; [0051](0051-one-event-bus.md), P2b part 2).
+- 17 November 2026: point 18 amended (batch K0): until 0.1.0 stored names are renamed in place in a plain generated
+  migration, with no alias and no test on data; `plugins.uploads`, `api_tokens.user_id`, the data tasks' stored names
+  and the role audit meta renamed; the migration histories squashed ([0002](0002-an-instance-anywhere-docker-runs.md)
+  point 6).

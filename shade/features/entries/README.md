@@ -38,12 +38,11 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
 - **Asked by other parts:** `entryBriefs(db, slug, ids?)` (`server/briefs.ts`: id, title and published version, so forms read their forms without the table); `recentEntries(ctx, limit)` (`server/recent.ts`: the entries changed last across the collections the actor may read, never one in the trash, their title only; the dashboard's "Edited lately").
   `writtenByAi(collection, versionId)` (`server/ai-versions.ts`): the condition "an AI account wrote this version", from
   `entry_ai_versions` (`ai-versions.sql.ts`), which `writeEntry` fills when the author's role is `ai` and the versions
-  purge (`kept-data.ts`) empties of versions that are gone; the AI changes list and revert ask it (migration 0048).
+  purge (`kept-data.ts`) empties of versions that are gone; the AI changes list and revert ask it.
 - **Tables:** generated per collection in `collections.generated.sql.ts` (`pnpm db:collections`). They are the
   main table (working copy), `<slug>_versions`, child, join and `_locales` tables. A main table with drafts holds
   `<slug>_published_version` (`publishedVersionCheck`, `collection-columns.sql.ts`): a published entry always has its
-  published version, so that version can't be deleted from under it either (migration 0045; test
-  `shade/test/migrations/published-version-migration.test.ts`). A collection's `indexes` may take `where`: a partial
+  published version, so that version can't be deleted from under it either (`shade/test/features/entries/server/collection-columns.test.ts`). A collection's `indexes` may take `where`: a partial
   index over the rows whose top-level scalar fields hold those values
   (`shade/test/features/entries/server/generate/plan.test.ts`). See
   [Collections](https://docs.shadehq.dev/developers/collections).
@@ -249,7 +248,7 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
   (`textsOf`, `outdatedAfter`, `trackOutdated`, called by `saveLanguage` and `saveData` in the save's transaction;
   `outdatedIn` for `meta.outdated`, `outdatedLanguages` for a list's `meta.outdatedLanguages`; `markTranslationDone`;
   `forgetOutdated` when an entry is deleted forever) and its table `translation-state.sql.ts`
-  (`entry_outdated_translations`, migration 0058). API: `POST /api/collections/:slug/:id/translations/done`.
+  (`entry_outdated_translations`). API: `POST /api/collections/:slug/:id/translations/done`.
   Admin: the entry editor's warning and `markDone`, `FieldRenderer.vue` (Out of date, the new default-language text
   through `plainText` in `shared/translation.ts`, Mark as done) and the list's language badges.
 
@@ -375,7 +374,7 @@ point 14).
 
 ### Code
 
-- **Table:** `server/trash.sql.ts`, `entry_trash (collection, entry_id, title, deleted_at, deleted_by)` (migration 0051):
+- **Table:** `server/trash.sql.ts`, `entry_trash (collection, entry_id, title, deleted_at, deleted_by)`:
   an entry is in the trash while it has a row here; its own rows stay in its collection's tables.
 - **Reads:** `entry-rows.ts`: `notTrashed(model)` (and `notInTrash(collection, id)`, the plugin SDK's) is in every read
   of a collection but the trash's own (lists, gets, versions, `entryBriefs`, `readPublished` for collections without
@@ -436,7 +435,7 @@ its tests (decision 0005 point 15).
   per job, each through `createEntry` or `saveEntry` as the member who started it; a claim, `claimed_at`, rather than a
   lock), `getEntryImport` and `entryImportProblemsCsv` (the member's own, or an admin's). `resolveReferences` looks up
   relations by slug and files by name; `matchRows` finds the entry by `id` or slug.
-- **Table:** `server/imports.sql.ts`, `entry_imports` (migration 0058); the retention kind `entry-imports` (30 days
+- **Table:** `server/imports.sql.ts`, `entry_imports`; the retention kind `entry-imports` (30 days
   after it ended, at least 1) in `server/kept-data.ts`.
 - **Admin API** (`apps/api/src/http/controllers/entry-imports.ts`, under `/api/collections/:slug/imports`, a session
   only, its own body limit): `POST /check`, `POST` (multipart `file`, `locale`, `skipErrors`), `GET /:id`,

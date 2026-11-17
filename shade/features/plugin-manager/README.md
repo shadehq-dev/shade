@@ -478,8 +478,7 @@ developer docs.
   `uploads.sql.ts` until naming pull request 5):
   - `untrusted_plugins`: the manifest and code;
   - its kv is every plugin's table, `plugin_kv` (`features/kv`), deleted when it is removed with the rest core keeps
-    for it (`pluginOwnedData()`, as `uninstallPlugin` does: planned notifications, queued jobs…); it was
-    `uploaded_plugin_data` until migration `0010_kv_uploaded_plugin_data_into_plugin_kv` moved it;
+    for it (`pluginOwnedData()`, as `uninstallPlugin` does: planned notifications, queued jobs…);
   - `untrusted_plugin_settings`: the admin's switch, one row, off by default.
 
   Created by `0000_baseline`, renamed by `0016_plugin_manager_untrusted_tables_renamed`.
@@ -495,7 +494,7 @@ developer docs.
   `apps/api/src/config.ts`, passed to services as `ctx.trustedPluginKeys`), `generatePluginKeys`, `signPluginFile` (both kinds
   of package). `checkSandboxPackage` and `installSandboxPackage` check the file as uploaded (before defaults are
   filled in) and let a trusted signature through while untrusted plugins are off; `untrusted_plugins.signed_by`
-  (migration `0036`) keeps the key,
+  keeps the key,
   and the consent's `losesSignature` warns about an update without it. Console: `apps/api/src/console/plugin-keys.ts`
   and `sign-plugin.ts`.
 - **Service**: `shade/features/plugin-manager/server/untrusted.ts`:
@@ -533,7 +532,7 @@ developer docs.
     `/proc` (Linux; elsewhere it returns null and nothing is checked). `overLimit` stops a plugin whose CPU averaged
     over a minute is above `SANDBOX_CPU_PERCENT` of one core, or whose resident memory is above twice the heap cap.
     `onLimit` then calls `stopUntrustedPlugin` (`untrusted.ts`), which switches it off for every process, keeps
-    `untrusted_plugins.stopped_reason` (migration `0035`) and audits `plugins.limit`. Switching it on clears the
+    `untrusted_plugins.stopped_reason` and audits `plugins.limit`. Switching it on clears the
     reason; the Plugins screen shows it (`plugins.untrusted.stopped`).
   - `workers.ts`: the gate worker (the plugin's `SHADE` binding and `globalOutbound`, adding the plugin's token) and
     the `shade` module (`connect(env)`: `kv`, `settings`, `content`, `email`).

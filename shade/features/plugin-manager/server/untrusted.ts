@@ -307,7 +307,7 @@ async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<Pl
   return signature
 }
 
-/** Allows or refuses untrusted plugins (decision 0007: off by default). Permission: `plugins.manage`. Audit `plugins.uploads`. */
+/** Allows or refuses untrusted plugins (decision 0007: off by default). Permission: `plugins.manage`. Audit `plugins.untrusted`. */
 export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: z.input<typeof UntrustedPluginSettings>): Promise<UntrustedPluginSettings> {
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUntrusted } = parseInput(UntrustedPluginSettings, input)
@@ -316,7 +316,7 @@ export async function updateUntrustedPluginSettings(ctx: ServiceContext, input: 
     await advisoryLock(tx, 'plugins')
     await tx.insert(untrustedPluginSettings).values({ id: 1, allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: untrustedPluginSettings.id, set: { allowed: allowUntrusted, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
+    await recordAudit(tx, ctx, { action: 'plugins.untrusted', targetType: 'plugin', summary: allowUntrusted ? 'Allowed untrusted plugins' : 'Stopped allowing untrusted plugins' })
   })
   return { allowUntrusted }
 }

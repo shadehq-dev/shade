@@ -37,7 +37,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     the Errors screen says).
   - `server/alerts.ts` — the rules (`failed-sign-ins`, `rate-limited`, `new-token`, `plugins`, `admins` — users
     created as admins, role and custom role changes, admins made active again, `roles.create` and `roles.update` —,
-    `user-roles` — `users.roles` entries that gave a role whose members give roles (`meta.canGive`, a key the audit meta keeps, decision
+    `user-roles` — `users.roles` entries that gave a role whose members give roles (`meta.givesRoles`, decision
     0011) —,
     `permission-refusals`, `plugin-refusals` — one plugin acting as itself refused `PLUGIN_REFUSAL_SURGE` (10) times
     in the hour, named, about no account (decision 0008) —, `new-error` — what browsers reported (site errors, and
@@ -49,8 +49,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     (`security_alert_checks`, one row) in the same commit, emails only after it), `alertsSchedule(db)` (`errors.alerts`, every minute, checking on the API's
     pool rather than the job runner's transaction), `getAlertRules` (`errors.read`), `updateAlertRules`
     (`errors.manage`, audited `settings.update` on the target `alerts`; the switches in `security_alert_rules`, one row per rule
-    switched, `server/alert-settings.sql.ts`, migration 0062, saved under the `alert-rules` lock; both tables were
-    `provider_settings` rows until migration 0063; a rule switched off is emailed to every
+    switched, `server/alert-settings.sql.ts`, saved under the `alert-rules` lock; a rule switched off is emailed to every
     active admin) and `listAlerts`. A new alert is audited (`errors.alert`) and emailed to every active admin through
     `sendEmail` and `languageGroups`; within `ALERT_THROTTLE_MS` (an hour) a rule's findings, and the accounts they
     are about, are added to its open alert instead.
@@ -164,7 +163,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   callers, a plugin acting as itself, a part nobody has and malformed input refused; the overflow group past the
   hourly limit, counting browser groups only; a report with the same name and message as a plugin's server-side
   group (`forms.onSubmission`) in a group of its own, the server's sample and resolution untouched; every part in
-  its own groups. Migration 0005 run on rows as they were: the site's groups marked `browser`, the rest `server`.
+  its own groups.
 - `apps/api/test/http/controllers/errors.plugin-parts.test.ts` (Postgres) — `POST /api/errors/plugin-parts`: 204 for a
   part of an installed plugin; 401, 403, 404 and 422 for the rest; 16 KB; 30 per account in ten minutes, another
   account with its own; another site's page refused by the origin check.

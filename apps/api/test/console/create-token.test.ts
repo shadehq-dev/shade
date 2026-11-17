@@ -56,7 +56,7 @@ describe('the create-token command', () => {
     expect(await run(['--email', 'ADMIN@example.org', '--kind', 'build', '--name', 'Frontend', '--stdout'])).toBe(0)
     expect(out).toHaveLength(1)
     const [token] = await test.db.select().from(apiTokens).where(eq(apiTokens.tokenHash, hashToken(out[0]!)))
-    expect(token).toMatchObject({ userId: admin.id, kind: 'build', name: 'Frontend' })
+    expect(token).toMatchObject({ teamMemberId: admin.id, kind: 'build', name: 'Frontend' })
     const [audit] = await test.db.select().from(auditLog).where(eq(auditLog.action, 'tokens.manage'))
     expect(audit).toMatchObject({ via: 'cli', summary: 'Created build token Frontend for admin@example.org' })
   })
@@ -85,7 +85,7 @@ describe('the create-token command', () => {
     const admin = await member('admin', 'admin@example.org')
     expect(await run(['--email', 'admin@example.org', '--kind', 'automation', '--name', 'Seed', '--expires', '2099-01-01', '--action', 'plugins.manage', '--stdout'])).toBe(0)
     const [token] = await test.db.select().from(apiTokens).where(eq(apiTokens.kind, 'automation'))
-    expect(token).toMatchObject({ userId: admin.id, actions: ['plugins.manage'] })
+    expect(token).toMatchObject({ teamMemberId: admin.id, actions: ['plugins.manage'] })
     // Never one that stays with people, whoever asks.
     expect(await run(['--email', 'admin@example.org', '--kind', 'automation', '--name', 'Bad', '--expires', '2099-01-01', '--action', 'tokens.manage', '--stdout'])).toBe(1)
 

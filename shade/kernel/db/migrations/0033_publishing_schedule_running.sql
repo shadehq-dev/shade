@@ -1,2 +1,0 @@
--- Scheduled publications get a running claim (the state machines audit, S2): a run moves a due schedule from pending to running and stamps claimed_at before it publishes, so two runs, or one after a lost lease, publish once; a run that crashed leaves it running and it is due again after ten minutes. The status is text, so only the stamp is new.
-ALTER TABLE "scheduled_publications" ADD COLUMN "claimed_at" timestamp with time zone;

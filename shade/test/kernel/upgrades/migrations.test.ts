@@ -65,9 +65,9 @@ describe.skipIf(!TEST_DATABASE_URL)('pendingMigrations', () => {
     writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal))
     expect((await pendingMigrations(test.db, { core: folder })).core).toEqual(['9999_not_applied_yet'])
     // An older image on a newer database: the database holds more than the image carries.
-    journal.entries.splice(0, 2)
     journal.entries.pop()
     writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal))
+    await test.db.$client.unsafe(`insert into drizzle.__drizzle_migrations (hash, created_at) values ('newer', ${last.when + 1000})`)
     expect((await pendingMigrations(test.db, { core: folder })).core).toEqual([])
   })
 

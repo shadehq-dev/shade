@@ -190,7 +190,7 @@ async function writeChange(tx: DbOrTx, ctx: ServiceContext, change: {
         role: role.stored,
         scope,
         // A role whose members give roles themselves is a security alert when given (decision 0019).
-        canGive: role.gives.length > 0,
+        givesRoles: role.gives.length > 0,
         by: change.by
       }
     })
@@ -365,7 +365,7 @@ export async function takeUserRole(ctx: ServiceContext, userId: string, membersh
       targetType: 'user',
       targetId: row.userId,
       summary: `Took the user role ${row.role}${row.scope ? ` in ${role?.scope?.name ?? 'scope'} ${row.scope}` : ''}`,
-      meta: { change: 'take', role: row.role, scope: row.scope, canGive: (role?.gives.length ?? 0) > 0, by: { teamMember: ctx.actor!.id } }
+      meta: { change: 'take', role: row.role, scope: row.scope, givesRoles: (role?.gives.length ?? 0) > 0, by: { teamMember: ctx.actor!.id } }
     })
   })
   return listUserMemberships(ctx, userId)

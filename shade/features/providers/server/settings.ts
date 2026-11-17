@@ -74,8 +74,8 @@ export async function writeProviderSettings(
 
 /**
  * Core's own state kept beside the providers' settings (review foundation 12): today only the plugin manager's mark of
- * the last secrets rotation (the alert rules, the retention periods and the backups' settings moved to their parts'
- * own tables in migration 0063). Read through `schema`; a row that is missing or no longer fits reads as
+ * the last secrets rotation (the alert rules, the retention periods and the backups' settings are in their parts'
+ * own tables). Read through `schema`; a row that is missing or no longer fits reads as
  * `fallback`, so no part reads its row with casts of its own.
  */
 export async function readCoreSettings<T>(db: DbOrTx, name: string, schema: z.ZodType<T>, fallback: T): Promise<T> {

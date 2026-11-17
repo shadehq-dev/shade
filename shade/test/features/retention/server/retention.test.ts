@@ -123,7 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
 
   it('deletes API tokens 90 days after they expired, never tokens without an expiry', async () => {
     const [user] = await test.db.insert(tables.teamMembers).values({ email: 'build@example.org', name: 'Build', role: 'editor' }).returning()
-    const token = (name: string, expiresAt: Date | null) => ({ userId: user!.id, name, tokenHash: name, prefix: name, kind: 'read' as const, expiresAt })
+    const token = (name: string, expiresAt: Date | null) => ({ teamMemberId: user!.id, name, tokenHash: name, prefix: name, kind: 'read' as const, expiresAt })
     await test.db.insert(tables.apiTokens).values([token('long-gone', daysAgo(91)), token('just-expired', daysAgo(10)), token('forever', null)])
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-tokens': 1 })
     expect((await test.db.select().from(tables.apiTokens)).map(row => row.name).sort()).toEqual(['forever', 'just-expired'])
@@ -132,7 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
   it('deletes a token\'s calls 30 days after they were made, at least 7, following the admin\'s period (KA9)', async () => {
     expect((await getRetention(ctx())).kinds.find(kind => kind.key === 'token-requests')).toMatchObject({ days: 30, defaultDays: 30, minDays: 7, fixed: false })
     const [user] = await test.db.insert(tables.teamMembers).values({ email: 'calls@example.org', name: 'Calls', role: 'editor' }).returning()
-    const [token] = await test.db.insert(tables.apiTokens).values({ userId: user!.id, name: 'calls', tokenHash: 'calls', prefix: 'calls', kind: 'read' }).returning()
+    const [token] = await test.db.insert(tables.apiTokens).values({ teamMemberId: user!.id, name: 'calls', tokenHash: 'calls', prefix: 'calls', kind: 'read' }).returning()
     const call = (at: Date) => ({ tokenId: token!.id, at, method: 'GET', route: '/api/v1/content/collections', status: 200, durationMs: 5, clientKey: null })
     await test.db.insert(tables.apiTokenRequests).values([call(daysAgo(31)), call(daysAgo(20)), call(daysAgo(1))])
     expect(await previewPurge(ctx(), NOW)).toMatchObject({ 'token-requests': 1 })

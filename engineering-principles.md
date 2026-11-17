@@ -18,6 +18,8 @@ These rules apply to every change in this repo. They sit on top of the project's
 
 **Small batches.** One concern per change. Don't refactor unrelated code in the same change; mention it in the summary instead.
 
+**No live data before 0.1.0.** Until 0.1.0 is released there are no instances to protect, so a schema change is a plain generated migration, an old name is renamed in place (no alias, no kept stored name, no conversion of rows, no test on data), and the migration history is squashed again just before 0.1.0. From 0.1.0 on, the full rules apply.
+
 ## Structure
 
 **DRY (Don't Repeat Yourself), with the Rule of Three.** Don't duplicate knowledge that already exists in the repo. But don't extract a shared abstraction until the same thing appears a third time; two similar pieces of code are cheaper than the wrong abstraction.

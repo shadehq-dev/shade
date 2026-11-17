@@ -5,7 +5,6 @@ import { teamMembers } from '../../../kernel/identity/identity.sql.ts'
 
 /**
  * The periods admins set under Retention (decision 0018), in whole days by kind; a kind without a row uses its default.
- * Was the `retention` row of `provider_settings` until migration 0063.
  */
 export const retentionPeriods = pgTable('retention_periods', {
   kind: text('kind').primaryKey(),

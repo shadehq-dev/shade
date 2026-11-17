@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { dataTaskRecords, pluginPackagesForStart, type ErrorReport, type LoadedPluginPackage } from '@shadestack/core/services'
+import { dataMigrationRecords, pluginPackagesForStart, type ErrorReport, type LoadedPluginPackage } from '@shadestack/core/services'
 import { contractProblems, pluginHasMigrated } from '@shadestack/core/upgrades'
 import { loadDevPlugins, trustOf, withDevPlugins, withRequirementsMet, type PluginTrust, type ShadePlugin } from '@shadestack/core/plugins'
 import type { PluginPackageLeftOut } from '@shadestack/core/schema'
@@ -36,7 +36,7 @@ export const NO_PLUGINS_AT_START: PluginsAtStart = { loadedPackages: {}, install
 export async function unmetContracts<P extends Pick<ShadePlugin, 'name' | 'version' | 'contractAfter'>>(db: Database, plugins: readonly P[]): Promise<{ plugin: P, problem: string }[]> {
   const marked = plugins.filter(plugin => plugin.contractAfter && Object.keys(plugin.contractAfter).length)
   if (!marked.length) return []
-  const records = await dataTaskRecords(db)
+  const records = await dataMigrationRecords(db)
   const unmet: { plugin: P, problem: string }[] = []
   for (const plugin of marked) {
     const [problem] = contractProblems(plugin.name, plugin.contractAfter, records, !(await pluginHasMigrated(db, plugin.name)))

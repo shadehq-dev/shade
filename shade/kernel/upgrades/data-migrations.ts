@@ -4,8 +4,8 @@ import { createRegistry } from '../registry.ts'
 /*
  * Data migrations, the copy step of expand and contract (decision 0002 point 6.1; decision 0049 point 9.2): their
  * types, registry and version rule, in the kernel, named as data migrations (batch B2). The runner stays on the queue
- * (`features/data-tasks`); it and the stored names keep "data task" (the folder and feature `data-tasks`, the table
- * `data_tasks`, the queue `data-tasks.run`, audit actions, the ids).
+ * (`features/data-migrations`); it and the stored names keep "data migration" (the folder and feature `data-migrations`, the table
+ * `data_migrations`, the queue `data-migrations.run`, audit actions, the ids).
  *
  * - A task is registered in code: core's with `registerDataMigration` (id `core:<name>`), a trusted plugin's through its
  *   manifest part `dataMigrations` (id `<plugin>:<name>`). Each has a whole-number `version` and a `run` that does

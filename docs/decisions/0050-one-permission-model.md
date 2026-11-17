@@ -115,9 +115,13 @@ had to pick which lists its actions go on, and the four new official plugins of 
    - **The website plugin's editor roles** (0022) stay: designer and builder are its actions
      (`website.pages.design`, `website.pages.build`); node locks are data inside the tree, not permissions.
    - Origin checks, rate limits and the session/token split stay request protection, not permissions.
-10. **Stored names.** `custom_roles.actions`, `field_rules` and `entry_limits` merge into one `grants` column (a
-    hand-written migration, tested on data); `api_tokens.kind`, `grants` and `actions` keep their names, with
-    `actions` holding the token's own set; built-in roles stay code. Audit action names do not change.
+10. **Stored names.** `custom_roles.actions`, `field_rules` and `entry_limits` merge into one `grants` column;
+    `api_tokens.kind`, `grants` and `actions` keep their names, with `actions` holding the token's own set; built-in
+    roles stay code. Audit action names do not change. Until 0.1.0 these are plain generated migrations, with no
+    conversion of rows and no test on data ([0002](0002-an-instance-anywhere-docker-runs.md) point 6, amended
+    17 November 2026); an audit entry's meta takes the current words (`gives` for the roles a plugin role gives, was
+    `manages`; `givesRoles` on a user role given, was `canGive`), and the Roles screen's `actions`, `fieldRules` and
+    `entryLimits` stay its words until part 4.
 
 ## Rejected alternatives
 - **A policy engine** (OPA, Cedar, Casbin): a dependency and a policy language between a developer and the rules,
@@ -134,7 +138,7 @@ had to pick which lists its actions go on, and the four new official plugins of 
 | Threat | Defence | Proven by |
 | --- | --- | --- |
 | An action registered without a ceiling class reaches plugins, tokens or AI | The type refuses a core action without classes; registration refuses a plugin's | `shade/test/kernel/permissions.test.ts`: "decides the classes of every registered action: core's, collections' and plugins'", "refuses an action without decided classes, or with unknown ones (decision 0050 point 4)" |
-| The migration widens a custom role | Rows are converted one to one; the access sweep runs before and after | `shade/test/migrations/role-grants-migration.test.ts`: "turns each role's actions, rules, limits and manages into grants, as the role service builds them", "gives every member the same permissions as before"; the access sweep (`apps/api/test/sweep`) before and after |
+| A custom role widened by the change to grants | Before 0.1.0 there are no stored roles to convert (0002 point 6); the role service builds grants from what an admin chooses, and the access sweep runs on every change | `shade/test/features/team/server/roles.test.ts`; the access sweep (`apps/api/test/sweep`) |
 | A token outlives its member's demotion | Token grants are intersected with the member's at every request | (to be built) a test: demote the member, the token loses the action |
 | A plugin role grants a core action | Plugin roles may only hold the plugin's own actions | `teamRoleProblems` today; (to be built) the same rule on the unified roles |
 | `manages` lets a member hand out a role above their own | `team.roles.give` only names roles of the same plugin and never `admin`; only a plugin role holds it, in person | `shade/test/kernel/plugins/loader.test.ts`: "rejects a team role naming a core action, another plugin's action or another plugin's role (plugin roles)"; `shade/test/kernel/permissions.test.ts`: "gives the roles of a plugin role's team.roles.give to its holder in person, never to a token of theirs or the AI"; `shade/test/features/team/server/team.plugin-roles.test.ts` |
@@ -166,3 +170,6 @@ had to pick which lists its actions go on, and the four new official plugins of 
   `0071_team_role_grants`), `team.roles.give` (classes `in-person` and `never-ai`) replaces `manages`, and
   `users.roles.give` replaces `canGive`; both earlier names are read until 0.1.0 (Dimitri, 16 November 2026). The
   Roles screen still edits actions, field rules and entry limits until part 4.
+- 17 November 2026: point 10 amended (batch K0): until 0.1.0, part 3 and C12 use plain generated migrations, no
+  conversion tested on data; the audit meta's `manages` and `canGive` became `gives` and `givesRoles`, and the
+  conversion's test went with the squashed history ([0002](0002-an-instance-anywhere-docker-runs.md) point 6).

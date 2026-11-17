@@ -12,7 +12,7 @@ import calendars from '../features/calendars/feature.ts'
 import consent from '../features/consent/feature.ts'
 import dashboard from '../features/dashboard/feature.ts'
 import data from '../features/data/feature.ts'
-import dataTasks from '../features/data-tasks/feature.ts'
+import dataMigrations from '../features/data-migrations/feature.ts'
 import email from '../features/email/feature.ts'
 import entries from '../features/entries/feature.ts'
 import errors from '../features/errors/feature.ts'
@@ -55,7 +55,7 @@ registerFeatures({
   consent,
   dashboard,
   data,
-  'data-tasks': dataTasks,
+  'data-migrations': dataMigrations,
   email,
   entries,
   errors,

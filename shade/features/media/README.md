@@ -38,7 +38,7 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     in `apps/api/src/bootstrap/files.ts`, used by `runtime.ts`; config in
     `apps/api/src/config.ts`.
   - `server/media.sql.ts`: tables `media` (file name, storage key, mime, size, width, height, alt, focal,
-    variants as jsonb, created by/at, `deleted_at`/`deleted_by` while in the trash, migration 0051) and `media_locales` (alt text per language, deleted with the item).
+    variants as jsonb, created by/at, `deleted_at`/`deleted_by` while in the trash) and `media_locales` (alt text per language, deleted with the item).
   - `admin/`: `pages/media.vue`, `components/MediaDetailSlideover.vue`, `MediaFocalPointPicker.vue`,
     `MediaPicker.vue`, `MediaThumb.vue` (the preview per kind in the grid, list, picker and details: image on a
     checkerboard, a video's frame or player, a font's sample, an icon), `composables/useMedia.ts` (cache, per-file upload, `thumbnailUrl`),

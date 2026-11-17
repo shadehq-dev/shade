@@ -388,9 +388,9 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 ## Consequences
 - Clients get plugins, installed per instance and updated on their own; the image stays one for every client.
 - Words: "trusted" and "untrusted" replace "signed" and "unsigned", "native" and "sandboxed", "installed" and "uploaded"
-  (and "full access") in the docs, the admin and the code; "sandbox package" and "server package" name the files. What
-  is stored keeps its old name where [0004](0004-the-code-and-the-api.md) point 18 lists it (the package `format`, the
-  audit action `plugins.uploads`, the admin API's `/api/plugins/uploads`). Test names keep their old words until the
+  (and "full access") in the docs, the admin and the code; "sandbox package" and "server package" name the files. The
+  package `format` keeps its values (a version number), and the admin API keeps `/api/plugins/uploads` until batch K2;
+  the audit action is `plugins.untrusted` ([0004](0004-the-code-and-the-api.md) point 18). Test names keep their old words until the
   code they test changes.
 - The advisory list the approval's vulnerability check reads (`advisories.ts`) is brought up to date by hand before
   each release until a release step does it.
@@ -433,3 +433,4 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
   open (point 7; [0049](0049-what-belongs-in-core.md) point 7, batch B4a; Dimitri).
 - 16 November 2026: sandbox packages of format version 2 hear catalog events in `on`, in their ids view, with the
   `subscribe` capability opened to untrusted plugins ([0051](0051-one-event-bus.md), P2b part 4).
+- 17 November 2026: the audit action `plugins.uploads` is `plugins.untrusted` (batch K0; [0004](0004-the-code-and-the-api.md) point 18).

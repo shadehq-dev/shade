@@ -18,7 +18,7 @@ import { getBackupStatus } from './status.ts'
  * by the worker at every run. The target, its keys and `SHADE_BACKUP_KEY` stay in the environment: they are secrets.
  */
 
-/** The audit target of a change to the settings (`backup_settings`; `provider` before migration 0063). */
+/** The audit target of a change to the settings (`backup_settings`). */
 const SETTINGS_TARGET = 'backups'
 /** The runs the admin lists. */
 const RUNS_SHOWN = 20

@@ -90,7 +90,8 @@ export const authPasskeys = pgTable('auth_passkeys', {
 
 export const apiTokens = pgTable('api_tokens', {
   id: id(),
-  userId: uuid('user_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
+  /** The team member the token belongs to. */
+  teamMemberId: uuid('team_member_id').notNull().references(() => teamMembers.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   /** SHA-256 of the raw token. */
   tokenHash: text('token_hash').notNull().unique(),
@@ -105,7 +106,7 @@ export const apiTokens = pgTable('api_tokens', {
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   createdAt: createdAt()
 }, t => [
-  index('api_tokens_user_id_idx').on(t.userId)
+  index('api_tokens_team_member_id_idx').on(t.teamMemberId)
 ])
 
 /**

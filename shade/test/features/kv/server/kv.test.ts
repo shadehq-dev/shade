@@ -1,6 +1,5 @@
 // Every feature's manifest part, and with them kv's capability and privacy entry (decisions 0008, 0018).
 import '../../../../exports/manifest-parts.ts'
-import { readFileSync } from 'node:fs'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
@@ -384,36 +383,5 @@ describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
     expect(backup.rows).toBe(2)
     const [saved] = await test.db.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, backup.id))
     expect((saved!.data as { tables: Record<string, { key: string }[]> }).tables.plugin_kv!.map(row => row.key).sort()).toEqual(['kept', 'late'])
-  })
-
-  it('moves untrusted plugins\' kv into plugin_kv with its plugin and key (migration 0010)', async () => {
-    await untrusted('alpha')
-    await untrusted('beta')
-    // The table as it was before the migration, with rows as the sandbox wrote them (its key pointed
-    // at `uploaded_plugins`, `untrusted_plugins` since migration 0016).
-    await test.db.execute(sql.raw(`CREATE TABLE "uploaded_plugin_data" (
-      "plugin" text NOT NULL REFERENCES "untrusted_plugins"("name") ON DELETE cascade,
-      "key" text NOT NULL,
-      "value" jsonb NOT NULL,
-      "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-      CONSTRAINT "uploaded_plugin_data_plugin_key_pk" PRIMARY KEY("plugin","key"))`))
-    await test.db.execute(sql`insert into uploaded_plugin_data (plugin, key, value, updated_at) values
-      ('alpha', 'count', '2', '2026-10-01T10:00:00Z'),
-      ('alpha', 'admin:settings', '{"greeting":"Hallo"}', '2026-10-02T10:00:00Z'),
-      ('beta', 'count', '"seven"', '2026-10-03T10:00:00Z')`)
-    const migration = readFileSync(new URL('../../../../kernel/db/migrations/0010_kv_uploaded_plugin_data_into_plugin_kv.sql', import.meta.url), 'utf8')
-    for (const statement of migration.split('--> statement-breakpoint')) await test.db.execute(sql.raw(statement))
-
-    const rows = await test.db.select().from(tables.pluginKvData).orderBy(tables.pluginKvData.plugin, tables.pluginKvData.key)
-    expect(rows.map(row => ({ ...row, updatedAt: row.updatedAt.toISOString() }))).toEqual([
-      { plugin: 'alpha', key: 'admin:settings', userId: null, value: { greeting: 'Hallo' }, counter: null, expiresAt: null, updatedAt: '2026-10-02T10:00:00.000Z' },
-      { plugin: 'alpha', key: 'count', userId: null, value: 2, counter: null, expiresAt: null, updatedAt: '2026-10-01T10:00:00.000Z' },
-      { plugin: 'beta', key: 'count', userId: null, value: 'seven', counter: null, expiresAt: null, updatedAt: '2026-10-03T10:00:00.000Z' }
-    ])
-    const [gone] = await test.db.execute<{ table: string | null }>(sql`select to_regclass('uploaded_plugin_data')::text as table`)
-    expect(gone?.table).toBeNull()
-    // Each plugin reads its own as before, through the bridge.
-    expect(await sandboxCall(bridge(), 'alpha', 'kv.get', { key: 'count' })).toBe(2)
-    expect(await sandboxCall(bridge(), 'beta', 'kv.get', { key: 'count' })).toBe('seven')
   })
 })
