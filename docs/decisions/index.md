@@ -82,6 +82,7 @@ with "(to be built)" or "(when a client asks)".
 | [0009](0009-the-sdk-contract-and-where-plugins-appear.md) | The plugin SDK: its contract, what it offers, where plugins appear, and the dashboard | Built |
 | [0010](0010-services-shade-gives-plugins.md) | Capabilities SHADE gives plugins | Built, except the forms plugin, live updates for the team and untrusted listeners |
 | [0051](0051-one-event-bus.md) | One event bus: events written in the transaction, two kinds of delivery, everything else an adapter | Accepted (15 November 2026); built (P2b, 16 November 2026); forms and payments adapters with their plugins |
+| [0053](0053-plugins-stay-apart-and-connect.md) | Official plugins stay apart and connect through four ways, with one contact core keeps | Proposed (17 November 2026) |
 
 ### Frontends and the website editor
 
@@ -114,6 +115,8 @@ Decided, and waiting for what each names:
   ([0011](0011-visitors-routes-and-groups.md) points 6 and 11) and the islands' sockets
   ([0011](0011-visitors-routes-and-groups.md) point 21.6).
 - **After the first publish**: the frontend kit in its own repository ([0020](0020-releases-licence-and-names.md) point 5).
+- **Proposed, nothing built**: how official plugins connect, and one contact per person
+  ([0053](0053-plugins-stay-apart-and-connect.md)).
 - **With its first user**: the forms plugin ([0010](0010-services-shade-gives-plugins.md) point 9).
 - **When a client asks**: importing an export and importing from WordPress ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) points 11.7 to
   11.11), one client on several instances ([0002](0002-an-instance-anywhere-docker-runs.md) point 18), read replicas
