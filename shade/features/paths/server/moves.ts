@@ -1,4 +1,4 @@
-import { like, sql } from 'drizzle-orm'
+import { inArray, like, or, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { inTransaction, systemContext, withDb, type ServiceContext } from '../../../kernel/context.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -6,7 +6,7 @@ import { advisoryLock } from '../../../kernel/db/locks.ts'
 import { defineEvent, emitEvent, extendExternalView, subscribe } from '../../events/server/index.ts'
 import { readSiteSettings } from '../../settings/server/index.ts'
 import { rebuildReason, resolveModel } from '../../entries/server/index.ts'
-import { entryPaths, hasAddresses, languagesOf, publicAddresses } from './addresses.ts'
+import { entryPaths, hasAddresses, languagesOf, movedAddresses, publicAddresses, type PublishedAddress } from './addresses.ts'
 import { publicPaths } from './paths.sql.ts'
 
 /*
@@ -14,7 +14,8 @@ import { publicPaths } from './paths.sql.ts'
  * language (`public_paths`). After a publish it compares that with where they are now and tells the plugins
  * (`paths.addresses.moved`): the website plugin's redirects send an old path to the new one, and drop the redirect of a
  * path that is an address again. Entries that went offline keep their last path, so republishing them under a new
- * slug is a move too.
+ * slug is a move too. After a publish only what it may have moved is read, where the sources can say (`moved`, read and
+ * publish speed RP3); otherwise, and for a follow that names no entry, every address.
  */
 
 /** The moves one `paths.addresses.moved` carries: a template's slug may move thousands, and an event is at most 64 KB. */
@@ -59,15 +60,23 @@ export interface AddressMove {
  * `paths.addresses.moved` with what changed, in the same transaction (`MOVES_PER_EVENT` moves an event). Reads as the system (every public address).
  * One at a time (an advisory lock), reading the addresses inside it: two publishes finishing together (two editors, a
  * release's items) tell each move once, and the second finds what the first stored.
+ * `published`: the entry whose publish this follows. Then only the addresses it may have moved are read and compared
+ * (`movedAddresses`), and only their rows and the rows at their paths are read from `public_paths`; every address is
+ * read when a source can't say, or when another entry's row holds one of those paths in that language (who keeps a path
+ * two entries claim is the full read's to decide).
  */
-export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMove[]> {
+export async function followPublicPaths(ctx: ServiceContext, published?: { collection: string, id: string }): Promise<AddressMove[]> {
   const moves: AddressMove[] = []
   await inTransaction(ctx, async ({ db: tx }) => {
     await advisoryLock(tx, 'paths.moves')
     // The caller's context with the system as actor, on this transaction; the rest is read through, only when used.
     const here = withDb(ctx, tx)
-    const addresses = await publicAddresses(systemContext(here, 'paths.moves', ctx.via), languagesOf(await readSiteSettings(tx)))
-    const stored = new Map((await tx.select().from(publicPaths)).map(row => [row.key, row.path]))
+    const system = systemContext(here, 'paths.moves', ctx.via)
+    const languages = languagesOf(await readSiteSettings(tx))
+    const some = published ? await movedAddresses(system, languages, published) : null
+    const partial = some ? await storedAt(tx, some) : null
+    const addresses = partial ? some! : await publicAddresses(system, languages)
+    const stored = partial ?? new Map((await tx.select().from(publicPaths)).map(row => [row.key, row.path]))
     for (const address of addresses) {
       const before = stored.get(`${address.id}:${address.locale}`)
       if (before === address.path) continue
@@ -84,6 +93,22 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMov
     }
   })
   return moves
+}
+
+/**
+ * The stored rows of `addresses` and the rows at their paths, by key; null when another entry's row holds one of those
+ * paths in that language (only a full read can say who keeps it).
+ */
+async function storedAt(tx: DbOrTx, addresses: readonly PublishedAddress[]): Promise<Map<string, string> | null> {
+  if (!addresses.length) return new Map()
+  const keys = new Set(addresses.map(address => `${address.id}:${address.locale}`))
+  const rows = await tx.select({ key: publicPaths.key, path: publicPaths.path }).from(publicPaths)
+    .where(or(inArray(publicPaths.key, [...keys]), inArray(publicPaths.path, [...new Set(addresses.map(address => address.path))])))
+  const claims = new Set(addresses.map(address => `${address.locale} ${address.path}`))
+  for (const row of rows) {
+    if (!keys.has(row.key) && claims.has(`${row.key.slice(row.key.lastIndexOf(':') + 1)} ${row.path}`)) return null
+  }
+  return new Map(rows.map(row => [row.key, row.path]))
 }
 
 // Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0013). Under the
@@ -105,7 +130,7 @@ subscribe('entries.entry.deleted', 'paths.moves', async (ctx, event) => {
 subscribe('entries.entry.published', 'paths.moves', async (ctx, event) => {
   const { collection, title } = event.data as { collection: string, title: string }
   if (!hasAddresses(collection)) return
-  await followPublicPaths(ctx)
+  await followPublicPaths(ctx, { collection, id: event.subject.id })
   const model = resolveModel(collection)
   if (model.config.publicApi) ctx.rebuild.request(rebuildReason(model, 'publish', title), event.causedBy?.kind === 'member' ? event.causedBy.id : null)
 })
