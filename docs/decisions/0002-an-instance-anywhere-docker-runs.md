@@ -230,7 +230,7 @@ is preparation. Several instances stay one client's; one instance never holds se
      never runs twice.
    - **Queued at start.** The worker, once the migrations are in and the plugins loaded, queues every task the database
      has not seen and every one whose registered version is higher than the stored one, which starts again from the
-     beginning (`queueDataTasks`; an upsert, so two workers starting at once queue it once). An older image beside a
+     beginning (`queueDataMigrations`; an upsert, so two workers starting at once queue it once). An older image beside a
      newer one leaves a higher stored version alone.
    - **A batch per job.** Each batch is a job of core's queue `data-migrations.run` (one at a time per worker), and runs in one
      transaction with the task's row locked: what it writes and the cursor it reached are kept together or not at all.
