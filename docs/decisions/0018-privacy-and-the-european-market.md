@@ -261,6 +261,14 @@ What changed against the old records:
      counted. Stored: views per site, day, from-page and to-page (`analytics_paths`), at most 2,000 pairs per site and
      day (the rest under `(other)`). Each view stands alone: pairs are never chained into a visitor's route, and never
      joined to the day's hash.
+   - **Devices, countries, languages and not-found pages** (batch AN5): per site and day, each counted alone
+     (`analytics_breakdowns`, never combined with each other or the day's hash): the device class (phone, tablet or
+     desktop, worked out in the browser; only the class is sent); the country, as its two-letter code only, looked up
+     on the instance in DB-IP's IP to Country Lite (CC BY 4.0, shipped with the plugin and updated with its releases,
+     credited in its NOTICE and on its screen; no outside service, no region or city, the address not kept); the
+     page's language with the visitor's preferred one (primary codes, from `Accept-Language`); and own-site views of
+     paths the site doesn't have, by path, as not-found pages instead of page views. Caps: 200 language pairs and
+     2,000 missing paths per site and day.
    - **Other sites:** admins register a site (a name and its address) and get a site key and a script tag
      (`<script defer src="https://<instance>/api/v1/user/analytics/script.js" data-site="<key>">`). A hit counts only
      when its `Origin` is the registered site's. The screen shows one site at a time.
@@ -466,4 +474,5 @@ What changed against the old records:
 - 17 November 2026: analytics goals counted from clicks on elements with `data-goal`, by the head part's beacon, and
   the *Counted button* and *Counted link* starters (point 7; batch AN2). Analytics campaigns: views per day and
   utm source, medium and campaign (point 7; batch AN3). Analytics page paths: views per day from one page of the
-  site to another, from each view's own referrer (point 7; batch AN4).
+  site to another, from each view's own referrer (point 7; batch AN4). Analytics devices, countries (DB-IP Lite,
+  looked up on the instance, the code only), languages and not-found pages (point 7; batch AN5; Dimitri).
