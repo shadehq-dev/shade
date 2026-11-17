@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
+import { OUTBOUND_LIMIT_DEFAULT } from '../../../kernel/outbound-errors.ts'
 
 /*
  * The capabilities declaration as data (decision 0008): its schemas, what a package carries once resolved, the
@@ -67,7 +68,9 @@ export const StreamPattern = z.string().max(260)
 export const NetworkParamsSchema = z.strictObject({
   hosts: z.array(HostPattern).max(50).optional(),
   fromSettings: z.array(SettingName).max(20).optional(),
-  streams: z.array(StreamPattern).min(1).max(20).optional()
+  streams: z.array(StreamPattern).min(1).max(20).optional(),
+  /** Calls a minute to each host; at most the default, which is also what none means (decision 0008 point 3). */
+  callsPerMinute: z.number().int().min(1).max(OUTBOUND_LIMIT_DEFAULT).optional()
 })
 
 /** `process` (decision 0010 point 16): each process with its mode and limits. */

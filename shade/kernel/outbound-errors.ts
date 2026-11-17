@@ -7,6 +7,8 @@
 export const OUTBOUND_TIMEOUT_MS = 10_000
 export const OUTBOUND_MAX_BYTES = 5 * 1024 * 1024
 export const OUTBOUND_MAX_REDIRECTS = 5
+/** The most calls a plugin makes to one host in a minute, unless it or an admin says fewer (`kernel/outbound-limit.ts`). */
+export const OUTBOUND_LIMIT_DEFAULT = 120
 
 /**
  * Why a call was refused: not an address (`address`), a scheme or port the policy doesn't allow, a host it doesn't
@@ -29,16 +31,18 @@ export class OutboundRefusal extends Error {
 /**
  * Why a call that was allowed did not give an answer: too slow, too large, a host not found, no connection, or not
  * made at all because the host's breaker is open after repeated failures (`open`, decision 0019 point 13; `retryAt` says when
- * SHADE calls it again).
+ * SHADE calls it again), or refused at once because the plugin is over its limit for the host (`throttled`, decision 0008
+ * point 3; `retryAt` says when the window ends).
  */
-export type OutboundFailureReason = 'timeout' | 'size' | 'unresolved' | 'connection' | 'open'
+export type OutboundFailureReason = 'timeout' | 'size' | 'unresolved' | 'connection' | 'open' | 'throttled'
 
 const FAILURE_WORDS: Record<OutboundFailureReason, (target: string) => string> = {
   timeout: target => `The request to ${target} took longer than ${OUTBOUND_TIMEOUT_MS / 1000} seconds`,
   size: target => `The answer from ${target} is larger than ${OUTBOUND_MAX_BYTES / (1024 * 1024)} MB`,
   unresolved: target => `The host of ${target} was not found`,
   connection: target => `${target} could not be reached`,
-  open: target => `SHADE stopped calling ${target} after repeated failures`
+  open: target => `SHADE stopped calling ${target} after repeated failures`,
+  throttled: target => `The plugin made too many calls to ${target}`
 }
 
 /** A call that was allowed but failed (not a refusal: nothing is counted against the plugin). */
@@ -46,7 +50,7 @@ export class OutboundFailure extends Error {
   override name = 'OutboundFailure'
   readonly reason: OutboundFailureReason
   readonly target: string
-  /** For `open`: when SHADE calls the host again (milliseconds since the epoch). */
+  /** For `open` and `throttled`: when SHADE calls the host again (milliseconds since the epoch). */
   readonly retryAt: number | null
   constructor(reason: OutboundFailureReason, target: string, message = FAILURE_WORDS[reason](target), retryAt: number | null = null) {
     super(message)

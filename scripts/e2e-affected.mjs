@@ -78,7 +78,7 @@ export const CONTROLLER_FEATURES = {
   'about': ['about'], 'ai': ['ai-changes'], 'backups': ['backups', 'backup-download'], 'collections': ['entries', 'lists', 'entry-limits', 'translation-state'],
   'consent': ['privacy'], 'dashboard': ['dashboard'], 'data-migrations': ['data-migrations'], 'email': ['email', 'email-bounces', 'email-messages'], 'entry-imports': ['entry-imports'], 'errors': ['errors'], 'feature-health': ['features', 'health'],
   'forms': ['forms'], 'frontends': ['frontends'], 'groups': ['entry-limits'], 'health': ['health'], 'instance-export': ['instance-export'], 'media': ['media'],
-  'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
+  'outbound-calls': ['plugins'], 'outside-services': ['outside-services'], 'payments': ['payments'], 'plugin-approvals': ['plugins-approvals'],
   'plugin-capabilities': ['plugins'], 'plugin-catalog': ['plugins'], 'plugin-health': ['plugins'], 'plugin-packages': ['plugins-packages'],
   'plugin-processes': ['plugins-processes'], 'plugin-trust': ['plugins-approvals'], 'plugins': ['plugins', 'incoming-webhooks'], 'presence': ['presence'], 'previews': ['previews'], 'privacy': ['privacy'], 'purge-targets': ['purge-targets', 'frontends'],
   'releases': ['releases'], 'retention': ['retention'], 'reviews': ['reviews'], 'roles': ['roles', 'plugin-roles', 'field-rules', 'entry-limits'], 'schedules': ['scheduled-publishing'], 'search': ['search'],

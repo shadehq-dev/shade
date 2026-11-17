@@ -516,3 +516,6 @@ part from breaking a screen, not a hostile one from doing what the team member m
   (mess review rank 2).
 - 17 November 2026: `listPublishedSummaries` and `PublishedSummary` are experimental until a second plugin uses them
   (read and publish speed RP2; point 6).
+- 17 November 2026: batch C5 adds no export: `OutboundFailureReason` gains `throttled` and the `network` capability the option
+  `callsPerMinute`; both are experimental until a second, different plugin adopts the limit ([0008](0008-one-capabilities-declaration.md)
+  point 3; point 6).

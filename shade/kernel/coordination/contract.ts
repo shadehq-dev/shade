@@ -379,6 +379,15 @@ export function coordinationContract(name: string, make: () => CoordinationHarne
       await counters.reset('k')
       expect(await counters.hit('k', { limit: 1, windowMs: 60_000 })).toMatchObject({ count: 1, allowed: true })
     }))
+
+    it('lists the counters under a prefix, and not those whose window ended', run(async ({ ports: { counters }, wait }) => {
+      await counters.hit('listed:a:one', { limit: 5, windowMs: TTL })
+      await counters.hit('listed:b:two', { limit: 5, windowMs: 60_000 })
+      await counters.hit('other:c', { limit: 5, windowMs: 60_000 })
+      expect((await counters.keys('listed:')).sort()).toEqual(['listed:a:one', 'listed:b:two'])
+      await wait(TTL * 1.5)
+      expect(await counters.keys('listed:')).toEqual(['listed:b:two'])
+    }))
   })
 
   describe(`the breakers of ${name}`, () => {

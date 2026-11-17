@@ -87,9 +87,10 @@ export interface PluginCapabilities {
   /**
    * `hosts`: public names it calls over https (`*.example.com` for trusted plugins only); `fromSettings`: trusted
    * plugins only; `streams`: long-lived connections out of a process (decision 0010 point 28), `wss://host` WebSockets
-   * and `https://host` streams, trusted plugins only (decision 0049 point 9.5).
+   * and `https://host` streams, trusted plugins only (decision 0049 point 9.5). `callsPerMinute`: a lower limit than
+   * the default for its calls to each host (`OUTBOUND_LIMIT_DEFAULT`, decision 0008 point 3); never a higher one.
    */
-  network?: CapabilityEntry & { hosts?: string[], fromSettings?: string[], streams?: string[] }
+  network?: CapabilityEntry & { hosts?: string[], fromSettings?: string[], streams?: string[], callsPerMinute?: number }
   files?: CapabilityEntry & { maxBytes: number, data: CapabilityData }
   /**
    * Outgoing webhooks only, no parameters: the events it `emits` with an external view (decision 0051) are sent as

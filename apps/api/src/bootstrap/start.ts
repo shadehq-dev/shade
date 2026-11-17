@@ -5,7 +5,7 @@ import { userUrlWarning } from '../config.ts'
 import type { RedisPorts } from '../redis/driver.ts'
 import { waitForMigrations } from './migrations.ts'
 import type { Runtime } from './runtime.ts'
-import { log, SHADE_VERSION, useBreakers } from '@shadestack/core/services'
+import { log, SHADE_VERSION, useBreakers, useOutboundCounters } from '@shadestack/core/services'
 
 /**
  * Start-up, before the first request is served: the database and Redis checks, core migrations (admin role,
@@ -23,6 +23,8 @@ export async function start(runtime: Runtime): Promise<void> {
   await checkRedis(runtime.redis, config.REDIS_URL)
   // The circuit breakers for outside services are shared through Redis by every container role (decision 0019 point 13).
   useBreakers(runtime.redis.ports.breakers)
+  // The plugins' limits on calls out count on the same Redis (decision 0008 point 3).
+  useOutboundCounters(runtime.redis.ports.counters)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
     // The upgrade's order, written once in the kernel (decision 0002 point 6): the backup (where backups are set up; if
     // it fails, nothing migrates), core's migrations, the plugins' (the loader asks the same backup port), then the

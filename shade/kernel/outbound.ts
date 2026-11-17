@@ -5,6 +5,7 @@ import { isIP } from 'node:net'
 import { pipeline, type Readable } from 'node:stream'
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib'
 import { throughBreaker } from './breaker.ts'
+import { countOutboundCall } from './outbound-limit.ts'
 import { isInternalAddress } from './internal-networks.ts'
 import { OUTBOUND_MAX_BYTES, OUTBOUND_MAX_REDIRECTS, OUTBOUND_TIMEOUT_MS, OutboundFailure, OutboundRefusal, hostOf, targetOf, type OutboundRefusalReason } from './outbound-errors.ts'
 import { span } from './trace.ts'
@@ -66,6 +67,8 @@ export interface OutboundOptions extends OutboundSeams {
    * `plugin:<name>`.
    */
   owner: string
+  /** A plugin's calls a minute to one host, at most the default (`kernel/outbound-limit.ts`); the default when not given. */
+  callsPerMinute?: number
   timeoutMs?: number
   maxBytes?: number
   maxRedirects?: number
@@ -263,19 +266,22 @@ function parseTarget(input: string | URL): URL {
  * `fetch` under the rules above and the caller's `policy`. Throws `OutboundRefusal` for what the rules refuse,
  * `OutboundFailure` for a timeout, an answer over the cap, a host not found or no connection, and the caller's own
  * signal's reason when it aborts. The answer's body is read in full (at most `maxBytes`) before it is returned.
- * The call goes through the breaker of `options.owner` and the host (decision 0019 point 13): while it is open nothing is sent
- * and it throws `OutboundFailure` with reason `open`.
+ * A plugin's call is counted against its limit for the host first (decision 0008 point 3): over it, nothing is sent and
+ * it throws `OutboundFailure` with reason `throttled`. The call then goes through the breaker of `options.owner` and the host
+ * (decision 0019 point 13): while it is open nothing is sent and it throws `OutboundFailure` with reason `open`.
  */
 export function guardedFetch(input: string | URL, init: RequestInit, policy: OutboundPolicy, options: OutboundOptions): Promise<Response> {
   // A span per call out (decision 0019 point 11.3): the host and the status, never the path or the query.
   return span('outbound', { host: hostOf(input) }, async (current) => {
     try {
+      await countOutboundCall(options.owner, input, options.callsPerMinute)
       const answer = await throughBreaker(options.owner, String(input), () => fetchGuarded(input, init, policy, options), { timeoutMs: options.timeoutMs ?? OUTBOUND_TIMEOUT_MS })
       current.set('http.response.status_code', answer.status)
       return answer
     } catch (error) {
       // A call its breaker refused (decision 0019 point 13.12): never sent, so said so on the span.
       if (error instanceof OutboundFailure && error.reason === 'open') current.set('breaker', 'open')
+      if (error instanceof OutboundFailure && error.reason === 'throttled') current.set('throttled', true)
       current.fail(error instanceof Error ? error.name : undefined)
       throw error
     }

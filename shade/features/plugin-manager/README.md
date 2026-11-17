@@ -643,3 +643,7 @@ Facts the guide used to give, kept here for developers.
   it on later starts fresh.
 - `requires` (decision 0009) is supported and tested with fixture plugins; no official plugin uses it yet. Secret
   settings are named in the manifest's `settings.secrets`; the website plugin keeps its build hook address there.
+
+## Calls out: the limit per plugin and host (decision 0008 point 3, batch C5)
+- `kernel/outbound-limit.ts` counts every call a plugin makes through `guardedFetch` (`pluginFetch`, the sandbox's `/egress`) per plugin and host, 120 a minute, on the instance's counters; over it the call is refused at once (`OutboundFailure` reason `throttled` with `retryAt`; a 429 with `Retry-After` for an untrusted plugin), before the breaker and never counted in `plugin_refusals`.
+- `outbound-limits.ts`: `outboundLimitOf` (the lowest of the default, the plugin's `network.callsPerMinute` and an admin's row in `plugin_outbound_limits`), `listOutboundCalls` (`plugins.read`) and `setOutboundLimit` (`plugins.manage`, audited `plugins.outbound-limit`, never above the default). The Plugins page shows it beside the breakers (`OutboundCallsCard.vue`, texts under `pluginManager.outbound`; `GET`/`PUT /api/plugins/outbound`).

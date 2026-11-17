@@ -1,4 +1,4 @@
-import { useBreakers } from '@shadestack/core/services'
+import { useBreakers, useOutboundCounters } from '@shadestack/core/services'
 import { eq } from 'drizzle-orm'
 import { memoryCoordination, type Counters } from '@shadestack/core/services'
 import * as tables from '@shadestack/core/tables'
@@ -54,10 +54,12 @@ describe('the sandbox\'s egress (decision 0008 point 3)', () => {
   })
   beforeEach(async () => {
     useBreakers(null)
+    useOutboundCounters(memoryCoordination().counters)
     sent.length = 0
     resolveTo = () => ['8.8.8.8']
     counters = memoryCoordination().counters
     await test.db.delete(tables.pluginRefusals)
+    await test.db.delete(tables.pluginOutboundLimits)
   })
 
   const bridge = () => createBridge({
@@ -92,6 +94,20 @@ describe('the sandbox\'s egress (decision 0008 point 3)', () => {
     expect(await answer.json()).toMatchObject({ error: { code: 'UNAVAILABLE', reason: 'open', retryAt: expect.any(String), message: expect.stringMatching(/^SHADE stopped calling api\.example\.test after repeated failures/) } })
     expect(sent.length).toBe(calls)
     // Not a refusal: nothing counted against the plugin.
+    expect(await refusals()).toBe(0)
+  })
+
+  it('answers 429 with when to try again once the plugin is over its limit for a host, and sends nothing more (decision 0008 point 3)', async () => {
+    await test.db.insert(tables.pluginOutboundLimits).values({ plugin: 'counter', callsPerMinute: 2 })
+    expect((await egress('https://api.example.test/ok')).status).toBe(200)
+    expect((await egress('https://api.example.test/ok')).status).toBe(200)
+    const answer = await egress('https://api.example.test/ok')
+    expect(answer.status).toBe(429)
+    expect(Number(answer.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(await answer.json()).toMatchObject({ error: { code: 'UNAVAILABLE', reason: 'throttled', retryAt: expect.any(String) } })
+    expect(sent).toHaveLength(2)
+    // Another host has its own count; and nothing is counted as a refusal against the plugin.
+    expect((await egress('https://other.example.test/ok')).status).toBe(200)
     expect(await refusals()).toBe(0)
   })
 

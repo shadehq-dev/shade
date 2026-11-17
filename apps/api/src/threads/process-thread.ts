@@ -15,7 +15,7 @@ import {
   type Follower,
   type Messages,
   type RebuildTrigger,
-  type ServiceContext, useBreakers } from '@shadestack/core/services'
+  type ServiceContext, useBreakers, useOutboundCounters } from '@shadestack/core/services'
 import { createDb, type Database } from '@shadestack/core/db'
 import { loadPlugins, requiredPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import type { Config } from '../config.ts'
@@ -99,6 +99,12 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
     record: (key, outcome) => redisPorts().breakers.record(key, outcome),
     list: () => redisPorts().breakers.list(),
     reset: key => redisPorts().breakers.reset(key)
+  })
+  useOutboundCounters({
+    hit: (key, window) => redisPorts().counters.hit(key, window),
+    peek: key => redisPorts().counters.peek(key),
+    reset: key => redisPorts().counters.reset(key),
+    keys: prefix => redisPorts().counters.keys(prefix)
   })
   try {
     // The plugin and the plugins it requires, as the worker loaded them: its actor gets exactly its `uses`, the

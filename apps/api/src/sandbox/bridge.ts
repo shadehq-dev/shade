@@ -1,4 +1,4 @@
-import { allowedHostsOf, countPluginRefusal, guardedFetch, isShadeError, networkRefusal, OutboundFailure, OutboundRefusal, RATE_LIMIT_UNAVAILABLE, sandboxCall, type BridgeContext, type OutboundVerdict } from '@shadestack/core/services'
+import { allowedHostsOf, countPluginRefusal, guardedFetch, outboundLimitOf, isShadeError, networkRefusal, OutboundFailure, OutboundRefusal, RATE_LIMIT_UNAVAILABLE, sandboxCall, type BridgeContext, type OutboundVerdict } from '@shadestack/core/services'
 import type { ErrorCode } from '@shadestack/core/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -44,9 +44,9 @@ const refuse = (code: ErrorCode, message: string) =>
 const badGateway = (message: string, status: 502 | 504) =>
   new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message } }), { status, headers: { 'content-type': 'application/json' } })
 
-/** An open breaker's answer to an untrusted plugin's call: 503, `Retry-After`, and the reason and time in the body. */
-const unavailable = (message: string, retryAt: number) => new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message, reason: 'open', retryAt: new Date(retryAt).toISOString() } }), {
-  status: 503,
+/** An open breaker's answer to an untrusted plugin's call: 503, `Retry-After`, and the reason and time in the body; a call over the plugin's limit gets the same with 429 and reason `throttled` (decision 0008 point 3). */
+const unavailable = (message: string, retryAt: number, reason: 'open' | 'throttled' = 'open') => new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message, reason, retryAt: new Date(retryAt).toISOString() } }), {
+  status: reason === 'open' ? 503 : 429,
   headers: { 'content-type': 'application/json', 'retry-after': String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000))) }
 })
 
@@ -124,6 +124,7 @@ export function createBridge(options: BridgeOptions): Hono {
         ...(method === 'GET' || method === 'HEAD' ? {} : { body: await c.req.arrayBuffer() })
       }, { check: url => egressVerdict(url, hosts) }, {
         owner: `plugin:${plugin}`,
+        callsPerMinute: await outboundLimitOf(options.ctx.db, plugin),
         ...(send ? { send: (url, request) => send(url, { method: request.method, headers: request.headers, ...(request.body ? { body: request.body } : {}), redirect: 'manual', signal: request.signal }) } : {}),
         ...(options.resolve ? { resolve: options.resolve } : {})
       })
@@ -140,6 +141,7 @@ export function createBridge(options: BridgeOptions): Hono {
       }
       // The host's breaker is open (decision 0019 point 13): a 503 with when SHADE calls it again, as a trusted plugin's throw says.
       if (error instanceof OutboundFailure && error.reason === 'open' && error.retryAt !== null) return unavailable(error.message, error.retryAt)
+      if (error instanceof OutboundFailure && error.reason === 'throttled' && error.retryAt !== null) return unavailable(error.message, error.retryAt, 'throttled')
       if (error instanceof OutboundFailure && error.reason === 'size') return refuse('VALIDATION', 'The answer is larger than 5 MB')
       // The outside host's failure, not the plugin's: 504 or 502, as the API answers for a plugin that does not answer.
       if (error instanceof OutboundFailure && error.reason === 'timeout') return badGateway('The request took longer than 10 seconds', 504)
