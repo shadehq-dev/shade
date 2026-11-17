@@ -58,7 +58,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     refusals, and the alerts whose `actor_ids` hold the editor's account).
   - `server/forwarding.ts` — `reportOutside(ctx, group, occurrence)`, called by `recordError` after the hook and never awaited
     (decision 0019 point 11.5): the forwarding plugin (`registerErrorForwarder`, on and loaded) first with a 5 second limit, its
-    `'sent'` ends it, else the port `ctx.errorReporter.send` (`ErrorReporter`, `ReportedError` in `kernel/ports.ts`); browser
+    `'sent'` or `'kept'` (its settings keep the error in the instance) ends it, else the port `ctx.errorReporter.send` (`ErrorReporter`, `ReportedError` in `kernel/ports.ts`); browser
     errors only when the port's `browserErrors` is set; a failure is a `log.warn` at most once a minute, never recorded.
     `server/manifest.ts` — the manifest part `errorForwarding` (`PluginErrorForwarding`): one trusted plugin, refused for untrusted
     ones. The sender is `apps/api/src/error-reporting/sentry.ts`, through the circuit breaker of decision 0019 point 13 (`shade/kernel/breaker.ts`, `throughBreaker`), owner `errors`, for the
@@ -185,7 +185,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   refused. The clock is pinned (`vi.useFakeTimers({ toFake: ['Date'] })`) to ten minutes into the hour, so nothing
   depends on when the tests run.
 - `shade/test/features/errors/server/forwarding.test.ts` — the port and the forwarding plugin (decision 0019 point 11.5): nothing
-  without a DSN, the scrubbed fields through the port once, browser errors only when allowed, `'sent'` keeps the port quiet,
+  without a DSN, the scrubbed fields through the port once, browser errors only when allowed, `'sent'` and `'kept'` keep the port quiet,
   `'declined'`, a throw, a timeout, the plugin off or never loaded send through the port once, a failing or slow send logged
   once, two forwarders and an untrusted one refused, `recordError` returning at once with personal data scrubbed.
   `apps/api/test/error-reporting/sentry.test.ts` — the envelope, URL and auth header; `apps/api/test/config.test.ts` — the DSN's refusals.

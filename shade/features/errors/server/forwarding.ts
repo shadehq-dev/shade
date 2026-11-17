@@ -15,8 +15,12 @@ export const ERROR_SEND_TIMEOUT_MS = 5000
 /** A failing send is logged at most this often (a down endpoint would otherwise log every error). */
 const WARN_EVERY_MS = 60_000
 
-/** What a forwarding plugin answers: it sent the error on, or leaves it to the port. */
-export type ErrorForwardAnswer = 'sent' | 'declined'
+/**
+ * What a forwarding plugin answers: it sent the error on; it keeps it in the instance by its admin's settings (a
+ * browser's error kept in, a sample left out: the port sends nothing either, decision 0019 point 11.5); or it leaves it
+ * to the port.
+ */
+export type ErrorForwardAnswer = 'sent' | 'kept' | 'declined'
 
 /** The function a trusted plugin offers as `errorForwarding.forward` (manifest.ts). */
 export type ErrorForwarder = (ctx: ServiceContext, error: ReportedError) => Promise<ErrorForwardAnswer>
@@ -76,8 +80,8 @@ export function resetErrorForwardingWarnings(): void {
 }
 
 /**
- * Sends a stored error on, unawaited: the forwarding plugin (on and loaded) first with a time limit; its `'sent'` ends
- * it. `'declined'`, a throw or a timeout leaves it to the port's `send` (if a DSN is set). Browser errors go nowhere
+ * Sends a stored error on, unawaited: the forwarding plugin (on and loaded) first with a time limit; its `'sent'` or
+ * `'kept'` ends it. `'declined'`, a throw or a timeout leaves it to the port's `send` (if a DSN is set). Browser errors go nowhere
  * unless the operator allowed them (`browserErrors`), plugin and port alike. A failure is logged (not recorded again)
  * and dropped. Never throws.
  */
@@ -94,7 +98,7 @@ export function reportOutside(ctx: ServiceContext, group: ErrorGroup, occurrence
       if (forwarding) {
         try {
           const answer = await within(Promise.resolve().then(() => forwarding.forward(asPlugin(ctx, forwarding.plugin), error)), 'The forwarding plugin')
-          if (answer === 'sent') return
+          if (answer === 'sent' || answer === 'kept') return
         } catch (failure) {
           warnOnce(`plugin:${forwarding.plugin}`, `the forwarding plugin ${forwarding.plugin} failed; the error goes through the port`, failure)
         }
