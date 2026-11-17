@@ -57,7 +57,7 @@ test('the gallery\'s overlays open, and the page stays accessible with a modal a
 
 test('the gallery shows every admin pattern, and their controls work by keyboard', async ({ page }) => {
   await page.goto('/gallery')
-  for (const id of ['page-header', 'stat-card', 'rank-list', 'bar-chart', 'copy-field', 'section-label']) {
+  for (const id of ['page-header', 'stat-card', 'rank-list', 'bar-chart', 'copy-field', 'setting-row', 'connection-card', 'section-label']) {
     await expect(page.getByTestId(`gallery-pattern-${id}`)).toBeVisible()
   }
   await expect(page.getByTestId('gallery-patterns-empty')).toHaveCount(0)
@@ -84,4 +84,23 @@ test('the gallery shows every admin pattern, and their controls work by keyboard
   await expect(key.locator('code')).toHaveText('shd_example_8c1f0e6b2a9d4c7e')
   await key.getByRole('button', { name: 'Hide API key' }).click()
   await expect(key.locator('code')).not.toContainText('shd_')
+
+  // A setting row's switch is named by its label and described by its line of help; read only, it can't be changed.
+  const rows = page.getByTestId('gallery-pattern-setting-row')
+  const send = rows.getByRole('switch', { name: 'Send build markers' })
+  await expect(send).toHaveAccessibleDescription('Each site build is marked on the error server.')
+  await expect(send).not.toBeChecked()
+  await send.press('Space')
+  await expect(send).toBeChecked()
+  await expect(rows.getByRole('switch', { name: 'Ask before booking' })).toHaveAccessibleDescription('Switch on email first.')
+  await expect(rows.getByRole('switch', { name: 'Only admins' })).toBeDisabled()
+
+  // A connection says its state in words, and connects from its button.
+  const sendcloud = page.getByRole('group', { name: 'Sendcloud' })
+  await expect(sendcloud).toContainText('Not connected')
+  await expect(sendcloud).toContainText('Shipping addresses, Order numbers')
+  await sendcloud.getByRole('button', { name: 'Connect Sendcloud' }).click()
+  await expect(sendcloud).toContainText('Connected')
+  await expect(sendcloud).toContainText('shop-42')
+  await expect(sendcloud.getByRole('button', { name: 'Disconnect Sendcloud' })).toBeVisible()
 })

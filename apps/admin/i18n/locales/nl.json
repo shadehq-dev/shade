@@ -96,6 +96,14 @@
         "failed": "Kopiëren lukte niet: selecteer het en kopieer het zelf.",
         "show": "{label} tonen",
         "hide": "{label} verbergen"
+      },
+      "connection": {
+        "connected": "Verbonden",
+        "notConnected": "Niet verbonden",
+        "account": "Account",
+        "receives": "Ontvangt",
+        "connect": "{name} verbinden",
+        "disconnect": "{name} loskoppelen"
       }
     }
   },

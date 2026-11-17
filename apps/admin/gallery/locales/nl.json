@@ -60,6 +60,30 @@
         "settings": "Instellingen",
         "eyebrow": "Verbonden",
         "body": "Een label boven de inhoud van een kaart, een groep in de navigatie of een groep instellingen."
+      },
+      "settingRow": {
+        "title": "Instellingsregels",
+        "on": "Lange getallen en id's verbergen",
+        "onHelp": "Getallen van zes cijfers of meer worden [number:9] voordat een fout vertrekt.",
+        "off": "Buildmarkeringen sturen",
+        "offHelp": "Elke build van de site wordt op de foutenserver gemarkeerd.",
+        "error": "Vragen voor het boeken",
+        "errorText": "Zet eerst e-mail aan.",
+        "readOnly": "Alleen beheerders",
+        "readOnlyHelp": "Voor een teamlid dat deze instelling mag lezen, niet wijzigen.",
+        "locked": "Alleen lezen"
+      },
+      "connectionCard": {
+        "title": "Verbindingskaarten",
+        "brevo": "Brevo",
+        "brevoDescription": "Verstuurt de nieuwsbrief en houdt de abonnees gelijk.",
+        "sendcloud": "Sendcloud",
+        "sendcloudDescription": "Maakt verzendlabels voor betaalde bestellingen.",
+        "receives1": "E-mailadressen van abonnees",
+        "receives2": "Namen",
+        "receives3": "Verzendadressen",
+        "receives4": "Bestelnummers",
+        "lastSync": "4 minuten geleden gesynchroniseerd."
       }
     },
     "parts": {

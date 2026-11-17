@@ -18,5 +18,7 @@ export const galleryPatterns: GalleryPattern[] = [
   { id: 'rank-list', title: 'gallery.patterns.rankList.title', demo: () => import('./RankListDemo.vue') },
   { id: 'bar-chart', title: 'gallery.patterns.barChart.title', demo: () => import('./BarChartDemo.vue') },
   { id: 'copy-field', title: 'gallery.patterns.copyField.title', demo: () => import('./CopyFieldDemo.vue') },
+  { id: 'setting-row', title: 'gallery.patterns.settingRow.title', demo: () => import('./SettingRowDemo.vue') },
+  { id: 'connection-card', title: 'gallery.patterns.connectionCard.title', demo: () => import('./ConnectionCardDemo.vue') },
   { id: 'section-label', title: 'gallery.patterns.sectionLabel.title', demo: () => import('./SectionLabelDemo.vue') }
 ]
