@@ -48,6 +48,9 @@ pnpm db:migrate   # apply migrations
 pnpm create-admin # the first admin (asks for the password)
 ```
 
+In the SHADE workspace, where this folder is its `shade/` submodule, install from the workspace's root instead:
+`pnpm install` here is refused (`scripts/install-guard.mjs`), since it would add a second `node_modules`.
+
 Checks:
 
 ```sh

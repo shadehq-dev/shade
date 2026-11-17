@@ -33,7 +33,6 @@ export {
 } from '../features/team/server/crypto.ts'
 export * from '../features/publishing/server/rebuild-trigger.ts'
 export * from '../kernel/errors.ts'
-export * from '../kernel/hooks.ts'
 export * from '../kernel/read-capped.ts'
 // One way out for plugins (decision 0008 point 3): `pluginFetch`'s rules, which the sandbox's `/egress` uses too.
 export { INTERNAL_NETWORKS, isOwnNetwork } from '../kernel/internal-networks.ts'
@@ -223,7 +222,7 @@ export { consumedQueues, featureOfQueue, OUTBOX_RELAY_EVERY_MS, pluginOfJobQueue
 // The event bus's failed deliveries, which admins send again (decision 0051 point 4).
 export { listFailedEventDeliveries, resendFailedEventDelivery } from '../features/events/server/index.ts'
 // Outgoing signed webhooks (decision 0010 point 20): the Webhooks screen's services, and a plugin's events.
-export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, sendWebhookEvent, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'
+export { createWebhookEndpoint, deleteWebhookEndpoint, failedWebhooksOf, listWebhookDeliveries, listWebhookEndpoints, listWebhookEvents, resendWebhookDelivery, setWebhookSeams, updateWebhookEndpoint } from '../features/webhooks/server/index.ts'
 // The client's programs (decision 0002 point 14): the Programs screen's programs, and their tokens.
 export { approveProgram, callProgram, listPrograms, registerProgram, revokeProgram, programApprovalFactors, programHostState, programLogs, programMetrics, programPasskeyOptions, startProgram, stopProgram, NEEDS_SECOND_FACTOR_FOR_PROGRAM, PROGRAM_APPROVAL_ATTEMPTS, type ProgramIdentity } from '../features/programs/server/index.ts'
 // The host of the client's programs (decision 0002 point 14): the port the API's adapter implements (apps/api/src/orchestrators/host.ts).

@@ -89,6 +89,8 @@ function queueOf(key: string, feature: string | undefined, plugin: string | unde
       const subscription = stored && (subscriptions.get(`${stored.name}#${key}`) ?? subscriptions.get(`*#${key}`))
       if (!stored || subscription?.delivery !== 'durable') return
       const { depth, ...event } = stored
+      // Not for this plugin (its own switch-off), whatever its `on` says: done.
+      if (subscription.plugin && eventDeclaration(event.name)?.notHeardBy?.(event) === subscription.plugin.name) return
       // The view its kind allows (decision 0051 point 2): core's and trusted plugins' the full one.
       const viewed = await eventInView(ctx, event, subscription.view ?? 'full')
       if (!viewed) return

@@ -116,8 +116,8 @@ and should not pause the shop because Mollie was down for three minutes.
      Better Auth endpoints pass on every error that isn't one of Better Auth's own refusals (`onAPIError`);
    - MCP tool calls: an error that isn't a `ShadeError` (`scope: 'mcp:<tool>'`); the model still reads only "Internal
      error";
-   - plugins' hooks and `on` ([0051](0051-one-event-bus.md)): a delivery that fails is tried again and, after its last
-     try, listed under the failed deliveries; a failing `onErrorReported` handler (an immediate subscriber) is only
+   - plugins' `on` ([0051](0051-one-event-bus.md)): a delivery that fails is tried again and, after its last
+     try, listed under the failed deliveries; a failing `errors.error.reported` handler (an immediate subscriber) is only
      logged, never reported to itself. Rows of `source: 'hook'` from before the event bus keep their source;
    - the schedule runner (`source: 'job'`, with the schedule's plugin), for core's schedules and the plugins';
    - the plugin loader: a package left out at start, an untrusted plugin that can't be loaded (`plugin:<name>`), and a
@@ -151,8 +151,8 @@ and should not pause the shop because Mollie was down for three minutes.
      overflow group past 50 new groups an hour. Its fingerprint includes the part, so a report never lands in a group
      the plugin's server code made: it can't overwrite that group's sample or reopen it once resolved. The count of the
      hour's new groups, and a known group's shortcut past it, only look at groups browsers reported.
-   - A browser's text is never quoted in an alert or email; on the Errors screen it is shown as text, to admins only. An
-     `onErrorReported` listener gets `group.reported` and treats a browser's text as such.
+   - A browser's text is never quoted in an alert or email; on the Errors screen it is shown as text, to admins only. A
+     listener of `errors.error.reported` gets `group.reported` and treats a browser's text as such.
 6. **Security signals:**
    - each failed sign-in (a refused password, a wrong two-factor or backup code) is audited as `team.login-failed`,
      with the address tried and the IP as a keyed hash;
@@ -174,7 +174,7 @@ and should not pause the shop because Mollie was down for three minutes.
    - `admins`: a team member created as an admin, a role or custom role change, an admin made active again
      (`team.manage` with `meta.role`, `meta.changes.role`, `meta.changes.customRole` or `meta.changes.active`), a
      custom role created or changed (`roles.create`, `roles.update`);
-   - `user-roles`: a user given a role that can give others (`users.roles` with `canGive`; old 0070);
+   - `user-roles`: a user given a role that can give others (`users.roles` with `users.roles.give`; old 0070);
    - `permission-refusals`: one account refused 20 or more times within an hour (accounts only: anyone on the internet
      can make a plugin's public route try what its grants leave out);
    - `plugin-refusals`: one plugin acting as itself refused 10 or more times within an hour, naming the plugin;
@@ -209,11 +209,11 @@ and should not pause the shop because Mollie was down for three minutes.
 8. **Retention and forwarding.** Error groups are kept 30 days after they last happened, at least 7 (`error-log`), with
    their hourly counts, the refusals and the alerts; the failed-sign-in audit follows the audit log's period. The error
    log registers that it holds no personal data, with the reason; refusals and alerts about an account are security
-   records, found by the account's id (`security_alerts.actor_ids`) ([0018](0018-privacy-and-the-european-market.md)). A
-   hook, **`onErrorReported`**, hears the event `errors.error.reported`, written with the error, right after it is
+   records, found by the account's id (`security_alerts.actor_ids`) ([0018](0018-privacy-and-the-european-market.md)). The
+   event **`errors.error.reported`** is written with the error, right after it is
    stored and unawaited ([0051](0051-one-event-bus.md): immediate only, never durable, so a failing subscriber can't feed
-   itself), with the group and whether it is `new`, `reopened` or a `repeat`; trusted plugins may listen, untrusted
-   plugins never hear it. Errors leave the instance
+   itself), with the group and whether it is `new`, `reopened` or a `repeat`; trusted plugins may hear it in `on` (it was the
+   hook `onErrorReported` until batch K2), untrusted plugins never hear it. Errors leave the instance
    only where the operator says so, in two ways that work together (point 11.5): the official forwarding plugin
    `shade-plugin-error-forwarding` (`plugins/error-forwarding`), and core's own error-reporting port. An error goes
    once, and with the port's address set, never nowhere, except what the forwarding plugin's admin keeps in the
@@ -653,7 +653,7 @@ text; Vue escapes it; never in alerts). Errors before the runtime exists stay co
 than an outside tester would. An audit export is a copy of personal data that retention and erasure cannot follow.
 
 ## Consequences
-- `recordError` is called from the API, never by plugins: a plugin listens to `onErrorReported` instead.
+- `recordError` is called from the API, never by plugins: a plugin hears `errors.error.reported` in `on` instead.
 - An unhandled rejection still stops the API process, and is now in the log when the container restarts.
 - The alert rules read the audit log by action and summary; a service that changes how it audits those actions changes
   what the rules see. `alerts.test.ts` covers each rule and its throttling.
@@ -731,3 +731,5 @@ than an outside tester would. An audit export is a copy of personal data that re
   ([0051](0051-one-event-bus.md), P2b part 4).
 - 16 November 2026: a plugin's failing hook is a failed delivery of the event bus, no longer `source: 'hook'` (the hook
   runner is removed, [0051](0051-one-event-bus.md)).
+- 17 November 2026: the hook `onErrorReported`, an alias of `errors.error.reported` until 0.1.0, removed: a forwarder
+  hears the event in `on`, immediately (points 3 and 8), batch K2 (mess review rank 2).

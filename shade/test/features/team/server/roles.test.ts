@@ -280,7 +280,7 @@ describe('plugin roles', () => {
 
   const ACTIONS = ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.orders.manage', 'my-shop.stock.manage']
   const ROLES = {
-    manager: { label: 'myShop.roles.manager', description: 'Runs the shop', required: ['my-shop.orders.read', 'my-shop.orders.refund'], actions: ['my-shop.orders.manage'], manages: ['manager', 'clerk'] },
+    manager: { label: 'myShop.roles.manager', description: 'Runs the shop', required: ['my-shop.orders.read', 'my-shop.orders.refund', { action: 'team.roles.give', roles: ['manager', 'clerk'] }], actions: ['my-shop.orders.manage'] },
     clerk: { label: 'myShop.roles.clerk', required: ['my-shop.stock.manage'] }
   }
   /** A plugin with team roles; tests change one part of a role at a time. */
@@ -367,7 +367,7 @@ describe('plugin roles', () => {
     // The admin takes the default action off and adds another.
     await updateCustomRole(admin(), 'my-shop.manager', { name: 'Shop boss', grants: roleGrants({ actions: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.stock.manage'] }) })
     // The update makes the default action required, declares one more default and manages one role less.
-    const updated = shop({ ...ROLES, manager: { ...ROLES.manager, required: [...ROLES.manager.required, 'my-shop.orders.manage'], actions: ['my-shop.stock.manage'], manages: ['clerk'] } })
+    const updated = shop({ ...ROLES, manager: { ...ROLES.manager, required: ['my-shop.orders.read', 'my-shop.orders.refund', 'my-shop.orders.manage', { action: 'team.roles.give', roles: ['clerk'] }], actions: ['my-shop.stock.manage'] } })
     await start(updated)
     const kept = (await roleOf('my-shop.manager'))!
     expect(kept).toMatchObject({ name: 'Shop boss', required: ['my-shop.orders.manage', 'my-shop.orders.read', 'my-shop.orders.refund'] })
@@ -432,7 +432,7 @@ describe('plugin roles', () => {
   it('drops a role an update no longer declares, deactivating its members', async () => {
     await start(shop())
     const carl = await createTeamMember(admin(), { email: 'carl@example.test', name: 'Carl', role: 'editor', customRole: 'my-shop.clerk' })
-    await start(shop({ manager: { ...ROLES.manager, manages: ['manager'] } }))
+    await start(shop({ manager: { ...ROLES.manager, required: ['my-shop.orders.read', 'my-shop.orders.refund', { action: 'team.roles.give', roles: ['manager'] }] } }))
     expect(await roleOf('my-shop.clerk')).toBeUndefined()
     expect((await test.db.select().from(tables.teamMembers)).find(row => row.id === carl.id)).toMatchObject({ active: false, customRole: null })
   })

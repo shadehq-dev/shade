@@ -44,8 +44,8 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
    `subject` what it is about (`{ type, id }`), `causedBy` the principal of [0050](0050-one-permission-model.md) point
    1, `id` unique and the idempotency key for every subscriber.
 2. **A catalog of events.** Every event is declared once, where its source lives (a core feature's `events.ts`, a
-   plugin's new manifest part `emits`, replacing the event map of the `webhooks` capability, which is read as `emits`
-   until 0.1.0): its payload schema and which **views** it offers: `full` (core and trusted plugins), `ids` (untrusted plugins: subject and ids only) and
+   plugin's new manifest part `emits`, replacing the event map of the `webhooks` capability, which was read as `emits`
+   until batch K2 removed it): its payload schema and which **views** it offers: `full` (core and trusted plugins), `ids` (untrusted plugins: subject and ids only) and
    `external` (webhooks: a declared public shape; personal data only when the event says so and the endpoint is
    shown it on the consent). A subscriber gets the richest view its kind allows and nothing more. A view may be built
    from the stored data when it is delivered: an entry event stores the version it is about, never the entry (point
@@ -75,8 +75,8 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
    core events (`onCoreEvent`) are gone.
    Plugins subscribe in the manifest part `on`, with the capability `subscribe` (its consent lines are the events it
    hears; `events` until 16 November 2026), which takes core events too: the nine hooks become subscriptions to
-   catalog events (`onEntrySave` to `entries.entry.saved` and so on), with today's hook names kept as aliases until
-   0.1.0. A durable plugin subscription runs as the plugin's own principal with `causedBy` in its context; what the
+   catalog events (`onEntrySave` to `entries.entry.saved` and so on); the hook names were kept as aliases until batch K2
+   removed them, so a plugin hears these events in `on` only. A durable plugin subscription runs as the plugin's own principal with `causedBy` in its context; what the
    caller could do no longer travels with it, so a plugin that wrote with the caller's rights in a hook declares the
    grants it needs in `uses`. A subscriber is skipped while its plugin or feature is off; durable jobs of a switched-off
    plugin wait instead of being dropped.
@@ -131,7 +131,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
 | A crash after commit loses an event | Events are written in the transaction; durable delivery from the outbox | `delivery.test.ts`: "delivers after a crash between the commit and the delivery: the job waits in the outbox, and runs once" |
 | A subscriber runs twice | Every subscriber is idempotent on the event `id`; the delivery record claims it | `delivery.test.ts`: the same test, the job given again runs no second time |
 | Events loop between plugins | `causedBy` depth limit of 8 | `emit.test.ts`: "refuses the ninth event of a chain, each emitted while handling the one before (a loop)" |
-| A durable hook acts with rights the caller lost | Durable plugin subscriptions run as the plugin, under its grants | `plugin-subscriptions.test.ts`: "runs as the plugin whatever the caller may do"; the SDK's "runs another plugin's hook as that plugin, with its own uses" |
+| A durable hook acts with rights the caller lost | Durable plugin subscriptions run as the plugin, under its grants | `plugin-subscriptions.test.ts`: "runs as the plugin whatever the caller may do"; the SDK's "runs another plugin's subscription as that plugin, with its own uses" |
 | A plugin floods the queue | Emit and subscription caps, counted toward the queued-jobs limit | `emit.test.ts`: "counts its deliveries toward the instance's queued-jobs limit"; `plugin-subscriptions.test.ts`: at most 50 subscriptions a plugin |
 
 ## Consequences
@@ -171,7 +171,7 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   events' aliases until 0.1.0 (`registerHookAlias`, payloads unchanged), untrusted plugins' entry hooks included, and
   `onErrorReported` stays a hook until part 4. New catalog events: `media.file.uploaded`, `paths.addresses.moved` (100
   moves an event), `plugins.plugin.switched` (300 item paths an event; a plugin never hears its own switch-off) and
-  `plugins.plugin.settings-changed`. `sendWebhookEvent` emits on the bus until `emit` replaces it. At most 50
+  `plugins.plugin.settings-changed`. `sendWebhookEvent` emitted on the bus until `emit` replaced it (removed in batch K2). At most 50
   subscriptions a plugin. The website and analytics plugins list `rebuild.request` in `uses`; appointments' hook needed
   no grant. A plugin that was off hears, once on again, what it missed.
 - 16 November 2026: part 4 of P2b built, the adapters. Webhooks hear every event with an external view (one delivery
@@ -187,3 +187,9 @@ declarations of meaning, and core cannot offer its own events to webhooks at all
   `HookRunner` and `test.hooks` are unused and go in the change right after this one.
 - 16 November 2026: the hook runner is removed (`ServiceContext.hooks`, `HookRunner`, `createHookRunner`, `noopHooks`,
   the testing entry's `test.hooks`): every hook is an alias of an event, heard as a subscription (Dimitri's Q2 (b)).
+- 17 November 2026: `sendWebhookEvent` and the `webhooks` capability's `events` map are removed (point 2): `emits` is the one place an event is declared, and its events with an external view are the capability's consent lines; commerce declares its four order events in `emits`, batch K2 (mess review rank 2).
+- 17 November 2026: the hooks, aliases of their events until 0.1.0, are removed (point 5): the manifest part `hooks`,
+  `registerHookAlias` and the kernel's `HookPayloads`; plugins hear the events in `on` with the `subscribe` capability,
+  the website, analytics and appointments plugins included, and a plugin still never hears its own switch-off (the
+  declaration's `notHeardBy`); untrusted plugins' format version 1 with `onPublish` and `onUnpublish` goes with them,
+  batch K2 (mess review rank 2).

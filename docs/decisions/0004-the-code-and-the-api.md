@@ -91,7 +91,7 @@ What changed against the old records:
    uses another only through its front door (point 6); core never imports a plugin, and plugins use core only through
    the plugin SDK ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)). Every package is linted.
 5. **Layers** (old 0048). Core's parts sit in six layers, lowest first:
-   - **kernel** (was platform): the service context, errors, permissions, hooks, the database client and migrations,
+   - **kernel** (was platform): the service context, errors, permissions, the database client and migrations,
      the plugin loader and the manifest's core parts, the vault, and the ports (leases, queue, messages, counters,
      cache, files, rebuild, mail, thread tasks) as interfaces only
      ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); beside the plugin loader, the parts that run
@@ -130,7 +130,7 @@ What changed against the old records:
    - an **event** the lower part sends and the higher part listens to;
    - a **port** on the service context: an interface the kernel declares, implemented by a **driver** (today `rebuild`,
      `files`, `mail` and `threadTasks`; `files` was `storage` and `rebuild` was `deploy`, point 18).
-   Types the kernel must name are declared by the part that owns them, by module augmentation (`HookPayloads`, and each
+   Types the kernel must name are declared by the part that owns them, by module augmentation (each
    feature's part of the plugin manifest, `ShadePlugin`). The manifest is the `definePlugin` object of a plugin's
    `plugin.ts`; its top-level keys are **manifest parts**: **core parts**, which the kernel handles itself
    (`CORE_PARTS`), and **feature parts**, each declared by its feature with how it is checked and registered (its
@@ -301,7 +301,7 @@ What changed against the old records:
     | the tables `visitors`, `visitor_sessions`, `visitor_accounts`, `visitor_verifications`, `visitor_memberships`; columns `visitor_id`, `group_name`, `given_by_user`, `given_by_visitor` | `users`, `user_sessions`, `user_accounts`, `user_verifications`, `user_memberships`; `user_id`, `role`, `given_by_team_member`, `given_by_user` | 7 (done) |
     | actions and audit actions `visitors.groups`, `visitors.*`; audit target `visitor` | `users.roles`, `users.*`; `user` | 7 (done) |
     | the admin API `/api/visitors/…` (`/groups`, `/:id/groups`, `/:id/groups/:membership`) and the admin's `/visitors` screen | `/api/users/…` (`/roles`, `/:id/roles`, `/:id/roles/:membership`) and `/users` | 7 (done) |
-    | the manifest part `visitorGroups` (`{ <group>: { abilities, includes, scope, assigns } }`); `shares.visitorGroups` | `users` (`{ roles: { <role>: { default, can, includes, scope, canGive } }, profile }`; `default` and `profile` refused at load until built); `shares.userRoles` | 7 (done) |
+    | the manifest part `visitorGroups` (`{ <group>: { abilities, includes, scope, assigns } }`); `shares.visitorGroups` | `users` (`{ roles: { <role>: { default, can, includes, scope } }, profile }`; `default` and `profile` refused at load until built); `shares.userRoles` | 7 (done) |
     | route auth `'visitor'`, `{ visitor: ability }`; a rate limit's `key: 'visitor'`; `request.visitor` with `groups` | `'user'`, `{ user: ability }`; `key: 'user'`; `request.user` with `roles` | 7 (done) |
     | `PluginVisitor`, `PluginVisitorGroup`, `PluginVisitorGroupDefinition`, `PluginVisitorGroups`; `assignVisitorGroup`, `visitorReference`, `visitorRouteContext` | `PluginUser`, `PluginUserRole`, `PluginUserRoleDefinition`, `PluginUserRoles` (and new `PluginUsers`, `PluginUserProfile`); `assignUserRole`, `userReference`, `userRouteContext` | 7 (done) |
     | `visitorGroupsFor`, `assignVisitorGroupAs`, `giveVisitorGroup`, `takeVisitorGroup`, `listVisitorGroupOptions`, `listVisitorMemberships`, `bindRequestVisitor`, `requestVisitorOf`, `resolveVisitorSession`, `confirmVisitorAddress`, `createVisitorAuth`, `listVisitors` and the other `*Visitor*` services | `userRolesFor`, `assignUserRoleAs`, `giveUserRole`, `takeUserRole`, `listUserRoleOptions`, `listUserMemberships`, `bindRequestUser`, `requestUserOf`, `resolveUserSession`, `confirmUserAddress`, `createUserAuth`, `listUsers`, `*User*` | 7 (done) |
@@ -326,7 +326,7 @@ What changed against the old records:
     | `features/capabilities` (`capabilities.sql.ts`; `registerCapabilitySetup`, `capabilityStatus`, `readyCapabilities`, `listCapabilities`, `CapabilitySetup`, `CapabilityStatus`, `StoredCapabilitySettings`; `readCapabilitySettings`, `readCapabilitySecrets`, `writeCapabilitySettings`; `neededBy`'s `capabilities`; the constant `CAPABILITY` in email, payments and users) | `features/providers` (`providers.sql.ts`; `registerProviderSetup`, `providerStatus`, `readyProviders`, `listProviders`, `ProviderSetup`, `ProviderStatus`, `StoredProviderSettings`; `readProviderSettings`, `readProviderSecrets`, `writeProviderSettings`; `providers`; `PROVIDER`) | 15 (done) |
     | the table `capability_settings` (`capabilitySettings`), with its keys; the audit target type `service` of a settings change (`settings.update`) | `provider_settings` (`providerSettings`; migration 0031); `provider` | 15 (done) |
     | `features/publishing/server/preview.ts` (`signPreviewToken`, `verifyPreviewToken`, `createPreviewToken`, `readPreviewToken`, `createPreviewTokens`, `PUBLISHED_ONLY`), `test/features/publishing/server/preview.test.ts` | `features/preview/server/preview.ts` behind `features/preview/server/index.ts` (same names; the preview part is the content layer, below publishing, so the layer map only changes its role) | 15 (done) |
-    | the kernel's `setPluginServices`, `isServiceNeeded`; `servicesOfCapabilities`, `CAPABILITY_SERVICE`; `PluginInfo.missingServices` | `setPluginCapabilityNeeds`, `isCapabilityNeeded`; `settingsOfCapabilities`, `CAPABILITY_SETTINGS`; `missingCapabilities` | 13 (done) |
+    | the kernel's `setPluginServices`, `isServiceNeeded`; `servicesOfCapabilities`, `CAPABILITY_SERVICE`; `PluginInfo.missingServices` | `setPluginCapabilityNeeds`, `isCapabilityNeeded`; `settingsOfCapabilities`, `CAPABILITY_SETTINGS` (since folded into each capability definition's `settings`); `missingCapabilities` | 13 (done) |
     | the client services: `features/services`, the capability `services`, `callService`, `ServiceHost` and `ctx.serviceHost`, `serviceActor`, the token kind and role `service`, actions `services.*`, the table `services` (type `service_status`), the Services screen, `SHADE_SERVICES_URL` and `SHADE_SERVICES_TOKEN` | programs: `features/programs`, `programs`, `callProgram`, `ProgramHost` and `ctx.programHost`, `programActor`, `program`, `programs.*`, `programs` (`program_status`, migration 0061), the Programs screen, `SHADE_PROGRAMS_URL` and `SHADE_PROGRAMS_TOKEN` | A5 of the core boundary batches (done, [0049](0049-what-belongs-in-core.md)) |
     | `features/usage` (`usage.ts`, `usageSources`; `test/features/usage/`) | `features/references` (`references.ts`, `referenceSources`; `test/features/references/`; `registerMediaUsers`, `findMediaUsers`, `registerContentCheck`, `hasContent`, `MediaUser` keep their names), so it no longer shares its word with the limits' Usage card | [0049](0049-what-belongs-in-core.md) batch S3 (done) |
 
@@ -337,9 +337,9 @@ What changed against the old records:
     (`jobs`, `outsideSources`, `visitorRoutes`, `visitorTables`, `visitorGroups`, `sharedVisitorGroups`…) and the reading
     of them (`capabilitiesFromAbilities`, `capabilitiesFromLegacyFile`) are gone. (`greeter-signed.shade-plugin.json`
     was re-signed with a new test key, so its code calls `shade.kv`.) `uploaded_plugin_data` moved into `plugin_kv`
-    with the kv pull request; naming pull request 5 renamed the other two plugin host tables. Kept as they are: the
-    admin API's `/api/plugins/uploads` (its name is a reserved plugin name, `RESERVED_NAMES`, so renaming it changes
-    which names a plugin may take; batch K2), the package `format` values and the
+    with the kv pull request; naming pull request 5 renamed the other two plugin host tables. The admin API's
+    `/api/plugins/uploads` is `/api/plugins/untrusted` since batch K2 (it is a reserved plugin name, `RESERVED_NAMES`,
+    so the reserved name changed with it). Kept as they are: the package `format` values and the
     fields inside a `.shade-plugin.json`, the `PluginPackage*` names of server packages, and `signPluginFile`, which
     signs both kinds of package.
 
@@ -366,7 +366,7 @@ What changed against the old records:
     not the registry; `alerts`, `alerts-checked`, `retention` and `backups` moved to their parts' tables in migration
     0063, [0049](0049-what-belongs-in-core.md) batch S4), the action `settings.update`, the applied migration
     `0020_capabilities_settings_renamed`, and the summaries of earlier audit entries. Kept because they are the plugin
-    capability model, a different thing: `kernel/plugins/capabilities/`, `CAPABILITY_SETTINGS`,
+    capability model, a different thing: `kernel/plugins/capabilities/`, a capability definition's `settings`,
     `settingsOfCapabilities`, `setPluginCapabilityNeeds`, `isCapabilityNeeded`, `PluginInfo.missingCapabilities`, the
     admin text `pluginManager.capabilitySettings.*` (a plugin's capability linking to the screen that sets it up) and
     the table `plugin_capabilities`. The reserved plugin name `capability` (the first word of the old table) became
@@ -444,8 +444,8 @@ What changed against the old records:
         (`readAdminKvValue`, `writeAdminKvValue`);
       - errors cannot use the team (the team uses errors): errors defines what it asks (`TeamPeople`,
         `features/errors/server/team-people.ts`) and the team registers it at load (`features/team/server/alerts.ts`).
-    - 20.3. **Events where the caller needs no answer.** A part that only tells others something happened fires a hook
-      (the `HookPayloads` and runner, after commit) instead of calling into them. A call stays a call where the caller
+    - 20.3. **Events where the caller needs no answer.** A part that only tells others something happened emits an event
+      (written in its transaction and heard by subscribers, [0051](0051-one-event-bus.md)) instead of calling into them. A call stays a call where the caller
       needs the answer in its transaction (a publish check, a permission, a "who uses this?" question through `features/references`).
       This is how parts already talk; it needed no step of its own.
     - 20.4. **A feature manifest.** Each part below the entry layer, apart from the kernel, declares itself in
@@ -461,7 +461,7 @@ What changed against the old records:
       in `needs` not imported; a table declared and not listed, or listed and not declared; a foreign key to a table not
       in its owner's `referenceable`; a front door exporting a table that is not `referenceable`; a feature missing from
       `shade/exports/features.ts`, which registers every `feature.ts` with the kernel (`registerFeatures`). What a
-      feature provides is not listed: its front doors, its hooks (`server/hooks.ts`), its screens (`admin/pages`) and
+      feature provides is not listed: its front doors, its events (`defineEvent`), its screens (`admin/pages`) and
       its schedules and queues already say it, and a hand-kept copy would be noise the test cannot check cheaply.
     - 20.5. **A switch per feature.** An optional feature can be off for an instance: calendars, payments, data, forms,
       webhooks, live, notify, files and search ([0005](0005-collections-fields-languages-and-media.md) point 12). Never
@@ -669,3 +669,9 @@ What changed against the old records:
   migration, with no alias and no test on data; `plugins.uploads`, `api_tokens.user_id`, the data tasks' stored names
   and the role audit meta renamed; the migration histories squashed ([0002](0002-an-instance-anywhere-docker-runs.md)
   point 6).
+- 17 November 2026: point 18 names a capability definition's `settings`, which replaced `CAPABILITY_SETTINGS` (batch K2, mess review
+  7b).
+- 17 November 2026: the admin API's `/api/plugins/uploads` is `/api/plugins/untrusted`, the reserved plugin name `untrusted` replaces `uploads` (point 18), and `ApiToken.userId`, `CreateApiTokenInput.userId` and the token audit meta `userId` are `teamMemberId`, batch K2 (mess review rank 2).
+- 17 November 2026: the kernel's `HookPayloads` and the features' `server/hooks.ts` removed with the hooks: a part tells
+  others through events (points 5, 20.3 and 20.4, and the types the kernel names; [0051](0051-one-event-bus.md)), and `users` loses `canGive`
+  (point 18), batch K2 (mess review rank 2).

@@ -63,8 +63,8 @@ What [Media](https://docs.shadehq.dev/guide/content/media) in the docs is made o
     `shade/features/publishing/server/public.ts`)
   - `GET /uploads/*` (local driver only; `apps/api/src/http/middleware/uploads.ts`; SVGs with `SVG_CSP`)
 - **Audit** actions `media.upload`, `media.update` (with alt before/after), `media.trash`, `media.untrash`,
-  `media.purge`. **Hook**
-  `onMediaUpload` hears `media.file.uploaded`, written with the upload (decision 0051: a plugin's durable subscription,
+  `media.purge`. **Event**
+  `media.file.uploaded`, written with the upload, which a plugin hears in `on` (decision 0051: a durable subscription,
   as the plugin; its full view reads the item, `media: null` once it is gone). Updates may call `ctx.rebuild.request`.
 - **Deleted files** (`server/deleted-files.ts`): `mediaFilesDeleted(ctx, keys)` writes `media.file.deleted` (data and
   external view `{ url }`) for each stored file deleted, never throwing; the purge hears it (decision 0051).

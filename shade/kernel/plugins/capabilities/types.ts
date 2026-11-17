@@ -92,19 +92,19 @@ export interface PluginCapabilities {
   network?: CapabilityEntry & { hosts?: string[], fromSettings?: string[], streams?: string[] }
   files?: CapabilityEntry & { maxBytes: number, data: CapabilityData }
   /**
-   * Outgoing webhooks only: the events it sends, each with what it means (English), sent as `<plugin>.<event>`. Where
-   * they go is the admins' (the Webhooks screen); the delivery log is core's.
+   * Outgoing webhooks only, no parameters: the events it `emits` with an external view (decision 0051) are sent as
+   * `<plugin>.<event>`. Where they go is the admins' (the Webhooks screen); the delivery log is core's.
    */
-  webhooks?: CapabilityEntry & { events: Record<string, string> }
+  webhooks?: CapabilityEntry
   /**
    * Hears other plugins' events (decision 0010 point 27, decision 0051): lines from the manifest part `on`. Trusted plugins
-   * only. Was `events` until 16 November 2026 (read as `subscribe` until 0.1.0, `CAPABILITY_ALIASES`).
+   * only. Was `events` until 16 November 2026.
    */
   subscribe?: CapabilityEntry
   /**
    * Realtime (decision 0049 point 9.1), two channels kept apart on the consent: updates (its lines are the routes with
    * `realtime`, decision 0010 point 24) and sockets (a line per socket of the manifest part `realtime`, decision 0011
-   * point 21). Was `live`: `CAPABILITY_ALIASES`.
+   * point 21). Was `live` until 15 November 2026.
    */
   realtime?: CapabilityEntry
   notify?: CapabilityEntry & { channels: string[] }
@@ -146,27 +146,6 @@ export const CAPABILITY_NAMES = [
   'calendars', 'users', 'content', 'rebuild', 'forms', 'personalData', 'allowedSources', 'consent', 'sharedCollections', 'teamRoles', 'adminPlaces',
   'programs', 'adminPages'
 ] as const satisfies readonly CapabilityName[]
-
-/**
- * Earlier names of capabilities that stored and signed declarations may still hold (decision 0049 points 9.1 and A5): a
- * package signed before a rename keeps its signature, so its declaration is read under the new name.
- */
-export const CAPABILITY_ALIASES: Readonly<Record<string, CapabilityName>> = { live: 'realtime', services: 'programs', events: 'subscribe' }
-
-/**
- * A declaration (a manifest's `capabilities`, or a package's resolved ones) with each earlier name read as the current
- * one; anything that is not an object, or names both, is given back as it is, for its own check to refuse.
- */
-export function withCapabilityAliases(declaration: unknown): unknown {
-  if (typeof declaration !== 'object' || declaration === null || Array.isArray(declaration)) return declaration
-  const entries = Object.entries(declaration)
-  if (!entries.some(([name]) => Object.hasOwn(CAPABILITY_ALIASES, name))) return declaration
-  const names = new Set(entries.map(([name]) => name))
-  return Object.fromEntries(entries.map(([name, entry]) => {
-    const current = Object.hasOwn(CAPABILITY_ALIASES, name) ? CAPABILITY_ALIASES[name]! : name
-    return [current !== name && names.has(current) ? name : current, entry]
-  }))
-}
 
 /** One capability as resolved: its need, its parameters normalised, and the lines the consent shows. */
 export interface ResolvedCapability {

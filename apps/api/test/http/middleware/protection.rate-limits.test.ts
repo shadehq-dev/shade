@@ -198,23 +198,23 @@ describe('rate limits on Valkey, shared by the containers of an instance', () =>
       createdAt: new Date(),
       manifest: {
         format: 1,
+        formatVersion: 2,
         name: 'sandboxed',
         version: '1.0.0',
         description: 'Test only',
         capabilities: { http: {} },
         routes: [{ method: 'GET', path: '/count', auth: 'public', rateLimit: { limit: 2, windowMs: 60_000 } }],
-        hooks: [],
         adminPages: [],
         code: 'export default {}'
       } as never
-    }, { route: async () => Response.json({ count: 1 }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) })
+    }, { route: async () => Response.json({ count: 1 }), event: async () => {}, health: async () => ({ ok: true }) })
     const routes = new Map<string, { plugin: string, route: PluginRoute }>([
       ...Object.entries(trusted).map(([key, route]) => [key, { plugin: 'probe', route }] as const),
       ...sandboxed.server!.routes.map(route => [`${route.method} /sandboxed${route.path}`, { plugin: 'sandboxed', route }] as const)
     ])
     const withPlugins = () => {
       const runtime = roleRuntime('public', { redis: redis.connect() })
-      const loaded = { plugins: [], hooks: new Map(), schedules: [], routes }
+      const loaded = { plugins: [], schedules: [], routes }
       return createApp(Object.assign(runtime, { db: test.db, plugins: async () => loaded as unknown as LoadedPlugins }))
     }
     const [one, two] = [withPlugins(), withPlugins()]

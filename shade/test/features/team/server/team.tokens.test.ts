@@ -86,7 +86,7 @@ describe('tokens as their member\'s grants and their own (decision 0050 point 5)
       build: await createApiToken(as(ann), { name: 'builds', kind: 'build' }),
       data: await createApiToken(as(ann), { name: 'notes', kind: 'data', grants: { notes: 'read' } }),
       automation: await createApiToken(as(ann), { name: 'script', kind: 'automation', expiresAt: inAMonth(), actions: ['media.read'] }),
-      mcp: await createApiToken(system(), { name: 'claude', kind: 'mcp', userId: bot.id })
+      mcp: await createApiToken(system(), { name: 'claude', kind: 'mcp', teamMemberId: bot.id })
     }
     for (const [kind, token] of Object.entries(tokens) as [keyof typeof tokens, { raw: string }][]) {
       for (const surface of ['content', 'data', 'admin', 'mcp'] as const) {

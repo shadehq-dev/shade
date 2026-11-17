@@ -23,16 +23,16 @@ const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells 
 
 const sandboxPackage = {
   format: 1,
+  formatVersion: 2,
   name: 'weather',
   version: '1.0.0',
   description: 'Shows the forecast.',
   capabilities: {},
   routes: [],
-  hooks: [],
   code: 'export default { fetch() { return new Response("{}") } }'
 }
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }) }
 
 describe('trust on the Plugins page (decision 0007)', () => {
   let test: TestDatabase

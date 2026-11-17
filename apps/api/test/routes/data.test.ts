@@ -26,8 +26,8 @@ describe('the data API', () => {
     api = createApp(runtime)
     const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'crm@example.test', name: 'CRM', role: 'editor', password: 'a-long-enough-password' })
-    writer = (await createApiToken(system, { name: 'CRM', kind: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'write' } })).raw
-    reader = (await createApiToken(system, { name: 'Dashboard', kind: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'read' } })).raw
+    writer = (await createApiToken(system, { name: 'CRM', kind: 'data', teamMemberId: owner.id, grants: { 'entry-probe-posts': 'write' } })).raw
+    reader = (await createApiToken(system, { name: 'Dashboard', kind: 'data', teamMemberId: owner.id, grants: { 'entry-probe-posts': 'read' } })).raw
   })
   afterEach(async () => {
     await test.drop()

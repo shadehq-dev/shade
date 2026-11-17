@@ -14,7 +14,7 @@ import { manualClock, memoryCoordination } from '../../../../kernel/coordination
 import { realtimeChannel } from '../../../../features/realtime/server/updates.ts'
 import { SandboxPackageFile } from '../../../../features/plugin-manager/shared/untrusted.ts'
 import { clearCollections, listCollections, registerCollections } from '../../../../features/entries/shared/index.ts'
-import { probePages, probePosts } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
+import { probePosts } from '../../../testing/fixtures/plugins/entry-probe/shared/collections.ts'
 import { getSwitches, listPlugins, refreshPluginSwitch, updatePluginSettings } from '../../../../features/plugin-manager/server/plugins.ts'
 import { setPluginEnabled, uninstallPlugin } from '../../../../features/plugin-manager/server/turn-off.ts'
 import {
@@ -57,18 +57,18 @@ const declared = (extra: Record<string, unknown> = {}) => ({ http: {}, kv: { dat
 
 const file = (changes: Record<string, unknown> = {}) => ({
   format: 1,
+  formatVersion: 2,
   name: 'weather',
   version: '1.0.0',
   description: 'Shows the forecast.',
   capabilities: declared(),
   settings: { fields: [{ kind: 'text', name: 'apiKey', label: 'API key', required: true }, { kind: 'text', name: 'city', label: 'City' }], secrets: ['apiKey'] },
   routes: [{ method: 'GET', path: '/forecast', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000 } }],
-  hooks: ['onPublish'],
   code: 'export default { fetch() { return new Response("{}") } }',
   ...changes
 })
 
-const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), event: async () => {}, health: async () => ({ ok: true }) }
 
 describe('the plugin file', () => {
   it('accepts a complete file', () => {
@@ -82,20 +82,23 @@ describe('the plugin file', () => {
     expect(issues({ capabilities: undefined }).length).toBeGreaterThan(0)
     expect(issues({ capabilities: declared({ mindReading: {} }) }).length).toBeGreaterThan(0)
     expect(issues({ network: { hosts: ['api.open-meteo.com'] } }).length).toBeGreaterThan(0)
-    expect(issues({ hooks: ['onEntrySave'] }).length).toBeGreaterThan(0)
+
     expect(issues({ settings: { fields: [{ kind: 'image', name: 'logo', label: 'Logo' }], secrets: [] } }).length).toBeGreaterThan(0)
     expect(issues({ name: 'Weather App' })).toContain('Use lowercase letters, digits and dashes')
     expect(issues({ extra: true }).length).toBeGreaterThan(0)
   })
 
-  it('hears events in on from format version 2, which leaves hooks behind (decision 0051)', () => {
+  it('reads format version 2 only, which hears events in on (decision 0051)', () => {
     const issues = (changes: Record<string, unknown>) => SandboxPackageFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
-    expect(issues({ formatVersion: 2, hooks: [], on: ['entries.entry.published'] })).toEqual([])
-    expect(issues({ on: ['entries.entry.published'] })).toContain('Hearing events in on needs formatVersion 2')
-    expect(issues({ formatVersion: 2, on: ['entries.entry.published'] })).toContain('A version 2 package hears events in on, not hooks')
-    expect(issues({ formatVersion: 2, hooks: [], on: ['weather.forecast.changed'] })).toContain('weather.forecast.changed is an event of the plugin itself')
-    expect(issues({ formatVersion: 2, hooks: [], on: ['published'] }).length).toBeGreaterThan(0)
-    expect(issues({ formatVersion: 3, hooks: [] }).length).toBeGreaterThan(0)
+    expect(issues({ on: ['entries.entry.published'] })).toEqual([])
+    expect(issues({ on: ['weather.forecast.changed'] })).toContain('weather.forecast.changed is an event of the plugin itself')
+    expect(issues({ on: ['published'] }).length).toBeGreaterThan(0)
+    // Version 1, with its hooks, is gone (batch K2): a file without version 2 is refused, saying so.
+    const refused = 'Only a sandbox package of formatVersion 2 is read: build it again, with the events it hears in on'
+    expect(issues({ formatVersion: undefined })).toContain(refused)
+    expect(issues({ formatVersion: 1 })).toContain(refused)
+    expect(issues({ formatVersion: 3 })).toContain(refused)
+    expect(issues({ hooks: ['onPublish'] }).length).toBeGreaterThan(0)
   })
 })
 
@@ -301,12 +304,12 @@ describe('uploaded plugins', () => {
     await installSandboxPackage(as(), { file: file(), confirm: 'weather' })
     const same = await checkSandboxPackage(as(), file({ version: '1.0.1' }))
     expect(same).toMatchObject({ installed: { version: '1.0.0' }, asksForMore: false })
-    // A new route, a route made public or a new hook is more the plugin can do (second architecture review).
+    // A new route, a route made public or a new event heard is more the plugin can do (second architecture review).
     const limit = { limit: 60, windowMs: 60_000 }
     const routes = [{ method: 'GET', path: '/forecast', auth: 'public', rateLimit: limit }]
     expect(await checkSandboxPackage(as(), file({ routes: [...routes, { method: 'POST', path: '/reset', auth: 'public', rateLimit: limit }] }))).toMatchObject({ asksForMore: true })
-    expect(await checkSandboxPackage(as(), file({ hooks: ['onPublish', 'onUnpublish'] }))).toMatchObject({ asksForMore: true })
-    expect(await checkSandboxPackage(as(), file({ routes, hooks: [] }))).toMatchObject({ asksForMore: false })
+    expect(await checkSandboxPackage(as(), file({ on: ['entries.entry.published'], capabilities: declared({ subscribe: {} }) }))).toMatchObject({ asksForMore: true })
+    expect(await checkSandboxPackage(as(), file({ routes }))).toMatchObject({ asksForMore: false })
     const more = await checkSandboxPackage(as(), file({ version: '2.0.0', capabilities: declared({ content: {} }) }))
     expect(more).toMatchObject({ asksForMore: true, capabilities: ['content:read', 'kv', 'network:request'] })
     await installSandboxPackage(as(), { file: file({ version: '2.0.0', capabilities: declared({ content: {} }) }), confirm: 'weather' })
@@ -509,39 +512,15 @@ describe('uploaded plugins', () => {
     expect(SandboxPackageFile.safeParse(file({ health: 'yes' })).success).toBe(false)
   })
 
-  it('passes hooks about public content only, with ids rather than content; its page hooks hear entries with an address', async () => {
-    // Pages: entries with an address of their own (`linkable`, the website plugin's, decision 0013); posts: public.
-    const before = listCollections()
-    registerCollections([probePages, probePosts])
-    try {
-      const heard: unknown[] = []
-      const plugin = untrustedPluginOf({ name: 'weather', version: '1.0.0', manifest: SandboxPackageFile.parse(file({ hooks: ['onPublish', 'onEntryPublish'] })), createdAt: new Date() }, { ...noSandbox, hook: async (_name, hook, payload) => void heard.push({ hook, payload }) })
-      await plugin.hooks!.onEntryPublish!(as(), { collection: probePages.slug, entry: { id: 'p1', data: { title: 'About', slug: 'about' } } as never })
-      await plugin.hooks!.onEntryPublish!(as(), { collection: probePosts.slug, entry: { id: 'e2', data: { title: 'News' } } as never })
-      await plugin.hooks!.onEntryPublish!(as(), { collection: 'forms', entry: { id: 'e1' } as never })
-      await plugin.hooks!.onEntryPublish!(as(), { collection: 'not-registered', entry: { id: 'e3' } as never })
-      expect(heard).toEqual([
-        { hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } },
-        { hook: 'onEntryPublish', payload: { collection: probePages.slug, id: 'p1' } },
-        { hook: 'onEntryPublish', payload: { collection: probePosts.slug, id: 'e2' } },
-        // Forms are public too (the site shows them); a collection SHADE doesn't know is not.
-        { hook: 'onEntryPublish', payload: { collection: 'forms', id: 'e1' } }
-      ])
-    } finally {
-      clearCollections()
-      registerCollections(before)
-    }
-  })
-
   it('hears the events of its on list in their ids view, posted to its sandbox, with the subscribe capability (decision 0051)', async () => {
     await updateUntrustedPluginSettings(as(), { allowUntrusted: true })
-    const v2 = (on: string[]) => file({ formatVersion: 2, hooks: [], on, capabilities: declared({ subscribe: {} }) })
+    const v2 = (on: string[]) => file({ on, capabilities: declared({ subscribe: {} }) })
     // Each event a line of the consent; an event heard immediately only is refused, as is hearing without the capability.
     const consent = await checkSandboxPackage(as(), v2(['media.file.deleted', 'entries.entry.published']))
     expect(consent.on).toEqual(['media.file.deleted', 'entries.entry.published'])
     expect(consent.consent.capabilities.find(item => item.name === 'subscribe')?.lines).toEqual(expect.arrayContaining(['hears media.file.deleted', 'hears entries.entry.published']))
     await expect(checkSandboxPackage(as(), v2(['errors.error.reported']))).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(checkSandboxPackage(as(), file({ formatVersion: 2, hooks: [], on: ['media.file.deleted'] }))).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(checkSandboxPackage(as(), file({ on: ['media.file.deleted'] }))).rejects.toMatchObject({ code: 'VALIDATION' })
 
     await installSandboxPackage(as(), { file: v2(['media.file.deleted', 'entries.entry.published']), confirm: 'weather' })
     const heard: { name: string, payload: unknown }[] = []
@@ -557,7 +536,7 @@ describe('uploaded plugins', () => {
     // Its ids view: which event, about what, when and who caused it; never its data (the file's address).
     expect(heard).toEqual([{ name: 'media.file.deleted', payload: expect.objectContaining({ name: 'media.file.deleted', data: null, subject: expect.objectContaining({ id: expect.any(String) }) }) }])
 
-    // An entry's events only for a collection with a public API, as its hooks.
+    // An entry's events only for a collection with a public API.
     const before = listCollections()
     registerCollections([probePosts])
     try {
@@ -566,7 +545,9 @@ describe('uploaded plugins', () => {
       const on = plugin.on!['entries.entry.published'] as (ctx: ServiceContext, event: unknown) => Promise<void>
       await on(as(), { name: 'entries.entry.published', subject: { type: probePosts.slug, id: 'e1' }, data: null })
       await on(as(), { name: 'entries.entry.published', subject: { type: 'not-public', id: 'e2' }, data: null })
-      expect(heard.map(event => (event.payload as { subject: { id: string } }).subject.id)).toEqual(['e1'])
+      // Forms are public too (the site shows them); a collection SHADE doesn't know is not.
+      await on(as(), { name: 'entries.entry.published', subject: { type: 'forms', id: 'e3' }, data: null })
+      expect(heard.map(event => (event.payload as { subject: { id: string } }).subject.id)).toEqual(['e1', 'e3'])
     } finally {
       clearCollections()
       registerCollections(before)

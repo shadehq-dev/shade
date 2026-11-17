@@ -111,7 +111,7 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
  * Switches a plugin off, the guided way.
  * - Permission: `plugins.manage`. CONFLICT when a guard blocks or a plugin that is on requires it.
  * - `redirectItemsTo`: every public item page of its collections should redirect there (302) while it is off. The
- *   switch's hook (`onPluginSwitch`) carries it with the item pages' paths, and the plugin that keeps redirects (the
+ *   switch's event (`plugins.plugin.switched`) carries it with the item pages' paths, and the plugin that keeps redirects (the
  *   website plugin, decision 0013) makes them, and removes them when the plugin is switched on again.
  * - Audit `plugins.disable` with the choices.
  * - Afterwards the other active admins get an email saying who switched it off and what was chosen (decision 0007,

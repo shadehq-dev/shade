@@ -185,11 +185,11 @@ export function isUntrustedPlugin(name: string): boolean {
 
 /**
  * Replaces the untrusted plugins (decision 0007): they join the plugins loaded at start (the Plugins screen, the switch, settings),
- * the route table and the hooks, without a restart. What each may have is `validatePlugin`'s for an untrusted plugin,
+ * the route table and the events they hear, without a restart. What each may have is `validatePlugin`'s for an untrusted plugin,
  * its parts included (`untrustedPartProblems`: what its capabilities allow). A name a plugin loaded at start has, or
  * one that fails `validatePlugin`, is refused (Error) and nothing changes.
  */
-/** What follows the untrusted plugins whenever they are set (the event bus subscribes their hooks), at import. */
+/** What follows the untrusted plugins whenever they are set (the event bus subscribes their `on`), at import. */
 const untrustedFollowers: ((plugins: readonly ShadePlugin[]) => void)[] = []
 
 /** Calls `follow` with the untrusted plugins each time they are set (`setUntrustedPlugins`), and with today's at once. */
@@ -267,9 +267,9 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
   'collections', 'plugins', 'user', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin', 'dashboard',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b; `capabilities`, decision 0008; `trust` and
-  // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23). `uploads` keeps
-  // its old name in the admin API (decision 0004 point 18).
-  'catalog', 'packages', 'uploads', 'capabilities', 'trust', 'approvals', 'processes', 'health',
+  // `approvals`, decision 0007; `processes`, decision 0010 point 16; `health`, decision 0010 point 23).
+  // `untrusted`, the untrusted plugins' own area (decisions 0004 point 18 and 0007).
+  'catalog', 'packages', 'untrusted', 'capabilities', 'trust', 'approvals', 'processes', 'health',
   'backup', 'payments', 'email', 'forms', 'team', 'users', 'calendars', 'consent', 'privacy', 'retention', 'data', 'ai',
   // Core tables' first words.
   'audit', 'calendar', 'custom', 'entry', 'error', 'events', 'feature', 'form', 'frontends', 'idempotency', 'instance', 'limit', 'media',
@@ -497,10 +497,9 @@ export function rateLimitProblems(key: string, auth: PluginRouteAuthKind, limit:
  *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0008),
  *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/user/<name>/*`).
- * 6. Hooks: each an alias of a catalog event, subscribed by the events' manifest part `on` (decision 0051).
- * 7. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
- * 8. Every feature part registers itself (data sources, collection tables, publish checks, payments, MCP tools,
- *    retention, personal data, consent; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
+ * 6. Schedules: collected into `schedules`; the worker container role runs them (`Scheduler`, through `startBackground` in apps/api) — never the admin or public role.
+ * 7. Every feature part registers itself (data sources, collection tables, publish checks, payments, MCP tools,
+ *    retention, personal data, consent, the events a plugin hears in `on`; `manifest-parts.ts`). The collections feature part's `finish` registers the content model once
  *    every plugin's tables are.
  *
  * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0009) are checked by their feature part and

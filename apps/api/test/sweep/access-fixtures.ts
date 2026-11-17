@@ -53,6 +53,7 @@ export const sandboxProbe = untrustedPluginOf({
   createdAt: new Date(),
   manifest: {
     format: 1,
+    formatVersion: 2,
     name: 'sandbox-probe',
     version: '1.0.0',
     description: 'Test only',
@@ -61,7 +62,6 @@ export const sandboxProbe = untrustedPluginOf({
       { method: 'GET', path: '/open', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000 } },
       { method: 'POST', path: '/editors', auth: 'session' }
     ],
-    hooks: [],
     adminPages: [],
     code: 'export default {}'
   } as never
@@ -70,7 +70,6 @@ export const sandboxProbe = untrustedPluginOf({
     passed.push(request)
     return Response.json({ ok: true })
   },
-  hook: async () => {},
   event: async () => {},
   health: async () => ({ ok: true })
 })
@@ -163,11 +162,11 @@ export const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown
   'POST /api/plugins/catalog/:name/uninstall': { body: { confirm: 'no-such-plugin' } },
   'POST /api/plugins/packages': { body: { file: 'not a package', acceptTrusted: true } },
   'POST /api/plugins/packages/check': { body: { file: 'not a package' } },
-  'POST /api/plugins/uploads': { body: { file: 'not a plugin', confirm: 'no-such-plugin' } },
-  'POST /api/plugins/uploads/check': { body: { file: 'not a plugin' } },
-  'POST /api/plugins/uploads/:name/remove': { body: { confirm: 'no-such-plugin' } },
-  'PUT /api/plugins/uploads/:name/pages/:slug': { body: { values: {} } },
-  'PUT /api/plugins/uploads/settings': { body: { allowUntrusted: false } },
+  'POST /api/plugins/untrusted': { body: { file: 'not a plugin', confirm: 'no-such-plugin' } },
+  'POST /api/plugins/untrusted/check': { body: { file: 'not a plugin' } },
+  'POST /api/plugins/untrusted/:name/remove': { body: { confirm: 'no-such-plugin' } },
+  'PUT /api/plugins/untrusted/:name/pages/:slug': { body: { values: {} } },
+  'PUT /api/plugins/untrusted/settings': { body: { allowUntrusted: false } },
   'POST /api/privacy/erase': { body: { email: 'nobody@example.test' } },
   'POST /api/consent/receipts/erase': { body: { receiptId: '00000000-0000-4000-8000-000000000001' } },
   'POST /api/consent/receipts/find': { body: { receiptId: '00000000-0000-4000-8000-000000000001' } },

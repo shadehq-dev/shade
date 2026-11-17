@@ -184,7 +184,7 @@ describe('user roles (decision 0011)', () => {
     await expect(as({ user: { id: bob.id }, role: 'helper', scope: places.a })).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('refuses giving roles through the SDK for a plugin without canGive, without a user, or with a context SHADE did not make', async () => {
+  it('refuses giving roles through the SDK for a plugin without users.roles.give, without a user, or with a context SHADE did not make', async () => {
     const fan = await user('fan@example.test')
     const bob = await user('bob@example.test')
     await giveUserRole(ctx(), fan.id, { role: 'flat-roles:fan' })

@@ -58,7 +58,7 @@ describe('the logger', () => {
     loggerFor('shop').info('order paid', { count: 1 })
     expect(last()).toMatchObject({ plugin: 'shop', msg: 'order paid', count: 1 })
 
-    const base = { db: {}, actor: null, via: 'cli', hooks: {}, log } as unknown as ServiceContext
+    const base = { db: {}, actor: null, via: 'cli', log } as unknown as ServiceContext
     runWithRequestId('req-3', () => forPlugin(base, 'booking').log!.warn('slot taken'))
     expect(last()).toMatchObject({ plugin: 'booking', level: 'warn', requestId: 'req-3' })
     asPlugin(base, 'invoices').log!.info('sent')

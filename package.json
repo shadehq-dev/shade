@@ -8,6 +8,7 @@
     "node": ">=26.0.0"
   },
   "scripts": {
+    "preinstall": "node scripts/install-guard.mjs",
     "dev": "docker compose up -d --wait postgres redis && pnpm --parallel --filter \"./apps/*\" dev",
     "dev:check": "node scripts/dev-check.mjs",
     "build": "pnpm --recursive --filter \"./apps/*\" build",

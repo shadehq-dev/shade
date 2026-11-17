@@ -92,8 +92,8 @@ What [Team and roles](https://docs.shadehq.dev/guide/users-and-security/users) i
   `teamRoleProblems`, checked by the loader; `teamRoleLines`, the `teamRoles` consent entry) are custom roles of the
   plugin, under `<plugin>.<role>` (`CustomRoleKey` in `kernel/actor.ts`), with `custom_roles.plugin`, `required`,
   and `declared`; a role gives the plugin's roles with the grant
-  `{ action: 'team.roles.give', roles }` in its `required` list (`manages` is read as that grant until 0.1.0, not both;
-  only roles of the same plugin, never core roles; the action is `in-person` and `never-ai`, and admins' own custom roles
+  `{ action: 'team.roles.give', roles }` in its `required` list (only
+  roles of the same plugin, never core roles; the action is `in-person` and `never-ai`, and admins' own custom roles
   can't hold it):
   - `server/roles.ts`: `syncPluginRoles` (at start, by the admin container role: adds new roles, takes `required`
     (with its grants) as declared, adds newly declared defaults and keeps the admin's choices, drops roles no longer declared),
@@ -327,7 +327,7 @@ What [API tokens](https://docs.shadehq.dev/guide/users-and-security/api-tokens) 
   `shade/features/team/shared/auth.ts`.
 - **Table**: `api_tokens` in `shade/features/team/server/team.sql.ts` — `id`, `team_member_id` (cascade), `name`,
   `token_hash` (unique), `prefix`, `kind` (enum `api_token_kind`: `read`/`mcp`/`data`/`build`/`program`/`automation`, `last_used_at`, `expires_at`, `created_at`; index on
-  `team_member_id`. The admin API's `ApiToken.userId` and `CreateApiTokenInput.userId` name the team member.
+  `team_member_id`. The admin API's `ApiToken.teamMemberId` and `CreateApiTokenInput.teamMemberId` name the team member.
 - **Admin screen**: `shade/features/team/admin/pages/tokens.vue`; texts under `users.tokens.*` in
   `shade/features/team/admin/locales/{en,nl}.json`; sidebar entry in `shade/features/team/admin/nav.ts`.
 - **API routes** (`apps/api/src/http/controllers/team.ts`, session cookie):

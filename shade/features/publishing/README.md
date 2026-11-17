@@ -156,8 +156,8 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - tables: `server/releases.sql.ts` (`releases`, `release_items` with the `version_id` kept when an item is added);
   - service: `server/releases.ts`. `publishRelease` runs every item's publish service (`publishPage`,
     `publishEntry`, `unpublishPage`, `unpublishEntry`) on one transaction: a context whose `db` is the transaction
-    (their own transactions become savepoints), and whose `rebuild` and `hooks` collect what to replay after the
-    commit. Failures are collected per item (issue path = the item's id) and roll everything back; the reasons are
+    (their own transactions become savepoints), and whose `rebuild` collects what to replay after the commit; the
+    events are written in the transaction, so their deliveries follow its commit. Failures are collected per item (issue path = the item's id) and roll everything back; the reasons are
     kept in `releases.error` while the release is still open (never on one another publish put live meanwhile). Before that transaction it runs each publish item's prechecks (`precheckPublish`, the
     plugins' `publishPrechecks`: the website's accessibility check), so nothing is locked while they run, and hands
     them to `publishEntryPrechecked`; items changed meanwhile refuse the release with CONFLICT. Its schedule is marked
@@ -221,7 +221,7 @@ What [Publishing and preview](https://docs.shadehq.dev/guide/publishing/publishi
   - nothing new to review refused, and submitting without edit permission;
   - the AI's pending changes in the queue, only for those who may publish.
 - `shade/test/features/publishing/server/releases.test.ts` (Postgres):
-  - pages published and unpublished and a post published at once, with rebuilds and hooks only after the commit,
+  - pages published and unpublished and a post published at once, with rebuilds and events' deliveries only after the commit,
     and the items' audit entries noting the release;
   - all or nothing: a deleted page and a post the role may not publish make nothing go live, with both reasons;
   - scheduled through `runDueSchedules`, and a scheduled empty release failing visibly;

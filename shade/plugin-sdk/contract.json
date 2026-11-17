@@ -77,9 +77,6 @@
       "EventSubject": { "since": "0.1.0", "kind": "type", "experimental": true },
       "FieldDescriptor": { "since": "0.1.0", "kind": "type" },
       "GivenConsent": { "since": "0.1.0", "kind": "value" },
-      "HookHandler": { "since": "0.1.0", "kind": "type" },
-      "HookName": { "since": "0.1.0", "kind": "type" },
-      "HookPayloads": { "since": "0.1.0", "kind": "type" },
       "HttpMethod": { "since": "0.1.0", "kind": "type" },
       "Id": { "since": "0.1.0", "kind": "value" },
       "ImageValue": { "since": "0.1.0", "kind": "value" },
@@ -312,7 +309,6 @@
       "sendEmailInLanguages": { "since": "0.1.0", "kind": "value" },
       "sendRealtimeMessage": { "since": "0.1.0", "kind": "value" },
       "sendRealtimeUpdate": { "since": "0.1.0", "kind": "value" },
-      "sendWebhookEvent": { "since": "0.1.0", "kind": "value", "deprecated": { "in": "0.1.0", "use": "emit" } },
       "settingsIn": { "since": "0.1.0", "kind": "value" },
       "singletonCheck": { "since": "0.1.0", "kind": "value" },
       "singletonId": { "since": "0.1.0", "kind": "value" },
@@ -497,7 +493,6 @@
       "forms": { "since": "0.1.0", "kind": "part", "experimental": true },
       "guards": { "since": "0.1.0", "kind": "part" },
       "health": { "since": "0.1.0", "kind": "part" },
-      "hooks": { "since": "0.1.0", "kind": "part" },
       "mcp": { "since": "0.1.0", "kind": "part" },
       "mediaUsers": { "since": "0.1.0", "kind": "part" },
       "name": { "since": "0.1.0", "kind": "part" },
@@ -527,7 +522,6 @@
       "jobs": { "since": "0.1.0", "kind": "part" },
       "contractAfter": { "since": "0.1.0", "kind": "part", "experimental": true },
       "dataMigrations": { "since": "0.1.0", "kind": "part", "experimental": true },
-      "dataTasks": { "since": "0.1.0", "kind": "part", "experimental": true, "deprecated": { "in": "0.1.0", "use": "dataMigrations" } },
       "on": { "since": "0.1.0", "kind": "part", "experimental": true },
       "server": { "since": "0.1.0", "kind": "part" },
       "settings": { "since": "0.1.0", "kind": "part" },
@@ -752,7 +746,9 @@
         "Roles as grants (decision 0050 points 2, 3 and 9): a team role gives the plugin's roles with the grant `{ action: 'team.roles.give', roles: [...] }` in its `required` (`TeamRolesGiveGrant`), and a user role with `{ ability: 'users.roles.give', roles: [...] }` in its `can` (`UsersRolesGiveGrant`), instead of `manages` and `canGive`, renamed directly since 0.1.0 is not released (decision 0009). `manages` and `canGive` are read as those grants until 0.1.0, which removes them; a role may use one way or the other, not both. The consent's lines stay the same, so moving to the grants asks nothing again. Custom roles keep their grants in one list (`custom_roles.grants`, migration 0071); the testing entry's `setCustomRoles` takes a role's `grants`, or its `actions` with `fieldRules` and `entryLimits` as before.",
         "Tokens as presets (decision 0050 point 5): a team member acting through an API token carries `ctx.actor.token: { kind, actions }` (`kind` one of `read`, `build`, `data`, `automation`, `mcp`; `actions` a data or automation token's own), instead of the flags `readOnly`, `build`, `grants` and `automation`, removed directly since 0.1.0 is not released (decision 0009); `readOnly` stays only on a plugin's read models. A plugin that told a token from a person checks `ctx.actor.token`. What a token may do is unchanged: its member's role now and its own set, checked by `can` and `assertCan`.",
         "Error forwarding keeps (decision 0019 point 11.5, amended 17 November 2026): `ErrorForwardAnswer` is `'sent' | 'kept' | 'declined'`. Answer `'kept'` when the plugin's own settings keep an error in the instance (a browser's error its admin keeps in, an error its sample rate leaves out): core's port then sends nothing either. A plugin that answers `'sent'` or `'declined'` is unchanged.",
-        "Roles, conditions and the Roles screen (decision 0050 points 3, 7 and 8): `assertCan(actor, action, { entry, groups })` also checks the grant's `entries` condition on one row (its `createdBy` and `groups`, and the member's groups), and `conditionsOf(ctx, action)` gives that condition as a filter for a plugin's queries on its own tables (`EntriesCondition`: `own` with the member, `group` with the member's groups, or null for every row); both experimental. A grant's `entries` condition now holds for a plugin's own actions as for a collection's. The Roles screen offers it on collections; on a plugin's own actions it comes with the first plugin that filters by it. The testing entry's `setCustomRoles` takes a role's `grants` or its `actions` with `fieldRules` and `entryLimits`, as before."
+        "Roles, conditions and the Roles screen (decision 0050 points 3, 7 and 8): `assertCan(actor, action, { entry, groups })` also checks the grant's `entries` condition on one row (its `createdBy` and `groups`, and the member's groups), and `conditionsOf(ctx, action)` gives that condition as a filter for a plugin's queries on its own tables (`EntriesCondition`: `own` with the member, `group` with the member's groups, or null for every row); both experimental. A grant's `entries` condition now holds for a plugin's own actions as for a collection's. The Roles screen offers it on collections; on a plugin's own actions it comes with the first plugin that filters by it. The testing entry's `setCustomRoles` takes a role's `grants` or its `actions` with `fieldRules` and `entryLimits`, as before.",
+        "Earlier names removed (batch K2 of decision 0049, 17 November 2026), directly, since 0.1.0 is not released (decision 0009): `sendWebhookEvent` (use `emit(ctx, 'order.paid', subject, data)` with the event in `emits`), the manifest part `dataTasks` (use `dataMigrations`), the `webhooks` capability's `events` list (declare each event in `emits` with an `external` view; `webhooks: {}` sends them, each a line of the consent), the capability names `live`, `services` and `events` (now `realtime`, `programs` and `subscribe`: a package that still declares one is refused as an unknown capability), a sandbox route's `live` (use `realtime`), the bridge's `shade.live.send` (use `shade.realtime.send`) and a stored tree's `repeat.live` (use `repeat.realtime`).",
+        "The hooks removed (decision 0051, batch K2, 17 November 2026), directly, since 0.1.0 is not released (decision 0009): the manifest part `hooks` and the types `HookHandler`, `HookName` and `HookPayloads` are gone, and a manifest with `hooks` is refused. A plugin hears the same events in `on`, with the `subscribe` capability (each event a line of its consent), each handler getting the `ShadeEvent` in its full view as `event.data`: `onEntrySave`, `onEntryPublish`, `onEntryUnpublish` and `onEntryDelete` are `entries.entry.saved`, `.published`, `.unpublished` and `.deleted` (`{ collection, entry }`, `entry` null once its version is purged; the deleted entry's id is `event.subject.id`), `onMediaUpload` is `media.file.uploaded` (`{ filename, mime, media }`, `media` null once it is gone), `onAddressesMoved` is `paths.addresses.moved` (`{ moves, live }`), `onPluginSwitch` is `plugins.plugin.switched` (a plugin still never hears its own switch-off), `onPluginSettings` is `plugins.plugin.settings-changed` and `onErrorReported` is `errors.error.reported`, heard only with `{ handler, delivery: 'immediate', repair }`. A sandbox package must be `formatVersion: 2`, its events in `on`: version 1, with `hooks` (`onEntryPublish`, `onEntryUnpublish`, `onPublish`, `onUnpublish`), is refused, and the sandbox no longer gets `POST /__shade/hooks/<hook>`. A team role's `manages` and a user role's `canGive` are gone too: give roles with `{ action: 'team.roles.give', roles }` in `required` and `{ ability: 'users.roles.give', roles }` in `can`; a role that still has either is refused."
       ]
     }
   }

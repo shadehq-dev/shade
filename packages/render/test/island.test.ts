@@ -182,15 +182,6 @@ describe('client islands (decision 0017)', () => {
     }
   })
 
-  it('reads a stored tree\'s repeat.live as realtime (its name before decision 0049 point 9.1)', () => {
-    const data = islandOf([
-      el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', query: { order: ex('\'o 1\'') }, result: 'order', repeat: { every: 30, while: ex('state.order.status == \'pending\''), live: true } }] }] })
-    ], { order: { type: 'answer', route: { plugin: 'shop', method: 'GET', route: '/status' }, initial: lit(null) } })
-    const json = JSON.stringify(data)
-    expect(json).toContain('"realtime":true')
-    expect(json).not.toContain('"live":true')
-  })
-
   it('calls a realtime repeating call again as soon as SHADE says it changed, skipping the scheduled one, and stops listening when done', async () => {
     const data = islandOf([
       el('p', 'p', {}, [text('t', bound('state.order.status ?? \'\''))], { events: [{ on: 'load', actions: [{ action: 'callRoute', plugin: 'shop', route: '/status', method: 'GET', query: { order: ex('\'o 1\'') }, result: 'order', repeat: { every: 30, while: ex('state.order.status == \'pending\''), realtime: true } }] }] })

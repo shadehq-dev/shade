@@ -24,7 +24,7 @@ describe('the content API', () => {
     api = createApp(runtime)
     const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', rebuild: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createTeamMember(system, { email: 'build@example.test', name: 'Build', role: 'editor', password: 'a-long-enough-password' })
-    token = (await createApiToken(system, { name: 'Site', kind: 'read', userId: owner.id })).raw
+    token = (await createApiToken(system, { name: 'Site', kind: 'read', teamMemberId: owner.id })).raw
   })
   afterAll(async () => {
     resetEntryProbe()

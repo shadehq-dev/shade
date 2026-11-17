@@ -6,8 +6,8 @@
  */
 
 /**
- * The grant that lets a user role's members give and take the plugin's roles it names (decision 0050 point 9, was
- * `canGive`): `{ ability: 'users.roles.give', roles: ['staff'] }`, in the role's `can`. Each role it names is one the
+ * The grant that lets a user role's members give and take the plugin's roles it names (decision 0050 point 9):
+ * `{ ability: 'users.roles.give', roles: ['staff'] }`, in the role's `can`. Each role it names is one the
  * role includes (directly or through others), never itself or one at its level or above; in its own scope when it has
  * one.
  */
@@ -27,7 +27,6 @@ export const USERS_ROLES_GIVE = 'users.roles.give'
  * - `scope`: a role given for one row of one of the plugin's own tables, by the table's name without the plugin's
  *   prefix (`locations` for `appointments_locations`), such as a location or a team; a role without one is given as it
  *   is;
- * - `canGive`: the roles its members give and take, as before 0.1.0: read as `users.roles.give` until then;
  * - `default`: every account with a confirmed address has the role without anyone giving it. Not built yet: the loader
  *   refuses it until it is (decision 0011 point 11).
  */
@@ -37,8 +36,6 @@ export interface PluginUserRoleDefinition {
   can?: readonly (string | UsersRolesGiveGrant)[]
   includes?: readonly string[]
   scope?: string
-  /** @deprecated Use `{ ability: 'users.roles.give', roles }` in `can`; read until 0.1.0. */
-  canGive?: readonly string[]
 }
 
 /** A plugin's user roles: each role by its short name. */
@@ -66,7 +63,7 @@ export interface PluginUsers {
 export const USER_ROLE_LIMITS = { roles: 50, abilities: 100, links: 50, nameLength: 60, abilityLength: 100 } as const
 
 /** The keys a role may have; any other is refused, never ignored. */
-export const USER_ROLE_KEYS: readonly string[] = ['default', 'can', 'includes', 'scope', 'canGive']
+export const USER_ROLE_KEYS: readonly string[] = ['default', 'can', 'includes', 'scope']
 
 /** The keys of the manifest part `users`; any other is refused, never ignored. */
 export const USERS_PART_KEYS: readonly string[] = ['roles', 'profile']
@@ -110,7 +107,7 @@ export interface ReadUserRole {
   can: string[]
   includes: string[]
   scope: string | null
-  /** The roles its `users.roles.give` grant names (or its `canGive`, before 0.1.0). */
+  /** The roles its `users.roles.give` grant names. */
   gives: string[]
 }
 
@@ -134,7 +131,7 @@ export function userRolesOf(plugin: { users?: unknown }): Record<string, ReadUse
       can: stringsOf(role.can),
       includes: stringsOf(role.includes),
       scope: typeof role.scope === 'string' ? role.scope : null,
-      gives: grant ? stringsOf(grant.roles) : stringsOf(role.canGive)
+      gives: grant ? stringsOf(grant.roles) : []
     }
   }
   return roles
@@ -183,8 +180,8 @@ export const storedUserRole = (plugin: string, role: string): string => `${plugi
 
 /**
  * The consent's lines for a plugin's roles (decision 0011), each a name the signature covers, so an update that adds a
- * role or an ability (its own or through `includes`), changes a scope or widens the roles it gives (`users.roles.give`,
- * or `canGive`: the same line, so moving from one to the other asks nothing again) lists a new line and asks again:
+ * role or an ability (its own or through `includes`), changes a scope or widens the roles it gives (`users.roles.give`)
+ * lists a new line and asks again:
  * `staff`, `staff per locations`, `staff: bookings.read`, `manager can give staff`. A role without a scope is
  * `member everywhere`, so removing a scope (which makes the role apply everywhere) is a new line too.
  */

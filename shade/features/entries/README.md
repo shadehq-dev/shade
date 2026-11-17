@@ -66,9 +66,10 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   the website plugin's `server/read.ts` (`getPublicPage`).
 - **MCP:** `shade/features/ai/server/mcp/collection-tools.ts` provides `list_collections`, `list_entries`,
   `get_entry`, `create_draft_entry` and `update_draft_entry`.
-- **Hooks:** `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`, `onEntryDelete` (`server/hooks.ts`): aliases of the
-  entry events until 0.1.0 (decision 0051), each a plugin's durable subscription, delivered on the worker as the plugin;
-  `onEntryDelete` when an entry goes to the trash, below, with `{ collection, id }`.
+- **Events:** `entries.entry.saved`, `.published`, `.unpublished` and `.deleted` (`server/events.ts`, decision 0051),
+  which a plugin hears in `on` (with the `subscribe` capability), durably, on the worker, as the plugin; their full view
+  is `{ collection, entry }`, the entry at its version, or `entry: null` once that version is purged; `.deleted` when an
+  entry goes to the trash, below.
 - **Audit actions:** `collections.<slug>.create|update|restore|publish|unpublish`, and the trash's (below).
 - **An instance's export** (decision 0003 point 11): `server/export-rows.ts`, `collectionSchemaOf` (a collection's declaration as JSON) and `exportEntriesPage(db, slug, after, limit)` (entries by id: the published data, or the working copy, with the draft only when it differs, and each language's translations as stored). No actor: `instance-export` checks first. Tested in `shade/test/features/instance-export/server/export.test.ts`.
 - **A content export's import** (decision 0003 point 11.12): `server/import-rows.ts`, `importEntryShell` (pass 1: the row with its id and times, relations empty) and `importEntryContent` (pass 2: the working copy whole, every language, and with drafts the published version and the draft as versions, status and times as exported), in the import's transaction. Each checks the collection's `create` and runs the schema, json checks and reference checks of a save; no audit entry or hook per entry. Tested in `shade/test/features/instance-export/server/import.test.ts`.
@@ -161,8 +162,8 @@ What [Drafts, publishing and version history](https://docs.shadehq.dev/guide/con
   `collections.<slug>.publish` with the `versionId` (and the note) for publish, and `collections.<slug>.unpublish`
   for unpublish. Pages are audited as
   `collections.website-pages.*`.
-- **Hooks** (as their events, decision 0051): `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`; an untrusted
-  plugin's `onPublish` and `onUnpublish` too, through its sandbox. Only when something changed.
+- **Events** (decision 0051): `entries.entry.saved`, `.published` and `.unpublished`, which plugins hear in `on`, an
+  untrusted plugin's in their ids view, through its sandbox. Only when something changed.
 - **Rebuilds**: asked for from the entries' events by publishing (`publishing/server/rebuild-events.ts`, decision
   0051): publish, unpublish, delete of a live entry and every change of a collection without drafts, when the
   collection has `publicApi`. The events carry `change` (`create`, `update`, `restore`) for the reason.
@@ -243,7 +244,7 @@ What [Languages](https://docs.shadehq.dev/guide/content/languages) in the docs i
     `?locale=`. `GET /api/v1/content/website/pages` returns one summary per page per visible language (`locale`,
     `slug`, `path`).
   - The SDK (`shade/sdk/index.ts`) passes `locale` on `site`, `page`, `media`, `data` and collection reads.
-- **Hooks**: `onEntrySave` also runs after a language save, with the entry in that language.
+- **Events**: `entries.entry.saved` is written after a language save too, its full view the entry in that language.
 - **Out-of-date translations** (decision 0005 point 7.1): `shade/features/entries/server/translation-state.ts`
   (`textsOf`, `outdatedAfter`, `trackOutdated`, called by `saveLanguage` and `saveData` in the save's transaction;
   `outdatedIn` for `meta.outdated`, `outdatedLanguages` for a list's `meta.outdatedLanguages`; `markTranslationDone`;
@@ -384,8 +385,8 @@ point 14).
   out referrers in the trash unless `{ trashed: true }` (then named "(in the trash)"), and the media users it answers
   are marked `trashed`.
 - **Service:** `server/trash.ts`: `deleteEntry` (moves to the trash: unpublishes, keeps the title, rebuilds when live;
-  `entries.entry.deleted`, which `onEntryDelete` hears), `restoreEntry` (back as a draft; refused while it uses something in
-  the trash; `entries.entry.saved`, which `onEntrySave` hears), `purgeEntry` (deletes forever; refused while anything uses it),
+  `entries.entry.deleted`), `restoreEntry` (back as a draft; refused while it uses something in
+  the trash; `entries.entry.saved`), `purgeEntry` (deletes forever; refused while anything uses it),
   and, for the trash feature (`features/trash`, which has the Trash screen, "Empty trash" and retention's `trash` kind),
   `trashedEntries` (the newest of the given collections, and how many), `limitedTrashedEntries` (those the actor's
   entry limit leaves out) and `purgeExpiredEntries` (retention: again while a pass deletes something, one used only by

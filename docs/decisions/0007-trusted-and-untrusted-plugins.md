@@ -1,6 +1,7 @@
 # 0007 — Plugins are trusted or untrusted
 
-**Status: Accepted** (21 October 2026). Built. Consolidates how plugins reach an instance and how far they are
+**Status: Accepted** (21 October 2026). Built, except schedules for untrusted plugins (point 7, with
+[0008](0008-one-capabilities-declaration.md) point 11). Consolidates how plugins reach an instance and how far they are
 trusted: old records 0044 (installed plugins), 0034 and 0040 (the sandbox, signatures, blocks and admin pages), 0011
 (switching on and off, settings, the guided turn-off, uninstall), 0031 points 1 and 2 (the SDK and the native and
 sandboxed kinds, EmDash as prior art), with old 0050's "What this is not", old 0053 point 8, old 0055 point 2, old 0056
@@ -51,7 +52,7 @@ What changed against the old records:
 ## Decision
 1. **Two kinds of plugin.**
    - **Trusted**: a server package that a trusted key signed (point 5) or that an admin approved (point 6). It runs
-     inside the API's process, with its own tables and migrations, routes, schedules, hooks, admin screens, collections,
+     inside the API's process, with its own tables and migrations, routes, schedules, the events it hears, admin screens, collections,
      a site part (`head`), contributions to other plugins, MCP tools and core's capabilities. Its declaration
      ([0008](0008-one-capabilities-declaration.md)) bounds what core grants it (`uses`, what it may do acting as itself,
      its hosts on the SDK's fetch), not what its code can technically do: it can do anything the API's process can, and
@@ -171,15 +172,14 @@ What changed against the old records:
 7. **Untrusted plugins run in the sandbox.**
    - **The sandbox package**: one JSON file, `<name>.shade-plugin.json` (format 1): `name` (kebab-case, not a trusted
      plugin's name), `version`, `description`, `author`, its declaration (its hosts among it), `settings` in SHADE's
-     settings format with `secrets`, `routes` (`{ method, path, auth: 'public' | 'session', rateLimit }`), `hooks`
-     (`onEntryPublish`, `onEntryUnpublish`, `onPublish`, `onUnpublish`; format version 1, read until 0.1.0) or, from
-     `formatVersion: 2`, `on` (the catalog events it hears, with the `subscribe` capability, each in its ids view at
+     settings format with `secrets`, `routes` (`{ method, path, auth: 'public' | 'session', rateLimit }`),
+     `formatVersion: 2` (the only version read; version 1's `hooks` were removed in batch K2), `on` (the catalog events it hears, with the `subscribe` capability, each in its ids view at
      `POST /__shade/events/<name>`; [0051](0051-one-event-bus.md)), `adminPages`, what it hands other plugins
      (`contributes`, plain JSON), and `code`: one ES module in the Workers format
      (`export default { fetch(request, env) }`), which may import `shade`, a small module SHADE adds (`connect(env)`),
      to call SHADE.
    - **The runtime**: `workerd` (Apache-2.0), one child process per plugin, started only while at least one untrusted
-     plugin is on, in every container role, the worker's included, so a schedule's hooks (a scheduled publish) reach
+     plugin is on, in every container role, the worker's included, so the events a schedule causes (a scheduled publish) reach
      untrusted plugins there as on the admin ([0002](0002-an-instance-anywhere-docker-runs.md) point 3). Each plugin
      listens on its own port on 127.0.0.1 and answers only SHADE. It has no `process`, no file system and no
      environment; it is started with only what `workerd` needs, never the API's secrets.
@@ -205,19 +205,18 @@ What changed against the old records:
      as a form under the plugin's sidebar group, for admins only, saved into the plugin's kv under the page's slug.
      No plugin code runs in the admin.
    - **What it does not get**: writing content, drafts, team members or user accounts, form submissions, orders or any
-     personal data, user routes, user roles, `uses`, `requires` and `shares`, admin parts in Vue, and the hook
-     `onErrorReported`. Private files, outgoing webhooks and the job queue stay with trusted plugins
-     ([0008](0008-one-capabilities-declaration.md) point 12). Schedules are decided and still to be built
-     ([0008](0008-one-capabilities-declaration.md) point 11). A later decision may open another of these as a
+     personal data, user routes, user roles, `uses`, `requires` and `shares`, admin parts in Vue, and the event
+     `errors.error.reported`. Private files, outgoing webhooks and the job queue stay with trusted plugins
+     ([0008](0008-one-capabilities-declaration.md) point 12). Schedules are decided (to be built,
+     [0008](0008-one-capabilities-declaration.md) point 11). A later decision may open another of these as a
      capability of its own (old 0034's "later" list named writing content and jobs); never what a trusted plugin can do.
-     Its page hooks hear only public content, by id, for entries of collections with an address; its `on` events
-     carry ids only, an entry's only for a collection with a public API.
+     Its `on` events carry ids only, an entry's only for a collection with a public API.
    - **Decided by its capabilities** (16 November 2026, batch B4a of [0049](0049-what-belongs-in-core.md) point 7):
      what an untrusted plugin may have is one property of each capability
      ([0008](0008-one-capabilities-declaration.md) point 1), not a second path through the manifest. Its parts are
      allowed when each capability they need (the lines they give) is one an untrusted plugin may have, within its
      limits, so a user route, a socket or a read model is refused by its capability. Parts that need no capability
-     stay open (who it is, its declaration, settings, hooks, health check and contributions; Dimitri, 16 November
+     stay open (who it is, its declaration, settings, health check and contributions; Dimitri, 16 November
      2026); any other part, and one that gives no lines, is refused, deny by default.
    - **Its routes**: public ones under `/api/v1/user/<name>/…`, each with a rate limit; session ones under
      `/api/plugins/<name>/…`, which get the team member's id and role.
@@ -256,7 +255,7 @@ What changed against the old records:
 8. **Lifecycle, for both kinds.**
    - **On and off at runtime**, by admins (`plugins.manage`). A `plugins` row holds each plugin's state and settings; no
      row means off. No rebuild and no migration at switch time.
-   - **Off means unreachable, enforced on the server**: routes answer 404; schedules, hooks and AI tools stop; its
+   - **Off means unreachable, enforced on the server**: routes answer 404; schedules and AI tools stop, the events it hears wait; its
      permissions are refused (`can` refuses actions of plugins that are off, for admins too); its admin pages, sidebar
      entries and parts are hidden. The switch (`shade/kernel/plugins/switch.ts`) is browser-safe: the server sets it
      from the `plugins` table, the admin from the catalog endpoint; because `can` refuses, sidebar entries and plugin
@@ -389,7 +388,7 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 - Clients get plugins, installed per instance and updated on their own; the image stays one for every client.
 - Words: "trusted" and "untrusted" replace "signed" and "unsigned", "native" and "sandboxed", "installed" and "uploaded"
   (and "full access") in the docs, the admin and the code; "sandbox package" and "server package" name the files. The
-  package `format` keeps its values (a version number), and the admin API keeps `/api/plugins/uploads` until batch K2;
+  package `format` keeps its values (a version number), and the admin API's area is `/api/plugins/untrusted` (renamed in batch K2);
   the audit action is `plugins.untrusted` ([0004](0004-the-code-and-the-api.md) point 18). Test names keep their old words until the
   code they test changes.
 - The advisory list the approval's vulnerability check reads (`advisories.ts`) is brought up to date by hand before
@@ -434,3 +433,9 @@ Not covered: trusted code that sets out to get around SHADE's checks (point 9).
 - 16 November 2026: sandbox packages of format version 2 hear catalog events in `on`, in their ids view, with the
   `subscribe` capability opened to untrusted plugins ([0051](0051-one-event-bus.md), P2b part 4).
 - 17 November 2026: the audit action `plugins.uploads` is `plugins.untrusted` (batch K0; [0004](0004-the-code-and-the-api.md) point 18).
+- 17 November 2026: the Status names schedules for untrusted plugins as not built, as point 7 and 0008 point 11 say (batch K2, mess
+  review 7b).
+- 17 November 2026: the admin API's `/api/plugins/uploads` is `/api/plugins/untrusted`, batch K2 (mess review rank 2).
+- 17 November 2026: sandbox package format version 1 and its `hooks` (`onEntryPublish`, `onEntryUnpublish`, `onPublish`,
+  `onUnpublish`), read until 0.1.0, removed: a package is `formatVersion: 2` with its events in `on` (point 7), batch K2
+  (mess review rank 2).

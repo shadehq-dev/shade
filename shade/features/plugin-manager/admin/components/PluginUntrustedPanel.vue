@@ -12,7 +12,7 @@ const emit = defineEmits<{ installed: [], changed: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const { data: settings, refresh } = await useFetch<UntrustedPluginSettingsInfo>('/api/plugins/uploads/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
+const { data: settings, refresh } = await useFetch<UntrustedPluginSettingsInfo>('/api/plugins/untrusted/settings', { default: () => ({ allowUntrusted: false, trustedKeys: [] }) })
 const canUpload = computed(() => settings.value.allowUntrusted || settings.value.trustedKeys.length > 0)
 
 const checking = ref(false)
@@ -20,7 +20,7 @@ const input = ref<HTMLInputElement | null>(null)
 const pending = ref<{ file: unknown, consent: InstallConsent } | null>(null)
 
 const { busy: saving, run: allow } = useApiAction(async (allowUntrusted: boolean) => {
-  await $fetch('/api/plugins/uploads/settings', { method: 'PUT', body: { allowUntrusted } })
+  await $fetch('/api/plugins/untrusted/settings', { method: 'PUT', body: { allowUntrusted } })
   await refresh()
   // The instance's trust card says whether untrusted plugins are allowed.
   emit('changed')
@@ -43,7 +43,7 @@ async function chosen(event: Event) {
   }
   checking.value = true
   try {
-    const consent = await $fetch<PluginConsent>('/api/plugins/uploads/check', { method: 'POST', body: { file } })
+    const consent = await $fetch<PluginConsent>('/api/plugins/untrusted/check', { method: 'POST', body: { file } })
     pending.value = { file, consent: sandboxInstallConsent(consent) }
   } catch (error) {
     toast.add({ title: t('pluginManager.untrusted.notAPlugin'), description: apiErrorMessage(error), color: 'error' })
@@ -56,7 +56,7 @@ async function chosen(event: Event) {
 const { busy: installing, run: install } = useApiAction(async (accepted: Record<string, { on: boolean }>) => {
   if (!pending.value) return
   const { file, consent } = pending.value
-  await $fetch('/api/plugins/uploads', { method: 'POST', body: { file, confirm: consent.name, accepted } })
+  await $fetch('/api/plugins/untrusted', { method: 'POST', body: { file, confirm: consent.name, accepted } })
   toast.add({ title: t('pluginManager.untrusted.installed', { name: consent.name }), color: 'success' })
   pending.value = null
   emit('installed')

@@ -86,10 +86,10 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(pkg.capabilities).toEqual({
       email: { need: 'optional', params: {}, lines: [] },
       forms: { need: 'required', params: {}, lines: ['onSubmission'] },
-      webhooks: { need: 'required', params: { events: { 'lead.received': 'A lead came in through a form' } }, lines: ['event lead.received'] }
+      webhooks: { need: 'required', params: {}, lines: ['event lead.received'] }
     })
     expect(hasUnlistedCapabilities(unlistedCapabilities(dev!.plugin, pkg))).toBe(false)
-    expect(unlistedCapabilities(dev!.plugin, { ...pkg, capabilities: { email: pkg.capabilities!.email! } }).capabilities).toEqual({ forms: { need: 'required', params: {}, lines: ['onSubmission'] } })
+    expect(unlistedCapabilities(dev!.plugin, { ...pkg, capabilities: { email: pkg.capabilities!.email! } }).capabilities).toEqual({ forms: { need: 'required', params: {}, lines: ['onSubmission'] }, webhooks: { need: 'required', params: {}, lines: ['event lead.received'] } })
   }, 60_000)
 
   it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0009)', async () => {

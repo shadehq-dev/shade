@@ -1,7 +1,7 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FULL_CONTROLLERS, FULL_SUITE_SPECS, SMOKE_SPECS } from '../../scripts/e2e-affected.mjs'
+import { CONTROLLER_FEATURES, e2eAffectedOptions, e2eScope, FEATURE_SPECS, FIXTURE_SPECS, FULL_CONTROLLERS, FULL_SUITE_SPECS, SMOKE_SPECS } from '../../scripts/e2e-affected.mjs'
 
 const SPECS = readdirSync(fileURLToPath(new URL('../../e2e/tests', import.meta.url)))
   .filter(name => name.endsWith('.spec.ts')).map(name => name.slice(0, -'.spec.ts'.length))
@@ -47,7 +47,7 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     const scope = e2eScope(['shade/kernel/permissions.ts', 'shade/features/media/feature.ts', 'apps/api/src/routes/api.ts',
       'apps/api/src/http/controllers/team.ts', 'apps/api/src/http/controllers/webhooks.ts', 'shade/features/search/server/query.ts'], SPECS, { targeted: true })
     expect(scope).toMatchObject({ full: false, reasons: [] })
-    expect(scope.specs).toEqual([...new Set([...SMOKE_SPECS, ...FEATURE_SPECS.media!, 'team', 'webhooks', 'search'])].sort())
+    expect(scope.specs).toEqual([...new Set([...SMOKE_SPECS, ...FEATURE_SPECS.media!, ...FEATURE_SPECS.team!, 'webhooks', 'search'])].sort())
     expect(scope.smoke).toEqual([
       'apps/api/src/http/controllers/team.ts: a controller every spec stands on',
       'apps/api/src/routes/api.ts: the API\'s routes, middleware, start-up or runtime',
@@ -62,6 +62,26 @@ describe('the browser tests a branch needs (scripts/e2e-affected.mjs)', () => {
     expect(e2eScope(['shade/kernel/permissions.ts', 'somewhere/else.ts'], SPECS, { targeted: true })).toMatchObject({ full: true, reasons: [expect.stringContaining('no rule places it')] })
     expect(e2eScope(['shade/features/brand-new/server/x.ts'], SPECS, { targeted: true })).toMatchObject({ full: true })
     for (const name of SMOKE_SPECS) expect(SPECS, name).toContain(name)
+  })
+
+  it('runs the token specs for a change in the team\'s token code, targeted', () => {
+    for (const file of ['shade/features/team/server/team.ts', 'shade/features/team/server/program-tokens.ts', 'apps/api/src/http/controllers/team.ts']) {
+      expect(e2eScope([file], SPECS, { targeted: true }).specs, file).toEqual(expect.arrayContaining(['tokens', 'token-calls', 'programs']))
+      expect(e2eScope([file], SPECS), file).toMatchObject({ full: true })
+    }
+  })
+
+  it('runs the specs of a fixture plugin the e2e instance installs', () => {
+    expect(e2eScope(['shade/test/testing/fixtures/plugins/slot-probe/plugin.ts'], SPECS)).toMatchObject({ full: false, specs: expect.arrayContaining(['plugin-roles', 'slots']) })
+    expect(e2eScope(['shade/test/testing/fixtures/plugins/test-consent/plugin.ts'], SPECS)).toMatchObject({ full: false, specs: ['privacy'], site: true })
+    expect(e2eScope(['shade/test/testing/fixtures/plugins/entry-probe/plugin.ts'], SPECS)).toMatchObject({ full: true, reasons: [expect.stringContaining('fixture plugin most specs use')] })
+    // One only unit tests use: none.
+    expect(e2eScope(['shade/test/testing/fixtures/plugins/loader-test/plugin.ts'], SPECS)).toMatchObject({ full: false, specs: [] })
+    // Every fixture the e2e instance installs is listed.
+    const installed = ['e2e/server.ts', 'e2e/site-server.ts']
+      .flatMap(file => [...readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), 'utf8').matchAll(/fixtures\/plugins\/([a-z-]+)/g)].map(match => match[1]!))
+    for (const name of new Set(installed)) expect(name === 'entry-probe' || Object.hasOwn(FIXTURE_SPECS, name), name).toBe(true)
+    for (const listed of Object.values(FIXTURE_SPECS)) for (const name of listed) expect(SPECS, name).toContain(name)
   })
 
   it('says when the site\'s browser tests must run too', () => {

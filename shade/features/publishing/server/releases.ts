@@ -324,7 +324,7 @@ async function runItem(ctx: ServiceContext, item: ItemRow, note: string, prechec
  *   nothing changed, the issues name each failing item (path = its id), and the release keeps the reason in `error`.
  * - The items' publish prechecks (the website's accessibility check) run first, before the transaction, so they hold
  *   no lock on the release or its items; CONFLICT when its items changed meanwhile (and nothing is published).
- * - The items' rebuild requests and hooks run once the transaction committed; a pending schedule is marked done.
+ * - The items' rebuild requests run, and their events are delivered, once the transaction committed; a pending schedule is marked done.
  * - Audit `releases.publish`, plus each item's own publish entry noted with the release's name.
  */
 export async function publishRelease(ctx: ServiceContext, id: string, input: z.input<typeof PublishReleaseInput> = {}): Promise<ReleaseWithItems> {
@@ -348,7 +348,7 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
       // Its items as they were checked, or none of them goes live.
       if (fingerprint(items) !== fingerprint(before)) throw conflict({ key: 'publishing.errors.releaseChanged' }, 'The release changed while its items were being checked: publish it again')
 
-      // The publish services run on this transaction (theirs become savepoints); rebuilds and hooks wait for the commit.
+      // The publish services run on this transaction (theirs become savepoints); rebuilds and event deliveries wait for the commit.
       const deferred = deferredContext(ctx, tx)
       flush = deferred.flush
       const inner = deferred.inner

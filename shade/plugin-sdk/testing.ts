@@ -29,7 +29,7 @@ export * as tables from '../exports/tables.ts'
 export { log } from '../kernel/log.ts'
 export { trace } from '../kernel/trace.ts'
 /**
- * A context for a plugin's own tests, as core makes one when it calls the plugin (routes, hooks, data sources): the
+ * A context for a plugin's own tests, as core makes one when it calls the plugin (routes, events, data sources): the
  * given actor stays, and the plugin's code may read its own settings (`getPluginSettings`), which it may only on a
  * context core made for it (decision 0008). `pluginContext(ctx, 'shop')`.
  */

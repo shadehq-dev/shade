@@ -11,6 +11,7 @@ import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { recordError } from '../../../../features/errors/server/index.ts'
+import type { ErrorGroup } from '../../../../features/errors/shared/index.ts'
 import { emit, runInEvent, subscribe } from '../../../../features/events/server/index.ts'
 import { erasePersonalData, findPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { realtimeChannel } from '../../../../features/realtime/server/updates.ts'
@@ -35,10 +36,15 @@ const forwarder = definePlugin({
   name: 'forwarder',
   version: '1.0.0',
   description: 'Test only',
-  hooks: {
-    onErrorReported: async (_ctx, { group }) => {
-      forwarded.push(group.message)
-      throw new Error('The forwarding service is down')
+  capabilities: { subscribe: {} },
+  on: {
+    'errors.error.reported': {
+      delivery: 'immediate',
+      repair: 'the next occurrence of the error is sent',
+      handler: async (_ctx, event) => {
+        forwarded.push((event.data as { group: ErrorGroup }).group.message)
+        throw new Error('The forwarding service is down')
+      }
     }
   }
 })
@@ -84,7 +90,7 @@ describe('the bus\'s adapters (decision 0051)', () => {
     expect(event).toMatchObject({ name: 'errors.error.reported', depth: 0, parentId: null })
   })
 
-  it('records nothing for an onErrorReported handler that throws, so a broken forwarder never reports itself', async () => {
+  it('records nothing for an errors.error.reported handler that throws, so a broken forwarder never reports itself', async () => {
     forwarded.length = 0
     await test.db.delete(tables.errorLog)
     await recordError(ctx(), { source: 'api', error: new Error('Saving failed') })

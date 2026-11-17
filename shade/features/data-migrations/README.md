@@ -4,7 +4,7 @@ Where this part of SHADE lives in the code and which tests cover it. Keep it tru
 code it describes.
 
 What a data migration is and why: [decision 0002 point 6.1](../../../docs/decisions/0002-an-instance-anywhere-docker-runs.md),
-the copy step of expand and contract. The admin calls them background tasks. The manifest part is `dataMigrations`, with `dataTasks` read as its earlier name ([decision 0049](../../../docs/decisions/0049-what-belongs-in-core.md)
+the copy step of expand and contract. The admin calls them background tasks. The manifest part is `dataMigrations` ([decision 0049](../../../docs/decisions/0049-what-belongs-in-core.md)
 point 9.2). In the docs: [Background tasks](https://docs.shadehq.dev/run/updating-and-backups#background-tasks)
 for admins and [Data migrations](https://docs.shadehq.dev/developers/plugins/background-and-services#data-migrations)
 for plugin authors.
@@ -37,8 +37,7 @@ for plugin authors.
 - `server/data-migrations.sql.ts`: `data_migrations`.
 - `server/tasks.ts`: `runDataMigrationBatch`, the queue `dataMigrationQueue`, `queueDataMigrations` (on the kernel's registry).
 - `server/manage.ts`: the Settings card's services, and `dataMigrationRecords` (every task's id, version and state, for
-  `contractAfter` and the upgrade plan). `server/manifest.ts`: the manifest parts `dataMigrations` (with its earlier
-  name `dataTasks`) and `contractAfter`.
+  `contractAfter` and the upgrade plan). `server/manifest.ts`: the manifest parts `dataMigrations` and `contractAfter`.
 - `shared/data-migrations.ts`: `DataMigrationView` and the states.
 
 ## Tests

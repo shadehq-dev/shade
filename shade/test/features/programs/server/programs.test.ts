@@ -223,7 +223,7 @@ describe('the client\'s programs (decision 0002 point 14)', () => {
     await expect(listPrograms(context(actor))).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
     // Listed with the tokens, revoked only with its program; no one makes one on the Tokens screen.
-    expect((await listApiTokens(as(ann))).find(row => row.kind === 'program')).toMatchObject({ name: 'model', userId: ann.id })
+    expect((await listApiTokens(as(ann))).find(row => row.kind === 'program')).toMatchObject({ name: 'model', teamMemberId: ann.id })
     const [row] = await test.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.kind, 'program'))
     await expect(revokeApiToken(as(ann), row!.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(createApiToken(as(ann), { name: 'Sneaky', kind: 'program' as never })).rejects.toMatchObject({ code: 'VALIDATION' })

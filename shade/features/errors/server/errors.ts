@@ -11,8 +11,7 @@ import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/servi
 import { SHADE_VERSION } from '../../../kernel/version.ts'
 import { recordAudit } from '../../audit/server/index.ts'
 import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorAuthor, type ErrorSource } from '../shared/errors.ts'
-// The hook this part fires, and what it keeps for how long (retention, privacy).
-import './hooks.ts'
+// What this part keeps for how long (retention, privacy).
 import './kept-data.ts'
 import { reportOutside } from './forwarding.ts'
 import { errorLog, errorLogHours, permissionRefusals, pluginRefusals } from './errors.sql.ts'
@@ -95,15 +94,18 @@ function prepare(report: ErrorReport, now: Date) {
 
 /**
  * Stores one error: a new group, or one more of an existing group with its sample replaced by this one. A resolved
- * group opens again. With it, the event `errors.error.reported` (decision 0051), heard immediately only: the plugins'
- * `onErrorReported` hears it after the commit, never waited for. No permission check: core's
+ * group opens again. With it, the event `errors.error.reported` (decision 0051), heard immediately only: a plugin's
+ * `on` hears it after the commit, never waited for. No permission check: core's
  * capture points call it, never a request. Not audited: the log is its own record. Never throws (an error log that
  * fails must not turn a failure into another one): what goes wrong is written to the console, and null comes back.
- * A permission refusal of a plugin acting as itself (its job or hook failed on it) is counted for that plugin too
+ * A permission refusal of a plugin acting as itself (its job or subscription failed on it) is counted for that plugin too
  * (`countPluginRefusal`, decision 0008).
  */
 // An error was recorded (decision 0051 point 6): heard immediately only, so a subscriber that fails can't feed itself
-// through the error log. The group with its latest sample, already scrubbed; never sent to webhooks.
+// through the error log. Its data is `{ group, occurrence }`: the group with its latest sample, already scrubbed, and
+// whether it is `new`, `reopened` (it was resolved) or a `repeat`; never sent to webhooks, never heard by untrusted
+// plugins. A group with `reported: 'browser'` holds the browser's text, or an attacker's: a forwarder sends it as such,
+// and never quotes it in a message to people.
 defineEvent({
   name: 'errors.error.reported',
   source: 'errors',

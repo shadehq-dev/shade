@@ -1,14 +1,12 @@
-import type { ShadePlugin } from '../../../kernel/plugins/define.ts'
 import { registerManifestPart } from '../../../kernel/plugins/manifest-parts.ts'
 import { forgetPluginEvents, isEventDataSchema, registerPluginEvent, type EventDataSchema } from './catalog.ts'
-// The manifest part `on`, the subscribe capability and the hooks as aliases: plugins' subscriptions (decision 0051 point 5).
+// The manifest part `on` and the subscribe capability: plugins' subscriptions (decision 0051 point 5).
 import './plugin-subscriptions.ts'
 
 /*
  * The manifest part `emits` (decision 0051 points 2 and 9): the events a plugin publishes, each declared once, with
  * what it means, its data's shape and its external view. Other plugins hear them in `on`, webhooks send their external
- * view. The `webhooks` capability's event map (`capabilities.webhooks.events`, what an event means) is read as `emits`
- * too until 0.1.0: each of its events is declared with its data, as is, for its external view.
+ * view (each a line of the `webhooks` capability).
  */
 
 /** One of a plugin's events, under its name in `emits` (`order.paid`, emitted as `<plugin>.order.paid`). */
@@ -42,21 +40,6 @@ declare module '../../../kernel/plugins/define' {
 const EMITTED_NAME = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/
 const DECLARATION_KEYS = ['description', 'data', 'external', 'personal']
 
-/** The webhooks capability's events (`{ 'order.paid': 'what it means' }`), read as `emits` until 0.1.0. */
-function webhookEventsOf(plugin: ShadePlugin): Record<string, string> {
-  const events = (plugin.capabilities?.webhooks as { events?: unknown } | undefined)?.events
-  return events && typeof events === 'object' && !Array.isArray(events) ? events as Record<string, string> : {}
-}
-
-/** A plugin's declared events by their name in it: `emits`, then the webhooks capability's events. */
-function declaredEvents(plugin: ShadePlugin): [string, PluginEventDeclaration][] {
-  const emitted = Object.entries(plugin.emits ?? {})
-  const aliased = Object.entries(webhookEventsOf(plugin))
-    .filter(([name]) => !Object.hasOwn(plugin.emits ?? {}, name))
-    .map(([name, description]): [string, PluginEventDeclaration] => [name, { description, external: true }])
-  return [...emitted, ...aliased]
-}
-
 registerManifestPart({
   key: 'emits',
   validate: (plugin, problems) => {
@@ -68,7 +51,6 @@ registerManifestPart({
     }
     for (const [name, value] of Object.entries(emits)) {
       if (!EMITTED_NAME.test(name) || name.length > 60) problems.push(`emits: "${name}" is not an event's name: lowercase words joined by dots, such as order.paid`)
-      if (Object.hasOwn(webhookEventsOf(plugin), name)) problems.push(`emits: "${name}" is declared in capabilities.webhooks.events too: keep it in emits alone`)
       const declaration = value as Record<string, unknown> | null
       if (!declaration || typeof declaration !== 'object' || Array.isArray(declaration)) {
         problems.push(`emits: "${name}" must be { description, data?, external?, personal? }`)
@@ -82,9 +64,14 @@ registerManifestPart({
       if (declaration.personal !== undefined && declaration.personal !== true) problems.push(`emits: "${name}"'s personal can only be true`)
     }
   },
+  // On the consent screen, under the webhooks capability: each event it sends (the ones with an external view).
+  capabilityLines: (plugin) => {
+    const sent = Object.entries(plugin.emits ?? {}).filter(([, declaration]) => declaration.external).map(([name]) => `event ${name}`)
+    return sent.length ? { webhooks: sent } : {}
+  },
   reset: forgetPluginEvents,
   register: (plugin) => {
-    for (const [name, declaration] of declaredEvents(plugin)) {
+    for (const [name, declaration] of Object.entries(plugin.emits ?? {})) {
       registerPluginEvent({
         name: `${plugin.name}.${name}`,
         source: plugin.name,

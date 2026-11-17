@@ -45,7 +45,7 @@ describe('the sandbox\'s egress (decision 0008 point 3)', () => {
       name: 'counter',
       version: '1.0.0',
       code: 'export default {}',
-      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test', 'other.example.test'] } }, routes: [], hooks: [], on: [], adminPages: [], settings: { fields: [], secrets: [] } }
+      manifest: { format: 1, formatVersion: 2, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: { kv: { data: { personal: 'none', purpose: 'Its counts' } }, network: { hosts: ['api.example.test', 'other.example.test'] } }, routes: [], on: [], adminPages: [], settings: { fields: [], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: {} })
   })

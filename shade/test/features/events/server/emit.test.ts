@@ -30,8 +30,11 @@ const shop = definePlugin({
   name: 'shop',
   version: '1.0.0',
   description: 'Sends order events',
-  emits: { 'order.paid': { description: 'An order was paid', data: z.object({ order: z.string() }), external: z.object({ order: z.string() }), personal: true } },
-  capabilities: { webhooks: { events: { 'order.refunded': 'An order was refunded' } } }
+  emits: {
+    'order.paid': { description: 'An order was paid', data: z.object({ order: z.string() }), external: z.object({ order: z.string() }), personal: true },
+    'order.refunded': { description: 'An order was refunded', external: true }
+  },
+  capabilities: { webhooks: {} }
 })
 
 describe('emitting an event (decision 0051)', () => {
@@ -141,7 +144,7 @@ describe('emitting an event (decision 0051)', () => {
       }
     })
 
-    it('emits its own declared events under its name, and the webhooks capability\'s events as an alias', async () => {
+    it('emits its own declared events under its name', async () => {
       const paid = await inTransaction(asPlugin(ctx(), 'shop'), tx => emit(tx, 'order.paid', { type: 'order', id: 'A-1' }, { order: 'A-1' }))
       expect(paid).toMatchObject({ name: 'shop.order.paid', source: 'shop', causedBy: { kind: 'plugin', id: 'shop' } })
       expect((await eventInView(ctx(), paid, 'external'))!.data).toEqual({ order: 'A-1' })
@@ -157,7 +160,7 @@ describe('emitting an event (decision 0051)', () => {
       await expect(inTransaction(asPlugin(ctx(), 'stock'), tx => emit(tx, 'order.paid', thing, {}))).rejects.toThrow('does not declare')
     })
 
-    it('refuses odd declarations, and one declared in emits and the webhooks capability both', () => {
+    it('refuses odd declarations, and events listed in the webhooks capability', () => {
       const plugin = (emits: unknown, capabilities: object = {}) => ({ name: 'odd', version: '1.0.0', description: 'Odd sender', capabilities, emits }) as never
       for (const [emits, capabilities, problem] of [
         [{ paid: { description: 'Paid' } }, {}, 'is not an event\'s name'],
@@ -166,7 +169,7 @@ describe('emitting an event (decision 0051)', () => {
         [{ 'order.paid': { description: 'Paid', data: { order: 'string' } } }, {}, 'data must be a zod schema'],
         [{ 'order.paid': { description: 'Paid', external: 'all' } }, {}, 'external must be a zod schema or true'],
         [{ 'order.paid': { description: 'Paid', views: ['full'] } }, {}, 'keys SHADE does not know: views'],
-        [{ 'order.paid': { description: 'Paid' } }, { webhooks: { events: { 'order.paid': 'Paid' } } }, 'declared in capabilities.webhooks.events too']
+        [{ 'order.paid': { description: 'Paid' } }, { webhooks: { events: { 'order.paid': 'Paid' } } }, 'Unrecognized key']
       ] as const) {
         expect(() => validatePlugin(plugin(emits, capabilities)), problem).toThrow(problem)
       }

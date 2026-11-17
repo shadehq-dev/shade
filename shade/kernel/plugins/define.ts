@@ -4,7 +4,6 @@ import type { Action, ActionClass, PluginActionName } from '../actions.ts'
 import type { GrantableRole } from '../actor.ts'
 import type { ContentSources } from '../content-sources.ts'
 import type { ServiceContext } from '../context.ts'
-import type { HookHandlers } from '../hooks.ts'
 import type { PluginProcess } from '../processes/supervisor.ts'
 import type { PluginCapabilities } from './capabilities/index.ts'
 import type { PluginTeamRole } from './team-roles.ts'
@@ -327,25 +326,23 @@ export interface ShadePlugin<N extends string = string> {
     /**
      * The plugin's team roles, by short name (`shop-manager`): custom roles of the plugin, given to editors on the Team
      * screen. Each names only the plugin's own actions (`required`, always held; `actions`, held by default) and its
-     * own roles (`manages`: a holder may invite, create, remove and move members of these roles). Anything else is
-     * refused at load.
+     * own roles (`{ action: 'team.roles.give', roles }` in `required`: a holder may invite, create, remove and move
+     * members of these roles). Anything else is refused at load.
      */
     roles?: Readonly<Record<string, PluginTeamRole<PluginAction<N>>>>
   }
 
   /**
    * What the plugin's own actor may do (decision 0008): the core actions, collections' actions (core's and its own,
-   * never another plugin's) and its own actions its schedules, its public and user routes, its payment handlers and its
-   * hooks for another plugin's work need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by
-   * default. The install consent lists them, and an update that asks for more asks again. Session routes, and hooks
-   * an editor caused, keep the editor's own rights; these never add to them. Admins' actions (users, tokens, roles,
+   * never another plugin's) and its own actions its schedules, its public and user routes, its payment handlers and the
+   * events it hears (`on`) need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by default.
+   * The install consent lists them, and an update that asks for more asks again. Session routes keep the editor's own
+   * rights; these never add to them. Admins' actions (users, tokens, roles,
    * settings, theme, plugins, the audit and error logs), the forms collection (visitors' submissions) and everything
    * MCP never reaches (uploading media, publishing and deleting pages, redirects, releases, rebuilds) can never be
    * listed. Not for untrusted plugins.
    */
   uses?: readonly PluginUse<N>[]
-
-  hooks?: HookHandlers
 
   /**
    * Set only for untrusted plugins (decision 0007), by the code that builds them from their sandbox package:
@@ -477,7 +474,7 @@ export function routeRealtimeProblems(route: { method: string, auth?: unknown, a
 /** The core parts: the parts of a manifest the kernel itself handles; every other key is a feature part (`manifest-parts.ts`). */
 export const CORE_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'shares', 'contributes', 'accepts', 'capabilities', 'onEnable', 'onDisable', 'onUninstall', 'onSecretsRotated', 'guards',
-  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'schedules', 'processes', 'threadTasks', 'allowedSources', 'health'
+  'db', 'server', 'permissions', 'uses', 'sandbox', 'schedules', 'processes', 'threadTasks', 'allowedSources', 'health'
 ]
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

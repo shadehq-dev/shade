@@ -5,7 +5,7 @@ code it describes.
 
 One event bus (decision 0051), built in batch P2b in four parts. Parts 1 to 3 are here: the event, the catalog,
 emitting in the transaction, delivering to subscribers (durable or immediate) with the delivery records, and plugins'
-subscriptions (`on`, and the hooks as their aliases). The adapters (webhooks, the sandbox, realtime, the rebuild
+subscriptions (`on`; the hooks, their aliases until batch K2, are gone). The adapters (webhooks, the sandbox, realtime, the rebuild
 trigger, errors) come in part 4.
 
 ## Code
@@ -32,8 +32,8 @@ trigger, errors) come in part 4.
   (`order.paid` → `<plugin>.order.paid`); FORBIDDEN `events.errors.pluginsOwn` outside a plugin's context; its
   deliveries count toward the instance's queued-jobs limit (CONFLICT `limits.errors.queued-jobs`).
 - `shade/features/events/server/manifest.ts`: the manifest part `emits` (`PluginEventDeclaration`: `description`, `data`,
-  `external`, `personal`), trusted plugins only; the `webhooks` capability's `events` map is read as `emits` until
-  0.1.0 (each event with its data, as is, for its external view), and one event in both is refused.
+  `external`, `personal`), trusted plugins only; its events with an external view are the lines of the
+  `webhooks` capability on the consent (`capabilityLines`).
 - `shade/features/events/server/subscriptions.ts`: `subscribe(name, key, handler, { delivery, feature, repair })`, at
   import, by the feature that cares; `unsubscribe` (tests); `subscribersOf`. **Durable** (the default): one queue per
   key, `events:<key>` (`DELIVERY_RETRIES` 5 after the first, `DELIVERY_BACKOFF_MS` 30 seconds, doubling), its job
@@ -46,14 +46,13 @@ trigger, errors) come in part 4.
 - `shade/features/events/server/plugin-subscriptions.ts`: plugins' subscriptions. The manifest part `on` (each key a
   catalog event's full name, never the plugin's own; a `PluginEventListener` or `{ handler, delivery, repair }`,
   `PluginSubscription`) with the capability `subscribe` (moved here from webhooks; its lines `hears <event>`).
-  `registerHookAlias(hook, event, payload)`: a feature makes a hook an alias of one of its events until 0.1.0, the
-  payload made from the full view for the plugin that hears it (null: not delivered). Each plugin's `on` and aliased
-  hooks become subscriptions under `plugin:<plugin>:on:<event>`, its queue: durable by default, run as the plugin's
+  Each plugin's `on` becomes subscriptions under `plugin:<plugin>:on:<event>`, its queue: durable by default, run as the plugin's
   own actor (`asPlugin`), handed back to wait while it is off (`QueueHandBack`), skipped when an optional `subscribe`
-  is off; immediate ones run as the plugin after the commit. At most `PLUGIN_SUBSCRIPTION_MAX` (50) a plugin; an
-  event heard twice (in `on` and by a hook) is refused. Untrusted plugins' hooks are subscribed the same way each time
-  they are set (`onUntrustedPlugins`, kernel). `onErrorReported` is an immediate alias of `errors.error.reported`;
-  plugins' immediate handlers are not waited for, and a failure is only logged.
+  is off; immediate ones run as the plugin after the commit. At most `PLUGIN_SUBSCRIPTION_MAX` (50) a plugin.
+  Untrusted plugins' `on` is subscribed the same way each time they are set (`onUntrustedPlugins`, kernel), in the ids
+  view. Plugins' immediate handlers (`errors.error.reported` is heard only so) are not waited for, and a failure is
+  only logged. A declaration's `notHeardBy(event)` names a plugin that never hears it (`plugins.plugin.switched`: a
+  plugin's own switch-off), checked when the delivery runs (`subscriptions.ts`).
 - Adapters (part 4): `subscribeAll(key, match, handle, { feature, view, wants })` hears every catalog event `match`
   takes (never an immediate-only one), on one queue `events:<key>`, in the `view` asked for; `wants(db, name)` skips
   writing a delivery nobody takes (the webhooks: no enabled address takes the event). `immediateOnly` events
@@ -77,17 +76,17 @@ trigger, errors) come in part 4.
 
 - `shade/test/features/events/server/emit.test.ts`: written in the transaction with who caused it and its request; none
   when the change rolls back; refused outside a transaction, undeclared, with data that doesn't fit, over 64 KB; the
-  ninth event of a chain refused; principals; each audience's view; a plugin's own events and the webhooks alias;
+  ninth event of a chain refused; principals; each audience's view; a plugin's own events;
   FORBIDDEN outside a plugin, refused for another's; odd `emits` declarations; refused for an untrusted plugin.
 - `shade/test/features/events/server/delivery.test.ts`: deliveries written with the event and the immediate subscriber
   after the commit; none on a rollback; delivered after a crash between commit and delivery, and once when given
   twice; waiting while a feature is off; retries, the delivery that gave up listed and resent (audited), refused for a
   purged event and for those without the rights; a subscriber's event as its parent's child; retention waiting for
   deliveries; an immediate subscription without a repair refused; core's events never held by the limit.
-- `shade/test/features/events/server/plugin-subscriptions.test.ts`: core's events delivered to `on` and to the hooks,
-  as the plugin, after the change, with the hooks' payloads; as the plugin whatever the caller may do; another plugin's
-  event from `sendWebhookEvent`; waiting while the plugin is off; untrusted plugins' hooks subscribed; refused
-  declarations (own events, no capability, odd entries, no repair, heard twice, too many); delivered once.
+- `shade/test/features/events/server/plugin-subscriptions.test.ts`: core's events delivered to `on`, as the plugin,
+  after the change, in their full view; as the plugin whatever the caller may do; another plugin's event from
+  `emit`; waiting while the plugin is off; untrusted plugins' `on` subscribed; refused declarations (own
+  events, no capability, odd entries, no repair, too many, `hooks`); delivered once.
 - `shade/test/features/entries/server/events.test.ts`: the entries' events.
 - `shade/test/features/events/server/adapters.test.ts`: realtime topics from events; `errors.error.reported` immediate
   only and outside chains; a failing forwarder never reports itself; privacy finding and erasing events.

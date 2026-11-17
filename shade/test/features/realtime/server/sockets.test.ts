@@ -84,7 +84,7 @@ describe('a plugin\'s sockets (decision 0011 point 21)', () => {
 
   it('refuses an untrusted plugin that has sockets, at load and in a sandbox package', () => {
     expect(() => setUntrustedPlugins([plugin([socket()], { users: undefined })])).toThrow('realtime: sockets need a trusted plugin: socket /rooms/:room (user)')
-    const file = { format: 1, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { realtime: {} }, routes: [], code: 'export default {}' }
+    const file = { format: 1, formatVersion: 2, name: 'cards', version: '1.0.0', description: 'Cards', capabilities: { realtime: {} }, routes: [], code: 'export default {}' }
     expect(SandboxPackageFile.safeParse(file).success).toBe(true)
     expect(SandboxPackageFile.safeParse({ ...file, realtime: { sockets: [] } }).success).toBe(false)
   })

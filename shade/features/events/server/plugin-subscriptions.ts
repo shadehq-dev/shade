@@ -12,10 +12,8 @@ import { forgetPluginSubscriptions, subscribe, type PluginSubscriber } from './s
 
 /*
  * Plugins' subscriptions (decision 0051 point 5): a plugin hears core's and other plugins' events in the manifest part
- * `on`, with the capability `subscribe` (its consent lines are the events it hears). Its hooks (`hooks: { onEntrySave }`)
- * are the same subscriptions under their old names until 0.1.0: each hook a feature fires is an alias of one of its
- * catalog events (`registerHookAlias`), with the payload the hook always had. Untrusted plugins' hooks too, which call
- * their sandbox.
+ * `on`, with the capability `subscribe` (its consent lines are the events it hears); an untrusted plugin's `on` (its
+ * sandbox package's list) calls its sandbox.
  * - **durable** (the default): a job of the plugin's own queue, `plugin:<plugin>:on:<event>`, run on the worker as the
  *   plugin's own actor (`asPlugin`, its `uses`; never the rights of whoever caused the event), retried, recorded, and
  *   waiting while the plugin is off. Its handler gets the full view.
@@ -45,37 +43,11 @@ declare module '../../../kernel/plugins/define' {
   }
 }
 
-/** The most subscriptions one plugin has, `on` and its hooks together (decision 0051 point 8). */
+/** The most subscriptions one plugin has (decision 0051 point 8). */
 export const PLUGIN_SUBSCRIPTION_MAX = 50
 
 /** How long a delivery to a plugin switched off after it was sent waits before it is looked at again. */
 const PLUGIN_OFF_WAIT_MS = 60_000
-
-/**
- * A hook's alias: the event it hears, and the hook's own payload made from the event's full view for the plugin that
- * hears it (null: nothing to say to that plugin).
- */
-interface HookAlias {
-  event: string
-  payload: (event: ShadeEvent, plugin: string) => unknown
-  /** Delivered right after the commit instead of durably (an immediate-only event), with what puts it right. */
-  immediate?: { repair: string }
-}
-
-const aliases = new Map<string, HookAlias>()
-
-/**
- * Makes the hook `hook` an alias of the catalog event `event` until 0.1.0 (decision 0051 point 5), by the feature that
- * fires both, in its `server/hooks.ts`: a plugin's handler of the hook is a durable subscription to the event, given
- * `payload(event, plugin)`, the hook's payload as it always was; a null payload is not delivered (an entry purged
- * meanwhile, a plugin's own switch-off).
- */
-export function registerHookAlias(hook: string, event: string, payload: (event: ShadeEvent, plugin: string) => unknown, immediate?: { repair: string }): void {
-  aliases.set(hook, { event, payload, ...(immediate ? { immediate } : {}) })
-}
-
-/** The event a hook is an alias of, or undefined for a hook that is not one (yet). */
-export const hookAliasOf = (hook: string): string | undefined => aliases.get(hook)?.event
 
 /** One subscription of a plugin: the event, a durable or immediate handler, and its repair. */
 interface Wanted {
@@ -83,34 +55,15 @@ interface Wanted {
   delivery: 'durable' | 'immediate'
   repair?: string
   handle: (ctx: ServiceContext, event: ShadeEvent) => unknown
-  /** From `on`: the capability is checked when it runs. A hook (an alias until 0.1.0) needs none. */
-  checksCapability: boolean
 }
 
-/** What a plugin hears: its `on`, then its hooks that are aliases of events. */
+/** What a plugin hears: its `on`. */
 function wantedOf(plugin: ShadePlugin): Wanted[] {
-  const name = plugin.name
-  const wanted: Wanted[] = []
-  for (const [event, entry] of Object.entries(plugin.on ?? {})) {
-    if (typeof entry === 'function') wanted.push({ event, delivery: 'durable', handle: entry, checksCapability: true })
-    else if (entry.delivery === 'immediate') wanted.push({ event, delivery: 'immediate', repair: entry.repair, handle: entry.handler as Wanted['handle'], checksCapability: true })
-    else wanted.push({ event, delivery: 'durable', handle: entry.handler, checksCapability: true })
-  }
-  for (const [hook, handler] of Object.entries(plugin.hooks ?? {}) as [string, (ctx: ServiceContext, payload: unknown) => unknown][]) {
-    const alias = aliases.get(hook)
-    if (!alias || typeof handler !== 'function') continue
-    wanted.push({
-      event: alias.event,
-      delivery: alias.immediate ? 'immediate' : 'durable',
-      ...(alias.immediate ? { repair: alias.immediate.repair } : {}),
-      checksCapability: false,
-      handle: async (ctx, event) => {
-        const payload = alias.payload(event, name)
-        if (payload !== null) await handler(ctx, payload)
-      }
-    })
-  }
-  return wanted
+  return Object.entries(plugin.on ?? {}).map(([event, entry]): Wanted => {
+    if (typeof entry === 'function') return { event, delivery: 'durable', handle: entry }
+    if (entry.delivery === 'immediate') return { event, delivery: 'immediate', repair: entry.repair, handle: entry.handler as Wanted['handle'] }
+    return { event, delivery: 'durable', handle: entry.handler }
+  })
 }
 
 /** Subscribes each of `plugin`'s wanted events, as the plugin, under its own key (`plugin:<plugin>:on:<event>`). */
@@ -130,13 +83,13 @@ function subscribePlugin(plugin: ShadePlugin, from: PluginSubscriber['from']): v
       continue
     }
     // An untrusted plugin's `on` hears the ids view: who, what and when, never the data (decision 0051).
-    const view = from === 'untrusted' && wanted.checksCapability ? { view: 'ids' as const } : {}
+    const view = from === 'untrusted' ? { view: 'ids' as const } : {}
     subscribe(wanted.event, key, async (ctx, event) => {
       // Switched off after it was sent: back to wait, its try not counted (the relay sends no more meanwhile).
       if (!isPluginOn(name)) throw new QueueHandBack(PLUGIN_OFF_WAIT_MS, `The ${name} plugin is off`)
       const own = asPlugin(ctx, name)
       // An optional `subscribe` an admin left off: it hears nothing, and the delivery is done.
-      if (wanted.checksCapability && !await requireCapability(own, 'subscribe').then(() => true, () => false)) return
+      if (!await requireCapability(own, 'subscribe').then(() => true, () => false)) return
       await wanted.handle(own, event)
     }, { plugin: subscriber, ...view })
   }
@@ -188,11 +141,8 @@ registerManifestPart({
       }
       if (Object.keys(on).length && !plugin.capabilities?.subscribe) problems.push('hearing events needs the subscribe capability: capabilities: { subscribe: {} }')
     }
-    const wanted = wantedOf(plugin)
-    const events = wanted.map(entry => entry.event)
-    const twice = [...new Set(events.filter((event, index) => events.indexOf(event) !== index))]
-    for (const event of twice) problems.push(`${event} is heard twice (in on and by a hook): keep it in on`)
-    if (wanted.length > PLUGIN_SUBSCRIPTION_MAX) problems.push(`a plugin hears at most ${PLUGIN_SUBSCRIPTION_MAX} events (on and hooks together); this one hears ${wanted.length}`)
+    const heard = Object.keys(plugin.on ?? {}).length
+    if (heard > PLUGIN_SUBSCRIPTION_MAX) problems.push(`a plugin hears at most ${PLUGIN_SUBSCRIPTION_MAX} events; this one hears ${heard}`)
   },
   reset: () => forgetPluginSubscriptions('catalog'),
   register: (plugin: ShadePlugin) => subscribePlugin(plugin, 'catalog'),
@@ -200,7 +150,7 @@ registerManifestPart({
   capabilityLines: plugin => (plugin.on && Object.keys(plugin.on).length ? { subscribe: Object.keys(plugin.on).map(event => `hears ${event}`) } : {})
 })
 
-// The untrusted plugins' hooks (their sandbox's entry hooks) are subscriptions as theirs too, each time they are set.
+// The untrusted plugins' `on` (their sandbox package's list) are subscriptions as theirs too, each time they are set.
 onUntrustedPlugins((plugins) => {
   forgetPluginSubscriptions('untrusted')
   for (const plugin of plugins) subscribePlugin(plugin, 'untrusted')

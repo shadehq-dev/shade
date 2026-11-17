@@ -36,7 +36,7 @@ describe('media service', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]
-  /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */
+  /** The events the changes wrote (decision 0051): what the plugins hear in `on`. */
   const eventNames = async () => (await test.db.select({ name: tables.events.name }).from(tables.events)).map(row => row.name)
 
   /** The media item a plugin says it uses beyond its collections (the `mediaUsers` feature part): a theme's web font. */

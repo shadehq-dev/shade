@@ -65,6 +65,9 @@ export const FEATURE_SPECS = {
   'retention': ['retention', 'trash'],
   'search': ['search'],
   'programs': ['programs'],
+  // Every spec signs in through the team (FULL below); a targeted batch runs these for it: the team's screens, its
+  // tokens and the programs' tokens.
+  'team': ['team', 'team-account', 'tokens', 'token-calls', 'programs'],
   'settings': ['settings', 'features', 'maintenance', 'i18n', 'languages', 'admin-address'],
   'trash': ['trash'],
   'webhooks': ['webhooks']
@@ -88,6 +91,23 @@ export const CONTROLLER_FEATURES = {
  */
 export const FULL_CONTROLLERS = ['admin', 'auth', 'content', 'icons', 'sockets', 'team', 'users']
 
+/**
+ * The fixture plugins the e2e instance installs (`e2e/server.ts`, `e2e/site-server.ts`), from
+ * `shade/test/testing/fixtures/plugins/<name>/`, with the specs that use them; `entry-probe`, which most specs use,
+ * runs the full suite. A fixture not listed is used by unit tests only.
+ */
+export const FIXTURE_SPECS = {
+  'backfill-probe': ['data-migrations'],
+  'lead-probe': ['forms', 'outside-services', 'plugins', 'webhooks'],
+  'process-probe': ['plugins-processes'],
+  'slot-probe': ['plugin-roles', 'plugins', 'slots', 'zz-a11y'],
+  'test-consent': ['privacy'],
+  'user-probe': ['user-roles', 'user-routes']
+}
+
+/** The fixture plugins whose change the site's browser tests see too (`e2e/site-server.ts`). */
+const SITE_FIXTURES = ['test-consent']
+
 /** Specs no feature or controller above leads to: what every spec stands on reaches them, so the full suite runs them. */
 export const FULL_SUITE_SPECS = ['login', 'password-links', 'security', 'session', 'sidebar', 'team', 'team-account', 'token-calls', 'tokens', 'user-roles', 'users', 'zz-a11y']
 
@@ -107,7 +127,7 @@ const NONE = [
   // The template sites, built by `pnpm test:starters`; no browser test uses them.
   /^starters\//,
   /^(shade\/)?test\//, /^shade\/plugin-sdk\/test\//, /^apps\/[^/]+\/test\//, /^packages\/[^/]+\/test\//,
-  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|release-packages|security-scan|framework-matrix|starters|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected)/,
+  /^scripts\/(architecture\/|decisions|dependency-audit|better-auth-advisories|import-extensions|plugin-names|release-packages|security-scan|framework-matrix|starters|deploy-smoke|dev-check|s3-check|test-affected|e2e-affected|install-guard)/,
   /^dependency-audit\.json$/, /^\.github\//, /^LICENSE|^NOTICE|^TRADEMARKS/
 ]
 
@@ -150,6 +170,16 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
   let site = false
   for (const file of changed) {
     if (SITE.some(pattern => pattern.test(file))) site = true
+    const fixture = /^shade\/test\/testing\/fixtures\/plugins\/([^/]+)\//.exec(file)?.[1]
+    if (fixture === 'entry-probe') {
+      reasons.add(`${file}: the fixture plugin most specs use`)
+      continue
+    }
+    if (fixture !== undefined && Object.hasOwn(FIXTURE_SPECS, fixture)) {
+      FIXTURE_SPECS[fixture].forEach(name => picked.add(name))
+      if (SITE_FIXTURES.includes(fixture)) site = true
+      continue
+    }
     if (NONE.some(pattern => pattern.test(file))) continue
     const full = FULL.find(([pattern]) => pattern.test(file))
     if (full && !targeted) {
@@ -184,7 +214,9 @@ export function e2eScope(changed, specs, { targeted = false } = {}) {
       if (Object.hasOwn(CONTROLLER_FEATURES, controller)) CONTROLLER_FEATURES[controller].forEach(name => picked.add(name))
       else if (FULL_CONTROLLERS.includes(controller) && targeted) {
         smoke.add(`${file}: a controller every spec stands on`)
-        if (known.has(controller)) picked.add(controller)
+        // The team's controller serves its tokens too: the team feature's specs.
+        if (Object.hasOwn(FEATURE_SPECS, controller)) FEATURE_SPECS[controller].forEach(name => picked.add(name))
+        else if (known.has(controller)) picked.add(controller)
       } else if (FULL_CONTROLLERS.includes(controller)) reasons.add(`${file}: a controller every spec stands on`)
       else reasons.add(`${file}: the controller "${controller}" has no specs listed (CONTROLLER_FEATURES)`)
       continue

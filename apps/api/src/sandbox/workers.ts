@@ -6,7 +6,7 @@
  *   API's bridge: calls to `shade.bridge` go to `/rpc`, everything else (the plugin's `fetch`) to `/egress`, with the
  *   address it wanted.
  * - The inbound worker: one per plugin, in front of its socket. Only SHADE knows the secret it asks for, so no other
- *   process on the server can call the plugin's routes or hooks as some editor (second architecture review). The
+ *   process on the server can call the plugin's routes or events as some editor (second architecture review). The
  *   secret is taken off before the plugin sees the request.
  * - The `shade` module: what a plugin imports to call SHADE (`connect(env)`).
  */
@@ -72,10 +72,6 @@ export function connect(env) {
       toAdmins: (subject, text) => call('email.admins', { subject, text })
     },
     realtime: {
-      send: topic => call('realtime.send', { topic })
-    },
-    // Its name before decision 0049 point 9.1: sandbox packages built then still call it.
-    live: {
       send: topic => call('realtime.send', { topic })
     },
     notify: {

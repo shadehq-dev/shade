@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { CAPABILITY_NAMES, CapabilityDataSchema, withCapabilityAliases, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
+import { CAPABILITY_NAMES, CapabilityDataSchema, type CapabilityData, type CapabilityName, type CapabilitySkipReason, type PluginCapabilities } from '../../../kernel/plugins/capabilities/index.ts'
 
 /*
  * The capabilities declaration as data (decision 0008): its schemas, what a package carries once resolved, the
@@ -38,8 +38,7 @@ export const ProcessParamsSchema = z.strictObject({
  * `need`. Each capability's own parameters are checked by its definition (`CapabilityDefinition.params`, strict), where
  * the declaration is resolved (`resolveCapabilities`), so this checks the names and `need` only.
  */
-/** A declaration's shape, with an earlier capability name read as the current one (`CAPABILITY_ALIASES`): a signed sandbox package keeps working. */
-export const PluginCapabilitiesShape = z.preprocess(withCapabilityAliases, z.partialRecord(CapabilityNameSchema, z.looseObject({ need: CapabilityNeedSchema.optional() })))
+export const PluginCapabilitiesShape = z.partialRecord(CapabilityNameSchema, z.looseObject({ need: CapabilityNeedSchema.optional() }))
 
 /** A short name of the plugin's own: a queue, a process, a stream. */
 const ShortName = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').max(40)
@@ -78,18 +77,16 @@ export const ProcessCapabilityParamsSchema = z.strictObject({ processes: z.recor
 export { FilesParamsSchema } from '../../files/shared/index.ts'
 export { NotifyParamsSchema } from '../../notify/shared/index.ts'
 export { QueueParamsSchema } from '../../queue/shared/index.ts'
-export { WebhookEventName, WebhooksParamsSchema } from '../../webhooks/shared/index.ts'
+export { WebhooksParamsSchema } from '../../webhooks/shared/index.ts'
 
 /**
  * What a package carries (`ResolvedCapabilities`): per capability its need, its normalised parameters and its lines.
- * The signature covers the file as it was built, so an earlier capability name (`capabilities.live`) is read as the
- * current one (`CAPABILITY_ALIASES`, decision 0049 point 9.1).
  */
-export const ResolvedCapabilitiesSchema = z.preprocess(withCapabilityAliases, z.partialRecord(CapabilityNameSchema, z.strictObject({
+export const ResolvedCapabilitiesSchema = z.partialRecord(CapabilityNameSchema, z.strictObject({
   need: CapabilityNeedSchema,
   params: z.record(z.string(), z.unknown()),
   lines: z.array(z.string().min(1).max(300)).max(500)
-})))
+}))
 
 /** A capability's state on an instance (a row of `plugin_capabilities`). */
 export const CapabilityState = z.enum(['active', 'skipped'])

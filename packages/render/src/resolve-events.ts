@@ -1,5 +1,5 @@
 import { isRecord, LINK_SCHEMES } from '@shadestack/expressions'
-import { ACCOUNT_STEPS, eventTagProblem, InteractionId, LOAD_ACTIONS, PluginName, repeatsRealtime, RoutePath, type Action, type ElementNode, type EventHandler } from '@shadestack/tree'
+import { ACCOUNT_STEPS, eventTagProblem, InteractionId, LOAD_ACTIONS, PluginName, RoutePath, type Action, type ElementNode, type EventHandler } from '@shadestack/tree'
 import { addressOf } from './attributes.ts'
 import type { TemplateAction, TemplateEvent, TemplateValue } from './resolved.ts'
 import type { Ctx, IslandContext, Resolver } from './resolver.ts'
@@ -109,7 +109,7 @@ function resolveActions(r: Resolver, handler: EventHandler, nodeId: string, ctx:
         if (action.repeat) {
           const condition = templateValue(action.repeat.while, ctx, nodeId, `events.${handler.on}`)
           if (!condition) return null
-          repeat = { every: action.repeat.every, while: condition, ...(repeatsRealtime(action.repeat) ? { realtime: true as const } : {}) }
+          repeat = { every: action.repeat.every, while: condition, ...(action.repeat.realtime ? { realtime: true as const } : {}) }
         }
         const query: Record<string, TemplateValue> = {}
         const body: Record<string, TemplateValue> = {}

@@ -1,9 +1,8 @@
 /*
  * Every feature's part of the manifest (decision 0004, kernel/plugins/manifest-parts.ts): each `manifest.ts` declares
- * its part on `ShadePlugin` and registers how it is checked and registered. Then the hooks features fire, each
- * declared on the kernel's `HookPayloads`. Loaded by every entry that loads plugins (`@shadestack/core/plugins`, the
- * core entry, the plugin SDK), so the loader knows every feature part before it runs and a manifest type-checks with
- * every part and hook. A feature with a new part or hook adds it here.
+ * its part on `ShadePlugin` and registers how it is checked and registered. Loaded by every entry that loads plugins
+ * (`@shadestack/core/plugins`, the core entry, the plugin SDK), so the loader knows every feature part before it runs
+ * and a manifest type-checks with every part. A feature with a new part adds it here.
  */
 // Which core features exist and which can be switched off (decision 0004 point 20).
 import './features.ts'
@@ -50,8 +49,3 @@ import '../features/users/server/account-table.ts'
 // User roles (decision 0011).
 import '../features/users/server/manifest.ts'
 import '../features/webhooks/server/manifest.ts'
-import '../features/entries/server/hooks.ts'
-import '../features/media/server/hooks.ts'
-import '../features/paths/server/hooks.ts'
-import '../features/plugin-manager/server/hooks.ts'
-import '../features/errors/server/hooks.ts'

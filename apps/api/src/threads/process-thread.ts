@@ -102,7 +102,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
   })
   try {
     // The plugin and the plugins it requires, as the worker loaded them: its actor gets exactly its `uses`, the
-    // collections it may use are there, and its hooks and theirs hear what it does. Not the whole catalog: each thread
+    // collections it may use are there, and their subscriptions hear what it does. Not the whole catalog: each thread
     // keeps to its own heap limit (SHADE's server code alone takes about 30 MB of it).
     if (data.packageRoots.length) registerPluginModules(data.packageRoots)
     const entries = new Map(data.plugins.map(entry => [entry.name, entry]))
@@ -182,7 +182,7 @@ export async function runProcessThread(data: ProcessThreadData, post: (message: 
       ...(data.leaseToken === null ? {} : { leaseToken: data.leaseToken })
     }
     // The plugin's own actor: what its `uses` lists, nothing more (decision 0008).
-    // Only this context has connections (decision 0010 point 28): they are the plugin's own, never inherited by other plugins' hooks.
+    // Only this context has connections (decision 0010 point 28): they are the plugin's own, never inherited by other plugins' subscriptions.
     const withConnections = withProcessConnections(asPlugin(system, data.plugin), {
       ...(data.connectionSlots ? { limiter: sharedConnectionLimiter(new Int32Array(data.connectionSlots.buffer), data.connectionSlots.slot) } : {}),
       webSocket: connectWebSocket,

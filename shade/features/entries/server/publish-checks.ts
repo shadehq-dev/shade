@@ -6,7 +6,7 @@ import type { DbOrTx } from '../../../kernel/db/index.ts'
  * across entries, such as the shop's "a SKU belongs to one product", and the website's accessibility check (decision
  * 0013). Registered by the plugin loader from the manifest's `publishChecks`; `publishEntry` runs them in its
  * transaction (`tx`) and refuses with their issues. `ctx` is the publishing caller's context (its actor, its worker
- * checks), made for the plugin whose manifest has the check (`forPlugin`, as core calls a plugin's hooks), so every
+ * checks), made for the plugin whose manifest has the check (`forPlugin`, as core calls a plugin's checks), so every
  * route that publishes (the entry routes, releases, schedules) runs them alike, and the check may use what needs the
  * context SHADE gave the plugin (`reportError`, `actAsPlugin`). `entry.prechecked` is what the plugin's
  * `publishPrechecks` gave for this publish (`PublishPrecheck`), undefined without one.

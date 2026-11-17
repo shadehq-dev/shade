@@ -10,7 +10,7 @@ test('reviews a change an AI client made over MCP, and reverts it', async ({ pag
   })
   const { id: pageId, meta } = await created.json() as { id: string, meta: { latestVersionId: string } }
   const ai = await createTeamMember(page.request, { email: `bot-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' })
-  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', userId: ai.id } })).json() as { raw: string }
+  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', teamMemberId: ai.id } })).json() as { raw: string }
 
   // The AI changes the heading through MCP: a new draft version, nothing published.
   const call = await page.request.post('/api/mcp', {
@@ -48,7 +48,7 @@ test('offers no revert for an AI change a person edited after it', async ({ page
   })
   const { id: pageId, meta } = await created.json() as { id: string, meta: { latestVersionId: string } }
   const ai = await createTeamMember(page.request, { email: `bot-s-${stamp}@shade.test`, name: 'Schrijfbot', role: 'ai' })
-  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', userId: ai.id } })).json() as { raw: string }
+  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Bot ${stamp}`, kind: 'mcp', teamMemberId: ai.id } })).json() as { raw: string }
   const call = await page.request.post('/api/mcp', {
     headers: { authorization: `Bearer ${raw}`, accept: 'application/json, text/event-stream' },
     data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'update_draft_entry', arguments: { collection: 'entry-probe-pages', id: pageId, data: { title: `AI superseded ${stamp}`, slug: `ai-superseded-${stamp}`, content: headingTree('Hallo') }, baseVersionId: meta.latestVersionId } } }

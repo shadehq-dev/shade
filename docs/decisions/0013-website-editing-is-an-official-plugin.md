@@ -172,8 +172,8 @@ What changed from the old records:
    - A page or item whose live address changes redirects its old path (301), unless something else is public there now;
      a path that is an address again keeps no redirect. This covers translated slugs, renamed posts, a template whose
      item address changed, and pages and items that come back online under a new slug. It follows core's
-     `onAddressesMoved` (point 15).
-   - A switched-off plugin's item pages redirect too, as the admin chose when switching it off (`onPluginSwitch`).
+     `paths.addresses.moved` (point 15).
+   - A switched-off plugin's item pages redirect too, as the admin chose when switching it off (`plugins.plugin.switched`).
    - On the site, the build turns redirects into static redirect pages (`Astro.redirect` in the catch-all route); a page
      at the same path wins.
    - The Redirects screen, with `website.redirects.read` and `website.redirects.manage` (the `editor` role too, never
@@ -286,8 +286,8 @@ What changed from the old records:
       - Core hard-codes no plugin's path: an untrusted plugin reads a read model by its path
         (`shade.content.read('/website/pages')`).
     - **the `paths` manifest part**: a plugin's address sources and item paths, counted while it is on. After a publish
-      core compares where entries with an address are with where they were (`public_paths`), remembers it and fires
-      **`onAddressesMoved`**.
+      core compares where entries with an address are with where they were (`public_paths`), remembers it and writes
+      **`paths.addresses.moved`**, which a plugin hears in `on`.
     - **preview tokens per plugin** (`createPreviewToken`, `readPreviewToken`): signed with the API's secret, naming the
       plugin that made them. A token is read back only by that plugin, in code SHADE called as it.
     - **core's own previews of collection entries and releases** (C14, built in T1, 16 November 2026): a team member
@@ -313,8 +313,9 @@ What changed from the old records:
       as the plugin's code like `publishChecks`); `publishPrechecks` (a publish check's slow work, before the publish's
       transaction, on the version being published; its result reaches the check as `entry.prechecked`, and core refuses
       with CONFLICT when the entry was saved meanwhile); `mediaUsers`; `adminFrames`; `accepts` (what other plugins may
-      give it, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)); the hook **`onPluginSwitch`** (fired after a
-      plugin is switched, with where the admin sent its item pages while it is off); and a collection's `linkable` and
+      give it, [0009](0009-the-sdk-contract-and-where-plugins-appear.md)); the event **`plugins.plugin.switched`** (heard in `on`
+      after a plugin is switched, with where the admin sent its item pages while it is off; the hook `onPluginSwitch`
+      until batch K2); and a collection's `linkable` and
       `templates` options.
     - **slow work in a worker thread with a budget**: thread tasks (`threadTasks`, `runThreadTask`,
       [0010](0010-services-shade-gives-plugins.md) point 26, 7 November 2026), which the plugin runs its accessibility
@@ -322,7 +323,7 @@ What changed from the old records:
     - **the versions waiting to be published** (`versionsAwaitingPublish`).
 16. **Core never names the plugin.** The three dependencies on the website's parts went first: the AI's page tools are
     the plugin's through the `mcp` manifest part; delivery gets the layout through the `read` manifest part; redirects
-    follow the plugin switch through `onPluginSwitch`. The architecture test refuses any part of core named `pages`,
+    follow the plugin switch through `plugins.plugin.switched`. The architecture test refuses any part of core named `pages`,
     `layout`, `theme`, `redirects` or `deploys`, and any import of one. `scripts/plugin-names.mjs` knows `website`;
     because it is an everyday word (Open Graph's `og:type`, "the website" in a sentence), it is flagged only as the
     plugin names itself: its namespaces (`website-…`, `website_…`, `website.…`) and its folder (`plugins/website`).
@@ -331,9 +332,9 @@ What changed from the old records:
     removed before 0.1.0, with a release note in `plugin-sdk/contract.json`: a plugin's tests read the website's read
     models with `readPluginModel(ctx, '/website/pages')` (`/website/pages/by-slug`, `/website/redirects`) and add a
     redirect through the website plugin's own service or route. Core's page hooks (`onPageSave`, `onPublish`, …) went
-    with the pages part (a release note says so): a plugin listens to `onEntrySave`, `onEntryPublish`,
-    `onEntryUnpublish` and `onEntryDelete` for the pages' collection; an untrusted plugin's page hooks hear the entries
-    of collections with an address (`linkable`).
+    with the pages part (a release note says so): a plugin hears `entries.entry.saved`, `.published`,
+    `.unpublished` and `.deleted` in `on` for the pages' collection (the entry hooks until batch K2), an untrusted
+    plugin in their ids view.
 18. **Tests.** Core's suite runs without the plugin, on the `entry-probe` fixture's collections (a collection with a
     tree, a slug, a singleton and item pages, and an address source). `shade-site`'s browser tests and the plugins'
     site tests install the plugin first (`siteE2eConfig(…, { plugins })`, `pluginSiteE2eConfig(…, { plugins })`),
@@ -438,8 +439,9 @@ Core's tests are cited by their path in the `shade` repository, the website plug
 
 Not covered here: a due schedule publishes in its own transaction and is marked done after it: a process that stops
 between the two publishes the same version again a minute later, which changes nothing. Redirects that fail to follow
-a plugin switched off: `onPluginSwitch` runs after the switch's transaction, so when the website plugin's redirects
-can't be written the plugin is off without them, and the hook's error goes to the error log.
+a plugin switched off: the website plugin hears `plugins.plugin.switched` after the switch's transaction, so when its
+redirects can't be written the plugin is off without them until a retry writes them; a delivery that keeps failing is
+listed among the failed deliveries ([0051](0051-one-event-bus.md)).
 
 ## Consequences
 - An instance without the plugin has no pages, layout, theme, posts or redirects. Its content API answers the site data
@@ -503,3 +505,6 @@ can't be written the plugin is off without them, and the hook's error goes to th
   (point 20; [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md) point 11).
 - 13 November 2026: statuses and paths checked against the code.
 - 16 November 2026: core previews of collection entries and releases, with share links (point 14; C14, built in T1).
+- 17 November 2026: the hooks `onPluginSwitch` and the entry hooks, aliases of their events until 0.1.0, removed: the
+  website plugin hears `paths.addresses.moved` and `plugins.plugin.switched` in `on` (points 15 and 17), batch K2 (mess review
+  rank 2).

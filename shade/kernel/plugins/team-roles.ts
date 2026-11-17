@@ -5,7 +5,7 @@
  *
  * A role names only the plugin's own actions and the plugin's own roles: a core action, another plugin's action or
  * another plugin's role is refused at load. The one core grant a role may hold is `team.roles.give` (decision 0050
- * point 3, was `manages`), naming the plugin's own roles: core's team services read it (a holder may manage the members
+ * point 3), naming the plugin's own roles: core's team services read it (a holder may manage the members
  * of those roles, from the Team screen); the plugin's own actor never holds it.
  */
 import { pluginKey } from './names.ts'
@@ -25,16 +25,13 @@ export interface TeamRolesGiveGrant {
  * - `label` and `description`: what the Roles screen shows (translation keys of the plugin's admin texts, or text);
  * - `required`: the plugin's actions the role always holds, which an admin can't remove, and the grant
  *   `team.roles.give` with the plugin's roles a holder gives and takes (`TeamRolesGiveGrant`);
- * - `actions`: the plugin's actions it holds by default beyond those, which an admin may change;
- * - `manages`: the roles a holder gives and takes, as before 0.1.0: read as `team.roles.give` until then.
+ * - `actions`: the plugin's actions it holds by default beyond those, which an admin may change.
  */
 export interface PluginTeamRole<A extends string = string> {
   label: string
   description?: string
   required?: readonly (A | TeamRolesGiveGrant)[]
   actions?: readonly A[]
-  /** @deprecated Use `{ action: 'team.roles.give', roles }` in `required`; read until 0.1.0. */
-  manages?: readonly string[]
 }
 
 /** A plugin's team role as core keeps it: the actions it holds, always and by default, and the roles it gives. */
@@ -43,12 +40,12 @@ export interface DeclaredTeamRole {
   description?: string
   required: string[]
   actions: string[]
-  /** The plugin's roles, by short name, its `team.roles.give` names (or `manages`). */
+  /** The plugin's roles, by short name, its `team.roles.give` names. */
   gives: string[]
 }
 
 /** The keys a role may have; any other is refused, never ignored. */
-export const TEAM_ROLE_KEYS: readonly string[] = ['label', 'description', 'required', 'actions', 'manages']
+export const TEAM_ROLE_KEYS: readonly string[] = ['label', 'description', 'required', 'actions']
 
 const TEAM_ROLES_GIVE = 'team.roles.give'
 
@@ -63,7 +60,7 @@ export const teamRoleKey = (plugin: string, role: string): string => pluginKey(p
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const own = (record: Record<string, unknown>, key: string): unknown => (Object.hasOwn(record, key) ? record[key] : undefined)
 
-/** A role's list (`actions`, `manages`) as strings, or null when it is not a list of strings. */
+/** A role's list (`actions`, a grant's `roles`) as strings, or null when it is not a list of strings. */
 function listOf(value: unknown): string[] | null {
   if (value === undefined) return []
   return Array.isArray(value) && value.every(item => typeof item === 'string') ? value : null
@@ -89,9 +86,9 @@ function requiredOf(value: unknown): { actions: string[], gives: string[] | null
   return { actions, gives }
 }
 
-/** The roles a role gives: its `team.roles.give` grant's, else its `manages` (before 0.1.0); empty when it gives none. */
+/** The roles a role gives: its `team.roles.give` grant's; empty when it gives none. */
 function givesOf(role: Record<string, unknown>): string[] {
-  return requiredOf(own(role, 'required'))?.gives ?? listOf(own(role, 'manages')) ?? []
+  return requiredOf(own(role, 'required'))?.gives ?? []
 }
 
 /**
@@ -109,7 +106,7 @@ export function teamRoleProblems(plugin: string, roles: unknown, actions: Readon
     if (!SHORT_KEY.test(name) || name.length > 40) problems.push(`${where} must be a short key (lowercase letters, digits and dashes), without the plugin's name`)
     const role = roles[name]
     if (!isRecord(role)) {
-      problems.push(`${where} must be { label, description?, required?, actions?, manages? }`)
+      problems.push(`${where} must be { label, description?, required?, actions? }`)
       continue
     }
     for (const key of Object.keys(role)) if (!TEAM_ROLE_KEYS.includes(key)) problems.push(`${where}: "${key}" is not a part of a role (${TEAM_ROLE_KEYS.join(', ')})`)
@@ -126,19 +123,14 @@ export function teamRoleProblems(plugin: string, roles: unknown, actions: Readon
         if (!actions.has(action)) problems.push(`${where}: "${action}" in ${part} is not one of the plugin's own actions (${plugin}.…, in permissions.actions)`)
       }
     }
-    const manages = listOf(own(role, 'manages'))
-    if (!manages) problems.push(`${where}: manages must be a list of the plugin's roles`)
-    if (required?.gives && own(role, 'manages') !== undefined) problems.push(`${where}: give roles with team.roles.give or manages, not both`)
-    const gives = required?.gives ?? manages ?? []
-    for (const other of gives) if (!Object.hasOwn(roles, other)) problems.push(`${where}: "${other}" in ${required?.gives ? 'team.roles.give' : 'manages'} is not one of the plugin's own roles`)
+    for (const other of required?.gives ?? []) if (!Object.hasOwn(roles, other)) problems.push(`${where}: "${other}" in team.roles.give is not one of the plugin's own roles`)
   }
   return problems
 }
 
 /**
  * A plugin's team roles as consent lines (plugin roles): `role <name>`, and per role what it always holds, holds by
- * default and which roles it gives (`team.roles.give` or `manages`, the same line, so moving from one to the other asks
- * nothing again). A new line is something an update asks again.
+ * default and which roles it gives (`team.roles.give`). A new line is something an update asks again.
  */
 export function teamRoleLines(permissions: { roles?: unknown } | undefined): string[] {
   return declaredRoleRecords(permissions).flatMap(([name, role]) => [
@@ -163,9 +155,8 @@ function declaredRoleRecords(permissions: { roles?: unknown } | undefined): [str
 function declaredTeamRole(role: Record<string, unknown>): DeclaredTeamRole | null {
   const required = requiredOf(role.required)
   const actions = listOf(role.actions)
-  const manages = listOf(role.manages)
-  if (typeof role.label !== 'string' || (role.description !== undefined && typeof role.description !== 'string') || !required || !actions || !manages) return null
-  return { label: role.label, ...(typeof role.description === 'string' ? { description: role.description } : {}), required: required.actions, actions, gives: required.gives ?? manages }
+  if (typeof role.label !== 'string' || (role.description !== undefined && typeof role.description !== 'string') || !required || !actions) return null
+  return { label: role.label, ...(typeof role.description === 'string' ? { description: role.description } : {}), required: required.actions, actions, gives: required.gives ?? [] }
 }
 
 /** A plugin's roles as declared, read safely: for the team part's sync. */

@@ -17,7 +17,6 @@ import { likePattern, normalizeUuid, pageOf, toIso } from '../../../kernel/servi
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/index.ts'
 import { clearContentTags } from '../../cache/server/index.ts'
 import { readLanguages } from '../../settings/server/index.ts'
-import './hooks.ts'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql.ts'
 import { mediaFilesDeleted } from './deleted-files.ts'
 import { deleteOrRemember, findRow, usageOf, type MediaRow } from './rows.ts'
@@ -312,7 +311,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
  * - Store the original, then `createVariants(data, info, IMAGE_VARIANT_WIDTHS)` — no upscaling — and store each.
  * - Insert the row with `alt: ''`, `focal: null`, variants, createdBy = actor.
  * - If the insert fails, delete the stored objects (best effort) before rethrowing.
- * - Audit `media.upload`. After commit run the `onMediaUpload` hook.
+ * - Audit `media.upload`, with the event `media.file.uploaded`.
  */
 export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Promise<Media> {
   return storeUpload(ctx, file)

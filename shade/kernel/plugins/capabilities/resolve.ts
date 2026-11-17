@@ -2,15 +2,14 @@ import type { ShadePlugin } from '../define.ts'
 import { isPlainObject } from '../user-roles.ts'
 import { normalLines, normalValue } from './lines.ts'
 import { capabilityDefinition, capabilityNames } from './registry.ts'
-import { withCapabilityAliases, type ResolvedCapabilities } from './types.ts'
+import type { ResolvedCapabilities } from './types.ts'
 
 /**
  * What is wrong with a declaration's shape, before trust: not an object, a capability this SHADE doesn't know, a
  * `need` that is neither `required` nor `optional`, one that cannot be optional, or parameters its definition refuses
- * (strict: unknown parameters are refused, never ignored). An earlier name is read as the current one (`CAPABILITY_ALIASES`).
+ * (strict: unknown parameters are refused, never ignored).
  */
-export function capabilityDeclarationProblems(given: unknown): string[] {
-  const declaration = withCapabilityAliases(given)
+export function capabilityDeclarationProblems(declaration: unknown): string[] {
   if (declaration === undefined) return []
   if (!isPlainObject(declaration)) return ['capabilities must be { <capability>: { need, …parameters } }']
   const problems: string[] = []
@@ -38,10 +37,9 @@ export function capabilityDeclarationProblems(given: unknown): string[] {
 /**
  * A declaration resolved: each entry parsed by its definition's schema (strict), with its lines from `def.lines`,
  * normalised. Throws an Error listing every problem (`capabilityDeclarationProblems`). Defaults to the manifest's own
- * `capabilities`; the plugin is what the lines are read from. An earlier name is read as the current one (`CAPABILITY_ALIASES`).
+ * `capabilities`; the plugin is what the lines are read from.
  */
-export function resolveCapabilities(plugin: ShadePlugin, given: unknown = plugin.capabilities): ResolvedCapabilities {
-  const declaration = withCapabilityAliases(given)
+export function resolveCapabilities(plugin: ShadePlugin, declaration: unknown = plugin.capabilities): ResolvedCapabilities {
   const problems = capabilityDeclarationProblems(declaration)
   if (problems.length) throw new Error(`Plugin "${plugin.name}" has an invalid capabilities declaration:\n- ${problems.join('\n- ')}`)
   const resolved: ResolvedCapabilities = {}

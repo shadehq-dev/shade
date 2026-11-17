@@ -6,7 +6,7 @@ import { body, FileBody, param } from '../input.ts'
 import { limitBody } from '../middleware/body-limit.ts'
 
 /*
- * Untrusted plugins (routes/api.ts: /api/plugins/uploads; decision 0007). After every change the sandbox is
+ * Untrusted plugins (routes/api.ts: /api/plugins/untrusted; decision 0007). After every change the sandbox is
  * brought in line at once in this process (other processes follow within seconds).
  */
 

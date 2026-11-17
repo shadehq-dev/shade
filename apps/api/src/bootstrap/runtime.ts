@@ -156,7 +156,7 @@ export interface Runtime {
   readonly programHost?: ProgramHost
   /**
    * Records an error in the error log (decision 0019); the capture point logs it to the console itself. Never throws,
-   * and never waits for the plugins: `onErrorReported` hears the error's event immediately (decision 0051).
+   * and never waits for the plugins: a forwarder hears the error's event immediately (decision 0051).
    */
   reportError(report: ErrorReport): Promise<void>
   /**

@@ -39,7 +39,7 @@ const ownerOf = (id: string) => users.value.find(user => user.id === id)
 const { data: automationActions } = await useFetch<string[]>('/api/tokens/actions', { default: () => [] })
 
 const createOpen = ref(false)
-const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, kind: 'read', userId: undefined, expiresAt: null, grants: {}, actions: [] })
+const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, kind: 'read', teamMemberId: undefined, expiresAt: null, grants: {}, actions: [] })
 const chosenActions = computed({
   get: () => state.actions ?? [],
   set: (actions: string[]) => {
@@ -67,7 +67,7 @@ const automation = computed(() => state.kind === 'automation')
 const expiry = ref<'never' | '30' | '90' | '365'>('never')
 // An automation token acts as whoever makes it, and always expires.
 watch(() => state.kind, () => {
-  if (state.userId && (automation.value || !owners.value.some(user => user.id === state.userId))) state.userId = undefined
+  if (state.teamMemberId && (automation.value || !owners.value.some(user => user.id === state.teamMemberId))) state.teamMemberId = undefined
   if (automation.value && expiry.value === 'never') expiry.value = '90'
 })
 const expiries = computed(() => [
@@ -113,7 +113,7 @@ async function revoke(token: ApiToken) {
 watch(createOpen, (open) => {
   if (open) return
   created.value = null
-  Object.assign(state, { name: undefined, kind: 'read', userId: undefined, expiresAt: null, grants: {}, actions: [] })
+  Object.assign(state, { name: undefined, kind: 'read', teamMemberId: undefined, expiresAt: null, grants: {}, actions: [] })
   expiry.value = 'never'
 })
 
@@ -128,7 +128,7 @@ const kinds = computed(() => [
 /** Whom a token acts as: a program's token acts as the program (decision 0002 point 14), whoever approved it. */
 function actsAs(token: ApiToken) {
   if (token.kind === 'program') return h('span', t('team.tokens.actsAsProgram', { name: token.name }))
-  const owner = ownerOf(token.userId)
+  const owner = ownerOf(token.teamMemberId)
   // A deactivated user's tokens are refused: say so where the token is listed.
   return h('div', { class: 'flex items-center gap-2' }, [
     h('span', owner?.name ?? '—'),
@@ -174,7 +174,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
   },
   { accessorKey: 'prefix', header: t('team.tokens.columns.token'), cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`), meta: wideOnly },
   {
-    accessorKey: 'userId',
+    accessorKey: 'teamMemberId',
     header: t('team.tokens.actsAs'),
     cell: ({ row }) => actsAs(row.original),
     meta: wideOnly
@@ -331,7 +331,7 @@ function showCalls(token: ApiToken) {
             >
               <ActionPicker v-model="chosenActions" :actions="automationActions" data-testid="token-actions-picker" />
             </UFormField>
-            <UFormField v-if="automation" :label="t('team.tokens.actsAs')" name="userId">
+            <UFormField v-if="automation" :label="t('team.tokens.actsAs')" name="teamMemberId">
               <p class="text-sm text-muted">
                 {{ t('team.tokens.automationActsAs') }}
               </p>
@@ -339,11 +339,11 @@ function showCalls(token: ApiToken) {
             <UFormField
               v-else
               :label="t('team.tokens.actsAs')"
-              name="userId"
+              name="teamMemberId"
               :help="t('team.tokens.actsAsHelp')"
             >
               <USelect
-                v-model="state.userId"
+                v-model="state.teamMemberId"
                 :items="owners.map(u => ({ label: `${u.name} (${t(`team.roles.${u.role}`)})`, value: u.id }))"
                 value-key="value"
                 :placeholder="t('team.tokens.me')"
