@@ -17,7 +17,10 @@ What [Collections and entries](https://docs.shadehq.dev/guide/content/collection
   - Admin: `listEntries`, `getEntry`, `getSingleton`, `createEntry`, `saveEntry`, `publishEntry`,
     `unpublishEntry`, `deleteEntry` (to the trash, `trash.ts`), `restoreEntryVersion`; the history is read in `versions.ts`
     (`listEntryVersions`, `getEntryVersion`).
-  - Public: `listPublicEntries`, `getPublicEntry` (`published.ts`, which also has `populate`, the relations `depth`).
+  - Public: `listPublicEntries`, `getPublicEntry` (`published.ts`, which also has `populate`, the relations `depth`), and
+    `listPublishedSummaries`, the light read for lists of addresses: id, slug, title, dates and named plain fields
+    in one query per collection and language, without populate, media or links (read and publish speed RP2;
+    `shade/test/features/entries/server/published.test.ts`).
   - Shared by the three: `entry-rows.ts` (permission check, route id → key, an entry from its row, the language to
     read in, the row lock) and `validate.ts` (entry data, json fields, save checks, references, a free published slug).
   - `uncheckedEntries` (for the layout facade, without the collection permission check).

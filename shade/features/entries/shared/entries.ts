@@ -149,6 +149,32 @@ export interface PublishedEntry<T = Record<string, unknown>> {
   updatedAt: string
 }
 
+/**
+ * A published entry without its content: what a list of addresses needs (`listPublishedSummaries`; read and publish
+ * speed RP2). Experimental in the plugin SDK.
+ */
+export interface PublishedSummary {
+  id: string
+  /** The collection's `slugField` in the language read, the default language's where it has none; null without one. */
+  slug: string | null
+  /** The collection's title field, the same way; null when the public API hides it. */
+  title: string | null
+  publishedAt: string
+  updatedAt: string
+  /** The plain fields asked for, by their path (`seo.noindex`), in the language read. */
+  fields: Record<string, unknown>
+}
+
+export const PublishedSummaryQuery = z.object({
+  /** One of the site's visible languages (decision 0005); the default when none. */
+  locale: z.string().max(10).optional(),
+  /** Only these entries; ids that are no published entry give nothing. */
+  ids: z.array(z.string().max(100)).optional(),
+  /** Plain fields to add (`seo.noindex`), among the public API's fields: a hidden one is refused, never left out. */
+  fields: z.array(z.string().max(200)).max(20).optional()
+})
+export type PublishedSummaryQuery = z.infer<typeof PublishedSummaryQuery>
+
 export const PublishedEntryListQuery = ListQuery.omit({ order: true }).extend({
   where: EntryListQuery.shape.where,
   depth: EntryListQuery.shape.depth,

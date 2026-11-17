@@ -83,6 +83,10 @@ published test vectors, the same on every S3-compatible service.
      index of the main table as a plain index (versions share a slug), its `_locales` table `(locale, column)` for
      those columns, and the main table a unique index on `published_version_id` where it is set: a version is one
      entry's published one (`shade/test/features/entries/server/generate/plan.test.ts`).
+   - A read that needs only where published entries live (a site's addresses) takes `listPublishedSummaries`: id, slug,
+     title, dates and named plain fields, one query per collection and language, under the same rules as the content
+     API's list (`publicApi`, the read action, `publicApi.fields`); no relations, media or links
+     (`shade/test/features/entries/server/published.test.ts`).
    - A draft may be incomplete; publishing needs complete content.
    - Concurrent edits are guarded; a save that changes nothing makes no snapshot.
    - Restoring an old version makes it a new version; nothing is rewritten.
@@ -630,3 +634,5 @@ What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014
   plugins hear the events in `on` (point 14.5), batch K2 (mess review rank 2).
 - 17 November 2026: published reads are indexed: the versions tables get the main table's indexes as plain ones, and
   `published_version_id` a unique one (point 3; read and publish speed RP1).
+- 17 November 2026: the light published read, `listPublishedSummaries`, for lists of addresses (point 3; read and
+  publish speed RP2).
