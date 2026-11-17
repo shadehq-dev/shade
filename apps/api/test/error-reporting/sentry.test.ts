@@ -7,7 +7,7 @@ const dsn = parseSentryDsn('https://0123456789abcdef@errors.example.org/7')!
 const error: ReportedError = {
   groupId: 'g1', source: 'plugin:notes', plugin: 'notes', name: 'TypeError', message: 'Cannot read properties of undefined',
   stack: 'TypeError: Cannot read properties of undefined\n    at save (/app/plugins/notes/server.js:10:5)\n    at /app/node_modules/hono/index.js:3:9',
-  requestId: 'req-1', version: '0.1.0', reported: 'server', occurrence: 'new'
+  requestId: 'req-1', version: '0.1.0', release: null, reported: 'server', occurrence: 'new'
 }
 const now = new Date('2026-11-11T10:00:00.000Z')
 
@@ -51,6 +51,13 @@ describe('the Sentry envelope sender (decision 0019 point 11.5)', () => {
     const [, , event] = lines(calls[0]!)
     expect(Object.keys(event!).sort()).toEqual(['event_id', 'exception', 'level', 'platform', 'release', 'tags', 'timestamp'])
     expect(event!.tags).toEqual({ source: 'plugin:notes', role: 'api' })
+  })
+
+  it('sends a site error with its build’s release, the rest with SHADE’s version', async () => {
+    const { calls, fetchStub } = capture()
+    await createSentrySender({ dsn, role: 'api', fetch: fetchStub, now: () => now })({ ...error, source: 'site', plugin: null, reported: 'browser', release: 'site@2026-11-17.1' })
+    const [, , event] = lines(calls[0]!)
+    expect(event!.release).toBe('site@2026-11-17.1')
   })
 
   it('puts a stack it cannot parse in extra', async () => {

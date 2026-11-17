@@ -613,6 +613,11 @@ export interface ReportedError {
   /** SHADE's version. */
   version: string
   /**
+   * The site build that wrote the sample (a site's error whose report named it), else null: the release of a site's
+   * error, where SHADE's version is the release of the rest.
+   */
+  release: string | null
+  /**
    * `browser` when a visitor's or an editor's browser wrote the sample (a site's error, a plugin's admin part): its text
    * is the browser's, or an attacker's, and goes on as such. Only sent when the operator allowed site errors.
    */

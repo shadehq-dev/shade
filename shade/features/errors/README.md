@@ -11,8 +11,8 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
   settings, services, email, privacy and retention).
   - `server/errors.sql.ts` — tables `error_log` (one row per fingerprint: source, plugin, scope, `reported` —
     `server`, or `browser` for site errors and plugins' admin parts, whose text is never quoted (migration
-    `0005_errors_error_log_reported`, decision 0009) —, the latest sample, version, count, first and last seen,
-    resolved and reopened), `error_log_hours` (count per group per hour),
+    `0005_errors_error_log_reported`, decision 0009) —, the latest sample, version, `release` — the site build a site error's sample came from (migration
+    `0001_errors_site_release`) —, count, first and last seen, resolved and reopened), `error_log_hours` (count per group per hour),
     `permission_refusals` (count per actor per hour, the last action refused) and `security_alerts` (rule, count,
     items, `actor_ids` — the accounts it is about —, first and last time, when emailed). Migration
     `0001_errors_error_log_and_security_alerts`.
@@ -122,7 +122,9 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
     Site URL's origin only, 403 otherwise; not the other frontends), `reportLimit` (16 KB), `rateLimit` (30 per IP per
     ten minutes, `errors.report`), then `reportSiteError`; answers 204. CORS is the user API's (the site and the
     listed frontends, no credentials).
-- **Client:** `reportErrors({ userUrl, enabled?, maxPerPage? })` in `packages/client/src/errors.ts`.
+- **Client:** `reportErrors({ userUrl, enabled?, maxPerPage?, release? })` in `packages/client/src/errors.ts`. A
+  report may name the site build it came from (`release`, letters, digits and `._@+-`): kept as the group's `release`
+  and sent on as the error's release (`ReportedError.release`), where SHADE's own errors carry SHADE's version.
 
 ### Thresholds
 
@@ -207,7 +209,7 @@ What [Errors and security alerts](https://docs.shadehq.dev/guide/users-and-secur
 - `apps/api/test/sandbox/host.test.ts` — a plugin process killed from outside is recorded as `sandbox`; the watchdog's
   stop is not.
 - `packages/client/test/errors.test.ts` — `reportErrors` off outside a browser and with `enabled: false`; the path only,
-  no credentials, each error once, at most `maxPerPage`; stopping.
+  no credentials, each error once, at most `maxPerPage`; stopping; the `release` named, one SHADE would refuse left out.
 - `e2e/tests/errors.spec.ts` — a site error on the Errors screen with its path only, details, resolve, reopen on
   recurrence, axe on the screen and the details; an editor without the screen and refused by its routes, a failed
   sign-in in the audit log; switching an alert rule in Settings and the alerts job listing a new token's alert.

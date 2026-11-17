@@ -64,6 +64,7 @@ export function reportedError(group: ErrorGroup, occurrence: ReportedError['occu
     stack: group.stack,
     requestId: group.requestId,
     version: group.version,
+    release: group.release,
     reported: group.reported,
     occurrence
   }

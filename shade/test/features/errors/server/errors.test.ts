@@ -137,6 +137,22 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
     await expect(reportSiteError(context(), { message: '', path: 'no-slash' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
+  it('keeps the site build a report names as the latest sample’s release, and refuses one that is not a release name', async () => {
+    await reportSiteError(context(), { message: 'cart is undefined', path: '/winkel', release: 'site@2026-11-17.1' })
+    expect((await listErrors(context(admin), { source: 'site' })).items[0]).toMatchObject({ release: 'site@2026-11-17.1', count: 1 })
+    // The next sample's build replaces it; the release is not part of the group.
+    await reportSiteError(context(), { message: 'cart is undefined', path: '/winkel', release: 'site@2026-11-17.2' })
+    expect((await listErrors(context(admin), { source: 'site' })).items[0]).toMatchObject({ release: 'site@2026-11-17.2', count: 2 })
+    await reportSiteError(context(), { message: 'cart is undefined', path: '/winkel' })
+    expect((await listErrors(context(admin), { source: 'site' })).items[0]).toMatchObject({ release: null, count: 3 })
+    for (const release of ['site 1', 'site/1', '-x', 'x'.repeat(101)]) {
+      await expect(reportSiteError(context(), { message: 'x', path: '/', release })).rejects.toMatchObject({ code: 'VALIDATION' })
+    }
+    // SHADE's own errors have none.
+    await recordError(context(), { source: 'api', error: new Error('server side') })
+    expect((await listErrors(context(admin), { source: 'api' })).items[0]).toMatchObject({ release: null })
+  })
+
   describe('plugins’ admin parts (decision 0009)', () => {
     const known = (plugin: string, part: string, id: string) => plugin === 'slot-probe' && part === 'widget' && id === 'broken'
     const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
