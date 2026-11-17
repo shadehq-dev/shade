@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { listUpgrades, recordUpgrade, type UpgradeReport } from '../../../kernel/upgrades/index.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('the upgrade history (decision 0002 point 6)', () => {
+describe('the upgrade history (decision 0002 point 6)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

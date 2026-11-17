@@ -1,5 +1,5 @@
 import { createApiToken, createTeamMember, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../../shade/test/testing/fixtures/plugins/entry-probe/testing.ts'
 import { createApp } from '../../src/bootstrap/app.ts'
@@ -11,7 +11,7 @@ import { testRuntime } from '../testing/runtime.ts'
  * The content API's routes (routes/content.ts). A search through a collection's list costs what `/search` costs, so it
  * counts against the same `content.search` limit per token (decision 0005 point 12; codebase review F4).
  */
-describe.skipIf(!TEST_DATABASE_URL)('the content API', () => {
+describe('the content API', () => {
   let test: TestDatabase
   let token: string
   let api: ReturnType<typeof createApp>

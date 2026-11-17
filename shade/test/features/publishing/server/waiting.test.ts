@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { PAGES, POSTS, loadEntryProbe, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, getEntry, saveEntry } from '../../../../features/entries/server/collections.ts'
@@ -18,7 +18,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * The versions waiting to be published (decision 0013; the SDK's `versionsAwaitingPublish`): what a plugin keeps beside
  * an entry's versions (the website's local styles of its nodes) stays while one of them has it.
  */
-describe.skipIf(!TEST_DATABASE_URL)('versions waiting to be published', () => {
+describe('versions waiting to be published', () => {
   let test: TestDatabase
 
   afterAll(() => resetEntryProbe())

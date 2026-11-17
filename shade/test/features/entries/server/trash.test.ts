@@ -5,7 +5,7 @@ import path from 'node:path'
 import { and, eq, like } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { subscribe, unsubscribe } from '../../../../features/events/server/index.ts'
@@ -30,11 +30,11 @@ import { listTrash } from '../../../../features/trash/server/trash.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
+// Integration tests against Postgres (kernel/db/testing.ts).
 
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 
-describe.skipIf(!TEST_DATABASE_URL)('the trash (decision 0005 point 14)', () => {
+describe('the trash (decision 0005 point 14)', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]

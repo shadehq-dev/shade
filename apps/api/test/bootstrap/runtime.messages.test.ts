@@ -19,7 +19,7 @@ import {
   type ServiceContext
 } from '@shadestack/core/services'
 import { definePlugin, isFeatureOn, isPluginOn, loadPlugins, setFeatureSwitch, setPluginSwitch } from '@shadestack/core/plugins'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { roleGrants } from '@shadestack/core/permissions'
 import { eq } from 'drizzle-orm'
@@ -105,7 +105,7 @@ function holdingMessages(ctx: ServiceContext) {
 
 const probe = definePlugin({ name: 'message-probe', version: '1.0.0', description: 'Test only' })
 
-describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, on Redis and Postgres', () => {
+describe.skipIf(!REDIS_URL)('messages between containers, on Redis and Postgres', () => {
   let test: TestDatabase
   let name: string
   let admin: Redis
@@ -241,7 +241,7 @@ describe.skipIf(!TEST_DATABASE_URL || !REDIS_URL)('messages between containers, 
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the 60-second safety re-read', () => {
+describe('the 60-second safety re-read', () => {
   let test: TestDatabase
   let runtime: Runtime | undefined
 

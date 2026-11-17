@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination, type ManualClock, type MemoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { configureLog, log } from '../../../../kernel/log.ts'
@@ -32,7 +32,7 @@ const photo = async () => new Uint8Array(await sharp({ create: { width: 20, heig
 const cachePlugin = (name: string, cache: Record<string, unknown> | null = {}) =>
   definePlugin({ name, version: '1.0.0', description: 'Caches', capabilities: (cache ? { cache } : {}) as never })
 
-describe.skipIf(!TEST_DATABASE_URL)('pluginCache (decision 0003 point 3)', () => {
+describe('pluginCache (decision 0003 point 3)', () => {
   let test: TestDatabase
   let root: string
   let clock: ManualClock

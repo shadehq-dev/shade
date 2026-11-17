@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { Hono } from 'hono'
 import { sql } from 'drizzle-orm'
 import * as tables from '@shadestack/core/tables'
@@ -11,7 +11,7 @@ import type { Runtime } from '../../../src/bootstrap/runtime.ts'
 import type { RedisPorts } from '../../../src/redis/driver.ts'
 import { testRedis, type TestRedis } from '../../testing/redis.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
+describe('request protection', () => {
   let test: TestDatabase
   let calls: number
   /** The instance's Redis, on the test Valkey, and one container's connections to it. */

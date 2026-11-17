@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { auditLog } from '../../../../features/audit/server/audit.sql.ts'
 import { listAudit, listAuditActions, recordAudit } from '../../../../features/audit/server/audit.ts'
 
 /* The audit list's own filters (decision 0019 point 12): whole days in UTC, both ends inclusive; the recorded actions; a malformed action. */
-describe.skipIf(!TEST_DATABASE_URL)('listing the audit log', () => {
+describe('listing the audit log', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

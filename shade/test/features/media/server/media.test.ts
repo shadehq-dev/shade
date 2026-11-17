@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
 import { eq, sql } from 'drizzle-orm'
@@ -24,7 +24,7 @@ import { log } from '../../../../kernel/log.ts'
 import { setLimits } from '../../../../features/limits/server/limits.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
+// Integration tests against Postgres (kernel/db/testing.ts).
 
 const photo = async (width: number, height: number, format: 'jpeg' | 'png' = 'jpeg') => new Uint8Array(
   await sharp({ create: { width, height, channels: 3, background: '#3a7' } })[format]()
@@ -32,7 +32,7 @@ const photo = async (width: number, height: number, format: 'jpeg' | 'png' = 'jp
     .toBuffer()
 )
 
-describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
+describe('media service', () => {
   let test: TestDatabase
   let root: string
   let rebuilds: string[]

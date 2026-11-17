@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginActor, programActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { can, roleGrants, mayHold, registerCollectionActions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { formsCollection } from '../../../../features/entries/shared/builtin/forms.ts'
 import { isMcpForbidden } from '../../../../features/ai/server/mcp/tools.ts'
@@ -49,7 +49,7 @@ const declaration = (changes: Record<string, unknown> = {}) => ({
   ...changes
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs (decision 0002 point 14)', () => {
+describe('the client\'s programs (decision 0002 point 14)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let ports: ReturnType<typeof memoryCoordination>

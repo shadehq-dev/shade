@@ -11,13 +11,13 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { erasePersonalData, exportOwnPersonalData, findPersonalData, registerPersonalData, unregisterPersonalData } from '../../../../features/privacy/server/privacy.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
+describe('personal data per person', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

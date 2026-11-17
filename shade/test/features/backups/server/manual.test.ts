@@ -7,11 +7,11 @@ import { consumedQueues } from '../../../../features/queue/server/queue.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('"Back up now" (decision 0003 point 9, step 3)', () => {
+describe('"Back up now" (decision 0003 point 9, step 3)', () => {
   let test: TestDatabase
   const admin: Actor = { id: '00000000-0000-4000-8000-0000000000a1', role: 'admin', name: 'Ann' }
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }

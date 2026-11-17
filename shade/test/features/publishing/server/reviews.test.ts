@@ -7,7 +7,7 @@ import { createPage, deletePage, getPage, loadEntryProbe, PAGES, POSTS, resetEnt
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { roleGrants, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createTeamMember } from '../../../../features/team/server/team.ts'
@@ -20,7 +20,7 @@ import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 /** A page's tree of one heading. */
 const hero = (id: string, headline: string) => ({ version: 2, nodes: [{ id, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl: headline } } }] }] })
 
-describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
+describe('review workflows', () => {
   let test: TestDatabase
   let writer: TeamMember
   let reviewer: TeamMember

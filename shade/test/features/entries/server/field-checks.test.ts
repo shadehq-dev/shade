@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { ShadeError } from '../../../../kernel/errors.ts'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -53,7 +53,7 @@ describe('the fieldChecks part (static)', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('json fields', () => {
+describe('json fields', () => {
   let test: TestDatabase
   /** Every run of the check: where, as which plugin, and what `stored()` read. */
   const runs: { stage: FieldCheckContext['stage'], mode: FieldCheckContext['mode'], path: string, entryId: string | null, plugin: string | null, stored: unknown, title: unknown }[] = []

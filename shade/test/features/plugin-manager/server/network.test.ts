@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../../../testing/fixtures/outbound-tls.ts'
 import { networkRefusal } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, loadPlugins } from '../../../../kernel/plugins/index.ts'
@@ -62,7 +62,7 @@ describe('the network rules for one address (decision 0008 point 3)', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('pluginFetch (decision 0008 point 3)', () => {
+describe('pluginFetch (decision 0008 point 3)', () => {
   let test: TestDatabase
   let server: Server
   let port = 0

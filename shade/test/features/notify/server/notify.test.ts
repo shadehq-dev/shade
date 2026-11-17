@@ -7,7 +7,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { OutgoingEmail } from '../../../../kernel/ports.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -29,7 +29,7 @@ const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test
 
 const hour = 60 * 60_000
 
-describe.skipIf(!TEST_DATABASE_URL)('notifications of plugins (decision 0010 point 25)', () => {
+describe('notifications of plugins (decision 0010 point 25)', () => {
   let test: TestDatabase
   const sent: OutgoingEmail[] = []
   const vault = createVault('notify-test-secret-0123456789abcdef-0123456789')

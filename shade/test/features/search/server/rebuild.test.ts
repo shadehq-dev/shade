@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -15,10 +15,10 @@ import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixture
 
 /*
  * Building the search index again from Settings (decision 0005 point 12.4): an admin queues a build of every collection
- * and follows how many entries it indexed until it is done. Postgres; skipped without SHADE_TEST_DATABASE_URL.
+ * and follows how many entries it indexed until it is done. Postgres.
  */
 
-describe.skipIf(!TEST_DATABASE_URL)('rebuilding the search index (decision 0005 point 12.4)', () => {
+describe('rebuilding the search index (decision 0005 point 12.4)', () => {
   let test: TestDatabase
 
   afterAll(() => {

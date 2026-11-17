@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { eq } from 'drizzle-orm'
 import { can, resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '../../../../kernel/plugins/index.ts'
@@ -34,7 +34,7 @@ const billing = definePlugin({
 })
 const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells things.', requires: { billing: '^1.0.0' } })
 
-describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
+describe('plugin switch and settings', () => {
   let test: TestDatabase
   let rebuilds: string[]
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')

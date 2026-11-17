@@ -1,13 +1,13 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 
 /*
  * The client under drizzle (postgres.js 4, dependency upgrades U4): the server decides each parameter's type, and drizzle's
  * driver passes date and JSON values through as they are, so a Date or an object in a raw `sql` template must be
  * written as text by the client itself.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the database client', () => {
+describe('the database client', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

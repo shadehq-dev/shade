@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createTeamMember } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { createApp } from '../../../src/bootstrap/app.ts'
 import { memoryRedis } from '../../testing/redis.ts'
@@ -13,7 +13,7 @@ import { totp } from '../../../../../shade/test/testing/team-auth.ts'
  * Exporting the audit log through the admin's API (decision 0019 point 12): session only, admins only, signing in again first;
  * the answer is the file to save, with its exact size, its SHA-256 and its entry count in headers.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the audit log export routes', () => {
+describe('the audit log export routes', () => {
   const ADMIN = 'https://admin.example.test'
   const TODAY = new Date().toISOString().slice(0, 10)
   let test: TestDatabase

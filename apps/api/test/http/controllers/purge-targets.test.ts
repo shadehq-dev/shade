@@ -1,5 +1,5 @@
 import { createApiToken, createFrontend, createTeamMember, listFrontends, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app.ts'
 import { cameThroughCdn } from '../../../src/http/controllers/purge-targets.ts'
@@ -20,7 +20,7 @@ describe('a CDN in front (the "no purge" warning)', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('a frontend’s build report (decision 0017 point 11.2)', () => {
+describe('a frontend’s build report (decision 0017 point 11.2)', () => {
   let test: TestDatabase
   let api: ReturnType<typeof createApp>
   let system: ServiceContext

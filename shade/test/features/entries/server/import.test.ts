@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -22,14 +22,14 @@ import { uploadMedia } from '../../../../features/media/server/media.ts'
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
-// Importing entries into one collection (decision 0005 point 15). Integration tests against Postgres: skipped unless
-// SHADE_TEST_DATABASE_URL is set (see kernel/db/testing.ts).
+// Importing entries into one collection (decision 0005 point 15). Integration tests against Postgres
+// (kernel/db/testing.ts).
 
 const csv = (text: string) => ({ name: 'posts.csv', data: new TextEncoder().encode(text) })
 const json = (value: unknown) => ({ name: 'posts.json', data: new TextEncoder().encode(JSON.stringify(value)) })
 const verbs = (slug: string, ...list: string[]) => list.map(verb => `collections.${slug}.${verb}`)
 
-describe.skipIf(!TEST_DATABASE_URL)('importing entries (decision 0005 point 15)', () => {
+describe('importing entries (decision 0005 point 15)', () => {
   let test: TestDatabase
   let root: string
   let editor: Actor

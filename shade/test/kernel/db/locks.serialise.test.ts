@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { advisoryLock } from '../../../kernel/db/locks.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 
 /** A promise and the function that settles it. */
 function gate() {
@@ -11,7 +11,7 @@ function gate() {
   return { opened, open }
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('advisoryLock (review foundation 4)', () => {
+describe('advisoryLock (review foundation 4)', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

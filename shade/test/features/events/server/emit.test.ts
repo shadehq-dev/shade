@@ -5,7 +5,7 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { systemActor, pluginActor } from '../../../../kernel/actor.ts'
 import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { defineEvent, emit, emitEvent, EVENT_CHAIN_MAX, eventDeclaration, eventInView, principalOf, runInEvent, subscribe, unsubscribe, type ShadeEvent } from '../../../../features/events/server/index.ts'
@@ -34,7 +34,7 @@ const shop = definePlugin({
   capabilities: { webhooks: { events: { 'order.refunded': 'An order was refunded' } } }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('emitting an event (decision 0051)', () => {
+describe('emitting an event (decision 0051)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

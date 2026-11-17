@@ -17,7 +17,7 @@ import {
   submitForReview,
   type ServiceContext
 } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadDevPlugins, setPluginSwitch, setUntrustedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
@@ -62,7 +62,7 @@ export function accessSweep(file: string): void {
   const path = fileURLToPath(file)
   const part = accessPart(basename(path))
   const parts = accessParts(readdirSync(dirname(path)))
-  describe.skipIf(!TEST_DATABASE_URL)(`every route against every kind of actor (decision 0019), part ${part + 1} of ${parts}`, () => {
+  describe(`every route against every kind of actor (decision 0019), part ${part + 1} of ${parts}`, () => {
     let test: TestDatabase
     let loaded: LoadedPlugins
     let runtime: Runtime

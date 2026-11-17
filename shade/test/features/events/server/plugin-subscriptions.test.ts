@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { setUntrustedPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -45,7 +45,7 @@ const ledger = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('plugins\' subscriptions (decision 0051)', () => {
+describe('plugins\' subscriptions (decision 0051)', () => {
   let test: TestDatabase
   afterAll(() => {
     setUntrustedPlugins([])

@@ -2,7 +2,7 @@ import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -20,7 +20,7 @@ const OLD = 'the-secret-before-'.repeat(3)
 const NEW = 'the-secret-after-'.repeat(3)
 
 // Rotating APP_SECRET (decision 0003 point 12): two-factor secrets are Better Auth's, encrypted with APP_SECRET.
-describe.skipIf(!TEST_DATABASE_URL)('two-factor secrets while APP_SECRET is rotated', () => {
+describe('two-factor secrets while APP_SECRET is rotated', () => {
   let test: TestDatabase
   let ports: ReturnType<typeof memoryCoordination>
 

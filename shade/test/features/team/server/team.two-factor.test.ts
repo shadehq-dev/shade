@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import type { TeamMember } from '../../../../features/team/shared/auth.ts'
@@ -12,7 +12,7 @@ import { trace } from '../../../../kernel/trace.ts'
 
 const PASSWORD = 'a long enough password'
 
-describe.skipIf(!TEST_DATABASE_URL)('two-factor', () => {
+describe('two-factor', () => {
   let test: TestDatabase
   let auth: TeamAuth
   /** The rate limits' counters (the password checks on the account steps count on them). */

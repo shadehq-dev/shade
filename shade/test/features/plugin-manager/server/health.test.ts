@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin, loadPlugins, setUntrustedPlugins, type ShadePlugin } from '../../../../kernel/plugins/index.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
 import * as tables from '../../../../exports/tables.ts'
@@ -21,7 +21,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * own check, which the worker calls within a time limit; and the `plugin-health` alert after 10 minutes unhealthy.
  */
 
-describe.skipIf(!TEST_DATABASE_URL)('plugin health (decision 0010)', () => {
+describe('plugin health (decision 0010)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

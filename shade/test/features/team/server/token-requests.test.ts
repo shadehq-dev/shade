@@ -1,5 +1,5 @@
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -14,7 +14,7 @@ import { captureLog } from '../../../testing/log.ts'
  * token, listed for admins newest first by status class.
  */
 
-describe.skipIf(!TEST_DATABASE_URL)('token requests', () => {
+describe('token requests', () => {
   let test: TestDatabase
   let tokenId: string
   let otherId: string

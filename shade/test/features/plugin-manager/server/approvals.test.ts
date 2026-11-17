@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination, type ManualClock } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { packageHash } from '../../../../kernel/plugins/signing.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { checkAlerts, listAlerts } from '../../../../features/errors/server/alerts.ts'
@@ -51,7 +51,7 @@ const serverPackage = (version = '1.0.0', changes: Record<string, unknown> = {})
   ...changes
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the approval flow (decision 0007)', () => {
+describe('the approval flow (decision 0007)', () => {
   let test: TestDatabase
   let auth: TeamAuth
   let clock: ManualClock

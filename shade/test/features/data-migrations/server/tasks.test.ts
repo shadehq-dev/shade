@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -14,13 +14,12 @@ import { createProbeRows, fillTask, probeRowsFilled } from '../../../testing/fix
 
 /*
  * Background data migrations (decision 0002 point 6.1): registered, queued at the worker's start, run a batch per job with
- * the cursor carried over, resumable, one at a time, paused and retried from Settings. Postgres; skipped without
- * SHADE_TEST_DATABASE_URL.
+ * the cursor carried over, resumable, one at a time, paused and retried from Settings. Postgres.
  */
 
 const ID = 'core:fill-probe'
 
-describe.skipIf(!TEST_DATABASE_URL)('background data migrations (decision 0002 point 6.1)', () => {
+describe('background data migrations (decision 0002 point 6.1)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

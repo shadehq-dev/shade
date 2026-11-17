@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { listAudit } from '../../../../features/audit/server/audit.ts'
 import { getDashboardLayout, resetDashboardLayout, saveDashboardLayout } from '../../../../features/dashboard/server/dashboard.ts'
 import type { DashboardModule } from '../../../../features/dashboard/shared/dashboard.ts'
@@ -13,7 +13,7 @@ import { trace } from '../../../../kernel/trace.ts'
 
 const module = (id: string, extra: Partial<DashboardModule> = {}): DashboardModule => ({ module: id, size: 'small', ...extra })
 
-describe.skipIf(!TEST_DATABASE_URL)('dashboard layouts', () => {
+describe('dashboard layouts', () => {
   let test: TestDatabase
   let adminId = ''
   let editorId = ''

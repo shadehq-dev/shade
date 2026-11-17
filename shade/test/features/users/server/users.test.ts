@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../../kernel/context.ts'
 import type { EmailDriver } from '../../../../features/email/server/drivers/types.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { advisoryLock } from '../../../../kernel/db/index.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { updateEmailSettings } from '../../../../features/email/server/email.ts'
 import { createTeamAuth } from '../../../../features/team/server/auth-loader.ts'
@@ -21,7 +21,7 @@ const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const SITE = 'http://localhost:4321'
 const API = 'http://localhost:3000'
 
-describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
+describe('user accounts', () => {
   let test: TestDatabase
   let mails: UserMail[]
 
@@ -439,7 +439,7 @@ describe.skipIf(!TEST_DATABASE_URL)('user accounts', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('user emails', () => {
+describe('user emails', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
 

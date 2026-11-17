@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { runMigrations } from '../../../kernel/db/migrate.ts'
 import { pluginMigrationsTable, readJournal } from '../../../kernel/upgrades/index.ts'
 
@@ -8,7 +8,7 @@ const CORE = fileURLToPath(new URL('../../../kernel/db/migrations', import.meta.
 const PLUGIN = fileURLToPath(new URL('../../testing/fixtures/plugins/loader-test/migrations', import.meta.url))
 
 /* A database migrated by a history that was squashed since is refused, never converted (decision 0002 point 6). */
-describe.skipIf(!TEST_DATABASE_URL)('runMigrations on an earlier history', () => {
+describe('runMigrations on an earlier history', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

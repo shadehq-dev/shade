@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { afterCommit, asPlugin, forPlugin, inTransaction, systemContext, type ServiceContext } from '../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { trace } from '../../kernel/trace.ts'
 import { log } from '../../kernel/log.ts'
 import { recordSpans } from '../testing/trace.ts'
@@ -13,7 +13,7 @@ import * as tables from '../../exports/tables.ts'
  * handle.
  */
 
-describe.skipIf(!TEST_DATABASE_URL)('spans on a context', () => {
+describe('spans on a context', () => {
   let test: TestDatabase
   let recording: ReturnType<typeof recordSpans> | undefined
   beforeEach(async () => {

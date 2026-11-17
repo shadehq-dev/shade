@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -14,7 +14,7 @@ import '../../../../features/forms/server/email-watch.ts'
  * A form's notification addresses are the business's own inboxes (decision 0010 point 29.3): when one is blocked, the
  * `email-suppressed` alert names the form (never the address).
  */
-describe.skipIf(!TEST_DATABASE_URL)('blocked form notification addresses', () => {
+describe('blocked form notification addresses', () => {
   let test: TestDatabase
   const at = new Date(Date.UTC(2026, 10, 1))
 

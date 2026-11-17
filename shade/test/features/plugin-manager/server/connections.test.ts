@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { TEST_TLS_CERT, TEST_TLS_KEY } from '../../../testing/fixtures/outbound-tls.ts'
 import { localConnectionLimiter } from '../../../../kernel/connections.ts'
 import { connectionRefusal } from '../../../../kernel/plugins/capabilities/index.ts'
@@ -55,7 +55,7 @@ describe('the connections rules for one address (decision 0010 point 28.2)', () 
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('ctx.connections (decision 0010 point 28)', () => {
+describe('ctx.connections (decision 0010 point 28)', () => {
   let test: TestDatabase
   let server: Server
   let port = 0

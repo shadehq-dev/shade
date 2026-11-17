@@ -3,7 +3,7 @@ import '../../../../features/plugin-manager/server/capabilities.ts'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { setPluginSwitch } from '../../../../kernel/plugins/switch.ts'
@@ -21,7 +21,7 @@ const bookings = definePlugin({ name: 'bookings', version: '1.0.0', description:
 const rentals = definePlugin({ name: 'rentals', version: '1.0.0', description: 'Test only', capabilities: { calendars: {} } })
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
 
-describe.skipIf(!TEST_DATABASE_URL)('calendars', () => {
+describe('calendars', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

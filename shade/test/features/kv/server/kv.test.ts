@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { forPlugin, asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -30,7 +30,7 @@ import { holdLock } from '../../../testing/locks.ts'
 const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {}, event: async () => {}, health: async () => ({ ok: true }) }
 const keepsNothing = { purpose: 'labels.cards', personal: 'none' } as const
 
-describe.skipIf(!TEST_DATABASE_URL)('pluginKv (decision 0010)', () => {
+describe('pluginKv (decision 0010)', () => {
   let test: TestDatabase
   const vault = createVault('kv-test-secret-0123456789abcdef-0123456789')
   beforeAll(async () => {

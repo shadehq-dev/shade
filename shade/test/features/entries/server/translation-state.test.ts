@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { loadEntryProbe, MENU, PAGES, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createEntry, deleteEntry, getEntry, getSingleton, listEntries, restoreEntryVersion, saveEntry } from '../../../../features/entries/server/collections.ts'
@@ -11,7 +11,7 @@ import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
 // Per-field translation state (decision 0005 point 7.1; kernel additions KA14).
-describe.skipIf(!TEST_DATABASE_URL)('out-of-date translations', () => {
+describe('out-of-date translations', () => {
   let test: TestDatabase
 
   afterAll(() => {

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
 import { createLocalFiles } from '../../../../features/media/server/files/index.ts'
@@ -15,7 +15,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * step 4): a page, or a post's item page, wherever an address source (a plugin's, decision 0013) gives them an
  * address. The reference checks refuse what cannot be linked and protect what is.
  */
-describe.skipIf(!TEST_DATABASE_URL)('links to entries', () => {
+describe('links to entries', () => {
   let test: TestDatabase
 
   afterAll(() => {

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import '../../../../exports/features.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { featureState, setFeatureSwitch } from '../../../../kernel/features.ts'
 import { log } from '../../../../kernel/log.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
@@ -23,7 +23,7 @@ import { resumeFeature, setFeature } from '../../../../features/settings/server/
  * plugin's are; an optional feature that keeps failing is paused (stored, audited, announced), a required one is only
  * reported; an admin resumes it, and what failed before is not counted against it again.
  */
-describe.skipIf(!TEST_DATABASE_URL)('feature health (decision 0004 point 20.6)', () => {
+describe('feature health (decision 0004 point 20.6)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

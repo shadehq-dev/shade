@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin, type ShadePlugin } from '../../../../kernel/plugins/define.ts'
 import { setUntrustedPlugins, validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
@@ -55,7 +55,7 @@ describe('the manifest part dataMigrations', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s data migrations (decision 0002 point 6.1)', () => {
+describe('a plugin\'s data migrations (decision 0002 point 6.1)', () => {
   let test: TestDatabase
   const actors: (string | undefined)[] = []
   const shop = definePlugin({

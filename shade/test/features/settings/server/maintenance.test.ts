@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { systemContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { log } from '../../../../kernel/log.ts'
 import { isMaintenanceOn, maintenanceState, setMaintenance, setMaintenanceForced } from '../../../../kernel/maintenance.ts'
@@ -17,7 +17,7 @@ import { getMaintenance, readMaintenance, refreshMaintenance, setMaintenanceMode
  * Maintenance mode's switch (decision 0002 point 16.1): one row owned by settings, audited, announced on `maintenance`, and
  * read again into the kernel's state. Only the admin role switches it (point 3); the console and a restore as the system.
  */
-describe.skipIf(!TEST_DATABASE_URL)('maintenance mode\'s switch', () => {
+describe('maintenance mode\'s switch', () => {
   let test: TestDatabase
   let published: [ShadeChannel, ShadeMessage][]
   beforeEach(async () => {

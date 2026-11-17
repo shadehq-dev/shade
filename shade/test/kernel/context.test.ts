@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { afterCommit, asPlugin, forPlugin, inTransaction, pluginOfContext, systemContext, withDb, type ServiceContext } from '../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('a context on a transaction', () => {
+describe('a context on a transaction', () => {
   let test: TestDatabase
 
   beforeEach(async () => {

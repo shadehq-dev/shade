@@ -1,6 +1,6 @@
 import * as tables from '@shadestack/core/tables'
 import { forPlugin, realtimeChannel, notFound, sendRealtimeUpdate } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { and, eq } from 'drizzle-orm'
 import * as z from 'zod'
@@ -60,7 +60,7 @@ const live = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('realtime updates of plugins’ route answers (decision 0010 point 24)', () => {
+describe('realtime updates of plugins’ route answers (decision 0010 point 24)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins

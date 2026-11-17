@@ -11,7 +11,7 @@ import * as tables from '../../../../exports/tables.ts'
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { asPlugin, inTransaction, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { runWithRequestId } from '../../../../kernel/log-context.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
@@ -59,7 +59,7 @@ let answer = 200
 /** While set, the stand-in receiver takes the request but waits for it before it answers (a try that hangs). */
 let gate: Promise<void> | null = null
 
-describe.skipIf(!TEST_DATABASE_URL)('outgoing webhooks (decision 0010 point 20)', () => {
+describe('outgoing webhooks (decision 0010 point 20)', () => {
   let test: TestDatabase
   const vault = createVault('webhooks-test-secret-0123456789abcdef-0123456789')
   beforeAll(async () => {

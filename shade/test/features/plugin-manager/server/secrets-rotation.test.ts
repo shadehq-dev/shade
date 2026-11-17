@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { definePlugin, type AnyPlugin } from '../../../../kernel/plugins/define.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -20,7 +20,7 @@ const PURPOSE = 'shade:plugin-settings'
  * Rotating APP_SECRET (decision 0003 point 12): `rotate-secrets` seals core's stores and the plugins' own values again
  * with the current key, and the admin's status counts what is left.
  */
-describe.skipIf(!TEST_DATABASE_URL)('rotating APP_SECRET', () => {
+describe('rotating APP_SECRET', () => {
   let test: TestDatabase
   const old = createVault(OLD, PURPOSE)
   const rotated = createVault(NEW, PURPOSE, [OLD])

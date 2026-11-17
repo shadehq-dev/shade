@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadPlugins } from '@shadestack/core/plugins'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { Hono } from 'hono'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -23,7 +23,7 @@ import { testRuntime } from '../../testing/runtime.ts'
  */
 const report = { plugin: 'slot-probe', part: 'widget', id: 'broken', name: 'Error', message: 'The slot probe widget is broken on purpose', path: '/' }
 
-describe.skipIf(!TEST_DATABASE_URL)('reports of plugins’ admin parts', () => {
+describe('reports of plugins’ admin parts', () => {
   let test: TestDatabase
   let redis: RedisPorts
   beforeAll(async () => {

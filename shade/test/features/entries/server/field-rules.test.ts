@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
 import { dataTokenActions, setCustomRoles, type FieldRules } from '../../../../kernel/permissions.ts'
@@ -22,11 +22,11 @@ import {
 import { loadEntryProbe, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
 // Field rules of custom roles (decision 0006 point 16), enforced by the entry services. Integration tests against
-// Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing.ts).
+// Postgres (kernel/db/testing.ts).
 
 const verbs = (slug: string, ...list: string[]) => list.map(verb => `collections.${slug}.${verb}`)
 
-describe.skipIf(!TEST_DATABASE_URL)('field rules of custom roles (decision 0006 point 16)', () => {
+describe('field rules of custom roles (decision 0006 point 16)', () => {
   let test: TestDatabase
 
   afterAll(() => {

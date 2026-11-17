@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { forPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { refusedPlugin } from '../../../../kernel/errors.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { requireCapability } from '../../../../kernel/plugins/capabilities/index.ts'
 import { definePlugin, loadPlugins, setUntrustedPlugins } from '../../../../kernel/plugins/index.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -38,7 +38,7 @@ const readmeCards = (capabilities: Record<string, unknown>, changes: Record<stri
   ...changes
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('capability states (decision 0008)', () => {
+describe('capability states (decision 0008)', () => {
   let test: TestDatabase
   const vault = createVault('capabilities-test-secret-0123456789')
   beforeAll(async () => {

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { derivedCapabilities } from '../../../../kernel/plugins/capabilities/index.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -86,7 +86,7 @@ const READ_ONLY_TRANSACTION = '25006'
 /** Postgres' active_sql_transaction: the read-write mode asked for after a statement of the transaction ran. */
 const ACTIVE_SQL_TRANSACTION = '25001'
 
-describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
+describe('the read slot', () => {
   let test: TestDatabase
 
   afterAll(() => resetEntryProbe())

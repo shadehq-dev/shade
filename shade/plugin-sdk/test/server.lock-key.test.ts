@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { forPlugin, inTransaction, type ServiceContext, withDb } from '../../kernel/context.ts'
 import { advisoryLock } from '../../kernel/db/locks.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { log } from '../../kernel/log.ts'
 import { trace } from '../../kernel/trace.ts'
 import { lockKey } from '../server.ts'
@@ -20,7 +20,7 @@ function gate() {
   return { opened, open }
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('lockKey', () => {
+describe('lockKey', () => {
   let test: TestDatabase
   const base = (): ServiceContext => ({
     db: test.db,

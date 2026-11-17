@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ProcessStatusChange } from '../../../../kernel/processes/supervisor.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -15,7 +15,7 @@ import { trace } from '../../../../kernel/trace.ts'
  * through the `plugins` message, and purged a day after a worker is gone.
  */
 
-describe.skipIf(!TEST_DATABASE_URL)('process status (decision 0010 point 16)', () => {
+describe('process status (decision 0010 point 16)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

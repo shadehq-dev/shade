@@ -1,6 +1,6 @@
 import { runQueuedJobs } from '../../../../features/queue/server/index.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Entry } from '../../../../features/entries/shared/entries.ts'
 import type { ErrorCode } from '../../../../kernel/common.ts'
 import { eq } from 'drizzle-orm'
@@ -32,7 +32,7 @@ import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
+// Integration tests against Postgres (kernel/db/testing.ts).
 
 /** A page's tree, and the nodes the tests build it from: a heading, a picture from the media library. */
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
@@ -52,7 +52,7 @@ function withoutIds(value: unknown): unknown {
   return value
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
+describe('collection service', () => {
   let test: TestDatabase
   let rebuilds: string[]
   /** The events the changes wrote (decision 0051): what the plugins' hooks hear, as their aliases. */

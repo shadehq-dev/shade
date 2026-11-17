@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -17,7 +17,7 @@ const PASSWORD = 'a long enough password'
  * Adding a passkey (review F2): a passkey signs in without the password or a code, so a session alone, a stolen cookie,
  * must not be enough to add one. The password first, as for turning two-factor on, gives this session five minutes.
  */
-describe.skipIf(!TEST_DATABASE_URL)('adding a passkey', () => {
+describe('adding a passkey', () => {
   let test: TestDatabase
   let auth: TeamAuth
   /** The rate limits' counters (the password checks on the account steps count on them). */

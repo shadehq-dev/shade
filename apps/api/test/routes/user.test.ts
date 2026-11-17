@@ -1,10 +1,10 @@
 import * as tables from '@shadestack/core/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { testRedis, type TestRedis } from '../testing/redis.ts'
 import { testApp } from '../testing/app.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
+describe('visitor routes', () => {
   let test: TestDatabase
   /** The instance's Redis (the test Valkey): each app a case makes is a container counting on it. */
   let redis: TestRedis

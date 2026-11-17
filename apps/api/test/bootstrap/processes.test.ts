@@ -13,7 +13,7 @@ import {
   type ServiceContext,
   type ThreadFactory
 } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadPlugins, type LoadedPlugins, type ShadePlugin } from '@shadestack/core/plugins'
 import * as tables from '@shadestack/core/tables'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -65,7 +65,7 @@ class FakeThread implements ProcessThread {
   }
 }
 
-describe.skipIf(!TEST_DATABASE_URL)('the worker\'s processes', () => {
+describe('the worker\'s processes', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
   let clock: ManualClock

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginOfContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
@@ -29,7 +29,7 @@ describe('the saveChecks slot (static)', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('save checks', () => {
+describe('save checks', () => {
   let test: TestDatabase
   const seen: { id: string | null, title: unknown, actor: string | undefined, plugin: string | null }[] = []
   const published: { id: string, actor: string | undefined, plugin: string | null }[] = []

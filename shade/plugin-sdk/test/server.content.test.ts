@@ -8,7 +8,7 @@ import { createLocalFiles } from '../../features/media/server/files/index.ts'
 import { forPlugin, type ServiceContext } from '../../kernel/context.ts'
 import { pluginActor, type Actor } from '../../kernel/actor.ts'
 import { setCustomRoles } from '../../kernel/permissions.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../kernel/db/testing.ts'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../test/testing/fixtures/plugins/entry-probe/testing.ts'
 import * as tables from '../../exports/tables.ts'
 import { resolveDataSource } from '../../features/data/server/sources.ts'
@@ -97,7 +97,7 @@ const shelf = definePlugin({
 
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).png().toBuffer())
 
-describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decision 0008)', () => {
+describe('the plugin SDK’s content services (decision 0008)', () => {
   let test: TestDatabase
   let root: string
 

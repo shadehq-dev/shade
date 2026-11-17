@@ -13,7 +13,7 @@ import { pluginActor, type Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
 import type { DbOrTx } from '../../../../kernel/db/index.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { assertCan, listActions, setCustomRoles } from '../../../../kernel/permissions.ts'
 import { isAssignable } from '../../../../features/team/shared/roles.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -30,7 +30,7 @@ import type { BreakerStatus } from '../../../../kernel/ports.ts'
 
 const MINUTE = 60_000
 
-describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0019)', () => {
+describe('security alerts (decision 0019)', () => {
   let test: TestDatabase
   let sent: Parameters<EmailDriver['send']>[0][]
   /** Every test's clock: the job looked last at T, the events happen after it. */

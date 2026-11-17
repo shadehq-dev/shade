@@ -4,7 +4,7 @@ import path from 'node:path'
 import { asc } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -24,7 +24,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 const text = (id: string, words: string) => ({ id, type: 'text', props: { text: words } })
 
-describe.skipIf(!TEST_DATABASE_URL)('entry events (decision 0051)', () => {
+describe('entry events (decision 0051)', () => {
   let test: TestDatabase
   let root: string
 

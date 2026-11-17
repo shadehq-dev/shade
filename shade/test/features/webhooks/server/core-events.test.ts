@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { createVault } from '../../../../kernel/vault.ts'
@@ -23,7 +23,7 @@ import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../testing/fixture
 
 const received: { type: string, data: Record<string, unknown> }[] = []
 
-describe.skipIf(!TEST_DATABASE_URL)('core\'s events to webhooks (decision 0051)', () => {
+describe('core\'s events to webhooks (decision 0051)', () => {
   let test: TestDatabase
   const vault = createVault('webhooks-test-secret-0123456789abcdef-0123456789')
   afterAll(async () => {

@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../kernel/db/testing.ts'
 import { manualClock, memoryCoordination } from '../../../kernel/coordination/memory.ts'
 import type { Counters } from '../../../kernel/ports.ts'
 import type { DbOrTx } from '../../../kernel/db/index.ts'
@@ -96,7 +96,7 @@ describe('rate limits', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('idempotency keys', () => {
+describe('idempotency keys', () => {
   let test: TestDatabase
   beforeEach(async () => {
     test = await createTestDatabase()

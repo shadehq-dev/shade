@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import '../../../../exports/features.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { featureState, isFeatureOn, offFeatures, optionalFeatures, pausedFeatures, setFeatureSwitch } from '../../../../kernel/features.ts'
 import { log } from '../../../../kernel/log.ts'
@@ -17,7 +17,7 @@ import { listFeatures, listOffFeatures, pauseFeature, refreshFeatureSwitch, resu
  * The switch per optional feature (decision 0004, point 20.5): off is a row in `feature_switches`, audited, announced to
  * the other containers, and read again into the kernel's switch (kernel/features.ts).
  */
-describe.skipIf(!TEST_DATABASE_URL)('switching optional features', () => {
+describe('switching optional features', () => {
   let test: TestDatabase
   let published: [ShadeChannel, ShadeMessage][]
   beforeEach(async () => {

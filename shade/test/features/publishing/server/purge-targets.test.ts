@@ -25,7 +25,7 @@ import type { Actor } from '../../../../kernel/actor.ts'
 import { useBreakers } from '../../../../kernel/breaker.ts'
 import { QUEUE_VISIBILITY_MS } from '../../../../kernel/queue/consumer.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import type { OutboundRequest } from '../../../../kernel/outbound.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -45,7 +45,7 @@ const TOKEN = 'cf-token-only-cache-purge-0123456789'
 const received: { url: string, headers: Record<string, string>, body: string }[] = []
 let answer: { status: number, body?: unknown } = { status: 200, body: { success: true } }
 
-describe.skipIf(!TEST_DATABASE_URL)('purging frontends\' caches (decision 0017 point 11)', () => {
+describe('purging frontends\' caches (decision 0017 point 11)', () => {
   let test: TestDatabase
   const vault = createVault('purge-test-secret-0123456789abcdef-0123456789')
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { EmailRateLimitedError, type EmailDriver, type EmailEvent } from '../../../../kernel/ports.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -78,7 +78,7 @@ describe('Brevo driver: bounces and complaints', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the webhook, its confirmation and the hourly run', () => {
+describe('the webhook, its confirmation and the hourly run', () => {
   let test: TestDatabase
   let ports: ReturnType<typeof memoryCoordination>
   /** What Brevo says happened. */

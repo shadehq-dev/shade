@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import { pluginActor, systemActor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
@@ -28,11 +28,11 @@ import { approveReview, sendBackReview, submitForReview } from '../../../../feat
 import { loadEntryProbe, POSTS, resetEntryProbe } from '../../../testing/fixtures/plugins/entry-probe/testing.ts'
 
 // Entry limits of custom roles and entry groups (decision 0006 point 17), enforced by the entry services. Integration
-// tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see kernel/db/testing.ts).
+// tests against Postgres (kernel/db/testing.ts).
 
 const posts = (...verbs: string[]) => verbs.map(verb => `collections.${POSTS}.${verb}`)
 
-describe.skipIf(!TEST_DATABASE_URL)('entry limits and entry groups (decision 0006 point 17)', () => {
+describe('entry limits and entry groups (decision 0006 point 17)', () => {
   let test: TestDatabase
 
   afterAll(() => {

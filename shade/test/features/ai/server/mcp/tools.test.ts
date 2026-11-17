@@ -9,7 +9,7 @@ import * as z from 'zod'
 import { CORE_ACTIONS } from '../../../../../kernel/actions.ts'
 import type { ServiceContext } from '../../../../../kernel/context.ts'
 import * as tables from '../../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../../kernel/db/testing.ts'
 import { loadEntryProbe, MENU, NOTES, PAGES, POSTS, resetEntryProbe } from '../../../../testing/fixtures/plugins/entry-probe/testing.ts'
 import { getCollection } from '../../../../../features/entries/shared/index.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../../features/audit/server/audit.ts'
@@ -137,7 +137,7 @@ describe('MCP server (creation)', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
+describe('MCP tools (runtime)', () => {
   let test: TestDatabase
   let root: string
   let ai: TeamMember

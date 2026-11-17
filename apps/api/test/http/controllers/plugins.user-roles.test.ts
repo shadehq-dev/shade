@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
 import { giveUserRole, takeUserRole, type ServiceContext } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import { definePlugin, loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { assignUserRole } from '@shadestack/plugin-sdk/server'
 import { eq, sql } from 'drizzle-orm'
@@ -70,7 +70,7 @@ const forger = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('user roles on plugins’ user routes (decision 0011)', () => {
+describe('user roles on plugins’ user routes (decision 0011)', () => {
   let test: TestDatabase
   let redis: RedisPorts
   let loaded: LoadedPlugins

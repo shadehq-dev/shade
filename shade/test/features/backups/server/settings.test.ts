@@ -7,7 +7,7 @@ import { backupSchedules, isBackupDue } from '../../../../features/backups/serve
 import { getBackupOverview, updateBackupSettings, type BackupEnvironment } from '../../../../features/backups/server/settings.ts'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
 import { chunks, fakeTarget, stampedMigrations } from '../../../testing/backups.ts'
@@ -27,7 +27,7 @@ describe('when a backup is due', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('what an admin sets about backups, and the worker reading it (decision 0003 points 9.1 and 9.4)', () => {
+describe('what an admin sets about backups, and the worker reading it (decision 0003 points 9.1 and 9.4)', () => {
   let test: TestDatabase
   const system: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'backups.run' }
   const editor: Actor = { id: '00000000-0000-4000-8000-0000000000b2', role: 'editor', name: 'Ed' }

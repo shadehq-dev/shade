@@ -4,7 +4,7 @@ import { loadPlugins } from '../../../../exports/plugins.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
 import { memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { log } from '../../../../kernel/log.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { validatePlugin } from '../../../../kernel/plugins/loader.ts'
@@ -43,7 +43,7 @@ const forwarder = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the bus\'s adapters (decision 0051)', () => {
+describe('the bus\'s adapters (decision 0051)', () => {
   let test: TestDatabase
   const coordination = memoryCoordination()
   const heard: string[] = []

@@ -1,5 +1,5 @@
 import { createTeamAuth, createUserAuth } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../../src/bootstrap/app.ts'
@@ -16,7 +16,7 @@ import { testRuntime } from '../../testing/runtime.ts'
 
 const SITE = 'https://www.example.test'
 
-describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', () => {
+describe('SHADE’s limits in front of Better Auth', () => {
   let test: TestDatabase
   /** Requests that reached Better Auth. */
   let reached: string[]

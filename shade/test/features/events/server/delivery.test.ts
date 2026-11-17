@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as tables from '../../../../exports/tables.ts'
 import { inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setFeatureSwitch } from '../../../../kernel/features.ts'
 import { log } from '../../../../kernel/log.ts'
 import { SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -36,7 +36,7 @@ subscribe('probe.parcel.lost', 'probe.claims', async (ctx, event) => {
   await inTransaction(ctx, tx => emitEvent(tx, 'probe.parcel.sent', event.subject, { by: 'claims' }))
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('delivering events (decision 0051)', () => {
+describe('delivering events (decision 0051)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

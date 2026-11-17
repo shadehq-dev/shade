@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Actor } from '../../../../kernel/actor.ts'
 import type { ServiceContext } from '../../../../kernel/context.ts'
 import * as tables from '../../../../exports/tables.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setCustomRoles } from '../../../../kernel/permissions.ts'
 import { log } from '../../../../kernel/log.ts'
 import { trace } from '../../../../kernel/trace.ts'
@@ -15,7 +15,7 @@ import { createPage, loadEntryProbe, POSTS, PAGES, resetEntryProbe } from '../..
  * viewer may open, with who changed each and when; never one in the trash, never a collection the viewer may not read.
  */
 
-describe.skipIf(!TEST_DATABASE_URL)('edited lately (decision 0009 point 22.1)', () => {
+describe('edited lately (decision 0009 point 22.1)', () => {
   let test: TestDatabase
   let adminId = ''
   let olaId = ''

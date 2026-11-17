@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { readAdminKvValue, writeAdminKvValue } from '../../../../features/kv/server/admin-values.ts'
 import { pluginKvData } from '../../../../features/kv/server/kv.sql.ts'
 
@@ -7,7 +7,7 @@ import { pluginKvData } from '../../../../features/kv/server/kv.sql.ts'
  * An admin's own values for an untrusted plugin's admin page, kept in the plugin's kv under `admin:<page>` (decision
  * 0004 point 20.2), saved only over the value the page loaded.
  */
-describe.skipIf(!TEST_DATABASE_URL)('an admin\'s values in a plugin\'s kv', () => {
+describe('an admin\'s values in a plugin\'s kv', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

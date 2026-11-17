@@ -1,5 +1,5 @@
 import { createTeamAuth, createTeamMember, createUserAuth, DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, SYSTEM_ACTOR_ID } from '@shadestack/core/services'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
+import { createTestDatabase, type TestDatabase } from '@shadestack/core/db/testing'
 import * as tables from '@shadestack/core/tables'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,7 +39,7 @@ function releaseHashes() {
 
 const SITE = 'https://www.example.test'
 
-describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be checked', () => {
+describe('signing in when the password cannot be checked', () => {
   let test: TestDatabase
   let redis: RedisPorts
   beforeEach(async () => {

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { loadPlugins } from '../../../../exports/plugins.ts'
 import * as tables from '../../../../exports/tables.ts'
 import { asPlugin, inTransaction, systemContext, type ServiceContext } from '../../../../kernel/context.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { resetPermissions } from '../../../../kernel/permissions.ts'
 import { definePlugin } from '../../../../kernel/plugins/define.ts'
 import { pluginOwnedData } from '../../../../kernel/plugins/owned-data.ts'
@@ -34,7 +34,7 @@ const shop = definePlugin({
 })
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Declares no queue' })
 
-describe.skipIf(!TEST_DATABASE_URL)('plugins\' jobs (decision 0003 point 8)', () => {
+describe('plugins\' jobs (decision 0003 point 8)', () => {
   let test: TestDatabase
   beforeAll(async () => {
     test = await createTestDatabase()

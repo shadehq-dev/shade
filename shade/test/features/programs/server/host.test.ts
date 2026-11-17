@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pluginActor, programActor } from '../../../../kernel/actor.ts'
 import { asPlugin, type ServiceContext } from '../../../../kernel/context.ts'
 import { manualClock, memoryCoordination } from '../../../../kernel/coordination/memory.ts'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../kernel/db/testing.ts'
+import { createTestDatabase, type TestDatabase } from '../../../../kernel/db/testing.ts'
 import { setCapabilityCheck } from '../../../../kernel/plugins/capabilities/index.ts'
 import { ProgramHostError } from '../../../../kernel/ports.ts'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../../../features/audit/server/audit.ts'
@@ -48,7 +48,7 @@ const declaration = (changes: Record<string, unknown> = {}) => ({
   ...changes
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the client\'s programs on the host (decision 0002 point 14)', () => {
+describe('the client\'s programs on the host (decision 0002 point 14)', () => {
   let test: TestDatabase
   let memory: MemoryProgramHost
   let withHost: boolean
