@@ -1,0 +1,108 @@
+{
+  "gallery": {
+    "title": "Componentengalerij",
+    "lead": "Alleen voor ontwikkeling. De Nuxt UI-onderdelen die de admin gebruikt en de admin-patronen, in het huidige thema, licht en donker. Geen onderdeel van een productiebuild.",
+    "mode": {
+      "label": "Kleurmodus",
+      "light": "Licht",
+      "dark": "Donker",
+      "system": "Systeem"
+    },
+    "patterns": {
+      "heading": "Patronen",
+      "title": "Patronen",
+      "empty": "Nog geen patronen. Elk patroon komt erbij met een regel in gallery/patterns/index.ts."
+    },
+    "parts": {
+      "title": "Nuxt UI-onderdelen",
+      "buttons": "Knoppen",
+      "fields": "Formuliervelden",
+      "feedback": "Badges en meldingen",
+      "navigation": "Tabs en navigatie",
+      "data": "Tabellen en kaarten",
+      "overlays": "Overlays",
+      "color": {
+        "primary": "Primair",
+        "neutral": "Neutraal",
+        "success": "Gelukt",
+        "warning": "Waarschuwing",
+        "error": "Fout",
+        "info": "Info"
+      },
+      "withIcon": "Met icoon",
+      "disabled": "Uitgeschakeld",
+      "loading": "Laden",
+      "iconOnly": "Instellingen",
+      "input": "Naam",
+      "hint": "Een hint onder het veld",
+      "placeholder": "Typ hier",
+      "inputError": "Met een fout",
+      "errorText": "Deze waarde mag niet.",
+      "inputDisabled": "Uitgeschakeld",
+      "inputIcon": "Met een icoon",
+      "search": "Zoeken",
+      "select": "Keuzelijst",
+      "selectMenu": "Keuzelijst met zoeken",
+      "textarea": "Tekst",
+      "checkbox": "Selectievakje",
+      "switch": "Schakelaar",
+      "radio": "Keuzerondjes",
+      "slider": "Schuifregelaar",
+      "option": {
+        "one": "Een",
+        "two": "Twee",
+        "three": "Drie"
+      },
+      "alertText": "Wat er gebeurde en wat je nu doet.",
+      "progress": "Voortgang",
+      "emptyTitle": "Nog niets hier",
+      "emptyText": "Een lege staat zegt wat je eerst doet.",
+      "tab": {
+        "first": "Eerste",
+        "second": "Tweede",
+        "third": "Derde"
+      },
+      "breadcrumb": {
+        "home": "Dashboard",
+        "gallery": "Galerij"
+      },
+      "row": {
+        "1": "Home",
+        "2": "Over ons",
+        "3": "Contact"
+      },
+      "state": {
+        "1": "Gepubliceerd",
+        "2": "Concept",
+        "3": "Gepland"
+      },
+      "table": {
+        "name": "Naam",
+        "state": "Status",
+        "amount": "Bedrag"
+      },
+      "card": "Een kaart",
+      "cardText": "Kaarten groeperen samenhangende inhoud.",
+      "pageCard": "Een paginakaart",
+      "openModal": "Open een modal",
+      "openSlideover": "Open een zijpaneel",
+      "showToast": "Toon een melding",
+      "tooltip": "Tooltip",
+      "tooltipText": "Een korte uitleg",
+      "popover": "Popover",
+      "popoverText": "Inhoud die blijft staan tot je sluit.",
+      "menu": {
+        "label": "Menu",
+        "edit": "Bewerken",
+        "delete": "Verwijderen"
+      },
+      "modalTitle": "Een modal",
+      "modalText": "Vraagt om een besluit voordat je verdergaat.",
+      "slideoverTitle": "Een zijpaneel",
+      "toast": {
+        "title": "Opgeslagen",
+        "description": "Je wijzigingen staan live."
+      }
+    }
+  }
+}

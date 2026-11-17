@@ -1,0 +1,108 @@
+{
+  "gallery": {
+    "title": "Component gallery",
+    "lead": "Development only. The Nuxt UI parts the admin uses and the admin patterns, in the current theme, in light and dark. Not part of a production build.",
+    "mode": {
+      "label": "Colour mode",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "patterns": {
+      "heading": "Patterns",
+      "title": "Patterns",
+      "empty": "No patterns yet. Each one is added with a line in gallery/patterns/index.ts."
+    },
+    "parts": {
+      "title": "Nuxt UI parts",
+      "buttons": "Buttons",
+      "fields": "Form fields",
+      "feedback": "Badges and feedback",
+      "navigation": "Tabs and navigation",
+      "data": "Tables and cards",
+      "overlays": "Overlays",
+      "color": {
+        "primary": "Primary",
+        "neutral": "Neutral",
+        "success": "Success",
+        "warning": "Warning",
+        "error": "Error",
+        "info": "Info"
+      },
+      "withIcon": "With icon",
+      "disabled": "Disabled",
+      "loading": "Loading",
+      "iconOnly": "Settings",
+      "input": "Name",
+      "hint": "A hint under the field",
+      "placeholder": "Type here",
+      "inputError": "With an error",
+      "errorText": "This value is not allowed.",
+      "inputDisabled": "Disabled",
+      "inputIcon": "With an icon",
+      "search": "Search",
+      "select": "Select",
+      "selectMenu": "Select with search",
+      "textarea": "Text",
+      "checkbox": "Checkbox",
+      "switch": "Switch",
+      "radio": "Radio group",
+      "slider": "Slider",
+      "option": {
+        "one": "One",
+        "two": "Two",
+        "three": "Three"
+      },
+      "alertText": "What happened and what to do next.",
+      "progress": "Progress",
+      "emptyTitle": "Nothing here yet",
+      "emptyText": "An empty state says what to do first.",
+      "tab": {
+        "first": "First",
+        "second": "Second",
+        "third": "Third"
+      },
+      "breadcrumb": {
+        "home": "Dashboard",
+        "gallery": "Gallery"
+      },
+      "row": {
+        "1": "Home page",
+        "2": "About",
+        "3": "Contact"
+      },
+      "state": {
+        "1": "Published",
+        "2": "Draft",
+        "3": "Scheduled"
+      },
+      "table": {
+        "name": "Name",
+        "state": "State",
+        "amount": "Amount"
+      },
+      "card": "A card",
+      "cardText": "Cards group related content.",
+      "pageCard": "A page card",
+      "openModal": "Open a modal",
+      "openSlideover": "Open a slide-over",
+      "showToast": "Show a toast",
+      "tooltip": "Tooltip",
+      "tooltipText": "A short explanation",
+      "popover": "Popover",
+      "popoverText": "Content that stays until dismissed.",
+      "menu": {
+        "label": "Menu",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "modalTitle": "A modal",
+      "modalText": "Asks for a decision before going on.",
+      "slideoverTitle": "A slide-over",
+      "toast": {
+        "title": "Saved",
+        "description": "Your changes are live."
+      }
+    }
+  }
+}
